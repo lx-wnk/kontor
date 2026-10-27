@@ -23,6 +23,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/mcpapplication"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/memoryentry"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/memoryinjection"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/outboundmail"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/permissionrequest"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/pipelineconfig"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/plugin"
@@ -417,6 +418,28 @@ func init() {
 	memoryinjectionDescEntryIds := memoryinjectionFields[1].Descriptor()
 	// memoryinjection.DefaultEntryIds holds the default value on creation for the entry_ids field.
 	memoryinjection.DefaultEntryIds = memoryinjectionDescEntryIds.Default.([]string)
+	outboundmailFields := schema.OutboundMail{}.Fields()
+	_ = outboundmailFields
+	// outboundmailDescStatus is the schema descriptor for status field.
+	outboundmailDescStatus := outboundmailFields[5].Descriptor()
+	// outboundmail.DefaultStatus holds the default value on creation for the status field.
+	outboundmail.DefaultStatus = outboundmailDescStatus.Default.(string)
+	// outboundmailDescContentHash is the schema descriptor for content_hash field.
+	outboundmailDescContentHash := outboundmailFields[7].Descriptor()
+	// outboundmail.DefaultContentHash holds the default value on creation for the content_hash field.
+	outboundmail.DefaultContentHash = outboundmailDescContentHash.Default.(string)
+	// outboundmailDescHasAttachments is the schema descriptor for has_attachments field.
+	outboundmailDescHasAttachments := outboundmailFields[8].Descriptor()
+	// outboundmail.DefaultHasAttachments holds the default value on creation for the has_attachments field.
+	outboundmail.DefaultHasAttachments = outboundmailDescHasAttachments.Default.(bool)
+	// outboundmailDescRequestedAt is the schema descriptor for requested_at field.
+	outboundmailDescRequestedAt := outboundmailFields[10].Descriptor()
+	// outboundmail.DefaultRequestedAt holds the default value on creation for the requested_at field.
+	outboundmail.DefaultRequestedAt = outboundmailDescRequestedAt.Default.(func() time.Time)
+	// outboundmailDescError is the schema descriptor for error field.
+	outboundmailDescError := outboundmailFields[15].Descriptor()
+	// outboundmail.DefaultError holds the default value on creation for the error field.
+	outboundmail.DefaultError = outboundmailDescError.Default.(string)
 	permissionrequestFields := schema.PermissionRequest{}.Fields()
 	_ = permissionrequestFields
 	// permissionrequestDescRequestedAt is the schema descriptor for requested_at field.

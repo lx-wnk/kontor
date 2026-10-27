@@ -508,6 +508,48 @@ var (
 		Columns:    MemoryInjectionsColumns,
 		PrimaryKey: []*schema.Column{MemoryInjectionsColumns[0]},
 	}
+	// OutboundMailsColumns holds the columns for the "outbound_mails" table.
+	OutboundMailsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "task_id", Type: field.TypeString},
+		{Name: "stage_run_id", Type: field.TypeString},
+		{Name: "resource_id", Type: field.TypeString},
+		{Name: "draft_ref", Type: field.TypeJSON},
+		{Name: "status", Type: field.TypeString, Default: "pending"},
+		{Name: "content", Type: field.TypeJSON, Nullable: true},
+		{Name: "content_hash", Type: field.TypeString, Default: ""},
+		{Name: "has_attachments", Type: field.TypeBool, Default: false},
+		{Name: "idempotency_key", Type: field.TypeString, Unique: true},
+		{Name: "requested_at", Type: field.TypeTime},
+		{Name: "decided_at", Type: field.TypeTime, Nullable: true},
+		{Name: "decided_by", Type: field.TypeString, Nullable: true},
+		{Name: "note", Type: field.TypeString, Nullable: true},
+		{Name: "sent_message_id", Type: field.TypeString, Nullable: true},
+		{Name: "error", Type: field.TypeString, Default: ""},
+	}
+	// OutboundMailsTable holds the schema information for the "outbound_mails" table.
+	OutboundMailsTable = &schema.Table{
+		Name:       "outbound_mails",
+		Columns:    OutboundMailsColumns,
+		PrimaryKey: []*schema.Column{OutboundMailsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "outboundmail_task_id",
+				Unique:  false,
+				Columns: []*schema.Column{OutboundMailsColumns[1]},
+			},
+			{
+				Name:    "outboundmail_stage_run_id",
+				Unique:  false,
+				Columns: []*schema.Column{OutboundMailsColumns[2]},
+			},
+			{
+				Name:    "outboundmail_status",
+				Unique:  false,
+				Columns: []*schema.Column{OutboundMailsColumns[5]},
+			},
+		},
+	}
 	// PermissionPresetsColumns holds the columns for the "permission_presets" table.
 	PermissionPresetsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1203,6 +1245,7 @@ var (
 		MaterializationsTable,
 		MemoryEntriesTable,
 		MemoryInjectionsTable,
+		OutboundMailsTable,
 		PermissionPresetsTable,
 		PermissionRequestsTable,
 		PipelineConfigsTable,

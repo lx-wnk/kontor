@@ -48,6 +48,8 @@ type Tx struct {
 	MemoryEntry *MemoryEntryClient
 	// MemoryInjection is the client for interacting with the MemoryInjection builders.
 	MemoryInjection *MemoryInjectionClient
+	// OutboundMail is the client for interacting with the OutboundMail builders.
+	OutboundMail *OutboundMailClient
 	// PermissionPreset is the client for interacting with the PermissionPreset builders.
 	PermissionPreset *PermissionPresetClient
 	// PermissionRequest is the client for interacting with the PermissionRequest builders.
@@ -241,6 +243,7 @@ func (tx *Tx) init() {
 	tx.Materialization = NewMaterializationClient(tx.config)
 	tx.MemoryEntry = NewMemoryEntryClient(tx.config)
 	tx.MemoryInjection = NewMemoryInjectionClient(tx.config)
+	tx.OutboundMail = NewOutboundMailClient(tx.config)
 	tx.PermissionPreset = NewPermissionPresetClient(tx.config)
 	tx.PermissionRequest = NewPermissionRequestClient(tx.config)
 	tx.PipelineConfig = NewPipelineConfigClient(tx.config)
