@@ -94,6 +94,31 @@ func (o *PipelineOrchestrator) sweepRequeueableRuns(ctx context.Context) error {
 	return nil
 }
 
+// sweepMailApprovals expires pending outbound mails whose timeout has elapsed
+// and resumes the run when all mails for a stage run are decided.
+func (o *PipelineOrchestrator) sweepMailApprovals(ctx context.Context, allRunning []*ent.StageRun) error {
+	if o.opts.MailApprovalSweepFn == nil {
+		return nil
+	}
+	timeout := time.Duration(o.configCache.Number(ctx, mailApprovalTimeoutKey, defaultMailApprovalTimeout)) * time.Second
+	for _, run := range allRunning {
+		if run.Status != "awaiting_user" {
+			continue
+		}
+		allDone, prompt, err := o.opts.MailApprovalSweepFn(ctx, run.ID, timeout)
+		if err != nil {
+			slog.Warn("sweepMailApprovals", "runID", run.ID, "err", err)
+			continue
+		}
+		if allDone && prompt != "" {
+			if _, err := o.RequeueForUser(ctx, run.TaskID, prompt); err != nil {
+				slog.Warn("sweepMailApprovals: requeue", "task", run.TaskID, "err", err)
+			}
+		}
+	}
+	return nil
+}
+
 // sweepOrphanRuns reaps four zombie modes:
 //  1. Non-terminal stage_run whose parent task is parked (done/cancelled/on_hold).
 //  2. on_hold stage_run with a dead PID.

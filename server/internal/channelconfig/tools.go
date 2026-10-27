@@ -18,10 +18,11 @@ const (
 	ToolDashboardReply    = "dashboard_reply"
 	ToolRequestPermission = "request_permission"
 	ToolSetStageOutput    = "set_stage_output"
+	ToolRequestSend       = "request_send"
 )
 
 // ToolNames is every tool the bridge registers, in registration order.
-var ToolNames = []string{ToolDashboardReply, ToolRequestPermission, ToolSetStageOutput}
+var ToolNames = []string{ToolDashboardReply, ToolRequestPermission, ToolSetStageOutput, ToolRequestSend}
 
 // AllowListEntries returns ToolNames rendered as the `mcp__<server>__<tool>`
 // identifiers a spawn's --allowedTools takes.

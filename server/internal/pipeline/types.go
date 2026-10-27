@@ -426,6 +426,12 @@ type OrchestratorOptions struct {
 	// PlanUsageResets, when non-nil, is consulted in the 429 backstop; the
 	// orchestrator sets nextRetryAt to max(backoff, returned reset).
 	PlanUsageResets func(configDir string) *time.Time
+
+	// MailApprovalSweepFn is called per awaiting_user run during the tick sweep.
+	// It checks whether pending outbound mails have exceeded the timeout, expires
+	// them, and returns true + a resume prompt when all mails are decided (so the
+	// orchestrator can requeue). nil disables mail-approval sweeping.
+	MailApprovalSweepFn func(ctx context.Context, stageRunID string, timeout time.Duration) (allDone bool, resumePrompt string, err error)
 }
 
 // UsageGateDecision is the outcome of a plan-usage gate check. Defined here

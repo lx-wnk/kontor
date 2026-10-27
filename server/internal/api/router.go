@@ -38,6 +38,7 @@ import (
 	apimemory "github.com/lx-wnk/kontor/server/internal/api/memory"
 	apiobsidian "github.com/lx-wnk/kontor/server/internal/api/obsidian"
 	"github.com/lx-wnk/kontor/server/internal/api/onboarding"
+	"github.com/lx-wnk/kontor/server/internal/api/outboundmail"
 	planapi "github.com/lx-wnk/kontor/server/internal/api/plan"
 	apiplugins "github.com/lx-wnk/kontor/server/internal/api/plugins"
 	"github.com/lx-wnk/kontor/server/internal/api/presets"
@@ -200,6 +201,7 @@ type RouterDeps struct {
 	MCPHandler             http.Handler
 	ChannelReply           *agents.ChannelReplyHandler
 	ChannelStageOutput     *agents.ChannelStageOutputHandler
+	OutboundMailHandler    *outboundmail.Handler
 	PermissionPresetRepo   repo.PermissionPresetRepo
 	GrantsHandler          *grants.Handler
 	PluginRegistry         *plugin.Registry
@@ -466,6 +468,10 @@ func NewRouter(deps RouterDeps) http.Handler {
 			deps.ApplicationsHandler.Mount(r)
 		}
 
+		if deps.OutboundMailHandler != nil {
+			deps.OutboundMailHandler.Mount(r)
+		}
+
 		// Obsidian's manual index trigger stays session-authenticated like
 		// every other write path in this group, same as grants above: it
 		// runs a real write into the memory store, never mounted in the
@@ -658,6 +664,16 @@ func NewRouter(deps RouterDeps) http.Handler {
 			r.Use(authRateLimiter)
 			r.Use(mcp.McpAuthMiddleware(deps.ApiKeyRepo))
 			deps.TaskHandler.MountAgentIngress(r)
+		})
+	}
+
+	// Outbound-mail request ingress — bearer token auth via api_keys (MCP token),
+	// same auth model as agent-ingress above.
+	if deps.OutboundMailHandler != nil && deps.ApiKeyRepo != nil {
+		r.Group(func(r chi.Router) {
+			r.Use(authRateLimiter)
+			r.Use(mcp.McpAuthMiddleware(deps.ApiKeyRepo))
+			deps.OutboundMailHandler.MountIngress(r)
 		})
 	}
 

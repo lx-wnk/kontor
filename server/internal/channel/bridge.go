@@ -202,7 +202,42 @@ func registerTools(server *mcp.Server, dashboardURL, mcpToken, stageRunID string
 		}
 		return textResult("Stage output accepted."), nil, nil
 	})
+
+	// request_send tool — agent asks the dashboard to send a draft after human approval
+	type requestSendArgs struct {
+		Application string         `json:"application" jsonschema:"The resource ID of the MCP mail application whose server holds the draft."`
+		DraftRef    map[string]any `json:"draft_ref"   jsonschema:"Identifies the draft in the mailbox: {account, uid, folder}."`
+	}
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        channelconfig.ToolRequestSend,
+		Description: requestSendDesc,
+	}, func(ctx context.Context, req *mcp.CallToolRequest, args requestSendArgs) (*mcp.CallToolResult, any, error) {
+		if stageRunID == "" {
+			return errResult("No stageRunId — task is not orchestrator-managed."), nil, nil
+		}
+		if args.Application == "" {
+			return errResult("request_send requires an `application` (resource ID)."), nil, nil
+		}
+		if len(args.DraftRef) == 0 {
+			return errResult("request_send requires a `draft_ref` identifying the draft."), nil, nil
+		}
+		resp, apiErr := callDashboard(dashboardURL, mcpToken, "POST", "/api/outbound-mail/request",
+			map[string]any{
+				"stageRunId":  stageRunID,
+				"application": args.Application,
+				"draftRef":    args.DraftRef,
+			})
+		if apiErr != nil {
+			return errResult("request_send failed: " + apiErr.Error()), nil, nil
+		}
+		return textResult("Mail send request accepted. End your turn now — the dashboard will notify you when the operator decides. Response: " + resp), nil, nil
+	})
 }
+
+const requestSendDesc = `Request the dashboard to send a drafted email after operator approval. ` +
+	`The agent must have already created the draft via the mail application's draft tool. ` +
+	`Pass the application's resource ID and a draft_ref identifying the draft (account, uid, folder). ` +
+	`After calling this, end your turn — the dashboard parks the run until the operator approves or rejects.`
 
 // ─── HTTP server ──────────────────────────────────────────────────────────────
 

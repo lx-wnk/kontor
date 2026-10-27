@@ -29,6 +29,7 @@ import (
 	apianalytics "github.com/lx-wnk/kontor/server/internal/api/analytics"
 	apiapplications "github.com/lx-wnk/kontor/server/internal/api/applications"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudroutines"
+	"github.com/lx-wnk/kontor/server/internal/api/outboundmail"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudsessions"
 	coordapi "github.com/lx-wnk/kontor/server/internal/api/coord"
 	apicost "github.com/lx-wnk/kontor/server/internal/api/cost"
@@ -80,6 +81,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/kontorsession"
 	"github.com/lx-wnk/kontor/server/internal/materializer"
 	mcppkg "github.com/lx-wnk/kontor/server/internal/mcp"
+	"github.com/lx-wnk/kontor/server/internal/mailapproval"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 	"github.com/lx-wnk/kontor/server/internal/memory"
 	"github.com/lx-wnk/kontor/server/internal/merger"
@@ -713,6 +715,22 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		}
 	}
 
+	// Mail approval service — constructed before the orchestrator so the sweep
+	// closure can be injected. The HTTP handler is built after the orchestrator.
+	var mailService *mailapproval.Service
+	var outboundMailHandler *outboundmail.Handler
+	if entClient != nil {
+		mailService = mailapproval.New(mailapproval.Deps{
+			Mails:    repo.NewOutboundMailRepo(entClient),
+			Apps:     repo.NewMCPApplicationRepo(entClient),
+			Secrets:  repo.NewApplicationSecretRepo(entClient, box),
+			Tasks:    repo.NewTaskRepo(entClient),
+			Audit:    repo.NewAuditEventRepo(entClient),
+			Tools:    apiapplications.StdioToolCaller{},
+			HomeRoot: appHomeRoot(),
+		})
+	}
+
 	orch, err = provideOrchestrator(cfg, settingsSvc, entClient, taskBroadcaster, systemPromptRepo, spawnerResolver, cpStart, cpStop, memRepo, memRetriever, grantUsageRepo, repo.NewApplicationSecretRepo(entClient, box),
 		planUsageStore,
 		func() int { return settingsSvc.Int("usageGate.fiveHourPct") },
@@ -744,6 +762,25 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		rawDB = bundle.DB
 	}
 	taskHandler := provideTaskHandler(entClient, rawDB, orch, taskBroadcaster, refineReaderArg, settingsSvc.Bool("git.allowPull"), routerConfig.BypassAuth, checkpointSvc, newPushPermissionNotifier(wpSvc))
+
+	// Wire the mail-approval sweep on the orchestrator and construct the
+	// outbound-mail HTTP handler now that the orchestrator is available.
+	if orch != nil && mailService != nil {
+		orch.SetMailApprovalSweepFn(mailService.SweepTimedOut)
+		outboundMailRepo := repo.NewOutboundMailRepo(entClient)
+		outboundMailHandler = outboundmail.NewHandler(
+			mailService,
+			outboundMailRepo,
+			repo.NewStageRunRepo(entClient),
+			orch,
+			func(ctx context.Context, eventType, taskID string) {
+				taskBroadcaster.Broadcast(sse.TaskEvent{
+					Type:   eventType,
+					TaskID: taskID,
+				})
+			},
+		)
+	}
 
 	// Scheduler: recurring task firing engine + its REST handler. Reuses the task
 	// handler's create core, so it must be built after taskHandler. nil when no DB.
@@ -1214,6 +1251,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		CloudRoutinesHandler:   cloudRoutinesHandler,
 		ChannelReply:           agents.NewChannelReplyHandler(replyStore, apiKeyRepo, repo.NewStageRunRepo(entClient)),
 		ChannelStageOutput:     channelStageOutputHandler,
+		OutboundMailHandler:    outboundMailHandler,
 		PluginRegistry:         pluginRegistry,
 		PluginLifecycleHandler: pluginLifecycleHandler,
 		AuditEventRepo:         auditEventRepo,
