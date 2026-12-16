@@ -1,4 +1,4 @@
-package main
+package hookinstall
 
 import (
 	"bytes"
@@ -1054,4 +1054,31 @@ func TestUninstallRemovesLegacyAndQuotedPermissionHooks(t *testing.T) {
 
 func slicesEqual(a, b []string) bool {
 	return len(a) == len(b) && (len(a) == 0 || strings.Join(a, "\x00") == strings.Join(b, "\x00"))
+}
+
+func TestCheckFollowsInstallFromMissingToInstalledToOutdated(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+
+	state, path, err := Check()
+	if err != nil || state != StateMissing || path != filepath.Join(dir, "settings.json") {
+		t.Fatalf("before install: %s %s %v", state, path, err)
+	}
+	res, err := Install()
+	if err != nil || !res.Changed {
+		t.Fatalf("install: %+v %v", res, err)
+	}
+	if state, _, err = Check(); err != nil || state != StateInstalled {
+		t.Fatalf("after install: %s %v", state, err)
+	}
+	if res, err = Install(); err != nil || res.Changed {
+		t.Fatalf("second install must change nothing: %+v %v", res, err)
+	}
+	// A script left behind by an older binary.
+	if err := os.WriteFile(filepath.Join(dir, hookscript.Dir, hookscript.Name), []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if state, _, err = Check(); err != nil || state != StateOutdated {
+		t.Fatalf("stale script: %s %v", state, err)
+	}
 }

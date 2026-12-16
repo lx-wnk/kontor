@@ -111,3 +111,22 @@ func TestQuestionGoesToTheTerminalUnlessTheSessionIsArmed(t *testing.T) {
 		t.Fatalf("no broker: %q, want no decision", rec.Body.String())
 	}
 }
+
+func TestQuestionsOnlyBridgeNeverHoldsAToolCall(t *testing.T) {
+	h := newBridgeHandler(t)
+	b := heldquestion.New(nil)
+	h.SetQuestions(b)
+	h.SetQuestionsOnly(true)
+
+	rec := post(t, h.PermissionRequest, "/api/hooks/permission", preToolBody("s1", "Bash", "rm -rf build"), true)
+	if rec.Body.String() != "{}\n" {
+		t.Fatalf("armed Bash under questions-only: %q, want no decision", rec.Body.String())
+	}
+	done := make(chan struct{})
+	go func() { post(t, h.PermissionRequest, "/api/hooks/permission", askBody("s1"), true); close(done) }()
+	q := heldFor(t, b, "s1")
+	if err := b.Resolve(q.ID, heldquestion.Outcome{Action: heldquestion.ActionSkip}); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+}

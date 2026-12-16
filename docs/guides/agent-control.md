@@ -89,6 +89,9 @@ registering two Claude Code hooks:
 kontor hooks install
 ```
 
+Or, without a terminal: **Settings › Claude Code hooks › Install hooks** does the
+same and shows whether the installed hooks are current.
+
 That writes the hook script to `~/.claude/dashboard-hooks/` (mode `0700`,
 extracted from the binary — nothing needs to stay in a checkout) and registers a
 `PreToolUse` and a `Notification` entry in `~/.claude/settings.json` (or
@@ -136,7 +139,9 @@ answer goes back to Claude Code as the tool's answers, so the terminal never
 opens its question screen. **Skip** tells the agent you declined to answer.
 Unanswered, the hold lapses and the session asks in its terminal as before. An
 installation from before this change registered the entry without
-`AskUserQuestion`: re-run `kontor hooks install` and restart the session.
+`AskUserQuestion`; Settings › Claude Code hooks then reads *Installed by an
+older version* — click **Update hooks** (or re-run `kontor hooks install`) and
+restart the session.
 
 **Your own deny rules stay the floor.** A hook answering "allow" short-circuits
 Claude Code's permission evaluation entirely, deny rules included — so the bridge
@@ -147,13 +152,15 @@ such a call regardless of what the client sends. A rule shape the bridge cannot
 parse is treated as a match: it declines to offer rather than release something
 it did not understand.
 
-**The bridge is off under `DASHBOARD_AUTH=none`.** That mode drops JWT, leaving
-loopback and an `Origin` header any non-browser process sets for itself — so
-"a human decided" would reduce to "any local process decided", while a hook
-allow short-circuits Claude Code's own evaluation. The arm and respond endpoints
-are not mounted at all in that mode. Nothing is held, sessions prompt in their
-terminals as they do without the bridge, and the dashboard still reports that
-one is waiting there.
+**Under `DASHBOARD_AUTH=none` the bridge answers questions only.** That mode
+drops JWT, leaving loopback and an `Origin` header any non-browser process sets
+for itself — so "a human decided" would reduce to "any local process decided",
+while a hook allow short-circuits Claude Code's own evaluation. The respond
+endpoint is therefore not mounted and no tool call is held: permission prompts
+stay in the session's terminal, and the dashboard still reports that one is
+waiting there. Arming still works, for `AskUserQuestion` alone: an answer there
+does what typing it in the terminal does, the same reach
+`/api/agents/{pid}/answer-question` already has in that mode.
 
 The lapse is the important property: the hook answers "no decision", never
 "allow". A dashboard that is stopped, slow, or unreachable, a missing secret, a

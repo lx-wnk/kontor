@@ -7,7 +7,7 @@ import (
 )
 
 // Materialization records what one resource produced at one target. It is the
-// ownership proof: cmd/serve/hooks.go:252-263 established for settings.json
+// ownership proof: internal/hookinstall/hookinstall.go established for settings.json
 // that a marker inside a file is not proof of ownership because a copy carries
 // it too — the path is. This table holds those paths.
 type Materialization struct{ ent.Schema }

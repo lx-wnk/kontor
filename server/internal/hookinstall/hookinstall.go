@@ -1,4 +1,4 @@
-package main
+package hookinstall
 
 import (
 	"bytes"
@@ -54,12 +54,12 @@ const statusLineChainEnv = "KONTOR_STATUSLINE_CMD"
 // ours, for the same reason ownedDirs exists for the hooks.
 var statusLineOwnedDir = hookscript.Dir + string(os.PathSeparator) + hookscript.StatuslineName
 
-// newHooksCmd builds `agent-dashboard hooks`.
+// NewCommand builds `kontor hooks`.
 //
 // The permission bridge only reaches sessions whose settings name the hook, and
 // settings are read at session start. This command writes that entry; sessions
 // already running are unaffected and have to be restarted to pick it up.
-func newHooksCmd() *cobra.Command {
+func NewCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "hooks",
 		Short: "Install or remove the dashboard's Claude Code hooks",
@@ -84,39 +84,12 @@ func newHooksInstallCmd() *cobra.Command {
 			"script with " + statusLineChainEnv + ".\n\n" +
 			"Sessions read settings at start, so restart any session that should use it.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			path, err := resolveSettingsPath(settingsPath)
+			res, err := install(settingsPath, scriptPath, dryRun)
 			if err != nil {
 				return err
 			}
-			settings, err := readSettings(path)
-			if err != nil {
-				return err
-			}
-			script := scriptPath
-			if !dryRun || script == "" {
-				// A dry run still needs a path to print, but must not write the
-				// script out; fall back to the path it would use.
-				if dryRun {
-					script = filepath.Join(filepath.Dir(path), hookscript.Dir, hookscript.Name)
-				} else if script, err = materialiseHookScript(scriptPath, filepath.Dir(path)); err != nil {
-					return err
-				}
-			}
-
-			statusline := filepath.Join(filepath.Dir(path), hookscript.Dir, hookscript.StatuslineName)
-			if !dryRun {
-				if statusline, err = hookscript.InstallStatusline(filepath.Dir(path)); err != nil {
-					return err
-				}
-			}
-
-			permOutcome, err := applyPermissionHooks(settings, script)
-			if err != nil {
-				return err
-			}
-			statusLineOutcome, notice := applyStatusLine(settings, path, statusline)
+			path, script, statusline, notice, outcome := res.SettingsPath, res.Script, res.Statusline, res.Notice, res.outcome
 			fmt.Fprint(cmd.ErrOrStderr(), notice)
-			outcome := max(permOutcome, statusLineOutcome)
 			if outcome == hooksUnchanged {
 				if notice != "" {
 					fmt.Fprintf(cmd.OutOrStdout(), "permission hooks unchanged in %s, statusLine left alone (see above)\n", path)
@@ -126,12 +99,9 @@ func newHooksInstallCmd() *cobra.Command {
 				return nil
 			}
 			if dryRun {
-				out, _ := json.MarshalIndent(settings, "", "  ")
+				out, _ := json.MarshalIndent(res.settings, "", "  ")
 				fmt.Fprintf(cmd.OutOrStdout(), "%s\n", out)
 				return nil
-			}
-			if err := writeSettings(path, settings); err != nil {
-				return err
 			}
 			verb := "installed"
 			if outcome == hooksRepaired {
@@ -147,6 +117,101 @@ func newHooksInstallCmd() *cobra.Command {
 	cmd.Flags().StringVar(&scriptPath, "script", "", "use this script instead of the embedded one (development)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the resulting settings instead of writing them")
 	return cmd
+}
+
+// Result is what an install did.
+type Result struct {
+	SettingsPath string `json:"settingsPath"`
+	Script       string `json:"script"`
+	Statusline   string `json:"statusline"`
+	// Notice explains a statusLine of the user's own that was left alone.
+	Notice string `json:"notice,omitempty"`
+	// Changed is false when everything was already in place.
+	Changed bool `json:"changed"`
+
+	outcome  hooksOutcome
+	settings map[string]any
+}
+
+// Install writes the scripts and registers the hooks in the default settings
+// file, as `kontor hooks install` does. The dashboard calls it for users who
+// never open a terminal.
+func Install() (Result, error) { return install("", "", false) }
+
+func install(settingsOverride, scriptOverride string, dryRun bool) (Result, error) {
+	path, err := resolveSettingsPath(settingsOverride)
+	if err != nil {
+		return Result{}, err
+	}
+	settings, err := readSettings(path)
+	if err != nil {
+		return Result{}, err
+	}
+	script := scriptOverride
+	if !dryRun || script == "" {
+		// A dry run still needs a path to print, but must not write the
+		// script out; fall back to the path it would use.
+		if dryRun {
+			script = filepath.Join(filepath.Dir(path), hookscript.Dir, hookscript.Name)
+		} else if script, err = materialiseHookScript(scriptOverride, filepath.Dir(path)); err != nil {
+			return Result{}, err
+		}
+	}
+
+	statusline := filepath.Join(filepath.Dir(path), hookscript.Dir, hookscript.StatuslineName)
+	if !dryRun {
+		if statusline, err = hookscript.InstallStatusline(filepath.Dir(path)); err != nil {
+			return Result{}, err
+		}
+	}
+
+	permOutcome, err := applyPermissionHooks(settings, script)
+	if err != nil {
+		return Result{}, err
+	}
+	statusLineOutcome, notice := applyStatusLine(settings, path, statusline)
+	res := Result{SettingsPath: path, Script: script, Statusline: statusline, Notice: notice,
+		outcome: max(permOutcome, statusLineOutcome), settings: settings}
+	res.Changed = res.outcome != hooksUnchanged
+	if res.Changed && !dryRun {
+		if err := writeSettings(path, settings); err != nil {
+			return Result{}, err
+		}
+	}
+	return res, nil
+}
+
+// State is whether the hooks in the default settings file match this binary.
+type State string
+
+const (
+	StateInstalled State = "installed"
+	StateOutdated  State = "outdated" // registered, but an older entry or script
+	StateMissing   State = "missing"
+)
+
+// Check reports the State without writing anything. err is set when the
+// settings file cannot be read or holds a shape install would refuse.
+func Check() (State, string, error) {
+	path, err := resolveSettingsPath("")
+	if err != nil {
+		return "", "", err
+	}
+	settings, err := readSettings(path)
+	if err != nil {
+		return "", path, err
+	}
+	dir := filepath.Dir(path)
+	outcome, err := applyPermissionHooks(settings, filepath.Join(dir, hookscript.Dir, hookscript.Name))
+	switch {
+	case err != nil:
+		return "", path, err
+	case outcome == hooksInstalled:
+		return StateMissing, path, nil
+	case outcome == hooksRepaired || !hookscript.Current(dir):
+		return StateOutdated, path, nil
+	}
+	return StateInstalled, path, nil
 }
 
 func newHooksUninstallCmd() *cobra.Command {

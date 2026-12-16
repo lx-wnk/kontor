@@ -8,7 +8,7 @@ import (
 
 // Outcome is what happened, or would happen, at one target.
 //
-// Three of these are cmd/serve/hooks.go's outcome set (hooks.go:265-271),
+// Three of these are internal/hookinstall/hookinstall.go's outcome set (hooksOutcome),
 // which this component adopts rather than reinvents; created, conflict,
 // foreign and unsupported are the cases a per-file artefact adds to a
 // per-settings-key one.

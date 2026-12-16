@@ -265,6 +265,10 @@ func (h *Handler) PermissionRequest(w http.ResponseWriter, r *http.Request) {
 		h.questionRequest(r.Context(), w, body)
 		return
 	}
+	if h.questionsOnly {
+		writeNoDecision(w)
+		return
+	}
 
 	decision, ok := h.permissions.hold(r.Context(), body)
 	if !ok {

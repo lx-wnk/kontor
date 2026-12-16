@@ -85,7 +85,7 @@ func TestClassify_AFileCarryingOurMarkerIsStillForeignWithoutARecord(t *testing.
 	got, err := materializer.Classify(path, want(t, "v1"), "")
 	require.NoError(t, err)
 	require.Equal(t, materializer.OutcomeForeign, got,
-		"a marker is not proof of ownership; the record is (cmd/serve/hooks.go:252-263)")
+		"a marker is not proof of ownership; the record is (internal/hookinstall/hookinstall.go)")
 }
 
 func TestClassify_ASymlinkAtTheTargetIsForeign(t *testing.T) {

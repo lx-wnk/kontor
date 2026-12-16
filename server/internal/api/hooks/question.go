@@ -18,7 +18,7 @@ const askUserQuestionTool = "AskUserQuestion"
 // questionHoldTimeout is how long an armed session's question waits for an
 // answer here before Claude Code shows it in the terminal instead. It stays
 // under the hook script's curl --max-time (590s), which stays under the hook
-// `timeout` written into settings (600s, cmd/serve/hooks.go).
+// `timeout` written into settings (600s, internal/hookinstall/hookinstall.go).
 const questionHoldTimeout = 580 * time.Second
 
 // SetQuestions installs the broker that holds AskUserQuestion calls. Without

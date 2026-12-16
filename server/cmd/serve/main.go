@@ -12,6 +12,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/channel"
 	"github.com/lx-wnk/kontor/server/internal/channelconfig"
 	"github.com/lx-wnk/kontor/server/internal/cli"
+	"github.com/lx-wnk/kontor/server/internal/hookinstall"
 	versionpkg "github.com/lx-wnk/kontor/server/internal/version"
 	"github.com/lx-wnk/kontor/server/serverapp"
 )
@@ -82,7 +83,7 @@ func main() {
 	}
 	root.AddCommand(ptyhostCmd)
 
-	root.AddCommand(newLiveCmd(), newPtyHostCmd(), newHooksCmd())
+	root.AddCommand(newLiveCmd(), newPtyHostCmd(), hookinstall.NewCommand())
 	cli.Register(root)
 
 	root.AddCommand(serve)

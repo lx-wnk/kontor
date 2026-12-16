@@ -37,6 +37,7 @@ const AppSettings = defineAsyncComponent(() => import('@/features/settings/compo
 const MemorySettings = defineAsyncComponent(() => import('@/features/settings/components/MemorySettings.vue'))
 const ResourceSettings = defineAsyncComponent(() => import('@/features/settings/components/ResourceSettings.vue'))
 const ApplicationSettings = defineAsyncComponent(() => import('@/features/settings/components/ApplicationSettings.vue'))
+const HooksSettings = defineAsyncComponent(() => import('@/features/settings/components/HooksSettings.vue'))
 
 const { preference: themePref, setTheme } = useTheme()
 const { authEnabled } = useUser()
@@ -49,7 +50,7 @@ function reopenOnboarding() {
 }
 
 // --- Nav ---
-type Section = 'appearance' | 'apiKeys' | 'grants' | 'registry' | 'applications' | 'memory' | 'remotes' | 'permissionPresets' | 'analytics' | 'systemPrompts' | 'plugins' | 'notifications' | 'providers' | 'tracker' | 'projects' | 'spawners' | 'pipelineConfig' | 'server' | 'obsidian' | 'github'
+type Section = 'appearance' | 'apiKeys' | 'grants' | 'registry' | 'applications' | 'memory' | 'remotes' | 'permissionPresets' | 'analytics' | 'systemPrompts' | 'plugins' | 'notifications' | 'providers' | 'tracker' | 'projects' | 'spawners' | 'pipelineConfig' | 'server' | 'obsidian' | 'github' | 'hooks'
 const activeSection = ref<Section>('appearance')
 
 // Nav model — drives the sidebar list. requiresAuth items only show when auth is on.
@@ -62,6 +63,7 @@ const SECTIONS: readonly { id: Section, icon: string, label: string, requiresAut
   { id: 'memory', icon: '🧠', label: 'Memory' },
   { id: 'obsidian', icon: '🗒', label: 'Obsidian' },
   { id: 'github', icon: '⑂', label: 'GitHub' },
+  { id: 'hooks', icon: '⚓', label: 'Claude Code hooks' },
   { id: 'remotes', icon: '⌂', label: 'My Remotes', requiresAuth: true },
   { id: 'permissionPresets', icon: '⚿', label: 'Permissions' },
   { id: 'analytics', icon: '📊', label: 'Analytics' },
@@ -667,6 +669,11 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
         <!-- GitHub -->
         <section v-else-if="activeSection === 'github'">
           <GitHubSettings />
+        </section>
+
+        <!-- Claude Code hooks -->
+        <section v-else-if="activeSection === 'hooks'">
+          <HooksSettings />
         </section>
 
         <!-- Remotes -->

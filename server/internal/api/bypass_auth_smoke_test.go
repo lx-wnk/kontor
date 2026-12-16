@@ -439,10 +439,13 @@ func TestBypassAuth_DoesNotMountThePermissionBridgeDecisions(t *testing.T) {
 		t.Fatalf("chi.Walk: %v", err)
 	}
 
-	for _, route := range []string{"POST /api/hooks/permission/respond", "POST /api/hooks/permission/arm"} {
-		if mounted[route] {
-			t.Errorf("%s is mounted under bypass — any local process could answer a prompt", route)
-		}
+	if mounted["POST /api/hooks/permission/respond"] {
+		t.Error("POST /api/hooks/permission/respond is mounted under bypass — any local process could answer a prompt")
+	}
+	// Arming stays: under bypass it reaches AskUserQuestion only, which the
+	// handler enforces (TestQuestionsOnlyBridgeNeverHoldsAToolCall).
+	if !mounted["POST /api/hooks/permission/arm"] {
+		t.Error("arming is gone under bypass; questions could not reach the dashboard")
 	}
 	// The ingress stays: without arming nothing is held, so it answers "no
 	// decision" and the session falls back to its terminal prompt, which the

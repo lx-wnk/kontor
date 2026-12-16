@@ -75,6 +75,8 @@ type Handler struct {
 	// questions holds AskUserQuestion calls of armed sessions. Nil sends the
 	// tool to the terminal. See question.go.
 	questions *heldquestion.Broker
+	// questionsOnly: see SetQuestionsOnly.
+	questionsOnly bool
 }
 
 // SessionCWDFn returns the working directory the scanner reports for a session,

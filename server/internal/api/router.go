@@ -281,6 +281,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 	hooksHandler := hooks.New(deps.Config.HooksSecret, deps.HookStore, rescan, hookEnforcer)
 	hooksHandler.SetSessionCWD(newSessionCWDLookup(getAgents))
 	hooksHandler.SetQuestions(deps.Questions)
+	hooksHandler.SetQuestionsOnly(deps.Config.BypassAuth)
 	r.Post("/api/hooks/event", hooksHandler.Event)
 	r.Post("/api/hooks/pre-tool", hooksHandler.PreTool)
 	// Permission bridge ingress, secret-authenticated like the two above. The
@@ -625,10 +626,18 @@ func NewRouter(deps RouterDeps) http.Handler {
 		// evaluation. Without arming nothing is ever held, so the bridge
 		// degrades to the terminal prompt it already falls back to, and the
 		// dashboard still reports that a session is waiting there.
+		//
+		// Arming stays mounted in both modes: under DASHBOARD_AUTH=none it
+		// only reaches AskUserQuestion (SetQuestionsOnly), whose answer is what
+		// typing in the terminal does, like /api/agents/{pid}/answer-question.
+		r.Post("/api/hooks/permission/arm", hooksHandler.PermissionArm)
 		if !deps.Config.BypassAuth {
 			r.Post("/api/hooks/permission/respond", hooksHandler.PermissionRespond)
-			r.Post("/api/hooks/permission/arm", hooksHandler.PermissionArm)
 		}
+		// Writes the caller's own ~/.claude/settings.json, the same thing
+		// `kontor hooks install` does; the global same-origin check applies.
+		r.Get("/api/hooks/bridge", hooksHandler.Bridge)
+		r.Post("/api/hooks/install", hooksHandler.InstallHooks)
 		// Nil under DASHBOARD_AUTH=none, same as CapabilityDecisions above: with
 		// JWT off there is no human on the other end of this endpoint, only any
 		// local process, so it would offer a decision nothing can meaningfully make.
