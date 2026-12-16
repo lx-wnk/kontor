@@ -31,7 +31,7 @@ const meta = computed<ProviderMeta | null>(() => {
   <span
     v-if="meta"
     :title="`Provider: ${meta.label}`"
-    class="inline-block ml-1.5 px-1 text-[9px] font-semibold border rounded align-middle tracking-wider"
+    class="inline-block ml-1.5 px-1 text-[0.5625rem] font-semibold border rounded align-middle tracking-wider"
     :class="meta.classes"
   >{{ meta.emoji }}</span>
 </template>

@@ -76,12 +76,12 @@ async function handleCreate(): Promise<void> {
 <template>
   <section class="border-t border-line pt-3 flex flex-col gap-2" data-testid="worktree-panel">
     <div class="flex items-center justify-between">
-      <h4 class="text-[11px] font-semibold uppercase tracking-[0.5px] text-fg-mute">
+      <h4 class="text-[0.6875rem] font-semibold uppercase tracking-[0.5px] text-fg-mute">
         Worktree
       </h4>
       <button
         type="button"
-        class="text-[10px] uppercase tracking-[0.5px] text-fg-mute hover:text-fg disabled:opacity-50"
+        class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute hover:text-fg disabled:opacity-50"
         :disabled="isLoading"
         title="Refresh worktree status"
         @click="refresh"
@@ -92,12 +92,12 @@ async function handleCreate(): Promise<void> {
 
     <!-- No worktree yet — offer to create one -->
     <template v-if="!worktreePath">
-      <p class="text-[11px] text-fg-mute italic">
+      <p class="text-[0.6875rem] text-fg-mute italic">
         No worktree for this task.
       </p>
       <button
         type="button"
-        class="self-start text-[11px] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+        class="self-start text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
         :disabled="isLoading"
         data-testid="worktree-create-btn"
         @click="handleCreate"
@@ -107,13 +107,13 @@ async function handleCreate(): Promise<void> {
     </template>
 
     <template v-else>
-      <p v-if="!status && !isLoading" class="text-[11px] text-fg-mute italic">
+      <p v-if="!status && !isLoading" class="text-[0.6875rem] text-fg-mute italic">
         No worktree status available.
       </p>
 
-      <dl v-if="status" class="grid grid-cols-[auto_1fr] gap-y-1.5 gap-x-4 text-[13px]">
+      <dl v-if="status" class="grid grid-cols-[auto_1fr] gap-y-1.5 gap-x-4 text-[0.8125rem]">
         <div class="contents">
-          <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+          <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
             Branch
           </dt>
           <dd class="font-mono text-xs text-fg truncate" data-testid="worktree-panel-branch">
@@ -121,7 +121,7 @@ async function handleCreate(): Promise<void> {
           </dd>
         </div>
         <div class="contents">
-          <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+          <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
             Ahead / Behind
           </dt>
           <dd class="font-mono text-xs text-fg" data-testid="worktree-panel-ahead-behind">
@@ -136,25 +136,25 @@ async function handleCreate(): Promise<void> {
           </dd>
         </div>
         <div class="contents">
-          <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+          <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
             Files
           </dt>
           <dd class="text-fg" data-testid="worktree-panel-files">
             {{ status.fileCount }}
             <span
               v-if="status.dirty"
-              class="ml-2 inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-px rounded border bg-warning-soft text-warning-text border-warning-line"
+              class="ml-2 inline-flex items-center gap-1 text-[0.625rem] font-mono px-1.5 py-px rounded border bg-warning-soft text-warning-text border-warning-line"
             >
               <span aria-hidden="true">●</span> dirty
             </span>
             <span
               v-else
-              class="ml-2 inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-px rounded border bg-raised text-fg-mute border-line"
+              class="ml-2 inline-flex items-center gap-1 text-[0.625rem] font-mono px-1.5 py-px rounded border bg-raised text-fg-mute border-line"
             >clean</span>
           </dd>
         </div>
         <div class="contents">
-          <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+          <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
             Path
           </dt>
           <dd class="font-mono text-xs text-fg truncate">
@@ -176,7 +176,7 @@ async function handleCreate(): Promise<void> {
         <!-- Copy path -->
         <button
           type="button"
-          class="text-[11px] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+          class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
           aria-label="Copy worktree path"
           data-testid="worktree-copy-btn"
           @click="copyPath"
@@ -190,7 +190,7 @@ async function handleCreate(): Promise<void> {
           :href="editorHrefComputed"
           target="_blank"
           rel="noopener noreferrer"
-          class="text-[11px] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+          class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
           data-testid="worktree-open-btn"
         >
           Open
@@ -198,7 +198,7 @@ async function handleCreate(): Promise<void> {
         <AppSelect
           v-model="editorScheme"
           :options="editorSchemeOptions"
-          class="text-[11px]"
+          class="text-[0.6875rem]"
           aria-label="Editor scheme"
           data-testid="worktree-editor-scheme"
         />
@@ -207,7 +207,7 @@ async function handleCreate(): Promise<void> {
         <template v-if="!confirmingRemove">
           <button
             type="button"
-            class="text-[11px] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+            class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
             :disabled="isLoading"
             data-testid="worktree-remove-btn"
             @click="handleRemove"
@@ -218,12 +218,12 @@ async function handleCreate(): Promise<void> {
 
         <!-- Dirty confirm prompt -->
         <template v-else>
-          <span class="text-[11px] text-amber-600 dark:text-amber-400">
+          <span class="text-[0.6875rem] text-amber-600 dark:text-amber-400">
             Discard {{ status?.fileCount ?? 0 }} uncommitted change{{ (status?.fileCount ?? 0) === 1 ? '' : 's' }}?
           </span>
           <button
             type="button"
-            class="text-[11px] px-2 py-1 rounded border bg-raised text-red-600 dark:text-red-400 border-red-300/60 dark:border-red-700/60 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+            class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-red-600 dark:text-red-400 border-red-300/60 dark:border-red-700/60 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
             data-testid="worktree-confirm-remove-btn"
             @click="confirmRemove"
           >
@@ -231,7 +231,7 @@ async function handleCreate(): Promise<void> {
           </button>
           <button
             type="button"
-            class="text-[11px] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
             data-testid="worktree-cancel-remove-btn"
             @click="confirmingRemove = false"
           >
@@ -242,7 +242,7 @@ async function handleCreate(): Promise<void> {
 
       <p
         v-if="status"
-        class="text-[10px] text-fg-mute"
+        class="text-[0.625rem] text-fg-mute"
       >
         Refreshes every 30 s while this modal is open.
       </p>

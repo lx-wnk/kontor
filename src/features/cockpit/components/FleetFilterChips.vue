@@ -20,7 +20,7 @@ defineExpose({ focusAll: () => root.value?.querySelector<HTMLElement>('[data-tes
       type="button"
       :data-testid="`fleet-chip-${filter.value}`"
       :aria-pressed="filter.value === modelValue"
-      class="cursor-pointer rounded-full border px-3 py-1 text-[12px] focus-visible:outline-2 focus-visible:outline-accent"
+      class="cursor-pointer rounded-full border px-3 py-1 text-[0.75rem] focus-visible:outline-2 focus-visible:outline-accent"
       :class="filter.value === modelValue ? 'border-accent bg-accent-soft text-fg' : 'border-line-strong text-fg-mute'"
       @click="emit('update:modelValue', filter.value)"
     >

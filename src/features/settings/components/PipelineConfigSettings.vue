@@ -65,7 +65,7 @@ const stageModelOptions = AVAILABLE_MODELS.map(model => ({ value: model, label: 
 <template>
   <div class="flex flex-col gap-6">
     <div>
-      <h3 class="text-[17px] font-bold text-fg mb-1">
+      <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
         Pipeline Configuration
       </h3>
       <p class="text-xs text-fg-mute">
@@ -87,7 +87,7 @@ const stageModelOptions = AVAILABLE_MODELS.map(model => ({ value: model, label: 
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label
-              class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1"
+              class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1"
               for="pc-parallel"
             >
               Max Parallel Orchestrators
@@ -100,14 +100,14 @@ const stageModelOptions = AVAILABLE_MODELS.map(model => ({ value: model, label: 
               max="20"
               class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus:outline-none focus:border-blue-500"
             >
-            <p class="text-[11px] text-fg-mute mt-0.5">
+            <p class="text-[0.6875rem] text-fg-mute mt-0.5">
               Concurrent agent-driven stage slots (1–20).
             </p>
           </div>
 
           <div>
             <label
-              class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1"
+              class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1"
               for="pc-timeout"
             >
               Stage Timeout (seconds)
@@ -119,7 +119,7 @@ const stageModelOptions = AVAILABLE_MODELS.map(model => ({ value: model, label: 
               min="0"
               class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus:outline-none focus:border-blue-500"
             >
-            <p class="text-[11px] text-fg-mute mt-0.5">
+            <p class="text-[0.6875rem] text-fg-mute mt-0.5">
               SIGTERM is sent after this many seconds. Set to 0 to disable.
             </p>
           </div>
@@ -132,7 +132,7 @@ const stageModelOptions = AVAILABLE_MODELS.map(model => ({ value: model, label: 
           <h4 class="text-sm font-semibold text-fg mb-0.5">
             Per-Stage Settings
           </h4>
-          <p class="text-[11px] text-fg-mute">
+          <p class="text-[0.6875rem] text-fg-mute">
             Configure the spawner and model used for each pipeline stage. The model only applies to Claude-native spawners.
           </p>
         </div>
@@ -141,7 +141,7 @@ const stageModelOptions = AVAILABLE_MODELS.map(model => ({ value: model, label: 
           <div v-for="stage in STAGES" :key="stage" class="grid grid-cols-2 gap-3 items-end">
             <div>
               <label
-                class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1"
+                class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1"
                 :for="`pc-spawner-${stage}`"
               >
                 {{ STAGE_LABELS[stage] }} — Spawner
@@ -155,7 +155,7 @@ const stageModelOptions = AVAILABLE_MODELS.map(model => ({ value: model, label: 
             </div>
             <div>
               <label
-                class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1"
+                class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1"
                 :for="`pc-model-${stage}`"
               >
                 {{ STAGE_LABELS[stage] }} — Model

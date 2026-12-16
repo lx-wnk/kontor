@@ -106,7 +106,7 @@ async function renewSession() {
             type="button"
             data-testid="kontor-login"
             title="Login expired. Opens this session's terminal, where /login can finish"
-            class="h-7 rounded-md border border-warning-line px-2.5 text-[12px] text-warning-text"
+            class="h-7 rounded-md border border-warning-line px-2.5 text-[0.75rem] text-warning-text"
             @click="showTerminal = true"
           >
             Log in
@@ -116,7 +116,7 @@ async function renewSession() {
             data-testid="kontor-new"
             title="Ends this session and starts a fresh one"
             :disabled="!running"
-            class="h-7 rounded-md border border-line-strong px-2.5 text-[12px] text-fg-soft disabled:opacity-50"
+            class="h-7 rounded-md border border-line-strong px-2.5 text-[0.75rem] text-fg-soft disabled:opacity-50"
             @click="renewSession"
           >
             New
@@ -125,7 +125,7 @@ async function renewSession() {
             type="button"
             data-testid="kontor-end"
             :disabled="!running"
-            class="h-7 rounded-md border border-line-strong px-2.5 text-[12px] text-fg-soft disabled:opacity-50"
+            class="h-7 rounded-md border border-line-strong px-2.5 text-[0.75rem] text-fg-soft disabled:opacity-50"
             @click="end"
           >
             End
@@ -139,10 +139,10 @@ async function renewSession() {
 
     <div v-else class="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <header class="flex items-center gap-3">
-        <h2 id="kontor-title" class="text-[14px] font-medium text-fg">
+        <h2 id="kontor-title" class="text-[0.875rem] font-medium text-fg">
           Kontor
         </h2>
-        <span data-testid="kontor-state" class="font-mono text-[10px] uppercase tracking-widest text-fg-mute">
+        <span data-testid="kontor-state" class="font-mono text-[0.625rem] uppercase tracking-widest text-fg-mute">
           {{ STATE_LABELS[status] }}
         </span>
         <span class="flex-grow" />
@@ -151,7 +151,7 @@ async function renewSession() {
           data-testid="kontor-new"
           title="Ends this session and starts a fresh one; text in the input becomes its first prompt"
           :disabled="!running"
-          class="h-7 rounded-md border border-line-strong px-2.5 text-[12px] text-fg-soft disabled:opacity-50"
+          class="h-7 rounded-md border border-line-strong px-2.5 text-[0.75rem] text-fg-soft disabled:opacity-50"
           @click="renewSession"
         >
           New
@@ -160,7 +160,7 @@ async function renewSession() {
           type="button"
           data-testid="kontor-end"
           :disabled="!running"
-          class="h-7 rounded-md border border-line-strong px-2.5 text-[12px] text-fg-soft disabled:opacity-50"
+          class="h-7 rounded-md border border-line-strong px-2.5 text-[0.75rem] text-fg-soft disabled:opacity-50"
           @click="end"
         >
           End
@@ -169,33 +169,33 @@ async function renewSession() {
       </header>
 
       <div class="min-h-0 flex-1 overflow-hidden rounded-lg border border-line bg-app">
-        <p data-testid="kontor-empty" class="p-4 text-[12.5px] text-fg-faint">
+        <p data-testid="kontor-empty" class="p-4 text-[0.78125rem] text-fg-faint">
           {{ busy || running ? 'Starting a Kontor session…' : 'No session. Ask for anything below to start one.' }}
         </p>
       </div>
 
       <div class="flex flex-col gap-2">
-        <label for="kontor-input" class="text-[12.5px] text-fg-mute">
+        <label for="kontor-input" class="text-[0.78125rem] text-fg-mute">
           Or ask for anything — tasks, this interface, the system itself
         </label>
 
         <div class="rounded-xl border border-line-strong bg-app overflow-hidden">
           <div class="flex items-center gap-2.5 px-3.5 h-11">
-            <span aria-hidden="true" class="font-mono text-[13px] text-accent">›</span>
+            <span aria-hidden="true" class="font-mono text-[0.8125rem] text-accent">›</span>
             <input
               id="kontor-input"
               v-model="text"
               data-testid="kontor-input"
               type="text"
               placeholder="Ask Kontor, or go to pipeline"
-              class="flex-grow bg-transparent text-[14.5px] text-fg outline-none"
+              class="flex-grow bg-transparent text-[0.90625rem] text-fg outline-none"
               @keydown.enter.prevent="submit"
             >
             <button
               type="button"
               data-testid="kontor-input-submit"
               :disabled="reading.kind === 'empty' || busy"
-              class="h-7 rounded-md border border-line-strong px-2.5 text-[12px] text-fg-soft disabled:opacity-50"
+              class="h-7 rounded-md border border-line-strong px-2.5 text-[0.75rem] text-fg-soft disabled:opacity-50"
               @click="submit"
             >
               {{ busy ? 'Working…' : 'Enter' }}
@@ -209,21 +209,21 @@ async function renewSession() {
           >
             <span
               data-testid="kontor-reading-label"
-              class="font-mono text-[10px] rounded px-1.5 py-0.5 border border-line-strong text-fg-soft shrink-0"
+              class="font-mono text-[0.625rem] rounded px-1.5 py-0.5 border border-line-strong text-fg-soft shrink-0"
             >{{ reading.label }}</span>
             <!--
             Flex gap separates badge and sentence on screen but not in the text
             layer; without this, textContent read "GO TOSwitches to…".
           -->
             <span class="sr-only">: </span>
-            <span data-testid="kontor-reading-will" class="text-[12.5px] text-fg-mute leading-snug">{{ reading.will }}</span>
+            <span data-testid="kontor-reading-will" class="text-[0.78125rem] text-fg-mute leading-snug">{{ reading.will }}</span>
           </div>
         </div>
 
-        <p v-if="problem || error" data-testid="kontor-input-problem" role="alert" class="text-[12.5px] text-warning-text">
+        <p v-if="problem || error" data-testid="kontor-input-problem" role="alert" class="text-[0.78125rem] text-warning-text">
           {{ problem || error }}
         </p>
-        <p v-else class="text-[12px] text-fg-faint">
+        <p v-else class="text-[0.75rem] text-fg-faint">
           The reading above is what Enter does. Only readings this screen can carry out are offered.
         </p>
       </div>

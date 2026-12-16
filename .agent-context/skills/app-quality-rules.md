@@ -49,4 +49,5 @@ Give the agent an Apple-design skill (HIG + WWDC: animations, gestures, transiti
 - Applied: `dvh` for the shell and dialogs; upload bytes sniffed, SVG refused; workspace drag edge scroll, no text selection, Escape cancel and touch from md up (lx-wnk/kontor#577).
 - Already true: dark surfaces lift (app < card < raised); `color-mix(in oklch, …)` tokens; no Google Fonts; DOMPurify on rendered markdown; rate limiter on.
 - Applied: `--line` / `--line-strong` are alpha (`color-mix(in oklch, slate-400|500 N%, transparent)`), tuned to match the old solid colours on `--card` in both themes, checked with before/after screenshots.
-- Open: font sizes are fixed px (`text-[12.5px]`) and ignore the user's browser font size. The sidebar nav has a 2px gap between items (hover blink, minor).
+- Applied: font sizes in `rem` (`text-[0.75rem]`, never `text-[12px]`), so they follow the browser font size; hub canvas text stays px.
+- Open: the sidebar nav has a 2px gap between items (hover blink, minor).

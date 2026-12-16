@@ -60,26 +60,26 @@ async function openNote() {
     <button type="button" aria-label="Close card" class="absolute right-2 top-1.5 cursor-pointer text-fg-mute hover:text-fg" @click="emit('close')">
       ✕
     </button>
-    <h4 class="mb-0.5 pr-5 text-[13px] font-semibold text-fg">
+    <h4 class="mb-0.5 pr-5 text-[0.8125rem] font-semibold text-fg">
       {{ note.title }}
     </h4>
-    <p data-testid="hub-note-path" class="mb-1.5 break-all font-mono text-[10px] text-fg-faint">
+    <p data-testid="hub-note-path" class="mb-1.5 break-all font-mono text-[0.625rem] text-fg-faint">
       {{ note.path }}
     </p>
-    <p class="text-[12px] text-fg-mute">
+    <p class="text-[0.75rem] text-fg-mute">
       {{ sectorLabel }}
     </p>
-    <p data-testid="hub-note-meta" class="text-[12px] text-fg-mute">
+    <p data-testid="hub-note-meta" class="text-[0.75rem] text-fg-mute">
       changed {{ changed }} · {{ count(note.links.length, 'link') }} · {{ count(note.backlinks.length, 'backlink') }}
     </p>
     <div v-for="group in chipGroups" :key="group.kind" role="group" :aria-label="group.label" class="my-1.5 flex flex-wrap items-center gap-1">
-      <span class="text-[10.5px] text-fg-faint">{{ group.label }}</span>
+      <span class="text-[0.65625rem] text-fg-faint">{{ group.label }}</span>
       <button
         v-for="target in group.notes"
         :key="target.index"
         type="button"
         :data-testid="`hub-note-${group.kind}`"
-        class="cursor-pointer rounded-full border border-line-strong px-[7px] text-[10.5px] text-fg-soft hover:bg-raised"
+        class="cursor-pointer rounded-full border border-line-strong px-[7px] text-[0.65625rem] text-fg-soft hover:bg-raised"
         @click="emit('fly', target.index)"
       >
         {{ target.title }}
@@ -99,7 +99,7 @@ async function openNote() {
         Open in Obsidian
       </AppButton>
     </div>
-    <p v-if="openError" role="alert" class="mt-1.5 text-[12px] text-danger-text">
+    <p v-if="openError" role="alert" class="mt-1.5 text-[0.75rem] text-danger-text">
       {{ openError }}
     </p>
   </div>

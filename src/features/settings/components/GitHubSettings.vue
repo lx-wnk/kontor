@@ -109,7 +109,7 @@ async function save() {
 <template>
   <div class="flex flex-col gap-4">
     <div>
-      <h3 class="text-[17px] font-bold text-fg mb-1">
+      <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
         GitHub
       </h3>
       <p class="text-xs text-fg-mute">
@@ -132,7 +132,7 @@ async function save() {
 
       <div class="grid grid-cols-1 gap-3 max-w-md">
         <div>
-          <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1">Token source</label>
+          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Token source</label>
           <AppSelect
             v-model="form.tokenSource"
             :options="TOKEN_SOURCE_OPTIONS"
@@ -140,7 +140,7 @@ async function save() {
             data-testid="github-token-source"
             class="w-full"
           />
-          <p class="text-[11px] text-fg-mute mt-1">
+          <p class="text-[0.6875rem] text-fg-mute mt-1">
             <template v-if="fromGhCLI">
               Read from <code>gh</code> at each start, so no token is stored here. The server refuses to start if <code>gh</code> is missing or logged out.
             </template>
@@ -150,7 +150,7 @@ async function save() {
           </p>
         </div>
         <div v-if="!fromGhCLI">
-          <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="github-token">Token</label>
+          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="github-token">Token</label>
           <input
             id="github-token"
             v-model="form.token"
@@ -162,7 +162,7 @@ async function save() {
           >
         </div>
         <div>
-          <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="github-repos">Repositories</label>
+          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="github-repos">Repositories</label>
           <input
             id="github-repos"
             v-model="form.repos"
@@ -173,7 +173,7 @@ async function save() {
           >
         </div>
         <div>
-          <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="github-baseurl">Base URL</label>
+          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="github-baseurl">Base URL</label>
           <input
             id="github-baseurl"
             v-model="form.baseURL"

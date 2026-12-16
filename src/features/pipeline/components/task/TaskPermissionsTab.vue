@@ -22,19 +22,19 @@ async function submitGrant(): Promise<void> {
 <template>
   <section class="p-5">
     <div v-if="pendingRequests.length > 0" class="mb-4">
-      <h3 class="text-[11px] uppercase text-fg-mute mb-2 tracking-[0.5px]">
+      <h3 class="text-[0.6875rem] uppercase text-fg-mute mb-2 tracking-[0.5px]">
         Pending runtime requests ({{ pendingRequests.length }})
       </h3>
       <TaskPendingRequests />
     </div>
 
     <div class="border border-line rounded-md px-3.5 py-3 mb-3 bg-app">
-      <h3 class="text-[11px] uppercase text-fg-mute mb-1 tracking-[0.5px]">
+      <h3 class="text-[0.6875rem] uppercase text-fg-mute mb-1 tracking-[0.5px]">
         Grant a tool permission
       </h3>
-      <p class="text-[11px] text-fg-mute mb-2.5 leading-relaxed">
+      <p class="text-[0.6875rem] text-fg-mute mb-2.5 leading-relaxed">
         Pre-approve a tool before Retry — useful when the agent hit a permission wall.
-        Examples: <code class="bg-raised px-[3px] rounded text-[11px]">Write</code>, <code class="bg-raised px-[3px] rounded text-[11px]">Bash</code> with pattern <code class="bg-raised px-[3px] rounded text-[11px]">npm run *</code>
+        Examples: <code class="bg-raised px-[3px] rounded text-[0.6875rem]">Write</code>, <code class="bg-raised px-[3px] rounded text-[0.6875rem]">Bash</code> with pattern <code class="bg-raised px-[3px] rounded text-[0.6875rem]">npm run *</code>
       </p>
       <div class="flex gap-2 items-center">
         <label for="perm-tool" class="sr-only">Tool</label>
@@ -57,19 +57,19 @@ async function submitGrant(): Promise<void> {
           Grant
         </AppButton>
       </div>
-      <p v-if="permError" class="text-[11px] text-danger-text mt-1.5">
+      <p v-if="permError" class="text-[0.6875rem] text-danger-text mt-1.5">
         {{ permError }}
       </p>
     </div>
 
     <div v-if="permissions.length > 0">
-      <h3 class="text-[11px] uppercase text-fg-mute mb-2 tracking-[0.5px]">
+      <h3 class="text-[0.6875rem] uppercase text-fg-mute mb-2 tracking-[0.5px]">
         Granted permissions
       </h3>
       <div v-for="p in permissions" :key="p.id" class="flex gap-2.5 px-2.5 py-1.5 text-xs border-b border-line">
         <span class="font-semibold text-fg min-w-[80px]">{{ p.tool }}</span>
         <span v-if="p.pattern" class="font-mono text-fg-mute flex-1">{{ p.pattern }}</span>
-        <span class="text-[10px] text-fg-mute">{{ p.decidedBy }}</span>
+        <span class="text-[0.625rem] text-fg-mute">{{ p.decidedBy }}</span>
       </div>
     </div>
     <div v-if="permissions.length === 0 && pendingRequests.length === 0" class="text-fg-mute text-xs text-center py-8">

@@ -75,7 +75,7 @@ async function onRemove() {
 
 <template>
   <div class="flex h-full min-h-0 flex-col gap-3" :data-testid="`workspace-page-${pageId}`">
-    <div v-if="locked" role="alert" data-testid="workspace-locked" class="flex flex-wrap items-center gap-2 rounded-md bg-warning-soft px-3 py-2 text-[12.5px] text-warning-text">
+    <div v-if="locked" role="alert" data-testid="workspace-locked" class="flex flex-wrap items-center gap-2 rounded-md bg-warning-soft px-3 py-2 text-[0.78125rem] text-warning-text">
       <p>{{ locked.message }}</p>
       <button v-if="locked.kind === 'unreadable'" type="button" data-testid="workspace-reset" class="rounded-md border border-line-strong px-2.5 py-1" @click="reset">
         Reset to default
@@ -84,7 +84,7 @@ async function onRemove() {
         Retry
       </button>
     </div>
-    <p v-if="saveError" role="alert" data-testid="workspace-save-error" class="rounded-md bg-danger-soft px-3 py-2 text-[12.5px] text-danger-text">
+    <p v-if="saveError" role="alert" data-testid="workspace-save-error" class="rounded-md bg-danger-soft px-3 py-2 text-[0.78125rem] text-danger-text">
       {{ saveError }}
     </p>
     <WorkspaceEditBar

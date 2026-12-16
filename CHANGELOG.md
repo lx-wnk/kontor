@@ -951,6 +951,7 @@ Preparing the first public release.
 - The xterm terminal view now enables screen-reader mode.
 - The Task modal's close button now has an accessible label.
 - Toast auto-dismiss now pauses while a toast has keyboard focus.
+- Font sizes are now set in `rem` instead of fixed `px`, so text follows the browser's font-size setting. At the default size nothing changes. Text drawn on the hub canvas stays in `px`.
 
 ### Docs
 

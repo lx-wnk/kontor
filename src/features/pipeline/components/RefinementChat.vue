@@ -320,7 +320,7 @@ function handleOptionClick(option: string) {
 
           <div
             v-if="msg.role === 'user'"
-            class="self-end max-w-[85%] px-3 py-2 rounded-xl rounded-br-sm bg-raised text-fg-mute leading-relaxed break-words text-[13px] font-mono whitespace-pre-wrap"
+            class="self-end max-w-[85%] px-3 py-2 rounded-xl rounded-br-sm bg-raised text-fg-mute leading-relaxed break-words text-[0.8125rem] font-mono whitespace-pre-wrap"
           >
             <div v-if="msg.images?.length" class="flex flex-wrap gap-1.5 mb-1.5">
               <img
@@ -386,7 +386,7 @@ function handleOptionClick(option: string) {
             alt="attachment"
           >
           <button
-            class="absolute -top-1.5 -right-1.5 w-[18px] h-[18px] rounded-full bg-raised border border-line-strong text-fg-mute text-[10px] cursor-pointer flex items-center justify-center leading-none p-0 hover:bg-red-500 hover:text-white hover:border-red-500"
+            class="absolute -top-1.5 -right-1.5 w-[18px] h-[18px] rounded-full bg-raised border border-line-strong text-fg-mute text-[0.625rem] cursor-pointer flex items-center justify-center leading-none p-0 hover:bg-red-500 hover:text-white hover:border-red-500"
             @click="removeImage(idx)"
           >
             ✕
@@ -420,7 +420,7 @@ function handleOptionClick(option: string) {
         <textarea
           ref="textareaEl"
           v-model="inputText"
-          class="flex-1 px-3 py-2 rounded-xl border border-line bg-raised text-fg placeholder:text-fg-faint text-[13px] font-mono leading-relaxed resize-none overflow-y-auto min-h-9 max-h-40 transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent disabled:opacity-45"
+          class="flex-1 px-3 py-2 rounded-xl border border-line bg-raised text-fg placeholder:text-fg-faint text-[0.8125rem] font-mono leading-relaxed resize-none overflow-y-auto min-h-9 max-h-40 transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent disabled:opacity-45"
           placeholder="Message..."
           rows="1"
           :disabled="isStreaming || slotBusy"
@@ -457,7 +457,7 @@ function handleOptionClick(option: string) {
   border-radius: 12px 12px 12px 4px;
   line-height: 1.65;
   word-break: break-word;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   background: #f8fafc;
   color: #334155;
   border: 1px solid #e2e8f0;
@@ -513,7 +513,7 @@ function handleOptionClick(option: string) {
 .dark .markdown-body :deep(blockquote) { border-left-color: #475569; color: #94a3b8; }
 .markdown-body :deep(hr) { border: none; border-top: 1px solid #e2e8f0; margin: 8px 0; }
 .dark .markdown-body :deep(hr) { border-top-color: #334155; }
-.markdown-body :deep(table) { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 12px; }
+.markdown-body :deep(table) { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 0.75rem; }
 .markdown-body :deep(th), .markdown-body :deep(td) {
   border: 1px solid #e2e8f0;
   padding: 4px 8px;

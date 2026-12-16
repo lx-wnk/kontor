@@ -132,8 +132,8 @@ async function createPage(event: KeyboardEvent): Promise<void> {
           class="min-w-0 flex flex-col transition-opacity duration-150 motion-reduce:transition-none"
           :class="expanded ? 'opacity-100 delay-75' : 'opacity-0 delay-0'"
         >
-          <span class="text-[13px] font-semibold text-fg truncate leading-tight">Agent Overview</span>
-          <span class="flex items-center gap-1 text-[10px] text-fg-faint whitespace-nowrap" role="status">
+          <span class="text-[0.8125rem] font-semibold text-fg truncate leading-tight">Agent Overview</span>
+          <span class="flex items-center gap-1 text-[0.625rem] text-fg-faint whitespace-nowrap" role="status">
             <span
               class="w-1.5 h-1.5 rounded-full shrink-0"
               :class="live ? 'bg-success motion-safe:animate-pulse' : 'bg-warning'"
@@ -145,7 +145,7 @@ async function createPage(event: KeyboardEvent): Promise<void> {
         <button
           type="button"
           data-testid="sidebar-pin"
-          class="ml-auto text-fg-faint hover:text-fg text-[14px] rounded px-1 min-h-[28px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+          class="ml-auto text-fg-faint hover:text-fg text-[0.875rem] rounded px-1 min-h-[28px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
           :aria-expanded="pinned"
           :aria-label="pinned ? 'Unpin sidebar' : 'Pin sidebar open'"
           @click="togglePinned"
@@ -178,7 +178,7 @@ async function createPage(event: KeyboardEvent): Promise<void> {
           >
             <template v-if="badgeFor(item.view) !== null" #badge>
               <span
-                class="text-[9px] rounded-full px-1.5 py-0.5"
+                class="text-[0.5625rem] rounded-full px-1.5 py-0.5"
                 :class="badgeDanger(item.view)
                   ? 'bg-red-500 text-white font-bold'
                   : 'bg-raised text-fg-mute'"
@@ -206,12 +206,12 @@ async function createPage(event: KeyboardEvent): Promise<void> {
             class="h-10 shrink-0"
           >
             <div v-if="creatingPage" class="flex h-full items-center gap-3 px-2.5">
-              <span class="text-[16px] w-5 shrink-0 text-center text-fg-mute" aria-hidden="true">+</span>
+              <span class="text-[1rem] w-5 shrink-0 text-center text-fg-mute" aria-hidden="true">+</span>
               <input
                 data-testid="nav-new-page-input"
                 aria-label="New page title"
                 placeholder="Page title"
-                class="min-w-0 flex-1 rounded-md border border-line-strong bg-app px-2 py-1 text-[12.5px] text-fg"
+                class="min-w-0 flex-1 rounded-md border border-line-strong bg-app px-2 py-1 text-[0.78125rem] text-fg"
                 @input="($event.target as HTMLInputElement).setCustomValidity('')"
                 @keydown.enter.prevent="createPage"
                 @keydown.esc.prevent="cancelNewPage"

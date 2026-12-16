@@ -21,7 +21,7 @@ watch(error, (msg) => {
     </div>
     <template v-else>
       <div>
-        <h3 class="text-[12px] font-semibold uppercase tracking-wider text-fg-mute mb-2">
+        <h3 class="text-[0.75rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
           Scratchpads
         </h3>
         <div v-if="scratchpads.length === 0" class="text-sm text-fg-mute">
@@ -43,7 +43,7 @@ watch(error, (msg) => {
       </div>
 
       <div>
-        <h3 class="text-[12px] font-semibold uppercase tracking-wider text-fg-mute mb-2">
+        <h3 class="text-[0.75rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
           Active locks
         </h3>
         <div v-if="locks.length === 0" class="text-sm text-fg-mute">

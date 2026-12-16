@@ -184,15 +184,15 @@ function closeEditor(): void {
   <div class="flex flex-col gap-3">
     <!-- Scope strip: which CLAUDE_CONFIG_DIR these capabilities resolved against. -->
     <div v-if="scopeLabel || engineVersion || builtinsMayBeStale" class="flex items-center gap-2 flex-wrap">
-      <span v-if="scopeLabel" class="text-[11px] text-fg-mute px-1.5 py-0.5 rounded bg-raised">
+      <span v-if="scopeLabel" class="text-[0.6875rem] text-fg-mute px-1.5 py-0.5 rounded bg-raised">
         {{ scopeLabel }}
       </span>
-      <span v-if="engineVersion" class="text-[11px] text-fg-faint">
+      <span v-if="engineVersion" class="text-[0.6875rem] text-fg-faint">
         engine v{{ engineVersion }}
       </span>
       <span
         v-if="builtinsMayBeStale"
-        class="text-[11px] text-amber-700 dark:text-amber-400 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/30"
+        class="text-[0.6875rem] text-amber-700 dark:text-amber-400 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/30"
         title="The engine version differs from the version the built-in command list was curated against; built-ins shown may be out of date."
       >
         built-ins may be stale
@@ -203,7 +203,7 @@ function closeEditor(): void {
       <div class="flex bg-raised rounded-md overflow-hidden">
         <button
           type="button"
-          class="px-3 py-1.5 text-[13px] font-sans border-none cursor-pointer transition-all"
+          class="px-3 py-1.5 text-[0.8125rem] font-sans border-none cursor-pointer transition-all"
           :class="activeTab === 'skills' ? 'bg-blue-600 text-white' : 'bg-transparent text-fg-mute hover:text-fg-soft'"
           @click="activeTab = 'skills'"
         >
@@ -211,7 +211,7 @@ function closeEditor(): void {
         </button>
         <button
           type="button"
-          class="px-3 py-1.5 text-[13px] font-sans border-none cursor-pointer transition-all"
+          class="px-3 py-1.5 text-[0.8125rem] font-sans border-none cursor-pointer transition-all"
           :class="activeTab === 'commands' ? 'bg-blue-600 text-white' : 'bg-transparent text-fg-mute hover:text-fg-soft'"
           @click="activeTab = 'commands'"
         >
@@ -219,7 +219,7 @@ function closeEditor(): void {
         </button>
         <button
           type="button"
-          class="px-3 py-1.5 text-[13px] font-sans border-none cursor-pointer transition-all"
+          class="px-3 py-1.5 text-[0.8125rem] font-sans border-none cursor-pointer transition-all"
           :class="activeTab === 'memory' ? 'bg-blue-600 text-white' : 'bg-transparent text-fg-mute hover:text-fg-soft'"
           @click="activeTab = 'memory'"
         >
@@ -233,7 +233,7 @@ function closeEditor(): void {
       />
       <button
         type="button"
-        class="bg-raised text-fg-mute border-none rounded-md px-3 py-1.5 text-[13px] font-sans cursor-pointer hover:text-fg-soft"
+        class="bg-raised text-fg-mute border-none rounded-md px-3 py-1.5 text-[0.8125rem] font-sans cursor-pointer hover:text-fg-soft"
         :disabled="isLoading"
         @click="refresh"
       >
@@ -259,17 +259,17 @@ function closeEditor(): void {
           <h3 class="text-sm font-semibold text-fg m-0">
             {{ skill.name }}
           </h3>
-          <span class="text-[11px] text-fg-mute px-1.5 py-0.5 rounded bg-raised">{{ skill.source }}</span>
+          <span class="text-[0.6875rem] text-fg-mute px-1.5 py-0.5 rounded bg-raised">{{ skill.source }}</span>
           <button
             v-if="skill.editable && skill.path"
             type="button"
-            class="ml-auto text-[11px] text-blue-600 dark:text-blue-400 border-none bg-transparent cursor-pointer hover:underline"
+            class="ml-auto text-[0.6875rem] text-blue-600 dark:text-blue-400 border-none bg-transparent cursor-pointer hover:underline"
             @click="openEditor(skill.path)"
           >
             Edit
           </button>
         </header>
-        <p v-if="skill.description" class="text-[12px] text-fg-mute m-0 leading-relaxed">
+        <p v-if="skill.description" class="text-[0.75rem] text-fg-mute m-0 leading-relaxed">
           {{ skill.description }}
         </p>
       </article>
@@ -292,25 +292,25 @@ function closeEditor(): void {
           <h3 class="text-sm font-semibold text-fg m-0">
             {{ cmd.name }}
           </h3>
-          <span class="text-[11px] text-fg-mute px-1.5 py-0.5 rounded bg-raised">{{ cmd.source }}</span>
+          <span class="text-[0.6875rem] text-fg-mute px-1.5 py-0.5 rounded bg-raised">{{ cmd.source }}</span>
           <button
             v-if="cmd.editable && cmd.path"
             type="button"
-            class="ml-auto text-[11px] text-blue-600 dark:text-blue-400 border-none bg-transparent cursor-pointer hover:underline"
+            class="ml-auto text-[0.6875rem] text-blue-600 dark:text-blue-400 border-none bg-transparent cursor-pointer hover:underline"
             @click.stop="openEditor(cmd.path)"
           >
             Edit
           </button>
-          <span class="text-[11px] text-fg-faint" :class="cmd.editable && cmd.path ? '' : 'ml-auto'">
+          <span class="text-[0.6875rem] text-fg-faint" :class="cmd.editable && cmd.path ? '' : 'ml-auto'">
             {{ expandedCommand === commandKey(cmd) ? '▲ hide' : '▼ show body' }}
           </span>
         </header>
-        <p v-if="cmd.description" class="text-[12px] text-fg-mute m-0 leading-relaxed">
+        <p v-if="cmd.description" class="text-[0.75rem] text-fg-mute m-0 leading-relaxed">
           {{ cmd.description }}
         </p>
         <pre
           v-if="expandedCommand === commandKey(cmd)"
-          class="bg-app border border-line rounded p-2 text-[11px] text-fg-soft m-0 mt-1 overflow-x-auto max-h-[400px] overflow-y-auto whitespace-pre-wrap break-words font-mono"
+          class="bg-app border border-line rounded p-2 text-[0.6875rem] text-fg-soft m-0 mt-1 overflow-x-auto max-h-[400px] overflow-y-auto whitespace-pre-wrap break-words font-mono"
         >{{ cmd.body }}</pre>
       </article>
     </div>
@@ -326,18 +326,18 @@ function closeEditor(): void {
         class="bg-card border border-line rounded-md p-3 flex flex-col gap-1"
       >
         <header class="flex items-baseline gap-2 flex-wrap">
-          <span class="text-[11px] text-fg-mute px-1.5 py-0.5 rounded bg-raised">{{ mem.scope }}</span>
-          <code class="text-[12px] text-fg font-mono break-all">{{ mem.path }}</code>
+          <span class="text-[0.6875rem] text-fg-mute px-1.5 py-0.5 rounded bg-raised">{{ mem.scope }}</span>
+          <code class="text-[0.75rem] text-fg font-mono break-all">{{ mem.path }}</code>
           <button
             v-if="mem.editable"
             type="button"
-            class="ml-auto text-[11px] text-blue-600 dark:text-blue-400 border-none bg-transparent cursor-pointer hover:underline"
+            class="ml-auto text-[0.6875rem] text-blue-600 dark:text-blue-400 border-none bg-transparent cursor-pointer hover:underline"
             @click="openEditor(mem.path)"
           >
             Edit
           </button>
         </header>
-        <p class="text-[11px] text-fg-mute m-0">
+        <p class="text-[0.6875rem] text-fg-mute m-0">
           {{ formatBytes(mem.size) }} · modified {{ formatTimestamp(mem.mtime) }}
         </p>
       </article>
@@ -351,9 +351,9 @@ function closeEditor(): void {
     >
       <div class="bg-card border border-line rounded-lg shadow-xl w-full max-w-3xl max-h-[85dvh] flex flex-col">
         <header class="flex items-center gap-2 p-3 border-b border-line">
-          <span class="text-[11px] text-fg-mute px-1.5 py-0.5 rounded bg-raised">{{ editorSource }}</span>
-          <code class="text-[12px] text-fg font-mono break-all flex-1">{{ editorPath }}</code>
-          <span v-if="isDirty" class="text-[11px] text-amber-600 dark:text-amber-400">● unsaved</span>
+          <span class="text-[0.6875rem] text-fg-mute px-1.5 py-0.5 rounded bg-raised">{{ editorSource }}</span>
+          <code class="text-[0.75rem] text-fg font-mono break-all flex-1">{{ editorPath }}</code>
+          <span v-if="isDirty" class="text-[0.6875rem] text-amber-600 dark:text-amber-400">● unsaved</span>
           <button
             type="button"
             class="text-fg-mute border-none bg-transparent cursor-pointer hover:text-fg-soft text-lg leading-none px-1"
@@ -366,19 +366,19 @@ function closeEditor(): void {
 
         <div
           v-if="editorConflict"
-          class="m-3 mb-0 px-3 py-2 rounded bg-amber-100 dark:bg-amber-900/30 text-[12px] text-amber-800 dark:text-amber-300 flex items-center gap-2"
+          class="m-3 mb-0 px-3 py-2 rounded bg-amber-100 dark:bg-amber-900/30 text-[0.75rem] text-amber-800 dark:text-amber-300 flex items-center gap-2"
         >
           <span class="flex-1">File changed on disk since you loaded it. Reload to get the latest (your edits will be lost).</span>
           <button
             type="button"
-            class="text-[11px] font-semibold text-amber-900 dark:text-amber-200 border border-amber-400 rounded px-2 py-0.5 cursor-pointer hover:bg-amber-200/50"
+            class="text-[0.6875rem] font-semibold text-amber-900 dark:text-amber-200 border border-amber-400 rounded px-2 py-0.5 cursor-pointer hover:bg-amber-200/50"
             @click="reloadEditor"
           >
             Reload
           </button>
         </div>
 
-        <p v-if="editorError" class="m-3 mb-0 text-red-600 dark:text-red-400 text-[12px]">
+        <p v-if="editorError" class="m-3 mb-0 text-red-600 dark:text-red-400 text-[0.75rem]">
           {{ editorError }}
         </p>
 
@@ -387,7 +387,7 @@ function closeEditor(): void {
             v-if="!editorLoading"
             v-model="editorContent"
             spellcheck="false"
-            class="w-full h-full min-h-[320px] resize-none bg-app border border-line rounded p-2 text-[12px] text-fg-soft font-mono focus:outline-none focus:border-blue-500"
+            class="w-full h-full min-h-[320px] resize-none bg-app border border-line rounded p-2 text-[0.75rem] text-fg-soft font-mono focus:outline-none focus:border-blue-500"
           />
           <p v-else class="text-fg-mute text-sm m-auto">
             Loading file...
@@ -395,17 +395,17 @@ function closeEditor(): void {
         </div>
 
         <footer class="flex items-center gap-2 p-3 border-t border-line">
-          <span class="text-[11px] text-fg-faint mr-auto">{{ editorContent.length }} chars</span>
+          <span class="text-[0.6875rem] text-fg-faint mr-auto">{{ editorContent.length }} chars</span>
           <button
             type="button"
-            class="bg-raised text-fg-mute border-none rounded-md px-3 py-1.5 text-[13px] cursor-pointer hover:text-fg-soft"
+            class="bg-raised text-fg-mute border-none rounded-md px-3 py-1.5 text-[0.8125rem] cursor-pointer hover:text-fg-soft"
             @click="closeEditor"
           >
             Cancel
           </button>
           <button
             type="button"
-            class="bg-blue-600 text-white border-none rounded-md px-3 py-1.5 text-[13px] cursor-pointer hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="bg-blue-600 text-white border-none rounded-md px-3 py-1.5 text-[0.8125rem] cursor-pointer hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
             :disabled="!isDirty || editorSaving || editorLoading"
             @click="saveEditor"
           >

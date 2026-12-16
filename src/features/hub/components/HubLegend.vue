@@ -35,7 +35,7 @@ const visibleRows = computed(() => ROWS.filter(row => row.minLevel === undefined
       role="region"
       aria-label="Map legend"
       data-testid="hub-legend"
-      class="mb-1.5 max-w-[16rem] rounded-[10px] border border-line-strong bg-card px-3 py-2.5 text-[11px] text-fg-mute shadow-lg"
+      class="mb-1.5 max-w-[16rem] rounded-[10px] border border-line-strong bg-card px-3 py-2.5 text-[0.6875rem] text-fg-mute shadow-lg"
     >
       <ul class="flex flex-col gap-1">
         <li v-for="row in visibleRows" :key="row.text" class="flex items-center gap-1.5">

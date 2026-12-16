@@ -248,7 +248,7 @@ async function onCreateAndRefine(): Promise<void> {
         class="font-mono"
         @input="onSlugInput"
       />
-      <p id="details-slug-hint" data-testid="details-slug-hint" class="text-[11px] text-fg-faint">
+      <p id="details-slug-hint" data-testid="details-slug-hint" class="text-[0.6875rem] text-fg-faint">
         {{ slugHint }}
       </p>
     </div>

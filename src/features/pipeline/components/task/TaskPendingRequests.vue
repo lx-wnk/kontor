@@ -36,20 +36,20 @@ const { onResolve, onResolveAll } = useInjectedTaskActions()
         >{{ req.pattern }}</span>
         <span
           v-if="req.reRequestCount && req.reRequestCount > 1"
-          class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400"
+          class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[0.625rem] font-medium bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400"
           :title="`Requested ${req.reRequestCount} times`"
         >
           {{ req.reRequestCount }}x re-requests
         </span>
         <span
           v-if="req.outsideSafeList"
-          class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400"
+          class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[0.625rem] font-medium bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400"
           title="Granting this approves a command outside the safe allow-list (exception, this task only)."
         >
           outside safe-list
         </span>
       </div>
-      <p v-if="req.reason" class="text-[11px] text-fg-mute mt-1 leading-relaxed">
+      <p v-if="req.reason" class="text-[0.6875rem] text-fg-mute mt-1 leading-relaxed">
         {{ req.reason }}
       </p>
       <div class="flex gap-1.5 mt-2">

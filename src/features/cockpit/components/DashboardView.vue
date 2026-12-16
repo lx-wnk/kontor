@@ -119,9 +119,9 @@ defineExpose({ rosterAgents })
     @update:group-by="setDashboardGroup($event)"
     @update:search-query="searchQuery = $event"
   />
-  <div v-if="chipEmptiedRoster" role="status" class="flex items-center gap-3 py-8 text-[13px] text-fg-mute">
+  <div v-if="chipEmptiedRoster" role="status" class="flex items-center gap-3 py-8 text-[0.8125rem] text-fg-mute">
     <span>No agents match this filter.</span>
-    <button type="button" data-testid="fleet-show-all" class="cursor-pointer rounded-full border border-line-strong px-3 py-1 text-[12px] text-fg focus-visible:outline-2 focus-visible:outline-accent" @click="showAll">
+    <button type="button" data-testid="fleet-show-all" class="cursor-pointer rounded-full border border-line-strong px-3 py-1 text-[0.75rem] text-fg focus-visible:outline-2 focus-visible:outline-accent" @click="showAll">
       Show all
     </button>
   </div>

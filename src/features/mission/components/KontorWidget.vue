@@ -116,19 +116,19 @@ onKeyStroke('Escape', () => {
     @click="grow"
     @keydown.enter.prevent="grow"
   >
-    <span data-testid="kontor-collapsed-state" class="shrink-0 font-mono text-[11px]" :class="state === 'waiting' ? 'text-warning-text' : state === 'working' ? 'text-success-text' : 'text-fg-mute'">
+    <span data-testid="kontor-collapsed-state" class="shrink-0 font-mono text-[0.6875rem]" :class="state === 'waiting' ? 'text-warning-text' : state === 'working' ? 'text-success-text' : 'text-fg-mute'">
       ● {{ state }}
     </span>
-    <b class="shrink-0 text-[13px] text-fg">Kontor</b>
-    <span data-testid="kontor-collapsed-last" class="min-w-0 flex-1 truncate text-[12.5px] text-fg-soft">{{ last }}</span>
-    <kbd class="shrink-0 rounded border border-line-strong px-1 font-mono text-[10px] text-fg-mute">/</kbd>
+    <b class="shrink-0 text-[0.8125rem] text-fg">Kontor</b>
+    <span data-testid="kontor-collapsed-last" class="min-w-0 flex-1 truncate text-[0.78125rem] text-fg-soft">{{ last }}</span>
+    <kbd class="shrink-0 rounded border border-line-strong px-1 font-mono text-[0.625rem] text-fg-mute">/</kbd>
   </div>
 
   <Teleport to="body">
     <div v-if="open" ref="overlay" data-testid="kontor-expanded" class="fixed z-40 flex flex-col overflow-hidden rounded-xl border border-accent bg-card shadow-2xl transition-[height] duration-200 motion-reduce:transition-none" :style="box">
       <KontorTile class="h-full min-h-0 flex-1">
         <template #actions>
-          <button type="button" data-testid="kontor-collapse" title="Minimize Kontor (Esc)" class="h-7 rounded-md border border-line-strong px-2.5 text-[12px] text-fg-soft hover:border-accent hover:text-fg" @click="collapse">
+          <button type="button" data-testid="kontor-collapse" title="Minimize Kontor (Esc)" class="h-7 rounded-md border border-line-strong px-2.5 text-[0.75rem] text-fg-soft hover:border-accent hover:text-fg" @click="collapse">
             Minimize ▾
           </button>
         </template>

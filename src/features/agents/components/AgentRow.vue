@@ -86,13 +86,13 @@ async function handleResolve(outcome: 'granted' | 'denied') {
       />
 
       <!-- Project emoji + name -->
-      <span aria-hidden="true" class="text-[14px] shrink-0">{{ getIdentity(agent.projectPath).emoji }}</span>
+      <span aria-hidden="true" class="text-[0.875rem] shrink-0">{{ getIdentity(agent.projectPath).emoji }}</span>
       <span class="font-semibold text-sm text-fg shrink-0 w-[156px] overflow-hidden text-ellipsis whitespace-nowrap">
         {{ projectTitle }}
       </span>
 
       <!-- Model -->
-      <span class="font-mono text-[11px] text-fg-faint shrink-0 w-16">{{ shortModel(agent.model ?? null) }}</span>
+      <span class="font-mono text-[0.6875rem] text-fg-faint shrink-0 w-16">{{ shortModel(agent.model ?? null) }}</span>
 
       <!-- Current action — calm middle column; status is shown via the dot, not by recoloring -->
       <span class="flex-1 min-w-0 text-xs text-fg-mute overflow-hidden text-ellipsis whitespace-nowrap">
@@ -125,12 +125,12 @@ async function handleResolve(outcome: 'granted' | 'denied') {
 
       <!-- Liveness (right rail) — always shown so every row carries a timestamp -->
       <span
-        class="font-mono text-[11px] shrink-0 w-[76px] text-right"
+        class="font-mono text-[0.6875rem] shrink-0 w-[76px] text-right"
         :class="stalled ? 'text-warning-text' : 'text-fg-faint'"
       >{{ relActivity }}</span>
 
       <!-- Cost -->
-      <span class="font-mono text-[11px] text-success-text shrink-0 w-[52px] text-right">
+      <span class="font-mono text-[0.6875rem] text-success-text shrink-0 w-[52px] text-right">
         <span v-if="agent.costUnknown" class="text-fg-mute" title="Cost unknown">?</span>
         <template v-else>{{ formatCost(agent.costEstimate) }}</template>
       </span>
@@ -138,7 +138,7 @@ async function handleResolve(outcome: 'granted' | 'denied') {
       <!-- Expand chevron -->
       <span
         aria-hidden="true"
-        class="text-fg-faint text-[11px] shrink-0 transition-transform duration-150"
+        class="text-fg-faint text-[0.6875rem] shrink-0 transition-transform duration-150"
         :class="expanded ? 'rotate-90' : ''"
       >▸</span>
     </button>
@@ -150,9 +150,9 @@ async function handleResolve(outcome: 'granted' | 'denied') {
       @click.stop
     >
       <div class="flex gap-1.5 flex-wrap mb-2.5 items-center">
-        <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-raised text-fg-mute">PID {{ agent.pid }}</span>
-        <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-raised text-fg-mute">{{ totalTokenCount(agent.tokenUsage).toLocaleString() }} tok</span>
-        <span v-if="burnRate !== '—'" class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-raised text-fg-mute">{{ burnRate }}</span>
+        <span class="font-mono text-[0.6875rem] px-1.5 py-0.5 rounded bg-raised text-fg-mute">PID {{ agent.pid }}</span>
+        <span class="font-mono text-[0.6875rem] px-1.5 py-0.5 rounded bg-raised text-fg-mute">{{ totalTokenCount(agent.tokenUsage).toLocaleString() }} tok</span>
+        <span v-if="burnRate !== '—'" class="font-mono text-[0.6875rem] px-1.5 py-0.5 rounded bg-raised text-fg-mute">{{ burnRate }}</span>
         <AppBadge :variant="agentDisplayStatus(agent)" />
         <AppBadge
           v-if="agent.internalProcess"
@@ -163,13 +163,13 @@ async function handleResolve(outcome: 'granted' | 'denied') {
         />
         <span
           v-if="stalled"
-          class="text-[10px] font-medium px-1 py-0.5 rounded bg-warning-soft text-warning-text"
+          class="text-[0.625rem] font-medium px-1 py-0.5 rounded bg-warning-soft text-warning-text"
           title="Agent is active but has produced no output for 3+ minutes"
         >stalled</span>
         <span
           v-else-if="awaitingInput"
           data-testid="agent-awaiting-input"
-          class="text-[10px] font-medium px-1 py-0.5 rounded bg-neutral-soft text-neutral-text"
+          class="text-[0.625rem] font-medium px-1 py-0.5 rounded bg-neutral-soft text-neutral-text"
           title="The agent finished its turn — it will not do anything else until you send it something"
         >your turn</span>
       </div>

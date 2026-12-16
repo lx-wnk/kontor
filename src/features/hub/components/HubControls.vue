@@ -46,7 +46,7 @@ const COLUMN_STYLE = { 'right': `${CONTROLS_RIGHT_INSET_PX}px`, 'gap': `${CONTRO
       :key="option.level"
       type="button"
       :aria-pressed="option.level === level"
-      class="cursor-pointer px-2.5 py-1 text-[12px]"
+      class="cursor-pointer px-2.5 py-1 text-[0.75rem]"
       :class="option.level === level ? 'bg-accent-soft text-fg' : 'text-fg-mute'"
       @click="emit('level', option.level)"
     >

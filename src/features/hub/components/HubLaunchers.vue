@@ -34,7 +34,7 @@ function at(i: number) {
       :data-testid="`hub-launcher-${launcher.id}`"
       :aria-label="launcher.label"
       :title="`${launcher.label} (${i + 1})`"
-      class="group pointer-events-auto absolute left-0 top-0 flex size-10 -translate-1/2 cursor-pointer items-center justify-center rounded-full border bg-card text-[14px] outline-none hover:border-accent focus-visible:border-accent"
+      class="group pointer-events-auto absolute left-0 top-0 flex size-10 -translate-1/2 cursor-pointer items-center justify-center rounded-full border bg-card text-[0.875rem] outline-none hover:border-accent focus-visible:border-accent"
       :class="[
         launcher.kind === 'new-page' ? 'border-dashed border-line-strong text-accent' : 'border-line-strong text-fg',
         easing && 'motion-safe:transition-transform motion-safe:duration-[380ms] motion-safe:ease-out',
@@ -45,7 +45,7 @@ function at(i: number) {
       <span aria-hidden="true">{{ launcher.icon }}</span>
       <span
         aria-hidden="true"
-        class="pointer-events-none absolute hidden whitespace-nowrap rounded-[5px] border border-line-strong bg-card px-1.5 text-[10px] text-fg group-hover:block group-focus-visible:block"
+        class="pointer-events-none absolute hidden whitespace-nowrap rounded-[5px] border border-line-strong bg-card px-1.5 text-[0.625rem] text-fg group-hover:block group-focus-visible:block"
         :class="docked ? 'left-[46px] top-2.5' : 'left-1/2 top-[43px] -translate-x-1/2'"
       >{{ launcher.label }}</span>
     </button>
