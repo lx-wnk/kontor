@@ -22,7 +22,7 @@ defineExpose({ focusLogin })
 </script>
 
 <template>
-  <main class="min-h-screen flex items-center justify-center bg-app">
+  <main class="min-h-dvh flex items-center justify-center bg-app">
     <div class="flex flex-col items-center gap-6 p-10 rounded-2xl border border-line bg-card shadow-lg max-w-sm w-full">
       <h1 class="text-2xl font-semibold text-fg">
         Claude Agent Dashboard

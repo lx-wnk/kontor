@@ -551,6 +551,7 @@ Preparing the first public release.
 
 ### Fixed
 
+- **The app shell and dialogs fit a phone's visible screen.** Full-height layout and dialog limits used `vh`, which mobile Safari measures with its toolbar hidden, so the bottom of the shell and of tall dialogs sat behind the toolbar. They now use `dvh`, the height actually visible.
 - **The cloud start form sees projects created after it opened.** Its project picker reloads the project list when it takes focus, without holding a projects stream open next to a start that can run for about 105 s.
 - **Quitting Kontor stops a running cloud start or send.** The `claude --cloud` child used to outlive Kontor for up to 90 s and could create a cloud session Kontor never recorded; quitting or restarting now ends it (a session the CLI had already created stays on claude.ai), while a browser hang-up still lets it finish and be recorded.
 - **A cloud session keeps only the first 2,000 characters of its last message.** A send of up to 100 KB no longer rides along in full on every list call and live update; the full text stays on claude.ai.
@@ -915,6 +916,7 @@ Preparing the first public release.
 
 ### Security
 
+- **Image uploads are checked by their bytes, not only by the client's claim.** `POST /api/agents/{pid}/upload-image` trusted the part's `Content-Type`, so any file sent as `image/png` was stored and handed to the agent as an image. The server now sniffs the first 512 bytes and refuses anything that is not an image, SVG included (it sniffs as text and can carry script).
 - **A spawner env key must be a variable name.** A key such as `ANTHROPIC_API_KEY=x` was saved and reached the child as `ANTHROPIC_API_KEY`, past the deny lists that check the key. Saving a spawner now refuses any key that is not letters, digits and underscores (not starting with a digit), and pipeline, refine and agent spawns skip such keys stored before this release, with a warning that names the spawner but not the value.
 - **Go toolchain 1.26.11.** `.go-version` moves from 1.26.6 to 1.26.11, which fixes GO-2026-6617 and GO-2026-6859 (CVE-2026-97054, an HTTP/1 server crash from a `MaxBytesReader` header race) in `net/http` (the server's HTTP listener calls the affected code; govulncheck reported both for every module) and GO-2026-6809 in `crypto/x509`, which now distrusts compromised intermediate certificates (web push delivery verifies TLS certificates through it).
 - **A stage run's MCP credentials now end when its agent does, on every path that ends it.** Per-stage-run keys are revoked on the transitions that end a run (done, fail, next, both iterate branches), but three paths ended an agent without ending its run, leaving a usable key until `expires_at`:

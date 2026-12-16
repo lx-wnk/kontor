@@ -528,7 +528,7 @@ onMounted(() => usageComposable.start())
       @navigate-agent="agent => selectAgent(agent)"
     />
   </div>
-  <div v-else class="min-h-screen bg-app" />
+  <div v-else class="min-h-dvh bg-app" />
 </template>
 
 <style>

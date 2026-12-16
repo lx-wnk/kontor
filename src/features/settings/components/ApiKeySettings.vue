@@ -390,7 +390,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
 
 <template>
   <AppModal :open="open" size="auto" @close="emit('close')">
-    <div class="bg-card rounded-xl border border-line shadow-modal w-[975px] max-w-[calc(100vw-2rem)] h-[700px] max-h-[85vh] flex overflow-hidden">
+    <div class="bg-card rounded-xl border border-line shadow-modal w-[975px] max-w-[calc(100vw-2rem)] h-[700px] max-h-[85dvh] flex overflow-hidden">
       <!-- ── Sidebar ──────────────────────────────── -->
       <nav class="w-[260px] flex-shrink-0 bg-app border-r border-line px-3 py-5 flex flex-col">
         <div class="flex items-center justify-between px-1 pb-1 mb-2">
@@ -818,7 +818,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
 
     <!-- Create key dialog -->
     <AppModal :open="showCreateDialog" size="auto" :z-index="300" labelled-by="create-key-dialog-title" @close="closeCreateDialog">
-      <div class="bg-card border border-line rounded-xl w-full max-w-[480px] max-h-[90vh] overflow-y-auto shadow-modal">
+      <div class="bg-card border border-line rounded-xl w-full max-w-[480px] max-h-[90dvh] overflow-y-auto shadow-modal">
         <header class="flex justify-between items-center px-5 py-4 border-b border-line">
           <h2 id="create-key-dialog-title" class="text-lg font-semibold text-fg">
             Create API Key
@@ -863,7 +863,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
 
     <!-- Token reveal dialog -->
     <AppModal :open="!!revealedToken" size="auto" :z-index="300" labelled-by="token-reveal-dialog-title" @close="dismissReveal">
-      <div class="bg-card border border-line rounded-xl w-full max-w-[480px] max-h-[90vh] overflow-y-auto shadow-modal">
+      <div class="bg-card border border-line rounded-xl w-full max-w-[480px] max-h-[90dvh] overflow-y-auto shadow-modal">
         <header class="flex justify-between items-center px-5 py-4 border-b border-line">
           <h2 id="token-reveal-dialog-title" class="text-lg font-semibold text-fg">
             Your new API key

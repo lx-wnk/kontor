@@ -268,7 +268,7 @@ function handleOptionClick(option: string) {
   >
     <div
       class="bg-card border border-line rounded-2xl flex flex-col overflow-hidden shadow-2xl"
-      style="width: min(900px, 96vw); height: min(88vh, 92vh)"
+      style="width: min(900px, 96vw); height: min(88dvh, 92dvh)"
     >
       <!-- Header -->
       <div class="flex justify-between items-center px-5 py-4 border-b border-line shrink-0">

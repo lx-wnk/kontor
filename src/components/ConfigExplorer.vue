@@ -349,7 +349,7 @@ function closeEditor(): void {
       class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       @click.self="closeEditor"
     >
-      <div class="bg-card border border-line rounded-lg shadow-xl w-full max-w-3xl max-h-[85vh] flex flex-col">
+      <div class="bg-card border border-line rounded-lg shadow-xl w-full max-w-3xl max-h-[85dvh] flex flex-col">
         <header class="flex items-center gap-2 p-3 border-b border-line">
           <span class="text-[11px] text-fg-mute px-1.5 py-0.5 rounded bg-raised">{{ editorSource }}</span>
           <code class="text-[12px] text-fg font-mono break-all flex-1">{{ editorPath }}</code>

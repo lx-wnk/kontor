@@ -86,7 +86,7 @@ function renderedPlan(): string {
   >
     <div
       class="bg-card border border-line rounded-2xl flex flex-col overflow-hidden shadow-2xl"
-      style="width: min(820px, 96vw); height: min(86vh, 90vh)"
+      style="width: min(820px, 96vw); height: min(86dvh, 90dvh)"
     >
       <!-- Header -->
       <div class="flex justify-between items-center px-5 py-4 border-b border-line shrink-0">

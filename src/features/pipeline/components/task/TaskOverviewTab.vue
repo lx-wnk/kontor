@@ -433,7 +433,7 @@ watch(
         v-if="latestStageRun.status === 'running' && pipelineAgent"
         :agent="pipelineAgent"
         :local-messages="[]"
-        class="border-t border-line mt-2 pt-3 min-h-[200px] max-h-[40vh] px-0 py-3"
+        class="border-t border-line mt-2 pt-3 min-h-[200px] max-h-[40dvh] px-0 py-3"
       />
       <template v-else>
         <div v-if="latestRunError" class="mt-2 rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 px-3 py-2 flex items-start gap-2">
