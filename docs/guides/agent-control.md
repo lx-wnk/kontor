@@ -129,6 +129,15 @@ With it installed:
   so without a name, the rule would be written for whichever tool the trail
   happens to show, not the one on screen.
 
+**Questions are answered the same way.** The `PreToolUse` entry also covers
+`AskUserQuestion`. For an armed session the dashboard holds that call for up to
+590 seconds and shows the questions as an answer card in the needs-you list. Your
+answer goes back to Claude Code as the tool's answers, so the terminal never
+opens its question screen. **Skip** tells the agent you declined to answer.
+Unanswered, the hold lapses and the session asks in its terminal as before. An
+installation from before this change registered the entry without
+`AskUserQuestion`: re-run `kontor hooks install` and restart the session.
+
 **Your own deny rules stay the floor.** A hook answering "allow" short-circuits
 Claude Code's permission evaluation entirely, deny rules included — so the bridge
 checks them first. When a held call is covered by a `permissions.deny` entry in

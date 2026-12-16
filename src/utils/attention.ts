@@ -21,6 +21,10 @@ export function attentionFor(agent: Agent, secondsSinceActivity: number | null):
   if (agent.status === 'finished')
     return null
   // A real, answerable AskUserQuestion outranks a generic permission prompt.
+  // One the session holds open for us (ACP or the hook) is the same thing,
+  // answered through its id instead of keystrokes.
+  if (agent.heldQuestion)
+    return { kind: 'question', label: 'Question', tone: 'warning', weight: -1, grantable: false }
   if (agent.pendingQuestion)
     return { kind: 'question', label: 'Question', tone: 'warning', weight: -1, grantable: false }
   // The review/submit screen is equally answerable and equally blocking: the

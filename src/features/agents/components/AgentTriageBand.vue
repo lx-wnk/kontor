@@ -4,8 +4,10 @@ import type { PermissionDecision } from '@/features/pipeline'
 import type { PendingCapabilityDecision } from '@/sdk.generated'
 import type { Agent, PendingPermission, PermissionRequest } from '@/types'
 import type { AnswerIntent } from '@/utils/answerKeys'
+import type { HeldQuestionOutcome } from '@/utils/answerQuestion'
 import { computed, nextTick, ref, watch } from 'vue'
 import ConfirmCard from '@/components/ConfirmCard.vue'
+import HeldQuestionCard from '@/components/HeldQuestionCard.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { useCapabilityDecisions } from '@/composables/useCapabilityDecisions'
@@ -14,7 +16,7 @@ import { folderName } from '@/composables/usePendingPermissions'
 import { usePermissionResolve } from '@/composables/usePermissionResolve'
 import { toast } from '@/composables/useToast'
 import { useAgentIdentity } from '@/features/agents/composables/useAgentIdentity'
-import { sendQuestionAnswer } from '@/utils/answerQuestion'
+import { QuestionGoneError, sendHeldQuestionAnswer, sendQuestionAnswer } from '@/utils/answerQuestion'
 import { isApplicationTool } from '@/utils/applicationTool'
 import { attentionFor } from '@/utils/attention'
 import { capabilityValueLabel, elidedTitle } from '@/utils/capabilityDecision'
@@ -444,6 +446,26 @@ async function answerQuestion(agent: Agent, intent: AnswerIntent) {
     await sendQuestionAnswer(agent.pid, intent)
   }
   catch (err) {
+    toast.error(`Couldn't send answer: ${err instanceof Error ? err.message : String(err)}`)
+  }
+  finally {
+    answeringQuestion.value[agent.sessionId] = false
+  }
+}
+
+async function answerHeldQuestion(agent: Agent, outcome: HeldQuestionOutcome) {
+  const id = agent.heldQuestion?.id
+  if (!id)
+    return
+  answeringQuestion.value[agent.sessionId] = true
+  try {
+    await sendHeldQuestionAnswer(id, outcome)
+  }
+  catch (err) {
+    if (err instanceof QuestionGoneError) {
+      toast.info('Too late — that question was already answered or withdrawn')
+      return
+    }
     toast.error(`Couldn't send answer: ${err instanceof Error ? err.message : String(err)}`)
   }
   finally {
@@ -904,8 +926,18 @@ watch(() => props.focusedSessionId, (id) => {
               >{{ agentAttentionMap.get(agent.sessionId)?.att?.label }}</span>
             </div>
 
+            <!-- Question the session holds open for an answer here (ACP or hook) -->
+            <template v-if="agent.heldQuestion">
+              <div :class="answeringQuestion[agent.sessionId] ? 'opacity-60 pointer-events-none' : ''">
+                <HeldQuestionCard
+                  :question="agent.heldQuestion"
+                  @answer="(outcome) => answerHeldQuestion(agent, outcome)"
+                />
+              </div>
+            </template>
+
             <!-- Answerable question, detected directly in the session's terminal buffer -->
-            <template v-if="agent.pendingQuestion">
+            <template v-else-if="agent.pendingQuestion">
               <div :class="answeringQuestion[agent.sessionId] ? 'opacity-60 pointer-events-none' : ''">
                 <QuestionCard
                   :detected-question="agent.pendingQuestion"
@@ -952,7 +984,7 @@ watch(() => props.focusedSessionId, (id) => {
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-[11px] text-fg-faint">{{ formatRelativeActivity(secondsSince(agent.lastActivity, nowMs)) }}</span>
 
-              <template v-if="!agent.pendingQuestion && !agent.pendingConfirm && agent.pipelineTaskId && agent.pendingPermissions?.length">
+              <template v-if="!agent.heldQuestion && !agent.pendingQuestion && !agent.pendingConfirm && agent.pipelineTaskId && agent.pendingPermissions?.length">
                 <AppButton
                   variant="success"
                   size="sm"

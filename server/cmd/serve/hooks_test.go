@@ -130,6 +130,35 @@ func TestApplyPermissionHooksRepairsAStalePath(t *testing.T) {
 	}
 }
 
+// An install from before AskUserQuestion joined the matcher has the right
+// command, read back from the file with its timeout as a float64. It must be
+// rewritten, or the session never sends its questions to the dashboard.
+func TestApplyPermissionHooksRepairsAStaleMatcher(t *testing.T) {
+	settings := map[string]any{}
+	mustApply(t, settings, testScript)
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := strings.Replace(string(raw), "|AskUserQuestion", "", 1)
+	stale = strings.Replace(stale, `"timeout":600`, `"timeout":30`, 1)
+	settings = map[string]any{}
+	if err := json.Unmarshal([]byte(stale), &settings); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := applyPermissionHooks(settings, testScript); err != nil || got != hooksRepaired {
+		t.Fatalf("re-install over a stale matcher = (%v, %v), want (repaired, nil)", got, err)
+	}
+	entry := settings["hooks"].(map[string]any)["PreToolUse"].([]any)[0].(map[string]any)
+	if entry["matcher"] != permissionGatedTools {
+		t.Fatalf("matcher = %v", entry["matcher"])
+	}
+	if got, err := applyPermissionHooks(settings, testScript); err != nil || got != hooksUnchanged {
+		t.Fatalf("third install = (%v, %v), want (unchanged, nil)", got, err)
+	}
+}
+
 func TestRemovePermissionHooksLeavesForeignHooks(t *testing.T) {
 	settings := map[string]any{
 		"hooks": map[string]any{

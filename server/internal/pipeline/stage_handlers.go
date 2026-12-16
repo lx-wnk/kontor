@@ -59,7 +59,7 @@ func (h *agentStageHandler) Execute(ctx *StageContext) (StageTransition, error) 
 	// custom-command abstraction. The adapter writes its own synthetic JSONL
 	// session file so the completion detector can read the output unchanged.
 	if !usesApplications(resolved) {
-		adapter, err := llmadapter.NewLLMSpawnerFromSpawner(resolved, acpPermissionGate(ctx))
+		adapter, err := llmadapter.NewLLMSpawnerFromSpawner(resolved, acpPermissionGate(ctx), ctx.AskQuestion)
 		if err != nil {
 			return nil, fmt.Errorf("agentStageHandler.Execute(%s): build adapter: %w", h.stage, err)
 		}

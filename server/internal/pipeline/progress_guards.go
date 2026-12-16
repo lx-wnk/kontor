@@ -8,8 +8,10 @@ import (
 	"sync"
 	"time"
 
+	sdk "github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/heldquestion"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 	"github.com/lx-wnk/kontor/server/internal/proc"
 	"github.com/lx-wnk/kontor/server/internal/taskcontrol"
@@ -225,6 +227,11 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 			// spawn it belongs to outlives the HTTP response.
 			return o.opts.PermissionRepo.GetPermissionRequest(pollCtx, id)
 		},
+	}
+	if o.opts.Questions != nil {
+		stageCtx.AskQuestion = func(askCtx context.Context, sessionID string, qs []sdk.HeldQuestionItem) (heldquestion.Outcome, bool) {
+			return o.opts.Questions.Ask(askCtx, sessionID, "acp", qs)
+		}
 	}
 
 	transition, execErr := handler.Execute(stageCtx)

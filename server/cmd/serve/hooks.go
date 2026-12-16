@@ -17,8 +17,10 @@ import (
 // permissionHookTimeoutSeconds is the per-hook timeout written into settings.
 // It must exceed the server's own hold plus the script's curl budget, so the
 // side that gives up first is ours. When it does expire, Claude Code falls back
-// to asking in the terminal -- it neither allows nor denies on its own.
-const permissionHookTimeoutSeconds = 30
+// to asking in the terminal -- it neither allows nor denies on its own. Sized
+// for the longest hold, an AskUserQuestion answered in the dashboard (580s,
+// curl 590s); a permission still lapses at 25s, its curl gives up at 28s.
+const permissionHookTimeoutSeconds = 600
 
 // notificationHookTimeoutSeconds bounds the fire-and-forget Notification hook.
 // It must stay at or above the script's own curl budget for that path.
@@ -28,8 +30,9 @@ const notificationHookTimeoutSeconds = 5
 // actually prompt about are worth intercepting: the hook fires before the
 // permission system runs, so a matcher of "*" makes every Read, Grep and
 // TodoWrite call pay a round trip to the dashboard for a decision that was
-// never going to be asked for.
-const permissionGatedTools = "Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch"
+// never going to be asked for. AskUserQuestion is not a permission: the bridge
+// answers it with the human's picks (see hooks/question.go).
+const permissionGatedTools = "Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|AskUserQuestion"
 
 // notificationArg selects the script's fire-and-forget path.
 const notificationArg = "notification"
@@ -392,7 +395,10 @@ func upsertHookEntry(hooks map[string]any, event, script, wantCommand string, en
 		if !ours {
 			continue
 		}
-		if cmd == wantCommand {
+		// The matcher and timeout count too: an install from before
+		// AskUserQuestion joined the matcher keeps the right command and would
+		// otherwise never learn the new tool.
+		if cmd == wantCommand && sameEntry(e, entry) {
 			return hooksUnchanged, nil
 		}
 		existing[i] = entry
@@ -401,6 +407,15 @@ func upsertHookEntry(hooks map[string]any, event, script, wantCommand string, en
 	}
 	hooks[event] = append(existing, entry)
 	return hooksInstalled, nil
+}
+
+// sameEntry compares two hook entries as JSON, which is how settings stores
+// them: a timeout read back from the file is a float64, the one built here an
+// int.
+func sameEntry(a, b any) bool {
+	ja, errA := json.Marshal(a)
+	jb, errB := json.Marshal(b)
+	return errA == nil && errB == nil && bytes.Equal(ja, jb)
 }
 
 // removePermissionHooks deletes the entries this command installed and returns

@@ -356,6 +356,27 @@ type DetectedConfirm struct {
 	Options  []DetectedOption `json:"options"`
 }
 
+// HeldQuestion is an AskUserQuestion call held open for an answer from the
+// dashboard. Unlike DetectedQuestion it carries every question of the call at
+// once, and it is answered through POST /api/questions/{id}, not keystrokes.
+type HeldQuestion struct {
+	ID string `json:"id"`
+	// Source is "acp" (the ACP adapter's form elicitation) or "hook" (the
+	// PreToolUse hook of a session started by hand).
+	Source      string             `json:"source"`
+	Questions   []HeldQuestionItem `json:"questions"`
+	RequestedAt string             `json:"requestedAt"`
+}
+
+// HeldQuestionItem is one question of a HeldQuestion. The text is
+// agent-authored: render it escaped.
+type HeldQuestionItem struct {
+	Header      string           `json:"header,omitempty"`
+	Question    string           `json:"question"`
+	MultiSelect bool             `json:"multiSelect"`
+	Options     []DetectedOption `json:"options"`
+}
+
 // PendingScreen is whichever interactive screen is currently open on a
 // session's terminal. At most one field is set; all are empty when no such
 // screen is open. Probing for all in one round-trip keeps the scan hot path to
@@ -455,6 +476,10 @@ type Agent struct {
 	// PendingQuestion: the TUI shows one or the other, never both. Only ever set
 	// on injectable sessions.
 	PendingConfirm *DetectedConfirm `json:"pendingConfirm,omitempty"`
+	// HeldQuestion is an AskUserQuestion call held open until it is answered
+	// here, raised by the session itself (ACP elicitation or PreToolUse hook)
+	// rather than read off its terminal. Nil when none is held.
+	HeldQuestion *HeldQuestion `json:"heldQuestion,omitempty"`
 	// AwaitingTerminalDialog: a CLI picker is open on the live terminal. Unset while any tool call lacks a result, since the permission prompt draws the same footer.
 	AwaitingTerminalDialog bool `json:"awaitingTerminalDialog,omitempty"`
 	// TerminalAttachable: the session has a pty broker the dashboard terminal can attach to (tmux sessions have none).

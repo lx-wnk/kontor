@@ -110,6 +110,8 @@ None of the following integrations are active by default. Data only leaves your 
 
 **Anthropic** — If you configure an `anthropic` spawner (`adapter_type: "anthropic"`), stage-agent prompts (task descriptions, stage outputs, and possibly source-code excerpts) are sent to `api.anthropic.com` (US) via the `anthropic-spawner` binary, which reads the `ANTHROPIC_API_KEY` environment variable from the server process. **Transfer basis:** Anthropic PBC is a US entity covered by the EU–US Data Privacy Framework (DPF) where applicable.
 
+**ACP** — An `acp` spawner without its own `command` downloads the pinned `claude-agent-acp` release archive from `github.com` (GitHub release assets) on first use. The request carries nothing but the archive URL; GitHub sees your IP address. The agent then runs Claude Code under your local Claude login, so stage prompts go to Anthropic exactly as with the `claude` adapter.
+
 **Memory content in a stage prompt:** every one of the three bullets above says "stage agent prompts" leave the machine when a remote adapter is configured. As of the memory store (section 2), that prompt can include up to 2,000 characters of ranked memory-entry summaries — text you or an agent previously wrote into the memory store — appended to the stage's own instructions before the spawn happens. This travels to whichever provider that stage's spawner targets, under the same transfer basis named above; it never goes anywhere on its own, and a stage run against a local adapter (default Ollama, or no adapter at all) keeps that memory content on your machine like everything else in the prompt.
 
 ### Office365 OAuth plugin (if configured)

@@ -76,6 +76,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/rawrepo"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/eval"
+	"github.com/lx-wnk/kontor/server/internal/heldquestion"
 	histsvc "github.com/lx-wnk/kontor/server/internal/history"
 	"github.com/lx-wnk/kontor/server/internal/hookstore"
 	"github.com/lx-wnk/kontor/server/internal/kontorsession"
@@ -714,10 +715,16 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		}
 	}
 
+	// Held AskUserQuestion calls, from ACP stages and from the PreToolUse hook.
+	// Built before the orchestrator, which holds ACP questions in it; the
+	// enricher and the router read and answer them.
+	questions := heldquestion.New(nil)
+
 	orch, err = provideOrchestrator(cfg, settingsSvc, entClient, taskBroadcaster, systemPromptRepo, spawnerResolver, cpStart, cpStop, memRepo, memRetriever, grantUsageRepo, repo.NewApplicationSecretRepo(entClient, box),
 		planUsageStore,
 		func() int { return settingsSvc.Int("usageGate.fiveHourPct") },
 		func() int { return settingsSvc.Int("usageGate.sevenDayPct") },
+		questions,
 	)
 	if err != nil {
 		return &ServerComponents{Cleanup: cleanup}, err
@@ -1040,6 +1047,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		spawnerEnricher,
 		agentbroadcast.NewHookEventEnricher(hookStore),
 		agentbroadcast.NewPermissionBridgeEnricher(hookEnforcer),
+		agentbroadcast.NewHeldQuestionEnricher(questions),
 	)
 
 	// Built here (not earlier) so it captures agentEnricher — admin agent search
@@ -1179,6 +1187,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		Enricher:               agentEnricher,
 		HookStore:              hookStore,
 		HookEnforcer:           hookEnforcer,
+		Questions:              questions,
 		CapabilityDecisions:    capabilityDecisions,
 		CapabilityAsker:        capabilityAskerFor(memAsker),
 		OAuthProvider:          oauthProvider,

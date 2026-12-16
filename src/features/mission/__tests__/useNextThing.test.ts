@@ -84,6 +84,17 @@ describe('rankNextThings', () => {
     expect(out[0].question).toBeUndefined()
   })
 
+  // A question held over ACP or the hook has no pid-bound terminal modal; the
+  // item carries the held call so the card can answer it by id.
+  it('surfaces a question the session holds open for an answer here', () => {
+    const held = { id: 'h1', source: 'acp', requestedAt: '2026-09-18T12:00:00Z', questions: [{ question: 'Which database?', multiSelect: false, options: [] }] }
+    const out = rankNextThings([], [], [agent(4714, { sessionId: 's9', heldQuestion: held })])
+    expect(out.map(n => n.kind)).toEqual(['question'])
+    expect(out[0].heldQuestion?.id).toBe('h1')
+    expect(out[0].title).toBe('Which database?')
+    expect(out[0].key).toBe('question:s9')
+  })
+
   it('leaves an agent with nothing on screen out', () => {
     expect(rankNextThings([], [], [agent(4713)])).toEqual([])
   })

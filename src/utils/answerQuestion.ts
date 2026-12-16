@@ -16,3 +16,28 @@ export async function sendQuestionAnswer(pid: number, intent: AnswerIntent): Pro
   if (!res.ok)
     throw new Error(`HTTP ${res.status}`)
 }
+
+/**
+ * A reply to a held AskUserQuestion call (agent.heldQuestion): one answer per
+ * question, in order. Hand-kept parity with Go `heldquestion.Outcome`
+ * (server/internal/heldquestion/broker.go).
+ */
+export interface HeldQuestionOutcome {
+  action: 'answer' | 'skip'
+  answers?: { picks?: string[], custom?: string }[]
+}
+
+/** Thrown when the question was answered, lapsed or withdrawn before this reply arrived. */
+export class QuestionGoneError extends Error {}
+
+export async function sendHeldQuestionAnswer(id: string, outcome: HeldQuestionOutcome): Promise<void> {
+  const res = await fetch(`/api/questions/${encodeURIComponent(id)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(outcome),
+  })
+  if (res.status === 409)
+    throw new QuestionGoneError('That question was already answered or is no longer waiting')
+  if (!res.ok)
+    throw new Error(`HTTP ${res.status}`)
+}

@@ -4,8 +4,10 @@ import (
 	"context"
 	"time"
 
+	sdk "github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/heldquestion"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 	"github.com/lx-wnk/kontor/server/internal/memory"
 )
@@ -153,6 +155,11 @@ type StageContext struct {
 	// by its ID. Kept acp-agnostic: it returns the ent row, not an acp-package
 	// type, so this file does not need to import the acp adapter.
 	PermissionStatus func(ctx context.Context, id string) (*ent.PermissionRequest, error)
+
+	// AskQuestion answers an ACP agent's AskUserQuestion calls from the
+	// dashboard (an acp.QuestionFunc, spelled out to keep this file
+	// acp-agnostic). Nil when no question broker is wired.
+	AskQuestion func(ctx context.Context, sessionID string, questions []sdk.HeldQuestionItem) (heldquestion.Outcome, bool)
 
 	// InjectMemory retrieves ranked memory entries for the stage's spawn user
 	// prompt — typically a bound (*memory.Retriever).Retrieve method value.
@@ -368,7 +375,11 @@ type OrchestratorOptions struct {
 	ResolveAdditionalDirs func(ctx context.Context, task *ent.Task) []string
 
 	OnPermissionRequest func(taskID string, req *ent.PermissionRequest)
-	OnStageFailed       func(taskID string, info StageFailedInfo)
+
+	// Questions holds an ACP stage's AskUserQuestion calls for an answer from
+	// the dashboard. Nil leaves ACP agents without the tool.
+	Questions     *heldquestion.Broker
+	OnStageFailed func(taskID string, info StageFailedInfo)
 	// OnTaskChanged is called after every successful state-machine transition.
 	// payload carries the value returned by BuildTaskPayload (if set), which was
 	// read inside the same DB transaction as the writes, guaranteeing a consistent
