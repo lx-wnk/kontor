@@ -484,3 +484,27 @@ test('a tile dragged to the bottom edge scrolls the grid, selects no text, and E
   await page.mouse.up()
   await expect(tile).toHaveAttribute('style', before!)
 })
+
+// A touch drag pans the page and cancels the pointer unless the tile opts out of panning; that only holds from md up, where tiles are dragged.
+test.describe('touch', () => {
+  test.use({ hasTouch: true })
+
+  test('a touch drag on a tile shows the ghost from md up, and below md touch still scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await page.getByTestId('workspace-edit-toggle').click()
+    const tile = page.locator('[data-testid^="workspace-tile-"]').first()
+    const t = (await tile.boundingBox())!
+    const cdp = await page.context().newCDPSession(page)
+    const x = t.x + t.width / 2
+    const y = t.y + 40
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    for (let i = 1; i <= 10; i++)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + i * 30, y: y + i * 25 }] })
+    await expect(page.getByTestId('workspace-ghost')).toHaveCount(1)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+
+    await page.setViewportSize({ width: 600, height: 900 })
+    expect(await tile.evaluate(el => getComputedStyle(el).touchAction)).toBe('auto')
+  })
+})

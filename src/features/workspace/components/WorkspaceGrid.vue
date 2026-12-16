@@ -273,6 +273,8 @@ function swapOptions(index: number) {
     grid-column: var(--col) / span var(--col-span);
     grid-row: var(--row) / span var(--row-span);
   }
+  /* A touch drag would otherwise pan and cancel the pointer; scrolling falls to the gaps and the drag's edge scroll. Below md tiles move by keyboard, so touch keeps scrolling there. */
+  .workspace-tile--editing { touch-action: none; }
   .workspace-ghost {
     grid-column: var(--col) / span var(--col-span);
     grid-row: var(--row) / span var(--row-span);
