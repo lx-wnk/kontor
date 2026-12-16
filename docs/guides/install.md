@@ -26,9 +26,15 @@ Then open **http://localhost:13120**.
 To pin a specific version or choose a different install dir:
 
 ```sh
-AGENT_KONTOR_VERSION=v0.1.0 AGENT_KONTOR_BIN_DIR=~/bin \
+KONTOR_VERSION=v0.1.0 KONTOR_BIN_DIR=~/bin \
   sh -c "$(curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh)"
 ```
+
+You can also download the archive for your platform from the
+[releases page](https://github.com/lx-wnk/kontor/releases), extract it, and move `kontor` onto
+your `PATH`. The binary is not signed: on macOS, a copy downloaded with a browser is quarantined
+and Gatekeeper refuses to run it. Clear the flag once with
+`xattr -d com.apple.quarantine /path/to/kontor`. The one-liner and Homebrew do not need this.
 
 ---
 
@@ -90,7 +96,7 @@ See [CONTRIBUTING.md](../../CONTRIBUTING.md) for prerequisites and dev setup.
 
 ```sh
 git clone https://github.com/lx-wnk/kontor.git
-cd Kontor
+cd kontor
 pnpm install     # frontend dependencies
 pnpm build       # builds the Vue SPA into server/frontend/dist
 task build       # embeds SPA → bin/kontor

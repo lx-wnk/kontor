@@ -951,6 +951,7 @@ Preparing the first public release.
 
 ### Docs
 
+- The install guide named the version and install-dir overrides `AGENT_KONTOR_VERSION` and `AGENT_KONTOR_BIN_DIR`, which `install.sh` ignores; they are `KONTOR_VERSION` and `KONTOR_BIN_DIR`. The build-from-source steps in the install guide and `CONTRIBUTING.md` ran `cd Kontor`, which fails on a case-sensitive file system; the clone directory is `kontor`. The install guide now also covers downloading an archive by hand, and that a browser download on macOS has to have its quarantine flag cleared before Gatekeeper runs the unsigned binary.
 - `CONTRIBUTING.md` told contributors to re-trigger the onboarding flow with `agent-dashboard settings set onboarding.completed false` and left out the restart. That key applies live only to the process that writes it, so against a running dev server the command reported success and the flow stayed hidden. The instruction now says why the restart is needed.
 - `PRIVACY.md` now discloses the issue-tracker import feature (GitHub / Jira) as an opt-in outbound data transfer.
 - Fixed a duplicate `ADR-0006` filename collision in `docs/architecture/adr/` — the eval-drift-detection ADR is renumbered to `ADR-0008`.

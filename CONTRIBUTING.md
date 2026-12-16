@@ -22,7 +22,7 @@ Building the macOS desktop shell (`desktop/`) additionally requires Xcode comman
 
 ```bash
 git clone https://github.com/lx-wnk/kontor.git
-cd Kontor
+cd kontor
 pnpm install        # frontend dependencies only
 ```
 
