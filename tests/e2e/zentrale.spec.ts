@@ -457,3 +457,30 @@ test('in a short window the rows keep their minimum height and still match the g
   expect(box).toBeCloseTo(12 * 56 + 11 * 12, 0)
   expect(scroll).toBeLessThanOrEqual(Math.ceil(box))
 })
+
+// Layout and text selection only exist in a real browser: a tile held against the
+// viewport's bottom edge must scroll it, select no page text, and Escape must drop nothing.
+test('a tile dragged to the bottom edge scrolls the grid, selects no text, and Escape cancels it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await page.getByTestId('workspace-edit-toggle').click()
+  const tile = page.locator('[data-testid^="workspace-tile-"]').first()
+  const before = await tile.getAttribute('style')
+  const viewport = page.locator('.workspace-viewport')
+  const { scrollHeight, clientHeight } = await viewport.evaluate(el => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }))
+  expect(scrollHeight, 'the default layout overflows a 720px window in edit mode').toBeGreaterThan(clientHeight)
+
+  const t = (await tile.boundingBox())!
+  const v = (await viewport.boundingBox())!
+  await page.mouse.move(t.x + t.width / 2, t.y + 40)
+  await page.mouse.down()
+  await page.mouse.move(t.x + t.width / 2, t.y + 120, { steps: 5 })
+  await page.mouse.move(t.x + t.width / 2, v.y + v.height - 4, { steps: 5 })
+  await expect.poll(() => viewport.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('')
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('workspace-ghost')).toHaveCount(0)
+  await page.mouse.up()
+  await expect(tile).toHaveAttribute('style', before!)
+})
