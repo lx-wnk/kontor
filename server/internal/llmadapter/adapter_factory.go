@@ -9,6 +9,10 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 )
 
+// DefaultACPAgentPackage is the ACP agent an acp spawner without a command runs
+// through npx. Pinned so a release cannot change what a stage executes.
+const DefaultACPAgentPackage = "@agentclientprotocol/claude-agent-acp@0.118.1"
+
 // NewLLMSpawnerFromSpawner constructs the LLMSpawner adapter that corresponds
 // to the spawner row's AdapterType. Returns nil with no error when the row's
 // AdapterType is "claude" (or empty) — that case is handled by the native
@@ -58,7 +62,7 @@ func NewLLMSpawnerFromSpawner(s *ent.Spawner, permission func(context.Context, a
 		a := &ACPSpawner{Command: s.AdapterConfig["command"], Permission: permission}
 		if a.Command == "" {
 			a.Command = "npx"
-			a.Args = []string{"-y", "@agentclientprotocol/claude-agent-acp@0.68.0"}
+			a.Args = []string{"-y", DefaultACPAgentPackage}
 		} else if raw := s.AdapterConfig["args"]; raw != "" {
 			a.Args = strings.Fields(raw)
 		}
