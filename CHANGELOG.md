@@ -11,7 +11,9 @@ into that section, and the release workflow refuses a tag that has none.
 
 ## [Unreleased]
 
-Preparing the first public release.
+## [0.1.0] - 2026-12-16
+
+First public release.
 
 ### Added
 
@@ -963,4 +965,5 @@ Preparing the first public release.
 - `PRIVACY.md` now discloses the issue-tracker import feature (GitHub / Jira) as an opt-in outbound data transfer.
 - Fixed a duplicate `ADR-0006` filename collision in `docs/architecture/adr/` — the eval-drift-detection ADR is renumbered to `ADR-0008`.
 
-[Unreleased]: https://github.com/lx-wnk/kontor/commits/main
+[Unreleased]: https://github.com/lx-wnk/kontor/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/lx-wnk/kontor/releases/tag/v0.1.0
