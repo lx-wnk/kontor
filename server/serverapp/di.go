@@ -56,6 +56,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/api/systemprompts"
 	"github.com/lx-wnk/kontor/server/internal/api/tasks"
 	trackerapi "github.com/lx-wnk/kontor/server/internal/api/tracker"
+	"github.com/lx-wnk/kontor/server/internal/api/updates"
 	apiusage "github.com/lx-wnk/kontor/server/internal/api/usage"
 	apivisualizations "github.com/lx-wnk/kontor/server/internal/api/visualizations"
 	apiwp "github.com/lx-wnk/kontor/server/internal/api/wphandler"
@@ -103,6 +104,8 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/services"
 	"github.com/lx-wnk/kontor/server/internal/settings"
 	"github.com/lx-wnk/kontor/server/internal/sse"
+	"github.com/lx-wnk/kontor/server/internal/update"
+	"github.com/lx-wnk/kontor/server/internal/version"
 	wpservice "github.com/lx-wnk/kontor/server/internal/webpush"
 )
 
@@ -1179,6 +1182,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		)
 	}
 
+	restartValidator := restart.NewAuthProviderValidator(pluginRegistry, activePluginIDs(pluginRepo), cfg.PluginDir)
 	routerDeps := api.RouterDeps{
 		Ctx:                    ctx,
 		Config:                 routerConfig,
@@ -1241,10 +1245,20 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		TrackerHandler:         trackerHandler,
 		KontorSessionHandler:   kontorSessionHandler,
 		AdminHandler: admin.New(
-			restart.NewAuthProviderValidator(pluginRegistry, activePluginIDs(pluginRepo), cfg.PluginDir),
+			restartValidator,
 			string(restartCtl.Mode()),
 			restart.OSRestarter{},
 			restartCtl.Trigger,
+		),
+		UpdatesHandler: updates.New(
+			update.New(version.Version, func() bool { return settingsSvc.Bool("updates.check") }),
+			func(ctx context.Context) error {
+				if err := restartValidator.Validate(ctx); err != nil {
+					return err
+				}
+				restartCtl.Trigger()
+				return nil
+			},
 		),
 	}
 	router := api.NewRouter(routerDeps)

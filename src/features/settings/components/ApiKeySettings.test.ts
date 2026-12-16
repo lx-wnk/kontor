@@ -27,6 +27,7 @@ const NAV_LABELS = [
   'Spawners',
   'Pipeline',
   'Server',
+  'Updates',
 ]
 
 function mountSettings() {

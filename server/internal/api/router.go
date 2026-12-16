@@ -59,6 +59,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/api/systemprompts"
 	"github.com/lx-wnk/kontor/server/internal/api/tasks"
 	trackerapi "github.com/lx-wnk/kontor/server/internal/api/tracker"
+	"github.com/lx-wnk/kontor/server/internal/api/updates"
 	"github.com/lx-wnk/kontor/server/internal/api/visualizations"
 	apiwp "github.com/lx-wnk/kontor/server/internal/api/wphandler"
 	authpkg "github.com/lx-wnk/kontor/server/internal/auth"
@@ -213,6 +214,7 @@ type RouterDeps struct {
 	PluginLifecycleHandler *apiplugins.LifecycleHandler
 	AuditEventRepo         repo.AuditEventRepo
 	AdminHandler           *admin.Handler
+	UpdatesHandler         *updates.Handler
 	UsageHandler           http.Handler
 	TrackerHandler         *trackerapi.Handler
 	KontorSessionHandler   *apikontorsession.Handler
@@ -660,6 +662,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 		// before forwarding to the plugin.
 		if deps.PluginRegistry != nil {
 			r.Handle("/api/plugins/{id}/proxy/*", plugin.NewDispatcher(deps.PluginRegistry))
+		}
+		if deps.UpdatesHandler != nil {
+			deps.UpdatesHandler.Mount(r)
 		}
 		if deps.AdminHandler != nil {
 			deps.AdminHandler.Mount(r)

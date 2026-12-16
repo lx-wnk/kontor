@@ -162,6 +162,18 @@ Two single sources feed CI, so neither has to be edited per module:
    - `task changelog:check` passes — add `CHANGELOG.md` entries to the existing `### Added` / `### Changed` / `### Fixed` subsections under `[Unreleased]`, never a second copy of a heading
 4. Write a clear PR description explaining what changed and why.
 
+## Releasing
+
+1. `task release:prepare -- 0.2.0` turns `[Unreleased]` in `CHANGELOG.md` into
+   `[0.2.0] - <today>` and opens a new empty `[Unreleased]`. Read the section: it
+   becomes the GitHub release notes and the "What's new" text users see in
+   Settings › Updates. `task release:notes -- 0.2.0` prints it as it will ship.
+2. Commit that change on `main`, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
+3. `.github/workflows/release.yml` runs `scripts/release-notes.sh` first and stops
+   when the tag has no section, then GoReleaser builds the archives,
+   `checksums.txt`, the Homebrew cask and the Docker image. Running dashboards see
+   the release within a day; installer copies can update themselves from it.
+
 ## Commit Convention
 
 Follow [Conventional Commits](https://www.conventionalcommits.org/):

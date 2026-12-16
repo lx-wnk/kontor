@@ -103,27 +103,10 @@ dockers_v2:
 snapshot:
   version_template: '{{ incpatch .Version }}-snapshot'
 
+# Release notes come from CHANGELOG.md (scripts/release-notes.sh, passed with
+# --release-notes by .github/workflows/release.yml), not from commit subjects.
 changelog:
-  use: github
-  sort: asc
-  filters:
-    exclude:
-      - '^docs:'
-      - '^test:'
-      - '^chore:'
-      - '^ci:'
-      - '^refactor:'
-      - Merge pull request
-      - Merge branch
-  groups:
-    - title: Features
-      regexp: '^.*?feat(\(.+\))??!?:.+$'
-      order: 0
-    - title: Bug fixes
-      regexp: '^.*?fix(\(.+\))??!?:.+$'
-      order: 1
-    - title: Others
-      order: 999
+  disable: true
 
 release:
   github:

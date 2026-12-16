@@ -5,8 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-From the first tagged release onward, release notes are generated automatically
-from [Conventional Commits](https://www.conventionalcommits.org/) by GoReleaser.
+Each release's GitHub notes, and the "What's new" text in Settings › Updates, are
+its section of this file: `scripts/release-prepare.sh VERSION` turns `[Unreleased]`
+into that section, and the release workflow refuses a tag that has none.
 
 ## [Unreleased]
 
@@ -14,6 +15,7 @@ Preparing the first public release.
 
 ### Added
 
+- **Kontor tells you when a new release is out, and updates itself where it can.** Once a day the server asks GitHub for the latest release (`updates.check`, on by default, under Settings › Server; a source build never asks on its own). A newer one shows **Kontor x.y.z available** in the top bar, which opens Settings › Updates with the release notes. A copy installed by the one-line installer gets **Update to x.y.z and restart**: the archive is checked against the release's `checksums.txt` before it replaces the binary, then Kontor restarts as `POST /api/admin/restart` does. Homebrew and Docker copies get the command that updates them; the desktop app and source builds get the release link. Routes: `GET /api/update`, `POST /api/update/check`, `POST /api/update/apply`.
 - **Install the Claude Code hooks from the dashboard.** Settings › Claude Code hooks shows whether the hooks in your Claude Code settings are installed, missing, or from an older Kontor, and **Install hooks** / **Update hooks** does what `kontor hooks install` does (`GET /api/hooks/bridge`, `POST /api/hooks/install`). The lock on an agent card points there while the hooks are not installed.
 - **Answer an agent's `AskUserQuestion` in the dashboard.** The questions appear as an answer card (one radio or checkbox group per question, an *Other* field, **Send answer** and **Skip**) in the needs-you list and the triage band, for two kinds of session. An ACP stage now advertises form elicitation, so `claude-agent-acp` asks there instead of disabling the tool; the stage waits up to 30 minutes, and with no answer the question is declined and the agent carries on. A session you started by hand reaches the card through the permission bridge's `PreToolUse` hook once it is armed: the dashboard holds the call for up to 590 seconds and returns your answers as the tool's answers, so the terminal never opens its question screen; unanswered, the session asks in its terminal as before. `kontor hooks install` now registers `AskUserQuestion` in its matcher with a 600-second hook timeout, and re-running it repairs an older entry. Route: `POST /api/questions/{id}` with `{"action":"answer","answers":[{"picks":[…],"custom":"…"}]}` or `{"action":"skip"}`; 409 when the question was already answered or withdrawn.
 - **The needs-you list is an inbox: every item stays until you deal with it or put it away.** The queue is a stacked list with a count (`Needs you · n`) and a **Put away** button per item; it hides the item until the agent posts something new. Agents that finished or failed join the list. A *finished* item clears when you open the agent; a *failed* item clears on **Put away** or when a message to that agent is accepted; questions and permission prompts clear when answered. Marks live on the server (`GET`/`PUT /api/attention/marks`, tables `attention_marks` and `attention_baselines`), so they sync across browsers and survive a reload. Finished and failed items from before the first read after this release stay hidden.
@@ -375,6 +377,7 @@ Preparing the first public release.
 
 ### Changed
 
+- **Release notes come from `CHANGELOG.md`, not from commit subjects.** `task release:prepare -- x.y.z` turns `[Unreleased]` into the release section, and the release workflow publishes that section as the GitHub release notes; a tag without a section fails before anything is published.
 - **With login off (`auth.mode` none) the permission bridge now answers questions.** Arming a session works in that mode, but only its `AskUserQuestion` calls are held; permission prompts still go to its terminal, as before. The lock's label says which of the two the dashboard answers.
 - **An ACP spawner without its own command now runs `claude-agent-acp` 0.118.1 as a verified binary instead of `npx` with 0.68.0.** On first use Kontor downloads the release archive for the platform from GitHub (about 210 MB, it bundles the `claude` CLI), checks it against a sha256 kept in the source (the ACP Agent Registry's values), and unpacks it into `~/.claude/kontor/acp/claude-acp/0.118.1/`. A checksum mismatch fails the stage and runs nothing. Where the release has no binary, Kontor falls back to `npx -y @agentclientprotocol/claude-agent-acp@0.118.1`. A spawner with its own `command` is unchanged. The adapter starts its sessions in `auto` mode; Kontor still pins every session to `default`, which 0.118.1 offers. The adapter sends an `auth/status_update` notification that the ACP client does not handle, so the server log shows `failed to handle notification method=auth/status_update` errors when a stage starts (two in a live check); they do not affect the run.
 - **The triage keys work on every view.** `n`, `a`, `d` and `⇧A` act on the needs-you list outside the Dashboard, but only while a needs-you queue is on screen and the list is not empty; `n` moves the focus to the next item, `a`/`d` allow or deny the focused permission or capability request, `⇧A` allows every permission in the list. The Dashboard keeps acting on its triage band. A held key does not repeat a decision.
@@ -960,4 +963,4 @@ Preparing the first public release.
 - `PRIVACY.md` now discloses the issue-tracker import feature (GitHub / Jira) as an opt-in outbound data transfer.
 - Fixed a duplicate `ADR-0006` filename collision in `docs/architecture/adr/` — the eval-drift-detection ADR is renumbered to `ADR-0008`.
 
-[Unreleased]: https://github.com/lx-wnk/Agent-Dashboard/commits/main
+[Unreleased]: https://github.com/lx-wnk/kontor/commits/main

@@ -90,6 +90,26 @@ Homebrew installs are recommended.
 
 ---
 
+## Updating
+
+Kontor checks once a day for a new release and shows **Kontor x.y.z available**
+in the top bar; Settings › Updates lists what is new. How it updates depends on
+how you installed it:
+
+- **One-liner (Option A):** **Update to x.y.z and restart** downloads the release
+  archive, checks it against the release's `checksums.txt`, replaces the binary
+  and restarts. Running the one-liner again does the same.
+- **Homebrew:** `brew upgrade --cask lx-wnk/tap/kontor` (the dashboard shows the
+  command; it does not replace a file Homebrew owns).
+- **Docker:** `docker pull ghcr.io/lx-wnk/kontor:latest`, then recreate the container.
+- **Desktop app:** the dashboard links the release page; it does not replace itself.
+- **Source build:** no automatic check, since it has no version to compare; pull and rebuild.
+
+The check asks `api.github.com`; turn it off with **Check for updates** under
+Settings › Server. See [PRIVACY.md](../../PRIVACY.md).
+
+---
+
 ## Option D — Build from source
 
 See [CONTRIBUTING.md](../../CONTRIBUTING.md) for prerequisites and dev setup.

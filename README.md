@@ -52,7 +52,7 @@ kontor serve
 
 Open **http://127.0.0.1:13120** — any running Claude Code agents appear automatically.
 
-For Docker, manual binary download, and all options, see [Install guide](docs/guides/install.md).
+For Docker, manual binary download, and all options, see [Install guide](docs/guides/install.md). Kontor shows when a new release is out and updates itself where it can, see [Updating](docs/guides/install.md#updating).
 
 ### Develop from source
 
