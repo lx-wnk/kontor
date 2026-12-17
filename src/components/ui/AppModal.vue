@@ -8,7 +8,7 @@ const props = withDefaults(defineProps<{
   labelledBy?: string
   /**
    * Panel sizing.
-   * - `standard` (default): chrome panel with configurable width, max-h 85vh.
+   * - `standard` (default): chrome panel with configurable width, max-h 85dvh.
    *   `width` prop controls the max panel width (px value or CSS class).
    * - `auto`: no sizing or chrome — the slot brings its own box. Used by the
    *   deliberate exceptions (command palette, settings with its own layout).
@@ -28,7 +28,7 @@ const STANDARD_CHROME = 'bg-card border border-line rounded-xl shadow-modal over
 const panelClass = computed(() => (props.size === 'standard' ? STANDARD_CHROME : ''))
 const panelStyle = computed(() =>
   props.size === 'standard'
-    ? { width: `min(${props.width}, calc(100vw - 2rem))`, maxHeight: '85vh' }
+    ? { width: `min(${props.width}, calc(100vw - 2rem))`, maxHeight: '85dvh' }
     : undefined,
 )
 

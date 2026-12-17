@@ -40,11 +40,11 @@ const tokenDelta = computed(() => {
 <template>
   <div v-if="sparkData.length >= 2" class="flex flex-col gap-1 px-6 py-1.5 bg-card border-b border-line">
     <div class="flex items-center gap-2">
-      <span class="text-[11px] text-fg-mute">Cost trend (3min)</span>
-      <span v-if="costDelta !== null" class="text-[11px] font-mono" :class="costDelta > 0 ? 'text-danger-text' : 'text-fg-mute'">
+      <span class="text-[0.6875rem] text-fg-mute">Cost trend (3min)</span>
+      <span v-if="costDelta !== null" class="text-[0.6875rem] font-mono" :class="costDelta > 0 ? 'text-danger-text' : 'text-fg-mute'">
         {{ costDelta > 0 ? '+' : '' }}${{ costDelta.toFixed(2) }}
       </span>
-      <span v-if="tokenDelta !== null && tokenDelta > 0" class="text-[11px] font-mono text-info-text">
+      <span v-if="tokenDelta !== null && tokenDelta > 0" class="text-[0.6875rem] font-mono text-info-text">
         +{{ formatTokens(tokenDelta) }} tok
       </span>
     </div>

@@ -134,7 +134,7 @@ async function finish() {
 
 <template>
   <AppModal :open="open" size="auto" labelled-by="onboarding-title" @close="skip">
-    <div data-testid="onboarding-flow" class="bg-card border border-line rounded-2xl flex flex-col overflow-hidden shadow-2xl w-full" style="max-width: 640px; max-height: 88vh;">
+    <div data-testid="onboarding-flow" class="bg-card border border-line rounded-2xl flex flex-col overflow-hidden shadow-2xl w-full" style="max-width: 640px; max-height: 88dvh;">
       <header class="flex items-center justify-between px-5 py-4 border-b border-line shrink-0">
         <h2 id="onboarding-title" class="text-lg font-semibold text-fg">
           Let's get you set up
@@ -144,7 +144,7 @@ async function finish() {
       <div class="flex-1 min-h-0 overflow-y-auto p-5 flex flex-col gap-6">
         <!-- Step 1: Claude CLI -->
         <section data-testid="onboarding-step-cli">
-          <h3 class="text-[13px] font-semibold uppercase tracking-wide text-fg-mute mb-2">
+          <h3 class="text-[0.8125rem] font-semibold uppercase tracking-wide text-fg-mute mb-2">
             1. Claude CLI
           </h3>
           <p v-if="status?.cliInstalled" class="text-sm text-green-600 dark:text-green-400 mb-2">
@@ -177,7 +177,7 @@ async function finish() {
 
         <!-- Step 2: Connect the dashboard -->
         <section data-testid="onboarding-step-mcp">
-          <h3 class="text-[13px] font-semibold uppercase tracking-wide text-fg-mute mb-2">
+          <h3 class="text-[0.8125rem] font-semibold uppercase tracking-wide text-fg-mute mb-2">
             2. Connect the dashboard
           </h3>
           <div class="flex items-center gap-2 mb-2">
@@ -212,7 +212,7 @@ async function finish() {
 
         <!-- Step 3: make a session controllable -->
         <section data-testid="onboarding-step-session">
-          <h3 class="text-[13px] font-semibold uppercase tracking-wide text-fg-mute mb-2">
+          <h3 class="text-[0.8125rem] font-semibold uppercase tracking-wide text-fg-mute mb-2">
             3. Make a session controllable
           </h3>
           <p v-if="sessionError" role="alert" class="text-xs text-danger-text mb-2">

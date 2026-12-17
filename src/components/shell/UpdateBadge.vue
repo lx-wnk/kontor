@@ -11,7 +11,7 @@ const openSettings = inject(OPEN_SETTINGS, undefined)
   <button
     v-if="status?.available && status.latest"
     type="button"
-    class="text-[12px] font-medium rounded-full px-2.5 py-1 bg-accent-soft text-accent hover:brightness-110 focus-visible:outline-2 focus-visible:outline-ring"
+    class="text-[0.75rem] font-medium rounded-full px-2.5 py-1 bg-accent-soft text-accent hover:brightness-110 focus-visible:outline-2 focus-visible:outline-ring"
     data-testid="update-badge"
     @click="openSettings?.('updates')"
   >

@@ -32,8 +32,8 @@ function apply() {
 </script>
 
 <template>
-  <div v-if="templates.length > 0" class="flex flex-wrap items-center gap-2 text-[12px]">
-    <span class="text-fg-mute text-[11px]">Template:</span>
+  <div v-if="templates.length > 0" class="flex flex-wrap items-center gap-2 text-[0.75rem]">
+    <span class="text-fg-mute text-[0.6875rem]">Template:</span>
     <AppSelect
       v-model="selectedId"
       :options="templateOptions"
@@ -48,14 +48,14 @@ function apply() {
         v-model="fills[ph]"
         :placeholder="ph"
         :data-placeholder="ph"
-        class="bg-raised border border-line rounded px-2 py-1 text-fg text-[12px] font-mono w-28 focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent"
+        class="bg-raised border border-line rounded px-2 py-1 text-fg text-[0.75rem] font-mono w-28 focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent"
       >
     </template>
     <button
       v-if="selectedId"
       type="button"
       data-apply
-      class="px-2 py-1 bg-accent text-white rounded text-[12px] cursor-pointer hover:brightness-110 border-none"
+      class="px-2 py-1 bg-accent text-white rounded text-[0.75rem] cursor-pointer hover:brightness-110 border-none"
       @click="apply"
     >
       Insert

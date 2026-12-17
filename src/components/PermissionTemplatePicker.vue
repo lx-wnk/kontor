@@ -18,7 +18,7 @@ function select(id: TemplateId) {
 
 <template>
   <div>
-    <p class="text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-2">
+    <p class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
       Permission Template
     </p>
     <div class="grid grid-cols-2 gap-2">
@@ -32,11 +32,11 @@ function select(id: TemplateId) {
           : 'border-line bg-app hover:border-accent'"
         @click="select(t.id)"
       >
-        <span class="flex items-center gap-1.5 text-[13px] font-semibold" :class="modelValue === t.id ? 'text-accent' : 'text-fg'">
+        <span class="flex items-center gap-1.5 text-[0.8125rem] font-semibold" :class="modelValue === t.id ? 'text-accent' : 'text-fg'">
           <span aria-hidden="true">{{ modelValue === t.id ? '◉' : '○' }}</span>
           {{ t.label }}
         </span>
-        <span class="text-[11px] text-fg-mute leading-snug pl-[18px]">{{ t.description }}</span>
+        <span class="text-[0.6875rem] text-fg-mute leading-snug pl-[18px]">{{ t.description }}</span>
       </button>
     </div>
   </div>

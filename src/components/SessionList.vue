@@ -71,7 +71,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <div class="mb-3">
         <input
           v-model="search"
-          class="w-full bg-app border border-line rounded text-fg text-[13px] px-2.5 py-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent placeholder:text-fg-faint"
+          class="w-full bg-app border border-line rounded text-fg text-[0.8125rem] px-2.5 py-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent placeholder:text-fg-faint"
           type="text"
           placeholder="Filter by project or prompt..."
         >
@@ -98,13 +98,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
           <code class="font-mono text-xs text-fg-mute truncate block mb-1.5">{{ shortenPath(s.projectPath) }}</code>
 
-          <pre v-if="s.lastResponse" class="text-[11px] font-mono text-fg-mute bg-card border-l-2 border-line px-2 py-1.5 mb-2 rounded-r leading-relaxed whitespace-pre-wrap break-words max-h-[5.5lh] overflow-y-auto">{{ s.lastResponse }}</pre>
+          <pre v-if="s.lastResponse" class="text-[0.6875rem] font-mono text-fg-mute bg-card border-l-2 border-line px-2 py-1.5 mb-2 rounded-r leading-relaxed whitespace-pre-wrap break-words max-h-[5.5lh] overflow-y-auto">{{ s.lastResponse }}</pre>
 
           <div class="flex flex-wrap gap-1.5 items-center">
-            <span v-if="s.model" class="text-[10px] px-1.5 py-px rounded bg-raised text-fg-mute uppercase tracking-wide font-mono">{{ shortModel(s.model) }}</span>
-            <span v-if="s.costEstimate > 0" class="text-[10px] px-1.5 py-px rounded bg-raised text-green-600 dark:text-green-400 font-mono">{{ formatCost(s.costEstimate) }}</span>
-            <span class="text-[10px] px-1.5 py-px rounded bg-raised text-fg-mute font-mono" :title="s.sessionId">{{ s.sessionId.slice(0, 8) }}</span>
-            <span class="ml-auto text-[10px] text-fg-mute">{{ formatRelativeThenDate(s.lastModified) }}</span>
+            <span v-if="s.model" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute uppercase tracking-wide font-mono">{{ shortModel(s.model) }}</span>
+            <span v-if="s.costEstimate > 0" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-green-600 dark:text-green-400 font-mono">{{ formatCost(s.costEstimate) }}</span>
+            <span class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute font-mono" :title="s.sessionId">{{ s.sessionId.slice(0, 8) }}</span>
+            <span class="ml-auto text-[0.625rem] text-fg-mute">{{ formatRelativeThenDate(s.lastModified) }}</span>
           </div>
         </div>
       </div>

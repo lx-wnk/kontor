@@ -26,7 +26,7 @@ const toneClasses: Record<ChipTone, string> = {
 
 <template>
   <span
-    class="inline-flex items-center rounded px-1.5 py-px text-[10px] leading-tight"
+    class="inline-flex items-center rounded px-1.5 py-px text-[0.625rem] leading-tight"
     :class="[
       toneClasses[props.tone],
       props.bordered ? 'border' : '',

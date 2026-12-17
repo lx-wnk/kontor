@@ -43,7 +43,7 @@ const showAheadBehind = computed(() => {
   <button
     v-if="status"
     type="button"
-    class="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-px rounded border bg-raised text-fg-mute border-line cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500"
+    class="inline-flex items-center gap-1 text-[0.625rem] font-mono px-1.5 py-px rounded border bg-raised text-fg-mute border-line cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500"
     :title="`Worktree on branch ${status.branch}${
       status.ahead != null || status.behind != null
         ? ` — ahead ${status.ahead ?? 0}, behind ${status.behind ?? 0}`

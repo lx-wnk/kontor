@@ -13,14 +13,14 @@ function formatTime(at: string): string {
 
 <template>
   <div v-if="events.length > 0">
-    <h4 class="text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-2">
+    <h4 class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
       Hook events
     </h4>
     <ul class="flex flex-col gap-1">
       <li
         v-for="(event, i) in events"
         :key="`${i}-${event.at}`"
-        class="flex items-baseline gap-2 text-[11px]"
+        class="flex items-baseline gap-2 text-[0.6875rem]"
       >
         <span class="px-1.5 py-0.5 rounded bg-raised text-fg-mute font-mono shrink-0">
           {{ event.type || 'event' }}

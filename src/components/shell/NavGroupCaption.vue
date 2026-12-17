@@ -9,7 +9,7 @@ defineProps<{
 <template>
   <div data-testid="nav-group-slot" class="relative h-7 shrink-0 overflow-hidden">
     <span
-      class="absolute inset-0 flex items-center px-2 text-[9px] uppercase tracking-wider text-fg-faint font-bold whitespace-nowrap transition-opacity duration-150 motion-reduce:transition-none"
+      class="absolute inset-0 flex items-center px-2 text-[0.5625rem] uppercase tracking-wider text-fg-faint font-bold whitespace-nowrap transition-opacity duration-150 motion-reduce:transition-none"
       :class="expanded ? 'opacity-100 delay-75' : 'opacity-0 delay-0'"
     >
       {{ label }}

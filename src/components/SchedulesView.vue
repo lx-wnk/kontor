@@ -113,14 +113,14 @@ function toggleRuns(id: string) {
             <div class="flex items-center gap-2">
               <span class="font-semibold text-fg truncate">{{ s.name }}</span>
               <span
-                class="text-[11px] px-1.5 py-0.5 rounded-full font-medium shrink-0"
+                class="text-[0.6875rem] px-1.5 py-0.5 rounded-full font-medium shrink-0"
                 :class="s.enabled ? 'bg-green-900/40 text-green-400' : 'bg-raised text-fg-faint'"
               >
                 {{ s.enabled ? 'enabled' : 'disabled' }}
               </span>
               <span
                 :data-testid="`schedule-run-mode-${s.id}`"
-                class="text-[11px] px-1.5 py-0.5 rounded-full font-medium shrink-0 bg-raised text-fg-mute"
+                class="text-[0.6875rem] px-1.5 py-0.5 rounded-full font-medium shrink-0 bg-raised text-fg-mute"
               >
                 {{ s.runMode === 'pipeline' ? 'Pipeline task' : 'Job' }}
               </span>

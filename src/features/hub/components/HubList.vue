@@ -39,8 +39,8 @@ const noteNotice = computed<string | null>(() => {
   return LIST_GRAPH_NOTICES[props.graphStatus] ?? null
 })
 
-const HEADING = 'mb-1 mt-3 text-[11px] font-semibold uppercase tracking-wider text-fg-mute'
-const ROW = 'flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1 text-left text-[13px] text-fg hover:bg-raised'
+const HEADING = 'mb-1 mt-3 text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute'
+const ROW = 'flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1 text-left text-[0.8125rem] text-fg hover:bg-raised'
 const TOUCH_VERB: Record<NoteTouchKind, string> = { read: 'read', write: 'wrote' }
 </script>
 
@@ -53,7 +53,7 @@ const TOUCH_VERB: Record<NoteTouchKind, string> = { read: 'read', write: 'wrote'
     class="absolute inset-x-[50px] bottom-[50px] top-[60px] z-20 overflow-auto rounded-[10px] border border-line-strong bg-card px-3.5 py-2.5 shadow-lg"
   >
     <div class="flex items-center justify-between gap-3">
-      <span class="text-[12px] text-fg-mute">Zentrale as a list — the same content, for keyboard and screen readers</span>
+      <span class="text-[0.75rem] text-fg-mute">Zentrale as a list — the same content, for keyboard and screen readers</span>
       <button type="button" aria-label="Close list" class="cursor-pointer rounded px-1.5 text-fg-mute hover:text-fg" @click="emit('close')">
         ✕
       </button>
@@ -62,7 +62,7 @@ const TOUCH_VERB: Record<NoteTouchKind, string> = { read: 'read', write: 'wrote'
     <h3 :class="HEADING">
       Agents
     </h3>
-    <p v-if="agents.length === 0" class="px-2 text-[13px] text-fg-mute">
+    <p v-if="agents.length === 0" class="px-2 text-[0.8125rem] text-fg-mute">
       No agents running.
     </p>
     <div v-for="{ agent, state, notes: agentNotes } in agents" :key="agent.pid" role="group" :aria-labelledby="`hub-list-agent-${agent.pid}`">
@@ -100,7 +100,7 @@ const TOUCH_VERB: Record<NoteTouchKind, string> = { read: 'read', write: 'wrote'
       v-if="noteNotice"
       data-testid="hub-list-note-notice"
       :title="graphStatus === 'denied' ? graphMessage : undefined"
-      class="flex flex-col gap-0.5 px-2 text-[13px] text-fg-mute"
+      class="flex flex-col gap-0.5 px-2 text-[0.8125rem] text-fg-mute"
     >
       <p class="flex items-center gap-2">
         {{ noteNotice }}
@@ -108,7 +108,7 @@ const TOUCH_VERB: Record<NoteTouchKind, string> = { read: 'read', write: 'wrote'
           Open settings
         </button>
       </p>
-      <p v-if="graphStatus === 'denied'" data-testid="hub-list-note-notice-detail" class="text-[11px] text-fg-faint">
+      <p v-if="graphStatus === 'denied'" data-testid="hub-list-note-notice-detail" class="text-[0.6875rem] text-fg-faint">
         {{ graphMessage }}
       </p>
     </div>

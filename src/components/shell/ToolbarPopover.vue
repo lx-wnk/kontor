@@ -103,9 +103,9 @@ defineExpose({ close })
       <span>{{ props.label }}</span>
       <span
         v-if="props.badge"
-        class="rounded-full bg-accent px-1.5 text-[10px] font-bold leading-4 text-accent-contrast"
+        class="rounded-full bg-accent px-1.5 text-[0.625rem] font-bold leading-4 text-accent-contrast"
       >{{ props.badge }}</span>
-      <span v-if="props.showCaret" aria-hidden="true" class="text-[9px] opacity-70">▾</span>
+      <span v-if="props.showCaret" aria-hidden="true" class="text-[0.5625rem] opacity-70">▾</span>
     </button>
 
     <div

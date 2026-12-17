@@ -57,8 +57,8 @@ function send() {
       class="border-none m-0 p-0 flex flex-col gap-1.5"
     >
       <legend class="flex items-baseline gap-2 mb-0.5">
-        <span v-if="q.header" class="font-mono text-[10px] uppercase text-fg-faint">{{ q.header }}</span>
-        <span class="text-[12px] font-semibold text-fg leading-snug">{{ q.question }}</span>
+        <span v-if="q.header" class="font-mono text-[0.625rem] uppercase text-fg-faint">{{ q.header }}</span>
+        <span class="text-[0.75rem] font-semibold text-fg leading-snug">{{ q.question }}</span>
       </legend>
       <label
         v-for="o in q.options"
@@ -74,8 +74,8 @@ function send() {
           @change="toggle(qi, o.label, q.multiSelect)"
         >
         <span class="flex flex-col">
-          <span class="text-[12px] font-medium text-fg leading-snug">{{ o.label }}</span>
-          <span v-if="o.description" class="text-[11px] text-fg-faint leading-snug">{{ o.description }}</span>
+          <span class="text-[0.75rem] font-medium text-fg leading-snug">{{ o.label }}</span>
+          <span v-if="o.description" class="text-[0.6875rem] text-fg-faint leading-snug">{{ o.description }}</span>
         </span>
       </label>
       <input
@@ -84,11 +84,11 @@ function send() {
         :aria-label="`Other answer to: ${q.question}`"
         :placeholder="q.multiSelect ? 'Other (added to your picks)' : 'Other, or a note on your pick'"
         :data-testid="`held-custom-${qi}`"
-        class="text-[12px] rounded border border-line bg-raised px-2 py-1 text-fg"
+        class="text-[0.75rem] rounded border border-line bg-raised px-2 py-1 text-fg"
       >
     </fieldset>
 
-    <p v-if="question.source === 'hook'" class="text-[11px] text-fg-faint">
+    <p v-if="question.source === 'hook'" class="text-[0.6875rem] text-fg-faint">
       If nobody answers here, the session asks in its terminal.
     </p>
 

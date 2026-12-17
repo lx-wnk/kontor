@@ -219,14 +219,14 @@ function swapOptions(index: number) {
             type="button"
             :data-testid="`workspace-remove-${tile.widget}`"
             :aria-label="`Remove ${widgetTitle(tile)}`"
-            class="rounded-md border border-line-strong bg-card px-2 text-[12px]"
+            class="rounded-md border border-line-strong bg-card px-2 text-[0.75rem]"
             @click="emit('change', removeTile(page, index))"
           >
             ✕
           </button>
         </div>
         <component :is="widget?.component" v-if="widget" />
-        <div v-else data-testid="workspace-unknown" class="h-full rounded-xl border border-dashed border-line p-4 text-[12px] text-fg-mute">
+        <div v-else data-testid="workspace-unknown" class="h-full rounded-xl border border-dashed border-line p-4 text-[0.75rem] text-fg-mute">
           {{ tile.widget }} is not available — the module that provides it may be inactive.
         </div>
         <button

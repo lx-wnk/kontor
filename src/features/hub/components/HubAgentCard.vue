@@ -29,13 +29,13 @@ onMounted(() => panel.value?.querySelector('button')?.focus())
     <button type="button" aria-label="Close card" class="absolute right-2 top-1.5 cursor-pointer text-fg-mute hover:text-fg" @click="emit('close')">
       ✕
     </button>
-    <h4 class="mb-1 pr-5 text-[13px] font-semibold text-fg">
+    <h4 class="mb-1 pr-5 text-[0.8125rem] font-semibold text-fg">
       {{ name }}
     </h4>
     <AppChip data-testid="hub-card-state" :tone="agentStatusTone(state)">
       {{ statusLabel(state) }}
     </AppChip>
-    <p class="my-2 line-clamp-4 whitespace-pre-wrap border-l-2 border-line-strong pl-2 text-[12px] text-fg-mute">
+    <p class="my-2 line-clamp-4 whitespace-pre-wrap border-l-2 border-line-strong pl-2 text-[0.75rem] text-fg-mute">
       {{ agent.lastOutput || 'No output yet.' }}
     </p>
     <AppButton variant="primary" size="sm" @click="selectAgent(agent)">

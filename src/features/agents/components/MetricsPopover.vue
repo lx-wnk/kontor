@@ -14,7 +14,7 @@ const hasCache = computed(() => props.agent.cacheCreationCostEstimate > 0 || pro
 
 <template>
   <div
-    class="absolute right-0 top-full mt-1 z-20 w-44 rounded-md border border-line bg-card shadow-card-hover px-2.5 py-2 text-[11px] font-mono flex flex-col gap-0.5"
+    class="absolute right-0 top-full mt-1 z-20 w-44 rounded-md border border-line bg-card shadow-card-hover px-2.5 py-2 text-[0.6875rem] font-mono flex flex-col gap-0.5"
     data-testid="metrics-popover"
     role="tooltip"
   >

@@ -53,7 +53,7 @@ watch(() => props.taskId, load)
 <template>
   <div class="text-xs">
     <div class="flex items-center justify-between mb-3">
-      <span v-if="!hideTitle" class="font-semibold text-fg-soft text-[13px]">Audit Log</span>
+      <span v-if="!hideTitle" class="font-semibold text-fg-soft text-[0.8125rem]">Audit Log</span>
       <button
         type="button"
         class="ml-auto px-2 py-0.5 rounded bg-raised text-fg-soft hover:brightness-110 disabled:opacity-40"
@@ -95,7 +95,7 @@ watch(() => props.taskId, load)
               <time :datetime="entry.timestamp">{{ new Date(entry.timestamp).toLocaleTimeString() }}</time>
             </td>
             <td class="py-1.5 pr-3">
-              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium" :class="ACTOR_COLORS[entry.actor] ?? ACTOR_COLORS.system">
+              <span class="px-1.5 py-0.5 rounded-full text-[0.625rem] font-medium" :class="ACTOR_COLORS[entry.actor] ?? ACTOR_COLORS.system">
                 {{ entry.actor }}
               </span>
             </td>
@@ -116,7 +116,7 @@ watch(() => props.taskId, load)
           </tr>
           <tr v-if="expandedId === entry.id && entry.details" :key="`${entry.id}-detail`">
             <td colspan="4" class="pb-2 pl-2">
-              <pre class="bg-raised text-fg-soft rounded p-2 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">{{ JSON.stringify(entry.details, null, 2) }}</pre>
+              <pre class="bg-raised text-fg-soft rounded p-2 text-[0.6875rem] font-mono overflow-x-auto whitespace-pre-wrap">{{ JSON.stringify(entry.details, null, 2) }}</pre>
             </td>
           </tr>
         </template>

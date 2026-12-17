@@ -50,7 +50,7 @@ watch(focusedKey, async (key) => {
     :class="variant === 'strip' ? 'rounded-xl border border-warning-line bg-warning-soft px-4 py-3' : ''"
   >
     <template v-if="ranked.length > 0">
-      <h2 class="mb-2 text-[11px] uppercase tracking-widest text-warning-text">
+      <h2 class="mb-2 text-[0.6875rem] uppercase tracking-widest text-warning-text">
         Needs you · <span data-testid="needs-you-count">{{ ranked.length }}</span>
       </h2>
       <ul class="flex flex-col gap-3">

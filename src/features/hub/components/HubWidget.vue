@@ -735,7 +735,7 @@ watch(hubFocusRequest, (target) => {
             :data-testid="`hub-lens-${l}`"
             :aria-pressed="lens === l"
             :title="LENS_TITLE[l]"
-            class="h-[30px] cursor-pointer rounded-full border border-line-strong bg-card px-2 text-[11px] text-fg-mute hover:border-accent aria-pressed:border-accent aria-pressed:text-accent"
+            class="h-[30px] cursor-pointer rounded-full border border-line-strong bg-card px-2 text-[0.6875rem] text-fg-mute hover:border-accent aria-pressed:border-accent aria-pressed:text-accent"
             @click="toggle(l)"
           >
             {{ LENS_LABEL[l] }} {{ lensCounts[l] }}
@@ -765,7 +765,7 @@ watch(hubFocusRequest, (target) => {
         v-if="breadcrumb"
         data-testid="hub-breadcrumb"
         aria-live="polite"
-        class="rounded-full border border-line bg-card/95 px-2.5 py-1 text-[11px] text-fg-mute shadow"
+        class="rounded-full border border-line bg-card/95 px-2.5 py-1 text-[0.6875rem] text-fg-mute shadow"
       >
         {{ breadcrumb }}
       </span>
@@ -781,7 +781,7 @@ watch(hubFocusRequest, (target) => {
         data-hub-layer
         data-testid="hub-graph-notice"
         :title="graphStatus === 'denied' ? graphMessage : undefined"
-        class="pointer-events-auto flex shrink-0 flex-col gap-0.5 rounded-lg border border-line bg-card/95 px-2.5 py-1.5 text-[12px] text-fg-mute shadow"
+        class="pointer-events-auto flex shrink-0 flex-col gap-0.5 rounded-lg border border-line bg-card/95 px-2.5 py-1.5 text-[0.75rem] text-fg-mute shadow"
       >
         <p class="flex items-center gap-2">
           {{ graphNotice }}
@@ -794,7 +794,7 @@ watch(hubFocusRequest, (target) => {
             Open settings
           </button>
         </p>
-        <p v-if="graphStatus === 'denied'" data-testid="hub-graph-notice-detail" class="text-[11px] text-fg-faint">
+        <p v-if="graphStatus === 'denied'" data-testid="hub-graph-notice-detail" class="text-[0.6875rem] text-fg-faint">
           {{ graphMessage }}
         </p>
       </div>

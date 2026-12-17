@@ -269,7 +269,7 @@ async function writeAppVersion(name: string) {
 <template>
   <div class="flex flex-col gap-4">
     <div>
-      <h3 class="text-[17px] font-bold text-fg mb-1">
+      <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
         Applications
       </h3>
       <p class="text-sm text-fg-mute">
@@ -436,7 +436,7 @@ async function writeAppVersion(name: string) {
         </div>
         <template v-if="editingId === app.resourceId">
           <div>
-            <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1">Command</label>
+            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Command</label>
             <input
               v-model="editDrafts[app.resourceId].command"
               type="text"
@@ -445,7 +445,7 @@ async function writeAppVersion(name: string) {
             >
           </div>
           <div>
-            <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1">Args</label>
+            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Args</label>
             <input
               v-model="editDrafts[app.resourceId].args"
               type="text"
@@ -454,7 +454,7 @@ async function writeAppVersion(name: string) {
             >
           </div>
           <div>
-            <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1">Environment</label>
+            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Environment</label>
             <textarea
               v-model="editDrafts[app.resourceId].env"
               rows="3"
@@ -712,19 +712,19 @@ async function writeAppVersion(name: string) {
         @submit.prevent="submitCreate"
       >
         <div>
-          <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1">Name</label>
+          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Name</label>
           <input v-model="newApp.name" type="text" class="border border-line rounded px-2 py-1 bg-raised w-full" data-testid="application-add-name">
         </div>
         <div>
-          <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1">Command</label>
+          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Command</label>
           <input v-model="newApp.command" type="text" class="border border-line rounded px-2 py-1 bg-raised w-full" data-testid="application-add-command">
         </div>
         <div>
-          <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1">Args</label>
+          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Args</label>
           <input v-model="newApp.args" type="text" class="border border-line rounded px-2 py-1 bg-raised w-full" data-testid="application-add-args">
         </div>
         <div>
-          <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1">Environment</label>
+          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Environment</label>
           <textarea v-model="newApp.env" rows="3" class="border border-line rounded px-2 py-1 bg-raised w-full" data-testid="application-add-env" />
         </div>
         <div class="flex items-center gap-2">

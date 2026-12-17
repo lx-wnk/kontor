@@ -101,6 +101,17 @@ func (h *UploadImageHandler) UploadImage(w http.ResponseWriter, r *http.Request)
 		apierr.JSONError(w, http.StatusUnsupportedMediaType, "file must be an image")
 		return
 	}
+	// The part's Content-Type is the client's claim; the bytes decide. SVG sniffs as text and is refused, which also keeps script-bearing files out.
+	sniff := make([]byte, 512)
+	n, _ := io.ReadFull(file, sniff)
+	if mediaType = mediaTypeOf(http.DetectContentType(sniff[:n])); !strings.HasPrefix(mediaType, "image/") {
+		apierr.JSONError(w, http.StatusUnsupportedMediaType, "file content is not an image")
+		return
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		apierr.JSONError(w, http.StatusInternalServerError, "could not read upload")
+		return
+	}
 
 	dir, err := uploadImageBaseDir()
 	if err != nil {

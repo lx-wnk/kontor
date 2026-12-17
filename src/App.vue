@@ -416,7 +416,7 @@ onMounted(() => usageComposable.start())
             <button
               v-if="activeView === 'pipeline'"
               type="button"
-              class="bg-accent text-white rounded-lg px-3 py-1.5 text-[13px] font-semibold hover:brightness-110 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+              class="bg-accent text-white rounded-lg px-3 py-1.5 text-[0.8125rem] font-semibold hover:brightness-110 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
               @click="openNewTask"
             >
               + New Task
@@ -424,7 +424,7 @@ onMounted(() => usageComposable.start())
             <button
               v-else-if="activeView === 'dashboard' || activeView === 'zentrale'"
               type="button"
-              class="bg-accent text-white rounded-lg px-3 py-1.5 text-[13px] font-semibold hover:brightness-110 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+              class="bg-accent text-white rounded-lg px-3 py-1.5 text-[0.8125rem] font-semibold hover:brightness-110 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
               @click="showSpawnDialog = true"
             >
               + New Agent
@@ -433,7 +433,7 @@ onMounted(() => usageComposable.start())
               v-if="currentPageId !== null && !error && !workspaceChunkFailed && workspace.loaded.value && !workspace.locked.value && !workspace.editing.value"
               type="button"
               data-testid="workspace-edit-toggle"
-              class="h-8 rounded-md border border-line-strong px-3 text-[12.5px] text-fg-soft"
+              class="h-8 rounded-md border border-line-strong px-3 text-[0.78125rem] text-fg-soft"
               @click="enterEditLayout"
             >
               Edit layout
@@ -531,7 +531,7 @@ onMounted(() => usageComposable.start())
       @navigate-agent="agent => selectAgent(agent)"
     />
   </div>
-  <div v-else class="min-h-screen bg-app" />
+  <div v-else class="min-h-dvh bg-app" />
 </template>
 
 <style>

@@ -97,7 +97,7 @@ onBeforeUnmount(() => {
         v-for="row in rows"
         :key="row.dir"
         data-testid="plan-usage-row"
-        class="flex flex-col gap-1 text-[12px]"
+        class="flex flex-col gap-1 text-[0.75rem]"
         :class="{ 'stale opacity-60': row.stale }"
       >
         <div class="flex items-baseline justify-between gap-2">

@@ -21,7 +21,7 @@ const typeClasses: Record<string, string> = {
       <div
         v-for="t in toasts"
         :key="t.id"
-        class="pointer-events-auto flex items-center gap-3 border px-5 py-2.5 rounded-lg text-[13px] shadow-[0_4px_16px_rgba(0,0,0,0.4)]"
+        class="pointer-events-auto flex items-center gap-3 border px-5 py-2.5 rounded-lg text-[0.8125rem] shadow-[0_4px_16px_rgba(0,0,0,0.4)]"
         :class="typeClasses[t.type]"
         @mouseenter="pauseToast(t.id)"
         @mouseleave="resumeToast(t.id)"

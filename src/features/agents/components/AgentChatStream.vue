@@ -282,7 +282,7 @@ defineExpose({ scrollToBottom })
 </script>
 
 <template>
-  <div ref="outputEl" v-bind="$attrs" class="flex flex-col gap-1.5 overflow-y-auto font-mono text-[13px] leading-relaxed" aria-label="Chat transcript">
+  <div ref="outputEl" v-bind="$attrs" class="flex flex-col gap-1.5 overflow-y-auto font-mono text-[0.8125rem] leading-relaxed" aria-label="Chat transcript">
     <div v-if="agent?.machine" class="text-fg-mute text-center py-12">
       Session output is not available for remote agents.
     </div>
@@ -298,12 +298,12 @@ defineExpose({ scrollToBottom })
             </summary>
             <div class="border-t border-line py-1">
               <details v-for="(call, j) in entry.calls" :key="j" class="px-2.5">
-                <summary class="py-0.5 text-fg-mute text-[11px] cursor-pointer hover:text-fg-soft">
+                <summary class="py-0.5 text-fg-mute text-[0.6875rem] cursor-pointer hover:text-fg-soft">
                   {{ call.toolName }}
-                  <span class="text-fg-mute ml-1.5 text-[10px]">— {{ call.filePath || 'no target' }}</span>
-                  <span class="text-fg-mute ml-1.5 text-[10px]">({{ call.result ? 'with output' : 'no output' }})</span>
+                  <span class="text-fg-mute ml-1.5 text-[0.625rem]">— {{ call.filePath || 'no target' }}</span>
+                  <span class="text-fg-mute ml-1.5 text-[0.625rem]">({{ call.result ? 'with output' : 'no output' }})</span>
                 </summary>
-                <pre v-if="call.result" class="bg-raised rounded p-2 text-[11px] text-fg-mute max-h-[200px] overflow-y-auto mt-1 mb-1 whitespace-pre-wrap break-words">{{ call.result }}</pre>
+                <pre v-if="call.result" class="bg-raised rounded p-2 text-[0.6875rem] text-fg-mute max-h-[200px] overflow-y-auto mt-1 mb-1 whitespace-pre-wrap break-words">{{ call.result }}</pre>
               </details>
             </div>
           </details>
@@ -342,12 +342,12 @@ defineExpose({ scrollToBottom })
           <!-- UX-36: wrap message bubbles in column so <time> sits below each bubble -->
           <div v-if="entry.msg.role === 'human'" class="flex flex-col items-end gap-0.5 max-w-[80%]">
             <div
-              class="max-w-full px-3 py-2 rounded-xl rounded-br-sm text-[13px] leading-relaxed break-words whitespace-pre-wrap bg-raised text-fg-mute"
+              class="max-w-full px-3 py-2 rounded-xl rounded-br-sm text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap bg-raised text-fg-mute"
               :class="{ 'border border-yellow-400/40': entry.msg.queued }"
             >
               {{ entry.msg.content }}
             </div>
-            <span class="flex items-center gap-1 text-[10px] text-fg-mute select-none">
+            <span class="flex items-center gap-1 text-[0.625rem] text-fg-mute select-none">
               <time
                 v-if="formatMsgTime(entry.msg.timestamp)"
                 :datetime="isoTimestamp(entry.msg.timestamp)"
@@ -362,29 +362,29 @@ defineExpose({ scrollToBottom })
           </div>
           <div v-else-if="entry.msg.role === 'channel_reply'" class="flex flex-col items-start gap-0.5 max-w-[80%]">
             <div
-              class="max-w-full shrink-0 min-w-0 px-3 py-2 rounded-xl rounded-bl-sm text-[13px] leading-relaxed break-words bg-raised text-fg-mute border-l-2 border-green-500 dark:border-green-400 markdown-body"
+              class="max-w-full shrink-0 min-w-0 px-3 py-2 rounded-xl rounded-bl-sm text-[0.8125rem] leading-relaxed break-words bg-raised text-fg-mute border-l-2 border-green-500 dark:border-green-400 markdown-body"
               v-html="renderMarkdown(entry.msg.content)"
             />
             <time
               v-if="formatMsgTime(entry.msg.timestamp)"
               :datetime="isoTimestamp(entry.msg.timestamp)"
-              class="text-[10px] text-fg-mute select-none"
+              class="text-[0.625rem] text-fg-mute select-none"
             >{{ formatMsgTime(entry.msg.timestamp) }}</time>
           </div>
           <div v-else-if="entry.msg.role === 'assistant'" class="flex flex-col items-start gap-0.5 max-w-[80%]">
             <div
-              class="max-w-full shrink-0 min-w-0 px-3 py-2 rounded-xl rounded-bl-sm text-[13px] leading-relaxed break-words bg-raised text-fg-mute markdown-body"
+              class="max-w-full shrink-0 min-w-0 px-3 py-2 rounded-xl rounded-bl-sm text-[0.8125rem] leading-relaxed break-words bg-raised text-fg-mute markdown-body"
               v-html="renderMarkdown(entry.msg.content)"
             />
             <time
               v-if="formatMsgTime(entry.msg.timestamp)"
               :datetime="isoTimestamp(entry.msg.timestamp)"
-              class="text-[10px] text-fg-mute select-none"
+              class="text-[0.625rem] text-fg-mute select-none"
             >{{ formatMsgTime(entry.msg.timestamp) }}</time>
           </div>
           <div v-else-if="entry.msg.role === 'subagent'" class="flex items-center gap-1.5 px-2.5 py-1 border border-line rounded-md bg-app text-xs text-fg-mute">
-            <span class="text-[14px] text-blue-600 dark:text-blue-400">⑂</span>
-            <span class="font-semibold text-fg text-[11px] uppercase tracking-wide">{{ entry.msg.subagentType }}</span>
+            <span class="text-[0.875rem] text-blue-600 dark:text-blue-400">⑂</span>
+            <span class="font-semibold text-fg text-[0.6875rem] uppercase tracking-wide">{{ entry.msg.subagentType }}</span>
             <span class="text-fg-mute">{{ entry.msg.content }}</span>
           </div>
         </div>

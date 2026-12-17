@@ -97,9 +97,9 @@ async function handleUpdate(id: string) {
     </h3>
     <p class="text-xs text-fg-mute">
       Sidecar plugins loaded from
-      <code class="font-mono bg-raised px-1 rounded text-[11px]">plugin_dir</code>. Add plugins by placing a
-      <code class="font-mono bg-raised px-1 rounded text-[11px]">plugin.json</code> + binary in the configured directory and restarting the server.
-      Set <code class="font-mono bg-raised px-1 rounded text-[11px]">DASHBOARD_PLUGIN_DIR</code> to enable.
+      <code class="font-mono bg-raised px-1 rounded text-[0.6875rem]">plugin_dir</code>. Add plugins by placing a
+      <code class="font-mono bg-raised px-1 rounded text-[0.6875rem]">plugin.json</code> + binary in the configured directory and restarting the server.
+      Set <code class="font-mono bg-raised px-1 rounded text-[0.6875rem]">DASHBOARD_PLUGIN_DIR</code> to enable.
     </p>
 
     <div
@@ -162,19 +162,19 @@ async function handleUpdate(id: string) {
                     : p.state"
               />
               {{ p.id }}
-              <span v-if="isBootWired(p.capabilities)" class="ml-1 px-1.5 py-0.5 text-[10px] bg-warning-soft text-warning-text rounded">
+              <span v-if="isBootWired(p.capabilities)" class="ml-1 px-1.5 py-0.5 text-[0.625rem] bg-warning-soft text-warning-text rounded">
                 restart required
               </span>
               <button
                 v-if="isBootWired(p.capabilities)"
                 type="button"
-                class="ml-1 text-[10px] text-accent underline hover:no-underline focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent rounded"
+                class="ml-1 text-[0.625rem] text-accent underline hover:no-underline focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent rounded"
                 @click="onRestart"
               >
                 Restart server
               </button>
             </p>
-            <p class="text-fg-faint text-[10px]">
+            <p class="text-fg-faint text-[0.625rem]">
               v{{ p.version }}
             </p>
           </div>

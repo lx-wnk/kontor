@@ -85,7 +85,7 @@ async function save() {
           v-model="model[f.key]"
           :type="f.secret ? 'password' : (f.type === 'url' ? 'url' : 'text')"
           :data-field="f.key"
-          class="w-full bg-app border border-line rounded text-fg text-[13px] px-2.5 py-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+          class="w-full bg-app border border-line rounded text-fg text-[0.8125rem] px-2.5 py-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
           autocomplete="off"
         >
       </div>

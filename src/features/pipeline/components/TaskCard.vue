@@ -112,7 +112,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
         <span v-if="props.sortable" class="relative z-10 flex items-center gap-0.5 -ml-1">
           <button
             type="button"
-            class="inline-flex items-center justify-center min-w-6 min-h-6 text-[9px] leading-none text-fg-mute hover:text-fg-soft disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-fg-mute focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent rounded"
+            class="inline-flex items-center justify-center min-w-6 min-h-6 text-[0.5625rem] leading-none text-fg-mute hover:text-fg-soft disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-fg-mute focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent rounded"
             :aria-label="`Move task ${task.title} up`"
             :disabled="isFirst"
             data-testid="task-move-up"
@@ -120,33 +120,33 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
           >▲</button>
           <button
             type="button"
-            class="inline-flex items-center justify-center min-w-6 min-h-6 text-[9px] leading-none text-fg-mute hover:text-fg-soft disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-fg-mute focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent rounded"
+            class="inline-flex items-center justify-center min-w-6 min-h-6 text-[0.5625rem] leading-none text-fg-mute hover:text-fg-soft disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-fg-mute focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent rounded"
             :aria-label="`Move task ${task.title} down`"
             :disabled="isLast"
             data-testid="task-move-down"
             @click.stop="emit('moveDown', task)"
           >▼</button>
         </span>
-        <span class="font-mono text-[11px] text-info-text font-semibold overflow-hidden text-ellipsis whitespace-nowrap">{{ task.slug }}</span>
+        <span class="font-mono text-[0.6875rem] text-info-text font-semibold overflow-hidden text-ellipsis whitespace-nowrap">{{ task.slug }}</span>
         <button
           type="button"
-          class="relative z-10 font-mono text-[10px] px-1 py-px rounded border bg-raised text-fg-mute border-line hover:text-fg-soft hover:border-fg-mute transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent flex-shrink-0"
+          class="relative z-10 font-mono text-[0.625rem] px-1 py-px rounded border bg-raised text-fg-mute border-line hover:text-fg-soft hover:border-fg-mute transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent flex-shrink-0"
           :aria-label="`Copy task id ${task.id}`"
           :title="task.id"
           @click.stop.prevent="copyId()"
         >{{ idCopied ? 'copied' : `#${shortId(task.id)}` }}</button>
       </span>
-      <span class="text-[10px] font-mono text-fg-mute">{{ shortDate(task.createdAt) }}</span>
+      <span class="text-[0.625rem] font-mono text-fg-mute">{{ shortDate(task.createdAt) }}</span>
     </div>
-    <div class="text-[13px] font-semibold text-fg leading-tight line-clamp-2">
+    <div class="text-[0.8125rem] font-semibold text-fg leading-tight line-clamp-2">
       {{ task.title }}
     </div>
-    <div v-if="task.description" class="text-[11px] text-fg-mute leading-snug line-clamp-2">
+    <div v-if="task.description" class="text-[0.6875rem] text-fg-mute leading-snug line-clamp-2">
       {{ task.description }}
     </div>
     <button
       v-if="task.currentStage === 'backlog'"
-      class="relative z-10 self-start text-[11px] font-semibold px-2 py-0.5 rounded border border-info-line bg-info-soft text-info-text hover:brightness-105 transition-[filter] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+      class="relative z-10 self-start text-[0.6875rem] font-semibold px-2 py-0.5 rounded border border-info-line bg-info-soft text-info-text hover:brightness-105 transition-[filter] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
       @click.stop="emit('openChat', task)"
       @keydown.enter.stop
       @keydown.space.stop
@@ -156,7 +156,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
     <!-- Project chip -->
     <div v-if="project" class="flex items-center gap-1">
       <span
-        class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-px rounded border border-transparent"
+        class="inline-flex items-center gap-1 text-[0.625rem] font-semibold px-1.5 py-px rounded border border-transparent"
         :style="project.color ? { backgroundColor: `${project.color}22`, color: project.color, borderColor: `${project.color}55` } : {}"
         :class="!project.color ? 'bg-raised text-fg-mute border-line' : ''"
         :title="`Project: ${project.name}`"
@@ -172,9 +172,9 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
       :aria-label="`Jump to agent: ${workingAgent.projectName}`"
       @click.stop="emit('navigateAgent', workingAgent.sessionId)"
     >
-      <span class="text-[11px] leading-none" aria-hidden="true">{{ agentIdentity.emoji }}</span>
+      <span class="text-[0.6875rem] leading-none" aria-hidden="true">{{ agentIdentity.emoji }}</span>
       <AppBadge :variant="agentBadgeVariant" />
-      <span class="font-mono text-[10px] text-fg-soft truncate max-w-[120px]">{{ workingAgent.projectName }}</span>
+      <span class="font-mono text-[0.625rem] text-fg-soft truncate max-w-[120px]">{{ workingAgent.projectName }}</span>
     </button>
     <div
       v-if="(task.childCount ?? 0) > 0 && task.activeChild"
@@ -183,26 +183,26 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
       @click.stop
     >
       <div class="flex items-center justify-between gap-2">
-        <span class="text-[10px] font-semibold text-fg-mute">
+        <span class="text-[0.625rem] font-semibold text-fg-mute">
           {{ task.activeChildCount ?? 0 }}/{{ task.childCount }} active subtask{{ (task.childCount ?? 0) !== 1 ? 's' : '' }}
         </span>
-        <span class="text-[10px] font-mono text-fg-mute whitespace-nowrap">
+        <span class="text-[0.625rem] font-mono text-fg-mute whitespace-nowrap">
           {{ formatDuration(task.activeChild.durationSeconds) }} · {{ Math.round(task.activeChild.tokensUsed / 1000) }}k tok · {{ formatCost(task.activeChild.costCents / 100) }}
         </span>
       </div>
       <div class="flex items-center gap-1.5 flex-wrap">
-        <span class="text-[11px] font-mono text-info-text">●</span>
-        <span class="font-mono text-[11px] text-fg-soft">{{ STAGE_LABELS[task.activeChild.currentStage as keyof typeof STAGE_LABELS] ?? task.activeChild.currentStage }}</span>
+        <span class="text-[0.6875rem] font-mono text-info-text">●</span>
+        <span class="font-mono text-[0.6875rem] text-fg-soft">{{ STAGE_LABELS[task.activeChild.currentStage as keyof typeof STAGE_LABELS] ?? task.activeChild.currentStage }}</span>
       </div>
       <div v-if="task.activeChild.latestOutput" class="flex items-start gap-1">
         <span
-          class="font-mono text-[11px] text-fg-mute leading-snug"
+          class="font-mono text-[0.6875rem] text-fg-mute leading-snug"
           :class="activeChildOutputExpanded ? 'whitespace-pre-wrap break-words' : 'truncate'"
           data-testid="active-child-latest-output"
         >{{ task.activeChild.latestOutput }}</span>
         <button
           type="button"
-          class="inline-flex items-center justify-center min-w-6 min-h-6 flex-shrink-0 text-[10px] text-fg-mute hover:text-fg-soft focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent rounded"
+          class="inline-flex items-center justify-center min-w-6 min-h-6 flex-shrink-0 text-[0.625rem] text-fg-mute hover:text-fg-soft focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent rounded"
           :aria-label="activeChildOutputExpanded ? 'Collapse child output' : 'Expand child output'"
           data-testid="active-child-expand-toggle"
           @click="activeChildOutputExpanded = !activeChildOutputExpanded"

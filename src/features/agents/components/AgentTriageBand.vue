@@ -618,7 +618,7 @@ watch(() => props.focusedSessionId, (id) => {
     <p
       v-if="isClear"
       data-testid="triage-all-clear"
-      class="flex items-center gap-1.5 px-0.5 py-1 text-[11px] text-fg-faint"
+      class="flex items-center gap-1.5 px-0.5 py-1 text-[0.6875rem] text-fg-faint"
     >
       <span aria-hidden="true">✓</span>All clear — no agent is waiting on you.
     </p>
@@ -626,15 +626,15 @@ watch(() => props.focusedSessionId, (id) => {
     <template v-else>
       <!-- Header row -->
       <div class="flex items-center gap-2 px-0.5 pb-2 flex-wrap">
-        <h2 ref="headingRef" tabindex="-1" class="text-[10px] font-bold uppercase tracking-wider text-fg-mute m-0 focus:outline-none">
+        <h2 ref="headingRef" tabindex="-1" class="text-[0.625rem] font-bold uppercase tracking-wider text-fg-mute m-0 focus:outline-none">
           Needs you
         </h2>
         <span
-          class="text-[10px] font-bold font-mono bg-red-500 text-white rounded-full px-1.5 leading-[16px]"
+          class="text-[0.625rem] font-bold font-mono bg-red-500 text-white rounded-full px-1.5 leading-[1rem]"
           :aria-label="`${totalCount} items need attention`"
         >{{ totalCount }}</span>
-        <span v-if="breakdown" class="text-[11px] text-fg-faint">{{ breakdown }}</span>
-        <span class="ml-auto text-[10px] text-fg-faint font-mono select-none hidden sm:inline" aria-hidden="true">
+        <span v-if="breakdown" class="text-[0.6875rem] text-fg-faint">{{ breakdown }}</span>
+        <span class="ml-auto text-[0.625rem] text-fg-faint font-mono select-none hidden sm:inline" aria-hidden="true">
           <kbd class="not-italic">n</kbd> next ·
           <kbd class="not-italic">a</kbd> approve ·
           <kbd class="not-italic">d</kbd> deny ·
@@ -650,10 +650,10 @@ watch(() => props.focusedSessionId, (id) => {
         class="mb-3 rounded-lg border border-warning-line bg-warning-soft overflow-hidden"
       >
         <div class="flex items-center gap-3 px-3 py-2">
-          <span class="text-[12px] font-semibold text-warning-text">
+          <span class="text-[0.75rem] font-semibold text-warning-text">
             {{ totalRequestCount }} requests across {{ permissionItems.length }} {{ permissionItems.length === 1 ? 'task' : 'tasks' }} waiting on permission
           </span>
-          <label class="ml-auto flex items-center gap-1.5 cursor-pointer select-none text-[11px] text-fg-faint">
+          <label class="ml-auto flex items-center gap-1.5 cursor-pointer select-none text-[0.6875rem] text-fg-faint">
             <input
               v-model="rememberAll"
               type="checkbox"
@@ -664,7 +664,7 @@ watch(() => props.focusedSessionId, (id) => {
           </label>
           <button
             type="button"
-            class="text-[11px] text-fg-mute underline-offset-2 hover:text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+            class="text-[0.6875rem] text-fg-mute underline-offset-2 hover:text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
             :aria-expanded="approveAllOpen"
             @click="approveAllOpen = !approveAllOpen"
           >
@@ -687,7 +687,7 @@ watch(() => props.focusedSessionId, (id) => {
             :key="item.taskId"
             class="flex flex-col gap-1"
           >
-            <div class="text-[12px] font-medium text-fg">
+            <div class="text-[0.75rem] font-medium text-fg">
               {{ item.projectName }} — {{ item.title }}
             </div>
             <div
@@ -703,11 +703,11 @@ watch(() => props.focusedSessionId, (id) => {
                 :aria-label="`Include ${permissionLabel(req)} in approve-all`"
                 @change="toggleRequestSelection(item.taskId, req.id)"
               >
-              <label :for="`approve-all-${req.id}`" class="font-mono text-[11px] text-fg-mute cursor-pointer">
+              <label :for="`approve-all-${req.id}`" class="font-mono text-[0.6875rem] text-fg-mute cursor-pointer">
                 {{ permissionLabel(req) }}
                 <span
                   v-if="req.outsideSafeList"
-                  class="font-sans text-[10px] text-danger-text ml-1"
+                  class="font-sans text-[0.625rem] text-danger-text ml-1"
                   title="Outside the server's safe allow-list"
                 >⚠ outside safe-list</span>
               </label>
@@ -725,7 +725,7 @@ watch(() => props.focusedSessionId, (id) => {
       >
         <span
           aria-hidden="true"
-          class="text-[10px] transition-transform duration-150"
+          class="text-[0.625rem] transition-transform duration-150"
           :class="cardsVisible ? 'rotate-90' : ''"
         >▸</span>
         {{ cardsVisible ? 'Hide individual requests' : `Review individually (${permissionItems.length + visibleAgentCards.length})` }}
@@ -744,9 +744,9 @@ watch(() => props.focusedSessionId, (id) => {
             class="min-w-[280px] flex-1 basis-[280px] max-w-[420px] rounded-lg bg-card border border-l-[3px] border-warning-dot border-l-warning-dot p-3 flex flex-col gap-2"
           >
             <div class="flex items-center gap-2 min-w-0">
-              <span class="font-semibold text-[13px] text-fg truncate">{{ item.projectName }}</span>
-              <span class="text-[11px] text-fg-faint truncate ml-1">{{ item.title }}</span>
-              <span class="ml-auto text-[10px] font-bold uppercase tracking-wide shrink-0 text-warning-text">Needs permission</span>
+              <span class="font-semibold text-[0.8125rem] text-fg truncate">{{ item.projectName }}</span>
+              <span class="text-[0.6875rem] text-fg-faint truncate ml-1">{{ item.title }}</span>
+              <span class="ml-auto text-[0.625rem] font-bold uppercase tracking-wide shrink-0 text-warning-text">Needs permission</span>
             </div>
 
             <ul class="m-0 p-0 list-none flex flex-col gap-1">
@@ -755,19 +755,19 @@ watch(() => props.focusedSessionId, (id) => {
                 :key="req.id"
                 class="flex flex-col gap-0.5"
               >
-                <span class="font-mono text-[12px] text-fg bg-app border border-line rounded px-2.5 py-1 leading-snug">
+                <span class="font-mono text-[0.75rem] text-fg bg-app border border-line rounded px-2.5 py-1 leading-snug">
                   {{ permissionLabel(req) }}
                   <span
                     v-if="req.outsideSafeList"
-                    class="font-sans text-[10px] text-danger-text ml-1"
+                    class="font-sans text-[0.625rem] text-danger-text ml-1"
                     title="Outside the server's safe allow-list"
                   >⚠</span>
                 </span>
-                <span v-if="req.reason" class="text-[11px] text-fg-faint px-0.5">{{ req.reason }}</span>
+                <span v-if="req.reason" class="text-[0.6875rem] text-fg-faint px-0.5">{{ req.reason }}</span>
               </li>
             </ul>
 
-            <div v-if="allDeniedByDefault(item)" role="note" data-testid="permission-item-denied-by-default" class="text-[11px] text-fg-faint">
+            <div v-if="allDeniedByDefault(item)" role="note" data-testid="permission-item-denied-by-default" class="text-[0.6875rem] text-fg-faint">
               Denied by default — change it under Settings → Grants
             </div>
             <div v-else-if="isRoutineDecidable(item)" class="flex items-center gap-2 flex-wrap">
@@ -829,7 +829,7 @@ watch(() => props.focusedSessionId, (id) => {
               >
                 Deny
               </AppButton>
-              <label class="flex items-center gap-1 cursor-pointer select-none text-[11px] text-fg-faint ml-auto" :title="item.cwd">
+              <label class="flex items-center gap-1 cursor-pointer select-none text-[0.6875rem] text-fg-faint ml-auto" :title="item.cwd">
                 <input
                   v-model="rememberPerTask[item.taskId]"
                   type="checkbox"
@@ -856,11 +856,11 @@ watch(() => props.focusedSessionId, (id) => {
           class="min-w-[280px] flex-1 basis-[280px] max-w-[420px] rounded-lg bg-card border border-l-[3px] border-warning-dot border-l-warning-dot p-3 flex flex-col gap-2"
         >
           <div class="flex items-center gap-2 min-w-0">
-            <span class="font-semibold text-[13px] text-fg truncate">{{ decision.capability }}</span>
-            <span class="ml-auto text-[10px] font-bold uppercase tracking-wide shrink-0 text-warning-text">Needs decision</span>
+            <span class="font-semibold text-[0.8125rem] text-fg truncate">{{ decision.capability }}</span>
+            <span class="ml-auto text-[0.625rem] font-bold uppercase tracking-wide shrink-0 text-warning-text">Needs decision</span>
           </div>
 
-          <span class="font-mono text-[12px] text-fg bg-app border border-line rounded px-2.5 py-1 leading-snug">
+          <span class="font-mono text-[0.75rem] text-fg bg-app border border-line rounded px-2.5 py-1 leading-snug">
             {{ capabilityValueLabel(decision) }}<span
               v-if="decision.valueElided"
               class="text-fg-faint"
@@ -868,14 +868,14 @@ watch(() => props.focusedSessionId, (id) => {
               :title="elidedTitle(decision.valueElided)"
             >…</span>
           </span>
-          <span class="text-[11px] text-fg-faint px-0.5">
+          <span class="text-[0.6875rem] text-fg-faint px-0.5">
             Scope: {{ decision.context }}<span
               v-if="decision.contextElided"
               data-testid="capability-context-elided"
               :title="elidedTitle(decision.contextElided)"
             >…</span>
           </span>
-          <span v-if="decision.reason" class="text-[11px] text-fg-faint px-0.5">{{ decision.reason }}</span>
+          <span v-if="decision.reason" class="text-[0.6875rem] text-fg-faint px-0.5">{{ decision.reason }}</span>
 
           <div class="flex items-center gap-2 flex-wrap">
             <AppButton
@@ -917,11 +917,11 @@ watch(() => props.focusedSessionId, (id) => {
             ]"
           >
             <div class="flex items-center gap-2 min-w-0">
-              <span aria-hidden="true" class="text-[15px] shrink-0">{{ getIdentity(agent.projectPath).emoji }}</span>
-              <span class="font-semibold text-[13px] text-fg truncate">{{ friendlyProjectName(agent.projectName) }}</span>
-              <span class="font-mono text-[11px] text-fg-faint shrink-0">{{ shortModel(agent.model ?? null) }}</span>
+              <span aria-hidden="true" class="text-[0.9375rem] shrink-0">{{ getIdentity(agent.projectPath).emoji }}</span>
+              <span class="font-semibold text-[0.8125rem] text-fg truncate">{{ friendlyProjectName(agent.projectName) }}</span>
+              <span class="font-mono text-[0.6875rem] text-fg-faint shrink-0">{{ shortModel(agent.model ?? null) }}</span>
               <span
-                class="ml-auto text-[10px] font-bold uppercase tracking-wide shrink-0"
+                class="ml-auto text-[0.625rem] font-bold uppercase tracking-wide shrink-0"
                 :class="toneLabelClass[agentAttentionMap.get(agent.sessionId)?.att?.tone ?? 'warning']"
               >{{ agentAttentionMap.get(agent.sessionId)?.att?.label }}</span>
             </div>
@@ -964,25 +964,25 @@ watch(() => props.focusedSessionId, (id) => {
                   :key="p.id"
                   class="flex flex-col gap-0.5"
                 >
-                  <span class="font-mono text-[12px] text-fg bg-app border border-line rounded px-2.5 py-1 leading-snug">{{ patternPrefix(p) }}<span
+                  <span class="font-mono text-[0.75rem] text-fg bg-app border border-line rounded px-2.5 py-1 leading-snug">{{ patternPrefix(p) }}<span
                     v-if="p.patternElided"
                     class="text-fg-faint"
                     data-testid="pattern-elided"
                     :title="elidedTitle(p.patternElided)"
                   >…</span>{{ patternSuffix(p) }}</span>
-                  <span v-if="p.reason" class="text-[11px] text-fg-faint px-0.5">{{ p.reason }}</span>
+                  <span v-if="p.reason" class="text-[0.6875rem] text-fg-faint px-0.5">{{ p.reason }}</span>
                 </li>
               </ul>
             </template>
 
             <template v-else>
-              <div class="font-mono text-[12px] text-fg-mute bg-app border border-line rounded px-2.5 py-1.5 leading-snug break-words">
+              <div class="font-mono text-[0.75rem] text-fg-mute bg-app border border-line rounded px-2.5 py-1.5 leading-snug break-words">
                 {{ blockedDetail(agent) }}
               </div>
             </template>
 
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-[11px] text-fg-faint">{{ formatRelativeActivity(secondsSince(agent.lastActivity, nowMs)) }}</span>
+              <span class="text-[0.6875rem] text-fg-faint">{{ formatRelativeActivity(secondsSince(agent.lastActivity, nowMs)) }}</span>
 
               <template v-if="!agent.heldQuestion && !agent.pendingQuestion && !agent.pendingConfirm && agent.pipelineTaskId && agent.pendingPermissions?.length">
                 <AppButton
@@ -1003,7 +1003,7 @@ watch(() => props.focusedSessionId, (id) => {
                 >
                   Deny
                 </AppButton>
-                <label class="flex items-center gap-1 cursor-pointer select-none text-[11px] text-fg-faint ml-auto">
+                <label class="flex items-center gap-1 cursor-pointer select-none text-[0.6875rem] text-fg-faint ml-auto">
                   <input
                     v-model="rememberPerAgent[agent.sessionId]"
                     type="checkbox"
@@ -1023,7 +1023,7 @@ watch(() => props.focusedSessionId, (id) => {
                   :key="request.id"
                   class="flex items-center gap-2 justify-end"
                 >
-                  <span class="text-[11px] font-mono text-fg-mute truncate max-w-[22rem]">{{ patternPrefix(request) }}<span
+                  <span class="text-[0.6875rem] font-mono text-fg-mute truncate max-w-[22rem]">{{ patternPrefix(request) }}<span
                     v-if="request.patternElided"
                     class="text-fg-faint"
                     data-testid="pattern-elided"
@@ -1035,7 +1035,7 @@ watch(() => props.focusedSessionId, (id) => {
                      release a restriction the user believes is absolute. -->
                   <span
                     v-if="request.deniedBy"
-                    class="text-[11px] text-fg-mute"
+                    class="text-[0.6875rem] text-fg-mute"
                     data-testid="permission-denied-by-rule"
                   >Denied by your rule <span class="font-mono">{{ request.deniedBy }}</span><span
                     v-if="request.deniedByElided"

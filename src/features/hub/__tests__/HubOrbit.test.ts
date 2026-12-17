@@ -276,7 +276,7 @@ describe('hubOrbit', () => {
     const leaves: Leaf[] = [{ key: 'kontor-hub/dashboard', label: 'dashboard', weight: 2, start: -90, end: 90, parent: 'kontor-hub' }]
     const w = mountOrbit(1, { leaves, leafPoints: new Map([['kontor-hub/dashboard', [40, -20]]]) })
     const label = w.get('[data-testid="hub-leaf-0"]')
-    expect(label.classes()).toEqual(expect.arrayContaining(['text-[11px]', 'font-semibold']))
+    expect(label.classes()).toEqual(expect.arrayContaining(['text-[0.6875rem]', 'font-semibold']))
     const style = label.attributes('style')!
     expect(style).toContain('-webkit-text-stroke: 3px var(--app)')
     expect(style).toContain('color: color-mix(in srgb, var(--fg) 80%, var(--sector-')

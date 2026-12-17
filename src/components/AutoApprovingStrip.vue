@@ -29,7 +29,7 @@ function projectName(cwd: string): string {
     class="mb-3 flex items-center flex-wrap gap-1.5 px-3 py-2 rounded-lg border border-success-line bg-success-soft"
     aria-label="Auto-approving permissions for these projects"
   >
-    <span class="text-[12px] font-medium text-success-text mr-1">Auto-approving</span>
+    <span class="text-[0.75rem] font-medium text-success-text mr-1">Auto-approving</span>
     <AppChip
       v-for="preset in presets"
       :key="preset.projectCwd"
@@ -40,7 +40,7 @@ function projectName(cwd: string): string {
       {{ projectName(preset.projectCwd) }}
       <button
         type="button"
-        class="ml-1 text-[10px] text-success-text opacity-60 hover:opacity-100 focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-success-text rounded"
+        class="ml-1 text-[0.625rem] text-success-text opacity-60 hover:opacity-100 focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-success-text rounded"
         :aria-label="`Stop auto-approving ${projectName(preset.projectCwd)}`"
         @click="handleRevoke(preset.projectCwd)"
       >

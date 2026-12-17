@@ -182,10 +182,10 @@ watch(
       v-if="task.blockedByPendingPermissions"
       class="bg-orange-50 dark:bg-orange-950/30 border border-orange-300 dark:border-orange-700/60 rounded-md px-3.5 py-3"
     >
-      <h3 class="text-[11px] uppercase tracking-[0.5px] text-orange-700 dark:text-orange-400 font-semibold mb-1.5 flex items-center gap-1.5">
+      <h3 class="text-[0.6875rem] uppercase tracking-[0.5px] text-orange-700 dark:text-orange-400 font-semibold mb-1.5 flex items-center gap-1.5">
         <span aria-hidden="true">⏸</span> Respawn blocked
       </h3>
-      <p class="text-[12px] text-fg-soft leading-relaxed">
+      <p class="text-[0.75rem] text-fg-soft leading-relaxed">
         The previous stage run still has unresolved permission requests. Resolve them below — the orchestrator will spawn a fresh run automatically once the queue is clear.
       </p>
     </div>
@@ -194,7 +194,7 @@ watch(
       v-if="pendingRequests.length > 0"
       class="bg-yellow-50 dark:bg-yellow-950/30 border border-yellow-300 dark:border-yellow-700/60 rounded-md px-3.5 py-3"
     >
-      <h3 class="text-[11px] uppercase tracking-[0.5px] text-yellow-700 dark:text-yellow-400 font-semibold mb-2 flex items-center gap-1.5">
+      <h3 class="text-[0.6875rem] uppercase tracking-[0.5px] text-yellow-700 dark:text-yellow-400 font-semibold mb-2 flex items-center gap-1.5">
         <span aria-hidden="true">⚠</span> Waiting for Permission ({{ pendingRequests.length }})
       </h3>
       <TaskPendingRequests />
@@ -211,7 +211,7 @@ watch(
       <div class="flex items-center justify-between gap-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-md px-3.5 py-3 mb-2">
         <div class="flex flex-col gap-0.5">
           <span class="text-xs font-semibold text-blue-700 dark:text-blue-300">This ticket is waiting for refinement</span>
-          <span class="text-[11px] text-blue-600/80 dark:text-blue-400/80">Continue the conversation with the refinement assistant</span>
+          <span class="text-[0.6875rem] text-blue-600/80 dark:text-blue-400/80">Continue the conversation with the refinement assistant</span>
         </div>
         <AppButton variant="primary" size="sm" @click="emit('openChat', task)">
           Continue Chat →
@@ -219,79 +219,79 @@ watch(
       </div>
     </template>
 
-    <dl class="grid grid-cols-[auto_1fr] gap-y-1.5 gap-x-4 text-[13px] mb-2">
+    <dl class="grid grid-cols-[auto_1fr] gap-y-1.5 gap-x-4 text-[0.8125rem] mb-2">
       <div class="contents">
-        <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           CWD
         </dt><dd class="font-mono text-xs text-fg truncate">
           {{ task.cwd }}
         </dd>
       </div>
       <div v-if="task.sourceBranch" class="contents">
-        <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Source
         </dt><dd class="font-mono text-xs text-fg">
           {{ task.sourceBranch }}
         </dd>
       </div>
       <div v-if="task.targetBranch" class="contents">
-        <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Target
         </dt><dd class="font-mono text-xs text-fg">
           {{ task.targetBranch }}
         </dd>
       </div>
       <div class="contents">
-        <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Iter
         </dt><dd class="text-fg">
           {{ task.currentIteration ?? 0 }} / {{ task.maxIterations }}
         </dd>
       </div>
       <div class="contents">
-        <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Created
         </dt><dd class="text-fg">
           {{ formatDateTime(task.createdAt) }}
         </dd>
       </div>
       <div class="contents">
-        <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Runtime
         </dt><dd class="text-fg font-mono text-xs">
           {{ runtime }}
         </dd>
       </div>
       <div v-if="active !== '—'" class="contents">
-        <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Active Runtime
         </dt><dd class="text-fg font-mono text-xs">
           {{ active }}
         </dd>
       </div>
       <div v-if="totalTokensUsed > 0" class="contents">
-        <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Tokens
         </dt><dd class="text-fg font-mono text-xs">
           {{ totalTokensUsed.toLocaleString() }}
         </dd>
       </div>
       <div v-if="totalCostCents > 0" class="contents">
-        <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Cost
         </dt><dd class="text-fg font-mono text-xs">
           {{ formatCents(totalCostCents) }}
         </dd>
       </div>
       <div v-if="task.tokenBudget" class="contents">
-        <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Token Budget
         </dt><dd class="text-fg">
           {{ task.tokenBudget.toLocaleString() }}
         </dd>
       </div>
       <div v-if="task.parentTaskId" class="contents">
-        <dt class="text-fg-mute text-[11px] uppercase tracking-[0.5px]">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Parent
         </dt><dd class="font-mono text-xs text-fg">
           {{ task.parentTaskId }}
@@ -300,7 +300,7 @@ watch(
     </dl>
 
     <section class="border-t border-line pt-3 flex flex-col gap-1.5">
-      <label class="text-[11px] uppercase tracking-[0.5px] text-fg-mute font-semibold" :for="`task-modal-autonomy-${task.id}`">
+      <label class="text-[0.6875rem] uppercase tracking-[0.5px] text-fg-mute font-semibold" :for="`task-modal-autonomy-${task.id}`">
         Autonomy
       </label>
       <AppSelect
@@ -315,7 +315,7 @@ watch(
 
     <section v-if="hasConcept" class="border-t border-line pt-3 flex flex-col gap-2" data-testid="concept-viewer">
       <div class="flex items-center justify-between gap-3">
-        <h4 class="text-[11px] font-semibold uppercase tracking-[0.5px] text-fg-mute">
+        <h4 class="text-[0.6875rem] font-semibold uppercase tracking-[0.5px] text-fg-mute">
           Concept
         </h4>
         <div v-if="showApproveSpec" class="flex items-center gap-2">
@@ -331,16 +331,16 @@ watch(
         </div>
       </div>
       <div v-if="conceptSpec">
-        <div class="text-[10px] uppercase tracking-[0.5px] text-fg-mute mb-1">
+        <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
           Spec
         </div>
-        <pre class="font-mono text-[11px] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[300px] overflow-y-auto text-fg leading-relaxed">{{ conceptSpec }}</pre>
+        <pre class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[300px] overflow-y-auto text-fg leading-relaxed">{{ conceptSpec }}</pre>
       </div>
       <div v-if="conceptPlan">
-        <div class="text-[10px] uppercase tracking-[0.5px] text-fg-mute mb-1">
+        <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
           Plan
         </div>
-        <pre class="font-mono text-[11px] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[300px] overflow-y-auto text-fg leading-relaxed">{{ conceptPlan }}</pre>
+        <pre class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[300px] overflow-y-auto text-fg leading-relaxed">{{ conceptPlan }}</pre>
       </div>
     </section>
 
@@ -352,18 +352,18 @@ watch(
     />
 
     <section class="border-t border-line pt-3 flex flex-col gap-2.5">
-      <h4 class="text-[11px] font-semibold uppercase tracking-[0.5px] text-fg-mute">
+      <h4 class="text-[0.6875rem] font-semibold uppercase tracking-[0.5px] text-fg-mute">
         Project &amp; Spawner
       </h4>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-[10px] uppercase tracking-[0.5px] text-fg-mute mb-1" :for="`task-modal-project-${task.id}`">
+          <label class="block text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1" :for="`task-modal-project-${task.id}`">
             Project
           </label>
           <div class="flex items-center gap-2">
             <span
               v-if="currentProject"
-              class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-px rounded border border-transparent flex-shrink-0"
+              class="inline-flex items-center gap-1 text-[0.625rem] font-semibold px-1.5 py-px rounded border border-transparent flex-shrink-0"
               :style="currentProject.color ? { backgroundColor: `${currentProject.color}22`, color: currentProject.color, borderColor: `${currentProject.color}55` } : {}"
               :class="!currentProject.color ? 'bg-raised text-fg-mute border-line' : ''"
             >
@@ -381,16 +381,16 @@ watch(
           </div>
         </div>
         <div>
-          <label class="block text-[10px] uppercase tracking-[0.5px] text-fg-mute mb-1" :for="`task-modal-spawner-${task.id}`">
+          <label class="block text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1" :for="`task-modal-spawner-${task.id}`">
             Spawner
           </label>
           <div class="flex items-center gap-2">
             <span
               v-if="effectiveSpawner"
-              class="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-px rounded bg-raised text-fg-mute border border-line flex-shrink-0"
+              class="inline-flex items-center gap-1 text-[0.625rem] font-mono px-1.5 py-px rounded bg-raised text-fg-mute border border-line flex-shrink-0"
               :title="effectiveSpawner.description"
             >{{ effectiveSpawner.name }}</span>
-            <span v-else-if="!task.spawnerId && currentProject?.defaultSpawnerId" class="text-[10px] text-fg-mute italic flex-shrink-0">from project</span>
+            <span v-else-if="!task.spawnerId && currentProject?.defaultSpawnerId" class="text-[0.625rem] text-fg-mute italic flex-shrink-0">from project</span>
             <AppSelect
               :id="`task-modal-spawner-${task.id}`"
               :model-value="task.spawnerId ?? ''"
@@ -409,22 +409,22 @@ watch(
       <summary class="cursor-pointer text-fg-mute py-1.5 select-none hover:text-slate-500 dark:hover:text-slate-400">
         Origin Prompt
       </summary>
-      <div class="mt-1.5 px-3 py-3 bg-app rounded-md text-[13px] leading-relaxed whitespace-pre-wrap text-fg-mute">
+      <div class="mt-1.5 px-3 py-3 bg-app rounded-md text-[0.8125rem] leading-relaxed whitespace-pre-wrap text-fg-mute">
         {{ task.description }}
       </div>
     </details>
 
     <div v-if="latestStageRun" class="bg-app border border-line rounded-md px-3.5 py-3 border-t border-line pt-3">
-      <div class="text-[10px] uppercase tracking-[0.5px] text-fg-mute font-semibold mb-2">
+      <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute font-semibold mb-2">
         Current Output
       </div>
       <div class="flex items-center gap-2 flex-wrap mb-2">
-        <span class="font-mono text-[10px] uppercase bg-raised text-fg-mute px-2 py-0.5 rounded font-semibold">{{ STAGE_LABELS[latestStageRun.stage as PipelineStage] ?? latestStageRun.stage }}</span>
-        <span class="text-[10px] text-fg-mute font-mono">iter {{ latestStageRun.iteration }}</span>
+        <span class="font-mono text-[0.625rem] uppercase bg-raised text-fg-mute px-2 py-0.5 rounded font-semibold">{{ STAGE_LABELS[latestStageRun.stage as PipelineStage] ?? latestStageRun.stage }}</span>
+        <span class="text-[0.625rem] text-fg-mute font-mono">iter {{ latestStageRun.iteration }}</span>
         <AppChip :tone="runStatusTone(latestStageRun.status)" mono uppercase class="ml-auto">
           {{ runStatusLabel(latestStageRun.status) }}
         </AppChip>
-        <span class="text-[11px] text-fg-mute ml-auto">
+        <span class="text-[0.6875rem] text-fg-mute ml-auto">
           {{ formatDateTime(latestStageRun.startedAt) }}
           <template v-if="latestStageRun.endedAt"> → {{ formatDateTime(latestStageRun.endedAt) }}</template>
         </span>
@@ -433,7 +433,7 @@ watch(
         v-if="latestStageRun.status === 'running' && pipelineAgent"
         :agent="pipelineAgent"
         :local-messages="[]"
-        class="border-t border-line mt-2 pt-3 min-h-[200px] max-h-[40vh] px-0 py-3"
+        class="border-t border-line mt-2 pt-3 min-h-[200px] max-h-[40dvh] px-0 py-3"
       />
       <template v-else>
         <div v-if="latestRunError" class="mt-2 rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 px-3 py-2 flex items-start gap-2">
@@ -444,28 +444,28 @@ watch(
         </div>
 
         <div v-if="latestRunAgentMessage" class="mt-2">
-          <div class="text-[10px] uppercase tracking-[0.5px] text-fg-mute mb-1">
+          <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
             Agent output
           </div>
-          <pre class="font-mono text-[11px] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[300px] overflow-y-auto text-fg-mute leading-relaxed">{{ latestRunAgentMessage }}</pre>
+          <pre class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[300px] overflow-y-auto text-fg-mute leading-relaxed">{{ latestRunAgentMessage }}</pre>
         </div>
 
         <div v-else-if="sessionAgentText || sessionAgentTextLoading" class="mt-2">
-          <div class="text-[10px] uppercase tracking-[0.5px] text-fg-mute mb-1">
+          <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
             Agent output
           </div>
-          <div v-if="sessionAgentTextLoading" class="text-[11px] text-fg-mute animate-pulse">
+          <div v-if="sessionAgentTextLoading" class="text-[0.6875rem] text-fg-mute animate-pulse">
             Loading…
           </div>
-          <pre v-else class="font-mono text-[11px] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[400px] overflow-y-auto text-fg-mute leading-relaxed">{{ sessionAgentText }}</pre>
+          <pre v-else class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[400px] overflow-y-auto text-fg-mute leading-relaxed">{{ sessionAgentText }}</pre>
         </div>
 
-        <div v-else-if="latestStageRun.status === 'running'" class="mt-2 text-[11px] text-fg-mute animate-pulse">
+        <div v-else-if="latestStageRun.status === 'running'" class="mt-2 text-[0.6875rem] text-fg-mute animate-pulse">
           Agent is running…
         </div>
 
         <details v-else-if="latestStageRun.output && !latestRunError" class="mt-1.5">
-          <summary class="cursor-pointer text-[11px] text-fg-mute py-0.5 select-none hover:text-slate-500">
+          <summary class="cursor-pointer text-[0.6875rem] text-fg-mute py-0.5 select-none hover:text-slate-500">
             Stage output
           </summary>
           <StageOutputView :stage="latestStageRun.stage" :output="latestStageRun.output" :status="latestStageRun.status" />

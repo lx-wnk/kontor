@@ -74,7 +74,7 @@ defineExpose({ onKeydown, visible, confirm, suggestions, selectedIndex })
       v-for="(cmd, i) in suggestions"
       :key="cmd.name"
       type="button"
-      class="flex items-center gap-2.5 w-full px-4 py-2 bg-transparent border-none text-fg-mute text-[13px] font-mono cursor-pointer text-left hover:bg-raised"
+      class="flex items-center gap-2.5 w-full px-4 py-2 bg-transparent border-none text-fg-mute text-[0.8125rem] font-mono cursor-pointer text-left hover:bg-raised"
       :class="{ 'bg-raised': i === selectedIndex }"
       @mousedown.prevent="confirm(cmd)"
     >
