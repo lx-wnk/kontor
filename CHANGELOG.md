@@ -23,6 +23,10 @@ into that section, and the release workflow refuses a tag that has none.
 
 - **GitHub releases carry their CHANGELOG notes.** `.goreleaser.yml` disabled GoReleaser's changelog step, which is also where it reads the `--release-notes` file, so v0.1.0 was published with only the install footer as its text. The notes script also no longer stops reading early, which printed `printf: I/O error` on the release runner, and it counts bytes the same way under any `awk` and locale.
 
+### Security
+
+- **Dependencies with open security advisories updated.** Go: `golang.org/x/crypto` 0.57.0 (server) and `labstack/echo` 4.16.3 (desktop). npm: `vite` 6.4.6, `vitest` 4.1.12, `vue` 3.5.42, `dompurify` 3.5, `zod` 4.6.6, `@modelcontextprotocol/sdk` 1.32 (app and `channel/`), plus patched transitive releases (undici, hono, express parts, postcss, nanoid, cross-spawn and others). The `hono` and `fast-uri` overrides now stay on their current major instead of `>=`, which had pulled hono 5 past what the MCP SDK supports. `pnpm-workspace.yaml` exempts the already locked `rollup@2.80.0` (via `workbox-build`) from pnpm's trust-downgrade check, which refused every lockfile change because that release has no provenance. Still open, all dev-only and without a fix the dependents accept: `glob` 7/10, `minimatch` 9/10 and `katex` 0.16 (needing glob 14, minimatch 11 and katex 0.18), and one `echo` advisory with no patched release.
+
 ## [0.1.0] - 2026-12-17
 
 First public release.

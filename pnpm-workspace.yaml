@@ -1,6 +1,12 @@
 shellEmulator: true
 
 trustPolicy: no-downgrade
+# rollup 2.80.0 (via workbox-build) was published by the rollup maintainer the
+# same morning as 3.30.0 and 4.59.0, without provenance; it was already locked
+# when this check started flagging it. workbox-build 7.4.1, which drops rollup 2,
+# pulls a forked plugin that fails the same check.
+trustPolicyExclude:
+  - rollup@2.80.0
 packages:
   - .
   - channel
@@ -9,8 +15,8 @@ overrides:
   brace-expansion@>=5.0.0 <5.0.6: '>=5.0.6'
   dompurify@<=3.4.10: '>=3.4.11'
   esbuild@>=0.27.3 <0.28.1: '>=0.28.1'
-  fast-uri: '>=3.1.2'
-  hono: '>=4.12.21'
+  fast-uri: ^3.1.9
+  hono: ^4.13.16
   ip-address: '>=10.1.1'
   js-cookie: '>=3.0.7'
   marked: '>=18.0.2'
