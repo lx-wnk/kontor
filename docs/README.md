@@ -13,7 +13,7 @@ The tree has three tiers, and they are kept apart on purpose:
 
 | Guide | What it covers |
 |---|---|
-| [Install](guides/install.md) | Binary, Homebrew, Docker, and source install paths |
+| [Install](guides/install.md) | Binary, Docker, and source install paths |
 | [Configuration](guides/configuration.md) | Every environment variable, grouped by concern |
 | [MCP Endpoint](guides/mcp.md) | Authenticated MCP server, scopes, the tools, and connecting Claude |
 | [Controlling & Spawning Agents](guides/agent-control.md) | Channel control, the spawn dialog, slash commands, permissions |
