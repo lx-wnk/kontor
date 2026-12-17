@@ -12,7 +12,7 @@ Mach-O binary for local dev smoke-testing only — not something you'd hand to a
 | Tool | Install | Needed for |
 |------|---------|-------------|
 | Xcode command-line tools | `xcode-select --install` | both dev build and packaging |
-| wails CLI v2.13.0 | `go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0` | `task desktop:dist` |
+| wails CLI, the version `desktop/go.mod` pins (v2.17.2) | `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2` | `task desktop:dist`, `task desktop:zip` |
 | `hdiutil` | pre-installed on macOS | `task desktop:dmg` |
 
 Run `wails doctor` after installing the CLI to confirm your toolchain is ready.
@@ -34,17 +34,34 @@ It also rebuilds the `bin/kontor` CLI from the same frontend build, so the CLI n
 
 Both artifacts are **unsigned**. That's expected at this stage — see below.
 
+## The release zip
+
+`task desktop:zip` is what every GitHub release ships: it runs `desktop:dist` as a universal build
+(`DESKTOP_PLATFORM=darwin/universal`, Apple silicon and Intel in one bundle), ad-hoc signs it
+(`codesign --sign -`, because Apple silicon refuses to run unsigned code) and zips it with `ditto`
+into `bin/Kontor_<version>_macos.zip`. The `desktop` job in `.github/workflows/release.yml` runs it
+on a macOS runner after GoReleaser has published the release, uploads the zip, and appends its
+sha256 to the release's `checksums.txt`. `install.sh --app` downloads that zip, checks it, and
+installs `Kontor.app` into `/Applications`. The CI `desktop-build` job runs the same task on every
+pull request and uploads the zip as the `Kontor-macos` workflow artifact.
+
+An ad-hoc signature is not a Developer ID: a copy downloaded with a browser is quarantined, and
+Gatekeeper blocks its first launch until the user allows it (next section). `install.sh` downloads
+with curl, which sets no quarantine flag, so the one-liner skips that.
+
 ## The Gatekeeper caveat (unsigned artifact)
 
 Anyone who downloads `Kontor.app`/`.dmg` before it's signed and notarized (see next
 section) will hit Gatekeeper's "cannot be opened because the developer cannot be verified" dialog.
 The workaround for a locally-built or trusted unsigned app:
 
-1. Right-click (or Control-click) `Kontor.app` in Finder.
-2. Choose **Open**.
+1. Open `Kontor.app` once and dismiss the dialog.
+2. In System Settings › Privacy & Security, choose **Open Anyway** next to the Kontor message.
 3. Confirm **Open** in the dialog that appears.
 
-This bypasses Gatekeeper for that one launch and whitelists the app for future launches. It is not
+On macOS versions before 15 (Sequoia), Control-clicking the app and choosing **Open** does the
+same. `xattr -dr com.apple.quarantine Kontor.app` removes the flag without any dialog. Either way the
+app is allowed for future launches. It is not
 a substitute for real signing when distributing to people who aren't already trusting you.
 
 ## Signing + notarization (operator step, deferred)

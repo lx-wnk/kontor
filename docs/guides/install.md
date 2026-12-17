@@ -8,6 +8,26 @@ been run at least once — the dashboard reads the session data Claude Code writ
 
 ---
 
+## Desktop app (macOS)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh -s -- --app
+```
+
+Downloads the universal `Kontor_<version>_macos.zip` from the latest release (Apple silicon and
+Intel), verifies its checksum, and installs `Kontor.app` into `/Applications`, or into
+`~/Applications` when `/Applications` is not writable. Start **Kontor** from Launchpad or
+Spotlight. The app runs the dashboard itself in a native window; it needs no `kontor serve` and no
+browser. Run the same command again to update. `KONTOR_VERSION` pins a release as for the CLI.
+
+The app is ad-hoc signed, not signed with an Apple Developer ID. The one-liner installs it so that
+it opens normally. If you download the zip from the
+[releases page](https://github.com/lx-wnk/kontor/releases) with a browser instead, macOS blocks the
+first launch. Then either choose **Open Anyway** in System Settings › Privacy & Security, or run
+`xattr -dr com.apple.quarantine /Applications/Kontor.app` once.
+
+---
+
 ## Option A — One-liner (binary, macOS / Linux)
 
 ```sh
@@ -84,7 +104,8 @@ how you installed it:
   archive, checks it against the release's `checksums.txt`, replaces the binary
   and restarts. Running the one-liner again does the same.
 - **Docker:** `docker pull ghcr.io/lx-wnk/kontor:latest`, then recreate the container.
-- **Desktop app:** the dashboard links the release page; it does not replace itself.
+- **Desktop app:** the dashboard links the release page; it does not replace itself. Quit the
+  app and run the `--app` one-liner again.
 - **Source build:** no automatic check, since it has no version to compare; pull and rebuild.
 
 The check asks `api.github.com`; turn it off with **Check for updates** under

@@ -11,6 +11,10 @@ into that section, and the release workflow refuses a tag that has none.
 
 ## [Unreleased]
 
+### Added
+
+- **The macOS app ships with every release.** Each GitHub release now carries `Kontor_<version>_macos.zip`, a universal `Kontor.app` for Apple silicon and Intel, built on a macOS runner. `curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh -s -- --app` installs it into `/Applications` (or `~/Applications`), checked against `checksums.txt`. The app is ad-hoc signed, not notarized: a copy downloaded with a browser needs **Open Anyway** in Privacy & Security once. `task desktop:zip` builds the same zip locally, and CI uploads it for every pull request.
+
 ### Removed
 
 - **No Homebrew cask for now.** The release no longer publishes a cask to `lx-wnk/homebrew-tap`: that repository does not exist, so the cask step failed the v0.1.0 release job after the archives and the Docker image were already out. Install with the one-liner, the release archives or Docker. The README and the install guide no longer mention `brew install`.

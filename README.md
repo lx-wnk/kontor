@@ -35,11 +35,21 @@ Most agent monitors require hooks or wrappers in every project. This one doesn't
 
 ### Install
 
+On a Mac, install the desktop app into `/Applications` and start **Kontor** from Launchpad or Spotlight:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh -s -- --app
+```
+
+On Linux, or for the browser version on a Mac, install the `kontor` command:
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh
 ```
 
 ### First run
+
+The desktop app needs no command. With the `kontor` command, run:
 
 ```sh
 kontor serve

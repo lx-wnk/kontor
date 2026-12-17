@@ -90,6 +90,11 @@ release:
     curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh
     ```
 
+    **macOS desktop app** (installs `Kontor.app` into `/Applications`):
+    ```sh
+    curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh -s -- --app
+    ```
+
     Or download the archive for your platform below, extract it, and move `kontor` onto your `PATH`.
 
     > Kontor reads your local Claude Code sessions — it binds to `127.0.0.1` only. See the [security model](https://github.com/lx-wnk/kontor/blob/main/docs/guides/security.md).

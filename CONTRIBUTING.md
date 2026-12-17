@@ -16,7 +16,7 @@ Real-time monitoring dashboard for locally running Claude Code agents. Go 1.26 b
 
 **Platform:** macOS and Linux. Windows is unsupported.
 
-Building the macOS desktop shell (`desktop/`) additionally requires Xcode command-line tools (`xcode-select --install`). The `wails` CLI (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0`) is needed for `task dev:desktop` (hot-reload) and for `.app`/`.dmg` bundling; a plain `task build:desktop` does not need it. See [Desktop shell (macOS)](#desktop-shell-macos) below.
+Building the macOS desktop shell (`desktop/`) additionally requires Xcode command-line tools (`xcode-select --install`). The `wails` CLI (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`, the version `desktop/go.mod` pins) is needed for `task dev:desktop` (hot-reload) and for `.app`/`.dmg` bundling; a plain `task build:desktop` does not need it. See [Desktop shell (macOS)](#desktop-shell-macos) below.
 
 ## Setup
 
@@ -130,7 +130,7 @@ Three non-obvious build requirements the `desktop:*` tasks encapsulate — a bar
 - **`-ldflags "-extldflags '-framework UniformTypeIdentifiers'"`** — wails v2 references `UTType` on the macOS 15 SDK; a plain `go build` fails to link it (`Undefined symbols: _OBJC_CLASS_$_UTType`).
 - **the SPA must be built first** (`task build:frontend`) — the shell starts the dashboard server in-process, and that server (not the shell) embeds and serves `server/frontend/dist` via `go:embed`; an empty dist makes the webview hit a `/` → `./` redirect loop instead of the app.
 
-The `wails` CLI (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0`) is needed for `task dev:desktop` (wails hot-reload) and for producing a `.app`/`.dmg` bundle (`task desktop:dist` / `task desktop:dmg`); the plain `task build:desktop` above does not need it. See [docs/desktop-distribution.md](docs/desktop-distribution.md) for packaging plus the full signing and notarization steps. For day-to-day rebuilds, `task desktop:bundle` swaps a fresh binary into that `.app` and signs it with a stable identity so macOS privacy grants survive — setup in [docs/code-signing.md](docs/code-signing.md).
+The `wails` CLI (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`, the version `desktop/go.mod` pins) is needed for `task dev:desktop` (wails hot-reload) and for producing a `.app`/`.dmg` bundle (`task desktop:dist` / `task desktop:dmg` / `task desktop:zip`); the plain `task build:desktop` above does not need it. See [docs/desktop-distribution.md](docs/desktop-distribution.md) for packaging plus the full signing and notarization steps. For day-to-day rebuilds, `task desktop:bundle` swaps a fresh binary into that `.app` and signs it with a stable identity so macOS privacy grants survive — setup in [docs/code-signing.md](docs/code-signing.md).
 
 ### CI matrices and the Go toolchain
 
