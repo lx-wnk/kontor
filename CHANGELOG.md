@@ -16,6 +16,7 @@ into that section, and the release workflow refuses a tag that has none.
 ### Added
 
 - **The macOS app ships with every release.** Each GitHub release now carries a universal `Kontor.app` for Apple silicon and Intel, built on a macOS runner. Download `Kontor.dmg` (`https://github.com/lx-wnk/kontor/releases/latest/download/Kontor.dmg` always points at the newest) and drag the app onto Applications. Or `curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh -s -- --app` installs it into `/Applications` (or `~/Applications`), from `Kontor_<version>_macos.zip`, checked against `checksums.txt`. The app is ad-hoc signed, not notarized: a copy downloaded with a browser needs **Open Anyway** in Privacy & Security once. `task desktop:release` builds the same DMG and zip locally, and CI uploads both for every pull request.
+- **Every release is installed and started once in CI.** After the macOS app is attached, a new `Install smoke test` workflow (also runnable by hand for any tag) installs the release with the `install.sh` one-liner and the Docker image on Linux and with `install.sh --app`, the CLI and `Kontor.dmg` on macOS. It checks that each answers on `/api/system/health` with the tagged version, and that the app is sealed, universal and sits next to an `Applications` link in the DMG.
 
 ### Removed
 
