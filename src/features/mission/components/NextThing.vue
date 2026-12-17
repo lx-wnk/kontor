@@ -2,13 +2,15 @@
 import type { NextThing } from '../composables/useNextThing'
 import type { PermissionDecision } from '@/features/pipeline'
 import type { AnswerIntent } from '@/utils/answerKeys'
+import type { HeldQuestionOutcome } from '@/utils/answerQuestion'
 import { onUnmounted, ref, watch } from 'vue'
 import ConfirmCard from '@/components/ConfirmCard.vue'
+import HeldQuestionCard from '@/components/HeldQuestionCard.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
 import { toast } from '@/composables/useToast'
 import { AgentTerminalModal, useAgents, useCapabilityDecisions } from '@/features/agents'
 import { resolvePermissionRequest } from '@/features/pipeline'
-import { sendQuestionAnswer } from '@/utils/answerQuestion'
+import { QuestionGoneError, sendHeldQuestionAnswer, sendQuestionAnswer } from '@/utils/answerQuestion'
 import { capabilityValueLabel, elidedTitle } from '@/utils/capabilityDecision'
 import { errorMessage } from '@/utils/errorMessage'
 
@@ -107,6 +109,28 @@ async function decideCapability(choice: 'allow' | 'deny') {
   }
 }
 
+async function answerHeld(outcome: HeldQuestionOutcome) {
+  const id = props.next?.heldQuestion?.id
+  if (id === undefined || answering.value || guarding.value)
+    return
+  answering.value = true
+  problem.value = ''
+  try {
+    await sendHeldQuestionAnswer(id, outcome)
+  }
+  catch (e) {
+    if (e instanceof QuestionGoneError) {
+      toast.info('Too late — that question was already answered or withdrawn')
+      return
+    }
+    problem.value = errorMessage(e, 'Couldn\'t send that answer')
+    toast.error(problem.value)
+  }
+  finally {
+    answering.value = false
+  }
+}
+
 async function answer(intent: AnswerIntent) {
   const n = props.next
   if (n?.pid === undefined || answering.value || guarding.value)
@@ -176,7 +200,8 @@ async function answer(intent: AnswerIntent) {
       </p>
 
       <div v-if="next.kind === 'question'" data-testid="mission-question" :class="(answering || guarding) ? 'opacity-60 pointer-events-none' : ''">
-        <QuestionCard v-if="next.question" :detected-question="next.question" :disabled="guarding" @answer="answer" />
+        <HeldQuestionCard v-if="next.heldQuestion" :question="next.heldQuestion" :disabled="guarding" @answer="answerHeld" />
+        <QuestionCard v-else-if="next.question" :detected-question="next.question" :disabled="guarding" @answer="answer" />
         <ConfirmCard v-else-if="next.confirm" :detected-confirm="next.confirm" :disabled="guarding" @answer="answer" />
       </div>
 

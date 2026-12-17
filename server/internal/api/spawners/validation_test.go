@@ -15,7 +15,7 @@ func TestValidateAdapterType_AcceptsAcp(t *testing.T) {
 func TestValidateAdapterConfig_AcpAcceptsCommandAndArgs(t *testing.T) {
 	msg, ok := ValidateAdapterConfig("acp", map[string]string{
 		"command": "npx",
-		"args":    "-y @agentclientprotocol/claude-agent-acp@0.68.0",
+		"args":    "-y @agentclientprotocol/claude-agent-acp@0.118.1",
 	})
 	require.True(t, ok)
 	require.Empty(t, msg)
@@ -96,7 +96,7 @@ func TestValidateAdapterConfig_AcpAcceptsTheDocumentedDefaultArgs(t *testing.T) 
 	// The bundled ACP default is npx WITH a package argument — the exact shape a
 	// naive path rule would wrongly reject.
 	msg, ok := ValidateAdapterConfig("acp", map[string]string{
-		"args": "-y @agentclientprotocol/claude-agent-acp@0.68.0",
+		"args": "-y @agentclientprotocol/claude-agent-acp@0.118.1",
 	})
 	require.True(t, ok, "documented ACP default args must stay valid, got %q", msg)
 }

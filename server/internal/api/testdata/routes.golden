@@ -51,6 +51,7 @@ GET /api/github/search
 GET /api/github/summary
 GET /api/grants
 GET /api/history/import/status
+GET /api/hooks/bridge
 GET /api/hooks/pending
 GET /api/kontor-session
 GET /api/me
@@ -140,8 +141,10 @@ POST /api/github/merge
 POST /api/grants
 POST /api/history/import
 POST /api/hooks/event
+POST /api/hooks/install
 POST /api/hooks/notification
 POST /api/hooks/permission
+POST /api/hooks/permission/arm
 POST /api/hooks/pre-tool
 POST /api/hooks/respond
 POST /api/kontor-session

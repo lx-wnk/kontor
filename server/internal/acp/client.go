@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	sdkacp "github.com/coder/acp-go-sdk"
+	sdk "github.com/lx-wnk/kontor/sdk"
+	"github.com/lx-wnk/kontor/server/internal/heldquestion"
 )
 
 // PermissionDecision is the caller's answer to a permission request.
@@ -74,6 +76,10 @@ type Event struct {
 type Client struct {
 	OnEvent      func(Event)
 	OnPermission func(context.Context, PermissionRequest) (PermissionDecision, error)
+	// OnQuestion answers AskUserQuestion, which the agent raises as a form
+	// elicitation once the client advertises elicitation.form. It runs on a
+	// per-request goroutine like OnPermission and may block. Nil declines.
+	OnQuestion func(ctx context.Context, questions []sdk.HeldQuestionItem) (heldquestion.Outcome, bool)
 }
 
 var _ sdkacp.Client = (*Client)(nil)
@@ -272,7 +278,8 @@ func widensSession(o sdkacp.PermissionOption) bool {
 
 // The seven methods below refuse the fs and terminal capabilities
 // unconditionally. Whoever advertises this client's capabilities must therefore
-// leave InitializeRequest.ClientCapabilities zero — today that is the
+// leave those ClientCapabilities zero (elicitation.form, answered in
+// elicitation.go, is the one it may set) — today that is the
 // InitializeRequest built in server/internal/llmadapter/llm_acp.go
 // (ACPSpawner.Spawn). Advertising a capability here would not fail to compile;
 // the agent would call the method mid-turn and get errUnsupported back instead

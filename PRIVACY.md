@@ -82,9 +82,13 @@ To erase everything at once, stop the dashboard and delete the database file at 
 
 ---
 
-## 3. Data That Leaves the Machine (Opt-In Only)
+## 3. Data That Leaves the Machine
 
-None of the following integrations are active by default. Data only leaves your machine when you explicitly configure and enable them.
+### Update check (on by default)
+
+Once a day Kontor asks `api.github.com` (US) for the latest release of `lx-wnk/kontor`. The request carries your IP address and a `User-Agent: kontor/<version>` header, nothing else. Turn it off with **Check for updates** under Settings › Server (`updates.check`); the **Check now** button in Settings › Updates still asks when you press it. A source build never asks on its own. Installing an update downloads the release archive and `checksums.txt` from `github.com`. **Transfer basis:** GitHub Inc. is a US entity covered by the EU–US Data Privacy Framework (DPF).
+
+None of the integrations below are active by default. Data only leaves your machine through them when you explicitly configure and enable them.
 
 ### GitHub OAuth (`GITHUB_CLIENT_ID` + `GITHUB_CLIENT_SECRET`)
 
@@ -109,6 +113,8 @@ None of the following integrations are active by default. Data only leaves your 
 **Ollama** — Defaults to `http://localhost:11434`; in the default configuration no data leaves the machine. If you configure a remote `base_url`, full stage-agent prompts (task descriptions, stage outputs, possibly source-code excerpts) are sent to that host. You are responsible for that host's data-residency and applicable transfer basis.
 
 **Anthropic** — If you configure an `anthropic` spawner (`adapter_type: "anthropic"`), stage-agent prompts (task descriptions, stage outputs, and possibly source-code excerpts) are sent to `api.anthropic.com` (US) via the `anthropic-spawner` binary, which reads the `ANTHROPIC_API_KEY` environment variable from the server process. **Transfer basis:** Anthropic PBC is a US entity covered by the EU–US Data Privacy Framework (DPF) where applicable.
+
+**ACP** — An `acp` spawner without its own `command` downloads the pinned `claude-agent-acp` release archive from `github.com` (GitHub release assets) on first use. The request carries nothing but the archive URL; GitHub sees your IP address. The agent then runs Claude Code under your local Claude login, so stage prompts go to Anthropic exactly as with the `claude` adapter.
 
 **Memory content in a stage prompt:** every one of the three bullets above says "stage agent prompts" leave the machine when a remote adapter is configured. As of the memory store (section 2), that prompt can include up to 2,000 characters of ranked memory-entry summaries — text you or an agent previously wrote into the memory store — appended to the stage's own instructions before the spawn happens. This travels to whichever provider that stage's spawner targets, under the same transfer basis named above; it never goes anywhere on its own, and a stage run against a local adapter (default Ollama, or no adapter at all) keeps that memory content on your machine like everything else in the prompt.
 
@@ -161,13 +167,13 @@ The notification-config API accepts and persists `webhook_url` (with HMAC authen
 The following is explicitly absent from the codebase and has been grep-verified during an audit (2026-07-12):
 
 - No telemetry or usage analytics
-- No phone-home pings or update-check requests
+- No phone-home pings other than the update check in section 3, which you can turn off
 - No Sentry, Datadog, or error reporting services
 - No third-party analytics pixels or tracking scripts
 - No advertising identifiers
 - No background sync to any cloud service
 
-The dashboard makes no outbound network connections unless you configure an integration in section 3 — this now explicitly includes the issue-tracker import feature (GitHub / Jira), which is opt-in and only triggered when you fetch an issue.
+Apart from the update check, the dashboard makes no outbound network connections unless you configure an integration in section 3 — this now explicitly includes the issue-tracker import feature (GitHub / Jira), which is opt-in and only triggered when you fetch an issue.
 
 ---
 
