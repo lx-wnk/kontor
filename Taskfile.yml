@@ -17,6 +17,9 @@ vars:
     sh: head -c 16 /dev/urandom | xxd -p | tr -d '\n'
   VERSION:
     sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  # wails -platform for desktop:dist; empty builds for the host. desktop:zip
+  # passes darwin/universal so one release asset runs on Apple silicon and Intel.
+  DESKTOP_PLATFORM: ''
   # Must equal what CI installs; .go-version is the file it feeds to setup-go.
   GO_TOOLCHAIN:
     sh: printf 'go%s' "$(cat .go-version)"
@@ -163,16 +166,39 @@ tasks:
       # runs even on failure. Block scalar: the pattern contains ": ", which
       # YAML would otherwise read as a mapping.
       - |
-        sed -i '' "s/\"productVersion\": \"[^\"]*\"/\"productVersion\": \"{{.VERSION}}\"/" desktop/wails.json
+        sed -i '' "s/\"productVersion\": \"[^\"]*\"/\"productVersion\": \"{{trimPrefix "v" .VERSION}}\"/" desktop/wails.json
       # Same production tag + UniformTypeIdentifiers ldflag as build:desktop, driven
       # through `wails build` so it also renders desktop/wails.json + Info.plist into
       # a real .app bundle instead of a bare Mach-O binary.
       # -skipbindings: generating bindings starts the app, which cannot bind
       # 127.0.0.1:13120 while Kontor runs, and the shell binds no Go methods.
-      - cd desktop && $(go env GOPATH)/bin/wails build -clean -skipbindings -tags production -ldflags "-X github.com/lx-wnk/kontor/server/internal/version.Version={{.VERSION}} -extldflags '-framework UniformTypeIdentifiers'"
+      - cd desktop && $(go env GOPATH)/bin/wails build -clean -skipbindings {{if .DESKTOP_PLATFORM}}-platform {{.DESKTOP_PLATFORM}} {{end}}-tags production -ldflags "-X github.com/lx-wnk/kontor/server/internal/version.Version={{.VERSION}} -extldflags '-framework UniformTypeIdentifiers'"
       - mkdir -p bin
       - rm -rf "bin/Kontor.app"
       - cp -R "desktop/build/bin/Kontor.app" bin/
+
+  desktop:release:
+    desc: Package the universal, ad-hoc signed release assets bin/Kontor.dmg (drag to Applications) and bin/Kontor_<version>_macos.zip (for `install.sh --app`); requires the wails CLI + Xcode CLT
+    platforms: [darwin]
+    cmds:
+      - task: desktop:dist
+        vars:
+          DESKTOP_PLATFORM: darwin/universal
+      # Ad-hoc, not Developer ID: Apple silicon refuses to run unsigned code, and
+      # an ad-hoc seal over the whole bundle is the most an unpaid build can carry.
+      - codesign --force --deep --sign - bin/Kontor.app
+      - rm -f bin/Kontor_*_macos.zip
+      # ditto keeps the bundle's symlinks and extended attributes, which zip does not.
+      - |
+        ditto -c -k --keepParent bin/Kontor.app "bin/Kontor_{{trimPrefix "v" .VERSION}}_macos.zip"
+      # The DMG window shows the app next to an Applications link to drag it onto.
+      # No version in its name, so releases/latest/download/Kontor.dmg stays a stable link.
+      - rm -rf bin/dmg bin/Kontor.dmg
+      - mkdir bin/dmg
+      - ditto bin/Kontor.app bin/dmg/Kontor.app
+      - ln -s /Applications bin/dmg/Applications
+      - hdiutil create -volname Kontor -srcfolder bin/dmg -ov -format UDZO bin/Kontor.dmg
+      - rm -rf bin/dmg
 
   desktop:dmg:
     desc: Package bin/Kontor.app into an unsigned bin/Kontor.dmg (via hdiutil, no external tool needed)

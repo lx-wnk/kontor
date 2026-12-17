@@ -43,8 +43,15 @@ After the first image is pushed, the package visibility may default to private. 
    - Builds and pushes the multi-arch Docker image `ghcr.io/lx-wnk/kontor:{version}` and
      `:latest` (a single manifest covering `linux/amd64` + `linux/arm64`)
 
+   After that, the `desktop` job builds the macOS app on a macOS runner (`task desktop:release`) and
+   attaches `Kontor.dmg` and `Kontor_{version}_macos.zip` to the same release, adding their lines
+   to `checksums.txt`.
+   If only this job fails, the CLI release is already out; re-run the job, it replaces both files.
+
 5. **Verify:**
-   - GitHub release page shows four archives, `checksums.txt`, and the `install.sh` one-liner works
+   - GitHub release page shows four archives, `Kontor.dmg`, `Kontor_{version}_macos.zip`,
+     `checksums.txt`, and
+     the `install.sh` one-liner works, with and without `--app`
    - `docker pull ghcr.io/lx-wnk/kontor:latest` succeeds
 
 ## Dry-run before tagging (recommended)

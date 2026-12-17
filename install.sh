@@ -3,6 +3,11 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh
 #
+# On macOS, --app installs the Kontor desktop app into /Applications (or
+# ~/Applications when /Applications is not writable) instead of the CLI:
+#
+#   curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh -s -- --app
+#
 # Environment overrides:
 #   KONTOR_VERSION   pin a specific tag (default: latest release)
 #   KONTOR_BIN_DIR   install directory (default: ~/.local/bin, or /usr/local/bin if writable)
@@ -13,9 +18,18 @@ set -eu
 
 REPO="lx-wnk/kontor"
 BINARY="kontor"
+APP="Kontor.app"
 
 info() { printf '\033[36m==>\033[0m %s\n' "$1"; }
 err()  { printf '\033[31merror:\033[0m %s\n' "$1" >&2; exit 1; }
+
+app=0
+for arg in "$@"; do
+  case "$arg" in
+    --app) app=1 ;;
+    *) err "unknown option '$arg' (supported: --app)" ;;
+  esac
+done
 
 need() { command -v "$1" >/dev/null 2>&1 || err "required tool '$1' not found"; }
 need uname
@@ -46,6 +60,7 @@ case "$arch" in
   arm64|aarch64) arch=arm64 ;;
   *) err "unsupported architecture '$arch'" ;;
 esac
+[ "$app" = 0 ] || [ "$os" = darwin ] || err "--app installs the macOS desktop app; on Linux run the installer without it"
 
 # --- resolve version -------------------------------------------------------
 version="${KONTOR_VERSION:-}"
@@ -60,6 +75,8 @@ ver_no_v="${version#v}"
 # Archive name must match .goreleaser.yml name_template:
 #   {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
 asset="${BINARY}_${ver_no_v}_${os}_${arch}.tar.gz"
+# One universal zip for both Macs; release.yml `desktop` uploads it.
+[ "$app" = 0 ] || asset="Kontor_${ver_no_v}_macos.zip"
 base="https://github.com/${REPO}/releases/download/${version}"
 
 # --- download + verify -----------------------------------------------------
@@ -83,6 +100,23 @@ if dlo "${base}/checksums.txt" "${tmp}/checksums.txt" 2>/dev/null; then
   fi
 else
   info "checksums.txt not found — skipping verification"
+fi
+
+if [ "$app" = 1 ]; then
+  appdir="/Applications"
+  [ -w "$appdir" ] || { appdir="${HOME}/Applications"; mkdir -p "$appdir"; }
+  info "Extracting…"
+  ditto -x -k "${tmp}/${asset}" "$tmp"
+  [ -d "${tmp}/${APP}" ] || err "archive did not contain '${APP}'"
+  rm -rf "${appdir:?}/${APP}"
+  mv "${tmp}/${APP}" "${appdir}/${APP}"
+  # curl sets no quarantine flag, but wget or a proxy might; the app is
+  # ad-hoc signed only, so a quarantined copy would be blocked by Gatekeeper.
+  xattr -dr com.apple.quarantine "${appdir}/${APP}" 2>/dev/null || true
+  info "Installed Kontor ${version} → ${appdir}/${APP}"
+  echo
+  echo "Start it from Launchpad or Spotlight, or run:  open \"${appdir}/${APP}\""
+  exit 0
 fi
 
 info "Extracting…"
