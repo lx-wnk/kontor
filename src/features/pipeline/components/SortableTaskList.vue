@@ -22,16 +22,14 @@ const emit = defineEmits<{
 
 const listEl = ref<HTMLElement | null>(null)
 // Local mirror that Sortable mutates on drop. Kept in sync with the parent's
-// rank-sorted list; the optimistic rank update produces the same order, so the
-// list resets cleanly when props flow back.
+// rank-sorted list (every update, so field changes reach the cards too); the
+// optimistic rank update produces the same order, so the list resets cleanly
+// when props flow back.
 const list = ref<PipelineTask[]>([...props.tasks])
 const isDragging = ref(false)
 watch(() => props.tasks, (v) => {
-  if (isDragging.value)
-    return
-  if (v.length === list.value.length && v.every((t, i) => t.id === list.value[i]?.id))
-    return
-  list.value = [...v]
+  if (!isDragging.value)
+    list.value = [...v]
 })
 
 function projectFor(task: PipelineTask): Project | null {
@@ -55,8 +53,11 @@ useSortable(listEl, list, {
   onEnd(evt: { oldIndex?: number, newIndex?: number }) {
     isDragging.value = false
     const { oldIndex, newIndex } = evt
-    if (oldIndex == null || newIndex == null || oldIndex === newIndex)
+    if (oldIndex == null || newIndex == null || oldIndex === newIndex) {
+      // No reorder means no prop update will follow: pick up anything held back during the drag.
+      list.value = [...props.tasks]
       return
+    }
     // useSortable's internal onUpdate has already reordered `list` by now.
     const moved = list.value[newIndex]
     if (!moved)

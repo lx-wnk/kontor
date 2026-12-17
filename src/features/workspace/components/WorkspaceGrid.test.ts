@@ -131,4 +131,41 @@ describe('workspaceGrid drag geometry', () => {
     expect((changed![0][0] as typeof draggablePage).tiles[0]).toMatchObject({ col: 6, row: 1 })
     w.unmount()
   })
+
+  it('drops nothing after Escape cancels the drag', async () => {
+    const w = mount(WorkspaceGrid, { props: { page: draggablePage, editing: true }, attachTo: document.body })
+    await flushPromises()
+    w.get('[data-testid="workspace-grid"]').element.getBoundingClientRect = () => rect(1200)
+    const tile = w.get('[data-testid="workspace-tile-agents"]').element
+
+    tile.dispatchEvent(pointer('pointerdown', 50))
+    tile.dispatchEvent(pointer('pointermove', 260))
+    await flushPromises()
+    expect(w.find('[data-testid="workspace-ghost"]').exists()).toBe(true)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(w.find('[data-testid="workspace-ghost"]').exists()).toBe(false)
+    tile.dispatchEvent(pointer('pointerup', 260))
+    await flushPromises()
+
+    expect(w.emitted('change')).toBeFalsy()
+    w.unmount()
+  })
+
+  it('starts no pointer drag in the one-column layout below md', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query }))
+    const w = mount(WorkspaceGrid, { props: { page: draggablePage, editing: true }, attachTo: document.body })
+    await flushPromises()
+    w.get('[data-testid="workspace-grid"]').element.getBoundingClientRect = () => rect(600)
+    const tile = w.get('[data-testid="workspace-tile-agents"]').element
+
+    tile.dispatchEvent(pointer('pointerdown', 50))
+    tile.dispatchEvent(pointer('pointermove', 260))
+    tile.dispatchEvent(pointer('pointerup', 260))
+    await flushPromises()
+
+    expect(w.find('[data-testid="workspace-ghost"]').exists()).toBe(false)
+    expect(w.emitted('change')).toBeFalsy()
+    w.unmount()
+  })
 })
