@@ -433,6 +433,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: No duplicate headings per release section
         run: bash scripts/check-changelog-headings.sh
+      - name: Release notes fit a GitHub release
+        run: sh scripts/release-notes-test.sh
 
   pr-checks:
     name: PR Validation

@@ -23,4 +23,17 @@ if [ -z "$notes" ]; then
   echo "error: no notes for $version in $file — run scripts/release-prepare.sh $version" >&2
   exit 1
 fi
-printf '%s\n' "$notes"
+# GitHub caps a release body at 125000 characters and GoReleaser cuts longer
+# notes mid-sentence. Past 120000, stop before the last whole entry (a "- " or
+# "### " line) that fits and link the full section instead.
+printf '%s\n' "$notes" | awk -v max=120000 -v url="https://github.com/lx-wnk/kontor/blob/v$version/CHANGELOG.md" '
+  { size += length($0) + 1
+    if (size > max) { over = 1; exit }
+    lines[NR] = $0
+    if (/^(- |### )/) cut = NR - 1 }
+  END {
+    if (!over) { for (i = 1; i <= NR; i++) print lines[i]; exit }
+    for (i = 1; i <= cut; i++) print lines[i]
+    print ""; print "…"; print ""
+    print "These notes are cut to fit a GitHub release; the full list is in [CHANGELOG.md](" url ")."
+  }'
