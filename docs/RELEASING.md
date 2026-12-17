@@ -41,9 +41,11 @@ After the first image is pushed, the package visibility may default to private. 
 
 ## Release steps (per release)
 
-1. **Update CHANGELOG.md** — rename `## [Unreleased]` to `## [X.Y.Z] — YYYY-MM-DD`; add a new blank
-   `## [Unreleased]` above it. GoReleaser derives the GitHub release notes from git commit history
-   (the `changelog` block in `.goreleaser.yml`); the `CHANGELOG.md` file is the human-readable record.
+1. **Update CHANGELOG.md** — `task release:prepare -- X.Y.Z` renames `## [Unreleased]` to
+   `## [X.Y.Z] - YYYY-MM-DD` and adds a new blank `## [Unreleased]` above it. That section is the
+   GitHub release notes (`scripts/release-notes.sh`, check with `task release:notes -- X.Y.Z`). A
+   section over 120000 bytes is cut at the last whole entry that fits, with a link to the full
+   `CHANGELOG.md` at the tag, because GitHub caps a release body at 125000 characters.
 
 2. **Merge to main and push** — the release commit must be on `main`.
 

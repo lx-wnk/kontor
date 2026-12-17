@@ -11,7 +11,7 @@ into that section, and the release workflow refuses a tag that has none.
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-16
+## [0.1.0] - 2026-12-17
 
 First public release.
 
@@ -381,6 +381,7 @@ First public release.
 ### Changed
 
 - **Cost, Eval and Workflows moved into Insights tabs, and session cost is more accurate.** The three side-nav entries are replaced by one Insights entry (a stored `cost`, `eval` or `workflows` view opens the matching Insights tab). Usage from a session's subagents (`<sessionId>/subagents/*.jsonl`) now counts toward the parent session's cost and tokens, and the real total from Claude Code's `cost-state` records is used when present; sessions without one keep a token estimate, marked `≈`.
+- **Release notes too long for GitHub are cut at a whole entry.** GitHub caps a release body at 125000 characters, and GoReleaser used to cut longer notes mid-sentence. `scripts/release-notes.sh` now stops before the last entry that fits under 120000 bytes and links the full `CHANGELOG.md` section at the tag; `scripts/release-notes-test.sh` checks this in CI and in `task changelog:check`.
 - **Release notes come from `CHANGELOG.md`, not from commit subjects.** `task release:prepare -- x.y.z` turns `[Unreleased]` into the release section, and the release workflow publishes that section as the GitHub release notes; a tag without a section fails before anything is published.
 - **With login off (`auth.mode` none) the permission bridge now answers questions.** Arming a session works in that mode, but only its `AskUserQuestion` calls are held; permission prompts still go to its terminal, as before. The lock's label says which of the two the dashboard answers.
 - **An ACP spawner without its own command now runs `claude-agent-acp` 0.118.1 as a verified binary instead of `npx` with 0.68.0.** On first use Kontor downloads the release archive for the platform from GitHub (about 210 MB, it bundles the `claude` CLI), checks it against a sha256 kept in the source (the ACP Agent Registry's values), and unpacks it into `~/.claude/kontor/acp/claude-acp/0.118.1/`. A checksum mismatch fails the stage and runs nothing. Where the release has no binary, Kontor falls back to `npx -y @agentclientprotocol/claude-agent-acp@0.118.1`. A spawner with its own `command` is unchanged. The adapter starts its sessions in `auto` mode; Kontor still pins every session to `default`, which 0.118.1 offers. The adapter sends an `auth/status_update` notification that the ACP client does not handle, so the server log shows `failed to handle notification method=auth/status_update` errors when a stage starts (two in a live check); they do not affect the run.
