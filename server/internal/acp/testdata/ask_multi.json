@@ -1,0 +1,59 @@
+{
+  "mode": "form",
+  "sessionId": "sess-1",
+  "toolCallId": "toolu_2",
+  "message": "Please answer the following questions.",
+  "requestedSchema": {
+    "type": "object",
+    "properties": {
+      "question_0": {
+        "type": "string",
+        "title": "DB",
+        "description": "Which database?",
+        "oneOf": [
+          {
+            "const": "Postgres",
+            "title": "Postgres",
+            "description": "server"
+          },
+          {
+            "const": "SQLite",
+            "title": "SQLite",
+            "description": "file"
+          }
+        ]
+      },
+      "question_0_custom": {
+        "type": "string",
+        "title": "Other",
+        "description": "Type your own answer, or add a note to the option you chose above (optional)."
+      },
+      "question_1": {
+        "type": "array",
+        "title": "Cache",
+        "description": "Which caches?",
+        "items": {
+          "anyOf": [
+            {
+              "const": "Redis",
+              "title": "Redis"
+            },
+            {
+              "const": "Memcached",
+              "title": "Memcached"
+            },
+            {
+              "const": "None",
+              "title": "None"
+            }
+          ]
+        }
+      },
+      "question_1_custom": {
+        "type": "string",
+        "title": "Other",
+        "description": "Type your own answer to add to your selection above (optional)."
+      }
+    }
+  }
+}

@@ -15,6 +15,7 @@ const NAV_LABELS = [
   'Memory',
   'Obsidian',
   'GitHub',
+  'Claude Code hooks',
   'Permissions',
   'Analytics',
   'System Prompts',
@@ -26,6 +27,7 @@ const NAV_LABELS = [
   'Spawners',
   'Pipeline',
   'Server',
+  'Updates',
 ]
 
 function mountSettings() {

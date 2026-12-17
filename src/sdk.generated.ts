@@ -385,6 +385,31 @@ export interface DetectedConfirm {
   options: DetectedOption[]
 }
 /**
+ * HeldQuestion is an AskUserQuestion call held open for an answer from the
+ * dashboard. Unlike DetectedQuestion it carries every question of the call at
+ * once, and it is answered through POST /api/questions/{id}, not keystrokes.
+ */
+export interface HeldQuestion {
+  id: string
+  /**
+   * Source is "acp" (the ACP adapter's form elicitation) or "hook" (the
+   * PreToolUse hook of a session started by hand).
+   */
+  source: string
+  questions: HeldQuestionItem[]
+  requestedAt: string
+}
+/**
+ * HeldQuestionItem is one question of a HeldQuestion. The text is
+ * agent-authored: render it escaped.
+ */
+export interface HeldQuestionItem {
+  header?: string
+  question: string
+  multiSelect: boolean
+  options: DetectedOption[]
+}
+/**
  * PendingScreen is whichever interactive screen is currently open on a
  * session's terminal. At most one field is set; all are empty when no such
  * screen is open. Probing for all in one round-trip keeps the scan hot path to
@@ -498,6 +523,12 @@ export interface Agent {
    * on injectable sessions.
    */
   pendingConfirm?: DetectedConfirm
+  /**
+   * HeldQuestion is an AskUserQuestion call held open until it is answered
+   * here, raised by the session itself (ACP elicitation or PreToolUse hook)
+   * rather than read off its terminal. Nil when none is held.
+   */
+  heldQuestion?: HeldQuestion
   /**
    * AwaitingTerminalDialog: a CLI picker is open on the live terminal. Unset while any tool call lacks a result, since the permission prompt draws the same footer.
    */

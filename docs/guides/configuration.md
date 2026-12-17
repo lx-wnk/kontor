@@ -174,6 +174,23 @@ Spawners can use different `adapter_type` values to route stage-agent calls to d
 | `ollama` | Ollama local server | `host`, `default_model` in `AdapterConfig`; defaults to `http://localhost:11434` |
 | `anthropic` | Anthropic Messages API via `anthropic-spawner` binary (see below) | `ANTHROPIC_API_KEY` in server env; binary on `PATH` or `KONTOR_ANTHROPIC_SPAWNER_CMD` |
 | `custom` | Any binary following the custom-exec contract | `spawner.command` must point to the binary |
+| `acp` | An agent speaking the Agent Client Protocol over stdio (see below) | None by default; optional `command` and `args` in `AdapterConfig` |
+
+### `acp` adapter
+
+An `acp` spawner runs each stage as one ACP session. Permission requests and the agent's
+`AskUserQuestion` calls reach the dashboard as structured requests: permissions go through the stage's
+permission gate, questions appear as an answer card in the needs-you list. The stage waits up to 30
+minutes for an answer; with none, the question is declined and the agent carries on without it.
+
+With no `command` set, Kontor runs `claude-agent-acp` 0.118.1. On first use it downloads that
+release's archive for your platform from GitHub, checks it against the sha256 kept in Kontor's source
+(the values the [ACP Agent Registry](https://github.com/agentclientprotocol/registry) publishes), and
+unpacks it into `~/.claude/kontor/acp/claude-acp/0.118.1/`. The archive is about 210 MB because it
+bundles the `claude` CLI the adapter drives. A checksum mismatch fails the stage; nothing is run. On
+a platform the release has no binary for, Kontor falls back to
+`npx -y @agentclientprotocol/claude-agent-acp@0.118.1`. Set `command` (and `args`) to run any other
+ACP agent, for example `npx` with `-y @zed-industries/codex-acp`.
 
 ### `anthropic` adapter
 

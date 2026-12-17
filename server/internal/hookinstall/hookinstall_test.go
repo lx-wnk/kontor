@@ -1,4 +1,4 @@
-package main
+package hookinstall
 
 import (
 	"bytes"
@@ -127,6 +127,35 @@ func TestApplyPermissionHooksRepairsAStalePath(t *testing.T) {
 		if !ours || !strings.HasPrefix(cmd, shellQuote(testScript)) {
 			t.Fatalf("%s still points at %q", event, cmd)
 		}
+	}
+}
+
+// An install from before AskUserQuestion joined the matcher has the right
+// command, read back from the file with its timeout as a float64. It must be
+// rewritten, or the session never sends its questions to the dashboard.
+func TestApplyPermissionHooksRepairsAStaleMatcher(t *testing.T) {
+	settings := map[string]any{}
+	mustApply(t, settings, testScript)
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := strings.Replace(string(raw), "|AskUserQuestion", "", 1)
+	stale = strings.Replace(stale, `"timeout":600`, `"timeout":30`, 1)
+	settings = map[string]any{}
+	if err := json.Unmarshal([]byte(stale), &settings); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := applyPermissionHooks(settings, testScript); err != nil || got != hooksRepaired {
+		t.Fatalf("re-install over a stale matcher = (%v, %v), want (repaired, nil)", got, err)
+	}
+	entry := settings["hooks"].(map[string]any)["PreToolUse"].([]any)[0].(map[string]any)
+	if entry["matcher"] != permissionGatedTools {
+		t.Fatalf("matcher = %v", entry["matcher"])
+	}
+	if got, err := applyPermissionHooks(settings, testScript); err != nil || got != hooksUnchanged {
+		t.Fatalf("third install = (%v, %v), want (unchanged, nil)", got, err)
 	}
 }
 
@@ -1025,4 +1054,31 @@ func TestUninstallRemovesLegacyAndQuotedPermissionHooks(t *testing.T) {
 
 func slicesEqual(a, b []string) bool {
 	return len(a) == len(b) && (len(a) == 0 || strings.Join(a, "\x00") == strings.Join(b, "\x00"))
+}
+
+func TestCheckFollowsInstallFromMissingToInstalledToOutdated(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+
+	state, path, err := Check()
+	if err != nil || state != StateMissing || path != filepath.Join(dir, "settings.json") {
+		t.Fatalf("before install: %s %s %v", state, path, err)
+	}
+	res, err := Install()
+	if err != nil || !res.Changed {
+		t.Fatalf("install: %+v %v", res, err)
+	}
+	if state, _, err = Check(); err != nil || state != StateInstalled {
+		t.Fatalf("after install: %s %v", state, err)
+	}
+	if res, err = Install(); err != nil || res.Changed {
+		t.Fatalf("second install must change nothing: %+v %v", res, err)
+	}
+	// A script left behind by an older binary.
+	if err := os.WriteFile(filepath.Join(dir, hookscript.Dir, hookscript.Name), []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if state, _, err = Check(); err != nil || state != StateOutdated {
+		t.Fatalf("stale script: %s %v", state, err)
+	}
 }

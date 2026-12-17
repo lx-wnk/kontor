@@ -6,8 +6,13 @@ import (
 	"strings"
 
 	"github.com/lx-wnk/kontor/server/internal/acp"
+	"github.com/lx-wnk/kontor/server/internal/acpagent"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 )
+
+// DefaultACPAgentPackage is the npm form of the default ACP agent, run through
+// npx only where the registry publishes no binary for the platform.
+const DefaultACPAgentPackage = acpagent.NpxPackage
 
 // NewLLMSpawnerFromSpawner constructs the LLMSpawner adapter that corresponds
 // to the spawner row's AdapterType. Returns nil with no error when the row's
@@ -17,7 +22,7 @@ import (
 // AdapterConfig keys are the same plain keys exposed by AvailableAdapters
 // (e.g. "host", "default_model", "base_url", "api_key_env") — NOT the legacy
 // dotted "adapters.ollama.*" form.
-func NewLLMSpawnerFromSpawner(s *ent.Spawner, permission func(context.Context, acp.PermissionRequest) (acp.PermissionDecision, error)) (LLMSpawner, error) {
+func NewLLMSpawnerFromSpawner(s *ent.Spawner, permission func(context.Context, acp.PermissionRequest) (acp.PermissionDecision, error), question acp.QuestionFunc) (LLMSpawner, error) {
 	if s == nil {
 		return nil, nil // legacy: caller falls back to native claude path
 	}
@@ -55,10 +60,10 @@ func NewLLMSpawnerFromSpawner(s *ent.Spawner, permission func(context.Context, a
 	case "acp":
 		// The ACP adapter owns the agent process for the whole stage, because
 		// an ACP agent blocks on permission requests until the client answers.
-		a := &ACPSpawner{Command: s.AdapterConfig["command"], Permission: permission}
+		a := &ACPSpawner{Command: s.AdapterConfig["command"], Permission: permission, Question: question}
 		if a.Command == "" {
-			a.Command = "npx"
-			a.Args = []string{"-y", "@agentclientprotocol/claude-agent-acp@0.68.0"}
+			// Resolved at spawn time: the first stage downloads the pinned binary.
+			a.Install = acpagent.EnsureDefault
 		} else if raw := s.AdapterConfig["args"]; raw != "" {
 			a.Args = strings.Fields(raw)
 		}

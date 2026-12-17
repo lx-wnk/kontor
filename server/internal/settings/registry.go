@@ -126,6 +126,7 @@ func absolutePathOrEmpty(key string) func(string) error {
 var definitions = func() map[string]Definition {
 	list := []Definition{
 		{Key: "auth.mode", Type: TypeEnum, Enum: []string{"none", "plugin"}, Default: "none", Apply: ApplyRestart, Category: "auth"},
+		{Key: "updates.check", Type: TypeBool, Default: "true", Apply: ApplyLive, Category: "updates"},
 		{Key: "git.allowPush", Type: TypeBool, Default: "false", Apply: ApplyRestart, Category: "git"},
 		{Key: "git.allowPull", Type: TypeBool, Default: "false", Apply: ApplyRestart, Category: "git"},
 		{Key: "worktree.force", Type: TypeBool, Default: "true", Apply: ApplyRestart, Category: "worktree"},
