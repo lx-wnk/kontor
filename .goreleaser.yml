@@ -50,38 +50,6 @@ archives:
 checksum:
   name_template: checksums.txt
 
-# Homebrew Cask (macOS only — Homebrew Cask is not supported on Linux;
-# Linux users install via the binary one-liner or Docker).
-homebrew_casks:
-  - name: kontor
-    binaries:
-      - kontor
-    repository:
-      owner: lx-wnk
-      name: homebrew-tap
-      token: '{{ .Env.HOMEBREW_TAP_TOKEN }}'
-    commit_author:
-      name: goreleaserbot
-      email: bot@goreleaser.com
-    commit_msg_template: 'chore: update kontor cask to {{ .Tag }}'
-    homepage: 'https://github.com/lx-wnk/kontor'
-    description: Real-time monitoring dashboard for locally running Claude Code agents
-    skip_upload: auto
-    caveats: |
-      Kontor binds to 127.0.0.1:13120 and reads ~/.claude session data.
-      Never expose the dashboard port to non-loopback networks.
-
-      Start the dashboard:
-        kontor serve
-      Then open http://localhost:13120
-    # Strip the Gatekeeper quarantine attribute so the downloaded binary runs.
-    hooks:
-      post:
-        install_steps: |
-          on_macos do
-            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/kontor"]
-          end
-
 dockers_v2:
   - id: kontor
     dockerfile: Dockerfile.goreleaser

@@ -39,11 +39,6 @@ Most agent monitors require hooks or wrappers in every project. This one doesn't
 curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh
 ```
 
-Or Homebrew (macOS):
-```sh
-brew install lx-wnk/tap/kontor
-```
-
 ### First run
 
 ```sh
@@ -123,7 +118,7 @@ See [Architecture overview](docs/architecture/overview.md) for the full stack, p
 
 | | |
 |---|---|
-| [Install](docs/guides/install.md) | Download, Homebrew, Docker, build from source |
+| [Install](docs/guides/install.md) | Download, Docker, build from source |
 | [Configuration](docs/guides/configuration.md) | Every environment variable |
 | [MCP endpoint](docs/guides/mcp.md) | Scopes, tools, connecting Claude |
 | [Agent control](docs/guides/agent-control.md) | Channel control, spawn dialog, permissions |

@@ -34,27 +34,11 @@ You can also download the archive for your platform from the
 [releases page](https://github.com/lx-wnk/kontor/releases), extract it, and move `kontor` onto
 your `PATH`. The binary is not signed: on macOS, a copy downloaded with a browser is quarantined
 and Gatekeeper refuses to run it. Clear the flag once with
-`xattr -d com.apple.quarantine /path/to/kontor`. The one-liner and Homebrew do not need this.
+`xattr -d com.apple.quarantine /path/to/kontor`. The one-liner does not need this.
 
 ---
 
-## Option B — Homebrew (macOS)
-
-```sh
-brew install lx-wnk/tap/kontor
-```
-
-Installs the `kontor` cask from the `lx-wnk/tap` tap (created as part of the release
-process). Homebrew Cask is macOS-only — on Linux use Option A (binary) or Option C (Docker)
-instead. After install:
-
-```sh
-kontor serve
-```
-
----
-
-## Option C — Docker
+## Option B — Docker
 
 ```sh
 docker run --rm \
@@ -85,8 +69,8 @@ Then open **http://localhost:13120**.
 
 **Process monitoring limitation:** Docker containers have an isolated process namespace.
 The dashboard can only see processes inside the container unless you add `--pid=host`
-(Linux only; requires elevated privileges). For local development monitoring, the binary or
-Homebrew installs are recommended.
+(Linux only; requires elevated privileges). For local development monitoring, the binary
+install is recommended.
 
 ---
 
@@ -99,8 +83,6 @@ how you installed it:
 - **One-liner (Option A):** **Update to x.y.z and restart** downloads the release
   archive, checks it against the release's `checksums.txt`, replaces the binary
   and restarts. Running the one-liner again does the same.
-- **Homebrew:** `brew upgrade --cask lx-wnk/tap/kontor` (the dashboard shows the
-  command; it does not replace a file Homebrew owns).
 - **Docker:** `docker pull ghcr.io/lx-wnk/kontor:latest`, then recreate the container.
 - **Desktop app:** the dashboard links the release page; it does not replace itself.
 - **Source build:** no automatic check, since it has no version to compare; pull and rebuild.
@@ -110,7 +92,7 @@ Settings › Server. See [PRIVACY.md](../../PRIVACY.md).
 
 ---
 
-## Option D — Build from source
+## Option C — Build from source
 
 See [CONTRIBUTING.md](../../CONTRIBUTING.md) for prerequisites and dev setup.
 

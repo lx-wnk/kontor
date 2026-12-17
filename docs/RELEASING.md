@@ -11,26 +11,7 @@ Use a `v` prefix on all tags (`v0.1.0`, not `0.1.0`).
 
 These steps are done once and do not repeat per release.
 
-### 1. Create the Homebrew tap repo
-
-Create a public GitHub repository named `homebrew-tap` under the `lx-wnk` org:
-`https://github.com/lx-wnk/homebrew-tap`
-
-GoReleaser pushes the generated Homebrew **cask** (`Casks/kontor.rb`) to this repo. It must
-be public for `brew install lx-wnk/tap/kontor` to work. Homebrew Cask is macOS-only — Linux
-users install via the binary one-liner or Docker (see install guide).
-
-### 2. Create a `HOMEBREW_TAP_TOKEN` secret
-
-The cask push needs a Personal Access Token (PAT) with write access to `lx-wnk/homebrew-tap`.
-
-1. Create a PAT at **GitHub → Settings → Developer settings → Personal access tokens (classic)**.
-   Scopes: `repo` (full repo access, allows push to `homebrew-tap`).
-2. Add it as a repository secret in `Kontor`:
-   **Settings → Secrets and variables → Actions → New repository secret**
-   Name: `HOMEBREW_TAP_TOKEN`
-
-### 3. Verify GHCR is enabled
+### 1. Verify GHCR is enabled
 
 `ghcr.io/lx-wnk/kontor` images are pushed using the `GITHUB_TOKEN` (no extra secret needed)
 because `.github/workflows/release.yml` has `permissions.packages: write` and a `docker/login-action`
@@ -59,13 +40,11 @@ After the first image is pushed, the package visibility may default to private. 
    It runs GoReleaser, which:
    - Builds four binaries (darwin/linux × amd64/arm64)
    - Creates four `.tar.gz` archives + `checksums.txt` → GitHub release assets
-   - Pushes the Homebrew cask to `lx-wnk/homebrew-tap`
    - Builds and pushes the multi-arch Docker image `ghcr.io/lx-wnk/kontor:{version}` and
      `:latest` (a single manifest covering `linux/amd64` + `linux/arm64`)
 
 5. **Verify:**
    - GitHub release page shows four archives, `checksums.txt`, and the `install.sh` one-liner works
-   - `brew install lx-wnk/tap/kontor` succeeds on macOS (allow a few minutes for the tap to propagate)
    - `docker pull ghcr.io/lx-wnk/kontor:latest` succeeds
 
 ## Dry-run before tagging (recommended)
@@ -80,15 +59,14 @@ go install github.com/goreleaser/goreleaser/v2@latest
 # Validate config (fast, no build)
 goreleaser check
 
-# Dry-run WITHOUT Docker (no daemon needed) — builds binaries, archives, checksums, cask
+# Dry-run WITHOUT Docker (no daemon needed) — builds binaries, archives, checksums
 goreleaser release --snapshot --clean --skip=docker
 
 # Full dry-run WITH Docker images (requires a running Docker daemon), no publish
 goreleaser release --snapshot --clean
 ```
 
-The snapshot artifacts land in `dist/`: four archives, `checksums.txt`, and the generated cask under
-`dist/homebrew/Casks/`. In snapshot mode the per-arch Docker images are built but not pushed and the
+The snapshot artifacts land in `dist/`: four archives and `checksums.txt`. In snapshot mode the per-arch Docker images are built but not pushed and the
 multi-arch manifest is only assembled on a real (push) release. Check that all four archives and
 `checksums.txt` are present before pushing the tag.
 
@@ -99,7 +77,6 @@ multi-arch manifest is only assembled on a real (push) release. Check that all f
 
 - Remove the tag: `git push origin :v0.1.0` and `git tag -d v0.1.0`
 - Delete the GitHub release (draft or published)
-- The Homebrew cask must be reverted manually in `lx-wnk/homebrew-tap`
 - Docker images can be deleted from GHCR package settings
 
 ## Security reminder

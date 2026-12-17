@@ -11,6 +11,10 @@ into that section, and the release workflow refuses a tag that has none.
 
 ## [Unreleased]
 
+### Removed
+
+- **No Homebrew cask for now.** The release no longer publishes a cask to `lx-wnk/homebrew-tap`: that repository does not exist, so the cask step failed the v0.1.0 release job after the archives and the Docker image were already out. Install with the one-liner, the release archives or Docker. The README and the install guide no longer mention `brew install`.
+
 ### Fixed
 
 - **GitHub releases carry their CHANGELOG notes.** `.goreleaser.yml` disabled GoReleaser's changelog step, which is also where it reads the `--release-notes` file, so v0.1.0 was published with only the install footer as its text. The notes script also no longer stops reading early, which printed `printf: I/O error` on the release runner, and it counts bytes the same way under any `awk` and locale.

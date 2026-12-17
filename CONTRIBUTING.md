@@ -46,7 +46,7 @@ task build          # compile → bin/kontor
 DASHBOARD_JWT_SECRET=<32+ chars> ./bin/agent-dashboard serve
 ```
 
-Build the SPA **before** the binary — `go:embed` bakes the compiled frontend into `bin/kontor`, so the result is self-contained (no Node.js at runtime). Deploy by copying the binary. End users do not build from source; see [docs/guides/install.md](docs/guides/install.md) for binary/Homebrew/Docker installs.
+Build the SPA **before** the binary — `go:embed` bakes the compiled frontend into `bin/kontor`, so the result is self-contained (no Node.js at runtime). Deploy by copying the binary. End users do not build from source; see [docs/guides/install.md](docs/guides/install.md) for binary and Docker installs.
 
 ## Commands
 
@@ -173,7 +173,7 @@ Two single sources feed CI, so neither has to be edited per module:
 2. Commit that change on `main`, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
 3. `.github/workflows/release.yml` runs `scripts/release-notes.sh` first and stops
    when the tag has no section, then GoReleaser builds the archives,
-   `checksums.txt`, the Homebrew cask and the Docker image. Running dashboards see
+   `checksums.txt` and the Docker image. Running dashboards see
    the release within a day; installer copies can update themselves from it.
 
 ## Commit Convention
