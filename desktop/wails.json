@@ -13,7 +13,7 @@
   "info": {
     "companyName": "lx-wnk",
     "productName": "Kontor",
-    "productVersion": "0.1.0",
+    "productVersion": "0.2.0",
     "copyright": "Copyright lx-wnk",
     "comments": "Real-time monitoring dashboard for locally running Claude Code agents"
   }
