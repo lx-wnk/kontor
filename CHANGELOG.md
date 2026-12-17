@@ -11,6 +11,8 @@ into that section, and the release workflow refuses a tag that has none.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Added
 
 - **The macOS app ships with every release.** Each GitHub release now carries a universal `Kontor.app` for Apple silicon and Intel, built on a macOS runner. Download `Kontor.dmg` (`https://github.com/lx-wnk/kontor/releases/latest/download/Kontor.dmg` always points at the newest) and drag the app onto Applications. Or `curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh -s -- --app` installs it into `/Applications` (or `~/Applications`), from `Kontor_<version>_macos.zip`, checked against `checksums.txt`. The app is ad-hoc signed, not notarized: a copy downloaded with a browser needs **Open Anyway** in Privacy & Security once. `task desktop:release` builds the same DMG and zip locally, and CI uploads both for every pull request.
@@ -992,5 +994,6 @@ First public release.
 - `PRIVACY.md` now discloses the issue-tracker import feature (GitHub / Jira) as an opt-in outbound data transfer.
 - Fixed a duplicate `ADR-0006` filename collision in `docs/architecture/adr/` — the eval-drift-detection ADR is renumbered to `ADR-0008`.
 
-[Unreleased]: https://github.com/lx-wnk/kontor/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/lx-wnk/kontor/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/lx-wnk/kontor/releases/tag/v0.2.0
 [0.1.0]: https://github.com/lx-wnk/kontor/releases/tag/v0.1.0
