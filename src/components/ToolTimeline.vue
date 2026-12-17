@@ -6,14 +6,14 @@ defineProps<{ tools: RecentTool[] }>()
 
 <template>
   <div v-if="tools.length > 0">
-    <h4 class="text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-2">
+    <h4 class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
       Recent Tools
     </h4>
     <ul class="flex flex-col gap-1">
       <li
         v-for="(tool, i) in tools"
         :key="`${i}-${tool.name}`"
-        class="flex items-baseline gap-2 min-w-0 text-[11px] font-mono"
+        class="flex items-baseline gap-2 min-w-0 text-[0.6875rem] font-mono"
       >
         <span class="px-2 py-0.5 rounded bg-raised text-fg-soft flex-shrink-0">{{ tool.name }}</span>
         <span

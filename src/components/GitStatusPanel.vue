@@ -96,10 +96,10 @@ watch(() => props.taskId, fetchStatus)
           <span class="font-mono text-xs bg-raised text-fg-soft px-2 py-0.5 rounded font-semibold">
             {{ status.branch }}
           </span>
-          <span v-if="status.aheadCount > 0" class="text-[11px] text-success-text font-mono">
+          <span v-if="status.aheadCount > 0" class="text-[0.6875rem] text-success-text font-mono">
             ↑{{ status.aheadCount }}
           </span>
-          <span v-if="status.behindCount > 0" class="text-[11px] text-warning-text font-mono">
+          <span v-if="status.behindCount > 0" class="text-[0.6875rem] text-warning-text font-mono">
             ↓{{ status.behindCount }}
           </span>
         </div>
@@ -108,7 +108,7 @@ watch(() => props.taskId, fetchStatus)
         <div class="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            class="px-2 py-1 rounded text-[11px] font-medium bg-raised text-fg-soft border border-line hover:bg-raised transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            class="px-2 py-1 rounded text-[0.6875rem] font-medium bg-raised text-fg-soft border border-line hover:bg-raised transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             :disabled="actionInFlight"
             @click="runAction('fetch')"
           >
@@ -116,7 +116,7 @@ watch(() => props.taskId, fetchStatus)
           </button>
           <button
             type="button"
-            class="px-2 py-1 rounded text-[11px] font-medium bg-raised text-fg-soft border border-line hover:bg-raised transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            class="px-2 py-1 rounded text-[0.6875rem] font-medium bg-raised text-fg-soft border border-line hover:bg-raised transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             :disabled="actionInFlight"
             @click="runAction('pull')"
           >
@@ -127,10 +127,10 @@ watch(() => props.taskId, fetchStatus)
 
       <!-- Last commit -->
       <div v-if="status.lastCommit" class="mb-2.5 flex items-baseline gap-2 flex-wrap">
-        <code class="font-mono text-[11px] text-fg-mute">{{ status.lastCommit.shortHash }}</code>
+        <code class="font-mono text-[0.6875rem] text-fg-mute">{{ status.lastCommit.shortHash }}</code>
         <span class="text-xs text-fg-soft flex-1 min-w-0 truncate">{{ status.lastCommit.message }}</span>
-        <span class="text-[11px] text-fg-mute shrink-0">{{ status.lastCommit.author }}</span>
-        <span class="text-[11px] text-fg-mute shrink-0">{{ formatRelativeDate(status.lastCommit.date) }}</span>
+        <span class="text-[0.6875rem] text-fg-mute shrink-0">{{ status.lastCommit.author }}</span>
+        <span class="text-[0.6875rem] text-fg-mute shrink-0">{{ formatRelativeDate(status.lastCommit.date) }}</span>
       </div>
 
       <!-- File counts -->
@@ -138,13 +138,13 @@ watch(() => props.taskId, fetchStatus)
         v-if="status.staged.length > 0 || status.unstaged.length > 0 || status.untracked.length > 0"
         class="flex items-center gap-3 mb-2.5 flex-wrap"
       >
-        <span v-if="status.staged.length > 0" class="text-[11px] text-success-text font-medium">
+        <span v-if="status.staged.length > 0" class="text-[0.6875rem] text-success-text font-medium">
           {{ status.staged.length }} staged
         </span>
-        <span v-if="status.unstaged.length > 0" class="text-[11px] text-warning-text font-medium">
+        <span v-if="status.unstaged.length > 0" class="text-[0.6875rem] text-warning-text font-medium">
           {{ status.unstaged.length }} unstaged
         </span>
-        <span v-if="status.untracked.length > 0" class="text-[11px] text-fg-mute">
+        <span v-if="status.untracked.length > 0" class="text-[0.6875rem] text-fg-mute">
           {{ status.untracked.length }} untracked
         </span>
       </div>
@@ -152,18 +152,18 @@ watch(() => props.taskId, fetchStatus)
       <!-- Clean working tree -->
       <div
         v-else
-        class="text-[11px] text-fg-mute mb-2.5"
+        class="text-[0.6875rem] text-fg-mute mb-2.5"
       >
         Clean working tree
       </div>
 
       <!-- Remote URL -->
-      <div v-if="status.remoteUrl" class="text-[10px] text-fg-faint font-mono truncate">
+      <div v-if="status.remoteUrl" class="text-[0.625rem] text-fg-faint font-mono truncate">
         {{ status.remoteUrl }}
       </div>
 
       <!-- Action feedback -->
-      <div v-if="actionSuccess" class="mt-2 text-[11px] text-success-text">
+      <div v-if="actionSuccess" class="mt-2 text-[0.6875rem] text-success-text">
         {{ actionSuccess }}
       </div>
     </template>

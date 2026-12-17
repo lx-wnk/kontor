@@ -16,13 +16,13 @@ defineEmits<{ open: [subagent: SubAgent] }>()
   >
     <div class="flex items-center gap-2">
       <AppBadge :variant="subagent.status" />
-      <span class="font-mono text-[11px] text-fg-mute">{{ subagent.id.substring(0, 16) }}</span>
-      <span aria-hidden="true" class="ml-auto text-[11px] text-fg-faint">›</span>
+      <span class="font-mono text-[0.6875rem] text-fg-mute">{{ subagent.id.substring(0, 16) }}</span>
+      <span aria-hidden="true" class="ml-auto text-[0.6875rem] text-fg-faint">›</span>
     </div>
-    <div v-if="subagent.type !== 'unknown'" class="text-[11px] text-fg-mute mt-1 truncate">
+    <div v-if="subagent.type !== 'unknown'" class="text-[0.6875rem] text-fg-mute mt-1 truncate">
       {{ subagent.type }}
     </div>
-    <div v-if="subagent.currentAction" class="text-[11px] text-fg-mute mt-0.5">
+    <div v-if="subagent.currentAction" class="text-[0.6875rem] text-fg-mute mt-0.5">
       Last tool: {{ subagent.currentAction }}
     </div>
   </button>

@@ -96,7 +96,7 @@ async function clearAll(): Promise<void> {
     <div class="flex items-center gap-2 flex-wrap">
       <!-- Narrow the set: search · filters -->
       <div class="relative flex items-center">
-        <span aria-hidden="true" class="absolute left-2.5 text-[11px] text-fg-faint">🔍</span>
+        <span aria-hidden="true" class="absolute left-2.5 text-[0.6875rem] text-fg-faint">🔍</span>
         <input
           ref="searchInput"
           :value="searchQuery"
@@ -119,7 +119,7 @@ async function clearAll(): Promise<void> {
         data-testid="filter-menu"
       >
         <div class="flex flex-col gap-3">
-          <label class="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-fg-faint">
+          <label class="flex flex-col gap-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-faint">
             Project
             <AppSelect
               :model-value="project"
@@ -130,7 +130,7 @@ async function clearAll(): Promise<void> {
               @update:model-value="$emit('update:project', $event)"
             />
           </label>
-          <label v-if="hasSpawners" class="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-fg-faint">
+          <label v-if="hasSpawners" class="flex flex-col gap-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-faint">
             Spawner
             <AppSelect
               :model-value="spawner"
@@ -148,7 +148,7 @@ async function clearAll(): Promise<void> {
 
       <!-- Arrange what is left: sort · group · overflow -->
       <span class="flex items-center gap-1.5">
-        <span aria-hidden="true" class="text-[11px] uppercase tracking-wider text-fg-faint">Sort</span>
+        <span aria-hidden="true" class="text-[0.6875rem] uppercase tracking-wider text-fg-faint">Sort</span>
         <AppSelect
           :model-value="sortBy"
           :options="AGENT_SORT_OPTIONS"
@@ -159,7 +159,7 @@ async function clearAll(): Promise<void> {
         />
       </span>
       <span class="flex items-center gap-1.5">
-        <span aria-hidden="true" class="text-[11px] uppercase tracking-wider text-fg-faint">Group</span>
+        <span aria-hidden="true" class="text-[0.6875rem] uppercase tracking-wider text-fg-faint">Group</span>
         <AppSelect
           :model-value="groupBy"
           :options="groupOptions"
@@ -178,7 +178,7 @@ async function clearAll(): Promise<void> {
         data-testid="view-overflow"
       >
         <fieldset class="flex flex-col gap-1">
-          <legend class="mb-1 text-[11px] font-semibold uppercase tracking-wider text-fg-faint">
+          <legend class="mb-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-faint">
             Density
           </legend>
           <button
@@ -208,7 +208,7 @@ async function clearAll(): Promise<void> {
       <span
         v-for="filter in activeFilters"
         :key="filter.key"
-        class="inline-flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pl-2.5 pr-1 text-[11px] text-accent"
+        class="inline-flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pl-2.5 pr-1 text-[0.6875rem] text-accent"
       >
         {{ filter.label }}
         <button
@@ -221,7 +221,7 @@ async function clearAll(): Promise<void> {
       </span>
       <button
         type="button"
-        class="rounded px-1.5 py-0.5 text-[11px] text-accent hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+        class="rounded px-1.5 py-0.5 text-[0.6875rem] text-accent hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
         data-testid="clear-all-filters"
         @click="clearAll"
       >

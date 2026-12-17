@@ -102,7 +102,7 @@ defineExpose({ prefill: (t: string) => promptInputRef.value?.prefill(t) })
         <span class="mr-1" aria-hidden="true">{{ getIdentity(agent.projectPath).emoji }}</span>
         <span :id="`agent-modal-title-${agent.pid}`" class="font-semibold text-sm text-fg">{{ title ?? agent.projectName }}</span>
         <MachineBadge v-if="agent.machine" :machine="agent.machine" />
-        <span class="text-[11px] font-mono text-fg-mute whitespace-nowrap">{{ shortModel(agent.model ?? null) }} · {{ formatCost(agent.costEstimate) }} · {{ formatTokens(totalTokens) }} tok · {{ formatUptime(agent.uptime) }}</span>
+        <span class="text-[0.6875rem] font-mono text-fg-mute whitespace-nowrap">{{ shortModel(agent.model ?? null) }} · {{ formatCost(agent.costEstimate) }} · {{ formatTokens(totalTokens) }} tok · {{ formatUptime(agent.uptime) }}</span>
         <!-- The breakdown behind the same affordance the card uses, instead of a
              token table nested two levels deep in a drawer. -->
         <span
@@ -114,7 +114,7 @@ defineExpose({ prefill: (t: string) => promptInputRef.value?.prefill(t) })
         >
           <button
             type="button"
-            class="inline-flex items-center justify-center min-w-6 min-h-6 text-fg-mute hover:text-fg-soft text-[11px] leading-none rounded focus-visible:outline-2 focus-visible:outline-ring"
+            class="inline-flex items-center justify-center min-w-6 min-h-6 text-fg-mute hover:text-fg-soft text-[0.6875rem] leading-none rounded focus-visible:outline-2 focus-visible:outline-ring"
             aria-label="Show token and cost breakdown"
             data-testid="agent-modal-metrics"
             @click="showMetrics = !showMetrics"
@@ -157,7 +157,7 @@ defineExpose({ prefill: (t: string) => promptInputRef.value?.prefill(t) })
         data-testid="subagent-transcript"
         class="flex-1 min-h-0 overflow-y-auto p-4"
       />
-      <p data-testid="subagent-readonly" class="flex-shrink-0 border-t border-line px-4 py-3 text-[11px] text-fg-faint">
+      <p data-testid="subagent-readonly" class="flex-shrink-0 border-t border-line px-4 py-3 text-[0.6875rem] text-fg-faint">
         A subagent runs inside its parent's process and has no channel of its own. Go back to the session to send anything.
       </p>
     </template>
@@ -182,7 +182,7 @@ defineExpose({ prefill: (t: string) => promptInputRef.value?.prefill(t) })
       />
       <!-- Live region stays mounted so a screen reader announces the text when it appears. -->
       <div
-        :class="agent.awaitingTerminalDialog ? 'flex flex-shrink-0 items-center gap-3 border-t border-warning-line px-4 py-2 text-[12px] text-warning-text' : 'sr-only'"
+        :class="agent.awaitingTerminalDialog ? 'flex flex-shrink-0 items-center gap-3 border-t border-warning-line px-4 py-2 text-[0.75rem] text-warning-text' : 'sr-only'"
       >
         <span role="status" data-testid="terminal-dialog-notice">{{ dialogNotice }}</span>
         <button

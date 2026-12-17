@@ -26,9 +26,15 @@ Then open **http://localhost:13120**.
 To pin a specific version or choose a different install dir:
 
 ```sh
-AGENT_KONTOR_VERSION=v0.1.0 AGENT_KONTOR_BIN_DIR=~/bin \
+KONTOR_VERSION=v0.1.0 KONTOR_BIN_DIR=~/bin \
   sh -c "$(curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh)"
 ```
+
+You can also download the archive for your platform from the
+[releases page](https://github.com/lx-wnk/kontor/releases), extract it, and move `kontor` onto
+your `PATH`. The binary is not signed: on macOS, a copy downloaded with a browser is quarantined
+and Gatekeeper refuses to run it. Clear the flag once with
+`xattr -d com.apple.quarantine /path/to/kontor`. The one-liner and Homebrew do not need this.
 
 ---
 
@@ -84,13 +90,33 @@ Homebrew installs are recommended.
 
 ---
 
+## Updating
+
+Kontor checks once a day for a new release and shows **Kontor x.y.z available**
+in the top bar; Settings › Updates lists what is new. How it updates depends on
+how you installed it:
+
+- **One-liner (Option A):** **Update to x.y.z and restart** downloads the release
+  archive, checks it against the release's `checksums.txt`, replaces the binary
+  and restarts. Running the one-liner again does the same.
+- **Homebrew:** `brew upgrade --cask lx-wnk/tap/kontor` (the dashboard shows the
+  command; it does not replace a file Homebrew owns).
+- **Docker:** `docker pull ghcr.io/lx-wnk/kontor:latest`, then recreate the container.
+- **Desktop app:** the dashboard links the release page; it does not replace itself.
+- **Source build:** no automatic check, since it has no version to compare; pull and rebuild.
+
+The check asks `api.github.com`; turn it off with **Check for updates** under
+Settings › Server. See [PRIVACY.md](../../PRIVACY.md).
+
+---
+
 ## Option D — Build from source
 
 See [CONTRIBUTING.md](../../CONTRIBUTING.md) for prerequisites and dev setup.
 
 ```sh
 git clone https://github.com/lx-wnk/kontor.git
-cd Kontor
+cd kontor
 pnpm install     # frontend dependencies
 pnpm build       # builds the Vue SPA into server/frontend/dist
 task build       # embeds SPA → bin/kontor

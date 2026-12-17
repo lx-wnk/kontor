@@ -132,7 +132,7 @@ async function handleSaveConfig() {
         <AppButton v-if="pushState !== 'subscribed'" size="sm" @click="pushEnable">
           Enable push on this device
         </AppButton>
-        <p class="text-[10px] text-fg-faint">
+        <p class="text-[0.625rem] text-fg-faint">
           Approval notifications also need the Browser channel ticked for Approval Needed below.
         </p>
       </template>
@@ -157,13 +157,13 @@ async function handleSaveConfig() {
               <!-- F004 / F018 — scope="col" on all column headers -->
               <th
                 scope="col"
-                class="text-left text-[10px] uppercase tracking-wide text-fg-faint px-3 py-2 font-medium"
+                class="text-left text-[0.625rem] uppercase tracking-wide text-fg-faint px-3 py-2 font-medium"
               >
                 Event
               </th>
               <th
                 scope="col"
-                class="text-center text-[10px] uppercase tracking-wide text-fg-faint px-3 py-2 font-medium"
+                class="text-center text-[0.625rem] uppercase tracking-wide text-fg-faint px-3 py-2 font-medium"
               >
                 Enabled
               </th>
@@ -171,7 +171,7 @@ async function handleSaveConfig() {
                 v-for="ch in CHANNELS"
                 :key="ch"
                 scope="col"
-                class="text-center text-[10px] uppercase tracking-wide text-fg-faint px-2 py-2 font-medium capitalize"
+                class="text-center text-[0.625rem] uppercase tracking-wide text-fg-faint px-2 py-2 font-medium capitalize"
               >
                 {{ ch }}
               </th>
@@ -190,7 +190,7 @@ async function handleSaveConfig() {
                 <p class="font-medium text-fg">
                   {{ ev.label }}
                 </p>
-                <p class="text-fg-faint text-[10px] mt-0.5">
+                <p class="text-fg-faint text-[0.625rem] mt-0.5">
                   {{ ev.description }}
                 </p>
               </th>
@@ -233,7 +233,7 @@ async function handleSaveConfig() {
       </div>
 
       <!-- F043 — auto-save hint below channel table -->
-      <p class="text-[10px] text-fg-faint mt-1">
+      <p class="text-[0.625rem] text-fg-faint mt-1">
         Channel changes save automatically.
       </p>
 

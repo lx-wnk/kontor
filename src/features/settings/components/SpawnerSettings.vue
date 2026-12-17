@@ -338,7 +338,7 @@ async function handleSetDefault(id: string) {
     <!-- Header (hidden while inspecting a single spawner — detail view owns its own header) -->
     <div v-if="!viewingSpawner" class="flex items-start justify-between gap-3">
       <div v-if="!hideTitle">
-        <h3 class="text-[17px] font-bold text-fg mb-1">
+        <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
           Spawners
         </h3>
         <p class="text-xs text-fg-mute">
@@ -366,22 +366,22 @@ async function handleSetDefault(id: string) {
 
     <!-- Spawner list + form side-by-side when editing -->
     <template v-else>
-      <table v-if="!formVisible || spawners.length > 0" class="w-full border-collapse text-[13px]">
+      <table v-if="!formVisible || spawners.length > 0" class="w-full border-collapse text-[0.8125rem]">
         <thead>
           <tr>
-            <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Name
             </th>
-            <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Adapter
             </th>
-            <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Detail
             </th>
-            <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Type
             </th>
-            <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Actions
             </th>
           </tr>
@@ -393,17 +393,17 @@ async function handleSetDefault(id: string) {
                 <span class="font-semibold text-fg">{{ spawner.name }}</span>
                 <span
                   v-if="spawner.isDefault"
-                  class="text-[9px] font-semibold uppercase tracking-wider px-1 py-px rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400"
+                  class="text-[0.5625rem] font-semibold uppercase tracking-wider px-1 py-px rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400"
                   title="Used when a task or its project names no spawner"
                 >★ Default</span>
               </div>
-              <div v-if="spawner.description" class="text-[11px] text-fg-mute line-clamp-1">
+              <div v-if="spawner.description" class="text-[0.6875rem] text-fg-mute line-clamp-1">
                 {{ spawner.description }}
               </div>
             </td>
             <td class="px-3 py-2.5 border-b border-line">
               <span
-                class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
+                class="text-[0.625rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
                 :class="ADAPTER_TYPE_BADGE[adapterTypeOf(spawner)]"
               >{{ adapterTypeOf(spawner) }}</span>
             </td>
@@ -412,7 +412,7 @@ async function handleSetDefault(id: string) {
             </td>
             <td class="px-3 py-2.5 border-b border-line">
               <span
-                class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
+                class="text-[0.625rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
                 :class="spawner.builtIn
                   ? 'bg-raised text-fg-mute'
                   : 'bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400'"
@@ -482,7 +482,7 @@ async function handleSetDefault(id: string) {
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-name">Name</label>
+            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-name">Name</label>
             <input
               id="sp-name"
               v-model="form.name"
@@ -492,7 +492,7 @@ async function handleSetDefault(id: string) {
             >
           </div>
           <div>
-            <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-slug">Slug</label>
+            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-slug">Slug</label>
             <input
               id="sp-slug"
               v-model="form.slug"
@@ -501,12 +501,12 @@ async function handleSetDefault(id: string) {
               class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg font-mono focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent read-only:opacity-60 read-only:cursor-not-allowed"
               placeholder="my-spawner"
             >
-            <p v-if="editingBuiltIn" class="text-[10px] text-fg-mute mt-0.5">
+            <p v-if="editingBuiltIn" class="text-[0.625rem] text-fg-mute mt-0.5">
               Built-in slug is locked.
             </p>
           </div>
           <div>
-            <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-adapter-type">Adapter Type</label>
+            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-adapter-type">Adapter Type</label>
             <AppSelect
               id="sp-adapter-type"
               :model-value="form.adapterType"
@@ -514,12 +514,12 @@ async function handleSetDefault(id: string) {
               class="w-full"
               @update:model-value="onAdapterTypeSelect"
             />
-            <p v-if="currentAdapterMeta?.description" class="text-[11px] text-fg-mute mt-1">
+            <p v-if="currentAdapterMeta?.description" class="text-[0.6875rem] text-fg-mute mt-1">
               {{ currentAdapterMeta.description }}
             </p>
           </div>
           <div>
-            <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-desc">Description (optional)</label>
+            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-desc">Description (optional)</label>
             <input
               id="sp-desc"
               v-model="form.description"
@@ -532,7 +532,7 @@ async function handleSetDefault(id: string) {
           <!-- Claude / custom: command + args + model -->
           <template v-if="showCommandFields">
             <div class="col-span-2">
-              <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-command">
+              <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-command">
                 Command <span class="normal-case font-normal">(claude, claude-code, npx, or absolute path not under /tmp)</span>
               </label>
               <input
@@ -544,7 +544,7 @@ async function handleSetDefault(id: string) {
               >
             </div>
             <div class="col-span-2">
-              <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-args">Args (one per line)</label>
+              <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-args">Args (one per line)</label>
               <textarea
                 id="sp-args"
                 v-model="form.argsRaw"
@@ -554,7 +554,7 @@ async function handleSetDefault(id: string) {
               />
             </div>
             <div class="col-span-2">
-              <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-model">Model Override (optional)</label>
+              <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-model">Model Override (optional)</label>
               <input
                 id="sp-model"
                 v-model="form.modelOverride"
@@ -568,7 +568,7 @@ async function handleSetDefault(id: string) {
           <!-- Reasoning effort: claude-only, always shown so the other adapter
                types state why it does not apply rather than omitting it. -->
           <div class="col-span-2">
-            <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-effort">
+            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-effort">
               Reasoning Effort (optional)
             </label>
             <AppSelect
@@ -579,10 +579,10 @@ async function handleSetDefault(id: string) {
               class="w-full"
               @update:model-value="onEffortSelect"
             />
-            <p v-if="!effortSupported" class="text-[10px] text-fg-mute mt-0.5">
+            <p v-if="!effortSupported" class="text-[0.625rem] text-fg-mute mt-0.5">
               Not supported by the {{ form.adapterType }} adapter — only claude reads this setting.
             </p>
-            <p v-else-if="effortUnrecognized" class="text-[10px] text-danger-text mt-0.5">
+            <p v-else-if="effortUnrecognized" class="text-[0.625rem] text-danger-text mt-0.5">
               Stored value "{{ effortValue }}" is not one of the known levels — pick one or clear it.
             </p>
           </div>
@@ -590,12 +590,12 @@ async function handleSetDefault(id: string) {
 
         <!-- Adapter-specific config keys (dynamic) -->
         <div v-if="genericConfigKeys.length > 0">
-          <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-2">
+          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
             Adapter Config
           </label>
           <div class="flex flex-col gap-2">
             <div v-for="k in genericConfigKeys" :key="k.key">
-              <label class="block text-[11px] font-medium text-fg-mute mb-1" :for="`sp-cfg-${k.key}`">
+              <label class="block text-[0.6875rem] font-medium text-fg-mute mb-1" :for="`sp-cfg-${k.key}`">
                 <span class="font-mono">{{ k.key }}</span>
                 <span v-if="k.required" class="text-danger-text ml-0.5">*</span>
               </label>
@@ -607,7 +607,7 @@ async function handleSetDefault(id: string) {
                 :placeholder="k.note || ''"
                 :required="k.required"
               >
-              <p v-if="k.note" class="text-[10px] text-fg-mute mt-0.5">
+              <p v-if="k.note" class="text-[0.625rem] text-fg-mute mt-0.5">
                 {{ k.note }}
               </p>
             </div>
@@ -617,8 +617,8 @@ async function handleSetDefault(id: string) {
         <!-- Env key/value table — only for adapters that spawn subprocesses -->
         <div v-if="showCommandFields">
           <div class="flex items-center justify-between mb-2">
-            <label class="text-[10px] font-semibold uppercase tracking-wider text-fg-mute">Environment Variables</label>
-            <button type="button" class="text-[11px] px-2 py-0.5 rounded border border-line-strong text-fg-mute hover:bg-slate-50 dark:hover:bg-slate-800" @click="addEnvRow">
+            <label class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Environment Variables</label>
+            <button type="button" class="text-[0.6875rem] px-2 py-0.5 rounded border border-line-strong text-fg-mute hover:bg-slate-50 dark:hover:bg-slate-800" @click="addEnvRow">
               + Add
             </button>
           </div>

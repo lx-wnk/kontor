@@ -29,6 +29,8 @@ GET /api/agents/{sessionId}/output
 GET /api/analytics/cost-forecast
 GET /api/analytics/heatmap
 GET /api/analytics/patterns
+GET /api/attention/marks
+GET /api/attention/stream
 GET /api/audit
 GET /api/auth/callback
 GET /api/auth/github
@@ -49,6 +51,7 @@ GET /api/github/search
 GET /api/github/summary
 GET /api/grants
 GET /api/history/import/status
+GET /api/hooks/bridge
 GET /api/hooks/pending
 GET /api/insights/projects
 GET /api/insights/sessions
@@ -141,8 +144,10 @@ POST /api/github/merge
 POST /api/grants
 POST /api/history/import
 POST /api/hooks/event
+POST /api/hooks/install
 POST /api/hooks/notification
 POST /api/hooks/permission
+POST /api/hooks/permission/arm
 POST /api/hooks/pre-tool
 POST /api/hooks/respond
 POST /api/kontor-session
@@ -190,6 +195,7 @@ POST /api/tasks/{id}/retry
 POST /api/tasks/{id}/run
 POST /api/tasks/{id}/worktree
 PUT /*
+PUT /api/attention/marks
 PUT /api/config/file
 PUT /api/notifications/config
 PUT /api/notifications/preferences/{eventType}

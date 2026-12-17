@@ -311,7 +311,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         <template v-else>
           <!-- Tasks section -->
           <template v-if="results.tasks.length > 0">
-            <div class="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-fg-faint">
+            <div class="px-3 pt-2 pb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-fg-faint">
               Tasks
             </div>
             <div
@@ -328,16 +328,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               @click="activate({ type: 'task', item: task })"
               @mouseenter="selectedIdx = idx"
             >
-              <span class="text-[10px] uppercase tracking-wide text-fg-faint w-10 flex-shrink-0">Task</span>
+              <span class="text-[0.625rem] uppercase tracking-wide text-fg-faint w-10 flex-shrink-0">Task</span>
               <span class="truncate">{{ task.title }}</span>
-              <span class="ml-auto text-[10px] text-fg-faint">{{ task.currentStage }}</span>
+              <span class="ml-auto text-[0.625rem] text-fg-faint">{{ task.currentStage }}</span>
             </div>
           </template>
 
           <!-- Agents section -->
           <template v-if="results.agents.length > 0">
             <div
-              class="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-fg-faint"
+              class="px-3 pt-2 pb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-fg-faint"
               :class="{ 'border-t border-line mt-1': results.tasks.length > 0 }"
             >
               Agents
@@ -356,15 +356,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               @click="activate({ type: 'agent', item: agent })"
               @mouseenter="selectedIdx = results.tasks.length + idx"
             >
-              <span class="text-[10px] uppercase tracking-wide text-fg-faint w-10 flex-shrink-0">Agent</span>
+              <span class="text-[0.625rem] uppercase tracking-wide text-fg-faint w-10 flex-shrink-0">Agent</span>
               <span class="truncate">{{ agent.projectName }}</span>
-              <span class="ml-auto text-[10px] text-fg-faint">{{ agent.status }}</span>
+              <span class="ml-auto text-[0.625rem] text-fg-faint">{{ agent.status }}</span>
             </div>
           </template>
 
           <template v-if="matchingNotes.length > 0">
             <div
-              class="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-fg-faint"
+              class="px-3 pt-2 pb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-fg-faint"
               :class="{ 'border-t border-line mt-1': results.tasks.length + results.agents.length > 0 }"
             >
               Notes
@@ -384,16 +384,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               @click="activate({ type: 'note', item: note })"
               @mouseenter="selectedIdx = results.tasks.length + results.agents.length + idx"
             >
-              <span class="text-[10px] uppercase tracking-wide text-fg-faint w-10 flex-shrink-0">Note</span>
+              <span class="text-[0.625rem] uppercase tracking-wide text-fg-faint w-10 flex-shrink-0">Note</span>
               <span class="truncate">{{ note.label }}</span>
-              <span class="ml-auto text-[10px] text-fg-faint">{{ note.hint }}</span>
+              <span class="ml-auto text-[0.625rem] text-fg-faint">{{ note.hint }}</span>
             </div>
           </template>
 
           <!-- Commands section -->
           <template v-if="matchingCommands.length > 0">
             <div
-              class="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-fg-faint"
+              class="px-3 pt-2 pb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-fg-faint"
               :class="{ 'border-t border-line mt-1': results.tasks.length + results.agents.length + matchingNotes.length > 0 }"
             >
               Commands
@@ -413,7 +413,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               @click="activate({ type: 'command', item: command })"
               @mouseenter="selectedIdx = results.tasks.length + results.agents.length + matchingNotes.length + idx"
             >
-              <span class="text-[10px] uppercase tracking-wide text-fg-faint w-10 flex-shrink-0">Go</span>
+              <span class="text-[0.625rem] uppercase tracking-wide text-fg-faint w-10 flex-shrink-0">Go</span>
               <span class="truncate">{{ command.label }}</span>
             </div>
           </template>
@@ -423,19 +423,19 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           v-if="problem"
           data-testid="spotlight-problem"
           role="alert"
-          class="mx-3 my-2 text-[12px] rounded-md px-2 py-1.5 bg-warning-soft text-warning-text"
+          class="mx-3 my-2 text-[0.75rem] rounded-md px-2 py-1.5 bg-warning-soft text-warning-text"
         >
           {{ problem }}
         </p>
         <p
           v-else-if="handingOff"
           data-testid="spotlight-kontor"
-          class="px-4 py-2 text-[12px] text-fg-faint"
+          class="px-4 py-2 text-[0.75rem] text-fg-faint"
         >
           {{ busy ? 'Handing to Kontor…' : 'Nothing matched — ↵ hands this to Kontor.' }}
         </p>
       </div>
-      <div class="px-4 py-2 border-t border-line flex gap-3 text-[10px] text-fg-faint">
+      <div class="px-4 py-2 border-t border-line flex gap-3 text-[0.625rem] text-fg-faint">
         <span>↑↓ navigate</span>
         <span>↵ open or ask Kontor</span>
         <span>Esc close</span>

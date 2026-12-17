@@ -102,7 +102,7 @@ watch(() => props.task?.id, (id, prevId) => {
           <span class="font-mono text-xs text-info-text">{{ task.slug }}</span>
           <button
             type="button"
-            class="font-mono text-[10px] px-1.5 py-px rounded border bg-raised text-fg-mute border-line hover:text-fg-soft hover:border-fg-mute transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent flex-shrink-0"
+            class="font-mono text-[0.625rem] px-1.5 py-px rounded border bg-raised text-fg-mute border-line hover:text-fg-soft hover:border-fg-mute transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent flex-shrink-0"
             :aria-label="`Copy task id ${task.id}`"
             :title="modalCopiedId ? 'Copied!' : task.id"
             @click="copyTaskId"

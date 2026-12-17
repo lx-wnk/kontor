@@ -29,7 +29,7 @@ function toggleDisclosure() {
 
 <template>
   <div v-if="subagents.length > 0">
-    <h4 class="text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-2">
+    <h4 class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
       Subagents ({{ activeSubagents.length }} active of {{ subagents.length }})
     </h4>
     <div class="max-h-[120px] overflow-y-auto overflow-x-hidden pr-1" data-testid="subagent-scroll">
@@ -42,7 +42,7 @@ function toggleDisclosure() {
 
       <details v-if="completedSubagents.length > 0" :open="detailsOpen">
         <summary
-          class="cursor-pointer select-none text-[11px] text-fg-mute py-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent rounded"
+          class="cursor-pointer select-none text-[0.6875rem] text-fg-mute py-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent rounded"
           data-testid="subagent-completed-summary"
           @click.prevent="toggleDisclosure"
         >

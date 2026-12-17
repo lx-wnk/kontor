@@ -117,7 +117,7 @@ function handleDetectedChatSubmit() {
       <!-- No header row: what the detector puts in `header` is whatever
            scrolled above the modal (a prompt echo, the welcome box), not a
            title. The question is the card's heading. -->
-      <div class="text-[12px] font-semibold text-fg leading-snug mb-0.5">
+      <div class="text-[0.75rem] font-semibold text-fg leading-snug mb-0.5">
         {{ detectedQuestion.question }}
       </div>
 
@@ -146,8 +146,8 @@ function handleDetectedChatSubmit() {
             class="mt-0.5 accent-accent shrink-0"
           >
           <span class="flex flex-col">
-            <span class="text-[12px] font-medium text-fg leading-snug">{{ option.label }}</span>
-            <span v-if="option.description" class="text-[11px] text-fg-faint leading-snug">{{ option.description }}</span>
+            <span class="text-[0.75rem] font-medium text-fg leading-snug">{{ option.label }}</span>
+            <span v-if="option.description" class="text-[0.6875rem] text-fg-faint leading-snug">{{ option.description }}</span>
           </span>
         </label>
       </fieldset>
@@ -156,7 +156,7 @@ function handleDetectedChatSubmit() {
         <button
           type="button"
           data-testid="detected-custom-toggle"
-          class="self-start text-[11px] text-accent underline decoration-dotted"
+          class="self-start text-[0.6875rem] text-accent underline decoration-dotted"
           @click="toggleDetectedCustomOpen"
         >
           {{ detectedCustomOpen ? 'Hide custom answer' : 'Type your own answer' }}
@@ -167,7 +167,7 @@ function handleDetectedChatSubmit() {
           data-testid="detected-custom-textarea"
           :value="detectedCustomText"
           rows="2"
-          class="text-[12px] rounded border border-line bg-raised px-2 py-1 text-fg"
+          class="text-[0.75rem] rounded border border-line bg-raised px-2 py-1 text-fg"
           @input="onDetectedCustomInput(($event.target as HTMLTextAreaElement).value)"
         />
       </div>
@@ -189,7 +189,7 @@ function handleDetectedChatSubmit() {
       <button
         type="button"
         data-testid="detected-chat-toggle"
-        class="self-start text-[11px] text-accent underline decoration-dotted"
+        class="self-start text-[0.6875rem] text-accent underline decoration-dotted"
         @click="detectedChatOpen = !detectedChatOpen"
       >
         {{ detectedChatOpen ? 'Hide chat' : 'Chat about this instead' }}
@@ -200,7 +200,7 @@ function handleDetectedChatSubmit() {
           aria-label="Chat message instead of answering"
           data-testid="detected-chat-textarea"
           rows="2"
-          class="text-[12px] rounded border border-line bg-raised px-2 py-1 text-fg"
+          class="text-[0.75rem] rounded border border-line bg-raised px-2 py-1 text-fg"
         />
         <AppButton
           variant="secondary"

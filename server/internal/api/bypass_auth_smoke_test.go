@@ -15,6 +15,7 @@ import (
 	"golang.org/x/time/rate"
 
 	apianalytics "github.com/lx-wnk/kontor/server/internal/api/analytics"
+	"github.com/lx-wnk/kontor/server/internal/api/attention"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudroutines"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudsessions"
 	apicost "github.com/lx-wnk/kontor/server/internal/api/cost"
@@ -209,6 +210,11 @@ func buildBypassRouter(t *testing.T) http.Handler {
 		stubRoutineFirer{},
 		cloudBroadcaster,
 		func() bool { return true },
+	)
+
+	deps.AttentionHandler = attention.NewHandler(
+		repo.NewAttentionMarkRepo(c, bundle.WriteClient),
+		sse.NewTypedBroadcaster[sse.AttentionEvent](sse.NewBroadcaster()),
 	)
 
 	return NewRouter(deps)
@@ -435,10 +441,13 @@ func TestBypassAuth_DoesNotMountThePermissionBridgeDecisions(t *testing.T) {
 		t.Fatalf("chi.Walk: %v", err)
 	}
 
-	for _, route := range []string{"POST /api/hooks/permission/respond", "POST /api/hooks/permission/arm"} {
-		if mounted[route] {
-			t.Errorf("%s is mounted under bypass — any local process could answer a prompt", route)
-		}
+	if mounted["POST /api/hooks/permission/respond"] {
+		t.Error("POST /api/hooks/permission/respond is mounted under bypass — any local process could answer a prompt")
+	}
+	// Arming stays: under bypass it reaches AskUserQuestion only, which the
+	// handler enforces (TestQuestionsOnlyBridgeNeverHoldsAToolCall).
+	if !mounted["POST /api/hooks/permission/arm"] {
+		t.Error("arming is gone under bypass; questions could not reach the dashboard")
 	}
 	// The ingress stays: without arming nothing is held, so it answers "no
 	// decision" and the session falls back to its terminal prompt, which the
@@ -469,5 +478,16 @@ func TestBypassAuth_CloudMutationsRequireSameOrigin(t *testing.T) {
 		if rec.Code != http.StatusForbidden {
 			t.Errorf("%s %s without Origin = %d, want 403", tc.method, tc.path, rec.Code)
 		}
+	}
+}
+
+func TestBypassAuth_AttentionMutationRequiresSameOrigin(t *testing.T) {
+	router := buildBypassRouter(t)
+	req := httptest.NewRequest(http.MethodPut, "/api/attention/marks", strings.NewReader("{}"))
+	req.Host = "127.0.0.1"
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("PUT /api/attention/marks without Origin = %d, want 403", rec.Code)
 	}
 }

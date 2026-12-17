@@ -24,7 +24,7 @@ import { errorMessage } from '@/utils/errorMessage'
 import { maskToken } from '@/utils/format'
 import { buildMcpAddCommand, buildMcpJsonConfig } from '@/utils/mcpCommand'
 
-const props = defineProps<{ open: boolean }>()
+const props = defineProps<{ open: boolean, section?: string }>()
 const emit = defineEmits<{ close: [] }>()
 // Lazy like its neighbours below: one settings section renders at a time behind
 // a modal, and a static import puts it in the entry chunk, which has a budget.
@@ -37,6 +37,8 @@ const AppSettings = defineAsyncComponent(() => import('@/features/settings/compo
 const MemorySettings = defineAsyncComponent(() => import('@/features/settings/components/MemorySettings.vue'))
 const ResourceSettings = defineAsyncComponent(() => import('@/features/settings/components/ResourceSettings.vue'))
 const ApplicationSettings = defineAsyncComponent(() => import('@/features/settings/components/ApplicationSettings.vue'))
+const HooksSettings = defineAsyncComponent(() => import('@/features/settings/components/HooksSettings.vue'))
+const UpdateSettings = defineAsyncComponent(() => import('@/features/settings/components/UpdateSettings.vue'))
 
 const { preference: themePref, setTheme } = useTheme()
 const { authEnabled } = useUser()
@@ -49,7 +51,7 @@ function reopenOnboarding() {
 }
 
 // --- Nav ---
-type Section = 'appearance' | 'apiKeys' | 'grants' | 'registry' | 'applications' | 'memory' | 'remotes' | 'permissionPresets' | 'analytics' | 'systemPrompts' | 'plugins' | 'notifications' | 'providers' | 'tracker' | 'projects' | 'spawners' | 'pipelineConfig' | 'server' | 'obsidian' | 'github'
+type Section = 'appearance' | 'apiKeys' | 'grants' | 'registry' | 'applications' | 'memory' | 'remotes' | 'permissionPresets' | 'analytics' | 'systemPrompts' | 'plugins' | 'notifications' | 'providers' | 'tracker' | 'projects' | 'spawners' | 'pipelineConfig' | 'server' | 'obsidian' | 'github' | 'hooks' | 'updates'
 const activeSection = ref<Section>('appearance')
 
 // Nav model — drives the sidebar list. requiresAuth items only show when auth is on.
@@ -62,6 +64,7 @@ const SECTIONS: readonly { id: Section, icon: string, label: string, requiresAut
   { id: 'memory', icon: '🧠', label: 'Memory' },
   { id: 'obsidian', icon: '🗒', label: 'Obsidian' },
   { id: 'github', icon: '⑂', label: 'GitHub' },
+  { id: 'hooks', icon: '⚓', label: 'Claude Code hooks' },
   { id: 'remotes', icon: '⌂', label: 'My Remotes', requiresAuth: true },
   { id: 'permissionPresets', icon: '⚿', label: 'Permissions' },
   { id: 'analytics', icon: '📊', label: 'Analytics' },
@@ -74,6 +77,7 @@ const SECTIONS: readonly { id: Section, icon: string, label: string, requiresAut
   { id: 'spawners', icon: '⚙', label: 'Spawners' },
   { id: 'pipelineConfig', icon: '⛓', label: 'Pipeline' },
   { id: 'server', icon: '🖳', label: 'Server' },
+  { id: 'updates', icon: '⟳', label: 'Updates' },
 ]
 const visibleSections = computed(() => SECTIONS.filter(s => !s.requiresAuth || authEnabled.value))
 
@@ -152,7 +156,10 @@ async function loadKeys() {
 watch(() => props.open, (val) => {
   if (val)
     loadKeys()
-})
+  const asked = SECTIONS.find(s => s.id === props.section)
+  if (val && asked)
+    activeSection.value = asked.id
+}, { immediate: true })
 
 // --- Permission presets ---
 async function loadPresets() {
@@ -390,7 +397,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
 
 <template>
   <AppModal :open="open" size="auto" @close="emit('close')">
-    <div class="bg-card rounded-xl border border-line shadow-modal w-[975px] max-w-[calc(100vw-2rem)] h-[700px] max-h-[85vh] flex overflow-hidden">
+    <div class="bg-card rounded-xl border border-line shadow-modal w-[975px] max-w-[calc(100vw-2rem)] h-[700px] max-h-[85dvh] flex overflow-hidden">
       <!-- ── Sidebar ──────────────────────────────── -->
       <nav class="w-[260px] flex-shrink-0 bg-app border-r border-line px-3 py-5 flex flex-col">
         <div class="flex items-center justify-between px-1 pb-1 mb-2">
@@ -405,7 +412,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
           <li v-for="s in visibleSections" :key="s.id">
             <button
               type="button"
-              class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md border-none font-sans text-[13px] cursor-pointer text-left transition-colors"
+              class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md border-none font-sans text-[0.8125rem] cursor-pointer text-left transition-colors"
               :class="activeSection === s.id
                 ? 'bg-raised text-fg font-semibold'
                 : 'bg-transparent text-fg-mute hover:bg-raised/50 hover:text-fg'"
@@ -430,11 +437,11 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
       <div class="flex-1 overflow-y-auto px-7 py-7">
         <!-- Appearance -->
         <section v-if="activeSection === 'appearance'">
-          <h3 class="text-[17px] font-bold text-fg mb-1">
+          <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
             Themes
           </h3>
           <p class="text-xs text-fg-mute mb-5">
-            Choose your preferred color scheme. Tip: press <kbd class="px-1 py-0.5 rounded bg-raised font-mono text-[11px]">Shift+D</kbd> anywhere to toggle dark/light mode.
+            Choose your preferred color scheme. Tip: press <kbd class="px-1 py-0.5 rounded bg-raised font-mono text-[0.6875rem]">Shift+D</kbd> anywhere to toggle dark/light mode.
           </p>
           <div class="flex gap-3.5 flex-wrap">
             <button
@@ -507,14 +514,14 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
                 </div>
               </div>
               <div class="px-2.5 py-2 text-xs font-medium text-fg-mute border-t border-line flex items-center gap-1.5 bg-card">
-                <span class="w-3.5 text-accent font-bold text-[13px]">{{ themePref === opt.value ? '✓' : '' }}</span>
+                <span class="w-3.5 text-accent font-bold text-[0.8125rem]">{{ themePref === opt.value ? '✓' : '' }}</span>
                 {{ opt.label }}
               </div>
             </button>
           </div>
 
           <div class="mt-8 pt-6 border-t border-line">
-            <h3 class="text-[17px] font-bold text-fg mb-1">
+            <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
               First-run setup
             </h3>
             <p class="text-xs text-fg-mute mb-3">
@@ -530,7 +537,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
         <section v-else-if="activeSection === 'apiKeys'">
           <div class="flex items-start justify-between gap-3 mb-4">
             <div class="flex-1">
-              <h3 class="text-[17px] font-bold text-fg mb-1">
+              <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
                 API Keys
               </h3>
               <p class="text-xs text-fg-mute">
@@ -547,25 +554,25 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
           <div v-else-if="keys.length === 0" class="text-center py-8 text-fg-mute text-sm">
             No API keys yet. Create one to allow MCP clients to connect.
           </div>
-          <table v-else class="w-full border-collapse text-[13px]">
+          <table v-else class="w-full border-collapse text-[0.8125rem]">
             <thead>
               <tr>
-                <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+                <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
                   Name
                 </th>
-                <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+                <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
                   Scopes
                 </th>
-                <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+                <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
                   Created
                 </th>
-                <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+                <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
                   Last Used
                 </th>
-                <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+                <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
                   Status
                 </th>
-                <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+                <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
                   Actions
                 </th>
               </tr>
@@ -577,7 +584,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
                 </td>
                 <td class="px-3 py-2.5 border-b border-line">
                   <div class="flex flex-wrap gap-1">
-                    <span v-for="scope in key.scopes" :key="scope" class="text-[10px] font-semibold uppercase tracking-wider text-fg-mute bg-raised px-1.5 py-px rounded font-mono">{{ scope }}</span>
+                    <span v-for="scope in key.scopes" :key="scope" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute bg-raised px-1.5 py-px rounded font-mono">{{ scope }}</span>
                   </div>
                 </td>
                 <td class="px-3 py-2.5 border-b border-line text-fg-mute font-mono text-xs">
@@ -587,8 +594,8 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
                   {{ formatDate(key.lastUsedAt) }}
                 </td>
                 <td class="px-3 py-2.5 border-b border-line">
-                  <span v-if="key.active" class="inline-block rounded px-2 py-0.5 text-[11px] font-semibold bg-success-soft text-success-text">Active</span>
-                  <span v-else class="inline-block rounded px-2 py-0.5 text-[11px] font-semibold bg-raised text-fg-mute">Revoked</span>
+                  <span v-if="key.active" class="inline-block rounded px-2 py-0.5 text-[0.6875rem] font-semibold bg-success-soft text-success-text">Active</span>
+                  <span v-else class="inline-block rounded px-2 py-0.5 text-[0.6875rem] font-semibold bg-raised text-fg-mute">Revoked</span>
                 </td>
                 <td class="px-3 py-2.5 border-b border-line">
                   <template v-if="key.active">
@@ -669,6 +676,16 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
           <GitHubSettings />
         </section>
 
+        <!-- Updates -->
+        <section v-else-if="activeSection === 'updates'">
+          <UpdateSettings />
+        </section>
+
+        <!-- Claude Code hooks -->
+        <section v-else-if="activeSection === 'hooks'">
+          <HooksSettings />
+        </section>
+
         <!-- Remotes -->
         <section v-else-if="activeSection === 'remotes' && authEnabled">
           <RemoteSettings />
@@ -676,7 +693,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
 
         <!-- Permission presets -->
         <section v-else-if="activeSection === 'permissionPresets'">
-          <h3 class="text-[17px] font-bold text-fg mb-1">
+          <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
             Permissions
           </h3>
           <p class="text-xs text-fg-mute mb-5">
@@ -688,16 +705,16 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
           <div v-else-if="presets.length === 0" class="text-center py-8 text-fg-mute text-sm">
             No saved permissions.
           </div>
-          <table v-else class="w-full border-collapse text-[13px]">
+          <table v-else class="w-full border-collapse text-[0.8125rem]">
             <thead>
               <tr>
-                <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+                <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
                   Project
                 </th>
-                <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+                <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
                   Count
                 </th>
-                <th class="text-left text-[10px] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+                <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
                   Actions
                 </th>
               </tr>
@@ -775,7 +792,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
 
         <!-- Analytics -->
         <section v-else-if="activeSection === 'analytics'">
-          <h3 class="text-[17px] font-bold text-fg mb-1">
+          <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
             Workflow Patterns
           </h3>
           <p class="text-xs text-fg-mute mb-5">
@@ -804,7 +821,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
           </button>
 
           <div class="mt-8 pt-6 border-t border-line">
-            <h3 class="text-[17px] font-bold text-fg mb-1">
+            <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
               Audit Log
             </h3>
             <p class="text-xs text-fg-mute mb-4">
@@ -818,7 +835,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
 
     <!-- Create key dialog -->
     <AppModal :open="showCreateDialog" size="auto" :z-index="300" labelled-by="create-key-dialog-title" @close="closeCreateDialog">
-      <div class="bg-card border border-line rounded-xl w-full max-w-[480px] max-h-[90vh] overflow-y-auto shadow-modal">
+      <div class="bg-card border border-line rounded-xl w-full max-w-[480px] max-h-[90dvh] overflow-y-auto shadow-modal">
         <header class="flex justify-between items-center px-5 py-4 border-b border-line">
           <h2 id="create-key-dialog-title" class="text-lg font-semibold text-fg">
             Create API Key
@@ -829,7 +846,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
         </header>
         <form class="p-5" @submit.prevent="handleCreate">
           <div class="flex flex-col gap-1 mb-3.5">
-            <label for="key-name" class="text-[10px] font-semibold uppercase tracking-wider text-fg-mute">Name</label>
+            <label for="key-name" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Name</label>
             <input
               id="key-name"
               v-model="newKeyName"
@@ -841,7 +858,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
             >
           </div>
           <div class="flex flex-col gap-1 mb-3.5">
-            <label for="key-group" class="text-[10px] font-semibold uppercase tracking-wider text-fg-mute">Role / Scope Group</label>
+            <label for="key-group" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Role / Scope Group</label>
             <AppSelect
               id="key-group"
               v-model="newKeyGroup"
@@ -863,7 +880,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
 
     <!-- Token reveal dialog -->
     <AppModal :open="!!revealedToken" size="auto" :z-index="300" labelled-by="token-reveal-dialog-title" @close="dismissReveal">
-      <div class="bg-card border border-line rounded-xl w-full max-w-[480px] max-h-[90vh] overflow-y-auto shadow-modal">
+      <div class="bg-card border border-line rounded-xl w-full max-w-[480px] max-h-[90dvh] overflow-y-auto shadow-modal">
         <header class="flex justify-between items-center px-5 py-4 border-b border-line">
           <h2 id="token-reveal-dialog-title" class="text-lg font-semibold text-fg">
             Your new API key
@@ -873,7 +890,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
           </button>
         </header>
         <div class="p-5">
-          <p class="text-[13px] text-fg-mute mb-3">
+          <p class="text-[0.8125rem] text-fg-mute mb-3">
             Save this token now — it will <strong class="text-warning-text">never be shown again</strong>.
           </p>
           <div class="relative font-mono text-xs bg-success-soft text-success-text p-3 pr-10 rounded border border-success-line break-all mb-3">
@@ -897,15 +914,15 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
           </div>
 
           <div class="mt-5 border-t border-line pt-4">
-            <p class="text-[13px] text-fg-mute mb-1">
+            <p class="text-[0.8125rem] text-fg-mute mb-1">
               {{ canAuthorTasks ? "Connect a Claude Code session to this dashboard's task tools:" : "Connect a Claude Code session (this key has read-only access to task tools):" }}
             </p>
-            <p v-if="!canAuthorTasks" class="text-[11px] text-warning-text mb-3">
+            <p v-if="!canAuthorTasks" class="text-[0.6875rem] text-warning-text mb-3">
               Read-only key — creating or refining tasks needs the Developer or Admin role.
             </p>
 
             <template v-for="b in mcpBlocks" :key="b.key">
-              <span :id="b.labelId" class="text-[10px] font-semibold uppercase tracking-wider text-fg-mute">{{ b.label }}</span>
+              <span :id="b.labelId" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">{{ b.label }}</span>
               <div
                 role="region"
                 :aria-labelledby="b.labelId"
@@ -926,7 +943,7 @@ const { isImporting, importStatus, start: startImport } = useHistoryImport()
                 </button>
               </div>
             </template>
-            <p class="text-[11px] text-fg-mute mt-3">
+            <p class="text-[0.6875rem] text-fg-mute mt-3">
               Contains your secret token — don't share it. The CLI command writes it to <code class="font-mono">~/.claude.json</code>; keep that file out of version control.
             </p>
           </div>

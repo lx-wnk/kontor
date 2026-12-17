@@ -63,7 +63,7 @@ onMounted(() => refreshGraph())
     :message="denied ?? error ?? 'No memory space is defined in this scope.'"
   >
     <ul class="flex flex-col gap-1.5">
-      <li v-for="r in resources.slice(0, 6)" :key="r.id" class="flex items-center justify-between gap-2 text-[12px] min-w-0" :data-testid="`cockpit-memoryspace-${r.id}`">
+      <li v-for="r in resources.slice(0, 6)" :key="r.id" class="flex items-center justify-between gap-2 text-[0.75rem] min-w-0" :data-testid="`cockpit-memoryspace-${r.id}`">
         <span class="truncate text-fg">{{ r.name }}</span>
         <span class="shrink-0 text-fg-mute">{{ r.state }}</span>
       </li>
@@ -76,14 +76,14 @@ onMounted(() => refreshGraph())
         :data-testid="`cockpit-memory-lens-${l}`"
         :aria-pressed="lens === l"
         :title="LENS_TITLE[l]"
-        class="cursor-pointer rounded-full border border-line px-2 py-0.5 text-[11px] text-fg-mute hover:bg-raised aria-pressed:border-accent aria-pressed:text-accent"
+        class="cursor-pointer rounded-full border border-line px-2 py-0.5 text-[0.6875rem] text-fg-mute hover:bg-raised aria-pressed:border-accent aria-pressed:text-accent"
         @click="toggle(l)"
       >
         {{ lensCounts[l] }} {{ l }}
       </button>
     </div>
     <template v-if="recentTouched.length > 0">
-      <h3 class="mb-1 mt-3 text-[11px] font-semibold uppercase tracking-wider text-fg-mute">
+      <h3 class="mb-1 mt-3 text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute">
         Recently touched
       </h3>
       <ul class="flex flex-col gap-1">
@@ -91,7 +91,7 @@ onMounted(() => refreshGraph())
           <button
             type="button"
             data-testid="cockpit-memory-recent-note"
-            class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left text-[12px] text-fg hover:bg-raised focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+            class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left text-[0.75rem] text-fg hover:bg-raised focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
             @click="openNote(note.path)"
           >
             <span class="truncate">{{ note.title }}</span>

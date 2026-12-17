@@ -94,7 +94,7 @@ function formatDelta(d: number | null): string {
     <button
       type="button"
       data-testid="statusbar-tab"
-      class="text-[10px] text-fg-faint hover:text-fg px-2 py-0.5 rounded focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+      class="text-[0.625rem] text-fg-faint hover:text-fg px-2 py-0.5 rounded focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
       aria-label="Expand status bar"
       @click="toggleCollapsed"
     >
@@ -103,7 +103,7 @@ function formatDelta(d: number | null): string {
   </div>
 
   <div v-else class="shrink-0 border-t border-line bg-card">
-    <div v-if="openSegment === 'system'" data-testid="panel-system" class="px-4 py-3 border-b border-line text-[12px] text-fg-mute">
+    <div v-if="openSegment === 'system'" data-testid="panel-system" class="px-4 py-3 border-b border-line text-[0.75rem] text-fg-mute">
       <div v-if="systemInfo" class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
         <div>CPU <span :class="metricTextClass(systemInfo.cpu.usage)">{{ Math.round(systemInfo.cpu.usage) }}%</span> · {{ systemInfo.cpu.cores }} cores</div>
         <div>MEM <span data-testid="mem-pct" :class="metricTextClass(systemInfo.memory.usagePercent)">{{ Math.round(systemInfo.memory.usagePercent) }}%</span></div>
@@ -117,11 +117,11 @@ function formatDelta(d: number | null): string {
         Running build {{ version || 'unknown' }} is behind source {{ sourceVersion || 'a newer revision' }} — rebuild and restart in Settings.
       </div>
     </div>
-    <div v-if="openSegment === 'cost'" data-testid="panel-cost" class="px-4 py-3 border-b border-line text-[12px] text-fg-mute font-mono flex flex-col gap-1">
+    <div v-if="openSegment === 'cost'" data-testid="panel-cost" class="px-4 py-3 border-b border-line text-[0.75rem] text-fg-mute font-mono flex flex-col gap-1">
       <span>Today's spend: {{ todayCostLabel }}</span>
       <span>Burn rate (last 5 min): {{ formatDelta(costDelta) }}</span>
     </div>
-    <div v-if="openSegment === 'usage'" data-testid="panel-usage" class="px-4 py-3 border-b border-line text-[12px] text-fg-mute font-mono">
+    <div v-if="openSegment === 'usage'" data-testid="panel-usage" class="px-4 py-3 border-b border-line text-[0.75rem] text-fg-mute font-mono">
       <div v-if="usageData" class="flex flex-col gap-1">
         <div v-for="win in usageData.windows" :key="win.key">
           {{ win.key === '5h' ? 'Session (5h)' : 'Weekly (7d)' }}:
@@ -142,7 +142,7 @@ function formatDelta(d: number | null): string {
       </div>
     </div>
 
-    <div class="flex items-center gap-3 px-3 h-7 text-[11px] font-mono text-fg-mute">
+    <div class="flex items-center gap-3 px-3 h-7 text-[0.6875rem] font-mono text-fg-mute">
       <button
         v-if="stale"
         type="button"

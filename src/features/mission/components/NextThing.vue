@@ -2,18 +2,20 @@
 import type { NextThing } from '../composables/useNextThing'
 import type { PermissionDecision } from '@/features/pipeline'
 import type { AnswerIntent } from '@/utils/answerKeys'
-import { computed, onUnmounted, ref, watch } from 'vue'
+import type { HeldQuestionOutcome } from '@/utils/answerQuestion'
+import { onUnmounted, ref, watch } from 'vue'
 import ConfirmCard from '@/components/ConfirmCard.vue'
+import HeldQuestionCard from '@/components/HeldQuestionCard.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
 import { toast } from '@/composables/useToast'
-import { AgentTerminalModal, useCapabilityDecisions } from '@/features/agents'
+import { AgentTerminalModal, useAgents, useCapabilityDecisions } from '@/features/agents'
 import { resolvePermissionRequest } from '@/features/pipeline'
-import { sendQuestionAnswer } from '@/utils/answerQuestion'
+import { QuestionGoneError, sendHeldQuestionAnswer, sendQuestionAnswer } from '@/utils/answerQuestion'
 import { capabilityValueLabel, elidedTitle } from '@/utils/capabilityDecision'
 import { errorMessage } from '@/utils/errorMessage'
 
-const props = defineProps<{ next: NextThing | null }>()
-const emit = defineEmits<{ resolved: [], open: [taskId: string] }>()
+const props = defineProps<{ next: NextThing | null, position?: number }>()
+const emit = defineEmits<{ resolved: [], open: [taskId: string], putAway: [] }>()
 
 const busy = ref<PermissionDecision | null>(null)
 const answering = ref(false)
@@ -22,22 +24,13 @@ const capabilityBusy = ref<'allow' | 'deny' | null>(null)
 const terminal = ref<{ pid: number, title: string } | null>(null)
 const problem = ref('')
 const { resolve: resolveCapability } = useCapabilityDecisions()
+const { agents, selectAgent } = useAgents({ autoStart: false })
 
-// Identifies which item is on screen so the card below can remount on
-// change: a permission's own id, or the agent holding a question/confirm
-// screen, or the task for a plan.
-const itemKey = computed(() => {
-  const n = props.next
-  if (!n)
-    return undefined
-  if (n.kind === 'permission')
-    return `permission:${n.request?.id ?? ''}`
-  if (n.kind === 'capability')
-    return `capability:${n.decision?.id ?? ''}`
-  if (n.pid !== undefined)
-    return `${n.kind}:${n.pid}`
-  return `task:${n.taskId}`
-})
+function openAgent() {
+  const a = agents.value.find(x => x.sessionId === props.next?.sessionId)
+  if (a)
+    selectAgent(a)
+}
 
 // Guards the decision buttons for a short window after the shown item
 // changes, so a click already in flight for the previous item (e.g. a
@@ -46,7 +39,7 @@ const DECISION_GUARD_MS = 500
 const guarding = ref(true)
 let guardTimer: ReturnType<typeof setTimeout> | null = null
 
-watch(itemKey, () => {
+watch([() => props.next?.key, () => props.position], () => {
   guarding.value = true
   if (guardTimer)
     clearTimeout(guardTimer)
@@ -67,6 +60,12 @@ const DECISIONS: Array<{ value: PermissionDecision, label: string, primary?: boo
   { value: 'allow_routine', label: 'Allow for this routine' },
   { value: 'deny_once', label: 'Deny once' },
 ]
+
+function putAway() {
+  if (guarding.value)
+    return
+  emit('putAway')
+}
 
 async function decide(decision: PermissionDecision) {
   const n = props.next
@@ -110,6 +109,28 @@ async function decideCapability(choice: 'allow' | 'deny') {
   }
 }
 
+async function answerHeld(outcome: HeldQuestionOutcome) {
+  const id = props.next?.heldQuestion?.id
+  if (id === undefined || answering.value || guarding.value)
+    return
+  answering.value = true
+  problem.value = ''
+  try {
+    await sendHeldQuestionAnswer(id, outcome)
+  }
+  catch (e) {
+    if (e instanceof QuestionGoneError) {
+      toast.info('Too late — that question was already answered or withdrawn')
+      return
+    }
+    problem.value = errorMessage(e, 'Couldn\'t send that answer')
+    toast.error(problem.value)
+  }
+  finally {
+    answering.value = false
+  }
+}
+
 async function answer(intent: AnswerIntent) {
   const n = props.next
   if (n?.pid === undefined || answering.value || guarding.value)
@@ -131,21 +152,16 @@ async function answer(intent: AnswerIntent) {
 
 <template>
   <div v-if="next" data-testid="mission-next" class="flex flex-col gap-4">
-    <div class="flex items-center gap-3">
-      <span class="text-[11px] font-mono tracking-widest text-accent">NEXT</span>
-      <span class="h-px flex-grow bg-line" />
-    </div>
-
-    <p data-testid="mission-why" class="text-[13px] text-fg-mute">
+    <p data-testid="mission-why" class="text-[0.8125rem] text-fg-mute">
       {{ next.why }}
     </p>
 
-    <div :key="itemKey" class="rounded-2xl border border-line-strong bg-card p-7 flex flex-col gap-4">
+    <div :key="next.key" class="rounded-2xl border border-line-strong bg-card p-7 flex flex-col gap-4">
       <div class="flex items-center gap-2.5">
-        <span class="font-mono text-[10px] uppercase rounded px-1.5 py-0.5 border border-warning-line text-warning-text">
+        <span class="font-mono text-[0.625rem] uppercase rounded px-1.5 py-0.5 border border-warning-line text-warning-text">
           {{ next.kind }}
         </span>
-        <span data-testid="mission-context" class="text-[12.5px] text-fg-mute">
+        <span data-testid="mission-context" class="text-[0.78125rem] text-fg-mute">
           <template v-if="next.kind === 'capability'">{{ next.decision?.context ?? '' }}<span
             v-if="next.decision?.contextElided"
             data-testid="mission-capability-context-elided"
@@ -155,12 +171,12 @@ async function answer(intent: AnswerIntent) {
         </span>
       </div>
 
-      <h2 v-if="next.kind !== 'question'" class="text-[23px] font-medium leading-snug text-fg">
+      <h3 v-if="next.kind !== 'question'" class="text-[1.4375rem] font-medium leading-snug text-fg" :class="next.kind === 'finished' ? 'truncate' : ''">
         <template v-if="next.kind === 'permission'">
-          Let this agent run <span class="font-mono text-[20px] text-accent">{{ next.title }}</span>?
+          Let this agent run <span class="font-mono text-[1.25rem] text-accent">{{ next.title }}</span>?
         </template>
         <template v-else-if="next.kind === 'capability' && next.decision">
-          <span class="font-mono text-[20px] text-accent">{{ next.decision.capability }}({{ capabilityValueLabel(next.decision) }}<span
+          <span class="font-mono text-[1.25rem] text-accent">{{ next.decision.capability }}({{ capabilityValueLabel(next.decision) }}<span
             v-if="next.decision.valueElided"
             data-testid="mission-capability-value-elided"
             :title="elidedTitle(next.decision.valueElided)"
@@ -169,22 +185,23 @@ async function answer(intent: AnswerIntent) {
         <template v-else>
           {{ next.title }}
         </template>
-      </h2>
+      </h3>
 
-      <p v-if="next.request?.outsideSafeList" class="text-[13px] text-warning-text leading-relaxed">
+      <p v-if="next.request?.outsideSafeList" class="text-[0.8125rem] text-warning-text leading-relaxed">
         This command is outside the server's safe list — allowing it is a deliberate override, not a formality.
       </p>
 
-      <p v-if="next.kind === 'capability' && next.decision?.reason" data-testid="mission-capability-reason" class="text-[13px] text-fg-mute leading-relaxed">
+      <p v-if="next.kind === 'capability' && next.decision?.reason" data-testid="mission-capability-reason" class="text-[0.8125rem] text-fg-mute leading-relaxed">
         {{ next.decision.reason }}
       </p>
 
-      <p v-if="problem" data-testid="mission-problem" role="alert" class="text-[13px] text-warning-text">
+      <p v-if="problem" data-testid="mission-problem" role="alert" class="text-[0.8125rem] text-warning-text">
         {{ problem }}
       </p>
 
       <div v-if="next.kind === 'question'" data-testid="mission-question" :class="(answering || guarding) ? 'opacity-60 pointer-events-none' : ''">
-        <QuestionCard v-if="next.question" :detected-question="next.question" :disabled="guarding" @answer="answer" />
+        <HeldQuestionCard v-if="next.heldQuestion" :question="next.heldQuestion" :disabled="guarding" @answer="answerHeld" />
+        <QuestionCard v-else-if="next.question" :detected-question="next.question" :disabled="guarding" @answer="answer" />
         <ConfirmCard v-else-if="next.confirm" :detected-confirm="next.confirm" :disabled="guarding" @answer="answer" />
       </div>
 
@@ -195,7 +212,7 @@ async function answer(intent: AnswerIntent) {
           type="button"
           :data-testid="`mission-decide-${d.value}`"
           :disabled="busy !== null || guarding"
-          class="h-9 rounded-lg px-4 text-[13.5px] disabled:opacity-60"
+          class="h-9 rounded-lg px-4 text-[0.84375rem] disabled:opacity-60"
           :class="d.primary ? 'bg-accent text-accent-contrast font-semibold' : 'border border-line-strong text-fg-soft'"
           @click="decide(d.value)"
         >
@@ -205,7 +222,7 @@ async function answer(intent: AnswerIntent) {
         <button
           type="button"
           data-testid="mission-open"
-          class="h-9 rounded-lg border border-line-strong px-3 text-[13.5px] text-fg-mute"
+          class="h-9 rounded-lg border border-line-strong px-3 text-[0.84375rem] text-fg-mute"
           @click="emit('open', next.taskId)"
         >
           Open agent
@@ -216,7 +233,7 @@ async function answer(intent: AnswerIntent) {
           type="button"
           data-testid="mission-capability-allow"
           :disabled="capabilityBusy !== null || guarding"
-          class="h-9 rounded-lg bg-accent px-4 text-[13.5px] font-semibold text-accent-contrast disabled:opacity-60"
+          class="h-9 rounded-lg bg-accent px-4 text-[0.84375rem] font-semibold text-accent-contrast disabled:opacity-60"
           @click="decideCapability('allow')"
         >
           {{ capabilityBusy === 'allow' ? 'Working…' : 'Allow' }}
@@ -225,7 +242,7 @@ async function answer(intent: AnswerIntent) {
           type="button"
           data-testid="mission-capability-deny"
           :disabled="capabilityBusy !== null || guarding"
-          class="h-9 rounded-lg border border-line-strong px-4 text-[13.5px] text-fg-soft disabled:opacity-60"
+          class="h-9 rounded-lg border border-line-strong px-4 text-[0.84375rem] text-fg-soft disabled:opacity-60"
           @click="decideCapability('deny')"
         >
           {{ capabilityBusy === 'deny' ? 'Working…' : 'Deny' }}
@@ -236,29 +253,49 @@ async function answer(intent: AnswerIntent) {
           v-if="next.terminalAttachable"
           type="button"
           data-testid="mission-dialog-terminal"
-          class="h-9 rounded-lg bg-accent px-4 text-[13.5px] font-semibold text-accent-contrast"
+          class="h-9 rounded-lg bg-accent px-4 text-[0.84375rem] font-semibold text-accent-contrast"
           @click="next.pid !== undefined && (terminal = { pid: next.pid, title: next.projectName })"
         >
           Open terminal
         </button>
-        <p v-else data-testid="mission-dialog-tmux" class="text-[13px] text-fg-mute">
+        <p v-else data-testid="mission-dialog-tmux" class="text-[0.8125rem] text-fg-mute">
           This session runs in a tmux pane. Attach to the pane to answer it.
         </p>
+      </div>
+      <div v-else-if="next.kind === 'failed' || next.kind === 'finished'" class="flex gap-2 pt-1">
+        <button
+          type="button"
+          data-testid="mission-open-agent"
+          class="h-9 rounded-lg bg-accent px-4 text-[0.84375rem] font-semibold text-accent-contrast"
+          @click="openAgent"
+        >
+          Open agent
+        </button>
       </div>
       <div v-else class="flex gap-2 pt-1">
         <button
           type="button"
           data-testid="mission-open"
-          class="h-9 rounded-lg bg-accent px-4 text-[13.5px] font-semibold text-accent-contrast"
+          class="h-9 rounded-lg bg-accent px-4 text-[0.84375rem] font-semibold text-accent-contrast"
           @click="emit('open', next.taskId)"
         >
           Open
         </button>
       </div>
+      <button
+        type="button"
+        data-testid="needs-you-put-away"
+        aria-label="Put away until the agent posts something new"
+        :disabled="guarding"
+        class="self-end rounded border border-line-strong px-2 py-1 text-[0.75rem] text-fg-mute disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-accent"
+        @click="putAway"
+      >
+        Put away
+      </button>
     </div>
   </div>
 
-  <p v-else-if="!next" data-testid="mission-calm" class="flex items-center gap-2 text-[12.5px] text-fg-faint">
+  <p v-else-if="!next" data-testid="mission-calm" class="flex items-center gap-2 text-[0.78125rem] text-fg-faint">
     <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-success" />
     Nothing needs you — agents interrupt here if they get stuck.
   </p>

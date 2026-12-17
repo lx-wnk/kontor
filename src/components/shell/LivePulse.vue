@@ -3,7 +3,7 @@ defineProps<{ live: boolean }>()
 </script>
 
 <template>
-  <div role="status" class="flex items-center gap-1.5 text-[11px]" :aria-label="live ? 'Live updates connected' : 'Reconnecting to live updates'">
+  <div role="status" class="flex items-center gap-1.5 text-[0.6875rem]" :aria-label="live ? 'Live updates connected' : 'Reconnecting to live updates'">
     <span
       data-dot
       class="w-2 h-2 rounded-full"

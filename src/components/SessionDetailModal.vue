@@ -162,11 +162,11 @@ async function resumeSession() {
           {{ session?.firstPrompt ?? session?.projectName ?? 'Session' }}
         </h2>
         <div class="flex flex-wrap items-center gap-1.5">
-          <code class="font-mono text-[11px] text-fg-mute truncate max-w-[280px]">{{ session ? shortenPath(session.projectPath) : '' }}</code>
-          <span v-if="session?.model" class="text-[10px] px-1.5 py-px rounded bg-raised text-fg-mute uppercase tracking-wide font-mono">{{ shortModel(session.model) }}</span>
-          <span v-if="session && session.costEstimate > 0" class="text-[10px] px-1.5 py-px rounded bg-raised text-green-600 dark:text-green-400 font-mono">{{ formatCost(session.costEstimate) }}</span>
-          <span v-if="session" class="text-[10px] px-1.5 py-px rounded bg-raised text-fg-mute">{{ formatRelativeThenDate(session.lastModified) }}</span>
-          <span v-if="session" class="text-[10px] px-1.5 py-px rounded bg-raised text-fg-mute font-mono" :title="session.sessionId">{{ session.sessionId.slice(0, 8) }}</span>
+          <code class="font-mono text-[0.6875rem] text-fg-mute truncate max-w-[280px]">{{ session ? shortenPath(session.projectPath) : '' }}</code>
+          <span v-if="session?.model" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute uppercase tracking-wide font-mono">{{ shortModel(session.model) }}</span>
+          <span v-if="session && session.costEstimate > 0" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-green-600 dark:text-green-400 font-mono">{{ formatCost(session.costEstimate) }}</span>
+          <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute">{{ formatRelativeThenDate(session.lastModified) }}</span>
+          <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute font-mono" :title="session.sessionId">{{ session.sessionId.slice(0, 8) }}</span>
         </div>
       </div>
       <button
@@ -191,18 +191,18 @@ async function resumeSession() {
         <template v-for="(msg, i) in messages" :key="i">
           <!-- user / human -->
           <div v-if="msg.role === 'human'" class="flex justify-end mb-2">
-            <div class="bg-blue-600 text-white text-[13px] px-3 py-2 rounded-lg max-w-[80%] whitespace-pre-wrap break-words">
+            <div class="bg-blue-600 text-white text-[0.8125rem] px-3 py-2 rounded-lg max-w-[80%] whitespace-pre-wrap break-words">
               {{ msg.content }}
             </div>
           </div>
           <!-- assistant -->
           <div v-else-if="msg.role === 'assistant'" class="flex justify-start mb-2">
-            <div class="bg-raised text-fg text-[13px] px-3 py-2 rounded-lg max-w-[80%] whitespace-pre-wrap break-words">
+            <div class="bg-raised text-fg text-[0.8125rem] px-3 py-2 rounded-lg max-w-[80%] whitespace-pre-wrap break-words">
               {{ msg.content }}
             </div>
           </div>
           <!-- tool_call -->
-          <div v-else-if="msg.role === 'tool_call'" class="text-[11px] font-mono text-fg-mute mb-1 pl-1">
+          <div v-else-if="msg.role === 'tool_call'" class="text-[0.6875rem] font-mono text-fg-mute mb-1 pl-1">
             &#9881; {{ msg.toolName ?? 'tool' }}
           </div>
           <!-- tool_result: skip -->
@@ -234,7 +234,7 @@ async function resumeSession() {
       <p
         role="status"
         aria-live="polite"
-        class="text-[11px] mt-1.5"
+        class="text-[0.6875rem] mt-1.5"
         :class="statusMsg ? (statusIsError ? 'text-danger-text' : 'text-green-600 dark:text-green-400') : 'sr-only'"
       >
         {{ statusMsg }}

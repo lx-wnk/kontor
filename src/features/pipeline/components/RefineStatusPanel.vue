@@ -43,7 +43,7 @@ const badge = computed(() => {
       <span v-if="status === 'refining'" class="inline-block h-2 w-2 rounded-full bg-blue-500 animate-pulse" />
       <span class="font-semibold" :class="badge.cls">Refinement: {{ badge.text }}</span>
     </button>
-    <ol v-if="showStepper" class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[11px]">
+    <ol v-if="showStepper" class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[0.6875rem]">
       <li
         v-for="p in PHASE_ORDER"
         :key="p"

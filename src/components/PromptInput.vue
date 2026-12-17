@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { DynamicCommandSet } from '../composables/useSlashCommands'
 import type { Agent, OutputMessage } from '../types'
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, inject, nextTick, ref, useId, watch } from 'vue'
+import { AGENT_INJECTED } from '@/composables/openTask'
 import { useAgentPrompt } from '@/features/agents/composables/useAgentPrompt'
 import { emptyCommandSet, fetchDynamicCommands, isInteractiveCommand, SLASH_COMMAND_DEFS } from '../composables/useSlashCommands'
 import TemplatePicker from './TemplatePicker.vue'
@@ -29,6 +30,8 @@ const commandSet = ref<DynamicCommandSet>(emptyCommandSet())
 // The sent echo fires before delivery; the terminal opens only once the command reached the session.
 let awaitingInteractiveDelivery = false
 
+const onInjected = inject(AGENT_INJECTED, () => {})
+
 const { promptInput, isSending, sendStatus, sendError, handleSend, resumeConfirm, confirmResume, cancelResume, trackedMessages } = useAgentPrompt(
   () => props.agent,
   (msg) => {
@@ -41,6 +44,7 @@ const { promptInput, isSending, sendStatus, sendError, handleSend, resumeConfirm
     get cwd() { return props.agent?.cwd },
   },
   attachments,
+  onInjected,
 )
 
 watch(sendStatus, (status) => {
@@ -321,21 +325,21 @@ defineExpose({ focus, prefill, trackedMessages })
           role="option"
           :aria-selected="i === selectedIndex"
           :disabled="cmd.disabled"
-          class="flex items-center gap-2.5 w-full px-4 py-2 bg-transparent border-none text-fg-mute text-[13px] font-mono cursor-pointer text-left hover:bg-raised disabled:opacity-40 disabled:cursor-not-allowed"
+          class="flex items-center gap-2.5 w-full px-4 py-2 bg-transparent border-none text-fg-mute text-[0.8125rem] font-mono cursor-pointer text-left hover:bg-raised disabled:opacity-40 disabled:cursor-not-allowed"
           :class="{ 'bg-raised': i === selectedIndex }"
           @mousedown.prevent="selectSuggestion(cmd)"
         >
           <span class="text-accent font-semibold flex-shrink-0">{{ cmd.name }}</span>
           <span class="text-fg-mute text-xs">{{ cmd.description }}</span>
-          <span v-if="cmd.usage" data-testid="command-usage" :title="cmd.usage" class="text-fg-faint text-[10px] ml-1">{{ truncate(cmd.usage, 60) }}</span>
-          <span v-if="cmd.requiresTask && cmd.disabled" class="text-warning-text text-[10px] ml-auto">requires linked task</span>
+          <span v-if="cmd.usage" data-testid="command-usage" :title="cmd.usage" class="text-fg-faint text-[0.625rem] ml-1">{{ truncate(cmd.usage, 60) }}</span>
+          <span v-if="cmd.requiresTask && cmd.disabled" class="text-warning-text text-[0.625rem] ml-auto">requires linked task</span>
         </button>
       </div>
       <p
         v-if="showStaleNote"
         role="status"
         data-testid="builtins-stale-note"
-        class="m-0 px-4 py-1.5 text-[10px] text-fg-faint"
+        class="m-0 px-4 py-1.5 text-[0.625rem] text-fg-faint"
         :class="{ 'border-t border-line': showSuggestions }"
       >
         Built-in commands are listed for a different Claude Code version{{ commandSet.engineVersion ? ` (session runs ${commandSet.engineVersion})` : '' }} — a command missing here may still work if you type it.
@@ -355,7 +359,7 @@ defineExpose({ focus, prefill, trackedMessages })
       <span
         v-for="path in attachments"
         :key="path"
-        class="inline-flex items-center gap-1 rounded bg-raised border border-line px-2 py-0.5 text-[11px] text-fg-soft font-mono"
+        class="inline-flex items-center gap-1 rounded bg-raised border border-line px-2 py-0.5 text-[0.6875rem] text-fg-soft font-mono"
       >
         🖼 {{ attachmentName(path) }}
         <button
@@ -365,7 +369,7 @@ defineExpose({ focus, prefill, trackedMessages })
           @click="removeAttachment(path)"
         >✕</button>
       </span>
-      <span v-if="uploadError" class="text-[11px] text-danger-text">{{ uploadError }}</span>
+      <span v-if="uploadError" class="text-[0.6875rem] text-danger-text">{{ uploadError }}</span>
     </div>
     <TemplatePicker
       v-if="variant === 'full'"
@@ -390,7 +394,7 @@ defineExpose({ focus, prefill, trackedMessages })
       </button>
       <span
         v-else
-        class="text-accent flex-shrink-0 pb-0.5 text-[13px]"
+        class="text-accent flex-shrink-0 pb-0.5 text-[0.8125rem]"
       >❯</span>
       <textarea
         v-if="variant === 'full'"
@@ -403,7 +407,7 @@ defineExpose({ focus, prefill, trackedMessages })
         :aria-expanded="showSuggestions"
         :aria-describedby="hintId"
         :aria-controls="showSuggestions ? listboxId : undefined"
-        class="flex-1 bg-transparent border-none text-fg text-[13px] font-mono focus-visible:outline-none placeholder:text-fg-faint disabled:opacity-50 resize-none leading-snug min-h-[22px] max-h-36 overflow-y-auto"
+        class="flex-1 bg-transparent border-none text-fg text-[0.8125rem] font-mono focus-visible:outline-none placeholder:text-fg-faint disabled:opacity-50 resize-none leading-snug min-h-[22px] max-h-36 overflow-y-auto"
         @keydown="onKeydown"
         @input="autoResize"
         @paste="onPaste"
@@ -418,7 +422,7 @@ defineExpose({ focus, prefill, trackedMessages })
         :aria-expanded="showSuggestions"
         :aria-describedby="hintId"
         :aria-controls="showSuggestions ? listboxId : undefined"
-        class="flex-1 bg-transparent border-none text-fg text-[13px] font-mono focus-visible:outline-none placeholder:text-fg-faint disabled:opacity-50"
+        class="flex-1 bg-transparent border-none text-fg text-[0.8125rem] font-mono focus-visible:outline-none placeholder:text-fg-faint disabled:opacity-50"
         @keydown="onKeydown"
       >
       <button
@@ -438,7 +442,7 @@ defineExpose({ focus, prefill, trackedMessages })
         :title="isResumeMode ? 'No live channel — resumes this session as a new session' : 'Send'"
         class="text-white border-none rounded font-bold cursor-pointer flex-shrink-0 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
         :class="[
-          variant === 'full' ? 'px-3.5 py-1.5 text-[14px]' : 'px-2.5 py-1 text-[13px]',
+          variant === 'full' ? 'px-3.5 py-1.5 text-[0.875rem]' : 'px-2.5 py-1 text-[0.8125rem]',
           isResumeMode ? 'bg-amber-600' : 'bg-accent',
         ]"
         :disabled="isSending || (promptInput.trim().length === 0 && attachments.length === 0)"
@@ -456,7 +460,7 @@ defineExpose({ focus, prefill, trackedMessages })
       :class="variant === 'full' ? 'px-4 py-2.5' : 'px-3 py-2'"
       @keydown="onConfirmStripKeydown"
     >
-      <p class="text-[11px] text-amber-800 dark:text-amber-300 mb-2">
+      <p class="text-[0.6875rem] text-amber-800 dark:text-amber-300 mb-2">
         <template v-if="resumeReason === 'internal'">
           ⚠ This is a Claude Code <strong>internal process</strong>, not a session — it cannot be messaged.
         </template>
@@ -476,7 +480,7 @@ defineExpose({ focus, prefill, trackedMessages })
         <button
           type="button"
           class="text-white bg-amber-600 hover:brightness-110 border-none rounded font-bold cursor-pointer flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
-          :class="variant === 'full' ? 'px-3.5 py-1.5 text-[13px]' : 'px-2.5 py-1 text-[12px]'"
+          :class="variant === 'full' ? 'px-3.5 py-1.5 text-[0.8125rem]' : 'px-2.5 py-1 text-[0.75rem]'"
           :disabled="isSending"
           @click="confirmResume"
         >
@@ -485,7 +489,7 @@ defineExpose({ focus, prefill, trackedMessages })
         <button
           type="button"
           class="text-fg-mute bg-transparent border border-line hover:bg-raised rounded cursor-pointer flex-shrink-0"
-          :class="variant === 'full' ? 'px-3.5 py-1.5 text-[13px]' : 'px-2.5 py-1 text-[12px]'"
+          :class="variant === 'full' ? 'px-3.5 py-1.5 text-[0.8125rem]' : 'px-2.5 py-1 text-[0.75rem]'"
           :disabled="isSending"
           @click="cancelResume"
         >
@@ -496,7 +500,7 @@ defineExpose({ focus, prefill, trackedMessages })
     <p
       v-if="isResumeMode && !sendStatus"
       data-testid="resume-hint"
-      class="text-[11px] text-amber-700 dark:text-amber-400"
+      class="text-[0.6875rem] text-amber-700 dark:text-amber-400"
       :class="variant === 'full' ? 'px-4 pb-2' : 'px-3 pb-1.5 pt-0.5'"
     >
       <template v-if="resumeReason === 'internal'">
@@ -511,7 +515,7 @@ defineExpose({ focus, prefill, trackedMessages })
     </p>
     <p
       v-if="sendStatus"
-      class="text-[11px]"
+      class="text-[0.6875rem]"
       :class="[
         variant === 'full' ? 'px-4 pb-2' : 'px-3 pb-1.5 pt-0.5',
         sendStatus === 'sent' ? 'text-success-text' : 'text-danger-text',

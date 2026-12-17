@@ -120,20 +120,39 @@ describe('sortableTaskList — drag guard', () => {
     wrapper.unmount()
   })
 
-  it('skips reset when incoming order matches current (same IDs, same positions)', async () => {
+  it('passes field updates through when the order is unchanged', async () => {
     const taskA = makeTask('a')
     const taskB = makeTask('b')
     const wrapper = shallowMount(SortableTaskList, {
       props: { tasks: [taskA, taskB], projectById: emptyProjectById },
     })
 
-    // New objects, same IDs, same order — simulates an SSE field-update with no rerank
-    await wrapper.setProps({ tasks: [{ ...taskA, updatedAt: '2026-06-01T00:00:00Z' }, { ...taskB }] })
+    // New objects, same IDs, same order — an SSE field update with no rerank
+    await wrapper.setProps({ tasks: [{ ...taskA, title: 'Renamed' }, { ...taskB }] })
     await nextTick()
 
     const cards = wrapper.findAllComponents(TaskCard)
-    expect(cards[0].props('task').id).toBe('a')
+    expect(cards[0].props('task').title).toBe('Renamed')
     expect(cards[1].props('task').id).toBe('b')
+
+    wrapper.unmount()
+  })
+
+  it('applies an update held back during a drag once the card is dropped in place', async () => {
+    const taskA = makeTask('a')
+    const taskB = makeTask('b')
+    const wrapper = shallowMount(SortableTaskList, {
+      props: { tasks: [taskA, taskB], projectById: emptyProjectById },
+    })
+
+    capturedOnStart?.()
+    await wrapper.setProps({ tasks: [{ ...taskA, title: 'Renamed' }, taskB] })
+    await nextTick()
+    // Dropped where it started: no reorder, so no further prop update follows
+    capturedOnEnd?.({ oldIndex: 0, newIndex: 0 })
+    await nextTick()
+
+    expect(wrapper.findAllComponents(TaskCard)[0].props('task').title).toBe('Renamed')
 
     wrapper.unmount()
   })

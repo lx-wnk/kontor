@@ -10,6 +10,7 @@
 package hookscript
 
 import (
+	"bytes"
 	_ "embed"
 	"fmt"
 	"os"
@@ -55,6 +56,19 @@ func Install(configDir string) (string, error) {
 		return "", err
 	}
 	return path, nil
+}
+
+// Current reports whether both scripts under configDir are the ones this
+// binary would write. An upgrade that changed a script leaves the old copy
+// running until the next install.
+func Current(configDir string) bool {
+	for name, want := range map[string][]byte{Name: script, StatuslineName: statuslineScript} {
+		got, err := os.ReadFile(filepath.Join(configDir, Dir, name)) // #nosec G304 -- fixed name under the Claude config dir
+		if err != nil || !bytes.Equal(got, want) {
+			return false
+		}
+	}
+	return true
 }
 
 // InstallStatusline writes the statusline wrapper script under configDir and

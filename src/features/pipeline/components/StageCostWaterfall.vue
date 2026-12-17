@@ -47,7 +47,7 @@ function formatDuration(ms: number | null): string {
   <div v-if="rows.length === 0" class="text-sm text-fg-mute italic">
     No completed stages yet.
   </div>
-  <table v-else class="w-full text-[13px] border-collapse">
+  <table v-else class="w-full text-[0.8125rem] border-collapse">
     <thead>
       <tr class="text-left text-fg-mute border-b border-line">
         <th class="pb-1 font-medium">

@@ -40,7 +40,7 @@ function rename(event: Event) {
 </script>
 
 <template>
-  <div data-testid="workspace-edit-bar" class="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-card px-3 py-2 text-[12.5px]">
+  <div data-testid="workspace-edit-bar" class="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-card px-3 py-2 text-[0.78125rem]">
     <label v-if="ownPage" class="flex items-center gap-1.5 font-medium text-fg">
       Editing
       <input data-testid="workspace-rename" :value="page.title" aria-label="Page title" class="rounded-md border border-line-strong bg-app px-2 py-1 font-normal" @input="confirmingDelete = false" @change="rename">

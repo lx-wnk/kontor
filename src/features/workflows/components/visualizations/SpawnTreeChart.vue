@@ -204,11 +204,11 @@ function onSessionKeydown(event: KeyboardEvent, id: string) {
           :aria-expanded="isExpanded(group.project)"
           @click="toggleProject(group.project)"
         >
-          <span class="text-fg-mute text-[11px] leading-none select-none">
+          <span class="text-fg-mute text-[0.6875rem] leading-none select-none">
             {{ isExpanded(group.project) ? '▾' : '▸' }}
           </span>
           <span class="text-xs font-semibold text-fg">{{ group.project }}</span>
-          <span class="text-[11px] text-fg-mute ml-1">
+          <span class="text-[0.6875rem] text-fg-mute ml-1">
             {{ group.sessions.length }} session{{ group.sessions.length === 1 ? '' : 's' }}
           </span>
         </button>
@@ -237,7 +237,7 @@ function onSessionKeydown(event: KeyboardEvent, id: string) {
                 {{ session.label }}
               </div>
               <!-- Metadata line -->
-              <div class="flex items-center gap-2 mt-0.5 text-[11px] text-fg-mute flex-wrap">
+              <div class="flex items-center gap-2 mt-0.5 text-[0.6875rem] text-fg-mute flex-wrap">
                 <span v-if="session.toolCount > 0">{{ session.toolCount }} tools</span>
                 <span v-if="session.subagentCount > 0">+{{ session.subagentCount }} sub</span>
                 <span v-if="session.costCents > 0">{{ formatCost(session.costCents) }}</span>

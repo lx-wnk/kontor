@@ -22,6 +22,7 @@ import (
 	apianalytics "github.com/lx-wnk/kontor/server/internal/api/analytics"
 	apikeyhandler "github.com/lx-wnk/kontor/server/internal/api/apikeys"
 	apiapplications "github.com/lx-wnk/kontor/server/internal/api/applications"
+	"github.com/lx-wnk/kontor/server/internal/api/attention"
 	apiauth "github.com/lx-wnk/kontor/server/internal/api/auth"
 	"github.com/lx-wnk/kontor/server/internal/api/capabilities"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudroutines"
@@ -45,6 +46,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/api/projects"
 	"github.com/lx-wnk/kontor/server/internal/api/prompttemplates"
 	providersapi "github.com/lx-wnk/kontor/server/internal/api/providers"
+	"github.com/lx-wnk/kontor/server/internal/api/questions"
 	refineapi "github.com/lx-wnk/kontor/server/internal/api/refine"
 	"github.com/lx-wnk/kontor/server/internal/api/remotes"
 	"github.com/lx-wnk/kontor/server/internal/api/resources"
@@ -58,10 +60,12 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/api/systemprompts"
 	"github.com/lx-wnk/kontor/server/internal/api/tasks"
 	trackerapi "github.com/lx-wnk/kontor/server/internal/api/tracker"
+	"github.com/lx-wnk/kontor/server/internal/api/updates"
 	"github.com/lx-wnk/kontor/server/internal/api/visualizations"
 	apiwp "github.com/lx-wnk/kontor/server/internal/api/wphandler"
 	authpkg "github.com/lx-wnk/kontor/server/internal/auth"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/heldquestion"
 	"github.com/lx-wnk/kontor/server/internal/hookstore"
 	mcp "github.com/lx-wnk/kontor/server/internal/mcp"
 	"github.com/lx-wnk/kontor/server/internal/merger"
@@ -140,6 +144,9 @@ type RouterDeps struct {
 	// this router builds an unobserved one so the endpoints still answer — no
 	// agent is annotated, because nothing else holds a reference to it.
 	HookEnforcer *hooks.HookEnforcer
+	// Questions holds AskUserQuestion calls open for an answer from the
+	// browser. Nil leaves the answer route unmounted.
+	Questions *heldquestion.Broker
 	// CapabilityDecisions supplies the server-point asks currently waiting for
 	// a human. A rescan pushes a whole frame, so omitting it would clear the
 	// list in every connected client on the next hook event. Nil when no asker
@@ -173,6 +180,7 @@ type RouterDeps struct {
 	CoordHandler           *coordapi.Handler
 	TaskHandler            *tasks.Handler
 	SchedulesHandler       *schedules.Handler
+	AttentionHandler       *attention.Handler
 	CloudSessionsHandler   *cloudsessions.Handler
 	CloudRoutinesHandler   *cloudroutines.Handler
 	WebPushHandler         *apiwp.Handler
@@ -208,6 +216,7 @@ type RouterDeps struct {
 	PluginLifecycleHandler *apiplugins.LifecycleHandler
 	AuditEventRepo         repo.AuditEventRepo
 	AdminHandler           *admin.Handler
+	UpdatesHandler         *updates.Handler
 	UsageHandler           http.Handler
 	TrackerHandler         *trackerapi.Handler
 	KontorSessionHandler   *apikontorsession.Handler
@@ -270,8 +279,13 @@ func NewRouter(deps RouterDeps) http.Handler {
 	if deps.CapabilityAsker != nil {
 		deps.CapabilityAsker.SetOnChange(rescan)
 	}
+	if deps.Questions != nil {
+		deps.Questions.SetOnChange(rescan)
+	}
 	hooksHandler := hooks.New(deps.Config.HooksSecret, deps.HookStore, rescan, hookEnforcer)
 	hooksHandler.SetSessionCWD(newSessionCWDLookup(getAgents))
+	hooksHandler.SetQuestions(deps.Questions)
+	hooksHandler.SetQuestionsOnly(deps.Config.BypassAuth)
 	r.Post("/api/hooks/event", hooksHandler.Event)
 	r.Post("/api/hooks/pre-tool", hooksHandler.PreTool)
 	// Permission bridge ingress, secret-authenticated like the two above. The
@@ -414,6 +428,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 			deps.SchedulesHandler.Mount(r)
 		}
 
+		if deps.AttentionHandler != nil {
+			deps.AttentionHandler.Mount(r)
+		}
 		if deps.CloudSessionsHandler != nil {
 			deps.CloudSessionsHandler.Mount(r)
 		}
@@ -571,6 +588,12 @@ func NewRouter(deps RouterDeps) http.Handler {
 		r.Get("/api/agents/{pid}/terminal", terminalHandler.Terminal)
 		answerQuestionHandler := agents.NewAnswerQuestionHandler(spawnMgr)
 		r.Post("/api/agents/{pid}/answer-question", answerQuestionHandler.AnswerQuestion)
+		// Answers a held AskUserQuestion call. Same posture as answer-question
+		// above, which types the same answer into a terminal: mounted under
+		// DASHBOARD_AUTH=none too.
+		if deps.Questions != nil {
+			r.Post("/api/questions/{id}", questions.New(deps.Questions).Answer)
+		}
 		if deps.PermissionPresetRepo != nil {
 			allowToolHandler := agents.NewAllowToolHandler(getAgents, deps.PermissionPresetRepo)
 			r.Post("/api/agents/{pid}/allow-tool", ErrorMiddleware(allowToolHandler.AllowTool))
@@ -610,10 +633,18 @@ func NewRouter(deps RouterDeps) http.Handler {
 		// evaluation. Without arming nothing is ever held, so the bridge
 		// degrades to the terminal prompt it already falls back to, and the
 		// dashboard still reports that a session is waiting there.
+		//
+		// Arming stays mounted in both modes: under DASHBOARD_AUTH=none it
+		// only reaches AskUserQuestion (SetQuestionsOnly), whose answer is what
+		// typing in the terminal does, like /api/agents/{pid}/answer-question.
+		r.Post("/api/hooks/permission/arm", hooksHandler.PermissionArm)
 		if !deps.Config.BypassAuth {
 			r.Post("/api/hooks/permission/respond", hooksHandler.PermissionRespond)
-			r.Post("/api/hooks/permission/arm", hooksHandler.PermissionArm)
 		}
+		// Writes the caller's own ~/.claude/settings.json, the same thing
+		// `kontor hooks install` does; the global same-origin check applies.
+		r.Get("/api/hooks/bridge", hooksHandler.Bridge)
+		r.Post("/api/hooks/install", hooksHandler.InstallHooks)
 		// Nil under DASHBOARD_AUTH=none, same as CapabilityDecisions above: with
 		// JWT off there is no human on the other end of this endpoint, only any
 		// local process, so it would offer a decision nothing can meaningfully make.
@@ -636,6 +667,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 		// before forwarding to the plugin.
 		if deps.PluginRegistry != nil {
 			r.Handle("/api/plugins/{id}/proxy/*", plugin.NewDispatcher(deps.PluginRegistry))
+		}
+		if deps.UpdatesHandler != nil {
+			deps.UpdatesHandler.Mount(r)
 		}
 		if deps.AdminHandler != nil {
 			deps.AdminHandler.Mount(r)

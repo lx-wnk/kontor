@@ -209,7 +209,7 @@ onUnmounted(() => {
         How often two tools were used together per session, colored by lift — red = used together more than chance, blue = less, neutral ≈ independent. Diagonal = sessions using that tool.
         Across {{ sessionCount }} session{{ sessionCount === 1 ? '' : 's' }}.
       </p>
-      <p v-if="truncated" class="text-[11px] text-amber-500 mb-2">
+      <p v-if="truncated" class="text-[0.6875rem] text-amber-500 mb-2">
         Showing the 50 most-active tools; rare tools omitted.
       </p>
       <svg ref="svgRef" style="max-width:100%; height:auto;" aria-label="Tool co-occurrence matrix" role="img" />

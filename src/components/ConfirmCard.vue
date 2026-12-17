@@ -44,10 +44,10 @@ function handleSubmit() {
 <template>
   <div class="flex flex-col gap-3">
     <div class="flex flex-col gap-1.5">
-      <div class="text-[12px] font-semibold text-fg">
+      <div class="text-[0.75rem] font-semibold text-fg">
         Review your answers
       </div>
-      <div class="text-[11px] text-fg-mute leading-snug mb-0.5">
+      <div class="text-[0.6875rem] text-fg-mute leading-snug mb-0.5">
         {{ detectedConfirm.question }}
       </div>
 
@@ -71,7 +71,7 @@ function handleSubmit() {
             :value="option.index"
             class="mt-0.5 accent-accent shrink-0"
           >
-          <span class="text-[12px] font-medium text-fg leading-snug">{{ option.label }}</span>
+          <span class="text-[0.75rem] font-medium text-fg leading-snug">{{ option.label }}</span>
         </label>
       </fieldset>
     </div>

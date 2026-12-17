@@ -258,20 +258,20 @@ function isHighlightCol(col: ColumnDef): boolean {
             : 'border-line'"
         >
           <span
-            class="text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1.5"
+            class="text-[0.6875rem] font-semibold uppercase tracking-wider flex items-center gap-1.5"
             :class="isHighlightCol(col)
               ? 'text-warning-text'
               : 'text-fg-mute'"
           >
             <span
               v-if="isHighlightCol(col)"
-              class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-card text-warning-text text-[10px] leading-none border border-warning-text"
+              class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-card text-warning-text text-[0.625rem] leading-none border border-warning-text"
               aria-hidden="true"
             >!</span>
             {{ col.label }}
           </span>
           <span
-            class="text-[11px] px-2 py-px rounded-full font-mono"
+            class="text-[0.6875rem] px-2 py-px rounded-full font-mono"
             :class="isHighlightCol(col)
               ? 'text-warning-text bg-card border border-warning-text'
               : 'text-fg-mute bg-app'"
@@ -310,7 +310,7 @@ function isHighlightCol(col: ColumnDef): boolean {
                   />
                 </svg>
                 <span class="text-xs font-semibold text-fg-soft truncate flex-1">{{ epic.parent.title }}</span>
-                <span class="text-[10px] text-slate-400 flex-shrink-0">{{ epic.doneCount }}/{{ epic.totalCount }} ({{ epic.completionPct }}%)</span>
+                <span class="text-[0.625rem] text-slate-400 flex-shrink-0">{{ epic.doneCount }}/{{ epic.totalCount }} ({{ epic.completionPct }}%)</span>
                 <span class="text-xs text-slate-400" aria-hidden="true">{{ epicExpanded[epic.parent.id] ? '▲' : '▼' }}</span>
               </button>
               <div
@@ -343,7 +343,7 @@ function isHighlightCol(col: ColumnDef): boolean {
           <div
             v-if="tasks.filter(t => !t.parentTaskId || !epicParentIds.has(t.parentTaskId)).length === 0
               && !epics.some(e => tasks.some(t => t.parentTaskId === e.parent.id))"
-            class="text-center text-fg-mute text-[11px] py-5"
+            class="text-center text-fg-mute text-[0.6875rem] py-5"
           >
             —
           </div>

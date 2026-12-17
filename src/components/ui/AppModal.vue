@@ -8,7 +8,7 @@ const props = withDefaults(defineProps<{
   labelledBy?: string
   /**
    * Panel sizing.
-   * - `standard` (default): chrome panel with configurable width, max-h 85vh.
+   * - `standard` (default): chrome panel with configurable width, max-h 85dvh.
    *   `width` prop controls the max panel width (px value or CSS class).
    * - `auto`: no sizing or chrome — the slot brings its own box. Used by the
    *   deliberate exceptions (command palette, settings with its own layout).
@@ -31,7 +31,7 @@ const DRAWER_CHROME = 'modal-drawer bg-card border-l border-line shadow-modal ov
 const panelClass = computed(() => ({ standard: STANDARD_CHROME, drawer: DRAWER_CHROME, auto: '' })[props.size])
 const panelStyle = computed(() => {
   if (props.size === 'standard')
-    return { width: `min(${props.width}, calc(100vw - 2rem))`, maxHeight: '85vh' }
+    return { width: `min(${props.width}, calc(100vw - 2rem))`, maxHeight: '85dvh' }
   if (props.size === 'drawer')
     return { '--drawer-w': props.width }
   return undefined

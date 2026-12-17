@@ -44,7 +44,7 @@ function onSlugInput(e: Event): void {
 
 const slugHint = derivedSlugHint('name')
 
-const inputClass = 'w-full bg-app border border-line rounded text-fg text-[13px] px-2.5 py-2 leading-snug focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent'
+const inputClass = 'w-full bg-app border border-line rounded text-fg text-[0.8125rem] px-2.5 py-2 leading-snug focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent'
 
 const spawnerOptions = computed(() => [
   { value: '', label: '(none)' },
@@ -99,7 +99,7 @@ async function submit(): Promise<void> {
     </h3>
     <form @submit.prevent="submit">
       <div class="mb-2">
-        <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-name">Name *</label>
+        <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-name">Name *</label>
         <input
           id="qcp-name"
           v-model="name"
@@ -111,7 +111,7 @@ async function submit(): Promise<void> {
         >
       </div>
       <div class="mb-2">
-        <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-path">Path *</label>
+        <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-path">Path *</label>
         <input
           id="qcp-path"
           v-model="path"
@@ -122,7 +122,7 @@ async function submit(): Promise<void> {
         >
       </div>
       <div class="mb-2">
-        <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-slug">Slug *</label>
+        <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-slug">Slug *</label>
         <input
           id="qcp-slug"
           v-model="slug"
@@ -133,12 +133,12 @@ async function submit(): Promise<void> {
           placeholder="my-project"
           @input="onSlugInput"
         >
-        <p id="qcp-slug-hint" data-testid="qcp-slug-hint" class="text-[11px] text-fg-faint mt-0.5">
+        <p id="qcp-slug-hint" data-testid="qcp-slug-hint" class="text-[0.6875rem] text-fg-faint mt-0.5">
           {{ slugHint }}
         </p>
       </div>
       <div class="mb-2">
-        <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-spawner">Default Spawner</label>
+        <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-spawner">Default Spawner</label>
         <AppSelect
           id="qcp-spawner"
           v-model="defaultSpawnerId"
@@ -148,7 +148,7 @@ async function submit(): Promise<void> {
       </div>
       <div class="mb-2 flex gap-2">
         <div class="flex-1">
-          <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-color">Color</label>
+          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-color">Color</label>
           <input
             id="qcp-color"
             v-model="color"
@@ -158,7 +158,7 @@ async function submit(): Promise<void> {
           >
         </div>
         <div class="flex-[3]">
-          <label class="block text-[10px] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-desc">Description</label>
+          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-desc">Description</label>
           <input
             id="qcp-desc"
             v-model="description"

@@ -86,7 +86,7 @@ function renderedPlan(): string {
   >
     <div
       class="bg-card border border-line rounded-2xl flex flex-col overflow-hidden shadow-2xl"
-      style="width: min(820px, 96vw); height: min(86vh, 90vh)"
+      style="width: min(820px, 96vw); height: min(86dvh, 90dvh)"
     >
       <!-- Header -->
       <div class="flex justify-between items-center px-5 py-4 border-b border-line shrink-0">
@@ -135,7 +135,7 @@ function renderedPlan(): string {
           id="plan-review-feedback"
           v-model="feedbackText"
           data-testid="reject-feedback-textarea"
-          class="w-full px-3 py-2 rounded-xl border border-line bg-raised text-fg placeholder:text-fg-faint text-[13px] font-mono leading-relaxed resize-none min-h-[80px] max-h-[160px] transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+          class="w-full px-3 py-2 rounded-xl border border-line bg-raised text-fg placeholder:text-fg-faint text-[0.8125rem] font-mono leading-relaxed resize-none min-h-[80px] max-h-[160px] transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
           placeholder="Describe what should be changed…"
         />
         <div class="flex gap-2 justify-end">
@@ -194,7 +194,7 @@ function renderedPlan(): string {
   border-radius: 12px;
   line-height: 1.65;
   word-break: break-word;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   background: #f8fafc;
   color: #334155;
   border: 1px solid #e2e8f0;

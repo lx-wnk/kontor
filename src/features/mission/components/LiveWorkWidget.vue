@@ -69,7 +69,7 @@ const state = computed<PanelState>(() => (isLoading.value ? 'loading' : 'ready')
   <CockpitPanel id="live-work" title="Live work" icon="▶" :state="state">
     <template #figure>
       <span data-testid="live-work-count">{{ sortedRunning.length }}</span>
-      <span class="ml-1.5 text-[12px] font-normal text-fg-mute">running</span>
+      <span class="ml-1.5 text-[0.75rem] font-normal text-fg-mute">running</span>
     </template>
     <LiveWorkRail :tasks="sortedRunning" />
   </CockpitPanel>

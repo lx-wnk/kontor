@@ -32,7 +32,7 @@ const rows = computed(() => props.tasks.map(t => ({
 
 <template>
   <aside class="flex flex-col min-h-0" aria-label="Live work">
-    <div v-if="rows.length === 0" class="px-5 py-4 text-[12.5px] text-fg-mute leading-relaxed">
+    <div v-if="rows.length === 0" class="px-5 py-4 text-[0.78125rem] text-fg-mute leading-relaxed">
       Nothing is running. A task started from the pipeline appears here while it works.
     </div>
 
@@ -44,7 +44,7 @@ const rows = computed(() => props.tasks.map(t => ({
         class="rounded-xl border border-line bg-card p-3 flex flex-col gap-2.5"
       >
         <div class="flex items-center gap-2">
-          <span class="flex-grow text-[13.5px] text-fg truncate">{{ r.task.slug }}</span>
+          <span class="flex-grow text-[0.84375rem] text-fg truncate">{{ r.task.slug }}</span>
         </div>
 
         <div class="flex gap-1" role="img" :aria-label="`Stage ${r.label}`">
@@ -60,13 +60,13 @@ const rows = computed(() => props.tasks.map(t => ({
           />
         </div>
 
-        <div class="text-[12px] text-fg-mute">
+        <div class="text-[0.75rem] text-fg-mute">
           {{ r.label }}
         </div>
       </article>
     </div>
 
-    <p class="px-5 py-3 border-t border-line text-[12px] text-fg-faint leading-snug">
+    <p class="px-5 py-3 border-t border-line text-[0.75rem] text-fg-faint leading-snug">
       Reports only. A run that needs you moves to the centre.
     </p>
   </aside>

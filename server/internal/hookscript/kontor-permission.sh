@@ -58,16 +58,23 @@ if [ "${1:-permission}" = notification ]; then
   exit 0
 fi
 
-# --max-time must outlast the server's own hold (25s) so the server is the one
+# --max-time must outlast the server's own hold (25s for a permission, 580s for
+# an AskUserQuestion a human answers in the dashboard) so the server is the one
 # that decides to give up, and must stay under the `timeout` configured for this
-# hook in settings so Claude Code's fallback is not what cuts us off.
+# hook in settings (600s) so Claude Code's fallback is not what cuts us off. The
+# match is loose on purpose: a false hit only lengthens curl's patience, the
+# server routes by the parsed tool name.
+max_time=28
+case "$payload" in
+  *'"tool_name"'*'"AskUserQuestion"'*) max_time=590 ;;
+esac
 #
 # --fail makes curl exit non-zero on 4xx/5xx AND print nothing. Without it a 401
 # body was assigned to $response and printed as the hook's decision. --fail
 # rather than --fail-with-body: the error body is of no use here, and --fail has
 # been in curl since long before the versions on older LTS distributions, where
 # an unknown option would silently disable the bridge.
-response="$(curl_common --fail -m 28 "$url/api/hooks/permission" 2>/dev/null)" || exit 0
+response="$(curl_common --fail -m "$max_time" "$url/api/hooks/permission" 2>/dev/null)" || exit 0
 
 # Print only a decision the bridge is allowed to make. An empty object is its
 # "no decision"; anything unrecognised is treated the same way, so a spoofed or

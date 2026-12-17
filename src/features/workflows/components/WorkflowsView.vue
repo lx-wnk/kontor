@@ -148,7 +148,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
             <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
               <div class="flex items-center gap-2 flex-wrap">
                 <template v-for="(tool, i) in p.tools.split(' → ')" :key="i">
-                  <span class="inline-flex items-center gap-1 font-mono text-[11px] text-fg-soft">
+                  <span class="inline-flex items-center gap-1 font-mono text-[0.6875rem] text-fg-soft">
                     <span
                       class="w-2 h-2 rounded-[2px] shrink-0"
                       :style="{ background: toolColor(tool) }"
@@ -158,12 +158,12 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
                   </span>
                   <span
                     v-if="i < p.tools.split(' → ').length - 1"
-                    class="text-fg-faint text-[11px]"
+                    class="text-fg-faint text-[0.6875rem]"
                     aria-hidden="true"
                   >→</span>
                 </template>
               </div>
-              <span class="font-mono text-[11px] text-fg-faint shrink-0">×{{ p.frequency }}</span>
+              <span class="font-mono text-[0.6875rem] text-fg-faint shrink-0">×{{ p.frequency }}</span>
             </div>
             <div class="h-1 bg-line rounded-full overflow-hidden">
               <div
@@ -197,7 +197,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
               :key="f.tool"
               class="flex items-center gap-2.5"
             >
-              <span class="w-20 shrink-0 inline-flex items-center gap-1 font-mono text-[11px] text-fg-soft">
+              <span class="w-20 shrink-0 inline-flex items-center gap-1 font-mono text-[0.6875rem] text-fg-soft">
                 <span
                   class="w-2 h-2 rounded-[2px] shrink-0"
                   :style="{ background: toolColor(f.tool) }"
@@ -211,7 +211,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
                   :style="{ width: maxToolFreq > 0 ? `${(f.n / maxToolFreq) * 100}%` : '0%', background: toolColor(f.tool) }"
                 />
               </div>
-              <span class="w-10 text-right font-mono text-[11px] text-fg-mute">{{ f.n }}</span>
+              <span class="w-10 text-right font-mono text-[0.6875rem] text-fg-mute">{{ f.n }}</span>
             </div>
           </div>
         </AppCard>
@@ -248,7 +248,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
         <input
           v-model="filters.sessionId"
           type="text"
-          class="bg-raised border border-line rounded-md px-2 py-1 text-[12px] text-fg w-[150px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+          class="bg-raised border border-line rounded-md px-2 py-1 text-[0.75rem] text-fg w-[150px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
           placeholder="Session ID"
         >
       </label>
@@ -257,7 +257,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
         <input
           v-model="filters.from"
           type="datetime-local"
-          class="bg-raised border border-line rounded-md px-2 py-1 text-[12px] text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+          class="bg-raised border border-line rounded-md px-2 py-1 text-[0.75rem] text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
         >
       </label>
       <label v-if="!followsPage" class="text-xs text-fg-mute flex items-center gap-1">
@@ -265,7 +265,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
         <input
           v-model="filters.to"
           type="datetime-local"
-          class="bg-raised border border-line rounded-md px-2 py-1 text-[12px] text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+          class="bg-raised border border-line rounded-md px-2 py-1 text-[0.75rem] text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
         >
       </label>
       <button

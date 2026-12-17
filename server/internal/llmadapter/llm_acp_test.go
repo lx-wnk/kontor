@@ -12,7 +12,10 @@ import (
 	"testing"
 
 	sdkacp "github.com/coder/acp-go-sdk"
+	sdk "github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/acp"
+	"github.com/lx-wnk/kontor/server/internal/acpagent"
+	"github.com/lx-wnk/kontor/server/internal/heldquestion"
 	"github.com/stretchr/testify/require"
 )
 
@@ -26,9 +29,13 @@ type fakeConn struct {
 	newErr    error
 	promptErr error
 	reply     string
+	gotCaps   sdkacp.ClientCapabilities
+	// duringPrompt runs inside Prompt, where a live agent would call back.
+	duringPrompt func(ctx context.Context, c *acp.Client)
 }
 
 func (f *fakeConn) Initialize(ctx context.Context, p sdkacp.InitializeRequest) (sdkacp.InitializeResponse, error) {
+	f.gotCaps = p.ClientCapabilities
 	return sdkacp.InitializeResponse{ProtocolVersion: sdkacp.ProtocolVersionNumber}, f.initErr
 }
 
@@ -43,6 +50,9 @@ func (f *fakeConn) SetSessionMode(ctx context.Context, p sdkacp.SetSessionModeRe
 
 func (f *fakeConn) Prompt(ctx context.Context, p sdkacp.PromptRequest) (sdkacp.PromptResponse, error) {
 	f.gotPrompt = p.Prompt
+	if f.duringPrompt != nil {
+		f.duringPrompt(ctx, f.client)
+	}
 	if f.promptErr != nil {
 		return sdkacp.PromptResponse{}, f.promptErr
 	}
@@ -236,6 +246,37 @@ func TestACPSpawnerFailsOnAMissingBinary(t *testing.T) {
 	require.Contains(t, err.Error(), bin)
 }
 
+func TestACPSpawnerRunsTheInstalledDefaultAgent(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		install  func(context.Context) (string, error)
+		wantArgs []string
+		wantErr  string
+	}{
+		{"installed", func(context.Context) (string, error) { return "/opt/acp/claude-agent-acp", nil }, []string{"/opt/acp/claude-agent-acp"}, ""},
+		{"no binary for the platform", func(context.Context) (string, error) { return "", acpagent.ErrUnsupported }, []string{"npx", "-y", DefaultACPAgentPackage}, ""},
+		{"install failed", func(context.Context) (string, error) { return "", errors.New("sha256 mismatch") }, nil, "sha256 mismatch"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got *exec.Cmd
+			s := &ACPSpawner{Install: tc.install}
+			s.starter = func(cmd *exec.Cmd) error {
+				got = cmd
+				return errors.New("not launched")
+			}
+			_, err := s.Spawn(context.Background(), testArgs(t))
+			require.Error(t, err)
+			if tc.wantErr != "" {
+				require.Contains(t, err.Error(), tc.wantErr)
+				require.Nil(t, got, "a failed install must not launch anything")
+				return
+			}
+			require.NotNil(t, got)
+			require.Equal(t, tc.wantArgs, got.Args)
+		})
+	}
+}
+
 func TestACPSpawnerFailsWithoutACommand(t *testing.T) {
 	_, err := (&ACPSpawner{}).Spawn(context.Background(), testArgs(t))
 	require.Error(t, err)
@@ -303,4 +344,28 @@ func TestACPSpawnerOmitsTheSeparatorWhenThereIsNoSystemPrompt(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, args.UserPrompt, promptText(t, f.gotPrompt))
+}
+
+func TestACPSpawnerOffersFormElicitationOnlyWithAQuestionGate(t *testing.T) {
+	f := &fakeConn{modes: gatedModes()}
+	_, err := spawnerWith(t, f).Spawn(context.Background(), testArgs(t))
+	require.NoError(t, err)
+	require.Nil(t, f.gotCaps.Elicitation, "without a gate the adapter must keep AskUserQuestion off")
+
+	var gotSession string
+	f = &fakeConn{modes: gatedModes(), duringPrompt: func(ctx context.Context, c *acp.Client) {
+		out, ok := c.OnQuestion(ctx, []sdk.HeldQuestionItem{{Question: "Which?", Options: []sdk.DetectedOption{{Label: "a"}}}})
+		require.True(t, ok)
+		require.Equal(t, heldquestion.ActionSkip, out.Action)
+	}}
+	s := spawnerWith(t, f)
+	s.Question = func(_ context.Context, sessionID string, _ []sdk.HeldQuestionItem) (heldquestion.Outcome, bool) {
+		gotSession = sessionID
+		return heldquestion.Outcome{Action: heldquestion.ActionSkip}, true
+	}
+	_, err = s.Spawn(context.Background(), testArgs(t))
+	require.NoError(t, err)
+	require.NotNil(t, f.gotCaps.Elicitation)
+	require.NotNil(t, f.gotCaps.Elicitation.Form)
+	require.Equal(t, "sess-1", gotSession, "a question belongs to the session the connection runs")
 }

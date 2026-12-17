@@ -48,7 +48,7 @@ async function handleToggle(id: string, next: boolean) {
           <p class="font-medium text-fg">
             {{ p.displayName }}
           </p>
-          <p v-if="!p.configDirPresent" class="text-fg-faint text-[10px] mt-0.5">
+          <p v-if="!p.configDirPresent" class="text-fg-faint text-[0.625rem] mt-0.5">
             Config dir not found — start the agent once.
           </p>
         </div>

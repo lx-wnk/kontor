@@ -127,7 +127,7 @@ const message = computed(() => {
     <p
       v-if="repoFailures.length > 0"
       data-testid="cockpit-github-partial-failure"
-      class="text-[12px] rounded-md px-3 py-2 mb-2 bg-warning-soft text-warning-text"
+      class="text-[0.75rem] rounded-md px-3 py-2 mb-2 bg-warning-soft text-warning-text"
       role="alert"
     >
       {{ repoFailures.join('; ') }}
@@ -136,7 +136,7 @@ const message = computed(() => {
       <li
         v-for="pr in pullRequests.slice(0, 20)"
         :key="`${pr.repo}#${pr.number}`"
-        class="flex flex-col gap-0.5 text-[12px] min-w-0"
+        class="flex flex-col gap-0.5 text-[0.75rem] min-w-0"
         :data-testid="`cockpit-github-pr-${pr.number}`"
       >
         <a :href="pr.url" target="_blank" rel="noopener noreferrer" class="truncate min-w-0 flex-1 text-fg hover:text-accent">
@@ -164,20 +164,20 @@ const message = computed(() => {
             v-if="pr.mergeable && pending !== `${pr.repo}#${pr.number}`"
             type="button"
             :data-testid="`cockpit-github-merge-${pr.number}`"
-            class="shrink-0 rounded-md border border-line px-2 py-0.5 text-[11px] text-fg-mute hover:text-fg hover:border-accent"
+            class="shrink-0 rounded-md border border-line px-2 py-0.5 text-[0.6875rem] text-fg-mute hover:text-fg hover:border-accent"
             @click="askToMerge(pr)"
           >
             Merge
           </button>
           <span v-else-if="pr.mergeable" class="min-w-0 flex items-center gap-1.5">
-            <span :data-testid="`cockpit-github-merge-confirm-text-${pr.number}`" class="min-w-0 truncate text-[11px] text-fg">
+            <span :data-testid="`cockpit-github-merge-confirm-text-${pr.number}`" class="min-w-0 truncate text-[0.6875rem] text-fg">
               Merge {{ pr.repo }}#{{ pr.number }} “{{ pr.title }}”?
             </span>
             <button
               type="button"
               :data-testid="`cockpit-github-merge-confirm-${pr.number}`"
               :disabled="merging !== null"
-              class="shrink-0 rounded-md border border-danger px-2 py-0.5 text-[11px] text-danger-text hover:brightness-110 disabled:opacity-60"
+              class="shrink-0 rounded-md border border-danger px-2 py-0.5 text-[0.6875rem] text-danger-text hover:brightness-110 disabled:opacity-60"
               @click="confirmMerge(pr)"
             >
               {{ merging === `${pr.repo}#${pr.number}` ? 'Merging…' : 'Confirm' }}
@@ -185,7 +185,7 @@ const message = computed(() => {
             <button
               type="button"
               :data-testid="`cockpit-github-merge-cancel-${pr.number}`"
-              class="shrink-0 rounded-md border border-line px-2 py-0.5 text-[11px] text-fg-mute hover:text-fg"
+              class="shrink-0 rounded-md border border-line px-2 py-0.5 text-[0.6875rem] text-fg-mute hover:text-fg"
               @click="pending = null"
             >
               Cancel
@@ -198,7 +198,7 @@ const message = computed(() => {
       v-if="mergeError"
       data-testid="cockpit-github-merge-error"
       role="alert"
-      class="text-[12px] rounded-md px-3 py-2 mt-2 bg-warning-soft text-warning-text"
+      class="text-[0.75rem] rounded-md px-3 py-2 mt-2 bg-warning-soft text-warning-text"
     >
       {{ mergeError }}
     </p>

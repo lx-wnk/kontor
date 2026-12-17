@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// skillFileMode is owner-only for the same reason cmd/serve/hooks.go writes
+// skillFileMode is owner-only for the same reason internal/hookinstall/hookinstall.go writes
 // settings.json 0600 and its directory 0700: this is the config directory that
 // also holds session transcripts and the hooks secret.
 const (

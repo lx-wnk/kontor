@@ -105,7 +105,7 @@ watch([trend, forecast, theme], ([t, f]) => {
         {{ alert.message }}
       </div>
       <svg ref="svgRef" class="w-full text-fg" style="min-height: 120px;" />
-      <p class="text-[10px] text-slate-400 mt-1">
+      <p class="text-[0.625rem] text-slate-400 mt-1">
         Blue = actual cumulative cost. Orange dashed = linear regression forecast.
       </p>
     </template>

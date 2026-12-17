@@ -19,6 +19,10 @@ const rows = computed(() => rowsUsed(props.page.tiles))
 const FIT_ROWS = 9
 
 const GAP = 12 // matches .workspace-grid gap
+// Within this many px of the viewport's top or bottom edge a drag scrolls it, this many px per frame.
+const SCROLL_EDGE = 48
+const SCROLL_STEP = 12
+const viewportEl = ref<HTMLElement | null>(null)
 const gridEl = ref<HTMLElement | null>(null)
 const drag = ref<null | { index: number, mode: 'move' | 'resize', grabCol: number, grabRow: number, target: PlacedTile }>(null)
 let gridRect: DOMRect
@@ -44,6 +48,9 @@ function cellOf(e: PointerEvent) {
 function startDrag(e: PointerEvent, index: number, mode: 'move' | 'resize') {
   if (!props.editing || e.button !== 0 || (e.target as HTMLElement).closest('input, button:not([data-resize])'))
     return
+  // Below md the grid is one column in reading order, so 12-column cells mean nothing there; the keyboard still moves tiles.
+  if (window.matchMedia && !window.matchMedia('(min-width: 768px)').matches)
+    return
   const t = props.page.tiles[index]
   measureGrid()
   const c = cellOf(e)
@@ -52,10 +59,49 @@ function startDrag(e: PointerEvent, index: number, mode: 'move' | 'resize') {
   e.stopPropagation()
 }
 
+let lastPointer: PointerEvent | null = null
+let scrollFrame = 0
+
 function moveDrag(e: PointerEvent) {
-  const d = drag.value
-  if (!d)
+  if (!drag.value)
     return
+  lastPointer = e
+  retarget(e)
+  if (!scrollFrame)
+    scrollFrame = requestAnimationFrame(autoScroll)
+}
+
+// Keeps scrolling while the pointer rests near an edge, so a tile can reach rows below the fold.
+function autoScroll() {
+  scrollFrame = 0
+  const v = viewportEl.value
+  if (!drag.value || !lastPointer || !v)
+    return
+  const r = v.getBoundingClientRect()
+  const dy = lastPointer.clientY < r.top + SCROLL_EDGE ? -SCROLL_STEP : lastPointer.clientY > r.bottom - SCROLL_EDGE ? SCROLL_STEP : 0
+  const before = v.scrollTop
+  v.scrollTop += dy
+  if (v.scrollTop === before)
+    return
+  measureGrid()
+  retarget(lastPointer)
+  scrollFrame = requestAnimationFrame(autoScroll)
+}
+
+function cancelDrag() {
+  drag.value = null
+  lastPointer = null
+  cancelAnimationFrame(scrollFrame)
+  scrollFrame = 0
+}
+
+useEventListener(window, 'keydown', (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && drag.value)
+    cancelDrag()
+})
+
+function retarget(e: PointerEvent) {
+  const d = drag.value!
   const t = props.page.tiles[d.index]
   const c = cellOf(e)
   d.target = d.mode === 'move'
@@ -65,7 +111,7 @@ function moveDrag(e: PointerEvent) {
 
 function endDrag() {
   const d = drag.value
-  drag.value = null
+  cancelDrag()
   if (!d)
     return
   const t = props.page.tiles[d.index]
@@ -142,7 +188,7 @@ function swapOptions(index: number) {
 </script>
 
 <template>
-  <div class="workspace-viewport">
+  <div ref="viewportEl" class="workspace-viewport">
     <div ref="gridEl" data-testid="workspace-grid" class="workspace-grid" :style="{ '--rows': rows, '--fit-rows': Math.min(rows, FIT_ROWS) }">
       <div
         v-for="{ tile, index, widget } in ordered"
@@ -157,7 +203,7 @@ function swapOptions(index: number) {
         @pointerdown="startDrag($event, index, 'move')"
         @pointermove="moveDrag"
         @pointerup="endDrag"
-        @pointercancel="drag = null"
+        @pointercancel="cancelDrag"
       >
         <div v-if="editing" class="workspace-chrome">
           <AppSelect
@@ -173,14 +219,14 @@ function swapOptions(index: number) {
             type="button"
             :data-testid="`workspace-remove-${tile.widget}`"
             :aria-label="`Remove ${widgetTitle(tile)}`"
-            class="rounded-md border border-line-strong bg-card px-2 text-[12px]"
+            class="rounded-md border border-line-strong bg-card px-2 text-[0.75rem]"
             @click="emit('change', removeTile(page, index))"
           >
             ✕
           </button>
         </div>
         <component :is="widget?.component" v-if="widget" />
-        <div v-else data-testid="workspace-unknown" class="h-full rounded-xl border border-dashed border-line p-4 text-[12px] text-fg-mute">
+        <div v-else data-testid="workspace-unknown" class="h-full rounded-xl border border-dashed border-line p-4 text-[0.75rem] text-fg-mute">
           {{ tile.widget }} is not available — the module that provides it may be inactive.
         </div>
         <button
@@ -208,7 +254,7 @@ function swapOptions(index: number) {
 .workspace-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .workspace-tile { position: relative; min-width: 0; }
 .workspace-tile > :deep(:not(.workspace-chrome):not(.workspace-resize)) { height: 100%; }
-.workspace-tile--editing { outline: 1px dashed var(--color-line-strong); outline-offset: 2px; border-radius: 12px; cursor: grab; }
+.workspace-tile--editing { outline: 1px dashed var(--color-line-strong); outline-offset: 2px; border-radius: 12px; cursor: grab; -webkit-user-select: none; user-select: none; }
 .workspace-tile--editing:focus-visible { outline: 2px solid var(--color-accent); }
 .workspace-tile--editing > :deep(:not(.workspace-chrome):not(.workspace-resize)) { pointer-events: none; }
 .workspace-chrome { position: absolute; top: 6px; right: 6px; z-index: 2; display: flex; gap: 4px; }
@@ -227,6 +273,8 @@ function swapOptions(index: number) {
     grid-column: var(--col) / span var(--col-span);
     grid-row: var(--row) / span var(--row-span);
   }
+  /* A touch drag would otherwise pan and cancel the pointer; scrolling falls to the gaps and the drag's edge scroll. Below md tiles move by keyboard, so touch keeps scrolling there. */
+  .workspace-tile--editing { touch-action: none; }
   .workspace-ghost {
     grid-column: var(--col) / span var(--col-span);
     grid-row: var(--row) / span var(--row-span);

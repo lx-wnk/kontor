@@ -66,6 +66,14 @@ describe('attentionFor', () => {
     expect(att?.weight).toBeLessThan(0)
   })
 
+  it('flags a held question as a question, even on an idle agent', () => {
+    const agent = makeAgent({
+      status: 'idle',
+      heldQuestion: { id: 'h1', source: 'hook', requestedAt: '2026-12-16T10:00:00Z', questions: [] },
+    })
+    expect(attentionFor(agent, STALLED_SECS)?.kind).toBe('question')
+  })
+
   it('pendingQuestion takes precedence over pendingPermissions/pendingToolUse', () => {
     const agent = makeAgent({
       status: 'active',

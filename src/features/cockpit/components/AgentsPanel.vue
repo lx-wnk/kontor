@@ -31,7 +31,7 @@ const state = computed<PanelState>(() => {
       <li v-for="a in agents.slice(0, 6)" :key="a.sessionId">
         <button
           type="button"
-          class="flex items-center justify-between gap-2 text-[12px] min-w-0 w-full text-left rounded px-1 -mx-1 hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent cursor-pointer"
+          class="flex items-center justify-between gap-2 text-[0.75rem] min-w-0 w-full text-left rounded px-1 -mx-1 hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent cursor-pointer"
           :title="agentLabel(a)"
           :aria-label="`${agentLabel(a)}, ${a.status}`"
           :data-testid="`cockpit-agent-${a.sessionId}`"
