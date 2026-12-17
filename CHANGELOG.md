@@ -11,6 +11,10 @@ into that section, and the release workflow refuses a tag that has none.
 
 ## [Unreleased]
 
+### Fixed
+
+- **GitHub releases carry their CHANGELOG notes.** `.goreleaser.yml` disabled GoReleaser's changelog step, which is also where it reads the `--release-notes` file, so v0.1.0 was published with only the install footer as its text. The notes script also no longer stops reading early, which printed `printf: I/O error` on the release runner, and it counts bytes the same way under any `awk` and locale.
+
 ## [0.1.0] - 2026-12-17
 
 First public release.

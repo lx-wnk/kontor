@@ -105,8 +105,8 @@ snapshot:
 
 # Release notes come from CHANGELOG.md (scripts/release-notes.sh, passed with
 # --release-notes by .github/workflows/release.yml), not from commit subjects.
-changelog:
-  disable: true
+# Do not set changelog.disable: GoReleaser reads the --release-notes file in
+# the changelog step, so disabling it published v0.1.0 with an empty body.
 
 release:
   github:
