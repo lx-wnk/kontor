@@ -26,9 +26,9 @@ fi
 # GitHub caps a release body at 125000 characters and GoReleaser cuts longer
 # notes mid-sentence. Past 120000, stop before the last whole entry (a "- " or
 # "### " line) that fits and link the full section instead.
-printf '%s\n' "$notes" | awk -v max=120000 -v url="https://github.com/lx-wnk/kontor/blob/v$version/CHANGELOG.md" '
+printf '%s\n' "$notes" | LC_ALL=C awk -v max=120000 -v url="https://github.com/lx-wnk/kontor/blob/v$version/CHANGELOG.md" '
   { size += length($0) + 1
-    if (size > max) { over = 1; exit }
+    if (over || size > max) { over = 1; next }
     lines[NR] = $0
     if (/^(- |### )/) cut = NR - 1 }
   END {
