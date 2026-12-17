@@ -233,6 +233,7 @@ tasks:
     desc: 'Fail when CHANGELOG.md repeats a release heading or a ### heading within one release'
     cmds:
       - sh scripts/check-changelog-headings.sh
+      - sh scripts/release-notes-test.sh
 
   release:prepare:
     desc: 'Turn [Unreleased] in CHANGELOG.md into a release section (task release:prepare -- 0.1.0)'

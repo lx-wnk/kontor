@@ -167,7 +167,9 @@ Two single sources feed CI, so neither has to be edited per module:
 1. `task release:prepare -- 0.2.0` turns `[Unreleased]` in `CHANGELOG.md` into
    `[0.2.0] - <today>` and opens a new empty `[Unreleased]`. Read the section: it
    becomes the GitHub release notes and the "What's new" text users see in
-   Settings › Updates. `task release:notes -- 0.2.0` prints it as it will ship.
+   Settings › Updates. `task release:notes -- 0.2.0` prints it as it will ship;
+   a section over 120000 bytes ships cut at the last whole entry, with a link to
+   the full `CHANGELOG.md` (GitHub caps a release body at 125000 characters).
 2. Commit that change on `main`, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
 3. `.github/workflows/release.yml` runs `scripts/release-notes.sh` first and stops
    when the tag has no section, then GoReleaser builds the archives,
