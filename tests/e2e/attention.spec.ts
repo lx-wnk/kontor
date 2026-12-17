@@ -124,7 +124,7 @@ test.describe('triage keys on every view', () => {
 
   test('a repeated keydown does not resolve; a normal one does once', async ({ page }) => {
     const stub = await stubPermissions(page, ['p1'])
-    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'cost'))
+    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'insights'))
     await page.goto('/')
     await parkPointerOffNav(page)
     await expect(card(page)).toBeVisible()
@@ -231,7 +231,7 @@ test.describe('put away persists', () => {
     const controlSid = `e2e-${Date.now()}-control`
     let agents: unknown[] = []
     await stubLive(page, () => agents)
-    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'cost'))
+    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'insights'))
 
     // On a fresh DB the first read writes the server baseline (R12); activity must be newer than it.
     const [baselineRes] = await Promise.all([
@@ -261,7 +261,7 @@ test.describe('put away persists', () => {
     try {
       const page2 = await other.newPage()
       await stubLive(page2, () => agents)
-      await page2.addInitScript(() => localStorage.setItem('agent-active-view', 'cost'))
+      await page2.addInitScript(() => localStorage.setItem('agent-active-view', 'insights'))
       await page2.goto('/')
       await expect(shown(page2, controlSid)).toBeVisible()
       await expect(shown(page2, sid)).toHaveCount(0)
@@ -282,7 +282,7 @@ test.describe('put away persists', () => {
     await stubLive(page, () => agents)
     await stubJson(page, `/api/agents/${sid}/output`, { messages: [] })
     await stubJson(page, `/api/agents/${sid}/replies`, { replies: [] })
-    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'cost'))
+    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'insights'))
     await page.goto('/')
 
     const lastActivity = new Date().toISOString()
