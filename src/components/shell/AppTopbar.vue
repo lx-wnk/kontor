@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useWorkspace } from '@/features/workspace'
 import { viewTitle } from '../../utils/navConfig'
 import OfflineBadge from '../OfflineBadge.vue'
+import UpdateBadge from './UpdateBadge.vue'
 
 const props = defineProps<{
   activeView: ActiveView
@@ -20,6 +21,7 @@ const title = computed(() => viewTitle(props.activeView, layout.value.pages))
     </h1>
     <div class="ml-auto flex items-center gap-3">
       <slot name="cta" />
+      <UpdateBadge />
       <OfflineBadge />
     </div>
   </header>

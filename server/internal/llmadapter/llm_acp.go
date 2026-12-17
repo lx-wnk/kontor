@@ -3,16 +3,21 @@ package llmadapter
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	sdkacp "github.com/coder/acp-go-sdk"
+	sdk "github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/acp"
+	"github.com/lx-wnk/kontor/server/internal/acpagent"
+	"github.com/lx-wnk/kontor/server/internal/heldquestion"
 )
 
 // acpTurnTimeout bounds one ACP stage. It is longer than the chat-style
@@ -36,6 +41,12 @@ type ACPSpawner struct {
 	Command    string
 	Args       []string
 	Permission func(context.Context, acp.PermissionRequest) (acp.PermissionDecision, error)
+	// Question answers the agent's AskUserQuestion calls. When set, the client
+	// advertises elicitation.form; without it the adapter disables the tool.
+	Question acp.QuestionFunc
+	// Install resolves the default agent when Command is empty: it returns the
+	// verified binary, or acpagent.ErrUnsupported to fall back to npx.
+	Install func(context.Context) (string, error)
 
 	newConn func(client *acp.Client, in io.Writer, out io.Reader) acpConn
 	// starter launches the built command, defaulting to (*exec.Cmd).Start. Test
@@ -56,6 +67,10 @@ func (s *ACPSpawner) Spawn(ctx context.Context, args LLMSpawnArgs) (LLMSpawnResu
 
 	var mu sync.Mutex
 	var reply strings.Builder
+	// The elicitation request carries no session ID this SDK version decodes,
+	// but a connection runs exactly one session, set before the first prompt.
+	var sessionID atomic.Value
+	sessionID.Store("")
 	client := &acp.Client{
 		OnEvent: func(e acp.Event) {
 			if e.Kind != "agent_message" {
@@ -67,6 +82,13 @@ func (s *ACPSpawner) Spawn(ctx context.Context, args LLMSpawnArgs) (LLMSpawnResu
 		},
 		OnPermission: s.Permission,
 	}
+	var caps sdkacp.ClientCapabilities
+	if s.Question != nil {
+		client.OnQuestion = func(ctx context.Context, qs []sdk.HeldQuestionItem) (heldquestion.Outcome, bool) {
+			return s.Question(ctx, sessionID.Load().(string), qs)
+		}
+		caps.Elicitation = &sdkacp.ElicitationCapabilities{Form: &sdkacp.ElicitationFormCapabilities{}}
+	}
 
 	conn, closeConn, childStderr, err := s.connect(ctx, client)
 	if err != nil {
@@ -75,7 +97,8 @@ func (s *ACPSpawner) Spawn(ctx context.Context, args LLMSpawnArgs) (LLMSpawnResu
 	defer closeConn()
 
 	if _, err := conn.Initialize(ctx, sdkacp.InitializeRequest{
-		ProtocolVersion: sdkacp.ProtocolVersionNumber,
+		ProtocolVersion:    sdkacp.ProtocolVersionNumber,
+		ClientCapabilities: caps,
 	}); err != nil {
 		return LLMSpawnResult{}, fmt.Errorf("acp adapter: initialize: %w: stderr: %s", err, childStderr())
 	}
@@ -86,6 +109,7 @@ func (s *ACPSpawner) Spawn(ctx context.Context, args LLMSpawnArgs) (LLMSpawnResu
 	if err != nil {
 		return LLMSpawnResult{}, fmt.Errorf("acp adapter: new session: %w", err)
 	}
+	sessionID.Store(string(sess.SessionId))
 
 	// A session that cannot be pinned is a session without a permission gate.
 	if err := acp.EnsureMode(ctx, conn, sess.SessionId, sess.Modes, acp.ModeGated); err != nil {
@@ -124,11 +148,23 @@ func (s *ACPSpawner) connect(ctx context.Context, client *acp.Client) (acpConn, 
 	if s.newConn != nil {
 		return s.newConn(client, io.Discard, strings.NewReader("")), func() {}, noStderr, nil
 	}
-	if s.Command == "" {
+	command, args := s.Command, s.Args
+	if command == "" && s.Install != nil {
+		bin, err := s.Install(ctx)
+		switch {
+		case err == nil:
+			command, args = bin, nil
+		case errors.Is(err, acpagent.ErrUnsupported):
+			command, args = "npx", []string{"-y", DefaultACPAgentPackage}
+		default:
+			return nil, nil, nil, fmt.Errorf("acp adapter: install the default agent: %w", err)
+		}
+	}
+	if command == "" {
 		return nil, nil, nil, fmt.Errorf("acp adapter: no command configured")
 	}
 	// #nosec G204 -- s.Command/s.Args are unvalidated adapter_config values: ValidateAdapterConfig allow-lists keys and caps value length only, and adapter_factory.go splits args with strings.Fields straight into argv; the writing /api/spawners routes are loopback-only and, with the default auth.mode=none, unauthenticated, so this rests solely on the loopback bind plus the same-origin check, and argv is passed without a shell.
-	cmd := exec.CommandContext(ctx, s.Command, s.Args...)
+	cmd := exec.CommandContext(ctx, command, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var stderrBuf syncBuffer
 	cmd.Stderr = &stderrBuf
@@ -147,7 +183,7 @@ func (s *ACPSpawner) connect(ctx context.Context, client *acp.Client) (acpConn, 
 	}
 	if err := start(cmd); err != nil {
 		// exec.Cmd.Start already closes stdin/stdout when the process fails to launch.
-		return nil, nil, nil, fmt.Errorf("acp adapter: start %q: %w: stderr: %s", s.Command, err, stderrBuf.String())
+		return nil, nil, nil, fmt.Errorf("acp adapter: start %q: %w: stderr: %s", command, err, stderrBuf.String())
 	}
 	conn := sdkacp.NewClientSideConnection(client, stdin, stdout)
 	teardown := func() {

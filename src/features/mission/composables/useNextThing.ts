@@ -1,5 +1,5 @@
 import type { PermissionItem } from '@/composables/usePendingPermissions'
-import type { PendingCapabilityDecision } from '@/sdk.generated'
+import type { HeldQuestion, PendingCapabilityDecision } from '@/sdk.generated'
 import type { Agent, PermissionRequest, PipelineTask } from '@/types'
 import type { DetectedConfirm, DetectedQuestion } from '@/utils/askQuestionScreen'
 import { attentionFor } from '@/utils/attention'
@@ -37,6 +37,8 @@ export interface NextThing {
   terminalAttachable?: boolean
   /** Whichever screen that agent is holding open — one of the two, never both. */
   question?: DetectedQuestion
+  /** A question the session holds open for an answer by id (ACP or hook); set instead of question. */
+  heldQuestion?: HeldQuestion
   confirm?: DetectedConfirm
   decision?: PendingCapabilityDecision
   /** What the centre puts in its headline. */
@@ -105,6 +107,24 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
   // review/submit screen, and leaving that out would let the centre fall silent
   // at the last step of the very flow it surfaced.
   for (const agent of agents) {
+    const held = agent.heldQuestion
+    if (held) {
+      out.push({
+        kind: 'question',
+        key: `question:${agent.sessionId}`,
+        since: held.requestedAt,
+        sessionId: agent.sessionId,
+        taskId: agent.pipelineTaskId ?? '',
+        taskTitle: agent.pipelineTaskTitle || agent.projectName,
+        projectName: agent.projectName,
+        stage: '',
+        pid: agent.pid,
+        heldQuestion: held,
+        title: held.questions[0]?.question ?? 'Question',
+        why: WHY.question,
+      })
+      continue
+    }
     const screen = agent.pendingQuestion ?? agent.pendingConfirm
     if (!screen)
       continue

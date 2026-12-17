@@ -12,7 +12,7 @@ import (
 // MarkerKey is the frontmatter key every materialized skill file carries.
 //
 // It is not by itself proof of ownership — a file copied out of a config dir
-// carries it too, and cmd/serve/hooks.go:252-263 learned that the hard way for
+// carries it too, and internal/hookinstall/hookinstall.go learned that the hard way for
 // settings.json: treating a marker match as ownership made uninstall delete a
 // script it never wrote. The materialization record's path is what decides;
 // this key only says which resource produced the bytes.

@@ -354,7 +354,10 @@ provide(AGENT_INJECTED, (agent: Agent) => {
   void markOutcomeSeen(agent, 'failed')
 })
 provide(OPEN_TASK, (taskId: string) => navigateTo({ taskId }))
-provide(OPEN_SETTINGS, () => {
+// The section a caller asked for, e.g. 'updates' from the topbar badge.
+const settingsSection = ref<string>()
+provide(OPEN_SETTINGS, (section?: string) => {
+  settingsSection.value = section
   showSettings.value = true
 })
 
@@ -519,7 +522,7 @@ onMounted(() => usageComposable.start())
       </div>
     </AppModal>
     <SessionList :open="showSessions" :home-dir="homedir" @close="showSessions = false" />
-    <ApiKeySettings :open="showSettings" @close="showSettings = false" />
+    <ApiKeySettings :open="showSettings" :section="settingsSection" @close="showSettings = false; settingsSection = undefined" />
     <OnboardingFlow :open="showOnboarding" @close="hideOnboardingFlow" @spawned="selectAgentWhenAvailable" />
     <EditGateModal />
     <ServerReconnectOverlay />

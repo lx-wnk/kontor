@@ -13,6 +13,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/config"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/heldquestion"
 	"github.com/lx-wnk/kontor/server/internal/mcp"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 	"github.com/lx-wnk/kontor/server/internal/memory"
@@ -114,6 +115,7 @@ func provideOrchestrator(
 	planStore *planusage.Store,
 	usageGateFiveHourPct func() int,
 	usageGateSevenDayPct func() int,
+	questions *heldquestion.Broker,
 ) (*pipeline.PipelineOrchestrator, error) {
 	if client == nil {
 		return nil, nil
@@ -148,6 +150,7 @@ func provideOrchestrator(
 	}
 
 	orch, err := pipeline.NewOrchestrator(pipeline.OrchestratorOptions{
+		Questions:        questions,
 		Client:           client,
 		TaskRepo:         taskRepo,
 		StageRunRepo:     srRepo,

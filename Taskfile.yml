@@ -234,6 +234,16 @@ tasks:
     cmds:
       - sh scripts/check-changelog-headings.sh
 
+  release:prepare:
+    desc: 'Turn [Unreleased] in CHANGELOG.md into a release section (task release:prepare -- 0.1.0)'
+    cmds:
+      - sh scripts/release-prepare.sh {{.CLI_ARGS}}
+
+  release:notes:
+    desc: 'Print the release notes for a version (task release:notes -- 0.1.0)'
+    cmds:
+      - sh scripts/release-notes.sh {{.CLI_ARGS}}
+
   generate:
     desc: Run go generate (ent schemas) and tygo TS codegen
     cmds:

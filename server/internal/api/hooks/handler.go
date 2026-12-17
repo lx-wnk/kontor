@@ -23,6 +23,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/lx-wnk/kontor/sdk"
+	"github.com/lx-wnk/kontor/server/internal/heldquestion"
 	"github.com/lx-wnk/kontor/server/internal/hookstore"
 	"github.com/lx-wnk/kontor/server/internal/permissions"
 )
@@ -71,6 +72,11 @@ type Handler struct {
 	// router, which owns the agent accessor. Nil disables the check, which is
 	// what a handler built without one gets.
 	sessionCWD SessionCWDFn
+	// questions holds AskUserQuestion calls of armed sessions. Nil sends the
+	// tool to the terminal. See question.go.
+	questions *heldquestion.Broker
+	// questionsOnly: see SetQuestionsOnly.
+	questionsOnly bool
 }
 
 // SessionCWDFn returns the working directory the scanner reports for a session,

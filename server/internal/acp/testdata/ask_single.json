@@ -1,0 +1,32 @@
+{
+  "mode": "form",
+  "sessionId": "sess-1",
+  "toolCallId": "toolu_1",
+  "message": "Which database?",
+  "requestedSchema": {
+    "type": "object",
+    "properties": {
+      "question_0": {
+        "type": "string",
+        "title": "DB",
+        "oneOf": [
+          {
+            "const": "Postgres",
+            "title": "Postgres",
+            "description": "server"
+          },
+          {
+            "const": "SQLite",
+            "title": "SQLite",
+            "description": "file"
+          }
+        ]
+      },
+      "question_0_custom": {
+        "type": "string",
+        "title": "Other",
+        "description": "Type your own answer, or add a note to the option you chose above (optional)."
+      }
+    }
+  }
+}

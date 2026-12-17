@@ -261,6 +261,14 @@ func (h *Handler) PermissionRequest(w http.ResponseWriter, r *http.Request) {
 		writeNoDecision(w)
 		return
 	}
+	if body.ToolName == askUserQuestionTool {
+		h.questionRequest(r.Context(), w, body)
+		return
+	}
+	if h.questionsOnly {
+		writeNoDecision(w)
+		return
+	}
 
 	decision, ok := h.permissions.hold(r.Context(), body)
 	if !ok {
@@ -478,6 +486,13 @@ func (b *HookEnforcer) Arm(sessionID, cwd string, armed bool) {
 	}
 	b.mu.Unlock()
 	b.changed()
+}
+
+// armedFor reports whether a payload claiming this session may be held.
+func (b *HookEnforcer) armedFor(sessionID, cwd string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.mayHoldLocked(sessionID, cwd)
 }
 
 // mayHoldLocked reports whether a payload claiming this session may be held.

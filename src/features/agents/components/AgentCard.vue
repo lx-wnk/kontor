@@ -11,6 +11,7 @@ import { toast } from '@/composables/useToast'
 import AgentTerminalModal from '@/features/agents/components/AgentTerminalModal.vue'
 import MetricsPopover from '@/features/agents/components/MetricsPopover.vue'
 import { useAgentIdentity } from '@/features/agents/composables/useAgentIdentity'
+import { useHooksBridge } from '@/features/settings'
 import { formatCost, formatDuration, formatTokens, formatUptime, isAwaitingInput, isStalled, secondsSince, shortModel, totalTokenCount } from '@/utils/format'
 import { friendlyProjectName } from '@/utils/friendlyProjectName'
 import { agentDisplayStatus } from '@/utils/statusColors'
@@ -80,6 +81,9 @@ const arming = ref(false)
 // Arming is per session and lives on the bridge, not in the client: the hook
 // asks the server on every gated tool call, and the server has to know before
 // the card is even on screen.
+const { bridge } = useHooksBridge()
+const bridgeWhat = computed(() => bridge.value?.permissions === false ? 'questions' : 'permission prompts and questions')
+
 async function toggleArmed() {
   arming.value = true
   try {
@@ -193,11 +197,11 @@ const showTerminal = ref(false)
             :class="agent.permissionBridgeArmed ? 'text-warning-text' : 'text-fg-mute hover:text-fg-soft'"
             :aria-pressed="agent.permissionBridgeArmed ? 'true' : 'false'"
             :aria-label="agent.permissionBridgeArmed
-              ? 'Stop answering this session\'s permission prompts here'
-              : 'Answer this session\'s permission prompts here instead of in its terminal'"
+              ? `Stop answering this session's ${bridgeWhat} here`
+              : `Answer this session's ${bridgeWhat} here instead of in its terminal`"
             :title="agent.permissionBridgeArmed
-              ? 'Permission prompts from this session are answered here. Click to hand them back to its terminal.'
-              : 'Answer this session\'s permission prompts here instead of in its terminal. Requires the hooks to be installed.'"
+              ? `This session's ${bridgeWhat} are answered here. Click to hand them back to its terminal.`
+              : `Answer this session's ${bridgeWhat} here instead of in its terminal.${bridge?.hooks === 'installed' ? '' : ' Install the hooks first: Settings › Claude Code hooks.'}`"
             :disabled="arming"
             data-testid="agent-card-arm-permissions"
             @click.stop="toggleArmed"
