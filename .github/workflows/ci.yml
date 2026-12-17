@@ -441,11 +441,13 @@ jobs:
           go install "github.com/wailsapp/wails/v2/cmd/wails@$(go -C desktop list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
           go install github.com/go-task/task/v3/cmd/task@v3.55.0
       - name: Package Kontor.app
-        run: $(go env GOPATH)/bin/task desktop:zip
+        run: $(go env GOPATH)/bin/task desktop:release
       - uses: actions/upload-artifact@v7
         with:
           name: Kontor-macos
-          path: bin/Kontor_*_macos.zip
+          path: |
+            bin/Kontor.dmg
+            bin/Kontor_*_macos.zip
           if-no-files-found: error
           retention-days: 14
 

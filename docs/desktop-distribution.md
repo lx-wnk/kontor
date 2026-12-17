@@ -12,7 +12,7 @@ Mach-O binary for local dev smoke-testing only — not something you'd hand to a
 | Tool | Install | Needed for |
 |------|---------|-------------|
 | Xcode command-line tools | `xcode-select --install` | both dev build and packaging |
-| wails CLI, the version `desktop/go.mod` pins (v2.17.2) | `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2` | `task desktop:dist`, `task desktop:zip` |
+| wails CLI, the version `desktop/go.mod` pins (v2.17.2) | `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2` | `task desktop:dist`, `task desktop:release` |
 | `hdiutil` | pre-installed on macOS | `task desktop:dmg` |
 
 Run `wails doctor` after installing the CLI to confirm your toolchain is ready.
@@ -34,16 +34,22 @@ It also rebuilds the `bin/kontor` CLI from the same frontend build, so the CLI n
 
 Both artifacts are **unsigned**. That's expected at this stage — see below.
 
-## The release zip
+## The release assets
 
-`task desktop:zip` is what every GitHub release ships: it runs `desktop:dist` as a universal build
-(`DESKTOP_PLATFORM=darwin/universal`, Apple silicon and Intel in one bundle), ad-hoc signs it
-(`codesign --sign -`, because Apple silicon refuses to run unsigned code) and zips it with `ditto`
-into `bin/Kontor_<version>_macos.zip`. The `desktop` job in `.github/workflows/release.yml` runs it
-on a macOS runner after GoReleaser has published the release, uploads the zip, and appends its
-sha256 to the release's `checksums.txt`. `install.sh --app` downloads that zip, checks it, and
-installs `Kontor.app` into `/Applications`. The CI `desktop-build` job runs the same task on every
-pull request and uploads the zip as the `Kontor-macos` workflow artifact.
+`task desktop:release` builds what every GitHub release ships. It runs `desktop:dist` as a universal
+build (`DESKTOP_PLATFORM=darwin/universal`, Apple silicon and Intel in one bundle) and ad-hoc signs
+it (`codesign --sign -`, because Apple silicon refuses to run unsigned code). It then packs it twice:
+
+- `bin/Kontor.dmg`: the app next to an `Applications` link, to drag it across. The name carries no
+  version, so `https://github.com/lx-wnk/kontor/releases/latest/download/Kontor.dmg` always points
+  at the newest release.
+- `bin/Kontor_<version>_macos.zip` (`ditto`), which `install.sh --app` downloads, checks and
+  unpacks into `/Applications`.
+
+The `desktop` job in `.github/workflows/release.yml` runs it on a macOS runner after GoReleaser has
+published the release, uploads both files, and appends their sha256 to the release's
+`checksums.txt`. The CI `desktop-build` job runs the same task on every pull request and uploads
+both as the `Kontor-macos` workflow artifact.
 
 An ad-hoc signature is not a Developer ID: a copy downloaded with a browser is quarantined, and
 Gatekeeper blocks its first launch until the user allows it (next section). `install.sh` downloads

@@ -13,7 +13,7 @@ into that section, and the release workflow refuses a tag that has none.
 
 ### Added
 
-- **The macOS app ships with every release.** Each GitHub release now carries `Kontor_<version>_macos.zip`, a universal `Kontor.app` for Apple silicon and Intel, built on a macOS runner. `curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh -s -- --app` installs it into `/Applications` (or `~/Applications`), checked against `checksums.txt`. The app is ad-hoc signed, not notarized: a copy downloaded with a browser needs **Open Anyway** in Privacy & Security once. `task desktop:zip` builds the same zip locally, and CI uploads it for every pull request.
+- **The macOS app ships with every release.** Each GitHub release now carries a universal `Kontor.app` for Apple silicon and Intel, built on a macOS runner. Download `Kontor.dmg` (`https://github.com/lx-wnk/kontor/releases/latest/download/Kontor.dmg` always points at the newest) and drag the app onto Applications. Or `curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh -s -- --app` installs it into `/Applications` (or `~/Applications`), from `Kontor_<version>_macos.zip`, checked against `checksums.txt`. The app is ad-hoc signed, not notarized: a copy downloaded with a browser needs **Open Anyway** in Privacy & Security once. `task desktop:release` builds the same DMG and zip locally, and CI uploads both for every pull request.
 
 ### Removed
 

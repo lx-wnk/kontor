@@ -104,14 +104,14 @@ jobs:
       # VERSION from the tag, not `git describe --dirty`: the zip name must be
       # exactly the one install.sh asks for, even if a build step touched a file.
       - name: Package Kontor.app
-        run: $(go env GOPATH)/bin/task desktop:zip VERSION="$GITHUB_REF_NAME"
+        run: $(go env GOPATH)/bin/task desktop:release VERSION="$GITHUB_REF_NAME"
 
-      # install.sh verifies every download against checksums.txt, so the zip's
-      # line is appended to the one GoReleaser published.
+      # install.sh verifies every download against checksums.txt, so the app's
+      # lines are appended to the one GoReleaser published.
       - name: Attach the app to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release download "$GITHUB_REF_NAME" --pattern checksums.txt --dir "$RUNNER_TEMP"
-          (cd bin && shasum -a 256 Kontor_*_macos.zip) >> "$RUNNER_TEMP/checksums.txt"
-          gh release upload "$GITHUB_REF_NAME" bin/Kontor_*_macos.zip "$RUNNER_TEMP/checksums.txt" --clobber
+          (cd bin && shasum -a 256 Kontor.dmg Kontor_*_macos.zip) >> "$RUNNER_TEMP/checksums.txt"
+          gh release upload "$GITHUB_REF_NAME" bin/Kontor.dmg bin/Kontor_*_macos.zip "$RUNNER_TEMP/checksums.txt" --clobber

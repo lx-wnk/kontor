@@ -10,21 +10,27 @@ been run at least once — the dashboard reads the session data Claude Code writ
 
 ## Desktop app (macOS)
 
+The app runs the dashboard itself in a native window; it needs no `kontor serve` and no browser.
+One build runs on Apple silicon and Intel.
+
+1. Download **[Kontor.dmg](https://github.com/lx-wnk/kontor/releases/latest/download/Kontor.dmg)** (always the latest release).
+2. Open it and drag **Kontor** onto **Applications**.
+3. Start **Kontor** from Launchpad or Spotlight.
+
+The first start is blocked once, because the app is not signed with an Apple Developer ID: macOS
+says it cannot verify Kontor. Close the dialog, choose **Open Anyway** in System Settings ›
+Privacy & Security, and confirm. Later starts open normally. To update, do the same with the new
+DMG and replace the app.
+
+Or install it from the terminal, which skips the blocked first start:
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh -s -- --app
 ```
 
-Downloads the universal `Kontor_<version>_macos.zip` from the latest release (Apple silicon and
-Intel), verifies its checksum, and installs `Kontor.app` into `/Applications`, or into
-`~/Applications` when `/Applications` is not writable. Start **Kontor** from Launchpad or
-Spotlight. The app runs the dashboard itself in a native window; it needs no `kontor serve` and no
-browser. Run the same command again to update. `KONTOR_VERSION` pins a release as for the CLI.
-
-The app is ad-hoc signed, not signed with an Apple Developer ID. The one-liner installs it so that
-it opens normally. If you download the zip from the
-[releases page](https://github.com/lx-wnk/kontor/releases) with a browser instead, macOS blocks the
-first launch. Then either choose **Open Anyway** in System Settings › Privacy & Security, or run
-`xattr -dr com.apple.quarantine /Applications/Kontor.app` once.
+It downloads `Kontor_<version>_macos.zip` from the latest release, verifies its checksum, and
+installs `Kontor.app` into `/Applications`, or into `~/Applications` when `/Applications` is not
+writable. Run it again to update; `KONTOR_VERSION` pins a release as for the CLI.
 
 ---
 

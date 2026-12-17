@@ -90,7 +90,8 @@ release:
     curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh
     ```
 
-    **macOS desktop app** (installs `Kontor.app` into `/Applications`):
+    **macOS desktop app:** download `Kontor.dmg` below and drag Kontor onto Applications. The first
+    start needs **Open Anyway** in System Settings › Privacy & Security once. Or from the terminal:
     ```sh
     curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh -s -- --app
     ```

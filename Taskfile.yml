@@ -177,8 +177,8 @@ tasks:
       - rm -rf "bin/Kontor.app"
       - cp -R "desktop/build/bin/Kontor.app" bin/
 
-  desktop:zip:
-    desc: Package a universal, ad-hoc signed bin/Kontor_<version>_macos.zip, the release asset `install.sh --app` installs (requires the wails CLI + Xcode CLT)
+  desktop:release:
+    desc: Package the universal, ad-hoc signed release assets bin/Kontor.dmg (drag to Applications) and bin/Kontor_<version>_macos.zip (for `install.sh --app`); requires the wails CLI + Xcode CLT
     platforms: [darwin]
     cmds:
       - task: desktop:dist
@@ -191,6 +191,14 @@ tasks:
       # ditto keeps the bundle's symlinks and extended attributes, which zip does not.
       - |
         ditto -c -k --keepParent bin/Kontor.app "bin/Kontor_{{trimPrefix "v" .VERSION}}_macos.zip"
+      # The DMG window shows the app next to an Applications link to drag it onto.
+      # No version in its name, so releases/latest/download/Kontor.dmg stays a stable link.
+      - rm -rf bin/dmg bin/Kontor.dmg
+      - mkdir bin/dmg
+      - ditto bin/Kontor.app bin/dmg/Kontor.app
+      - ln -s /Applications bin/dmg/Applications
+      - hdiutil create -volname Kontor -srcfolder bin/dmg -ov -format UDZO bin/Kontor.dmg
+      - rm -rf bin/dmg
 
   desktop:dmg:
     desc: Package bin/Kontor.app into an unsigned bin/Kontor.dmg (via hdiutil, no external tool needed)
