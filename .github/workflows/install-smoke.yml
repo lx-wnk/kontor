@@ -1,0 +1,97 @@
+name: Install smoke test
+
+# Installs a published release the way users do and checks that it starts:
+# the CLI one-liner and the Docker image on Linux, `install.sh --app`, the CLI
+# and Kontor.dmg on macOS. release.yml calls it after the macOS app is
+# attached; run it by hand for an existing tag from the Actions tab.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to check, e.g. v0.2.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  linux:
+    name: Linux (CLI + Docker)
+    runs-on: ubuntu-latest
+    steps:
+      # The workflow's own ref, not the tag: users run install.sh from main, and
+      # an older tag predates scripts/smoke-health.sh.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            install.sh
+            scripts/smoke-health.sh
+          sparse-checkout-cone-mode: false
+
+      - name: install.sh (CLI)
+        run: KONTOR_VERSION="$TAG" KONTOR_BIN_DIR="$RUNNER_TEMP/bin" sh install.sh
+
+      - name: kontor serve answers
+        run: |
+          "$RUNNER_TEMP/bin/kontor" serve > "$RUNNER_TEMP/serve.log" 2>&1 &
+          sh scripts/smoke-health.sh http://127.0.0.1:13120 "$TAG" || { cat "$RUNNER_TEMP/serve.log"; exit 1; }
+
+      - name: Docker image answers
+        run: |
+          docker run -d --name kontor -p 127.0.0.1:13121:13120 \
+            -e KONTOR_HOST=0.0.0.0 -e KONTOR_REMOTES_ENABLED=true \
+            "ghcr.io/lx-wnk/kontor:${TAG#v}"
+          sh scripts/smoke-health.sh http://127.0.0.1:13121 "$TAG" || { docker logs kontor; exit 1; }
+
+  macos:
+    name: macOS (app, DMG, CLI)
+    runs-on: macos-latest
+    steps:
+      # The workflow's own ref, not the tag: users run install.sh from main, and
+      # an older tag predates scripts/smoke-health.sh.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            install.sh
+            scripts/smoke-health.sh
+          sparse-checkout-cone-mode: false
+
+      - name: install.sh --app
+        run: KONTOR_VERSION="$TAG" sh install.sh --app
+
+      - name: Installed app is sealed and starts
+        run: |
+          app=/Applications/Kontor.app
+          [ -d "$app" ] || app="$HOME/Applications/Kontor.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo -archs "$app/Contents/MacOS/kontor-desktop" | grep -q arm64
+          lipo -archs "$app/Contents/MacOS/kontor-desktop" | grep -q x86_64
+          open "$app"
+          sh scripts/smoke-health.sh http://127.0.0.1:13120 "$TAG" || { ps aux | grep -i kontor; exit 1; }
+          pkill -x kontor-desktop || true
+
+      - name: Kontor.dmg holds the app and an Applications link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern Kontor.dmg --pattern checksums.txt
+          grep '  Kontor.dmg$' checksums.txt | shasum -a 256 -c -
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" Kontor.dmg
+          [ "$(readlink "$RUNNER_TEMP/dmg/Applications")" = /Applications ]
+          codesign --verify --deep --strict "$RUNNER_TEMP/dmg/Kontor.app"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+
+      - name: install.sh (CLI)
+        run: |
+          KONTOR_VERSION="$TAG" KONTOR_BIN_DIR="$RUNNER_TEMP/bin" sh install.sh
+          "$RUNNER_TEMP/bin/kontor" --version

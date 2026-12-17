@@ -48,7 +48,17 @@ After the first image is pushed, the package visibility may default to private. 
    to `checksums.txt`.
    If only this job fails, the CLI release is already out; re-run the job, it replaces both files.
 
-5. **Verify:**
+   Last, the `smoke` job (`.github/workflows/install-smoke.yml`) installs the release the way users
+   do and checks that each install answers on `/api/system/health` with the tagged version:
+   - Linux: the `install.sh` one-liner and the Docker image.
+   - macOS: `install.sh --app` (it also checks the signature and both architectures), the CLI,
+     and `Kontor.dmg` (checksum, the app and the `Applications` link inside).
+
+   Run it for an existing tag from the Actions tab (**Install smoke test › Run workflow**). It does
+   not cover the first start from a browser download (Gatekeeper's **Open Anyway**) or how the
+   window looks: check those by hand.
+
+5. **Verify** (the `smoke` job covers the install paths; this is the rest):
    - GitHub release page shows four archives, `Kontor.dmg`, `Kontor_{version}_macos.zip`,
      `checksums.txt`, and
      the `install.sh` one-liner works, with and without `--app`

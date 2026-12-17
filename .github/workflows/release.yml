@@ -115,3 +115,13 @@ jobs:
           gh release download "$GITHUB_REF_NAME" --pattern checksums.txt --dir "$RUNNER_TEMP"
           (cd bin && shasum -a 256 Kontor.dmg Kontor_*_macos.zip) >> "$RUNNER_TEMP/checksums.txt"
           gh release upload "$GITHUB_REF_NAME" bin/Kontor.dmg bin/Kontor_*_macos.zip "$RUNNER_TEMP/checksums.txt" --clobber
+
+  # Installs what was just published the way users do and checks it starts.
+  smoke:
+    name: Install smoke test
+    needs: desktop
+    permissions:
+      contents: read
+    uses: ./.github/workflows/install-smoke.yml
+    with:
+      tag: ${{ github.ref_name }}
