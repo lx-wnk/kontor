@@ -78,7 +78,7 @@ func (h *Handler) questionRequest(ctx context.Context, w http.ResponseWriter, p 
 		"hookSpecificOutput": map[string]any{
 			"hookEventName":            "PreToolUse",
 			"permissionDecision":       "allow",
-			"permissionDecisionReason": "answered in the agent dashboard",
+			"permissionDecisionReason": "answered in Kontor",
 			"updatedInput":             input,
 		},
 	})

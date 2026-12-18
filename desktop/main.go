@@ -59,7 +59,7 @@ func main() {
 	// from this one's binary.
 	instance, err := serverapp.Listen("")
 	if err != nil {
-		fatalf("cannot start the Agent Dashboard — if one is already running, quit it first: %v", err)
+		fatalf("cannot start Kontor — if one is already running, quit it first: %v", err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -85,7 +85,7 @@ func main() {
 	}
 
 	err = wails.Run(&options.App{
-		Title:  "Agent Dashboard",
+		Title:  "Kontor",
 		Width:  designWidth,
 		Height: designHeight,
 		// Shown once setUpMainWindow has applied the saved frame.
@@ -135,7 +135,7 @@ func alertArgs(msg string) []string {
 		"-e", "on run argv",
 		"-e", "display alert (item 1 of argv) message (item 2 of argv) as critical",
 		"-e", "end run",
-		"Agent Dashboard", msg,
+		"Kontor", msg,
 	}
 }
 

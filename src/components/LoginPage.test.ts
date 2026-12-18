@@ -18,7 +18,7 @@ describe('loginPage', () => {
     const wrapper = mount(LoginPage)
     const headings = wrapper.findAll('h1')
     expect(headings).toHaveLength(1)
-    expect(headings[0].text()).toBe('Claude Agent Dashboard')
+    expect(headings[0].text()).toBe('Kontor')
   })
 
   it('shows no alert without an error param', () => {

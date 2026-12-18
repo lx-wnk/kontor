@@ -25,5 +25,5 @@ func main() {
 		return
 	}
 
-	log.Fatal("the Agent Dashboard desktop shell is only supported on macOS; run `agent-dashboard serve` instead")
+	log.Fatal("the Kontor desktop shell is only supported on macOS; run `kontor serve` instead")
 }

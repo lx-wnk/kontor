@@ -25,7 +25,7 @@ defineExpose({ focusLogin })
   <main class="min-h-dvh flex items-center justify-center bg-app">
     <div class="flex flex-col items-center gap-6 p-10 rounded-2xl border border-line bg-card shadow-lg max-w-sm w-full">
       <h1 class="text-2xl font-semibold text-fg">
-        Claude Agent Dashboard
+        Kontor
       </h1>
       <p v-if="org" class="text-sm text-fg-mute text-center">
         Access restricted to members of <strong>{{ org }}</strong>

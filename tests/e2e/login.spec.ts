@@ -20,7 +20,7 @@ test.describe('login gate', () => {
   test('exposes a main landmark and a single level-1 heading', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('main')).toBeVisible()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Claude Agent Dashboard')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kontor')
   })
 
   test('moves focus to the login control when the gate appears', async ({ page }) => {

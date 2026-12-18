@@ -672,7 +672,7 @@ func writeDecision(w http.ResponseWriter, decision string) {
 		"hookSpecificOutput": map[string]string{
 			"hookEventName":            "PreToolUse",
 			"permissionDecision":       decision,
-			"permissionDecisionReason": "decided in the agent dashboard",
+			"permissionDecisionReason": "decided in Kontor",
 		},
 	})
 }
