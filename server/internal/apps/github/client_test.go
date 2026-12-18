@@ -47,6 +47,25 @@ func TestParseReposRefusesPathTraversalShapedEntries(t *testing.T) {
 	}
 }
 
+func TestParseExcludeAcceptsRepositoriesAndOwnerWildcards(t *testing.T) {
+	got, err := github.ParseExclude(" lx-wnk/kontor , Noisy/* ,noisy/*")
+	require.NoError(t, err)
+	require.Equal(t, []string{"lx-wnk/kontor", "Noisy/*"}, got)
+
+	empty, err := github.ParseExclude("")
+	require.NoError(t, err)
+	require.Empty(t, empty)
+
+	for _, bad := range []string{"owner", "owner/", "/*", "*/repo", "own er/*", "../*", "owner/a*", "owner/*/x", "a/b/*"} {
+		_, err := github.ParseExclude(bad)
+		require.Errorf(t, err, "ParseExclude(%q) must refuse a malformed entry, not skip it", bad)
+	}
+
+	// The wildcard belongs to the exclude list only.
+	_, err = github.ParseRepos("owner/*")
+	require.Error(t, err)
+}
+
 // newFakeGitHub serves the four endpoints the client calls and records the
 // last request it saw, so a test can prove both what was sent and that
 // nothing was sent at all.
@@ -91,7 +110,7 @@ func newTestClient(t *testing.T, ts *httptest.Server) *github.Client {
 	c, err := github.NewClient(github.Config{
 		Token:   "ghp_test",
 		BaseURL: ts.URL,
-		Repos:   []string{"lx-wnk/kontor"},
+		Watch:   []string{"lx-wnk/kontor"},
 		// The fake server listens on loopback, which validation.SafeDialContext
 		// refuses by design. Tests opt out of the guard; production never does.
 		AllowLoopback: true,
@@ -100,11 +119,11 @@ func newTestClient(t *testing.T, ts *httptest.Server) *github.Client {
 	return c
 }
 
-// clientWithRepos builds a client whose allow-list is exactly repos. BoundQuery
-// never issues a request, so no fake server is needed.
-func clientWithRepos(t *testing.T, repos ...string) *github.Client {
+// clientExcluding builds a client that tracks everything but exclude. Nothing
+// here issues a request, so no fake server is needed.
+func clientExcluding(t *testing.T, exclude ...string) *github.Client {
 	t.Helper()
-	c, err := github.NewClient(github.Config{Token: "ghp_test", BaseURL: "https://api.github.test", Repos: repos})
+	c, err := github.NewClient(github.Config{Token: "ghp_test", BaseURL: "https://api.github.test", Exclude: exclude})
 	require.NoError(t, err)
 	return c
 }
@@ -122,24 +141,61 @@ func TestOpenPullRequestsSendsTheTokenAndParsesTheAnswer(t *testing.T) {
 	require.Equal(t, "5", last.URL.Query().Get("per_page"))
 }
 
-// TestEveryRepoScopedCallRefusesARepoOutsideTheAllowList is D4 at the client
-// level: the allow-list is a property of the configured client, so it holds
-// even for a caller that reached the client without asking the gate.
-func TestEveryRepoScopedCallRefusesARepoOutsideTheAllowList(t *testing.T) {
+// TestEveryRepoScopedCallRefusesAnExcludedRepo is D4 at the client level: the
+// exclusion is a property of the configured client, so it holds even for a
+// caller that reached the client without asking the gate.
+func TestEveryRepoScopedCallRefusesAnExcludedRepo(t *testing.T) {
 	ts, _, called := newFakeGitHub(t)
-	c := newTestClient(t, ts)
+	c, err := github.NewClient(github.Config{Token: "ghp_test", BaseURL: ts.URL, AllowLoopback: true, Exclude: []string{"evil/*", "lx-wnk/Secret"}})
+	require.NoError(t, err)
 	ctx := context.Background()
 
-	_, err := c.OpenPullRequests(ctx, "evil/repo", 5)
-	require.ErrorIs(t, err, github.ErrRepoNotAllowed)
-	_, err = c.Comment(ctx, "evil/repo", 1, "hi")
-	require.ErrorIs(t, err, github.ErrRepoNotAllowed)
-	_, err = c.MergePullRequest(ctx, "evil/repo", 1, "squash")
-	require.ErrorIs(t, err, github.ErrRepoNotAllowed)
+	for _, repoName := range []string{"evil/repo", "EVIL/Other", "lx-wnk/secret"} {
+		_, err := c.OpenPullRequests(ctx, repoName, 5)
+		require.ErrorIs(t, err, github.ErrRepoNotTracked, repoName)
+		_, err = c.Comment(ctx, repoName, 1, "hi")
+		require.ErrorIs(t, err, github.ErrRepoNotTracked, repoName)
+		_, err = c.MergePullRequest(ctx, repoName, 1, "squash")
+		require.ErrorIs(t, err, github.ErrRepoNotTracked, repoName)
+		_, err = c.HeadSHA(ctx, repoName, 1)
+		require.ErrorIs(t, err, github.ErrRepoNotTracked, repoName)
+		_, err = c.Checks(ctx, repoName, "deadbeef")
+		require.ErrorIs(t, err, github.ErrRepoNotTracked, repoName)
+	}
+	require.False(t, *called, "no request may reach GitHub for an excluded repository")
+}
 
-	require.False(t, *called, "no request may reach GitHub for a repository outside the allow-list")
-	require.False(t, c.AllowsRepo("evil/repo"))
-	require.True(t, c.AllowsRepo("lx-wnk/kontor"))
+// With no github.repos and no github.exclude every repository is tracked, which
+// is why a name that is not an owner/name pair must still be refused: nothing
+// else keeps a path-shaped value out of the request URL.
+func TestCanonicalRepoTracksEverythingButMalformedNames(t *testing.T) {
+	c := clientExcluding(t)
+	got, err := c.CanonicalRepo("Anyone/Anything")
+	require.NoError(t, err)
+	require.Equal(t, "anyone/anything", got, "an unwatched repository reaches the gate in lower case")
+
+	for _, bad := range []string{"", "noslash", "a/b/c", "../orgs/x", "owner/..", "own er/name", "/name", "owner/"} {
+		_, err := c.CanonicalRepo(bad)
+		require.ErrorIs(t, err, github.ErrRepoNotTracked, "%q", bad)
+	}
+}
+
+// Exclusion is matched like GitHub matches names, case-insensitively, and
+// owner/* covers every repository of that owner but not a lookalike owner.
+func TestExcludeMatchesRepositoryNamesCaseInsensitively(t *testing.T) {
+	c := clientExcluding(t, "LX-Wnk/Kontor", "Noisy/*")
+	for repoName, tracked := range map[string]bool{
+		"lx-wnk/kontor":      false,
+		"LX-WNK/KONTOR":      false,
+		"lx-wnk/kontor-fork": true,
+		"lx-wnk/other":       true,
+		"noisy/anything":     false,
+		"NOISY/Thing":        false,
+		"noisy-corp/thing":   true,
+	} {
+		_, err := c.CanonicalRepo(repoName)
+		require.Equal(t, tracked, err == nil, repoName)
+	}
 }
 
 func TestCommentAndMergeReturnTheirResultURLs(t *testing.T) {
@@ -168,35 +224,75 @@ func TestSearchIssuesReportsTheOwningRepository(t *testing.T) {
 	require.Contains(t, last.URL.Query().Get("q"), "flaky")
 }
 
-// TestInvolvedPullRequestsIsNotBoundToTheAllowList proves the search this
-// method runs reaches repositories outside the configured allow-list — the
-// property that makes it different from SearchIssues, whose whole job is to
-// stay inside it.
-func TestInvolvedPullRequestsIsNotBoundToTheAllowList(t *testing.T) {
+// TestInvolvedPullRequestsAsksTwiceAndReachesAnyRepository: a review request is
+// not part of involves:, so it is its own search, and neither search is limited
+// to a list of repositories.
+func TestInvolvedPullRequestsAsksTwiceAndReachesAnyRepository(t *testing.T) {
+	var queries []string
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "/search/issues", r.URL.Path)
-		require.Equal(t, "is:pr is:open involves:@me", r.URL.Query().Get("q"))
+		queries = append(queries, r.URL.Query().Get("q"))
 		_ = json.NewEncoder(w).Encode(map[string]any{"items": []map[string]any{{
-			"number": 7, "title": "Fix the flake",
+			"number": 7, "title": "Fix the flake", "draft": true,
 			"html_url":       "https://github.com/other/repo/pull/7",
 			"repository_url": "https://api.github.com/repos/other/repo",
 			"updated_at":     "2026-09-01T10:00:00Z",
+			"user":           map[string]any{"login": "someone"},
 		}}})
 	}))
 	t.Cleanup(ts.Close)
 
-	c, err := github.NewClient(github.Config{
-		Token: "ghp_test", BaseURL: ts.URL,
-		Repos: []string{"lx-wnk/kontor"}, AllowLoopback: true,
-	})
+	c, err := github.NewClient(github.Config{Token: "ghp_test", BaseURL: ts.URL, AllowLoopback: true})
 	require.NoError(t, err)
 
 	prs, err := c.InvolvedPullRequests(context.Background())
 	require.NoError(t, err)
-	require.Len(t, prs, 1)
-	require.Equal(t, "other/repo", prs[0].Repo, "involves:@me must not be filtered to the configured allow-list")
-	require.Equal(t, 7, prs[0].Number)
-	require.Equal(t, "Fix the flake", prs[0].Title)
+	require.Equal(t, []string{"is:pr is:open involves:@me", "is:pr is:open review-requested:@me"}, queries)
+	require.Len(t, prs, 2, "the caller dedupes a pull request both searches found")
+	require.Equal(t, github.InvolvedItem{
+		Repo: "other/repo", Number: 7, Title: "Fix the flake", Author: "someone", Draft: true,
+		URL: "https://github.com/other/repo/pull/7", UpdatedAt: prs[0].UpdatedAt,
+	}, prs[0])
+	require.False(t, prs[0].UpdatedAt.IsZero())
+
+	queries = nil
+	_, err = c.InvolvedIssues(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, []string{"is:issue is:open involves:@me"}, queries)
+}
+
+// An excluded repository never leaves the client, whatever the search found.
+func TestInvolvedItemsDropExcludedRepositories(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"items":[
+			{"number":1,"title":"kept","html_url":"u1","repository_url":"https://api.github.com/repos/mine/app"},
+			{"number":2,"title":"repo","html_url":"u2","repository_url":"https://api.github.com/repos/Mine/Archive"},
+			{"number":3,"title":"owner","html_url":"u3","repository_url":"https://api.github.com/repos/noisy/anything"},
+			{"number":4,"title":"no repo","html_url":"u4"}
+		]}`))
+	}))
+	t.Cleanup(ts.Close)
+	c, err := github.NewClient(github.Config{Token: "t", BaseURL: ts.URL, AllowLoopback: true, Exclude: []string{"mine/archive", "noisy/*"}})
+	require.NoError(t, err)
+
+	issues, err := c.InvolvedIssues(context.Background())
+	require.NoError(t, err)
+	require.Len(t, issues, 1)
+	require.Equal(t, "mine/app", issues[0].Repo)
+}
+
+func TestHeadSHAReadsThePullRequestHead(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/repos/other/repo/pulls/9", r.URL.Path)
+		_, _ = w.Write([]byte(`{"head":{"sha":"abc123"}}`))
+	}))
+	t.Cleanup(ts.Close)
+	c, err := github.NewClient(github.Config{Token: "t", BaseURL: ts.URL, AllowLoopback: true})
+	require.NoError(t, err)
+
+	sha, err := c.HeadSHA(context.Background(), "other/repo", 9)
+	require.NoError(t, err)
+	require.Equal(t, "abc123", sha)
 }
 
 // TestClientErrorsNeverCarryTheToken: an upstream 401 is the single most
@@ -207,7 +303,7 @@ func TestClientErrorsNeverCarryTheToken(t *testing.T) {
 		_, _ = w.Write([]byte(`{"message":"Bad credentials"}`))
 	}))
 	t.Cleanup(ts.Close)
-	c, err := github.NewClient(github.Config{Token: "ghp_supersecret", BaseURL: ts.URL, Repos: []string{"lx-wnk/kontor"}, AllowLoopback: true})
+	c, err := github.NewClient(github.Config{Token: "ghp_supersecret", BaseURL: ts.URL, Watch: []string{"lx-wnk/kontor"}, AllowLoopback: true})
 	require.NoError(t, err)
 
 	_, err = c.OpenPullRequests(context.Background(), "lx-wnk/kontor", 5)
@@ -216,7 +312,7 @@ func TestClientErrorsNeverCarryTheToken(t *testing.T) {
 }
 
 func TestNewClientRefusesAnUnparseableBaseURL(t *testing.T) {
-	_, err := github.NewClient(github.Config{Token: "t", BaseURL: "://nope", Repos: []string{"a/b"}})
+	_, err := github.NewClient(github.Config{Token: "t", BaseURL: "://nope", Watch: []string{"a/b"}})
 	require.Error(t, err)
 }
 
@@ -231,7 +327,7 @@ func TestNewClientRequiresLoopbackOptOut(t *testing.T) {
 	}))
 	t.Cleanup(ts.Close)
 
-	c, err := github.NewClient(github.Config{Token: "t", BaseURL: ts.URL, Repos: []string{"lx-wnk/kontor"}})
+	c, err := github.NewClient(github.Config{Token: "t", BaseURL: ts.URL, Watch: []string{"lx-wnk/kontor"}})
 	require.NoError(t, err)
 
 	_, err = c.OpenPullRequests(context.Background(), "lx-wnk/kontor", 5)
@@ -277,16 +373,6 @@ func TestChecksReportsNoneWhenGitHubHasNoCheckRuns(t *testing.T) {
 	require.Zero(t, summary.Total)
 }
 
-// TestChecksRefusesARepoOutsideTheAllowList is D4 at the client level, same
-// as TestEveryRepoScopedCallRefusesARepoOutsideTheAllowList.
-func TestChecksRefusesARepoOutsideTheAllowList(t *testing.T) {
-	ts, _, called := newFakeGitHub(t)
-	c := newTestClient(t, ts)
-	_, err := c.Checks(context.Background(), "evil/repo", "deadbeef")
-	require.ErrorIs(t, err, github.ErrRepoNotAllowed)
-	require.False(t, *called)
-}
-
 func TestChecksRefusesAnEmptySHAWithoutCallingGitHub(t *testing.T) {
 	ts, _, called := newFakeGitHub(t)
 	_, err := newTestClient(t, ts).Checks(context.Background(), "lx-wnk/kontor", "")
@@ -305,7 +391,7 @@ func TestStatusErrorDistinguishesNotFoundFromForbidden(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"message": "test message"})
 	}))
 	t.Cleanup(ts.Close)
-	c, err := github.NewClient(github.Config{Token: "t", BaseURL: ts.URL, Repos: []string{"lx-wnk/kontor"}, AllowLoopback: true})
+	c, err := github.NewClient(github.Config{Token: "t", BaseURL: ts.URL, Watch: []string{"lx-wnk/kontor"}, AllowLoopback: true})
 	require.NoError(t, err)
 
 	_, err = c.OpenPullRequests(context.Background(), "lx-wnk/kontor", 5)
@@ -322,101 +408,59 @@ func TestStatusErrorDistinguishesNotFoundFromForbidden(t *testing.T) {
 	require.NotEqual(t, notFound.StatusCode, forbidden.StatusCode, "404 and 403 must be distinguishable, not collapsed into one opaque error")
 }
 
-// TestBoundQueryRefusesACallerSuppliedScopeQualifier pins the security
-// property, not the string-building. GitHub unions repeated repo:/org:/user:
-// qualifiers — verified against the live API: `test repo:golang/go` returns
-// 31445 hits, `test repo:nodejs/node` 46437, and both together 77882, the
-// exact sum — so a caller-supplied one is a second branch of the same OR and
-// reaches a repository the allow-list never named. Appending cannot bound a
-// query that is free to widen itself.
-func TestBoundQueryRefusesACallerSuppliedScopeQualifier(t *testing.T) {
-	c := clientWithRepos(t, "lx-wnk/kontor")
+// A query that names no scope would read all of public GitHub through the
+// user's token, so it is kept to what the user is involved in.
+func TestBoundQueryScopesAnUnscopedQueryToTheUser(t *testing.T) {
+	require.Equal(t, "crash on startup involves:@me", github.BoundQuery("crash on startup"))
+	// A bare word that merely contains a qualifier's letters is not a qualifier
+	// (the check is per whitespace-separated field), and neither is a negated one.
+	require.Equal(t, "repository refactor involves:@me", github.BoundQuery("repository refactor"))
+	require.Equal(t, "bug -repo:a/b involves:@me", github.BoundQuery("bug -repo:a/b"))
+}
 
+func TestBoundQueryLeavesAScopedQueryAlone(t *testing.T) {
 	for _, query := range []string{
-		"secret repo:othercorp/private",
-		"secret org:othercorp",
-		"secret user:someone",
-		// owner: unions exactly like repo: and was missing from the first
-		// version of this list, so a caller reached repositories the operator
-		// never named. Measured live: `test repo:golang/go` = 31451 hits,
-		// `test owner:nodejs` = 80920, both together = 112371 — the exact sum.
-		"secret owner:othercorp",
-		"secret REPO:OtherCorp/Private",
-		"repo:othercorp/private",
+		"bug repo:lx-wnk/other", "bug org:lx-wnk", "bug user:lx-wnk", "bug owner:lx-wnk",
+		"bug REPO:Lx-Wnk/Other", "bug involves:someone",
 	} {
-		got, err := c.BoundQuery(query)
-		require.ErrorIs(t, err, github.ErrQueryWidensScope, "query %q must be refused", query)
-		require.Empty(t, got, "a refused query must yield no string a caller could send anyway")
+		require.Equal(t, query, github.BoundQuery(query))
 	}
 }
 
-func TestBoundQueryAppendsEveryAllowedRepository(t *testing.T) {
-	c := clientWithRepos(t, "lx-wnk/kontor", "lx-wnk/other")
-
-	got, err := c.BoundQuery("crash on startup")
-	require.NoError(t, err)
-	require.Equal(t, "crash on startup repo:lx-wnk/kontor repo:lx-wnk/other", got)
-}
-
-// A bare word that merely contains a qualifier's letters is not a qualifier —
-// the check is per whitespace-separated field, so "superuser:x" would be a
-// false positive and "repository" must not trip it either.
-func TestBoundQueryDoesNotRefuseAnOrdinaryWord(t *testing.T) {
-	c := clientWithRepos(t, "lx-wnk/kontor")
-
-	got, err := c.BoundQuery("repository refactor")
-	require.NoError(t, err)
-	require.Equal(t, "repository refactor repo:lx-wnk/kontor", got)
-}
-
-// A qualifier naming a repository the operator already listed narrows a
-// multi-repo search rather than widening it — the commonest refinement there
-// is — so refusing it would be a usability regression with no security gain.
-func TestBoundQueryAllowsNarrowingToAnAllowedRepository(t *testing.T) {
-	c := clientWithRepos(t, "lx-wnk/kontor", "lx-wnk/other")
-
-	got, err := c.BoundQuery("bug repo:lx-wnk/other")
-	require.NoError(t, err)
-	require.Contains(t, got, "repo:lx-wnk/other")
-}
-
-// The allow-list must hold on the answer, not only on the question. Refusing
-// self-widening queries relies on a denylist of GitHub's scope qualifiers being
-// complete, and it was not — `owner:` was missing. This pins the boundary that
-// does not depend on that list: a hit outside the allow-list is dropped however
-// it entered the result set.
-func TestSearchIssuesDropsAHitOutsideTheAllowList(t *testing.T) {
+// Excluded repositories are dropped from the answer, not the question: bounding
+// the query alone would rely on a list of GitHub's scope qualifiers being
+// complete, and `owner:` once proved it was not.
+func TestSearchIssuesDropsAHitInAnExcludedRepository(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"items":[
-			{"number":1,"title":"listed","html_url":"https://x.test/1","repository_url":"https://api.github.com/repos/lx-wnk/kontor"},
-			{"number":2,"title":"NOT listed","html_url":"https://x.test/2","repository_url":"https://api.github.com/repos/othercorp/private"}
+			{"number":1,"title":"tracked","html_url":"https://x.test/1","repository_url":"https://api.github.com/repos/lx-wnk/kontor"},
+			{"number":2,"title":"excluded","html_url":"https://x.test/2","repository_url":"https://api.github.com/repos/OtherCorp/Private"}
 		]}`))
 	}))
 	t.Cleanup(ts.Close)
 
-	hits, err := newTestClient(t, ts).SearchIssues(context.Background(), "anything")
+	c, err := github.NewClient(github.Config{Token: "t", BaseURL: ts.URL, AllowLoopback: true, Exclude: []string{"othercorp/*"}})
+	require.NoError(t, err)
+	hits, err := c.SearchIssues(context.Background(), "anything")
 	require.NoError(t, err)
 	require.Len(t, hits, 1)
 	require.Equal(t, "lx-wnk/kontor", hits[0].Repo)
 }
 
-func TestAllowListMatchesRepositoryNamesCaseInsensitively(t *testing.T) {
+func TestWatchedRepositoriesKeepTheirSpellingAndExclusionWinsOverWatching(t *testing.T) {
 	ts, _, called := newFakeGitHub(t)
 	c, err := github.NewClient(github.Config{
 		Token: "ghp_test", BaseURL: ts.URL, AllowLoopback: true,
-		Repos: []string{"LX-Wnk/Kontor", "other/repo"},
+		Watch:   []string{"LX-Wnk/Kontor", "other/repo", "noisy/thing"},
+		Exclude: []string{"noisy/*"},
 	})
 	require.NoError(t, err)
 
-	require.True(t, c.AllowsRepo("lx-wnk/kontor"))
-	require.True(t, c.AllowsRepo("OTHER/REPO"))
-	require.False(t, c.AllowsRepo("lx-wnk/kontor-fork"))
-
-	configured, ok := c.CanonicalRepo("lx-wnk/KONTOR")
-	require.True(t, ok)
+	require.Equal(t, []string{"LX-Wnk/Kontor", "other/repo"}, c.Watched(), "an excluded repository is not watched")
+	configured, err := c.CanonicalRepo("lx-wnk/KONTOR")
+	require.NoError(t, err)
 	require.Equal(t, "LX-Wnk/Kontor", configured)
-	require.Equal(t, []string{"LX-Wnk/Kontor", "other/repo"}, c.Repos())
 
 	prs, err := c.OpenPullRequests(context.Background(), "lx-wnk/kontor", 5)
 	require.NoError(t, err)
@@ -424,7 +468,7 @@ func TestAllowListMatchesRepositoryNamesCaseInsensitively(t *testing.T) {
 	require.True(t, *called)
 }
 
-func TestSearchHitsCarryTheConfiguredRepoSpelling(t *testing.T) {
+func TestSearchHitsCarryTheWatchedRepoSpelling(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"items":[
@@ -439,8 +483,8 @@ func TestSearchHitsCarryTheConfiguredRepoSpelling(t *testing.T) {
 	require.Len(t, hits, 1)
 	require.Equal(t, "lx-wnk/kontor", hits[0].Repo)
 
-	involved, err := c.InvolvedPullRequests(context.Background())
+	involved, err := c.InvolvedIssues(context.Background())
 	require.NoError(t, err)
 	require.Len(t, involved, 1)
-	require.Equal(t, "lx-wnk/kontor", involved[0].Repo)
+	require.Equal(t, "lx-wnk/kontor", involved[0].Repo, "a search hit groups with the watched repository's own pull requests")
 }

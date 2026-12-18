@@ -17,11 +17,11 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/validation"
 )
 
-// ErrRepoNotAllowed is returned for any repository outside github.repos. It is
-// a sentinel so the HTTP handler and the MCP tools can answer 403/refuse
-// without string-matching, and so a test can prove the refusal happened before
-// any request was made.
-var ErrRepoNotAllowed = errors.New("github: repository is not in the configured allow-list")
+// ErrRepoNotTracked is returned for a repository github.exclude lists, or a
+// name that is not an owner/name pair. It is a sentinel so the HTTP handler and
+// the MCP tools can answer 403/refuse without string-matching, and so a test can
+// prove the refusal happened before any request was made.
+var ErrRepoNotTracked = errors.New("github: repository is not tracked")
 
 // StatusError is a non-2xx response from the GitHub API. It carries the code
 // so a caller can distinguish absence from refusal — an HTTP route and an MCP
@@ -43,29 +43,34 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("github: %s %s: unexpected status %d: %s", e.Method, e.Path, e.StatusCode, e.Message)
 }
 
-// ParseRepos splits a comma-separated github.repos setting into owner/name
-// pairs, refusing anything that is not exactly one owner and one name. An
-// empty string parses to an empty list, which is how the application is
-// switched off. An entry repeating an earlier one in another case is dropped,
-// keeping the first spelling, because the allow-list is case-insensitive.
-func ParseRepos(raw string) ([]string, error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return nil, nil
-	}
+// ParseRepos splits a comma-separated github.repos setting (the repositories
+// to always list) into owner/name pairs, refusing anything that is not exactly
+// one owner and one name. An empty string parses to an empty list. An entry
+// repeating an earlier one in another case is dropped, keeping the first
+// spelling, because GitHub names are case-insensitive.
+func ParseRepos(raw string) ([]string, error) { return parseList("github.repos", raw, false) }
+
+// ParseExclude splits a comma-separated github.exclude setting into entries
+// that are an owner/name pair or owner/* for everything an owner holds. Like
+// ParseRepos it refuses a malformed entry rather than skipping it: a skipped
+// exclusion would track a repository the user asked not to see.
+func ParseExclude(raw string) ([]string, error) { return parseList("github.exclude", raw, true) }
+
+func parseList(setting, raw string, ownerWildcard bool) ([]string, error) {
 	var out []string
 	seen := make(map[string]bool)
-	for _, part := range strings.Split(trimmed, ",") {
+	for _, part := range strings.Split(raw, ",") {
 		entry := strings.TrimSpace(part)
 		if entry == "" {
 			continue
 		}
 		owner, name, ok := strings.Cut(entry, "/")
 		if !ok || owner == "" || name == "" || strings.Contains(name, "/") {
-			return nil, fmt.Errorf("github.repos: %q is not an owner/name pair", entry)
+			return nil, fmt.Errorf("%s: %q is not an owner/name pair", setting, entry)
 		}
-		if !validSegment(owner) || !validSegment(name) {
-			return nil, fmt.Errorf("github.repos: %q contains characters that are not valid in a repository path", entry)
+		wildcard := ownerWildcard && name == "*"
+		if !validSegment(owner) || (!wildcard && !validSegment(name)) {
+			return nil, fmt.Errorf("%s: %q contains characters that are not valid in a repository path", setting, entry)
 		}
 		if key := strings.ToLower(entry); !seen[key] {
 			seen[key] = true
@@ -75,17 +80,17 @@ func ParseRepos(raw string) ([]string, error) {
 	return out, nil
 }
 
-// validSegment is the shape of one owner or name segment of a github.repos
-// entry. Deliberately stricter than GitHub's own rules: it exists to make the
-// allow-list unambiguous, so a value that could be read two ways is refused
-// rather than normalised.
+// validSegment is the shape of one owner or name segment of a repository
+// name. Deliberately stricter than GitHub's own rules: it keeps a request path
+// and an exclude entry unambiguous, so a value that could be read two ways is
+// refused rather than normalised.
 //
 // "." and ".." are refused outright even though '.' is otherwise an allowed
 // character (real repository names such as "my.repo" contain one) — a
 // segment that is ENTIRELY dots is never a legitimate owner or name, and
 // allowing it would accept a path-traversal-shaped entry such as "owner/.."
-// unchanged instead of refusing it (D4: the allow-list must be unambiguous,
-// not normalised).
+// unchanged instead of refusing it (D4: a name must be unambiguous, not
+// normalised).
 func validSegment(s string) bool {
 	if s == "" || strings.Trim(s, ".") == "" {
 		return false
@@ -101,12 +106,17 @@ func validSegment(s string) bool {
 	return true
 }
 
-// Config configures a GitHub Client. Token and Repos are required; BaseURL
-// defaults to the public API when empty.
+// Config configures a GitHub Client. Token is required; BaseURL defaults to
+// the public API when empty.
 type Config struct {
 	Token   string
 	BaseURL string
-	Repos   []string
+	// Watch lists repositories whose open pull requests are always listed, even
+	// ones the user is not involved in (github.repos).
+	Watch []string
+	// Exclude lists what is never tracked: owner/name or owner/* entries
+	// (github.exclude).
+	Exclude []string
 	// AllowLoopback disables validation.SafeDialContext for this client. It
 	// exists for httptest servers, which listen on loopback — the address the
 	// guard refuses by design. Production wiring (serverapp.buildGitHubClient)
@@ -116,17 +126,18 @@ type Config struct {
 
 // Client talks to one GitHub API host on behalf of the configured token.
 //
-// It enforces the repository allow-list and nothing else. Capability checks
-// belong to the callers (the HTTP handler and the MCP tools), which run them
-// BEFORE calling in: a caller reaching this client directly bypasses the
-// capability gate, exactly as apps/obsidian's Client does, and that is a
-// stated property rather than an oversight.
+// It tracks every repository the token can see except the excluded ones, and
+// nothing more. Capability checks belong to the callers (the HTTP handler and
+// the MCP tools), which run them BEFORE calling in: a caller reaching this
+// client directly bypasses the capability gate, exactly as apps/obsidian's
+// Client does, and that is a stated property rather than an oversight.
 type Client struct {
-	http    *http.Client
-	baseURL *url.URL
-	token   string
-	repos   map[string]string // lower-cased owner/name -> configured spelling
-	order   []string
+	http     *http.Client
+	baseURL  *url.URL
+	token    string
+	watched  map[string]string // lower-cased owner/name -> configured spelling
+	order    []string
+	excluded map[string]bool // lower-cased owner/name or owner/*
 }
 
 // NewClient validates cfg and builds a Client.
@@ -153,10 +164,6 @@ func NewClient(cfg Config) (*Client, error) {
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return nil, fmt.Errorf("github: BaseURL %q is not an absolute URL", cfg.BaseURL)
 	}
-	if len(cfg.Repos) == 0 {
-		return nil, errors.New("github: at least one repository is required")
-	}
-
 	transport := &http.Transport{}
 	if cfg.AllowLoopback {
 		transport.DialContext = (&net.Dialer{Timeout: 10 * time.Second}).DialContext
@@ -165,46 +172,73 @@ func NewClient(cfg Config) (*Client, error) {
 	}
 
 	c := &Client{
-		http:    &http.Client{Timeout: 20 * time.Second, Transport: transport},
-		baseURL: u,
-		token:   cfg.Token,
-		repos:   make(map[string]string, len(cfg.Repos)),
-		order:   append([]string(nil), cfg.Repos...),
+		http:     &http.Client{Timeout: 20 * time.Second, Transport: transport},
+		baseURL:  u,
+		token:    cfg.Token,
+		watched:  make(map[string]string, len(cfg.Watch)),
+		excluded: make(map[string]bool, len(cfg.Exclude)),
 	}
-	for _, r := range cfg.Repos {
-		c.repos[strings.ToLower(r)] = r
+	for _, e := range cfg.Exclude {
+		c.excluded[strings.ToLower(e)] = true
+	}
+	for _, r := range cfg.Watch {
+		// Exclusion wins over watching.
+		if !c.isExcluded(r) {
+			c.watched[strings.ToLower(r)] = r
+			c.order = append(c.order, r)
+		}
 	}
 	return c, nil
 }
 
-// Repos returns the configured allow-list in its configured order. A copy, so
-// a caller cannot reorder the client's own list.
-func (c *Client) Repos() []string {
+// Watched returns the repositories to always list, in configured order. A copy,
+// so a caller cannot reorder the client's own list.
+func (c *Client) Watched() []string {
 	return append([]string(nil), c.order...)
 }
 
-// AllowsRepo reports whether name is in the allow-list. Callers use this to
-// refuse a repository BEFORE consulting the capability gate (spec D4): a
-// repository outside the list is refused without a capability question ever
-// being asked, and the same owner/name string then goes to both the gate and
-// the client.
-func (c *Client) AllowsRepo(name string) bool {
-	_, ok := c.CanonicalRepo(name)
-	return ok
+// isExcluded reports whether github.exclude covers repo, an owner/name pair in
+// any case: the repository itself or everything its owner holds.
+func (c *Client) isExcluded(repo string) bool {
+	repo = strings.ToLower(repo)
+	owner, _, _ := strings.Cut(repo, "/")
+	return c.excluded[repo] || c.excluded[owner+"/*"]
 }
 
-// CanonicalRepo returns name in its configured spelling. GitHub treats
-// owner/name case-insensitively, so the allow-list does too.
-func (c *Client) CanonicalRepo(name string) (string, bool) {
-	configured, ok := c.repos[strings.ToLower(name)]
-	return configured, ok
+// display returns repo in the spelling github.repos gave it, else as GitHub
+// reported it, so a pull request found by the watched list and by search groups
+// under one name.
+func (c *Client) display(repo string) string {
+	if configured, ok := c.watched[strings.ToLower(repo)]; ok {
+		return configured
+	}
+	return repo
+}
+
+// CanonicalRepo returns the one spelling of name that the capability gate and
+// the client both act on, or an error wrapping ErrRepoNotTracked when name is
+// not an owner/name pair or github.exclude covers it (spec D4: this check runs
+// before the gate, and is what keeps a request path well-formed now that any
+// repository, not only a listed one, can be named). GitHub treats names
+// case-insensitively and grant patterns do not, so the spelling is fixed: the
+// one in github.repos for a watched repository, lower case for any other.
+func (c *Client) CanonicalRepo(name string) (string, error) {
+	owner, repoName, ok := strings.Cut(name, "/")
+	if !ok || !validSegment(owner) || !validSegment(repoName) {
+		return "", fmt.Errorf("%w: %q is not an owner/name pair", ErrRepoNotTracked, name)
+	}
+	if c.isExcluded(name) {
+		return "", fmt.Errorf("%w: %s is excluded by github.exclude", ErrRepoNotTracked, name)
+	}
+	if configured, ok := c.watched[strings.ToLower(name)]; ok {
+		return configured, nil
+	}
+	return strings.ToLower(name), nil
 }
 
 func (c *Client) checkRepo(name string) error {
-	if !c.AllowsRepo(name) {
-		return fmt.Errorf("%w: %s", ErrRepoNotAllowed, name)
-	}
-	return nil
+	_, err := c.CanonicalRepo(name)
+	return err
 }
 
 // do issues one authenticated request and decodes a JSON answer into out.
@@ -281,11 +315,9 @@ type PullRequest struct {
 }
 
 // OpenPullRequests lists the most recently updated open pull requests in
-// repoName, newest first.
-//
-// One call per repository, rather than a single /search/issues query across
-// all of them: search has its own much lower rate limit and its own eventual
-// consistency, and the summary is the panel a user refreshes most.
+// repoName, newest first. The summary calls it only for the github.repos
+// repositories: everything else comes from the involves search, whose rate limit
+// is much lower but which is one request however many repositories it spans.
 func (c *Client) OpenPullRequests(ctx context.Context, repoName string, limit int) ([]PullRequest, error) {
 	if err := c.checkRepo(repoName); err != nil {
 		return nil, err
@@ -326,60 +358,100 @@ func (c *Client) OpenPullRequests(ctx context.Context, repoName string, limit in
 	return out, nil
 }
 
-// InvolvedPullRequest is one open pull request the authenticated user is
-// involved in, found by search rather than one repository's own pull list. It
-// carries its own owner/repo because — unlike OpenPullRequests — the search
-// spans every repository GitHub will show this token, not only the
-// configured allow-list.
-type InvolvedPullRequest struct {
+// InvolvedItem is one open pull request or issue the authenticated user is
+// involved in, found by search rather than one repository's own list. It carries
+// its own owner/repo because the search spans every repository GitHub will show
+// this token.
+type InvolvedItem struct {
 	Repo      string
 	Number    int
 	Title     string
+	Author    string
 	URL       string
+	Draft     bool
 	UpdatedAt time.Time
 }
 
+// involvedPageSize is how many hits one search asks for. It is above the
+// summary's caps so that hits dropped for being excluded do not starve them.
+const involvedPageSize = "30"
+
+// pullRequestQueries are the searches that together find "mine to look at".
+// involves: is the author, assignee, mentions and commenter qualifiers ORed; a
+// review request is none of those, so it needs its own search.
+var pullRequestQueries = []string{"is:pr is:open involves:@me", "is:pr is:open review-requested:@me"}
+
 // InvolvedPullRequests lists open pull requests the authenticated user is
-// involved in anywhere on GitHub, newest first. It is the counterpart to
-// OpenPullRequests: that method answers "what's open in the repositories
-// this operator configured", this one answers "what's mine to look at", and
-// the caller merges the two. Like SearchIssues, the allow-list plays no role
-// in the request itself — a caller that wants the answer bounded to the
-// configured repositories must filter it after the fact.
-func (c *Client) InvolvedPullRequests(ctx context.Context) ([]InvolvedPullRequest, error) {
+// involved in or has been asked to review anywhere on GitHub, newest first per
+// search. A pull request found by both searches appears twice; the caller
+// dedupes by repository and number.
+func (c *Client) InvolvedPullRequests(ctx context.Context) ([]InvolvedItem, error) {
+	var out []InvolvedItem
+	for _, q := range pullRequestQueries {
+		items, err := c.searchOpen(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, items...)
+	}
+	return out, nil
+}
+
+// InvolvedIssues lists open issues the authenticated user is involved in
+// anywhere on GitHub, newest first.
+func (c *Client) InvolvedIssues(ctx context.Context) ([]InvolvedItem, error) {
+	return c.searchOpen(ctx, "is:issue is:open involves:@me")
+}
+
+// searchOpen runs one search and drops every hit github.exclude covers, so an
+// excluded repository never reaches a caller whatever the query asked for.
+func (c *Client) searchOpen(ctx context.Context, query string) ([]InvolvedItem, error) {
 	var raw struct {
 		Items []struct {
 			Number        int       `json:"number"`
 			Title         string    `json:"title"`
 			HTMLURL       string    `json:"html_url"`
 			RepositoryURL string    `json:"repository_url"`
+			Draft         bool      `json:"draft"`
 			UpdatedAt     time.Time `json:"updated_at"`
+			User          struct {
+				Login string `json:"login"`
+			} `json:"user"`
 		} `json:"items"`
 	}
-	q := url.Values{
-		"q":        {"is:pr is:open involves:@me"},
-		"sort":     {"updated"},
-		"order":    {"desc"},
-		"per_page": {"20"},
-	}
+	q := url.Values{"q": {query}, "sort": {"updated"}, "order": {"desc"}, "per_page": {involvedPageSize}}
 	if err := c.do(ctx, http.MethodGet, "/search/issues", q, nil, &raw); err != nil {
 		return nil, err
 	}
-	out := make([]InvolvedPullRequest, 0, len(raw.Items))
+	out := make([]InvolvedItem, 0, len(raw.Items))
 	for _, item := range raw.Items {
 		repo := repoFromAPIURL(item.RepositoryURL)
-		if repo == "" {
+		if repo == "" || c.isExcluded(repo) {
 			continue
 		}
-		if configured, ok := c.CanonicalRepo(repo); ok {
-			repo = configured
-		}
-		out = append(out, InvolvedPullRequest{
-			Repo: repo, Number: item.Number, Title: item.Title,
-			URL: item.HTMLURL, UpdatedAt: item.UpdatedAt,
+		out = append(out, InvolvedItem{
+			Repo: c.display(repo), Number: item.Number, Title: item.Title, Author: item.User.Login,
+			URL: item.HTMLURL, Draft: item.Draft, UpdatedAt: item.UpdatedAt,
 		})
 	}
 	return out, nil
+}
+
+// HeadSHA returns the head commit of one pull request. A search hit carries
+// none, and the check-run lookup needs it.
+func (c *Client) HeadSHA(ctx context.Context, repoName string, number int) (string, error) {
+	if err := c.checkRepo(repoName); err != nil {
+		return "", err
+	}
+	var raw struct {
+		Head struct {
+			SHA string `json:"sha"`
+		} `json:"head"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/repos/"+repoName+"/pulls/"+strconv.Itoa(number), nil, nil, &raw); err != nil {
+		return "", err
+	}
+	return raw.Head.SHA, nil
 }
 
 // CheckState is the coarse state of a commit's check runs, collapsed from
@@ -395,10 +467,6 @@ const (
 	// commit, or the lookup itself failed — see Checks and handler.summary,
 	// which never lets a check-run failure blank an otherwise-working PR.
 	CheckStateNone CheckState = "none"
-	// CheckStateNotTracked means the repository is outside the configured
-	// allow-list, so no check-run lookup was attempted. Checks never returns
-	// it; handler.summary sets it.
-	CheckStateNotTracked CheckState = "not_tracked"
 )
 
 // CheckSummary is the aggregate check-run state of one commit.
@@ -418,8 +486,8 @@ func (c *Client) Checks(ctx context.Context, repoName, sha string) (CheckSummary
 	if err := c.checkRepo(repoName); err != nil {
 		return CheckSummary{}, err
 	}
-	// A search hit carries no head SHA; without this the request goes out as
-	// /commits//check-runs and spends rate limit on an answer about no commit.
+	// Without this the request goes out as /commits//check-runs and spends rate
+	// limit on an answer about no commit.
 	if sha == "" {
 		return CheckSummary{}, errors.New("github: check runs need a commit SHA")
 	}
@@ -476,10 +544,10 @@ type SearchHit struct {
 // SearchIssues runs one GitHub issue search.
 //
 // Unlike every other call here it names no single repository, so there is no
-// allow-list check to make against a target — the query itself decides what it
-// reaches. The callers narrow it instead: the HTTP route and the MCP tool both
-// append a repo: qualifier per configured repository before calling in, so a
-// search can never report a repository the operator did not list.
+// target to check: the query decides what it reaches, and a hit in a repository
+// github.exclude covers is dropped from the answer however it got into the
+// result set. Bounding the query instead would mean trusting a list of GitHub's
+// scope qualifiers to be complete, and `owner:` once proved it was not.
 func (c *Client) SearchIssues(ctx context.Context, query string) ([]SearchHit, error) {
 	var raw struct {
 		Items []struct {
@@ -495,19 +563,11 @@ func (c *Client) SearchIssues(ctx context.Context, query string) ([]SearchHit, e
 	out := make([]SearchHit, 0, len(raw.Items))
 	for _, item := range raw.Items {
 		repo := repoFromAPIURL(item.RepositoryURL)
-		// The allow-list is enforced on the ANSWER, not only on the question.
-		// Bounding the query alone means trusting a denylist of GitHub's scope
-		// qualifiers to be complete, and it was not: `owner:` unions exactly
-		// like `repo:` and was missed, so a caller reached repositories the
-		// operator never listed. Every qualifier GitHub adds next would reopen
-		// that. A hit whose repository is not in the allow-list is dropped here
-		// no matter how it got into the result set.
-		configured, ok := c.CanonicalRepo(repo)
-		if !ok {
+		if repo == "" || c.isExcluded(repo) {
 			continue
 		}
 		out = append(out, SearchHit{
-			Repo:   configured,
+			Repo:   c.display(repo),
 			Number: item.Number,
 			Title:  item.Title,
 			URL:    item.HTMLURL,
@@ -582,50 +642,21 @@ func (c *Client) MergePullRequest(ctx context.Context, repoName string, number i
 	return out.SHA, nil
 }
 
-// ErrQueryWidensScope is returned for a search query that carries its own
-// scope qualifier. Callers map it to a 4xx: it is the caller's input that is
-// wrong, not the operator's configuration.
-var ErrQueryWidensScope = errors.New("github: the search query may not carry its own repo:, org: or user: qualifier")
+// scopeQualifiers are the search qualifiers that name where to look. A query
+// carrying one chose its own scope.
+var scopeQualifiers = []string{"repo:", "org:", "user:", "owner:", "involves:"}
 
-// scopeQualifiers are the search qualifiers that name where to look. GitHub
-// unions repeated occurrences of these, so one supplied by the caller is a
-// second branch of the same OR, not a narrowing of the first.
-var scopeQualifiers = []string{"repo:", "org:", "user:", "owner:"}
-
-// BoundQuery bounds a search to the allow-list by appending one repo:
-// qualifier per configured repository.
-//
-// It refuses a query that already carries a scope qualifier, and that refusal
-// is the security-relevant half. GitHub ORs repeated repo:/org:/user:
-// qualifiers, so a caller-supplied `repo:other/private` does not get
-// intersected by the appended ones — it joins them, and the search reaches a
-// repository the operator never listed. Appending cannot bound a query that is
-// free to widen itself, so the widening is rejected instead.
-//
-// Verified against the live API rather than assumed: `test repo:golang/go`
-// returns 31445 hits, `test repo:nodejs/node` 46437, and the two qualifiers
-// together 77882 — the exact sum, which is a union.
-func (c *Client) BoundQuery(query string) (string, error) {
-	for _, field := range strings.Fields(query) {
-		bare := strings.ToLower(strings.TrimPrefix(field, "-"))
+// BoundQuery keeps a search inside what the user tracks: a query that names no
+// scope of its own gets involves:@me appended, because an unscoped search would
+// otherwise read all of public GitHub through the user's token. Excluded
+// repositories are dropped from the answer by SearchIssues, not here.
+func BoundQuery(query string) string {
+	for _, field := range strings.Fields(strings.ToLower(query)) {
 		for _, qualifier := range scopeQualifiers {
-			if !strings.HasPrefix(bare, qualifier) {
-				continue
+			if strings.HasPrefix(field, qualifier) {
+				return query
 			}
-			// Narrowing to a repository the operator already listed is the
-			// commonest refinement of a multi-repo search and widens nothing,
-			// so it passes; anything else names a scope outside the list.
-			if qualifier == "repo:" && c.AllowsRepo(strings.TrimPrefix(bare, "repo:")) {
-				continue
-			}
-			return "", fmt.Errorf("%w (found %q)", ErrQueryWidensScope, field)
 		}
 	}
-	var b strings.Builder
-	b.WriteString(query)
-	for _, name := range c.order {
-		b.WriteString(" repo:")
-		b.WriteString(name)
-	}
-	return b.String(), nil
+	return query + " involves:@me"
 }

@@ -172,18 +172,46 @@ describe('gitHubPanel', () => {
     wrapper.unmount()
   })
 
-  it('lists pull requests newest first across repositories and offers merge only where the server allows it', async () => {
+  it('lists pull requests newest first across repositories and offers merge on each', async () => {
     const pr = (number: number, updatedAt: string) => ({ number, title: `PR ${number}`, author: 'lx-wnk', url: `https://example.test/${number}`, draft: false, updatedAt })
     stubFetch(200, {
       repos: [
-        { repo: 'lx-wnk/agent-dashboard', mergeable: true, pullRequests: [pr(1, '2026-09-01T10:00:00Z')] },
-        { repo: 'someone/else', mergeable: false, pullRequests: [pr(2, '2026-09-02T10:00:00Z')] },
+        { repo: 'lx-wnk/agent-dashboard', pullRequests: [pr(1, '2026-09-01T10:00:00Z')] },
+        { repo: 'someone/else', pullRequests: [pr(2, '2026-09-02T10:00:00Z')] },
       ],
     })
     const wrapper = await mountPanel()
     expect(wrapper.findAll('[data-testid^="cockpit-github-pr-"]').map(r => r.attributes('data-testid'))).toEqual(['cockpit-github-pr-2', 'cockpit-github-pr-1'])
     expect(wrapper.find('[data-testid="cockpit-github-merge-1"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="cockpit-github-merge-2"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="cockpit-github-merge-2"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  // Issues arrive next to the pull requests, newest first across repositories,
+  // and a repository with only issues is not an empty answer.
+  it('lists issues in their own section', async () => {
+    const issue = (number: number, updatedAt: string) => ({ number, title: `Issue ${number}`, author: 'lx-wnk', url: `https://example.test/issues/${number}`, updatedAt })
+    stubFetch(200, {
+      repos: [
+        { repo: 'lx-wnk/agent-dashboard', pullRequests: [], issues: [issue(7, '2026-09-01T10:00:00Z')] },
+        { repo: 'someone/else', pullRequests: [], issues: [issue(8, '2026-09-02T10:00:00Z')] },
+      ],
+    })
+    const wrapper = await mountPanel()
+    for (const state of markerStates)
+      expect(wrapper.findAll(`[data-testid="cockpit-github-${state}"]`)).toHaveLength(0)
+    expect(wrapper.findAll('[data-testid^="cockpit-github-issue-"]').map(r => r.attributes('data-testid'))).toEqual(['cockpit-github-issue-8', 'cockpit-github-issue-7'])
+    expect(wrapper.get('[data-testid="cockpit-github-issue-7"] a').attributes('href')).toBe('https://example.test/issues/7')
+    expect(wrapper.findAll('[data-testid^="cockpit-github-pr-"]')).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('draws no issues section when there are none', async () => {
+    stubFetch(200, {
+      repos: [{ repo: 'lx-wnk/agent-dashboard', pullRequests: [{ number: 42, title: 'Add the cockpit', author: 'lx-wnk', url: 'https://example.test/42', draft: false, updatedAt: '2026-09-01T10:00:00Z' }] }],
+    })
+    const wrapper = await mountPanel()
+    expect(wrapper.text()).not.toContain('Issues')
     wrapper.unmount()
   })
 
@@ -199,23 +227,6 @@ describe('gitHubPanel', () => {
     const wrapper = await mountPanel()
     expect(wrapper.get('[data-testid="cockpit-github-pr-42"]').text()).toContain('Add the cockpit')
     expect(wrapper.findAll('[data-testid="cockpit-github-checks-42"]')).toHaveLength(0)
-    wrapper.unmount()
-  })
-
-  it('renders not_tracked for a PR whose repo is outside the allow-list', async () => {
-    stubFetch(200, {
-      repos: [{
-        repo: 'other/repo',
-        mergeable: false,
-        pullRequests: [{ number: 99, title: 'External', author: 'someone', url: 'https://example.test/99', draft: false, updatedAt: '2026-09-01T10:00:00Z', checks: { state: 'not_tracked', passed: 0, failed: 0, total: 0, url: 'https://example.test/99/checks' } }],
-      }],
-    })
-    const wrapper = await mountPanel()
-    const checks = wrapper.get('[data-testid="cockpit-github-checks-99"]')
-    expect(checks.text()).toContain('○')
-    expect(checks.text()).toContain('not tracked')
-    expect(checks.text()).not.toContain('-')
-    expect(checks.attributes('title')).toContain('github.repos')
     wrapper.unmount()
   })
 })
@@ -291,7 +302,7 @@ describe('merging from the cockpit', () => {
 
     const text = wrapper.get('[data-testid="cockpit-github-merge-error"]').text()
     expect(text).toContain('github.merge: denied')
-    expect(text).toContain('allow-list')
+    expect(text).toContain('excluded repositories')
     expect(text).toContain('Grants')
     wrapper.unmount()
   })

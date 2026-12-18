@@ -72,6 +72,8 @@ Not an MCP client to a foreign server, not a plugin subprocess.
 
 This mirrors `obsidian_write`, which normalizes the note path *before* the gate and passes the same normalized string to both the check and the client — the lesson being that a value the gate rules on and a value the client acts on must be the same string. Here that string is `owner/name`.
 
+> **Note, 2026-12-18 (ADR-0020): the list is now an exclude list.** Kontor tracks every repository the token can see that the user is involved in; `github.exclude` (`owner/name` or `owner/*`) names what it must not. The ordering D4 fixes stays: the repository check, now "an `owner/name` pair that `github.exclude` does not cover", still runs before `Gate.Authorize` and on the same string, and an excluded repository is still refused without a capability question. What changes is the default: a repository nobody listed is writable once the gate allows it, so the capability gate, with `spend` denied by default, is the real guard for merges rather than a second list. `github.repos` survives only as "always list the open pull requests of these". Because an arbitrary repository no longer has a configured spelling, the gate sees the one in `github.repos` for a watched repository and lower case for any other.
+
 ### D5 — The cockpit becomes the landing view; the agent grid becomes one of its panels
 
 `ActiveView` gains `'cockpit'` and it becomes the default. `'dashboard'` stays a view, so nothing that exists is deleted and the E2E specs that pin it keep passing.

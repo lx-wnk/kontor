@@ -11,9 +11,14 @@ into that section, and the release workflow refuses a tag that has none.
 
 ## [Unreleased]
 
+### Added
+
+- **GitHub tracks every repository, pull request and issue you are involved in.** With nothing but a token (or the GitHub CLI as token source) the GitHub tile now lists your open pull requests and, in a second section, your open issues across all repositories the token can see: authored, assigned, mentioned, commented on, and pull requests you were asked to review. Three searches feed it, so the cost does not grow with the number of repositories, and the check state of a pull request found by search is looked up through its head commit. **Settings › GitHub** has a new **Exclude repositories** field (`github.exclude`): `owner/repo` entries and `owner/*` for everything an owner or organisation holds, case-insensitive. An excluded repository is left out of the tile and of search, and refused for comments and merges. `GET /api/github/summary` gains `issues` on each repository entry. See [GitHub](docs/guides/github.md).
+
 ### Changed
 
 - The release waits up to 60 minutes, not 30, for Apple to notarize the macOS app, so a slow notarization no longer fails the first macOS job.
+- **`github.repos` is no longer an allow-list.** A token is all GitHub needs, so the token-plus-repositories pair rule is gone and saving is never blocked. An install that set `github.repos` keeps what it saw: those repositories still contribute their open pull requests, involved or not (the field, now *Also list pull requests of*, is shown only while it has a value; clear it to drop them). Comments and merges are no longer limited to listed repositories: any repository that is not excluded is writable once the capability gate allows it, and `github.merge` is still denied by default. The summary no longer marks a repository `mergeable`, and a check state is never `not_tracked`. The gate now sees a repository in lower case unless `github.repos` lists it, so write `github.*` grant patterns in lower case. `github_search` and `GET /api/github/search` keep a query that names no `repo:`, `org:`, `user:`, `owner:` or `involves:` to what you are involved in, instead of appending a `repo:` per listed repository. A failed search now fails the summary instead of drawing an empty tile. Decision recorded as ADR-0020; the cockpit spec's D4 carries a dated note.
 
 ### Fixed
 
@@ -21,6 +26,7 @@ into that section, and the release workflow refuses a tag that has none.
 - The whole window no longer scrolls. Screen-reader-only content inside the main pane (for example the hidden data table under the Insights cost chart) took the window as its positioning frame, so it stretched the page below the shell and the sidebar, chart and status bar could be scrolled away over an empty band. The main pane now holds that content and only the panes scroll.
 - The Settings and theme buttons at the foot of the sidebar are labelled rows aligned with the other nav items, instead of bare icons centred under Sessions.
 - The desktop window, its error dialogs, the non-macOS hint (now `kontor serve`), the login page and the hook decision reasons say "Kontor" instead of the old "Agent Dashboard" name.
+- **A missing or logged-out GitHub CLI no longer reads as a boot failure in Settings.** The Token source hint said the server refuses to start; it stays up with GitHub off and the reason in the log.
 
 ## [0.3.0] - 2026-12-18
 

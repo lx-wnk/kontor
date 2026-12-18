@@ -9,7 +9,11 @@ const { repos, loading, error, denied, unconfigured, fetchSummary } = useGitHubS
 onMounted(() => void fetchSummary())
 
 const pullRequests = computed(() => repos.value
-  .flatMap(r => r.pullRequests.map(pr => ({ ...pr, repo: r.repo, mergeable: r.mergeable !== false })))
+  .flatMap(r => r.pullRequests.map(pr => ({ ...pr, repo: r.repo })))
+  .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
+
+const issues = computed(() => repos.value
+  .flatMap(r => (r.issues ?? []).map(issue => ({ ...issue, repo: r.repo })))
   .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
 
 // The route answers 200 with what it could reach and names what it could not,
@@ -34,10 +38,10 @@ const state = computed<PanelState>(() => {
     return 'denied'
   if (error.value)
     return 'failed'
-  if (pullRequests.value.length > 0)
+  if (pullRequests.value.length > 0 || issues.value.length > 0)
     return 'ready'
   // Nothing came back AND something broke: that is a failure, not an empty
-  // answer. Only a clean run with no pull requests is 'empty'.
+  // answer. Only a clean run with nothing open is 'empty'.
   return repoFailures.value.length > 0 ? 'failed' : 'empty'
 })
 
@@ -48,7 +52,6 @@ const CHECK_MARKS: Record<GitHubChecks['state'], string> = {
   failure: 'X',
   pending: '...',
   none: '-',
-  not_tracked: '○',
 }
 
 function checkLabel(checks: GitHubChecks): string {
@@ -61,8 +64,6 @@ function checkLabel(checks: GitHubChecks): string {
       return `${checks.passed + checks.failed}/${checks.total}`
     case 'none':
       return 'no checks'
-    case 'not_tracked':
-      return 'not tracked'
   }
 }
 
@@ -71,8 +72,6 @@ function checkLabel(checks: GitHubChecks): string {
 function checkTitle(checks: GitHubChecks): string {
   if (checks.state === 'none')
     return 'No check runs reported for this pull request'
-  if (checks.state === 'not_tracked')
-    return 'Checks not tracked: add this repository to github.repos in Settings → GitHub (applies after a server restart)'
   return `Checks ${checks.state}: ${checks.passed} passed, ${checks.failed} failed, ${checks.total} total`
 }
 
@@ -103,7 +102,7 @@ async function confirmMerge(pr: { repo: string, number: number, title: string })
     // A 403 is this server refusing, and both of its causes are the operator's
     // to fix, so the message names them rather than guessing which one applies.
     mergeError.value = e instanceof MergeRefused && e.status === 403
-      ? `${e.message} — check Settings → GitHub for the repository allow-list, and Settings → Grants for a github.merge grant.`
+      ? `${e.message} — check Settings → GitHub for excluded repositories, and Settings → Grants for a github.merge grant.`
       : e instanceof Error ? e.message : 'Merge failed.'
   }
   finally {
@@ -113,12 +112,12 @@ async function confirmMerge(pr: { repo: string, number: number, title: string })
 
 const message = computed(() => {
   if (unconfigured.value)
-    return 'Set github.token and github.repos in Settings → GitHub to switch this on.'
+    return 'Connect GitHub in Settings → GitHub to switch this on.'
   if (denied.value)
     return denied.value
   return error.value
     ?? (repoFailures.value.length > 0 ? repoFailures.value.join('; ') : undefined)
-    ?? 'No open pull request in the configured repositories.'
+    ?? 'No open pull requests or issues.'
 })
 </script>
 
@@ -161,7 +160,7 @@ const message = computed(() => {
             >{{ CHECK_MARKS[pr.checks.state] }} {{ checkLabel(pr.checks) }}</span>
           </div>
           <button
-            v-if="pr.mergeable && pending !== `${pr.repo}#${pr.number}`"
+            v-if="pending !== `${pr.repo}#${pr.number}`"
             type="button"
             :data-testid="`cockpit-github-merge-${pr.number}`"
             class="shrink-0 rounded-md border border-line px-2 py-0.5 text-[0.6875rem] text-fg-mute hover:text-fg hover:border-accent"
@@ -169,7 +168,7 @@ const message = computed(() => {
           >
             Merge
           </button>
-          <span v-else-if="pr.mergeable" class="min-w-0 flex items-center gap-1.5">
+          <span v-else class="min-w-0 flex items-center gap-1.5">
             <span :data-testid="`cockpit-github-merge-confirm-text-${pr.number}`" class="min-w-0 truncate text-[0.6875rem] text-fg">
               Merge {{ pr.repo }}#{{ pr.number }} “{{ pr.title }}”?
             </span>
@@ -194,6 +193,30 @@ const message = computed(() => {
         </div>
       </li>
     </ul>
+    <template v-if="issues.length > 0">
+      <h3 class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mt-3 mb-1.5">
+        Issues
+      </h3>
+      <ul class="flex flex-col gap-1.5">
+        <li
+          v-for="issue in issues.slice(0, 20)"
+          :key="`${issue.repo}#${issue.number}`"
+          class="flex flex-col gap-0.5 text-[0.75rem] min-w-0"
+          :data-testid="`cockpit-github-issue-${issue.number}`"
+        >
+          <a :href="issue.url" target="_blank" rel="noopener noreferrer" class="truncate min-w-0 text-fg hover:text-accent">
+            {{ issue.title }}
+          </a>
+          <a
+            :href="issue.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            :title="`${issue.repo}#${issue.number}`"
+            class="min-w-0 truncate text-fg-mute hover:text-accent"
+          >{{ issue.repo }}#{{ issue.number }}</a>
+        </li>
+      </ul>
+    </template>
     <p
       v-if="mergeError"
       data-testid="cockpit-github-merge-error"

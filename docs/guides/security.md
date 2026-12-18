@@ -466,26 +466,37 @@ way `obsidian.apiKey` is and reads back as `********` on every surface except
 (`server/serverapp/di_github.go`) calls to decrypt it. **The token's blast
 radius is whatever repositories it was actually issued for on GitHub's own
 side** — a fine-grained PAT is scoped to a chosen set of repositories at
-creation, unlike a classic PAT's account-wide reach. `github.repos`
-(`owner/name`, comma-separated) is a second, independent boundary this
-project enforces on top of that: `Client.AllowsRepo` refuses any repository
-not on the list before a request is built, so a token issued more broadly
-than intended is still narrowed by this application's own allow-list —
-though that narrowing is enforced here, not on GitHub's side, and does
-nothing about a token whose GitHub-side scope was already too wide.
+creation, unlike a classic PAT's account-wide reach. Inside that reach Kontor
+tracks everything: `github.exclude` (`owner/name` or `owner/*`,
+comma-separated, case-insensitive) is the one boundary this project enforces on
+top of GitHub's own. `Client.CanonicalRepo` refuses an excluded repository, and
+a name that is not an `owner/name` pair, before a request is built, and
+`Client.searchOpen` and `SearchIssues` drop excluded hits from every answer, so
+an excluded repository never reaches a caller however the query reached it.
+That narrowing is enforced here, not on GitHub's side, and does nothing about a
+token whose GitHub-side scope was already too wide. `github.repos`, the
+allow-list this setting replaced (decision D4, spec note of 2026-12-18), is no
+longer a boundary: it only adds repositories whose open pull requests are
+always listed.
 
-**The allow-list runs before the capability gate, not after.**
+**The repository check runs before the capability gate, not after.**
 `Handler.allow` (`server/internal/api/github/handler.go`) and
-`GitHubDeps.authorize` (`server/internal/mcp/tools/github.go`) both check
-`Client.AllowsRepo` first, on the same `owner/name` string the client will
+`GitHubDeps.authorize` (`server/internal/mcp/tools/github.go`) both call
+`Client.CanonicalRepo` first, on the same `owner/name` string the client will
 act on, and only then call `memory.Gate.Authorize`. A grant that names a
 capability but not a repository (`--pattern '*'`) therefore still cannot
-reach a repository outside `github.repos` — the allow-list is not a
-capability question the Decider could ever be asked to widen. `github_search`
-and `GET /api/github/search` apply the same allow-list to the query itself,
-appending a `repo:` qualifier per configured repository before it reaches
-GitHub, rather than filtering the response afterward — the same reasoning
-`obsidian_search`'s `SearchUnderRoot` uses.
+reach an excluded repository, and with no allow-list the shape check is what
+keeps a value like `owner/..` out of a request path. **A repository that is not
+excluded is writable once the gate allows it:** a comment or merge on a
+repository nobody listed is decided by the grants alone, and `github.merge`
+stays denied by default (class `spend`, below). The gate sees the repository in
+one fixed spelling, because GitHub's names are case-insensitive and grant
+patterns are not: the spelling in `github.repos` for a watched repository,
+lower case for any other. **Write `github.*` grant patterns for a repository in
+lower case**; a mixed-case deny pattern would not match a request the gate sees
+in lower case. `github_search` and `GET /api/github/search` name no single
+repository, so they keep an unscoped query to `involves:@me` and filter the
+answer, rather than reading all of public GitHub through the token.
 
 **`github.merge` is class `spend`, deliberately, so it needs no `Asker` to
 stay closed.** `github.read`, `github.search`, and `github.comment` are

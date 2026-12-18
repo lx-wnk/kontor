@@ -86,7 +86,7 @@ func TestGitHubScopesAreGrantableAndImplyCorrectly(t *testing.T) {
 	}
 }
 
-func newGitHubDepsForTest(t *testing.T) (GitHubDeps, repo.GrantRepo, *bool, context.Context) {
+func newGitHubDepsForTest(t *testing.T, exclude ...string) (GitHubDeps, repo.GrantRepo, *bool, context.Context) {
 	t.Helper()
 	bundle, err := db.Open(":memory:")
 	require.NoError(t, err)
@@ -117,7 +117,7 @@ func newGitHubDepsForTest(t *testing.T) (GitHubDeps, repo.GrantRepo, *bool, cont
 
 	client, err := githubapp.NewClient(githubapp.Config{
 		Token: "ghp_supersecret", BaseURL: upstream.URL,
-		Repos: []string{ghTestRepo}, AllowLoopback: true,
+		Watch: []string{ghTestRepo}, Exclude: exclude, AllowLoopback: true,
 	})
 	require.NoError(t, err)
 
@@ -144,7 +144,7 @@ func grantGitHub(t *testing.T, grants repo.GrantRepo, ctx context.Context, capNa
 // TestGitHubMergeDeniedBeforeAnyRequest: class "spend" denies with no grant,
 // and the deny happens before GitHub is contacted. The reason must name the
 // class default (decide.go's defaultEffect), not merely "some error" — a
-// merge refused for the wrong reason (e.g. a repo outside the allow-list, or
+// merge refused for the wrong reason (e.g. an excluded repo, or
 // an ask-required class) would pass a looser assertion just as well.
 func TestGitHubMergeDeniedBeforeAnyRequest(t *testing.T) {
 	deps, _, called, ctx := newGitHubDepsForTest(t)
@@ -173,20 +173,25 @@ func TestGitHubMergeAllowedWithAnExplicitGrant(t *testing.T) {
 	require.True(t, *called)
 }
 
-// TestGitHubToolsRefuseARepoOutsideTheAllowListBeforeTheGate is D4 on the MCP
-// surface: merge is granted globally and the call is still refused, with a
-// message about the allow-list rather than a capability.
-func TestGitHubToolsRefuseARepoOutsideTheAllowListBeforeTheGate(t *testing.T) {
-	deps, grants, called, ctx := newGitHubDepsForTest(t)
+// TestGitHubToolsRefuseAnExcludedRepoBeforeTheGate is D4 on the MCP surface:
+// merge is granted globally and the call is still refused, with a message about
+// the exclusion rather than a capability.
+func TestGitHubToolsRefuseAnExcludedRepoBeforeTheGate(t *testing.T) {
+	deps, grants, called, ctx := newGitHubDepsForTest(t, "evil/*")
 	grantGitHub(t, grants, ctx, githubapp.CapabilityMerge)
 	registry := mcp.ToolRegistry{}
 	RegisterGitHubTools(registry, deps)
 
 	_, err := registry["github_merge"].Handler(ctx, map[string]any{"repo": "evil/repo", "number": float64(1)})
 	require.Error(t, err)
-	require.ErrorContains(t, err, "allow-list")
+	require.ErrorContains(t, err, "excluded")
 	require.NotContains(t, err.Error(), "capability denied")
 	require.False(t, *called)
+
+	// Not excluded and not listed anywhere: writable once the gate allows it.
+	_, err = registry["github_merge"].Handler(ctx, map[string]any{"repo": "someone/else", "number": float64(1)})
+	require.NoError(t, err)
+	require.True(t, *called)
 }
 
 // TestGitHubToolErrorsNeverCarryTheToken is spec §6 row 5 on the MCP surface.
@@ -194,7 +199,7 @@ func TestGitHubToolsRefuseARepoOutsideTheAllowListBeforeTheGate(t *testing.T) {
 // Every capability is granted, so the gate allows every call and each handler
 // actually reaches d.Client — an ungranted call would be denied before the
 // client ever runs, and the local, gate-built strings that produces (the
-// allow-list message, the capability-denial reason) are structurally
+// exclusion message, the capability-denial reason) are structurally
 // incapable of containing a token, proving nothing about this property. The
 // upstream test server answers every request with a non-2xx status, so each
 // handler returns the client-wrapped error built from a *githubapp.StatusError
@@ -228,7 +233,7 @@ func TestGitHubToolErrorsNeverCarryTheToken(t *testing.T) {
 
 	client, err := githubapp.NewClient(githubapp.Config{
 		Token: "ghp_supersecret", BaseURL: upstream.URL,
-		Repos: []string{ghTestRepo}, AllowLoopback: true,
+		Watch: []string{ghTestRepo}, AllowLoopback: true,
 	})
 	require.NoError(t, err)
 

@@ -25,7 +25,7 @@ Scopes are hierarchical — a higher scope implies all lower ones.
 | `memory:write` | Write entries to the system memory store |
 | `obsidian:read` | Read and search notes in the configured Obsidian vault |
 | `obsidian:write` | Create, overwrite, or delete a note in the configured Obsidian vault (implies `obsidian:read`) |
-| `github:read` | List open pull requests and search issues/pull requests in the configured GitHub repositories |
+| `github:read` | List open pull requests and search issues/pull requests in the GitHub repositories you track |
 | `github:write` | Post a comment on a GitHub issue or pull request (implies `github:read`; does **not** imply `github:merge`) |
 | `github:merge` | Merge a GitHub pull request (implies `github:read`; does **not** imply `github:write`) |
 | `keys:manage` | Full access including API key management |
@@ -68,9 +68,9 @@ send it yet.
 `obsidian_write` and `obsidian_delete` are irreversible: a write overwrites any existing note at
 that path, and a delete cannot be undone.
 
-The four `github_*` tools reach the repositories configured under **Settings → GitHub**
-(`server/internal/apps/github`); when `github.token`/`github.repos` are not both set, none of the
-four are registered, for the same reason. `github:write` implies `github:read` but deliberately
+The four `github_*` tools reach every repository you track under **Settings → GitHub**
+(`server/internal/apps/github`: everything but `github.exclude`); when no token is configured, none
+of the four are registered, for the same reason. `github:write` implies `github:read` but deliberately
 **not** `github:merge`, and `github:merge` implies `github:read` but deliberately not `github:write`
 — a key that may comment must not be able to merge by accident, and a key that may merge has no
 business editing discussions. That scope check is the coarser net above the capability gate:

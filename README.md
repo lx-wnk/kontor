@@ -134,7 +134,7 @@ See [Architecture overview](docs/architecture/overview.md) for the full stack, p
 | [Desktop app](docs/guides/desktop.md) | macOS native shell |
 | [Troubleshooting](docs/guides/troubleshooting.md) | Restart, locked out, common issues |
 | [Obsidian vault](docs/guides/obsidian.md) | Local REST API setup and indexing |
-| [GitHub integration](docs/guides/github.md) | Token, repository allow-list, merge from dashboard |
+| [GitHub integration](docs/guides/github.md) | Token, tracked pull requests and issues, excluded repositories, merge from dashboard |
 | [Architecture](docs/architecture/overview.md) | Stack, packages, data flow, pipeline |
 | [Shell statusline](docs/guides/statusline.md) | PS1 integration |
 | [Agent skills](docs/guides/agent-skills.md) | Registry-owned skills |

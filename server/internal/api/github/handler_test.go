@@ -50,10 +50,12 @@ func defaultUpstream(called *bool) http.HandlerFunc {
 // a test can tell deny from ask by the error text alone.
 func newEnvWithUpstream(t *testing.T, upstream http.HandlerFunc) (http.Handler, repo.GrantRepo, context.Context) {
 	t.Helper()
-	return newEnvWithRepos(t, upstream, []string{testRepo})
+	return newEnvWithConfig(t, upstream, githubapp.Config{Watch: []string{testRepo}})
 }
 
-func newEnvWithRepos(t *testing.T, upstream http.HandlerFunc, repos []string) (http.Handler, repo.GrantRepo, context.Context) {
+// newEnvWithConfig is newEnvWithUpstream with the client's repository settings
+// (Watch, Exclude) chosen by the test.
+func newEnvWithConfig(t *testing.T, upstream http.HandlerFunc, cfg githubapp.Config) (http.Handler, repo.GrantRepo, context.Context) {
 	t.Helper()
 	bundle, err := db.Open(":memory:")
 	require.NoError(t, err)
@@ -68,10 +70,8 @@ func newEnvWithRepos(t *testing.T, upstream http.HandlerFunc, repos []string) (h
 	srv := httptest.NewServer(upstream)
 	t.Cleanup(srv.Close)
 
-	client, err := githubapp.NewClient(githubapp.Config{
-		Token: "ghp_supersecret", BaseURL: srv.URL,
-		Repos: repos, AllowLoopback: true,
-	})
+	cfg.Token, cfg.BaseURL, cfg.AllowLoopback = "ghp_supersecret", srv.URL, true
+	client, err := githubapp.NewClient(cfg)
 	require.NoError(t, err)
 
 	h := githubapi.NewHandler(client, memory.Gate{
@@ -85,7 +85,7 @@ func newEnvWithRepos(t *testing.T, upstream http.HandlerFunc, repos []string) (h
 }
 
 // newEnv is newEnvWithUpstream fixed to defaultUpstream, plus a flag
-// reporting whether it was ever reached — the proof every allow-list and
+// reporting whether it was ever reached — the proof every exclusion and
 // gate test needs that GitHub was never called.
 func newEnv(t *testing.T) (http.Handler, repo.GrantRepo, *bool, context.Context) {
 	t.Helper()
@@ -144,23 +144,56 @@ func TestMergeIsAllowedWithAnExplicitGlobalGrant(t *testing.T) {
 	require.True(t, *called)
 }
 
-// TestRepoOutsideTheAllowListIsRefusedBeforeTheGate is spec §6 row 3 and
-// decision D4: no capability question is asked at all.
+// TestExcludedRepoIsRefusedBeforeTheGate is spec §6 row 3 and decision D4: no
+// capability question is asked at all.
 //
 // Deliberately grants NO capability, rather than granting merge globally: a
 // "*" pattern grant matches "evil/repo" too (capability.Match treats a
 // trailing "*" as a prefix check against everything), so if the gate were
-// consulted it would answer allow — and the allow-list check, wherever it
-// ran, would still produce the same 403 "allow-list" refusal either way.
+// consulted it would answer allow — and the exclusion check, wherever it
+// ran, would still produce the same 403 "excluded" refusal either way.
 // With no grant at all, a gate-first bug is distinguishable: the gate alone
 // would deny with "capability denied" (class default), a different message
-// than the allow-list's, and this test would catch the swap.
-func TestRepoOutsideTheAllowListIsRefusedBeforeTheGate(t *testing.T) {
-	h, _, called, _ := newEnv(t)
-	rec := do(t, h, http.MethodPost, "/api/github/merge", `{"repo":"evil/repo","number":1}`)
-	require.Equal(t, http.StatusForbidden, rec.Code)
-	require.Contains(t, rec.Body.String(), "allow-list")
-	require.NotContains(t, rec.Body.String(), "capability denied")
+// than the exclusion's, and this test would catch the swap.
+func TestExcludedRepoIsRefusedBeforeTheGate(t *testing.T) {
+	called := false
+	h, _, _ := newEnvWithConfig(t, defaultUpstream(&called), githubapp.Config{Exclude: []string{"evil/*", "lx-wnk/Secret"}})
+	for _, repoName := range []string{"evil/repo", "EVIL/Other", "lx-wnk/secret"} {
+		rec := do(t, h, http.MethodPost, "/api/github/merge", `{"repo":"`+repoName+`","number":1}`)
+		require.Equal(t, http.StatusForbidden, rec.Code, repoName)
+		require.Contains(t, rec.Body.String(), "excluded", repoName)
+		require.NotContains(t, rec.Body.String(), "capability denied", repoName)
+	}
+	require.False(t, called, "GitHub must not be reached for an excluded repository")
+}
+
+// Writes are not limited to a configured list any more: any repository that is
+// not excluded is writable, and the capability gate is the guard.
+func TestARepoNobodyListedIsWritableOnceTheGateAllows(t *testing.T) {
+	h, grants, called, ctx := newEnv(t)
+	merge := func() *httptest.ResponseRecorder {
+		return do(t, h, http.MethodPost, "/api/github/merge", `{"repo":"someone/else","number":7}`)
+	}
+
+	denied := merge()
+	require.Equal(t, http.StatusForbidden, denied.Code)
+	require.Contains(t, denied.Body.String(), "capability denied", "with no grant the gate, not an allow-list, refuses")
+	require.False(t, *called)
+
+	allowGlobally(t, grants, ctx, githubapp.CapabilityMerge)
+	require.Equal(t, http.StatusOK, merge().Code)
+}
+
+// A name the client would put into a request path unchecked is refused before
+// the gate: with the allow-list gone, nothing else keeps "owner/.." out.
+func TestMalformedRepoIsRefusedBeforeTheGate(t *testing.T) {
+	h, grants, called, ctx := newEnv(t)
+	allowGlobally(t, grants, ctx, githubapp.CapabilityMerge)
+	for _, repoName := range []string{"../orgs/x", "owner/..", "a/b/c", "noslash"} {
+		rec := do(t, h, http.MethodPost, "/api/github/merge", `{"repo":"`+repoName+`","number":1}`)
+		require.Equal(t, http.StatusForbidden, rec.Code, repoName)
+		require.Contains(t, rec.Body.String(), "not an owner/name pair", repoName)
+	}
 	require.False(t, *called)
 }
 
@@ -322,20 +355,33 @@ func TestSummaryChecksLookupFailureDoesNotBlankThePullRequest(t *testing.T) {
 	require.Equal(t, "success", byNumber[1], "the other pull request's checks must be unaffected")
 }
 
-// TestSummaryMergesInvolvedPullRequestsDedupedAndCapped proves the
-// involves:@me search adds pull requests from repositories beyond the
-// configured allow-list, that a search hit duplicating a configured
-// repository's own pull request is dropped in favour of the richer answer,
-// and that the merged total never exceeds summaryPRCap.
+// searchItems answers /search/issues with items only for a query containing
+// every one of want, so a test can give the pull-request and the issue searches
+// different answers.
+func searchItems(w http.ResponseWriter, r *http.Request, items []map[string]any, want ...string) {
+	q := r.URL.Query().Get("q")
+	for _, w := range want {
+		if !strings.Contains(q, w) {
+			items = nil
+		}
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"items": items})
+}
+
+// TestSummaryMergesInvolvedPullRequestsDedupedAndCapped proves the involves:@me
+// search adds pull requests from repositories beyond the watched ones, that a
+// search hit duplicating a watched repository's own pull request is dropped in
+// favour of the richer answer, and that the merged total never exceeds
+// summaryPRCap.
 func TestSummaryMergesInvolvedPullRequestsDedupedAndCapped(t *testing.T) {
 	h, grants, ctx := newEnvWithUpstream(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/pulls"):
-			_ = json.NewEncoder(w).Encode([]map[string]any{summaryPullFixture(42, "configured", "sha-42")})
+			_ = json.NewEncoder(w).Encode([]map[string]any{summaryPullFixture(42, "watched", "sha-42")})
 		case strings.HasSuffix(r.URL.Path, "/search/issues"):
 			items := []map[string]any{{
-				// Duplicates the configured repo's own PR #42: must not be
-				// counted twice, and the configured repo's title must win.
+				// Duplicates the watched repo's own PR #42: must not be counted
+				// twice, and the watched repo's title must win.
 				"number": 42, "title": "duplicate", "html_url": "https://example.test/dup",
 				"repository_url": "https://api.github.com/repos/" + testRepo,
 				"updated_at":     "2026-09-02T00:00:00Z",
@@ -348,7 +394,7 @@ func TestSummaryMergesInvolvedPullRequestsDedupedAndCapped(t *testing.T) {
 					"updated_at":     fmt.Sprintf("2026-09-01T00:%02d:00Z", i),
 				})
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"items": items})
+			searchItems(w, r, items, "is:pr")
 		default:
 			_ = json.NewEncoder(w).Encode(map[string]any{})
 		}
@@ -360,7 +406,6 @@ func TestSummaryMergesInvolvedPullRequestsDedupedAndCapped(t *testing.T) {
 	var body struct {
 		Repos []struct {
 			Repo         string `json:"repo"`
-			Mergeable    bool   `json:"mergeable"`
 			PullRequests []struct {
 				Number int    `json:"number"`
 				Title  string `json:"title"`
@@ -373,18 +418,17 @@ func TestSummaryMergesInvolvedPullRequestsDedupedAndCapped(t *testing.T) {
 	foundOtherRepo := false
 	for _, repo := range body.Repos {
 		total += len(repo.PullRequests)
-		require.Equal(t, repo.Repo == testRepo, repo.Mergeable, "only an allow-listed repository offers a merge: %s", repo.Repo)
 		if repo.Repo == "other/repo" {
 			foundOtherRepo = true
 		}
 		for _, pr := range repo.PullRequests {
 			if repo.Repo == testRepo && pr.Number == 42 {
-				require.Equal(t, "configured", pr.Title, "the configured repo's own PR must win over a search hit for the same repo#number")
+				require.Equal(t, "watched", pr.Title, "the watched repo's own PR must win over a search hit for the same repo#number")
 			}
 		}
 	}
 	require.Equal(t, summaryPRCapForTest, total, "the merged summary must be capped at 20 pull requests")
-	require.True(t, foundOtherRepo, "a search hit outside the configured allow-list must still be merged in")
+	require.True(t, foundOtherRepo, "a search hit outside the watched repositories must still be merged in")
 }
 
 // summaryPRCapForTest mirrors the unexported summaryPRCap constant so this
@@ -522,7 +566,7 @@ func TestTransportFailureMapsToServiceUnavailable(t *testing.T) {
 
 	client, err := githubapp.NewClient(githubapp.Config{
 		Token: "ghp_supersecret", BaseURL: srv.URL,
-		Repos: []string{testRepo}, AllowLoopback: true,
+		Watch: []string{testRepo}, AllowLoopback: true,
 	})
 	require.NoError(t, err)
 	h := githubapi.NewHandler(client, memory.Gate{
@@ -559,22 +603,21 @@ func TestUpstreamUnauthorizedReadsAsAConfigurationProblem(t *testing.T) {
 	require.NotContains(t, rec.Body.String(), "ghp_supersecret")
 }
 
-// TestSummaryNotTrackedForSearchOnlyPROutsideAllowList proves that a pull
-// request the involves:@me search found in a repository outside the
-// configured allow-list gets checks.state="not_tracked", not "none", while an
-// allow-listed pull request still gets its real check state.
-func TestSummaryNotTrackedForSearchOnlyPROutsideAllowList(t *testing.T) {
-	h, grants, ctx := newEnvWithUpstream(t, func(w http.ResponseWriter, r *http.Request) {
+// A search hit carries no head commit, and with nothing watched every pull
+// request is a search hit, so the summary resolves the head itself. Without it
+// every check would read "none".
+func TestSummaryLooksUpChecksForASearchOnlyPullRequest(t *testing.T) {
+	h, grants, ctx := newEnvWithConfig(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case strings.HasSuffix(r.URL.Path, "/pulls"):
-			_ = json.NewEncoder(w).Encode([]map[string]any{summaryPullFixture(1, "allow-listed", "sha-1")})
 		case strings.HasSuffix(r.URL.Path, "/search/issues"):
-			_ = json.NewEncoder(w).Encode(map[string]any{"items": []map[string]any{{
+			searchItems(w, r, []map[string]any{{
 				"number": 99, "title": "external", "html_url": "https://example.test/external/99",
 				"repository_url": "https://api.github.com/repos/other/repo",
-				"updated_at":     "2026-09-02T00:00:00Z",
-			}}})
-		case strings.Contains(r.URL.Path, "/check-runs"):
+				"updated_at":     "2026-09-02T00:00:00Z", "draft": true, "user": map[string]any{"login": "someone"},
+			}}, "is:pr", "involves")
+		case r.URL.Path == "/repos/other/repo/pulls/99":
+			_ = json.NewEncoder(w).Encode(map[string]any{"head": map[string]any{"sha": "sha-99"}})
+		case r.URL.Path == "/repos/other/repo/commits/sha-99/check-runs":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"total_count": 1,
 				"check_runs":  []map[string]any{{"status": "completed", "conclusion": "success"}},
@@ -582,7 +625,7 @@ func TestSummaryNotTrackedForSearchOnlyPROutsideAllowList(t *testing.T) {
 		default:
 			_ = json.NewEncoder(w).Encode(map[string]any{})
 		}
-	})
+	}, githubapp.Config{})
 	allowGlobally(t, grants, ctx, githubapp.CapabilityRead)
 
 	rec := do(t, h, http.MethodGet, "/api/github/summary", "")
@@ -590,85 +633,108 @@ func TestSummaryNotTrackedForSearchOnlyPROutsideAllowList(t *testing.T) {
 
 	var body struct {
 		Repos []struct {
-			Repo         string        `json:"repo"`
-			PullRequests []checksField `json:"pullRequests"`
-		} `json:"repos"`
-	}
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
-
-	byRepo := map[string][]checksField{}
-	for _, repo := range body.Repos {
-		byRepo[repo.Repo] = repo.PullRequests
-	}
-
-	require.Len(t, byRepo[testRepo], 1)
-	require.Equal(t, "success", byRepo[testRepo][0].Checks.State, "allow-listed PR must have real checks")
-
-	require.Len(t, byRepo["other/repo"], 1)
-	require.Equal(t, "not_tracked", byRepo["other/repo"][0].Checks.State, "non-allow-listed PR must show not_tracked, not none")
-}
-
-// TestSummaryMatchesSearchHitsToTheAllowListCaseInsensitively proves a search
-// hit whose repository_url differs from github.repos only in case lands in the
-// configured repository's group, is deduped against its own listing, and is
-// never marked not_tracked.
-func TestSummaryMatchesSearchHitsToTheAllowListCaseInsensitively(t *testing.T) {
-	h, grants, ctx := newEnvWithUpstream(t, func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.HasSuffix(r.URL.Path, "/pulls"):
-			_ = json.NewEncoder(w).Encode([]map[string]any{summaryPullFixture(1, "listed", "sha-1")})
-		case strings.HasSuffix(r.URL.Path, "/search/issues"):
-			_ = json.NewEncoder(w).Encode(map[string]any{"items": []map[string]any{
-				{
-					"number": 1, "title": "listed", "html_url": "https://example.test/listed",
-					"repository_url": "https://api.github.com/repos/LX-WNK/Kontor",
-					"updated_at":     "2026-09-01T10:00:00Z",
-				},
-				{
-					"number": 2, "title": "search-only", "html_url": "https://example.test/search-only",
-					"repository_url": "https://api.github.com/repos/Lx-Wnk/KONTOR",
-					"updated_at":     "2026-09-02T00:00:00Z",
-				},
-			}})
-		case strings.Contains(r.URL.Path, "/check-runs"):
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"total_count": 1,
-				"check_runs":  []map[string]any{{"status": "completed", "conclusion": "success"}},
-			})
-		default:
-			_ = json.NewEncoder(w).Encode(map[string]any{})
-		}
-	})
-	allowGlobally(t, grants, ctx, githubapp.CapabilityRead)
-
-	rec := do(t, h, http.MethodGet, "/api/github/summary", "")
-	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-
-	var body struct {
-		Repos []struct {
-			Repo         string        `json:"repo"`
-			PullRequests []checksField `json:"pullRequests"`
+			Repo         string `json:"repo"`
+			PullRequests []struct {
+				checksField
+				Author string `json:"author"`
+				Draft  bool   `json:"draft"`
+			} `json:"pullRequests"`
 		} `json:"repos"`
 	}
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 	require.Len(t, body.Repos, 1, rec.Body.String())
-	require.Equal(t, testRepo, body.Repos[0].Repo)
-	require.Len(t, body.Repos[0].PullRequests, 2, "PR #1 must not be duplicated by its search hit")
-	for _, pr := range body.Repos[0].PullRequests {
-		require.NotEqual(t, "not_tracked", pr.Checks.State, "PR #%d is in an allow-listed repository", pr.Number)
+	require.Equal(t, "other/repo", body.Repos[0].Repo)
+	require.Len(t, body.Repos[0].PullRequests, 1)
+	pr := body.Repos[0].PullRequests[0]
+	require.Equal(t, "success", pr.Checks.State)
+	require.Equal(t, "someone", pr.Author)
+	require.True(t, pr.Draft)
+}
+
+// Everything the user is involved in is tracked with nothing configured, issues
+// included, and github.exclude removes a repository or a whole owner from both.
+func TestSummaryListsIssuesAndDropsExcludedRepositories(t *testing.T) {
+	hit := func(repoName string, number int) map[string]any {
+		return map[string]any{
+			"number": number, "title": repoName, "html_url": "https://example.test/" + repoName,
+			"repository_url": "https://api.github.com/repos/" + repoName,
+			"updated_at":     "2026-09-02T00:00:00Z", "user": map[string]any{"login": "someone"},
+		}
 	}
+	items := []map[string]any{hit("mine/app", 1), hit("Noisy/Repo", 2), hit("mine/Archive", 3), hit("mine/other", 4)}
+	h, grants, ctx := newEnvWithConfig(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/search/issues" {
+			searchItems(w, r, items, "involves")
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{})
+	}, githubapp.Config{Exclude: []string{"noisy/*", "mine/archive"}})
+	allowGlobally(t, grants, ctx, githubapp.CapabilityRead)
+
+	rec := do(t, h, http.MethodGet, "/api/github/summary", "")
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+	var body struct {
+		Repos []struct {
+			Repo         string            `json:"repo"`
+			PullRequests []json.RawMessage `json:"pullRequests"`
+			Issues       []struct {
+				Number int    `json:"number"`
+				Author string `json:"author"`
+			} `json:"issues"`
+		} `json:"repos"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	issues := map[string]int{}
+	for _, r := range body.Repos {
+		issues[r.Repo] = len(r.Issues)
+	}
+	require.Equal(t, map[string]int{"mine/app": 1, "mine/other": 1}, issues, "excluded repositories must not appear at all: %s", rec.Body.String())
+}
+
+// The search is the main source, so a failed one is an error: an empty 200 would
+// be drawn as "nothing open". 401 is a token problem and reads as one.
+func TestSummaryFailsWhenTheSearchFails(t *testing.T) {
+	h, grants, ctx := newEnvWithConfig(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/search/issues" {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"message":"Bad credentials"}`))
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{})
+	}, githubapp.Config{})
+	allowGlobally(t, grants, ctx, githubapp.CapabilityRead)
+
+	rec := do(t, h, http.MethodGet, "/api/github/summary", "")
+	require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	require.Contains(t, rec.Body.String(), "github.token")
+}
+
+// A search that names no scope is kept to what the user is involved in, so it
+// cannot read all of public GitHub through the token.
+func TestSearchIsBoundToWhatTheUserIsInvolvedIn(t *testing.T) {
+	var q string
+	h, grants, ctx := newEnvWithUpstream(t, func(w http.ResponseWriter, r *http.Request) {
+		q = r.URL.Query().Get("q")
+		_ = json.NewEncoder(w).Encode(map[string]any{"items": []any{}})
+	})
+	allowGlobally(t, grants, ctx, githubapp.CapabilitySearch)
+
+	rec := do(t, h, http.MethodGet, "/api/github/search?q=flaky", "")
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Equal(t, "flaky involves:@me", q)
 }
 
 func TestSummaryListsARepoConfiguredTwiceInDifferentCaseOnce(t *testing.T) {
 	repos, err := githubapp.ParseRepos(testRepo + ", LX-WNK/Kontor")
 	require.NoError(t, err)
-	h, grants, ctx := newEnvWithRepos(t, func(w http.ResponseWriter, r *http.Request) {
+	h, grants, ctx := newEnvWithConfig(t, func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/pulls") {
 			_ = json.NewEncoder(w).Encode([]map[string]any{})
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{})
-	}, repos)
+	}, githubapp.Config{Watch: repos})
 	allowGlobally(t, grants, ctx, githubapp.CapabilityRead)
 
 	rec := do(t, h, http.MethodGet, "/api/github/summary", "")
@@ -684,10 +750,11 @@ func TestSummaryListsARepoConfiguredTwiceInDifferentCaseOnce(t *testing.T) {
 	require.Equal(t, testRepo, body.Repos[0].Repo)
 }
 
-// TestGateMatchesGrantPatternsOnTheConfiguredRepoSpelling proves a repository
-// named in a different case is checked against grants in its configured
-// spelling, so an exact-pattern grant or deny covers every case variant.
-func TestGateMatchesGrantPatternsOnTheConfiguredRepoSpelling(t *testing.T) {
+// TestGateMatchesGrantPatternsOnOneRepoSpelling proves a repository named in a
+// different case is checked against grants in one fixed spelling, so an
+// exact-pattern grant or deny covers every case variant: the configured one for
+// a watched repository, lower case for any other.
+func TestGateMatchesGrantPatternsOnOneRepoSpelling(t *testing.T) {
 	h, grants, ctx := newEnvWithUpstream(t, func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"merged": true, "sha": "deadbeef"})
 	})
@@ -701,5 +768,17 @@ func TestGateMatchesGrantPatternsOnTheConfiguredRepoSpelling(t *testing.T) {
 	require.NoError(t, err)
 
 	rec := do(t, h, http.MethodPost, "/api/github/merge", `{"repo":"LX-WNK/Kontor","number":42}`)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+	// Not watched: the gate sees lower case.
+	_, err = grants.Create(ctx, repo.CreateGrantInput{
+		CapabilityName: githubapp.CapabilityMerge,
+		Context:        repo.GrantContextFor(repo.GrantContextGlobal, ""),
+		Pattern:        "someone/else",
+		Mode:           repo.GrantModeAllow,
+		GrantedBy:      "test",
+	})
+	require.NoError(t, err)
+	rec = do(t, h, http.MethodPost, "/api/github/merge", `{"repo":"Someone/Else","number":42}`)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 }

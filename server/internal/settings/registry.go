@@ -162,18 +162,18 @@ var definitions = func() map[string]Definition {
 		// every read except Service.Secret — and therefore carries no Default,
 		// which Definition's own doc comment forbids for a secret.
 		//
-		// github.token and github.repos are a required PAIR:
-		// serverapp.buildGitHubClient refuses to boot when exactly one is set.
-		// github.baseURL is deliberately NOT part of that pair — it has a
-		// Default, so it is never unset and cannot be a missing half of
-		// anything.
+		// A token is all the integration needs: it tracks every repository the
+		// token can see except those github.exclude lists (owner/name, or
+		// owner/* for everything an owner holds). github.repos is the older
+		// allow-list, kept as "also list the open pull requests of these".
+		// github.baseURL has a Default, so it is never unset.
 		// github.tokenSource decides where the token comes from. "gh-cli" reads
 		// it from the GitHub CLI's credential store at start, so no token is held
-		// here at all; github.token is then unused and github.repos is the only
-		// half of the pair that still has to be set.
+		// here at all and github.token is unused.
 		{Key: "github.tokenSource", Type: TypeEnum, Enum: []string{"setting", "gh-cli"}, Default: "setting", Apply: ApplyRestart, Category: "github"},
 		{Key: "github.token", Type: TypeString, Secret: true, Apply: ApplyRestart, Category: "github"},
 		{Key: "github.repos", Type: TypeString, Default: "", Apply: ApplyRestart, Category: "github"},
+		{Key: "github.exclude", Type: TypeString, Default: "", Apply: ApplyRestart, Category: "github"},
 		{Key: "github.baseURL", Type: TypeString, Default: "https://api.github.com", Apply: ApplyRestart, Category: "github"},
 		{Key: "usageGate.fiveHourPct", Type: TypeInt, Default: "90", Apply: ApplyLive, Category: "usageGate", validate: nonNegativeInt("usageGate.fiveHourPct")},
 		{Key: "usageGate.sevenDayPct", Type: TypeInt, Default: "95", Apply: ApplyLive, Category: "usageGate", validate: nonNegativeInt("usageGate.sevenDayPct")},

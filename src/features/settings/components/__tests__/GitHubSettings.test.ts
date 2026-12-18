@@ -13,11 +13,12 @@ vi.mock('@/features/settings/composables/useSettings', async () => {
 
 const MASK = '********'
 
-function fixture(tokenSource: string, token: string, repos: string): SettingView[] {
+function fixture(tokenSource: string, token: string, repos: string, exclude = ''): SettingView[] {
   return [
     { key: 'github.tokenSource', type: 'enum', value: tokenSource, default: 'setting', apply: 'restart', category: 'github' },
     { key: 'github.token', type: 'string', value: token, default: '', apply: 'restart', category: 'github' },
     { key: 'github.repos', type: 'string', value: repos, default: '', apply: 'restart', category: 'github' },
+    { key: 'github.exclude', type: 'string', value: exclude, default: '', apply: 'restart', category: 'github' },
     { key: 'github.baseURL', type: 'string', value: 'https://api.github.com', default: 'https://api.github.com', apply: 'restart', category: 'github' },
   ] as SettingView[]
 }
@@ -59,22 +60,53 @@ describe('gitHubSettings token source', () => {
     wrapper.unmount()
   })
 
-  // The pair rule exists because the server refuses to BOOT with one half set.
-  // Under gh-cli there is no half to miss, so the block must lift — otherwise
-  // repositories alone could never be saved.
-  it('does not block saving with repositories but no token under gh-cli', async () => {
-    const wrapper = mountWith(fixture('gh-cli', '', 'lx-wnk/Agent-Dashboard'))
+  // A token is all GitHub needs now, so neither source has a half to miss and
+  // saving is never blocked.
+  it('saves a lone token and a repository-free gh-cli setup', async () => {
+    for (const items of [fixture('setting', 'ghp_x', ''), fixture('gh-cli', '', '')]) {
+      const wrapper = mountWith(items)
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="github-pair-warning"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="github-save"]').attributes('disabled')).toBeUndefined()
+      wrapper.unmount()
+    }
+  })
+})
+
+describe('gitHubSettings exclude list', () => {
+  it('offers the exclude list, with the plain hint, and no repository list for a new install', async () => {
+    const wrapper = mountWith(fixture('setting', MASK, ''))
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="github-pair-warning"]').exists()).toBe(false)
+    expect(wrapper.get('label[for="github-exclude"]').text()).toBe('Exclude repositories')
+    expect(wrapper.text()).toContain('Kontor tracks every repository you are involved in. Exclude owner/repo or owner/*.')
+    expect(wrapper.find('[data-testid="github-repos"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it('still blocks a lone token under the stored source', async () => {
-    const wrapper = mountWith(fixture('setting', 'ghp_x', ''))
+  // github.repos used to be the only list; an install that set it keeps seeing
+  // it, so the value it still acts on can be read and cleared.
+  it('keeps showing an existing github.repos value', async () => {
+    const wrapper = mountWith(fixture('setting', MASK, 'lx-wnk/kontor'))
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="github-pair-warning"]').exists()).toBe(true)
+    const input = wrapper.get<HTMLInputElement>('[data-testid="github-repos"]')
+    expect(input.element.value).toBe('lx-wnk/kontor')
+    wrapper.unmount()
+  })
+
+  it('saves the exclude list under github.exclude', async () => {
+    const wrapper = mountWith(fixture('setting', MASK, '', 'noisy/*'))
+    await flushPromises()
+
+    const input = wrapper.get<HTMLInputElement>('[data-testid="github-exclude"]')
+    expect(input.element.value).toBe('noisy/*')
+    await input.setValue('noisy/*, lx-wnk/archive')
+    await wrapper.get('[data-testid="github-save"]').trigger('click')
+    await flushPromises()
+
+    expect(update).toHaveBeenCalledWith('github.exclude', 'noisy/*, lx-wnk/archive')
     wrapper.unmount()
   })
 })
