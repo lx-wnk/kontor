@@ -32,117 +32,93 @@ It also rebuilds the `bin/kontor` CLI from the same frontend build, so the CLI n
 `desktop:dmg` packages the resulting bundle into a plain read-only DMG via `hdiutil create` — no
 `create-dmg` or other third-party tool required.
 
-Both artifacts are **unsigned**. That's expected at this stage — see below.
+Both artifacts are **unsigned**; `desktop:release` below signs them.
 
 ## The release assets
 
 `task desktop:release` builds what every GitHub release ships. It runs `desktop:dist` as a universal
-build (`DESKTOP_PLATFORM=darwin/universal`, Apple silicon and Intel in one bundle) and ad-hoc signs
-it (`codesign --sign -`, because Apple silicon refuses to run unsigned code). It then packs it twice:
+build (`DESKTOP_PLATFORM=darwin/universal`, Apple silicon and Intel in one bundle) and signs it:
+
+- With `KONTOR_DEVELOPER_ID` set (the release workflow sets it when the secrets below exist): a
+  Developer ID signature with the hardened runtime and `desktop/build/darwin/entitlements.plist`,
+  then notarization with `xcrun notarytool` and the ticket stapled to the app.
+- Without it: an ad-hoc signature (`codesign --sign -`, because Apple silicon refuses to run
+  unsigned code at all).
+
+It then packs the app twice:
 
 - `bin/Kontor.dmg`: the app next to an `Applications` link, to drag it across. The name carries no
   version, so `https://github.com/lx-wnk/kontor/releases/latest/download/Kontor.dmg` always points
-  at the newest release.
+  at the newest release. With a Developer ID, the DMG is signed, notarized and stapled as well.
 - `bin/Kontor_<version>_macos.zip` (`ditto`), which `install.sh --app` downloads, checks and
   unpacks into `/Applications`.
 
 The `desktop` job in `.github/workflows/release.yml` (`desktop-release.yml`, with an Intel fallback)
 runs it on a macOS runner while GoReleaser's release is still a draft, uploads both files, and
 appends their sha256 to the release's `checksums.txt`; then `publish` makes the release public.
-The CI `desktop-build` job runs the same task on every pull request and uploads
+The CI `desktop-build` job runs the same task, ad-hoc signed, on every pull request and uploads
 both as the `Kontor-macos` workflow artifact.
 
-An ad-hoc signature is not a Developer ID: a copy downloaded with a browser is quarantined, and
-Gatekeeper blocks its first launch until the user allows it (next section). `install.sh` downloads
-with curl, which sets no quarantine flag, so the one-liner skips that.
+## Developer ID signing and notarization
 
-## The Gatekeeper caveat (unsigned artifact)
+A notarized app opens on the first try after a browser download. An ad-hoc signed one does not:
+the download is quarantined, and Gatekeeper shows "Kontor" Not Opened until the user allows it (next
+section). It takes a paid Apple Developer Program membership. One Developer ID Application
+certificate signs any number of apps, so a certificate the account already has for another app works.
 
-Anyone who downloads `Kontor.app`/`.dmg` before it's signed and notarized (see next
-section) will hit Gatekeeper's "cannot be opened because the developer cannot be verified" dialog.
-The workaround for a locally-built or trusted unsigned app:
+Set these repository secrets (Settings › Secrets and variables › Actions). The release workflow
+signs and notarizes only when `MACOS_CERT_P12` exists; without it the release stays ad-hoc signed
+and the job prints a warning.
 
-1. Open `Kontor.app` once and dismiss the dialog.
+| Secret | Value |
+| --- | --- |
+| `MACOS_CERT_P12` | The **Developer ID Application** certificate with its private key, exported from Keychain Access (My Certificates › Export, `.p12`), as base64: `base64 -i cert.p12 \| pbcopy` |
+| `MACOS_CERT_PASSWORD` | The password chosen for that export |
+| `APPLE_NOTARY_KEY` | An App Store Connect API key (Users and Access › Integrations › App Store Connect API › Team Keys, role Developer): the contents of the downloaded `AuthKey_<id>.p8` |
+| `APPLE_NOTARY_KEY_ID` | That key's ID |
+| `APPLE_NOTARY_ISSUER_ID` | The Issuer ID shown above the key list |
+
+Only the account holder can create a Developer ID certificate, and its private key exists only on
+the Mac that requested it: export it there. An API key needs no Apple ID password or two-factor
+prompt in CI and can be revoked on its own.
+
+To sign and notarize locally, import the certificate into the login keychain and run:
+
+```sh
+export KONTOR_DEVELOPER_ID='Developer ID Application: Your Name (TEAMID)'
+export KONTOR_NOTARY_KEY=~/keys/AuthKey_XXXX.p8 KONTOR_NOTARY_KEY_ID=XXXX KONTOR_NOTARY_ISSUER=<issuer uuid>
+task desktop:release
+```
+
+The task refuses to start when `KONTOR_DEVELOPER_ID` is set without the three notary variables: a
+signed app without a ticket is still blocked. After stapling it checks the app with
+`spctl --assess` and both files with `xcrun stapler validate`. When Apple rejects a submission,
+`xcrun notarytool log <submission-id> --key … --key-id … --issuer …` shows why.
+
+`desktop/build/darwin/entitlements.plist` grants what the hardened runtime would otherwise refuse
+the webview (JIT, unsigned executable memory) plus loopback client and server for the in-process
+dashboard server. If a notarized build fails library validation for a dependency, add
+`com.apple.security.cs.disable-library-validation` then; it is left out because it widens what
+code the process may load.
+
+## The Gatekeeper caveat (ad-hoc signed app)
+
+A release built without the secrets above, a locally built app or a pull-request artifact is ad-hoc
+signed. A copy downloaded with a browser hits "Kontor" Not Opened ("Apple could not verify…"). To
+allow it once:
+
+1. Open `Kontor.app` and dismiss the dialog with **Done**.
 2. In System Settings › Privacy & Security, choose **Open Anyway** next to the Kontor message.
 3. Confirm **Open** in the dialog that appears.
 
 On macOS versions before 15 (Sequoia), Control-clicking the app and choosing **Open** does the
-same. `xattr -dr com.apple.quarantine Kontor.app` removes the flag without any dialog. Either way the
-app is allowed for future launches. It is not
-a substitute for real signing when distributing to people who aren't already trusting you.
-
-## Signing + notarization (operator step, deferred)
-
-This step requires a **paid Apple Developer Program membership** ($99/year) for a Developer ID
-Application certificate — it is not something that can be scripted or automated without that
-account, so it isn't wired into `task desktop:dist`/`desktop:dmg`. Once you have the cert
-installed in your keychain:
-
-### 1. Sign the app with the hardened runtime
-
-```sh
-codesign --deep --force --options runtime \
-  --entitlements desktop/build/darwin/entitlements.plist \
-  --sign "Developer ID Application: Your Name (TEAMID)" \
-  "bin/Kontor.app"
-```
-
-`desktop/build/darwin/entitlements.plist` grants the minimum a wails/WKWebView app needs under the
-hardened runtime (JIT, unsigned executable memory, loopback network client+server for the
-in-process dashboard server). `--deep` re-signs any embedded frameworks; `--options runtime` is
-what makes the binary eligible for notarization.
-
-If a future notarized build fails Gatekeeper's library validation for a specific dependency (a
-codesign or notarization error mentioning library validation), add
-`com.apple.security.cs.disable-library-validation` back to the entitlements file then — it's
-deliberately left out by default since it widens what unsigned code the process can load.
-
-Verify the signature:
-
-```sh
-codesign --verify --deep --strict --verbose=2 "bin/Kontor.app"
-spctl --assess --type execute --verbose "bin/Kontor.app"
-```
-
-### 2. Re-package the signed app into a DMG
-
-```sh
-rm -f "bin/Kontor.dmg"
-hdiutil create -volname "Kontor" -srcfolder "bin/Kontor.app" \
-  -ov -format UDZO "bin/Kontor.dmg"
-codesign --sign "Developer ID Application: Your Name (TEAMID)" "bin/Kontor.dmg"
-```
-
-### 3. Submit for notarization
-
-Requires an app-specific password or API key set up for `notarytool` (see
-[Apple's notarytool guide](https://developer.apple.com/documentation/security/notarizing_macos_software_before_distribution)).
-
-```sh
-xcrun notarytool submit "bin/Kontor.dmg" \
-  --apple-id "you@example.com" \
-  --team-id "TEAMID" \
-  --password "@keychain:AC_PASSWORD" \
-  --wait
-```
-
-`--wait` blocks until Apple's notary service returns `Accepted` or `Invalid`. On `Invalid`, pull
-the failure log with `xcrun notarytool log <submission-id> --apple-id ... --team-id ... --password ...`.
-
-### 4. Staple the notarization ticket
-
-```sh
-xcrun stapler staple "bin/Kontor.dmg"
-xcrun stapler validate "bin/Kontor.dmg"
-```
-
-Stapling embeds the notarization ticket in the DMG itself, so Gatekeeper can verify it offline
-(no network round-trip to Apple at install time on the end user's Mac). After this, the DMG opens
-with no Gatekeeper warning on any Mac.
+same. `xattr -dr com.apple.quarantine Kontor.app` removes the flag without any dialog, and
+`install.sh` downloads with curl, which sets no quarantine flag at all.
 
 ## Files involved
 
 - `desktop/wails.json` — wails v2 project config (bundle name, output filename, build tags)
 - `desktop/build/darwin/Info.plist` — `Info.plist` template rendered into the bundle by `wails build`
 - `desktop/build/darwin/entitlements.plist` — hardened-runtime entitlements for the signing step above
-- `Taskfile.yml` — `desktop:dist` / `desktop:dmg` tasks
+- `Taskfile.yml` — `desktop:dist` / `desktop:dmg` / `desktop:release` / `desktop:notarize` tasks
+- `.github/workflows/desktop-release.yml` — imports the certificate from the secrets and attaches the app to the release

@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="public/icon.svg" alt="" width="96" height="96">
+
 # Kontor
 
 **A real-time monitoring and control plane for locally running Claude Code agents.**
@@ -35,7 +37,7 @@ Most agent monitors require hooks or wrappers in every project. This one doesn't
 
 ### Install
 
-On a Mac, download **[Kontor.dmg](https://github.com/lx-wnk/kontor/releases/latest/download/Kontor.dmg)**, open it and drag **Kontor** onto **Applications**. The first start needs **Open Anyway** in System Settings › Privacy & Security once, see [Desktop app](docs/guides/install.md#desktop-app-macos).
+On a Mac, download **[Kontor.dmg](https://github.com/lx-wnk/kontor/releases/latest/download/Kontor.dmg)**, open it and drag **Kontor** onto **Applications**. If macOS says it cannot verify Kontor on the first start, choose **Open Anyway** in System Settings › Privacy & Security once, see [Desktop app](docs/guides/install.md#desktop-app-macos).
 
 On Linux, or for the browser version on a Mac, install the `kontor` command:
 

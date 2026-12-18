@@ -178,15 +178,31 @@ tasks:
       - cp -R "desktop/build/bin/Kontor.app" bin/
 
   desktop:release:
-    desc: Package the universal, ad-hoc signed release assets bin/Kontor.dmg (drag to Applications) and bin/Kontor_<version>_macos.zip (for `install.sh --app`); requires the wails CLI + Xcode CLT
+    desc: Package the universal release assets bin/Kontor.dmg (drag to Applications) and bin/Kontor_<version>_macos.zip (for `install.sh --app`); signed with Developer ID and notarized when KONTOR_DEVELOPER_ID is set, ad-hoc otherwise; requires the wails CLI + Xcode CLT
     platforms: [darwin]
+    preconditions:
+      # A Developer ID signature without a notarization ticket is still blocked
+      # by Gatekeeper, so signing without the notary key is refused up front.
+      - sh: test -z "$KONTOR_DEVELOPER_ID" || { test -f "$KONTOR_NOTARY_KEY" && test -n "$KONTOR_NOTARY_KEY_ID" && test -n "$KONTOR_NOTARY_ISSUER"; }
+        msg: KONTOR_DEVELOPER_ID is set, so KONTOR_NOTARY_KEY (path to the .p8), KONTOR_NOTARY_KEY_ID and KONTOR_NOTARY_ISSUER must be too — see docs/desktop-distribution.md
     cmds:
       - task: desktop:dist
         vars:
           DESKTOP_PLATFORM: darwin/universal
-      # Ad-hoc, not Developer ID: Apple silicon refuses to run unsigned code, and
-      # an ad-hoc seal over the whole bundle is the most an unpaid build can carry.
-      - codesign --force --deep --sign - bin/Kontor.app
+      # Developer ID with the hardened runtime for a release; otherwise ad-hoc,
+      # because Apple silicon refuses to run unsigned code at all. The bundle
+      # holds a single Mach-O, so no --deep is needed for the real signature.
+      - |
+        if [ -n "$KONTOR_DEVELOPER_ID" ]; then
+          codesign --force --timestamp --options runtime --entitlements desktop/build/darwin/entitlements.plist --sign "$KONTOR_DEVELOPER_ID" bin/Kontor.app
+        else
+          codesign --force --deep --sign - bin/Kontor.app
+        fi
+      # The ticket is stapled to the app before it is zipped and put in the DMG,
+      # so both carry it and open offline.
+      - task: desktop:notarize
+        vars:
+          FILE: bin/Kontor.app
       - rm -f bin/Kontor_*_macos.zip
       # ditto keeps the bundle's symlinks and extended attributes, which zip does not.
       - |
@@ -199,6 +215,27 @@ tasks:
       - ln -s /Applications bin/dmg/Applications
       - hdiutil create -volname Kontor -srcfolder bin/dmg -ov -format UDZO bin/Kontor.dmg
       - rm -rf bin/dmg
+      - '[ -z "$KONTOR_DEVELOPER_ID" ] || codesign --timestamp --sign "$KONTOR_DEVELOPER_ID" bin/Kontor.dmg'
+      - task: desktop:notarize
+        vars:
+          FILE: bin/Kontor.dmg
+
+  desktop:notarize:
+    internal: true
+    desc: Notarize and staple {{.FILE}} (an .app or a .dmg) when KONTOR_DEVELOPER_ID is set; does nothing otherwise
+    platforms: [darwin]
+    cmds:
+      - |
+        [ -n "$KONTOR_DEVELOPER_ID" ] || exit 0
+        submit='{{.FILE}}'
+        # notarytool takes no bare .app; a zip of it carries the same code.
+        case "$submit" in *.app) submit="bin/notarize.zip"; rm -f "$submit"; ditto -c -k --keepParent '{{.FILE}}' "$submit" ;; esac
+        xcrun notarytool submit "$submit" --wait --timeout 30m \
+          --key "$KONTOR_NOTARY_KEY" --key-id "$KONTOR_NOTARY_KEY_ID" --issuer "$KONTOR_NOTARY_ISSUER"
+        rm -f bin/notarize.zip
+        xcrun stapler staple '{{.FILE}}'
+        xcrun stapler validate '{{.FILE}}'
+        case '{{.FILE}}' in *.app) spctl --assess --type execute --verbose '{{.FILE}}' ;; esac
 
   desktop:dmg:
     desc: Package bin/Kontor.app into an unsigned bin/Kontor.dmg (via hdiutil, no external tool needed)

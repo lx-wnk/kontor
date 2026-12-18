@@ -62,8 +62,10 @@ After the first image is pushed, the package visibility may default to private. 
      and `Kontor.dmg` (checksum, the app and the `Applications` link inside).
 
    Run it for an existing tag from the Actions tab (**Install smoke test › Run workflow**). It does
-   not cover the first start from a browser download (Gatekeeper's **Open Anyway**) or how the
-   window looks: check those by hand.
+   not cover the first start from a browser download (Gatekeeper) or how the window looks: check
+   those by hand. The `desktop` job signs and notarizes the app only when the Developer ID secrets
+   exist (see [desktop-distribution.md](desktop-distribution.md#developer-id-signing-and-notarization));
+   otherwise it warns, and the app is ad-hoc signed.
 
 5. **Verify** (the `smoke` job covers the install paths; this is the rest):
    - GitHub release page shows four archives, `Kontor.dmg`, `Kontor_{version}_macos.zip`,

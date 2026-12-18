@@ -111,7 +111,8 @@ if [ "$app" = 1 ]; then
   rm -rf "${appdir:?}/${APP}"
   mv "${tmp}/${APP}" "${appdir}/${APP}"
   # curl sets no quarantine flag, but wget or a proxy might; the app is
-  # ad-hoc signed only, so a quarantined copy would be blocked by Gatekeeper.
+  # ad-hoc signed unless the release was notarized, and a quarantined ad-hoc
+  # copy would be blocked by Gatekeeper.
   xattr -dr com.apple.quarantine "${appdir}/${APP}" 2>/dev/null || true
   info "Installed Kontor ${version} → ${appdir}/${APP}"
   echo

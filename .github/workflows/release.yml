@@ -78,6 +78,8 @@ jobs:
     name: macOS app
     needs: goreleaser
     uses: ./.github/workflows/desktop-release.yml
+    # The Developer ID and notary secrets, when set (docs/desktop-distribution.md).
+    secrets: inherit
     with:
       runner: macos-latest
 
@@ -88,6 +90,7 @@ jobs:
     needs: [goreleaser, desktop]
     if: always() && needs.goreleaser.result == 'success' && needs.desktop.result != 'success'
     uses: ./.github/workflows/desktop-release.yml
+    secrets: inherit
     with:
       runner: macos-15-intel
 
