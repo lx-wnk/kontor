@@ -8,6 +8,8 @@
 	<string>{{.OutputFilename}}</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.lxwnk.kontor</string>
+	<key>CFBundleIconFile</key>
+	<string>iconfile</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
