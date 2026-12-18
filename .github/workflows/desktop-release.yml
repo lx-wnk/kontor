@@ -1,6 +1,7 @@
 name: macOS app for a release
 
-# Builds the universal Kontor.app (task desktop:release) and attaches
+# Builds the universal Kontor.app (task desktop:release), signs and notarizes
+# it when the Developer ID secrets are set (docs/desktop-distribution.md), and attaches
 # Kontor.dmg, the zip and an updated checksums.txt to the tag's release.
 # release.yml calls it twice: on Apple silicon, and on Intel only if the first
 # got no runner or failed. The release must still be a draft: immutable
@@ -43,9 +44,43 @@ jobs:
           go install "github.com/wailsapp/wails/v2/cmd/wails@$(go -C desktop list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
           go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
+      # Without the MACOS_CERT_P12 secret the app stays ad-hoc signed and
+      # Gatekeeper blocks its first launch after a browser download.
+      - name: Import the Developer ID certificate
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+        run: |
+          if [ -z "$MACOS_CERT_P12" ]; then
+            echo "::warning::No MACOS_CERT_P12 secret: Kontor.app is ad-hoc signed, not notarized"
+            exit 0
+          fi
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          kp=$(uuidgen)
+          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$kp" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kp" "$kc"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$kc"
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$kp" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" login.keychain-db
+          identity=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -n 1)
+          if [ -z "$identity" ]; then
+            echo "::error::MACOS_CERT_P12 holds no Developer ID Application identity"
+            exit 1
+          fi
+          printf '%s\n' "$APPLE_NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
+          echo "KONTOR_DEVELOPER_ID=$identity" >> "$GITHUB_ENV"
+          echo "KONTOR_NOTARY_KEY=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
+
       # VERSION from the tag, not `git describe --dirty`: the zip name must be
       # exactly the one install.sh asks for, even if a build step touched a file.
       - name: Package Kontor.app
+        env:
+          KONTOR_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          KONTOR_NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: $(go env GOPATH)/bin/task desktop:release VERSION="$GITHUB_REF_NAME"
 
       # install.sh verifies every download against checksums.txt, so the app's
@@ -60,3 +95,9 @@ jobs:
           (cd bin && shasum -a 256 Kontor.dmg Kontor_*_macos.zip) >> "$RUNNER_TEMP/sums"
           mv "$RUNNER_TEMP/sums" "$RUNNER_TEMP/checksums.txt"
           gh release upload "$GITHUB_REF_NAME" bin/Kontor.dmg bin/Kontor_*_macos.zip "$RUNNER_TEMP/checksums.txt" --clobber
+
+      - name: Remove the signing keychain and notary key
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/notary.p8"

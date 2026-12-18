@@ -13,12 +13,9 @@ release with notes generated from Conventional Commits.
 
 ## ⚠ Prerequisites (do these first — they gate the visual items)
 
-- **Brand icons are placeholders.** `public/{icon-192,icon-512,apple-touch-icon}.png`
-  are solid-blue fills, not a logo. The PWA maskable requirement is satisfied by
-  the solid fill (mask-safe), but a real logo is needed before a hero GIF, social
-  preview, or app screenshots look credible. **OPERATOR / design:** produce a logo,
-  then replace the icons (and drop a dedicated padded maskable 512 into
-  `public/`, updating the `purpose: 'maskable'` entry in `vite.config.ts`).
+- **Brand icons:** done. `public/icon.svg` is the logo; `pnpm icons`
+  (`scripts/gen-icons.mjs`) renders the PWA, touch, favicon and macOS app icons
+  from it. A social preview image is still open.
 
 ---
 

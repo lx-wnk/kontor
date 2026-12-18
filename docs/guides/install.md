@@ -17,10 +17,10 @@ One build runs on Apple silicon and Intel.
 2. Open it and drag **Kontor** onto **Applications**.
 3. Start **Kontor** from Launchpad or Spotlight.
 
-The first start is blocked once, because the app is not signed with an Apple Developer ID: macOS
-says it cannot verify Kontor. Close the dialog, choose **Open Anyway** in System Settings ›
-Privacy & Security, and confirm. Later starts open normally. To update, do the same with the new
-DMG and replace the app.
+A release without an Apple Developer ID signature is blocked on the first start: macOS says it
+cannot verify Kontor. Close the dialog with **Done**, choose **Open Anyway** in System Settings ›
+Privacy & Security, and confirm. Later starts open normally. Notarized releases open right away.
+To update, drag the app from the new DMG onto Applications and replace the old one.
 
 Or install it from the terminal, which skips the blocked first start:
 

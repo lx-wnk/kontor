@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Claude Agent Overview** is a local developer tool that runs entirely on your machine and binds exclusively to `127.0.0.1`. This document describes what data the tool reads, what it persists to disk, what (if anything) leaves your machine, and what it deliberately does not collect.
+**Kontor** is a local developer tool that runs entirely on your machine and binds exclusively to `127.0.0.1`. This document describes what data the tool reads, what it persists to disk, what (if anything) leaves your machine, and what it deliberately does not collect.
 
 ---
 
