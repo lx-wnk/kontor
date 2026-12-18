@@ -11,6 +11,8 @@ into that section, and the release workflow refuses a tag that has none.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
 ### Added
 
 - **A Kontor logo.** A Speicherstadt warehouse on its island in the Fleet, canals arriving from every side, the lit loading hatch in the middle. It replaces the placeholder macOS app icon, the blue PWA, touch and favicon squares, and the plain square in the sidebar, whose title now reads Kontor. `public/icon.svg` is the one source; `pnpm icons` renders every PNG from it.
@@ -1006,7 +1008,8 @@ First public release.
 - `PRIVACY.md` now discloses the issue-tracker import feature (GitHub / Jira) as an opt-in outbound data transfer.
 - Fixed a duplicate `ADR-0006` filename collision in `docs/architecture/adr/` — the eval-drift-detection ADR is renumbered to `ADR-0008`.
 
-[Unreleased]: https://github.com/lx-wnk/kontor/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/lx-wnk/kontor/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/lx-wnk/kontor/releases/tag/v0.3.0
 [0.2.1]: https://github.com/lx-wnk/kontor/releases/tag/v0.2.1
 [0.2.0]: https://github.com/lx-wnk/kontor/releases/tag/v0.2.0
 [0.1.0]: https://github.com/lx-wnk/kontor/releases/tag/v0.1.0
