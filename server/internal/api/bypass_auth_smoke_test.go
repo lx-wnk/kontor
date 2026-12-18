@@ -234,6 +234,10 @@ func (stubCloudCLI) Start(context.Context, *ent.Spawner, string, string) (cloud.
 	return cloud.StartResult{}, errors.New("stub cloud CLI never starts a session")
 }
 
+func (stubCloudCLI) ListSessions(context.Context, *ent.Spawner) (cloud.SessionList, error) {
+	return cloud.SessionList{}, nil
+}
+
 type stubRoutineFirer struct{}
 
 func (stubRoutineFirer) Fire(context.Context, string, string, string) (cloud.FireResult, error) {

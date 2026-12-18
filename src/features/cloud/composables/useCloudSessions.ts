@@ -220,3 +220,72 @@ export function useCloudAccounts() {
     refresh: () => fetchAccounts('/api/cloud-accounts?refresh=1'),
   }
 }
+
+// Hand-kept parity with Go cloud.RemoteSession (server/internal/cloud/list.go).
+export interface RemoteCloudSession {
+  id: string
+  url: string
+  title: string
+  status: string
+  // 'bridge' is a Remote Control session on someone's computer.
+  environmentKind: string
+  connectionStatus: string
+  lifecycleStatus: string
+  workerStatus: string
+  origin: string
+  repository: string
+  branch: string
+  model: string
+  lastEventAt: string
+  updatedAt: string
+  createdAt: string
+  unread: boolean
+  pinned: boolean
+}
+
+// Hand-kept parity with Go remoteAccountView (server/internal/api/cloudsessions/accounts.go).
+export interface RemoteCloudAccount {
+  configDir: string
+  sessions: RemoteCloudSession[]
+  more: boolean
+  error?: string
+}
+
+const remoteAccounts = shallowRef<RemoteCloudAccount[]>([])
+const remoteLoading = ref(false)
+const remoteError = ref<string | null>(null)
+const showArchived = ref(false)
+
+async function fetchRemote(refresh = false): Promise<void> {
+  remoteLoading.value = true
+  const query = new URLSearchParams()
+  if (showArchived.value)
+    query.set('archived', '1')
+  if (refresh)
+    query.set('refresh', '1')
+  try {
+    const res = await fetch(`/api/cloud-accounts/sessions${query.size ? `?${query}` : ''}`)
+    if (!res.ok)
+      throw new Error(`HTTP ${res.status}`)
+    remoteAccounts.value = await res.json() as RemoteCloudAccount[]
+    remoteError.value = null
+  }
+  catch (err) {
+    remoteError.value = errorMessage(err)
+  }
+  remoteLoading.value = false
+}
+
+// Every cloud session claude.ai serves each account, Remote Control included.
+export function useRemoteCloudSessions() {
+  void fetchRemote()
+
+  return {
+    accounts: remoteAccounts,
+    isLoading: remoteLoading,
+    error: remoteError,
+    showArchived,
+    refetch: () => fetchRemote(),
+    refresh: () => fetchRemote(true),
+  }
+}

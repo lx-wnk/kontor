@@ -14,6 +14,7 @@ into that section, and the release workflow refuses a tag that has none.
 ### Added
 
 - **GitHub tracks every repository, pull request and issue you are involved in.** With nothing but a token (or the GitHub CLI as token source) the GitHub tile now lists your open pull requests and, in a second section, your open issues across all repositories the token can see: authored, assigned, mentioned, commented on, and pull requests you were asked to review. Three searches feed it, so the cost does not grow with the number of repositories, and the check state of a pull request found by search is looked up through its head commit. **Settings › GitHub** has a new **Exclude repositories** field (`github.exclude`): `owner/repo` entries and `owner/*` for everything an owner or organisation holds, case-insensitive. An excluded repository is left out of the tile and of search, and refused for comments and merges. `GET /api/github/summary` gains `issues` on each repository entry. See [GitHub](docs/guides/github.md).
+- **Cloud sessions lists everything on claude.ai.** Each account in Monitor › Cloud sessions now has an *On claude.ai* list with every cloud session claude.ai serves it, including Remote Control sessions on any of your computers (marked as such, with *offline* when that computer is not connected). *Track* adds one to Kontor; *Show archived* includes archived ones. Kontor asks your own `claude` CLI, so no token passes through Kontor, no prompt is sent and your hooks do not fire.
 
 ### Changed
 

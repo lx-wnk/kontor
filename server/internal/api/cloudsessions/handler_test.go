@@ -59,6 +59,23 @@ type fakeCLI struct {
 	startHook        func(spawnerID string)
 	startCtxErr      error
 	lastStartCtx     context.Context
+
+	list      cloud.SessionList
+	listErr   error
+	listCalls int
+}
+
+func (f *fakeCLI) ListSessions(_ context.Context, _ *ent.Spawner) (cloud.SessionList, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.listCalls++
+	return f.list, f.listErr
+}
+
+func (f *fakeCLI) listCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.listCalls
 }
 
 func (f *fakeCLI) Start(ctx context.Context, sp *ent.Spawner, dir, description string) (cloud.StartResult, error) {
@@ -168,6 +185,7 @@ func newFixture(t *testing.T) *fixture {
 	h := NewHandler(life, repo.NewCloudSessionRepo(bundle.Client), spawners, folders, cli, bc)
 	clock := time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC)
 	h.auth = newAuthCache(cli, func() time.Time { return clock }, life)
+	h.lists = newListCache(cli, func() time.Time { return clock }, life)
 
 	events := bc.Subscribe()
 	t.Cleanup(func() { bc.Unsubscribe(events) })
@@ -516,17 +534,17 @@ func TestAuthCache_SymlinkAndTargetAreSeparateAccounts(t *testing.T) {
 		map[string]string{"CLAUDE_CONFIG_DIR": link}, nil, nil, "claude", nil, false)
 	require.NoError(t, err)
 
-	_, err = f.h.auth.Status(t.Context(), f.spawner, false)
+	_, err = f.h.auth.Get(t.Context(), f.spawner, false)
 	require.NoError(t, err)
-	_, err = f.h.auth.Status(t.Context(), other, false)
+	_, err = f.h.auth.Get(t.Context(), other, false)
 	require.NoError(t, err)
 	require.Equal(t, 2, f.cli.authCalls, "the CLI keys its login by the literal config dir")
 
-	_, err = f.h.auth.Status(t.Context(), other, false)
+	_, err = f.h.auth.Get(t.Context(), other, false)
 	require.NoError(t, err)
 	require.Equal(t, 2, f.cli.authCalls)
 
-	_, err = f.h.auth.Status(t.Context(), other, true)
+	_, err = f.h.auth.Get(t.Context(), other, true)
 	require.NoError(t, err)
 	require.Equal(t, 3, f.cli.authCalls, "refresh bypasses the cache")
 }
@@ -534,11 +552,11 @@ func TestAuthCache_SymlinkAndTargetAreSeparateAccounts(t *testing.T) {
 func TestAuthCache_DoesNotCacheErrors(t *testing.T) {
 	f := newFixture(t)
 	f.cli.authErr = cloud.ErrTimeout
-	_, err := f.h.auth.Status(t.Context(), f.spawner, false)
+	_, err := f.h.auth.Get(t.Context(), f.spawner, false)
 	require.ErrorIs(t, err, cloud.ErrTimeout)
 
 	f.cli.authErr = nil
-	_, err = f.h.auth.Status(t.Context(), f.spawner, false)
+	_, err = f.h.auth.Get(t.Context(), f.spawner, false)
 	require.NoError(t, err)
 	require.Equal(t, 2, f.cli.authCalls)
 }
@@ -666,7 +684,7 @@ func TestAuthCache_ConcurrentLookupsShareOneCLICall(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := f.h.auth.Status(t.Context(), f.spawner, false)
+			_, err := f.h.auth.Get(t.Context(), f.spawner, false)
 			assert.NoError(t, err)
 		}()
 		if f.cli.authCount() == 0 {

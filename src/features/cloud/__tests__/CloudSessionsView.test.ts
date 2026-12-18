@@ -1,4 +1,4 @@
-import type { CloudAccount, CloudSessionView } from '../composables/useCloudSessions'
+import type { CloudAccount, CloudSessionView, RemoteCloudAccount, RemoteCloudSession } from '../composables/useCloudSessions'
 import type { Project, ProjectFolder, Spawner } from '@/types'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
   useProjects: vi.fn(),
   refetchProjects: vi.fn(),
+  refetchRemote: vi.fn(),
+  refreshRemote: vi.fn(),
 }))
 
 const sessions = shallowRef<CloudSessionView[]>([])
@@ -27,11 +29,15 @@ const projects = shallowRef<Project[]>([])
 const accountsLoading = ref(false)
 const sessionsError = ref<string | null>(null)
 const accountsError = ref<string | null>(null)
+const remoteAccounts = shallowRef<RemoteCloudAccount[]>([])
+const remoteError = ref<string | null>(null)
+const showArchived = ref(false)
 
 vi.mock('../composables/useCloudSessions', async importOriginal => ({
   StartUnconfirmedError: (await importOriginal<typeof import('../composables/useCloudSessions')>()).StartUnconfirmedError,
   useCloudSessions: () => ({ sessions, isLoading: ref(false), error: sessionsError, refetch: state.refetch }),
   useCloudAccounts: () => ({ accounts, isLoading: accountsLoading, error: accountsError, refresh: state.refresh, refetch: state.refetchAccounts }),
+  useRemoteCloudSessions: () => ({ accounts: remoteAccounts, isLoading: ref(false), error: remoteError, showArchived, refetch: state.refetchRemote, refresh: state.refreshRemote }),
   sendMessage: state.sendMessage,
   importSession: state.importSession,
   startSession: state.startSession,
@@ -117,6 +123,9 @@ beforeEach(() => {
   accountsLoading.value = false
   sessionsError.value = null
   accountsError.value = null
+  remoteAccounts.value = []
+  remoteError.value = null
+  showArchived.value = false
   spawners.value = [makeSpawner('sp1', 'claude')]
   projects.value = [makeProject('p1', 'Project One')]
   state.fetchProjectFolders.mockResolvedValue([
@@ -169,7 +178,7 @@ describe('cloudSessionsView', () => {
     expect(groups).toHaveLength(1)
     expect(groups[0]!.text()).toContain('/home/c/.claude')
     expect(groups[0]!.text()).toContain('Not signed in with claude.ai. Run: CLAUDE_CONFIG_DIR=/home/c/.claude claude auth login')
-    expect(groups[0]!.text()).toContain('No sessions yet.')
+    expect(groups[0]!.text()).toContain('No sessions tracked in Kontor.')
   })
 
   it('shows Ready for a claude.ai login and the login hint otherwise', () => {
@@ -793,6 +802,84 @@ describe('cloudSessionsView', () => {
         await flushPromises()
         expect(wrapper.find('[data-testid="start-error"]').exists()).toBe(false)
       })
+    })
+  })
+
+  describe('sessions on claude.ai', () => {
+    function makeRemote(id: string, overrides: Partial<RemoteCloudSession> = {}): RemoteCloudSession {
+      return {
+        id,
+        url: `https://claude.ai/code/${id}`,
+        title: `Remote ${id}`,
+        status: 'idle',
+        environmentKind: 'anthropic_cloud',
+        connectionStatus: '',
+        lifecycleStatus: 'active',
+        workerStatus: 'idle',
+        origin: 'web_claude_ai',
+        repository: '',
+        branch: '',
+        model: '',
+        lastEventAt: '2026-12-18T10:00:00Z',
+        updatedAt: '2026-12-18T10:00:00Z',
+        createdAt: '2026-12-18T09:00:00Z',
+        unread: false,
+        pinned: false,
+        ...overrides,
+      }
+    }
+
+    beforeEach(() => {
+      accounts.value = [makeAccount('/home/a/.claude', ['sp1'])]
+    })
+
+    it('lists every listed session except the ones Kontor tracks, marking Remote Control', () => {
+      sessions.value = [makeSession('1', { sessionId: 'session_tracked1', spawnerId: 'sp1' })]
+      remoteAccounts.value = [{ configDir: '/home/a/.claude', more: true, sessions: [
+        makeRemote('session_tracked1'),
+        makeRemote('session_bridge01', { environmentKind: 'bridge', connectionStatus: 'disconnected', status: 'running', repository: 'acme/app', branch: 'main' }),
+        makeRemote('session_cloud001'),
+      ] }]
+      const wrapper = mountView()
+      const rows = wrapper.findAll('[data-testid="remote-session"]')
+      expect(rows).toHaveLength(2)
+      expect(rows[0]!.text()).toContain('Running')
+      expect(rows[0]!.text()).toContain('acme/app · main')
+      expect(wrapper.find('[data-testid="remote-control-session_bridge01"]').text()).toContain('Remote Control · offline')
+      expect(wrapper.find('[data-testid="remote-control-session_cloud001"]').exists()).toBe(false)
+      expect(rows[1]!.find('a').attributes('href')).toBe('https://claude.ai/code/session_cloud001')
+      expect(wrapper.text()).toContain('claude.ai holds more sessions than Kontor read.')
+    })
+
+    it('tracks a listed session through the import route under the account\'s first spawner', async () => {
+      state.importSession.mockResolvedValue(makeSession('9'))
+      remoteAccounts.value = [{ configDir: '/home/a/.claude', more: false, sessions: [makeRemote('session_cloud001')] }]
+      const wrapper = mountView()
+      await wrapper.find('[data-testid="track-session_cloud001"]').trigger('click')
+      expect(state.importSession).toHaveBeenCalledWith({ spawnerId: 'sp1', url: 'https://claude.ai/code/session_cloud001', title: 'Remote session_cloud001' })
+    })
+
+    it('shows a failed track next to its row', async () => {
+      state.importSession.mockRejectedValue(new Error('already imported'))
+      remoteAccounts.value = [{ configDir: '/home/a/.claude', more: false, sessions: [makeRemote('session_cloud001')] }]
+      const wrapper = mountView()
+      await wrapper.find('[data-testid="track-session_cloud001"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-testid="remote-session"] [role="alert"]').text()).toBe('already imported')
+    })
+
+    it('shows the account\'s list error in its card', () => {
+      remoteAccounts.value = [{ configDir: '/home/a/.claude', more: false, sessions: [], error: 'started inside a Claude Code session' }]
+      expect(mountView().find('[data-testid="remote-account-error"]').text()).toBe('started inside a Claude Code session')
+    })
+
+    it('refetches when archived sessions are switched on, and refresh asks claude.ai again', async () => {
+      const wrapper = mountView()
+      await wrapper.find('[data-testid="cloud-show-archived"]').setValue(true)
+      expect(showArchived.value).toBe(true)
+      expect(state.refetchRemote).toHaveBeenCalledOnce()
+      await wrapper.find('[data-testid="cloud-refresh"]').trigger('click')
+      expect(state.refreshRemote).toHaveBeenCalledOnce()
     })
   })
 })

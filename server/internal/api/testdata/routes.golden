@@ -37,6 +37,7 @@ GET /api/auth/github
 GET /api/auth/login
 GET /api/capabilities
 GET /api/cloud-accounts
+GET /api/cloud-accounts/sessions
 GET /api/cloud-routines
 GET /api/cloud-sessions
 GET /api/cloud-sessions/stream
