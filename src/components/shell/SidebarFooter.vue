@@ -13,7 +13,7 @@ defineEmits<{
 </script>
 
 <template>
-  <div class="mt-auto border-t border-line pt-2 px-1.5 flex flex-col gap-2">
+  <div class="mt-auto border-t border-line pt-2 flex flex-col gap-2">
     <button
       v-if="canInstall"
       type="button"
@@ -49,20 +49,29 @@ defineEmits<{
       <button
         type="button"
         data-testid="footer-settings"
-        class="w-full flex items-center justify-center rounded-lg px-2 min-h-[36px] text-[0.875rem] text-fg-mute hover:text-fg hover:bg-raised transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-        aria-label="Settings"
+        class="flex items-center gap-3 w-full overflow-hidden rounded-lg px-2.5 min-h-[36px] text-[0.75rem] text-fg-mute hover:text-fg hover:bg-raised transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+        :title="!expanded ? 'Settings' : undefined"
         @click="$emit('openSettings')"
       >
-        <span aria-hidden="true">⚙</span>
+        <span class="w-5 shrink-0 text-center" aria-hidden="true">⚙</span>
+        <span
+          class="whitespace-nowrap transition-opacity duration-150 motion-reduce:transition-none"
+          :class="expanded ? 'opacity-100 delay-75' : 'opacity-0 delay-0'"
+        >Settings</span>
       </button>
       <button
         type="button"
         data-testid="footer-theme"
-        class="w-full flex items-center justify-center rounded-lg px-2 min-h-[36px] text-[0.875rem] text-fg-mute hover:text-fg hover:bg-raised transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+        class="flex items-center gap-3 w-full overflow-hidden rounded-lg px-2.5 min-h-[36px] text-[0.75rem] text-fg-mute hover:text-fg hover:bg-raised transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
         :aria-label="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+        :title="!expanded ? (theme === 'dark' ? 'Light mode' : 'Dark mode') : undefined"
         @click="$emit('toggleTheme')"
       >
-        <span aria-hidden="true">{{ theme === 'dark' ? '☀' : '🌙' }}</span>
+        <span class="w-5 shrink-0 text-center" aria-hidden="true">{{ theme === 'dark' ? '☀' : '🌙' }}</span>
+        <span
+          class="whitespace-nowrap transition-opacity duration-150 motion-reduce:transition-none"
+          :class="expanded ? 'opacity-100 delay-75' : 'opacity-0 delay-0'"
+        >{{ theme === 'dark' ? 'Light mode' : 'Dark mode' }}</span>
       </button>
     </div>
   </div>
