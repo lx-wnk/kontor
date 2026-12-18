@@ -230,7 +230,7 @@ tasks:
         submit='{{.FILE}}'
         # notarytool takes no bare .app; a zip of it carries the same code.
         case "$submit" in *.app) submit="bin/notarize.zip"; rm -f "$submit"; ditto -c -k --keepParent '{{.FILE}}' "$submit" ;; esac
-        xcrun notarytool submit "$submit" --wait --timeout 30m \
+        xcrun notarytool submit "$submit" --wait --timeout 60m \
           --key "$KONTOR_NOTARY_KEY" --key-id "$KONTOR_NOTARY_KEY_ID" --issuer "$KONTOR_NOTARY_ISSUER"
         rm -f bin/notarize.zip
         xcrun stapler staple '{{.FILE}}'
