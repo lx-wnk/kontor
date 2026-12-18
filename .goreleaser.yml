@@ -80,7 +80,9 @@ release:
   github:
     owner: lx-wnk
     name: kontor
-  draft: false
+  # Draft: the repo has immutable releases, so the macOS app (release.yml
+  # `desktop`) must be attached before release.yml `publish` makes it public.
+  draft: true
   prerelease: auto
   footer: |
     ## Install

@@ -46,9 +46,10 @@ it (`codesign --sign -`, because Apple silicon refuses to run unsigned code). It
 - `bin/Kontor_<version>_macos.zip` (`ditto`), which `install.sh --app` downloads, checks and
   unpacks into `/Applications`.
 
-The `desktop` job in `.github/workflows/release.yml` runs it on a macOS runner after GoReleaser has
-published the release, uploads both files, and appends their sha256 to the release's
-`checksums.txt`. The CI `desktop-build` job runs the same task on every pull request and uploads
+The `desktop` job in `.github/workflows/release.yml` (`desktop-release.yml`, with an Intel fallback)
+runs it on a macOS runner while GoReleaser's release is still a draft, uploads both files, and
+appends their sha256 to the release's `checksums.txt`; then `publish` makes the release public.
+The CI `desktop-build` job runs the same task on every pull request and uploads
 both as the `Kontor-macos` workflow artifact.
 
 An ad-hoc signature is not a Developer ID: a copy downloaded with a browser is quarantined, and

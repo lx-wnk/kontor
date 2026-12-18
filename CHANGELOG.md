@@ -11,6 +11,12 @@ into that section, and the release workflow refuses a tag that has none.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-18
+
+### Fixed
+
+- **The macOS app is attached to the release again.** This repository has immutable releases, which refuse new assets once a release is published, so v0.2.0 shipped without `Kontor.dmg` and the zip: the job that adds them ran after GoReleaser had published. GoReleaser now creates a draft, the app is attached to it, and a `publish` job makes the release public only then. If GitHub has no Apple-silicon runner for the app (it cancels a job after 15 minutes in the queue), an Intel runner builds the same universal app. v0.2.0 itself cannot be completed; use this release for the app.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
@@ -995,6 +1001,7 @@ First public release.
 - `PRIVACY.md` now discloses the issue-tracker import feature (GitHub / Jira) as an opt-in outbound data transfer.
 - Fixed a duplicate `ADR-0006` filename collision in `docs/architecture/adr/` — the eval-drift-detection ADR is renumbered to `ADR-0008`.
 
-[Unreleased]: https://github.com/lx-wnk/kontor/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/lx-wnk/kontor/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/lx-wnk/kontor/releases/tag/v0.2.1
 [0.2.0]: https://github.com/lx-wnk/kontor/releases/tag/v0.2.0
 [0.1.0]: https://github.com/lx-wnk/kontor/releases/tag/v0.1.0
