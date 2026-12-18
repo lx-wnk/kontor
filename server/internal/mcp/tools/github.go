@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"fmt"
 
 	githubapp "github.com/lx-wnk/kontor/server/internal/apps/github"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
@@ -29,10 +28,11 @@ type GitHubDeps struct {
 // scope to parse. Same reasoning as obsidianScope.
 func githubScope() repo.Scope { return repo.GlobalScope() }
 
-// authorize runs the allow-list check and the gate in the order decision D4
-// fixes: the repository FIRST, without a capability question, then the gate on
-// the very same owner/name string the client will act on. repoName is "" for
-// calls that name no single repository.
+// authorize runs the repository check and the gate in the order decision D4
+// fixes: the repository FIRST (an owner/name pair github.exclude does not
+// cover), without a capability question, then the gate on the very same
+// owner/name string the client will act on. repoName is "" for calls that name
+// no single repository.
 //
 // Gate.Authorize is called with four arguments, not with caller contexts:
 // mcp.CallerResolver does not exist on this branch (it belongs to the
@@ -41,13 +41,13 @@ func githubScope() repo.Scope { return repo.GlobalScope() }
 // four call sites take the same one-line edit as the Obsidian ones.
 func (d GitHubDeps) authorize(ctx context.Context, capName, repoName string) error {
 	if repoName != "" {
-		configured, ok := d.Client.CanonicalRepo(repoName)
-		if !ok {
-			return mcp.Fail(fmt.Sprintf("%s is not in the configured github.repos allow-list", repoName))
+		canonical, err := d.Client.CanonicalRepo(repoName)
+		if err != nil {
+			return mcp.Fail(err.Error())
 		}
-		// The gate matches grant patterns on the configured spelling, so a
-		// case variant cannot slip past a deny grant.
-		repoName = configured
+		// The gate matches grant patterns on one fixed spelling, so a case
+		// variant cannot slip past a deny grant.
+		repoName = canonical
 	}
 	if err := d.Gate.Authorize(ctx, capName, repoName, githubScope()); err != nil {
 		return mcp.Fail(err.Error())
@@ -89,11 +89,11 @@ func numberArg(args map[string]any, key string) (int, error) {
 func registerGitHubRead(registry mcp.ToolRegistry, d GitHubDeps) {
 	registry.Register(&mcp.ToolDef{
 		Name:        "github_read",
-		Description: "List the most recently updated open pull requests in one of the configured GitHub repositories.",
+		Description: "List the most recently updated open pull requests in one GitHub repository.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"repo":  map[string]any{"type": "string", "description": "owner/name, and it must be listed in the github.repos setting"},
+				"repo":  map[string]any{"type": "string", "description": "owner/name"},
 				"limit": map[string]any{"type": "number", "description": "How many pull requests to return (default 5)"},
 			},
 			"required": []string{"repo"},
@@ -124,7 +124,7 @@ func registerGitHubRead(registry mcp.ToolRegistry, d GitHubDeps) {
 func registerGitHubSearch(registry mcp.ToolRegistry, d GitHubDeps) {
 	registry.Register(&mcp.ToolDef{
 		Name:        "github_search",
-		Description: "Search issues and pull requests across the configured GitHub repositories.",
+		Description: "Search GitHub issues and pull requests you are involved in, minus the repositories excluded in Settings. A query naming its own repo:, org: or user: searches there instead.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -144,16 +144,9 @@ func registerGitHubSearch(registry mcp.ToolRegistry, d GitHubDeps) {
 			if err := d.authorize(ctx, githubapp.CapabilitySearch, ""); err != nil {
 				return nil, err
 			}
-			// Bound the query to the allow-list before it leaves, the same way
-			// the HTTP route does — a search must never report a repository the
-			// operator did not list. BoundQuery is the single owner of that
-			// rule; it also refuses a query that carries its own scope
-			// qualifier, which appending alone cannot bound.
-			bounded, err := d.Client.BoundQuery(query)
-			if err != nil {
-				return nil, mcp.Fail("github_search: " + err.Error())
-			}
-			hits, err := d.Client.SearchIssues(ctx, bounded)
+			// Bound the query before it leaves, the same way the HTTP route
+			// does; SearchIssues drops hits in excluded repositories.
+			hits, err := d.Client.SearchIssues(ctx, githubapp.BoundQuery(query))
 			if err != nil {
 				return nil, mcp.Fail("github_search: " + err.Error())
 			}
@@ -169,7 +162,7 @@ func registerGitHubComment(registry mcp.ToolRegistry, d GitHubDeps) {
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"repo":   map[string]any{"type": "string", "description": "owner/name, and it must be listed in the github.repos setting"},
+				"repo":   map[string]any{"type": "string", "description": "owner/name"},
 				"number": map[string]any{"type": "number", "description": "Issue or pull-request number"},
 				"body":   map[string]any{"type": "string", "description": "Comment body (Markdown)"},
 			},
@@ -207,7 +200,7 @@ func registerGitHubMerge(registry mcp.ToolRegistry, d GitHubDeps) {
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"repo":   map[string]any{"type": "string", "description": "owner/name, and it must be listed in the github.repos setting"},
+				"repo":   map[string]any{"type": "string", "description": "owner/name"},
 				"number": map[string]any{"type": "number", "description": "Pull-request number"},
 				"method": map[string]any{"type": "string", "description": "merge, squash or rebase (default squash)"},
 			},

@@ -436,7 +436,6 @@ function demoGitHubSummary() {
         { number: 42, title: 'Switch /recipes to cursor-based pagination', author: 'devuser', url: 'https://github.com/devuser/recipe-api/pull/42', draft: false, updatedAt: minutesAgo(15), checks: { state: 'pending', passed: 6, failed: 0, total: 8, url: 'https://github.com/devuser/recipe-api/pull/42/checks' } },
         { number: 39, title: 'Add rate-limit headers', author: 'devuser', url: 'https://github.com/devuser/recipe-api/pull/39', draft: true, updatedAt: minutesAgo(180) },
       ],
-      mergeable: true,
     }],
   }
 }

@@ -1,15 +1,14 @@
 import { ref } from 'vue'
 import { errorMessage, readErrorMessage } from '@/utils/errorMessage'
 
-// Mirrors pullRequestView / repoSummary in server/internal/api/github/handler.go.
-// That handler owns the wire shape; these names must match its json tags.
-// "none" covers both "GitHub reports no check runs" and "the lookup itself
-// failed" -- the handler collapses them on purpose, so nothing here may try to
-// tell them apart. "not_tracked" means the repository is outside the configured
-// allow-list, so no check-run lookup was attempted. `total` can exceed
+// Mirrors pullRequestView / issueView / repoSummary in
+// server/internal/api/github/handler.go. That handler owns the wire shape; these
+// names must match its json tags. "none" covers both "GitHub reports no check
+// runs" and "the lookup itself failed" -- the handler collapses them on purpose,
+// so nothing here may try to tell them apart. `total` can exceed
 // passed + failed while runs are queued.
 export interface GitHubChecks {
-  state: 'success' | 'failure' | 'pending' | 'none' | 'not_tracked'
+  state: 'success' | 'failure' | 'pending' | 'none'
   passed: number
   failed: number
   total: number
@@ -27,11 +26,20 @@ export interface GitHubPullRequest {
   checks?: GitHubChecks
 }
 
+export interface GitHubIssue {
+  number: number
+  title: string
+  author: string
+  url: string
+  updatedAt: string
+}
+
 export interface GitHubRepoSummary {
   repo: string
   pullRequests: GitHubPullRequest[]
+  // Optional: a server older than issue tracking omits the key entirely.
+  issues?: GitHubIssue[]
   error?: string
-  mergeable?: boolean
 }
 
 // States only what is known. The route maps every Gate.Authorize failure to
@@ -44,8 +52,8 @@ export function useGitHubSummary() {
   const loading = ref(true)
   const error = ref<string | null>(null)
   const denied = ref<string | null>(null)
-  // 503 from the route means github.token/github.repos are unset: the request
-  // was answered, but nothing was ever asked of GitHub. Held apart from
+  // 503 from the route means github.token is unset: the request was answered,
+  // but nothing was ever asked of GitHub. Held apart from
   // `error` because the fix is different — configure it, not repair it.
   const unconfigured = ref(false)
 
@@ -87,8 +95,8 @@ export function useGitHubSummary() {
 
 /**
  * Thrown by mergePullRequest so the panel can tell a refusal apart from a
- * GitHub-side failure: 403 is this server refusing (the repository is not in
- * `github.repos`, or no `github.merge` grant exists), anything else came back
+ * GitHub-side failure: 403 is this server refusing (the repository is in
+ * `github.exclude`, or no `github.merge` grant exists), anything else came back
  * from GitHub — a conflict, branch protection, an unmergeable head.
  */
 export class MergeRefused extends Error {

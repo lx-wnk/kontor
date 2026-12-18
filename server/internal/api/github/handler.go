@@ -9,9 +9,9 @@
 package github
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/lx-wnk/kontor/server/internal/apierr"
 	githubapp "github.com/lx-wnk/kontor/server/internal/apps/github"
@@ -62,8 +63,9 @@ func (h *Handler) ready() error {
 }
 
 // allow runs the two checks in the order decision D4 fixes: the repository
-// allow-list FIRST, without a capability question, then the gate on the very
-// same owner/name string the client will act on.
+// check (an owner/name pair that github.exclude does not cover) FIRST, without
+// a capability question, then the gate on the very same owner/name string the
+// client will act on.
 //
 // Both capability.ErrDenied and capability.ErrAskRequired mean "forbidden" to
 // this route's caller, so both map to 403 rather than the 500 ErrorMiddleware
@@ -74,14 +76,13 @@ func (h *Handler) ready() error {
 // dashboard".
 func (h *Handler) allow(r *http.Request, capName, repoName string) error {
 	if repoName != "" {
-		configured, ok := h.client.CanonicalRepo(repoName)
-		if !ok {
-			return apierr.NewAppError(http.StatusForbidden,
-				fmt.Sprintf("%s is not in the configured github.repos allow-list", repoName))
+		canonical, err := h.client.CanonicalRepo(repoName)
+		if err != nil {
+			return apierr.NewAppError(http.StatusForbidden, err.Error())
 		}
-		// The gate matches grant patterns on the configured spelling, so a
-		// case variant cannot slip past a deny grant.
-		repoName = configured
+		// The gate matches grant patterns on one fixed spelling, so a case
+		// variant cannot slip past a deny grant.
+		repoName = canonical
 	}
 	if err := h.gate.Authorize(r.Context(), capName, repoName, githubScope()); err != nil {
 		if errors.Is(err, capability.ErrDenied) || errors.Is(err, capability.ErrAskRequired) {
@@ -110,11 +111,11 @@ func (h *Handler) allow(r *http.Request, capName, repoName string) error {
 // 503, since the token itself never rides in that error (see
 // githubapp.Client.do's own doc comment).
 func githubStatusError(err error) error {
-	// An allow-list refusal is this server's own decision, not GitHub's. Without
-	// this it would fall past the errors.As below to the 503 line and read as
-	// "could not reach github" — a refusal reported as an outage, which the
-	// cockpit then draws as "not configured".
-	if errors.Is(err, githubapp.ErrRepoNotAllowed) {
+	// An exclusion is this server's own decision, not GitHub's. Without this it
+	// would fall past the errors.As below to the 503 line and read as "could not
+	// reach github" — a refusal reported as an outage, which the cockpit then
+	// draws as "not configured".
+	if errors.Is(err, githubapp.ErrRepoNotTracked) {
 		return apierr.NewAppError(http.StatusForbidden, err.Error())
 	}
 	var statusErr *githubapp.StatusError
@@ -151,12 +152,20 @@ type pullRequestView struct {
 	Checks    checksView `json:"checks"`
 }
 
+// issueView is the camelCase JSON shape of one open issue.
+type issueView struct {
+	Number    int       `json:"number"`
+	Title     string    `json:"title"`
+	Author    string    `json:"author"`
+	URL       string    `json:"url"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
 // checksView is the pull request's check-run state, collapsed to what the
 // cockpit panel draws: a state plus the counts behind it. State is "none"
 // both when GitHub reports no checks for the commit and when the check-run
 // lookup itself failed — see summary(), which never lets that lookup turn a
-// working 200 summary into an error or blank the other pull requests. State is
-// "not_tracked" for a repository outside the allow-list, which is never looked up.
+// working 200 summary into an error or blank the other pull requests.
 type checksView struct {
 	State  string `json:"state"`
 	Passed int    `json:"passed"`
@@ -165,49 +174,46 @@ type checksView struct {
 	URL    string `json:"url"`
 }
 
-// noChecksView is the checksView every allow-listed pull request starts with:
-// "none", pointing at the checks tab a human would open to look for themselves.
+// noChecksView is the checksView every pull request starts with: "none",
+// pointing at the checks tab a human would open to look for themselves.
 func noChecksView(prURL string) checksView {
 	return checksView{State: string(githubapp.CheckStateNone), URL: prURL + "/checks"}
 }
 
-// notTrackedChecksView is the checksView for a pull request whose repository
-// is outside the configured allow-list: the check-run API was never called.
-func notTrackedChecksView(prURL string) checksView {
-	return checksView{State: string(githubapp.CheckStateNotTracked), URL: prURL + "/checks"}
-}
-
-// repoSummary carries one repository's open pull requests, or the reason that
-// one repository could not be read. A per-repository Error, rather than one
-// failed request for the whole panel: with three repositories configured, one
-// rate-limited repository must not blank the other two.
+// repoSummary carries one repository's open pull requests and issues, or the
+// reason that one watched repository could not be read. A per-repository Error,
+// rather than one failed request for the whole panel: with three watched
+// repositories, one rate-limited repository must not blank the other two.
 type repoSummary struct {
 	Repo         string            `json:"repo"`
 	PullRequests []pullRequestView `json:"pullRequests"`
+	Issues       []issueView       `json:"issues"`
 	Error        string            `json:"error,omitempty"`
-	// False for a repository only the involves:@me search reached: merge refuses it.
-	Mergeable bool `json:"mergeable"`
 }
 
 type summaryResponse struct {
 	Repos []repoSummary `json:"repos"`
 }
 
-// summaryPRLimit is how many open pull requests each configured repository
-// contributes on its own. summaryPRCap can still raise a repository above
-// this once the involves:@me search adds more of that repository's pull
-// requests to the merge — see summary().
+// summaryPRLimit is how many open pull requests each watched repository
+// (github.repos) contributes on its own.
 const summaryPRLimit = 5
 
-// summaryPRCap is the most pull requests the summary route returns in total,
-// across every configured repository plus whatever the involves:@me search
-// adds. A cockpit panel is a glance, not a list view.
-const summaryPRCap = 20
+// summaryPRCap and summaryIssueCap are the most pull requests and issues the
+// summary route returns in total. A cockpit panel is a glance, not a list view.
+const (
+	summaryPRCap    = 20
+	summaryIssueCap = 20
+)
+
+// summaryLookupParallelism bounds the concurrent head-commit and check-run
+// lookups, so a full panel costs a few round trips rather than forty in a row.
+const summaryLookupParallelism = 8
 
 // summaryCandidate is one pull request still competing for a place in the
-// capped, merged summary — either returned by a configured repository's own
-// pull list, or found by the involves:@me search. Checks is looked up only
-// after the merge settles, so a PR the cap drops never pays for one.
+// capped, merged summary — either returned by a watched repository's own pull
+// list, or found by search. Checks is looked up only after the merge settles,
+// so a PR the cap drops never pays for one.
 type summaryCandidate struct {
 	repo string
 	pr   githubapp.PullRequest
@@ -216,19 +222,23 @@ type summaryCandidate struct {
 // summary answers GET /api/github/summary: the cockpit panel's data in one
 // request, per spec §4.2.
 //
-// It merges two sources: each configured repository's own open pull requests
-// (summaryPRLimit each), and the involves:@me search, which reaches pull
-// requests anywhere on GitHub the token can see — including ones in a
-// configured repository beyond that repository's own limit. The merge is
-// deduped by repo#number (a repository's own answer always wins over a
-// search hit for the same pull request, since it carries the head SHA a
-// checks lookup needs), sorted by updatedAt descending, and capped at
-// summaryPRCap before any check-run lookup runs.
+// Everything the authenticated user is involved in comes from searches (open
+// pull requests they authored, were assigned, mentioned in, commented on or
+// were asked to review, and the same for issues), minus whatever github.exclude
+// covers. Each watched repository (github.repos) additionally contributes its
+// own open pull requests, up to summaryPRLimit. The pull requests are deduped by
+// repo#number (a repository's own answer wins over a search hit, since it
+// carries the head SHA a checks lookup needs), sorted by updatedAt descending,
+// and capped at summaryPRCap before any check-run lookup runs.
+//
+// A failed search fails the summary: it is the main source, so an empty answer
+// after a failure would be drawn as "nothing open".
 func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 	if err := h.ready(); err != nil {
 		return err
 	}
-	repoNames := h.client.Repos()
+	ctx := r.Context()
+	watched := h.client.Watched()
 
 	// One capability check for the whole summary, against "" — the request
 	// names no single repository. A grant narrowed by pattern to one
@@ -241,10 +251,10 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 
 	var merged []summaryCandidate
 	seen := make(map[string]bool)
-	repoErrors := make(map[string]string, len(repoNames))
+	repoErrors := make(map[string]string, len(watched))
 
-	for _, name := range repoNames {
-		prs, err := h.client.OpenPullRequests(r.Context(), name, summaryPRLimit)
+	for _, name := range watched {
+		prs, err := h.client.OpenPullRequests(ctx, name, summaryPRLimit)
 		if err != nil {
 			// A per-repository failure is embedded as text, not surfaced as
 			// an HTTP status: the summary as a whole still answers 200 so the
@@ -253,79 +263,107 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 			continue
 		}
 		for _, p := range prs {
-			seen[name+"#"+strconv.Itoa(p.Number)] = true
+			seen[itemKey(name, p.Number)] = true
 			merged = append(merged, summaryCandidate{repo: name, pr: p})
 		}
 	}
 
-	// A failed search does not fail the summary either — the same
-	// partial-failure rule the repository loop above and the Checks lookup
-	// below both follow. It just means no pull requests are added from it.
-	if involved, err := h.client.InvolvedPullRequests(r.Context()); err == nil {
-		for _, ip := range involved {
-			key := ip.Repo + "#" + strconv.Itoa(ip.Number)
-			if seen[key] {
-				continue
-			}
+	involvedPRs, err := h.client.InvolvedPullRequests(ctx)
+	if err != nil {
+		return githubStatusError(err)
+	}
+	for _, ip := range involvedPRs {
+		if key := itemKey(ip.Repo, ip.Number); !seen[key] {
 			seen[key] = true
 			merged = append(merged, summaryCandidate{repo: ip.Repo, pr: githubapp.PullRequest{
-				Number: ip.Number, Title: ip.Title, URL: ip.URL, UpdatedAt: ip.UpdatedAt,
+				Number: ip.Number, Title: ip.Title, Author: ip.Author, URL: ip.URL, Draft: ip.Draft, UpdatedAt: ip.UpdatedAt,
 			}})
 		}
 	}
-
 	sort.SliceStable(merged, func(i, j int) bool { return merged[i].pr.UpdatedAt.After(merged[j].pr.UpdatedAt) })
 	if len(merged) > summaryPRCap {
 		merged = merged[:summaryPRCap]
 	}
 
-	byRepo := make(map[string][]pullRequestView, len(repoNames))
-	order := append([]string(nil), repoNames...)
-	orderSeen := make(map[string]bool, len(repoNames))
-	for _, name := range repoNames {
-		orderSeen[name] = true
+	issues, err := h.client.InvolvedIssues(ctx)
+	if err != nil {
+		return githubStatusError(err)
+	}
+	if len(issues) > summaryIssueCap {
+		issues = issues[:summaryIssueCap]
 	}
 
-	for _, m := range merged {
-		// A repository outside the allow-list never gets a Checks call: the
-		// client would refuse it (checkRepo), and the search hit carries no
-		// head SHA anyway.
-		var checks checksView
-		if !h.client.AllowsRepo(m.repo) {
-			checks = notTrackedChecksView(m.pr.URL)
-		} else {
-			// A failed check-run lookup falls back to noChecksView rather
-			// than propagating the error: the PR this loop already has must
-			// not be dropped by a lookup that merely enriches it.
-			checks = noChecksView(m.pr.URL)
-			if summary, err := h.client.Checks(r.Context(), m.repo, m.pr.HeadSHA); err == nil {
-				checks = checksView{
-					State: string(summary.State), Passed: summary.Passed,
-					Failed: summary.Failed, Total: summary.Total, URL: m.pr.URL + "/checks",
-				}
-			}
+	checks := make([]checksView, len(merged))
+	var lookups errgroup.Group
+	lookups.SetLimit(summaryLookupParallelism)
+	for i, m := range merged {
+		lookups.Go(func() error {
+			checks[i] = h.checksFor(ctx, m)
+			return nil
+		})
+	}
+	_ = lookups.Wait()
+
+	groups := make(map[string]*repoSummary)
+	var order []string
+	group := func(name string) *repoSummary {
+		g, ok := groups[name]
+		if !ok {
+			g = &repoSummary{Repo: name, PullRequests: []pullRequestView{}, Issues: []issueView{}, Error: repoErrors[name]}
+			groups[name] = g
+			order = append(order, name)
 		}
-		byRepo[m.repo] = append(byRepo[m.repo], pullRequestView{
+		return g
+	}
+	for _, name := range watched {
+		group(name)
+	}
+	for i, m := range merged {
+		g := group(m.repo)
+		g.PullRequests = append(g.PullRequests, pullRequestView{
 			Number: m.pr.Number, Title: m.pr.Title, Author: m.pr.Author,
 			URL: m.pr.URL, Draft: m.pr.Draft, UpdatedAt: m.pr.UpdatedAt,
-			Checks: checks,
+			Checks: checks[i],
 		})
-		if !orderSeen[m.repo] {
-			orderSeen[m.repo] = true
-			order = append(order, m.repo)
-		}
+	}
+	for _, it := range issues {
+		g := group(it.Repo)
+		g.Issues = append(g.Issues, issueView{Number: it.Number, Title: it.Title, Author: it.Author, URL: it.URL, UpdatedAt: it.UpdatedAt})
 	}
 
 	out := summaryResponse{Repos: make([]repoSummary, 0, len(order))}
 	for _, name := range order {
-		views := byRepo[name]
-		if views == nil {
-			views = []pullRequestView{}
-		}
-		out.Repos = append(out.Repos, repoSummary{Repo: name, PullRequests: views, Error: repoErrors[name], Mergeable: h.client.AllowsRepo(name)})
+		out.Repos = append(out.Repos, *groups[name])
 	}
 	apierr.WriteJSON(w, http.StatusOK, out)
 	return nil
+}
+
+func itemKey(repo string, number int) string {
+	return strings.ToLower(repo) + "#" + strconv.Itoa(number)
+}
+
+// checksFor looks up one pull request's check runs, resolving its head commit
+// first when it came from search and carries none. A failed lookup falls back to
+// noChecksView rather than propagating the error: the pull request this loop
+// already has must not be dropped by a lookup that merely enriches it.
+func (h *Handler) checksFor(ctx context.Context, m summaryCandidate) checksView {
+	view := noChecksView(m.pr.URL)
+	sha := m.pr.HeadSHA
+	if sha == "" {
+		var err error
+		if sha, err = h.client.HeadSHA(ctx, m.repo, m.pr.Number); err != nil {
+			return view
+		}
+	}
+	summary, err := h.client.Checks(ctx, m.repo, sha)
+	if err != nil {
+		return view
+	}
+	return checksView{
+		State: string(summary.State), Passed: summary.Passed,
+		Failed: summary.Failed, Total: summary.Total, URL: m.pr.URL + "/checks",
+	}
 }
 
 type searchHitView struct {
@@ -347,11 +385,7 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) error {
 	if err := h.allow(r, githubapp.CapabilitySearch, ""); err != nil {
 		return err
 	}
-	bounded, err := h.client.BoundQuery(query)
-	if err != nil {
-		return apierr.NewAppError(http.StatusBadRequest, err.Error())
-	}
-	hits, err := h.client.SearchIssues(r.Context(), bounded)
+	hits, err := h.client.SearchIssues(r.Context(), githubapp.BoundQuery(query))
 	if err != nil {
 		return githubStatusError(err)
 	}
