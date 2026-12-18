@@ -18,6 +18,7 @@ into that section, and the release workflow refuses a tag that has none.
 ### Fixed
 
 - Finder and the Dock show the Kontor logo for the macOS app; its Info.plist named no icon file, so macOS fell back to the blank app icon.
+- The whole window no longer scrolls. Screen-reader-only content inside the main pane (for example the hidden data table under the Insights cost chart) took the window as its positioning frame, so it stretched the page below the shell and the sidebar, chart and status bar could be scrolled away over an empty band. The main pane now holds that content and only the panes scroll.
 
 ## [0.3.0] - 2026-12-18
 

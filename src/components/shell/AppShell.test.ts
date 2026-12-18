@@ -30,4 +30,13 @@ describe('appShell', () => {
     const main = w.get('#main-content')
     expect(main.attributes('tabindex')).toBe('-1')
   })
+
+  // Without a positioned <main>, every absolutely positioned descendant (each
+  // `sr-only`, like the hidden data table under a chart) takes the viewport as
+  // its containing block, escapes the pane's overflow and makes the document
+  // itself scroll. tests/e2e/document-scroll.spec.ts measures the real layout.
+  it('main is the containing block for its absolutely positioned content', () => {
+    const w = mount(AppShell)
+    expect(w.get('#main-content').classes()).toContain('relative')
+  })
 })
