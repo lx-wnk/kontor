@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+  <!-- Kontor: a Speicherstadt warehouse on its island in the Fleet, canals arriving from every side,
+       the lit loading hatch in the middle. Flat on a 32px grid; scripts/gen-icons.mjs renders the PNGs. -->
+  <rect x="100" y="100" width="824" height="824" fill="#16213D"/>
+  <g fill="#2C4373">
+    <rect x="492" y="-48" width="40" height="300" transform="rotate(28 512 512)"/>
+    <rect x="492" y="-48" width="40" height="300" transform="rotate(104 512 512)"/>
+    <rect x="492" y="-48" width="40" height="300" transform="rotate(196 512 512)"/>
+    <rect x="492" y="-48" width="40" height="300" transform="rotate(283 512 512)"/>
+  </g>
+  <circle cx="512" cy="512" r="280" fill="none" stroke="#2C4373" stroke-width="40"/>
+  <circle cx="512" cy="152" r="20" fill="#A5B4FC" transform="rotate(104 512 512)"/>
+  <path d="M384 704V480h32v-32h32v-32h32v-32h64v32h32v32h32v32h32v224z" fill="#B4472F"/>
+  <path d="M512 304l32 80h-64z" fill="#5EAD9A"/>
+  <rect x="480" y="432" width="64" height="64" rx="8" fill="#3A1A14"/>
+  <rect x="480" y="528" width="64" height="64" rx="8" fill="#FBBF24"/>
+  <rect x="480" y="624" width="64" height="80" rx="8" fill="#3A1A14"/>
+</svg>

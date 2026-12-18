@@ -73,6 +73,7 @@ Build the SPA **before** the binary — `go:embed` bakes the compiled frontend i
 | `pnpm build` | Build Vue SPA for production |
 | `pnpm test` | Vitest unit tests |
 | `pnpm test:e2e` | Playwright end-to-end tests (starts its own server on `:13199`, against a scratch DB under `.e2e/`; also runs in CI as **E2E (Playwright)**) |
+| `pnpm icons` | Renders the app, PWA, touch and favicon icons from `public/icon.svg` (the logo); commit the PNGs |
 | `pnpm screenshots` | Regenerates the README images in `docs/assets/` from invented demo data (Vite only, every `/api` request answered by fixtures in `tests/screenshots/`) |
 | `pnpm typecheck` | vue-tsc type checking |
 

@@ -11,6 +11,11 @@ into that section, and the release workflow refuses a tag that has none.
 
 ## [Unreleased]
 
+### Added
+
+- **A Kontor logo.** A Speicherstadt warehouse on its island in the Fleet, canals arriving from every side, the lit loading hatch in the middle. It replaces the placeholder macOS app icon, the blue PWA, touch and favicon squares, and the plain square in the sidebar, whose title now reads Kontor. `public/icon.svg` is the one source; `pnpm icons` renders every PNG from it.
+- **Notarized macOS app.** With the Developer ID certificate and an App Store Connect API key stored as repository secrets, the release signs `Kontor.app` and `Kontor.dmg` with the hardened runtime, notarizes both and staples the tickets, so a browser download opens without the "Kontor" Not Opened dialog. Without the secrets the release stays ad-hoc signed and the job warns. Setup in `docs/desktop-distribution.md`.
+
 ## [0.2.1] - 2026-12-18
 
 ### Fixed

@@ -52,7 +52,7 @@ export default defineConfig(({ mode }) => ({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
+      includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
       manifest: {
         name: 'Kontor',
         short_name: 'Kontor',
@@ -72,9 +72,8 @@ export default defineConfig(({ mode }) => ({
             sizes: '512x512',
             type: 'image/png',
           },
-          // Maskable variant (SEO-P3-1b). The current icon is a solid fill, so it
-          // is inherently mask-safe (no content near the edges to clip); a
-          // dedicated padded asset should replace it once real branding exists.
+          // Maskable variant: the icon is full-bleed and keeps the warehouse and
+          // the ring inside the 80% safe circle, so the same file serves both.
           {
             src: '/icon-512.png',
             sizes: '512x512',

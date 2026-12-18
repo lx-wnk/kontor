@@ -68,10 +68,8 @@ test-results/
 /desktop/desktop
 /desktop/build/bin/
 # wails-generated TS runtime bindings (no bound Go methods, but the CLI still
-# writes a stub) and the fallback app icon it writes on first `wails build`
-# if desktop/build/appicon.png isn't already present.
+# writes a stub). desktop/build/appicon.png is committed: `pnpm icons` renders it.
 /desktop/build/wailsjs/
-/desktop/build/appicon.png
 /desktop/build/darwin/Info.dev.plist
 
 # Local git worktrees for parallel branch work — never part of a commit.

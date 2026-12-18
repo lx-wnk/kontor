@@ -21,6 +21,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "screenshots": "playwright test -c playwright.screenshots.config.ts",
+    "icons": "node scripts/gen-icons.mjs",
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {

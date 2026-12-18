@@ -127,12 +127,12 @@ async function createPage(event: KeyboardEvent): Promise<void> {
       <!-- Fixed height so the two-line title+status text (only readable once
            expanded) never grows the block and drops every item below it. -->
       <div class="flex items-center gap-2 px-1.5 pb-3 mb-2 border-b border-line h-11" data-testid="sidebar-brand">
-        <div class="w-7 h-7 rounded-lg bg-accent shrink-0" aria-hidden="true" />
+        <img src="/icon.svg" alt="" class="w-7 h-7 rounded-lg shrink-0">
         <div
           class="min-w-0 flex flex-col transition-opacity duration-150 motion-reduce:transition-none"
           :class="expanded ? 'opacity-100 delay-75' : 'opacity-0 delay-0'"
         >
-          <span class="text-[0.8125rem] font-semibold text-fg truncate leading-tight">Agent Overview</span>
+          <span class="text-[0.8125rem] font-semibold text-fg truncate leading-tight">Kontor</span>
           <span class="flex items-center gap-1 text-[0.625rem] text-fg-faint whitespace-nowrap" role="status">
             <span
               class="w-1.5 h-1.5 rounded-full shrink-0"
