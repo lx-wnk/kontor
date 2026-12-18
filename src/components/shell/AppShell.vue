@@ -9,7 +9,8 @@
       <slot name="sidebar" />
       <div class="flex-1 flex flex-col min-w-0">
         <slot name="topbar" />
-        <main id="main-content" tabindex="-1" class="flex-1 min-h-0 overflow-y-auto" style="scroll-margin-top: 48px">
+        <!-- relative: absolutely positioned content (every sr-only) must scroll inside this pane, not stretch the document -->
+        <main id="main-content" tabindex="-1" class="relative flex-1 min-h-0 overflow-y-auto" style="scroll-margin-top: 48px">
           <slot />
         </main>
       </div>

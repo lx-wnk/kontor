@@ -26,7 +26,7 @@ check() {
   fi
 }
 
-echo "Agent Dashboard — toolchain check"
+echo "Kontor — toolchain check"
 echo
 echo "Required:"
 check go            1 "https://go.dev/  (need 1.26+)"

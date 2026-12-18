@@ -56,4 +56,14 @@ describe('sidebarFooter', () => {
     expect(expandedClasses).toEqual(collapsedClasses)
     expect(collapsedClasses).toContain('flex-col')
   })
+
+  // Settings and theme used to be bare centred glyphs, so in the pinned sidebar
+  // they floated mid-rail under the labelled Sessions row.
+  it('labels every action like a nav row', () => {
+    const w = mount(SidebarFooter, { props: base })
+    expect(w.get('[data-testid="footer-settings"]').text()).toContain('Settings')
+    expect(w.get('[data-testid="footer-theme"]').text()).toContain('Light mode')
+    for (const id of ['footer-sessions', 'footer-settings', 'footer-theme'])
+      expect(w.get(`[data-testid="${id}"]`).classes()).not.toContain('justify-center')
+  })
 })

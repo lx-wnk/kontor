@@ -51,7 +51,7 @@ function pipelineConfigFixture() {
 
 async function openSettings(page: import('@playwright/test').Page) {
   await page.goto('/')
-  await page.locator('button[aria-label="Settings"]').click()
+  await page.getByTestId('footer-settings').click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 }
 

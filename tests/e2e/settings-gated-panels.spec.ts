@@ -59,7 +59,7 @@ function resourceFixture(overrides: Partial<Record<string, unknown>> = {}) {
 
 async function openSettings(page: Page) {
   await page.goto('/')
-  await page.locator('button[aria-label="Settings"]').click()
+  await page.getByTestId('footer-settings').click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 }
 
