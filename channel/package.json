@@ -1,7 +1,7 @@
 {
   "name": "kontor-channel",
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "scripts": {
     "start": "node --import tsx/esm kontor-channel.ts"

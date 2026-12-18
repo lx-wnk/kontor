@@ -39,14 +39,21 @@ After the first image is pushed, the package visibility may default to private. 
 4. **Watch the Release workflow** at `https://github.com/lx-wnk/kontor/actions`.
    It runs GoReleaser, which:
    - Builds four binaries (darwin/linux × amd64/arm64)
-   - Creates four `.tar.gz` archives + `checksums.txt` → GitHub release assets
+   - Creates four `.tar.gz` archives + `checksums.txt` → assets of a **draft** release
    - Builds and pushes the multi-arch Docker image `ghcr.io/lx-wnk/kontor:{version}` and
      `:latest` (a single manifest covering `linux/amd64` + `linux/arm64`)
 
-   After that, the `desktop` job builds the macOS app on a macOS runner (`task desktop:release`) and
-   attaches `Kontor.dmg` and `Kontor_{version}_macos.zip` to the same release, adding their lines
-   to `checksums.txt`.
-   If only this job fails, the CLI release is already out; re-run the job, it replaces both files.
+   After that, the `desktop` job (`.github/workflows/desktop-release.yml`) builds the macOS app on
+   an Apple-silicon runner (`task desktop:release`) and attaches `Kontor.dmg` and
+   `Kontor_{version}_macos.zip` to the draft, adding their lines to `checksums.txt`. If it gets no
+   runner (GitHub cancels a job after 15 minutes in the queue) or fails, `desktop-intel` does the
+   same on `macos-15-intel`. Then `publish` makes the release public.
+
+   The release stays a draft until then because this repository has **immutable releases**
+   (Settings › General › Releases): once published, a release takes no new assets, so the app
+   could not be added afterwards. If both macOS jobs fail, the draft stays unpublished (the Docker
+   image is already pushed); fix the cause and use **Re-run failed jobs**, which uploads the app
+   again and publishes.
 
    Last, the `smoke` job (`.github/workflows/install-smoke.yml`) installs the release the way users
    do and checks that each install answers on `/api/system/health` with the tagged version:
