@@ -176,6 +176,8 @@ tasks:
       - mkdir -p bin
       - rm -rf "bin/Kontor.app"
       - cp -R "desktop/build/bin/Kontor.app" bin/
+      # Without CFBundleIconFile, Finder and the Dock show the blank app icon (v0.3.0).
+      - test -f "bin/Kontor.app/Contents/Resources/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' bin/Kontor.app/Contents/Info.plist).icns"
 
   desktop:release:
     desc: Package the universal release assets bin/Kontor.dmg (drag to Applications) and bin/Kontor_<version>_macos.zip (for `install.sh --app`); signed with Developer ID and notarized when KONTOR_DEVELOPER_ID is set, ad-hoc otherwise; requires the wails CLI + Xcode CLT
@@ -230,7 +232,7 @@ tasks:
         submit='{{.FILE}}'
         # notarytool takes no bare .app; a zip of it carries the same code.
         case "$submit" in *.app) submit="bin/notarize.zip"; rm -f "$submit"; ditto -c -k --keepParent '{{.FILE}}' "$submit" ;; esac
-        xcrun notarytool submit "$submit" --wait --timeout 30m \
+        xcrun notarytool submit "$submit" --wait --timeout 60m \
           --key "$KONTOR_NOTARY_KEY" --key-id "$KONTOR_NOTARY_KEY_ID" --issuer "$KONTOR_NOTARY_ISSUER"
         rm -f bin/notarize.zip
         xcrun stapler staple '{{.FILE}}'

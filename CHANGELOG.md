@@ -11,6 +11,14 @@ into that section, and the release workflow refuses a tag that has none.
 
 ## [Unreleased]
 
+### Changed
+
+- The release waits up to 60 minutes, not 30, for Apple to notarize the macOS app, so a slow notarization no longer fails the first macOS job.
+
+### Fixed
+
+- Finder and the Dock show the Kontor logo for the macOS app; its Info.plist named no icon file, so macOS fell back to the blank app icon.
+
 ## [0.3.0] - 2026-12-18
 
 ### Added
