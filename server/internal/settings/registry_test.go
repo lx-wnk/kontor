@@ -8,6 +8,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestRegistry_GitHubExcludeAppliesLive(t *testing.T) {
+	d, ok := Lookup("github.exclude")
+	require.True(t, ok)
+	assert.Equal(t, ApplyLive, d.Apply)
+}
+
 func TestRegistry_DefaultsAndValidation(t *testing.T) {
 	d, ok := Lookup("spawn.rateLimit")
 	require.True(t, ok)

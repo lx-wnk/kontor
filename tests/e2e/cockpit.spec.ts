@@ -94,6 +94,35 @@ test.describe('cockpit panels', () => {
     await expectOnlyState(page, 'routines', 'empty')
   })
 
+  test('GitHub page: lists involved items with review and CI pills and excludes a repository with Undo', async ({ page }) => {
+    let exclude = ''
+    await page.route('**/api/settings', route => route.fulfill({ json: [{ key: 'github.exclude', type: 'string', value: exclude, default: '', apply: 'live', category: 'github' }] }))
+    await page.route('**/api/settings/github.exclude', async (route) => {
+      exclude = route.request().postDataJSON().value
+      await route.fulfill({ json: { key: 'github.exclude', value: exclude, applied: 'live' } })
+    })
+    await page.route('**/api/github/summary', route => route.fulfill({
+      json: { repos: exclude.includes('lx-wnk/kontor')
+        ? []
+        : [{
+            repo: 'lx-wnk/kontor',
+            pullRequests: [{ number: 7, title: 'Review this', author: 'lars', url: 'https://example.test/7', draft: false, updatedAt: '2026-09-01T10:00:00Z', involvement: ['review_requested'], reviewState: 'review_required', checks: { state: 'failure', passed: 0, failed: 1, total: 1, url: '' } }],
+          }] },
+    }))
+    await openCockpit(page)
+    await page.getByTestId('nav-item-github').click()
+
+    await expect(page.getByTestId('github-review')).toHaveText('Review requested')
+    await expect(page.getByTestId('github-ci')).toHaveText('Failing')
+    await page.getByTestId('github-row-menu').click()
+    await page.getByTestId('github-row-exclude').click()
+    await expect(page.getByTestId('github-undo-bar')).toContainText('Excluded lx-wnk/kontor')
+    await expect(page.getByTestId('github-empty')).toBeVisible()
+    await page.getByTestId('github-undo').click()
+    await expect(page.getByTestId('github-review')).toBeVisible()
+    expect(exclude).toBe('')
+  })
+
   test('the sidebar lists Zentrale before Fleet', async ({ page }) => {
     await stubJson(page, '/api/github/summary', { error: 'github is not configured' }, 503)
     await openCockpit(page)

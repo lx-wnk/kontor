@@ -4,7 +4,7 @@ Point the dashboard at GitHub from **Settings → GitHub**: a personal access to
 GitHub CLI's, below) and, optionally, repositories to exclude and a base URL (defaults
 to `https://api.github.com`; override it for GitHub Enterprise). That is all: with a token and
 nothing else, Kontor tracks **every repository the token can see that you are involved in**. All
-settings apply only after a server restart.
+settings apply only after a server restart, except **Exclude repositories**, which applies on the next request.
 
 **Exclude what you do not want.** **Exclude repositories** (`github.exclude`) takes comma-separated
 `owner/name` entries and `owner/*` for everything an owner or organisation holds, matched
@@ -29,8 +29,10 @@ an agent on this machine can *reach* — an agent with Bash runs as the same OS 
 `gh` itself either way.
 
 Once configured, the **GitHub** tile reads open pull requests and issues from
-`GET /api/github/summary`. Three searches find what you are involved in (`involves:@me` for pull
-requests and for issues, and `review-requested:@me` for review requests), minus the excluded
+`GET /api/github/summary`. Searches find what you are involved in (`involves:@me`, plus one per reason: `review-requested:@me`
+for pull requests, `author:@me`, `assignee:@me` and `mentions:@me`), and each item carries its reasons as
+`involvement` (`review_requested`, `author`, `assignee`, `mentioned`); a pull request also carries
+`reviewState` (`approved`, `changes_requested`, `review_required`, or `null` for a draft). All minus the excluded
 repositories; each repository in `github.repos` adds its own open pull requests. Pull requests are
 deduped, sorted by most recently updated and capped at 20, issues likewise; each pull request's check
 state is looked up after the cap, resolving the head commit first for ones the search found. Each

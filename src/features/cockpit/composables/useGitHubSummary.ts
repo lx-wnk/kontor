@@ -65,13 +65,25 @@ export function useGitHubSummary() {
   // `error` because the fix is different — configure it, not repair it.
   const unconfigured = ref(false)
 
-  async function fetchSummary(): Promise<void> {
+  // Concurrent callers share one request: one summary costs nine GitHub searches.
+  let inflight: Promise<void> | null = null
+
+  // `refresh` asks the server to skip its short search cache (an explicit user
+  // action only).
+  function fetchSummary(opts?: { refresh?: boolean }): Promise<void> {
+    inflight ??= load(opts?.refresh ?? false).finally(() => {
+      inflight = null
+    })
+    return inflight
+  }
+
+  async function load(refresh: boolean): Promise<void> {
     loading.value = true
     error.value = null
     denied.value = null
     unconfigured.value = false
     try {
-      const res = await fetch('/api/github/summary')
+      const res = await fetch(refresh ? '/api/github/summary?refresh=1' : '/api/github/summary')
       if (res.status === 503) {
         unconfigured.value = true
         repos.value = []

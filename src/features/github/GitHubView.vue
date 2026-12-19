@@ -1,10 +1,164 @@
+<script setup lang="ts">
+import type { GitHubFilter } from './githubModel'
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { OPEN_SETTINGS } from '@/composables/openTask'
+import { useSettings } from '@/features/settings'
+import { errorMessage } from '@/utils/errorMessage'
+import { addExclude, excludeEntries, filterCounts, GH_FILTERS, matchesFilter } from './githubModel'
+import GitHubRow from './GitHubRow.vue'
+import { useGitHubInbox } from './useGitHubInbox'
+
+const KEY_EXCLUDE = 'github.exclude'
+const UNDO_MS = 8000
+
+let undoTimer: ReturnType<typeof setTimeout> | undefined
+const openSettings = inject(OPEN_SETTINGS, undefined)
+const inbox = useGitHubInbox()
+const settings = useSettings()
+
+const filter = ref<GitHubFilter>('review')
+const counts = computed(() => filterCounts(inbox.items.value))
+const shown = computed(() => inbox.items.value.filter(i => matchesFilter(i, filter.value)))
+const excluded = computed(() => excludeEntries(settings.items.value.find(s => s.key === KEY_EXCLUDE)?.value ?? '').length)
+
+// What "fresh" means is fixed when the page opens; leaving it is the visit.
+const seenAtOnEntry = ref(inbox.seenAt.value ?? Date.now())
+function isFreshRow(updatedAt: string) {
+  return Date.parse(updatedAt) > seenAtOnEntry.value
+}
+
+onMounted(() => {
+  void settings.refetch()
+  void inbox.fetchSummary()
+})
+onBeforeUnmount(() => {
+  inbox.markSeen()
+  clearTimeout(undoTimer)
+})
+
+// A stack, so a second exclude never drops the first one's Undo: each entry
+// holds the stored value from before its own write.
+const undos = ref<{ repo: string, previous: string, hidden: number }[]>([])
+const undo = computed(() => undos.value.at(-1) ?? null)
+const actionError = ref('')
+
+async function exclude(repo: string) {
+  actionError.value = ''
+  try {
+    // Read the stored value right before writing, so Undo restores it exactly.
+    await settings.refetch()
+    const previous = settings.items.value.find(s => s.key === KEY_EXCLUDE)?.value ?? ''
+    const before = inbox.items.value.length
+    await settings.update(KEY_EXCLUDE, addExclude(previous, repo))
+    await inbox.fetchSummary()
+    undos.value.push({ repo, previous, hidden: Math.max(0, before - inbox.items.value.length) })
+    clearTimeout(undoTimer)
+    undoTimer = setTimeout(() => (undos.value = []), UNDO_MS)
+  }
+  catch (e) {
+    actionError.value = errorMessage(e, `Could not exclude ${repo}`)
+  }
+}
+
+async function undoExclude() {
+  const u = undo.value
+  if (!u)
+    return
+  try {
+    await settings.update(KEY_EXCLUDE, u.previous)
+    undos.value.pop()
+    clearTimeout(undoTimer)
+    if (undos.value.length)
+      undoTimer = setTimeout(() => (undos.value = []), UNDO_MS)
+    await inbox.fetchSummary()
+  }
+  catch (e) {
+    // The entry stays, so Undo can be retried.
+    actionError.value = errorMessage(e, `Could not restore ${u.repo}`)
+  }
+}
+
+const notice = computed(() => {
+  if (inbox.unconfigured.value)
+    return 'GitHub is not connected. Add a token or sign in with the GitHub CLI in Settings.'
+  return inbox.denied.value ?? inbox.error.value
+})
+</script>
+
 <template>
-  <section data-testid="github-view" aria-labelledby="github-view-title">
-    <h2 id="github-view-title" class="text-[0.9375rem] font-semibold text-fg">
+  <section class="gh-page" data-testid="github-view" aria-labelledby="github-view-title">
+    <h2 id="github-view-title" class="sr-only">
       GitHub
     </h2>
-    <p class="mt-1 text-[0.8125rem] text-fg-mute">
-      Coming in this redesign
+    <div class="gh-head" data-testid="github-head">
+      <p class="body soft grow">
+        Tracking every repository you are involved in ·
+        <span class="mono" data-testid="github-tracked">{{ inbox.repos.value.length }}</span> repositories ·
+        <span class="mono" data-testid="github-excluded">{{ excluded }}</span> excluded
+      </p>
+      <button type="button" class="k-btn k-btn--ghost k-btn--sm" data-testid="github-manage" @click="openSettings?.('github')">
+        Manage
+      </button>
+      <button type="button" class="k-btn k-btn--secondary" data-testid="github-refresh" :disabled="inbox.loading.value" @click="inbox.fetchSummary({ refresh: true })">
+        {{ inbox.loading.value ? 'Refreshing…' : 'Refresh' }}
+      </button>
+    </div>
+
+    <p v-if="actionError" class="k-notice k-notice--danger" role="alert" data-testid="github-action-error">
+      {{ actionError }}
     </p>
+
+    <div class="gh-chips" role="group" aria-label="Filter GitHub items">
+      <button
+        v-for="f in GH_FILTERS"
+        :key="f.id"
+        type="button"
+        class="k-chip"
+        :aria-pressed="filter === f.id"
+        :data-testid="`github-chip-${f.id}`"
+        @click="filter = f.id"
+      >
+        {{ f.label }}<span class="k-count" :class="{ 'k-count--signal': f.id === 'review' && counts.review > 0 }">{{ counts[f.id] }}</span>
+      </button>
+    </div>
+
+    <p v-if="notice" class="k-notice k-notice--info" role="status" data-testid="github-notice">
+      {{ notice }}
+    </p>
+    <div v-else-if="inbox.loading.value && !inbox.items.value.length" class="k-card gh-empty" data-testid="github-loading">
+      <p class="body soft">
+        Loading…
+      </p>
+    </div>
+    <div v-else-if="!shown.length" class="k-card gh-empty" data-testid="github-empty">
+      <p class="heading">
+        Nothing here
+      </p>
+      <p class="body soft">
+        No items match this filter. Kontor checks every tracked repository again on Refresh.
+      </p>
+    </div>
+    <div v-else class="k-card gh-list">
+      <ul class="gh-rows">
+        <GitHubRow v-for="item in shown" :key="item.id" :item="item" :fresh="isFreshRow(item.updatedAt)" @exclude="exclude" />
+      </ul>
+    </div>
+
+    <div v-if="undo" class="gh-undo" role="status" data-testid="github-undo-bar">
+      <span>Excluded {{ undo.repo }}. {{ undo.hidden }} {{ undo.hidden === 1 ? 'row' : 'rows' }} hidden.</span>
+      <button type="button" class="k-btn k-btn--ghost k-btn--sm" data-testid="github-undo" @click="undoExclude">
+        Undo
+      </button>
+    </div>
   </section>
 </template>
+
+<style scoped>
+.gh-page { width: 100%; display: flex; flex-direction: column; gap: var(--space-24); max-width: 1200px; margin-inline: auto; }
+.gh-head { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
+.gh-chips { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.gh-list { padding: var(--space-8); }
+.gh-rows { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.gh-empty { padding: var(--space-24); text-align: center; }
+.gh-undo { position: fixed; bottom: var(--space-24); left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: var(--space-16); padding: var(--space-8) var(--space-16); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-2); box-shadow: var(--shadow-overlay); }
+</style>
