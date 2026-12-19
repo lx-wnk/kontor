@@ -66,7 +66,7 @@ describe('noteRefs', () => {
     await expect(fetchNote('../x')).rejects.toThrow('not a vault note')
   })
 
-  it('indexes references by path and by session, newest first, and polls every 60 s while used', async () => {
+  it('indexes references by path and by session, newest first, and refetches on focus at most once a minute while used', async () => {
     vi.useFakeTimers()
     fetchMock.mockImplementation(async () => json({ configured: true, refs }))
     const { useNoteRefs } = await fresh()
@@ -84,15 +84,35 @@ describe('noteRefs', () => {
     expect(state.byPath.value.get('a.md')!.map(r => r.sessionId)).toEqual(['s2', 's1'])
     expect(state.bySession.value.get('s1')!.map(r => r.path)).toEqual(['b.md', 'a.md'])
 
-    await vi.advanceTimersByTimeAsync(60_000)
+    // Every request books a memory.read use: no timer, only focus or a visible tab, once a minute.
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(0)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(30_000)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
 
     a.unmount()
-    await vi.advanceTimersByTimeAsync(60_000)
-    expect(fetchMock).toHaveBeenCalledTimes(3)
     b.unmount()
-    await vi.advanceTimersByTimeAsync(120_000)
+    await vi.advanceTimersByTimeAsync(60_000)
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(0)
     expect(fetchMock).toHaveBeenCalledTimes(3)
+
+    // A later mount fetches again only once the last fetch is a minute old.
+    const c = mount(Host)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    c.unmount()
+    mount(Host).unmount()
+    expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 
   it('keeps the last good references and reports the error when a poll fails', async () => {

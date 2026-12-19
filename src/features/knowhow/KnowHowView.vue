@@ -1,10 +1,159 @@
+<script setup lang="ts">
+import { computed, defineAsyncComponent, inject, onMounted, ref, watch } from 'vue'
+import { noteFocusPath } from '@/composables/crossLinks'
+import { useKontorDock } from '@/composables/kontorDock'
+import { OPEN_SETTINGS } from '@/composables/openTask'
+import { onPrimary } from '@/composables/primaryAction'
+import { useObsidianGraph } from '@/features/hub'
+import KhIcon from './KhIcon.vue'
+import { agentCount, filterNotes, folderChips } from './knowhow'
+import { useNoteRefs } from './noteRefs'
+
+const KnowHowNote = defineAsyncComponent(() => import('./KnowHowNote.vue'))
+
+const { status, message, notes, refresh } = useObsidianGraph()
+const { byPath } = useNoteRefs()
+const openSettings = inject(OPEN_SETTINGS, () => {})
+const dock = useKontorDock()
+
+const folder = ref<string | null>(null)
+const query = ref('')
+const selectedPath = ref<string | null>(null)
+
+const chips = computed(() => folderChips(notes.value))
+const list = computed(() => filterNotes(notes.value, folder.value, query.value))
+const selected = computed(() => notes.value.find(n => n.path === selectedPath.value) ?? list.value[0] ?? null)
+
+function select(path: string): void {
+  selectedPath.value = path
+}
+
+// Another page asked for a note: show it once the graph has it, even if the filters hid it.
+watch([noteFocusPath, notes], ([path, all]) => {
+  if (!path || !all.length)
+    return
+  noteFocusPath.value = null
+  if (!all.some(n => n.path === path))
+    return
+  folder.value = null
+  query.value = ''
+  selectedPath.value = path
+}, { immediate: true })
+
+onPrimary('knowhow', () => {
+  dock.prefill('Write a new note in the vault about ')
+  dock.show()
+})
+
+onMounted(() => void refresh())
+
+function agentsLabel(path: string): string {
+  const n = agentCount(byPath.value.get(path))
+  return `${n} ${n === 1 ? 'agent' : 'agents'}`
+}
+</script>
+
 <template>
-  <section data-testid="knowhow-view" aria-labelledby="knowhow-view-title">
-    <h2 id="knowhow-view-title" class="text-[0.9375rem] font-semibold text-fg">
-      Know-how
-    </h2>
-    <p class="mt-1 text-[0.8125rem] text-fg-mute">
-      Coming in this redesign
-    </p>
+  <section data-testid="knowhow-view" class="kh" aria-label="Know-how">
+    <div v-if="status === 'unconfigured'" class="k-notice k-notice--info kh-notice" data-testid="knowhow-unconfigured">
+      <KhIcon name="book" />
+      <span class="kh-grow">Connect your Obsidian vault to see its notes and which agents read or wrote them.</span>
+      <button type="button" class="k-btn k-btn--secondary k-btn--sm" data-testid="knowhow-configure" @click="openSettings('obsidian')">
+        Configure Obsidian
+      </button>
+    </div>
+    <div v-else-if="status === 'denied' || status === 'failed'" class="k-notice k-notice--danger kh-notice" role="alert" data-testid="knowhow-error">
+      <span class="kh-grow">The vault could not be read: {{ message }}</span>
+      <button type="button" class="k-btn k-btn--secondary k-btn--sm" @click="refresh(true)">
+        Retry
+      </button>
+    </div>
+    <template v-else>
+      <div class="kh__side">
+        <div class="kh-chips" role="group" aria-label="Filter notes">
+          <button
+            v-for="chip in chips"
+            :key="chip.id ?? ''"
+            type="button"
+            class="k-chip"
+            data-testid="knowhow-folder"
+            :aria-pressed="folder === chip.id"
+            @click="folder = chip.id"
+          >
+            <KhIcon :name="chip.id === null ? 'book' : 'folder'" />{{ chip.label }}<span class="k-count">{{ chip.count }}</span>
+          </button>
+        </div>
+        <input
+          v-model="query"
+          class="k-input"
+          type="search"
+          placeholder="Search notes"
+          aria-label="Search notes"
+          autocomplete="off"
+          data-testid="knowhow-search"
+        >
+        <div class="kh__scroll">
+          <div class="k-card kh-pad">
+            <ul class="kh-rows" data-testid="knowhow-list">
+              <li v-for="n in list" :key="n.path" class="k-row" data-testid="knowhow-row" :class="{ 'kh-current': selected?.path === n.path }">
+                <span class="kh-ic"><KhIcon name="file" /></span>
+                <div class="kh-min0">
+                  <div class="k-row__title">
+                    <button type="button" class="row-open" :aria-current="selected?.path === n.path || undefined" @click="select(n.path)">
+                      {{ n.title }}
+                    </button>
+                  </div>
+                  <div class="k-row__meta">
+                    <span class="mono-small kh-trunc">{{ n.path }}</span>
+                  </div>
+                </div>
+                <div class="k-row__aside">
+                  <span class="small">{{ agentsLabel(n.path) }}</span>
+                </div>
+              </li>
+              <li v-if="!list.length" class="body kh-empty">
+                {{ status === 'ready' ? 'No note matches. Ask the Kontor session to write one.' : 'Loading notes…' }}
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <KnowHowNote
+        v-if="selected"
+        :key="selected.path"
+        :note="selected"
+        :notes="notes"
+        :refs="byPath.get(selected.path) ?? []"
+        @open-note="select"
+      />
+    </template>
   </section>
 </template>
+
+<style>
+/* Unscoped, under .kh: the note pane (KnowHowNote) shares the row and chip rules. */
+.kh { display: grid; grid-template-columns: 380px minmax(0, 1fr); flex: 1 1 0; height: 0; min-height: 0; gap: var(--space-16); }
+.kh-notice { grid-column: 1 / -1; align-self: start; }
+.kh__side { display: flex; flex-direction: column; gap: var(--space-16); min-height: 0; min-width: 0; }
+.kh__scroll { flex: 1; min-height: 0; overflow: auto; }
+.kh .kh-pad { padding: var(--space-8); }
+.kh .kh-chips { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.kh .kh-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.kh .kh-rows .k-row { position: relative; }
+.kh .kh-rows .k-row.kh-current { background: var(--surface-3); }
+.kh .kh-rows .k-row__aside { position: relative; z-index: 1; justify-content: flex-end; }
+.kh .kh-rows .k-row__meta { flex-wrap: nowrap; min-width: 0; }
+.kh .kh-ic { display: grid; place-items: center; height: 20px; align-self: start; color: var(--ink-mute); }
+.kh .kh-empty { padding: var(--space-16); color: var(--ink-soft); }
+.kh .kh-grow { flex: 1; min-width: 0; }
+.kh .kh-min0 { min-width: 0; }
+.kh .kh-trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kh .row-open { display: block; max-width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kh .row-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-md); }
+.kh .row-open:focus-visible { outline: none; }
+.kh .row-open:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (max-width: 900px) {
+  .kh { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .kh__scroll { max-height: 220px; flex: none; }
+}
+</style>
