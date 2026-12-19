@@ -7,7 +7,8 @@ import { ACTIVE_VIEWS, pageView, useViewState } from '@/composables/useViewState
 import { focusInHub, NO_HUB_PAGE_MESSAGE, useObsidianGraph } from '@/features/hub'
 import { useKontorSession } from '@/features/mission/composables/useKontorSession'
 import { SLASH_COMMAND_REFUSAL } from '@/features/mission/composables/useReading'
-import { pageWithWidget, useWorkspace, ZENTRALE_PAGE_ID } from '@/features/workspace'
+import { pageWithWidget, useWorkspace } from '@/features/workspace'
+import { viewTitle } from '@/utils/navConfig'
 import AppModal from './ui/AppModal.vue'
 
 const emit = defineEmits<{
@@ -50,12 +51,12 @@ const recentNoteEntries = computed<NoteEntry[]>(() => graphStatus.value === 'rea
 const commands = computed<Command[]>(() => [
   ...ACTIVE_VIEWS.map(view => ({
     id: `view:${view}`,
-    label: `Go to ${view}`,
+    label: `Go to ${viewTitle(view)}`,
     run: () => { activeView.value = view },
   })),
-  ...layout.value.pages.filter(p => p.id !== ZENTRALE_PAGE_ID).map(p => ({
+  ...layout.value.pages.map(p => ({
     id: `view:${pageView(p.id)}`,
-    label: `Go to ${p.title}`,
+    label: `Go to ${viewTitle(pageView(p.id), layout.value.pages)}`,
     run: () => { activeView.value = pageView(p.id) },
   })),
 ])
@@ -205,8 +206,12 @@ async function handOff() {
 function openDialog() {
   previouslyFocusedElement = document.activeElement
   open.value = true
-  void nextTick(() => inputRef.value?.focus())
+  // AppModal focuses its own panel on the tick it opens; the field takes focus on the next one.
+  void nextTick(() => nextTick(() => inputRef.value?.focus()))
 }
+
+// The topbar's Search button opens the same dialog as ⌘K.
+defineExpose({ open: openDialog })
 
 function closeDialog() {
   open.value = false

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ACTIVE_VIEWS } from '../composables/useViewState'
-import { NAV_GROUPS, NAV_ITEMS, viewTitle } from './navConfig'
+import { NAV_GROUPS, NAV_ITEMS, navItemTestId, viewTitle } from './navConfig'
 
 describe('navConfig', () => {
   // Derived from ACTIVE_VIEWS, not from a list typed out here. The earlier
@@ -12,47 +12,43 @@ describe('navConfig', () => {
     expect([...NAV_ITEMS.map(i => i.view)].sort()).toEqual([...ACTIVE_VIEWS].sort())
   })
 
-  // The fallback turns a missing entry into a plausible wrong title rather
-  // than an obvious gap, which is what let the above go unnoticed.
-  it('never falls back to the Dashboard title for a view that is not dashboard', () => {
-    for (const view of ACTIVE_VIEWS) {
-      if (view !== 'dashboard')
-        expect(viewTitle(view)).not.toBe('Dashboard')
-    }
+  it('gives every view a title of its own', () => {
+    for (const view of ACTIVE_VIEWS)
+      expect(viewTitle(view)).not.toBe('')
   })
 
-  it('the Zentrale is the first Monitor item and has a title', () => {
-    expect(NAV_ITEMS[0].view).toBe('zentrale')
-    expect(viewTitle('zentrale')).toBe('Zentrale')
-  })
-
-  it('groups are Monitor, Build and Insights', () => {
+  it('groups the views as Monitor, Build and Insights, with History in the footer', () => {
     expect(NAV_GROUPS).toEqual(['Monitor', 'Build', 'Insights'])
+    const viewsOf = (group: string) => NAV_ITEMS.filter(i => i.group === group).map(i => i.view)
+    expect(viewsOf('Monitor')).toEqual(['zentrale', 'fleet', 'knowhow', 'github'])
+    expect(viewsOf('Build')).toEqual(['pipeline', 'schedules'])
+    expect(viewsOf('Insights')).toEqual(['insights'])
+    expect(viewsOf('Footer')).toEqual(['history'])
   })
 
-  it('groups the single Insights view under Insights', () => {
-    const insights = NAV_ITEMS.filter(i => i.group === 'Insights').map(i => i.view)
-    expect(insights).toEqual(['insights'])
-  })
-
-  it('every item belongs to a known group', () => {
+  it('names its icons instead of drawing them with emoji', () => {
     for (const item of NAV_ITEMS)
-      expect(NAV_GROUPS).toContain(item.group)
+      expect(item.icon).toMatch(/^[a-z][a-z-]*$/)
   })
 
-  it('lists Cloud sessions under Monitor', () => {
-    expect(NAV_ITEMS.find(i => i.view === 'cloud')).toMatchObject({ label: 'Cloud sessions', group: 'Monitor' })
-    expect(viewTitle('cloud')).toBe('Cloud sessions')
-  })
-
-  it('viewTitle returns the label for a view', () => {
-    expect(viewTitle('dashboard')).toBe('Dashboard')
-    expect(viewTitle('insights')).toBe('Insights')
+  it('titles the views like the design', () => {
+    expect(viewTitle('zentrale')).toBe('Zentrale')
+    expect(viewTitle('fleet')).toBe('Fleet')
+    expect(viewTitle('knowhow')).toBe('Know-how')
+    expect(viewTitle('github')).toBe('GitHub')
+    expect(viewTitle('history')).toBe('History')
   })
 
   it('viewTitle returns a page\'s own title, and no core title for an unknown page', () => {
     const pages = [{ id: 'zentrale', title: 'Zentrale' }, { id: 'p-a', title: 'Morning' }]
     expect(viewTitle('page:p-a', pages)).toBe('Morning')
     expect(viewTitle('page:p-gone', pages)).toBe('')
+  })
+
+  // The stored page keeps its id and title; only its name in the UI changes.
+  it('calls the page stored under the zentrale id the Ops board', () => {
+    expect(viewTitle('page:zentrale', [{ id: 'zentrale', title: 'Zentrale' }])).toBe('Ops board')
+    expect(navItemTestId('page:zentrale')).toBe('nav-page-zentrale')
+    expect(navItemTestId('fleet')).toBe('nav-item-fleet')
   })
 })

@@ -44,9 +44,7 @@ async function load() {
 }
 
 const props = {
-  agentCount: 12,
-  attentionCount: 0,
-  taskCount: 5,
+  navCounts: { fleet: { n: 12, tone: 'neutral' as const }, pipeline: { n: 5, tone: 'neutral' as const } },
   live: true,
   theme: 'dark' as const,
   canInstall: false,
@@ -87,18 +85,34 @@ describe('appSidebar', () => {
     expect(toggle.attributes('aria-expanded')).toBe('true')
   })
 
-  it('shows agent count badge on Dashboard', async () => {
-    const { AppSidebar, useSidebar } = await load()
-    useSidebar().togglePinned()
+  it('shows the counts it is given on their nav items, and none elsewhere', async () => {
+    const { AppSidebar } = await load()
     const w = mount(AppSidebar, { props })
-    expect(w.text()).toContain('12')
+    expect(w.get('[data-testid="nav-item-fleet"] [data-testid="nav-count-fleet"]').text()).toBe('12')
+    expect(w.get('[data-testid="nav-item-pipeline"] [data-testid="nav-count-pipeline"]').text()).toBe('5')
+    expect(w.findAll('[data-testid^="nav-count-"]')).toHaveLength(2)
   })
 
-  it('shows task count badge on Pipeline', async () => {
-    const { AppSidebar, useSidebar } = await load()
-    useSidebar().togglePinned()
+  it('marks only a signal count as needing the user', async () => {
+    const { AppSidebar } = await load()
+    const w = mount(AppSidebar, { props: { ...props, navCounts: { fleet: { n: 3, tone: 'signal' as const }, pipeline: { n: 5, tone: 'neutral' as const } } } })
+    expect(w.get('[data-testid="nav-count-fleet"]').classes()).toContain('k-count--signal')
+    expect(w.get('[data-testid="nav-count-pipeline"]').classes()).not.toContain('k-count--signal')
+  })
+
+  it('lists the views of spec B in their groups, with History in the footer', async () => {
+    const { AppSidebar } = await load()
     const w = mount(AppSidebar, { props })
-    expect(w.text()).toContain('5')
+    const ids = w.get('[data-testid="nav-items"]').findAll('[data-testid^="nav-item-"]').map(b => b.attributes('data-testid'))
+    expect(ids).toEqual(['zentrale', 'fleet', 'knowhow', 'github', 'pipeline', 'schedules', 'insights'].map(v => `nav-item-${v}`))
+  })
+
+  it('opens History from the footer and marks it current', async () => {
+    const { AppSidebar, useViewState } = await load()
+    const w = mount(AppSidebar, { props })
+    await w.get('[data-testid="footer-sessions"]').trigger('click')
+    expect(useViewState().activeView.value).toBe('history')
+    expect(w.get('[data-testid="footer-sessions"]').attributes('aria-current')).toBe('page')
   })
 
   it('shows the live status line under the brand when expanded', async () => {
@@ -222,9 +236,9 @@ describe('appSidebar', () => {
     const nav = w.get('nav')
     await nav.trigger('mouseenter')
 
-    const dashboard = w.findAll('button').find(b => b.text().includes('Dashboard'))!
-    await dashboard.trigger('focusin')
-    await dashboard.trigger('click')
+    const fleet = w.get('[data-testid="nav-item-fleet"]')
+    await fleet.trigger('focusin')
+    await fleet.trigger('click')
 
     expect(nav.classes()).toContain('w-[56px]')
     await nav.trigger('mouseleave')
@@ -264,12 +278,15 @@ describe('appSidebar', () => {
     expect(nav.classes()).toContain('w-[220px]')
   })
 
-  it('lists the operator\'s own pages, not the Zentrale, and opens one', async () => {
+  it('lists the stored pages, the zentrale page as the Ops board, and opens one', async () => {
     const { AppSidebar, useViewState } = await load()
     const w = mount(AppSidebar, { props })
     const pages = w.get('[data-testid="nav-pages"]')
     expect(pages.get('[data-testid="nav-page-p-a"]').text()).toContain('Morning')
-    expect(pages.find('[data-testid="nav-page-zentrale"]').exists()).toBe(false)
+    expect(pages.get('[data-testid="nav-page-zentrale"]').text()).toContain('Ops board')
+
+    await w.get('[data-testid="nav-page-zentrale"]').trigger('click')
+    expect(useViewState().activeView.value).toBe('page:zentrale')
 
     await w.get('[data-testid="nav-page-p-a"]').trigger('click')
     expect(useViewState().activeView.value).toBe('page:p-a')

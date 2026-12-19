@@ -6,7 +6,7 @@ import { launcherRingRadius, polar } from '../hubGeometry'
 import { launcherSlotDeg } from '../hubLaunchers'
 
 const launchers: Launcher[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: '▦', kind: 'view', view: 'dashboard' },
+  { id: 'fleet', label: 'Fleet', icon: 'fleet', kind: 'view', view: 'fleet' },
   { id: 'pipeline', label: 'Pipeline', icon: '▤', kind: 'view', view: 'pipeline' },
   { id: 'new-page', label: 'New page', icon: '+', kind: 'new-page' },
 ]
@@ -27,8 +27,8 @@ describe('hubLaunchers', () => {
   it('renders the launchers in ring order with their slot number in the title', () => {
     const w = mountLaunchers(false)
     const buttons = w.findAll('button')
-    expect(buttons.map(b => b.attributes('aria-label'))).toEqual(['Dashboard', 'Pipeline', 'New page'])
-    expect(buttons.map(b => b.attributes('title'))).toEqual(['Dashboard (1)', 'Pipeline (2)', 'New page (3)'])
+    expect(buttons.map(b => b.attributes('aria-label'))).toEqual(['Fleet', 'Pipeline', 'New page'])
+    expect(buttons.map(b => b.attributes('title'))).toEqual(['Fleet (1)', 'Pipeline (2)', 'New page (3)'])
     launchers.forEach((_, i) => {
       const [wx, wy] = polar(launcherRingRadius(K0, AGENT_RING_PX), launcherSlotDeg(i))
       const [x, y] = position(w, i)

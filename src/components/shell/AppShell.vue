@@ -14,6 +14,7 @@
           <slot />
         </main>
       </div>
+      <slot name="dock" />
     </div>
 
     <slot name="statusbar" />

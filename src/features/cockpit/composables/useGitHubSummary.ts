@@ -15,6 +15,11 @@ export interface GitHubChecks {
   url: string
 }
 
+// Why an item is listed for the user. Optional on the items below: a server
+// older than involvement tracking omits both keys.
+export type Involvement = 'review_requested' | 'author' | 'assignee' | 'mentioned'
+export type GitHubReviewState = 'approved' | 'changes_requested' | 'review_required' | null
+
 export interface GitHubPullRequest {
   number: number
   title: string
@@ -24,6 +29,8 @@ export interface GitHubPullRequest {
   updatedAt: string
   // Optional: a server older than the check-run field omits the key entirely.
   checks?: GitHubChecks
+  involvement?: Involvement[]
+  reviewState?: GitHubReviewState
 }
 
 export interface GitHubIssue {
@@ -32,6 +39,7 @@ export interface GitHubIssue {
   author: string
   url: string
   updatedAt: string
+  involvement?: Involvement[]
 }
 
 export interface GitHubRepoSummary {

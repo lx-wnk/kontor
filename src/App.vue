@@ -7,7 +7,6 @@ import { findOrFetchTask, useTasks } from '@/features/pipeline/composables/useTa
 import LoginPage from './components/LoginPage.vue'
 import OnboardingFlow from './components/onboarding/OnboardingFlow.vue'
 import ServerReconnectOverlay from './components/ServerReconnectOverlay.vue'
-import SessionList from './components/SessionList.vue'
 import AppShell from './components/shell/AppShell.vue'
 import AppSidebar from './components/shell/AppSidebar.vue'
 import AppStatusBar from './components/shell/AppStatusBar.vue'
@@ -19,8 +18,10 @@ import SpotlightSearch from './components/SpotlightSearch.vue'
 import ToastHost from './components/ToastHost.vue'
 import AppModal from './components/ui/AppModal.vue'
 import AppModalHeader from './components/ui/AppModalHeader.vue'
+import { useKontorDock } from './composables/kontorDock'
 import { needsYouPlacement, triageKeysActive, triageListFor } from './composables/needsYouPlacement'
 import { AGENT_INJECTED, NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_QUEUES, OPEN_SETTINGS, OPEN_TASK, PENDING_PERMISSIONS } from './composables/openTask'
+import { requestPrimary } from './composables/primaryAction'
 import { useInstallPrompt } from './composables/useInstallPrompt'
 import { useOnboarding } from './composables/useOnboarding'
 import { usePendingPermissions } from './composables/usePendingPermissions'
@@ -37,6 +38,7 @@ import { agentOutcome, markOutcomeSeen, NeedsYouQueue, rankNextThings, useAttent
 import { failedWidgets, HUB_WIDGET, useWorkspace, watchExternalChanges, ZENTRALE_PAGE_ID } from './features/workspace'
 import { formatCost } from './utils/format'
 import { isTypingTarget } from './utils/isTypingTarget'
+import { viewTitle } from './utils/navConfig'
 
 // PERF-BUNDLE1: AgentModal is only ever rendered on agent selection — split into its own chunk
 const AgentModal = defineAsyncComponent(() => import('@/features/agents/components/AgentModal.vue'))
@@ -50,14 +52,17 @@ const WorkspacePage = defineAsyncComponent({
   }),
   errorComponent: PageLoadError,
 })
-// Async since the Zentrale took over as the landing view: the dashboard is no
-// longer on the first-paint path, and a static import keeps its whole subtree
-// in the entry chunk, which has a size budget CI enforces.
-const DashboardView = defineAsyncComponent(() => import('@/features/cockpit/components/DashboardView.vue'))
+// Every view and the dock load on demand: a static import keeps a view's whole
+// subtree in the entry chunk, which has a size budget CI enforces.
+const ZentraleView = defineAsyncComponent(() => import('@/features/zentrale/ZentraleView.vue'))
+const FleetView = defineAsyncComponent(() => import('@/features/fleet/FleetView.vue'))
+const KnowHowView = defineAsyncComponent(() => import('@/features/knowhow/KnowHowView.vue'))
+const GitHubView = defineAsyncComponent(() => import('@/features/github/GitHubView.vue'))
+const HistoryView = defineAsyncComponent(() => import('@/features/history/HistoryView.vue'))
+const KontorDock = defineAsyncComponent(() => import('@/features/dock/KontorDock.vue'))
 const InsightsView = defineAsyncComponent(() => import('@/features/insights/components/InsightsView.vue'))
 const PipelineBoard = defineAsyncComponent(() => import('@/features/pipeline/components/PipelineBoard.vue'))
 const SchedulesView = defineAsyncComponent(() => import('./components/SchedulesView.vue'))
-const CloudSessionsView = defineAsyncComponent(() => import('@/features/cloud/CloudSessionsView.vue'))
 // Heavy modal loaded on demand — split into its own chunk (includes DependencyGraph + StageCostWaterfall).
 const TaskModal = defineAsyncComponent(() => import('@/features/pipeline/components/TaskModal.vue'))
 // Modal/panel components that drag in marked + dompurify (RefinementChat) and diff (EditGateModal) —
@@ -69,7 +74,7 @@ const EditGateModal = defineAsyncComponent(() => import('./components/EditGateMo
 const ApiKeySettings = defineAsyncComponent(() => import('@/features/settings/components/ApiKeySettings.vue'))
 
 const { user, authEnabled, loaded, loadUser } = useUser()
-const { homedir, loadServerConfig } = useServerConfig()
+const { loadServerConfig } = useServerConfig()
 const { status: onboardingStatus, fetchStatus: fetchOnboardingStatus, visible: showOnboarding, show: showOnboardingFlow, hide: hideOnboardingFlow } = useOnboarding()
 const showLogin = computed(() => authEnabled.value && !user.value)
 const loginPageRef = ref<InstanceType<typeof LoginPage> | null>(null)
@@ -190,12 +195,44 @@ const showRefinementChat = ref(false)
 const showPlanReview = ref(false)
 const activePlanTask = ref<PipelineTask | null>(null)
 const showBacklogForm = ref(false)
-const showSessions = ref(false)
 const showSettings = ref(false)
+const dock = useKontorDock()
+const spotlight = ref<InstanceType<typeof SpotlightSearch> | null>(null)
 
 function openNewTask() {
   showBacklogForm.value = true
 }
+
+// One primary action per page (02-data.js ROUTES); views without one get none.
+function openSpawnDialog() {
+  showSpawnDialog.value = true
+}
+const NEW_AGENT = { label: 'New agent', run: openSpawnDialog }
+const primary = computed(() => {
+  switch (activeView.value) {
+    case 'zentrale':
+    case 'fleet':
+    case `page:${ZENTRALE_PAGE_ID}`:
+      return NEW_AGENT
+    case 'knowhow':
+      return { label: 'New note', run: () => requestPrimary('knowhow') }
+    case 'pipeline':
+      return { label: 'New task', run: openNewTask }
+    case 'schedules':
+      return { label: 'New schedule', run: () => requestPrimary('schedules') }
+    default:
+      return null
+  }
+})
+
+// Today's numbers until the Fleet stream's useFleetCounts takes over: what needs
+// you when anything does, else how many agents run.
+const navCounts = computed(() => ({
+  fleet: combinedAttentionCount.value > 0
+    ? { n: combinedAttentionCount.value, tone: 'signal' as const }
+    : { n: filteredAgents.value.length, tone: 'neutral' as const },
+  pipeline: { n: tasks.value.length, tone: 'neutral' as const },
+}))
 
 function onCreateTaskAndRefine(task: PipelineTask) {
   showBacklogForm.value = false
@@ -203,7 +240,7 @@ function onCreateTaskAndRefine(task: PipelineTask) {
   showRefinementChat.value = true
 }
 
-const currentPageId = computed(() => activeView.value === 'zentrale' ? ZENTRALE_PAGE_ID : pageIdOf(activeView.value))
+const currentPageId = computed(() => pageIdOf(activeView.value))
 const pageHasHub = computed(() => currentPageId.value !== null && !workspaceChunkFailed.value && !failedWidgets.has(HUB_WIDGET) && !!workspace.page(currentPageId.value)?.tiles.some(t => t.widget === HUB_WIDGET))
 const needsYouPlace = computed(() => needsYouPlacement({ view: activeView.value, pageHasHub: pageHasHub.value, error: !!error.value }))
 const triageList = computed(() => triageListFor(needsYou.value, needsYouPlace.value))
@@ -263,13 +300,19 @@ function handleTriageKey(e: KeyboardEvent, key: string) {
   })
 }
 
-// Global shortcuts first, then n/a/d/⇧A on the triage band or needs-you list; c is dashboard-only.
+// Global shortcuts first, then n/a/d/⇧A on the triage band or needs-you list; c is fleet-only.
 function handleKeydown(e: KeyboardEvent) {
   handleSidebarShortcut(e)
 
   const isTyping = isTypingTarget(e.target)
   // key normalised so CapsLock doesn't break the lower-case shortcuts
   const key = e.key.toLowerCase()
+
+  if (key === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping) {
+    e.preventDefault()
+    dock.toggle()
+    return
+  }
 
   if (key === 'd' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping) {
     toggleTheme()
@@ -278,12 +321,12 @@ function handleKeydown(e: KeyboardEvent) {
 
   // Any open modal/dialog (incl. Spotlight) suppresses the single-key shortcuts.
   const overlayOpen = selectedAgent.value || showSettings.value || showSpawnDialog.value
-    || showBacklogForm.value || showSessions.value || showRefinementChat.value || activeConceptTask.value || showPlanReview.value || activePlanTask.value
+    || showBacklogForm.value || showRefinementChat.value || activeConceptTask.value || showPlanReview.value || activePlanTask.value
     || document.querySelector('[role="dialog"], [aria-modal="true"]') !== null
   if (overlayOpen || isTyping || e.ctrlKey || e.metaKey || e.altKey)
     return
 
-  if (activeView.value !== 'dashboard') {
+  if (activeView.value !== 'fleet') {
     handleTriageKey(e, key)
     return
   }
@@ -395,13 +438,10 @@ onMounted(() => usageComposable.start())
     <AppShell>
       <template #sidebar>
         <AppSidebar
-          :agent-count="filteredAgents.length"
-          :attention-count="combinedAttentionCount"
-          :task-count="tasks.length"
+          :nav-counts="navCounts"
           :live="live"
           :theme="theme"
           :can-install="canInstall"
-          @open-sessions="showSessions = true"
           @toggle-theme="toggleTheme"
           @install="promptInstall"
           @open-settings="showSettings = true"
@@ -409,23 +449,21 @@ onMounted(() => usageComposable.start())
       </template>
 
       <template #topbar>
-        <AppTopbar :active-view="activeView">
+        <AppTopbar
+          :title="viewTitle(activeView, workspace.layout.value.pages)"
+          :dock-open="dock.open.value"
+          @open-search="spotlight?.open()"
+          @toggle-dock="dock.toggle()"
+        >
           <template #cta>
             <button
-              v-if="activeView === 'pipeline'"
+              v-if="primary"
               type="button"
-              class="bg-accent text-accent-contrast rounded-lg px-3 py-1.5 text-[0.8125rem] font-semibold hover:brightness-110 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-              @click="openNewTask"
+              data-testid="topbar-primary"
+              class="k-btn k-btn--primary"
+              @click="primary.run()"
             >
-              + New Task
-            </button>
-            <button
-              v-else-if="activeView === 'dashboard' || activeView === 'zentrale'"
-              type="button"
-              class="bg-accent text-accent-contrast rounded-lg px-3 py-1.5 text-[0.8125rem] font-semibold hover:brightness-110 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-              @click="showSpawnDialog = true"
-            >
-              + New Agent
+              {{ primary.label }}
             </button>
             <button
               v-if="currentPageId !== null && !error && !workspaceChunkFailed && workspace.loaded.value && !workspace.locked.value && !workspace.editing.value"
@@ -442,7 +480,7 @@ onMounted(() => usageComposable.start())
 
       <div class="p-5 flex flex-col min-h-full" :class="{ 'h-full': currentPageId !== null }">
         <NeedsYouQueue v-if="needsYouPlace.strip" variant="strip" :kinds="needsYouPlace.kinds" class="mb-3" />
-        <div v-if="isLoading && activeView === 'dashboard'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        <div v-if="isLoading && activeView === 'fleet'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           <SkeletonCard v-for="n in 6" :key="n" />
         </div>
         <p v-else-if="error" class="text-center py-12 text-danger-text">
@@ -451,8 +489,9 @@ onMounted(() => usageComposable.start())
 
         <WorkspacePage v-else-if="currentPageId !== null" :key="currentPageId" :page-id="currentPageId" class="min-h-0 flex-1" />
 
-        <DashboardView
-          v-else-if="activeView === 'dashboard'"
+        <ZentraleView v-else-if="activeView === 'zentrale'" />
+        <FleetView
+          v-else-if="activeView === 'fleet'"
           :permission-items="permissionItems"
           :focused-session-id="focusedSessionId"
           @approve="(taskId, ids, remember) => approvePermission(taskId, ids, remember)"
@@ -472,9 +511,15 @@ onMounted(() => usageComposable.start())
           :live-session-ids="agents.map(a => a.sessionId)"
           @navigate="(sessionId) => { const a = agents.find(x => x.sessionId === sessionId); if (a) selectAgent(a) }"
         />
+        <KnowHowView v-else-if="activeView === 'knowhow'" />
+        <GitHubView v-else-if="activeView === 'github'" />
         <SchedulesView v-else-if="activeView === 'schedules'" />
-        <CloudSessionsView v-else-if="activeView === 'cloud'" />
+        <HistoryView v-else-if="activeView === 'history'" />
       </div>
+
+      <template #dock>
+        <KontorDock v-if="dock.open.value" />
+      </template>
 
       <template #statusbar>
         <AppStatusBar :cost-delta="costDelta" :today-cost-label="todayCostLabel" :usage-data="usageComposable.data.value" />
@@ -518,12 +563,12 @@ onMounted(() => usageComposable.start())
         <BacklogForm @created-and-refine="onCreateTaskAndRefine" />
       </div>
     </AppModal>
-    <SessionList :open="showSessions" :home-dir="homedir" @close="showSessions = false" />
     <ApiKeySettings :open="showSettings" :section="settingsSection" @close="showSettings = false; settingsSection = undefined" />
     <OnboardingFlow :open="showOnboarding" @close="hideOnboardingFlow" @spawned="selectAgentWhenAvailable" />
     <EditGateModal />
     <ServerReconnectOverlay />
     <SpotlightSearch
+      ref="spotlight"
       @navigate-task="task => openTask(task)"
       @navigate-agent="agent => selectAgent(agent)"
     />

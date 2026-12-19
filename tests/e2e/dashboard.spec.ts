@@ -8,15 +8,15 @@ import { openListboxOptions, selectListboxOption, stubAgents } from './helpers'
 /**
  * Clear localStorage keys that useSidebar and useStatusBar read on module
  * initialisation so each test starts from a clean reactive state. Also pins
- * the landing view to the dashboard — the Zentrale is the default landing
- * view now (see the 'landing view' describe below), but this suite exercises
- * the dashboard view itself, not the default.
+ * the landing view to the fleet — the Zentrale is the default landing view
+ * (see the 'landing view' describe below), but this suite exercises the
+ * dashboard the Fleet view renders, not the default.
  */
 async function clearShellStorage(page: import('@playwright/test').Page) {
   await page.addInitScript(() => {
     localStorage.removeItem('agent-sidebar-pinned')
     localStorage.removeItem('agent-statusbar-collapsed')
-    localStorage.setItem('agent-active-view', 'dashboard')
+    localStorage.setItem('agent-active-view', 'fleet')
   })
 }
 
@@ -48,8 +48,9 @@ test.describe('dashboard view', () => {
   // -------------------------------------------------------------------------
   // Default view
   // -------------------------------------------------------------------------
-  test('the dashboard view still renders under its own heading', async ({ page }) => {
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard')
+  test('the dashboard renders under the Fleet heading', async ({ page }) => {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fleet')
+    await expect(page.getByTestId('fleet-view')).toBeVisible()
   })
 
   // -------------------------------------------------------------------------
@@ -148,6 +149,19 @@ test.describe('landing view', () => {
     await stubAgents(page)
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Zentrale')
-    await expect(page.getByTestId('workspace-page-zentrale')).toBeVisible()
+    await expect(page.getByTestId('zentrale-view')).toBeVisible()
   })
+
+  // Fleet replaced Dashboard and Cloud sessions; a stored old view lands on it once.
+  for (const old of ['dashboard', 'cloud']) {
+    test(`a stored ${old} view opens the Fleet`, async ({ page }) => {
+      await stubAuthDisabled(page)
+      await stubAgents(page)
+      await page.goto('/')
+      await page.evaluate(v => localStorage.setItem('agent-active-view', v), old)
+      await page.reload()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fleet')
+      expect(await page.evaluate(() => localStorage.getItem('agent-active-view'))).toBe('fleet')
+    })
+  }
 })

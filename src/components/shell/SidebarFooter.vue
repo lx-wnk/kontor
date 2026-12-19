@@ -3,9 +3,10 @@ defineProps<{
   expanded: boolean
   theme: 'dark' | 'light'
   canInstall: boolean
+  historyActive: boolean
 }>()
 defineEmits<{
-  openSessions: []
+  openHistory: []
   toggleTheme: []
   install: []
   openSettings: []
@@ -37,14 +38,15 @@ defineEmits<{
         type="button"
         data-testid="footer-sessions"
         class="flex items-center gap-3 w-full overflow-hidden rounded-lg px-2.5 min-h-[36px] text-[0.75rem] text-fg-mute hover:text-fg hover:bg-raised transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-        :title="!expanded ? 'Sessions' : undefined"
-        @click="$emit('openSessions')"
+        :title="!expanded ? 'History' : undefined"
+        :aria-current="historyActive ? 'page' : undefined"
+        @click="$emit('openHistory')"
       >
         <span class="w-5 shrink-0 text-center" aria-hidden="true">🕘</span>
         <span
           class="whitespace-nowrap transition-opacity duration-150 motion-reduce:transition-none"
           :class="expanded ? 'opacity-100 delay-75' : 'opacity-0 delay-0'"
-        >Sessions</span>
+        >History</span>
       </button>
       <button
         type="button"

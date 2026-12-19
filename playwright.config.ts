@@ -4,7 +4,7 @@ import { APP_BASE_URL, APP_PORT, APP_RATE_LIMIT_RPS, LIMITER_PORT } from './test
 export default defineConfig({
   testDir: './tests/e2e',
   globalSetup: './tests/e2e/global-setup.ts',
-  // All specs share one stateful backend on :13199; run serially so concurrent
+  // All specs share one stateful backend on APP_PORT; run serially so concurrent
   // specs don't race on shared server/render state (flaky otherwise).
   workers: 1,
   fullyParallel: false,
@@ -28,7 +28,7 @@ export default defineConfig({
       port: APP_PORT,
       reuseExistingServer: false,
       timeout: 180_000,
-      env: { KONTOR_RATE_LIMIT_RPS: APP_RATE_LIMIT_RPS },
+      env: { E2E_PORT: String(APP_PORT), KONTOR_RATE_LIMIT_RPS: APP_RATE_LIMIT_RPS },
     },
     {
       // Production limiter, its own port and (per-port) database: cold-start-rate-limit.spec.ts

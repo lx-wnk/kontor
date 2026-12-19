@@ -68,12 +68,29 @@ describe('useViewState', () => {
     }
   })
 
-  it('migrates legacy "list" to dashboard view + list layout', async () => {
+  it('migrates legacy "list" to fleet view + list layout', async () => {
     localStorage.setItem('agent-view-mode', 'list')
     const { useViewState } = await freshModule()
     const vs = useViewState()
-    expect(vs.activeView.value).toBe('dashboard')
+    expect(vs.activeView.value).toBe('fleet')
     expect(vs.dashboardLayout.value).toBe('list')
+  })
+
+  it.each(['cards', 'config-explorer'])('migrates legacy "%s" to the fleet view', async (legacy) => {
+    localStorage.setItem('agent-view-mode', legacy)
+    expect((await freshModule()).useViewState().activeView.value).toBe('fleet')
+  })
+
+  // Fleet replaced both; the stale value is overwritten so the fold runs once.
+  it.each(['dashboard', 'cloud'])('reads a stored %s view as fleet', async (old) => {
+    localStorage.setItem('agent-active-view', old)
+    expect((await freshModule()).useViewState().activeView.value).toBe('fleet')
+    expect(localStorage.getItem('agent-active-view')).toBe('fleet')
+  })
+
+  it.each(['zentrale', 'fleet', 'knowhow', 'github', 'pipeline', 'schedules', 'insights', 'history'])('keeps a stored %s view', async (view) => {
+    localStorage.setItem('agent-active-view', view)
+    expect((await freshModule()).useViewState().activeView.value).toBe(view)
   })
 
   it('persists activeView changes to localStorage', async () => {
@@ -93,7 +110,9 @@ describe('useViewState', () => {
     const { useViewState, isCoreView, pageIdOf, resolveView } = await freshModule()
     expect(useViewState().activeView.value).toBe('page:p-abc')
     expect(isCoreView('zentrale')).toBe(true)
-    expect(isCoreView('cloud')).toBe(true)
+    expect(isCoreView('history')).toBe(true)
+    expect(isCoreView('dashboard')).toBe(false)
+    expect(isCoreView('cloud')).toBe(false)
     expect(isCoreView('page:p-abc')).toBe(false)
     expect(pageIdOf('page:p-abc')).toBe('p-abc')
     expect(pageIdOf('zentrale')).toBeNull()
@@ -102,9 +121,19 @@ describe('useViewState', () => {
     expect(resolveView('page:p-abc', ['zentrale', 'p-abc'])).toBe('page:p-abc')
   })
 
-  it('maps page:zentrale to the core zentrale view', async () => {
-    const { resolveView } = await freshModule()
-    expect(resolveView('page:zentrale', ['zentrale', 'morning'])).toBe('zentrale')
+  // The customisable grid stored under the zentrale page id is the Ops board;
+  // the core zentrale view is the fixed landing page, a different screen.
+  it('keeps page:zentrale as the Ops board page view', async () => {
+    const { pageView, resolveView, pageIdOf } = await freshModule()
+    expect(pageView('zentrale')).toBe('page:zentrale')
+    expect(pageIdOf('page:zentrale')).toBe('zentrale')
+    expect(resolveView('page:zentrale', ['zentrale', 'morning'])).toBe('page:zentrale')
+    expect(resolveView('zentrale', ['zentrale'])).toBe('zentrale')
+  })
+
+  it('keeps a stored Ops board view', async () => {
+    localStorage.setItem('agent-active-view', 'page:zentrale')
+    expect((await freshModule()).useViewState().activeView.value).toBe('page:zentrale')
   })
 
   it('falls back when a stored page id does not match the id pattern', async () => {

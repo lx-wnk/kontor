@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { landOnOpsBoard, stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
 
 const PANEL_STATES = ['loading', 'notAsked', 'denied', 'empty', 'failed']
 
@@ -17,6 +17,7 @@ async function expectOnlyState(page: Page, panel: string, state: string) {
 }
 
 async function openCockpit(page: Page) {
+  await landOnOpsBoard(page)
   await page.goto('/')
   await expect(page.getByTestId('workspace-page-zentrale')).toBeVisible()
 }
@@ -93,13 +94,13 @@ test.describe('cockpit panels', () => {
     await expectOnlyState(page, 'routines', 'empty')
   })
 
-  test('the sidebar lists Zentrale before Dashboard', async ({ page }) => {
+  test('the sidebar lists Zentrale before Fleet', async ({ page }) => {
     await stubJson(page, '/api/github/summary', { error: 'github is not configured' }, 503)
     await openCockpit(page)
     const labels = await page.locator('[data-testid="nav-items"] button').allTextContents()
     const zentraleIndex = labels.findIndex(t => t.includes('Zentrale'))
-    const dashboardIndex = labels.findIndex(t => t.includes('Dashboard'))
+    const fleetIndex = labels.findIndex(t => t.includes('Fleet'))
     expect(zentraleIndex).toBeGreaterThanOrEqual(0)
-    expect(dashboardIndex).toBeGreaterThan(zentraleIndex)
+    expect(fleetIndex).toBeGreaterThan(zentraleIndex)
   })
 })

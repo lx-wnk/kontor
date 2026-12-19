@@ -1,10 +1,10 @@
 import type { AgentGroup, AgentSort } from '../utils/agentGroup'
 import { ref, watch } from 'vue'
 import { writeInsightsTab } from '@/features/insights/insightsTab'
-import { PAGE_ID_PATTERN, ZENTRALE_PAGE_ID } from '@/features/workspace/layout'
+import { PAGE_ID_PATTERN } from '@/features/workspace/layout'
 import { AGENT_GROUP_OPTIONS, AGENT_SORT_OPTIONS, resolveGroup } from '../utils/agentGroup'
 
-export type CoreView = 'zentrale' | 'dashboard' | 'pipeline' | 'schedules' | 'insights' | 'cloud'
+export type CoreView = 'zentrale' | 'fleet' | 'knowhow' | 'github' | 'pipeline' | 'schedules' | 'insights' | 'history'
 // A page the operator created. The prefix keeps "is this one of mine?"
 // answerable in one line everywhere a view is compared.
 export type ActiveView = CoreView | `page:${string}`
@@ -12,7 +12,7 @@ export type DashboardLayout = 'cards' | 'list'
 
 // Exported: the command palette derives one navigation command per view, so
 // a view added here shows up there without a second list to keep in step.
-export const ACTIVE_VIEWS: CoreView[] = ['zentrale', 'dashboard', 'pipeline', 'schedules', 'insights', 'cloud']
+export const ACTIVE_VIEWS: CoreView[] = ['zentrale', 'fleet', 'knowhow', 'github', 'pipeline', 'schedules', 'insights', 'history']
 
 export function isCoreView(v: string): v is CoreView {
   return (ACTIVE_VIEWS as string[]).includes(v)
@@ -22,21 +22,25 @@ export function pageIdOf(v: ActiveView): string | null {
   return v.startsWith('page:') ? v.slice(5) : null
 }
 
+// The page stored under ZENTRALE_PAGE_ID is the Ops board, an ordinary page
+// view; the core 'zentrale' view is the fixed landing page.
 export function pageView(id: string): ActiveView {
-  return id === ZENTRALE_PAGE_ID ? 'zentrale' : `page:${id}`
+  return `page:${id}`
 }
 
 export function resolveView(v: ActiveView, pageIds: string[]): ActiveView {
   const id = pageIdOf(v)
   if (id === null)
     return v
-  if (id === ZENTRALE_PAGE_ID || !PAGE_ID_PATTERN.test(id) || !pageIds.includes(id))
+  if (!PAGE_ID_PATTERN.test(id) || !pageIds.includes(id))
     return 'zentrale'
   return v
 }
 // Views folded into Insights, mapped to the tab that replaces them.
 const FOLDED_VIEW_TABS = { cost: 'cost', eval: 'quality', workflows: 'workflows' } as const
 const FOLDED_LEGACY_TABS = { 'cost-analytics': 'cost', 'workflows': 'workflows' } as const
+// Views Fleet replaced.
+const FLEET_VIEWS = ['dashboard', 'cloud']
 
 function trySet(ls: Storage | null, key: string, value: string): void {
   try {
@@ -64,6 +68,10 @@ function readInitial(): { view: ActiveView, layout: DashboardLayout } {
     writeInsightsTab(FOLDED_VIEW_TABS[stored as keyof typeof FOLDED_VIEW_TABS])
     trySet(ls, 'agent-active-view', 'insights')
   }
+  else if (stored && FLEET_VIEWS.includes(stored)) {
+    view = 'fleet'
+    trySet(ls, 'agent-active-view', 'fleet')
+  }
   else if (stored && (isCoreView(stored) || stored.startsWith('page:'))) {
     view = stored as ActiveView
   }
@@ -81,8 +89,8 @@ function readInitial(): { view: ActiveView, layout: DashboardLayout } {
           break
         case 'config-explorer':
           // Config view was folded into Settings → Spawners → Details; send
-          // legacy deep-links to the dashboard rather than a dead view.
-          view = 'dashboard'
+          // legacy deep-links to the fleet rather than a dead view.
+          view = 'fleet'
           break
         case 'cost-analytics':
         case 'workflows':
@@ -90,11 +98,11 @@ function readInitial(): { view: ActiveView, layout: DashboardLayout } {
           writeInsightsTab(FOLDED_LEGACY_TABS[legacy])
           break
         case 'list':
-          view = 'dashboard'
+          view = 'fleet'
           layout = 'list'
           break
         case 'cards':
-          view = 'dashboard'
+          view = 'fleet'
           layout = 'cards'
           break
       }

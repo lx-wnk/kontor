@@ -10,7 +10,7 @@ vi.mock('@/composables/useToast', () => ({
   toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() },
 }))
 
-const activeView = ref('dashboard')
+const activeView = ref('fleet')
 let searchBody: unknown = { tasks: [], agents: [] }
 
 const send = vi.fn()
@@ -59,7 +59,7 @@ async function openSpotlight(text: string) {
 beforeEach(() => {
   vi.stubGlobal('fetch', mockFetch)
   searchBody = { tasks: [], agents: [] }
-  activeView.value = 'dashboard'
+  activeView.value = 'fleet'
   send.mockReset().mockResolvedValue(true)
   refresh.mockReset().mockImplementation(async () => {})
   kontorError.value = ''
@@ -135,11 +135,26 @@ describe('spotlightSearch commands and hand-off', () => {
     wrapper.unmount()
   })
 
-  it('offers a navigation command for a page of the operator\'s own, but none for the Zentrale page', async () => {
+  it('names the views by their titles', async () => {
+    const wrapper = await openSpotlight('know')
+    expect(document.querySelector('[data-testid="spotlight-command-view:knowhow"]')?.textContent).toContain('Go to Know-how')
+    wrapper.unmount()
+  })
+
+  it('opens from a caller as well as from the keyboard', async () => {
+    const wrapper = mount(SpotlightSearch, { attachTo: document.body })
+    ;(wrapper.vm as unknown as { open: () => void }).open()
+    await flushPromises()
+    // The dialog's own panel focus must not leave the field without focus.
+    expect(document.activeElement).toBe(document.querySelector('input[placeholder]'))
+    wrapper.unmount()
+  })
+
+  it('offers a navigation command for every page, the zentrale page as the Ops board', async () => {
     const { layout } = useWorkspace()
     layout.value = { version: 1, pages: [...DEFAULT_LAYOUT.pages, { id: 'p-a', title: 'Morning', tiles: [] }] }
     const wrapper = await openSpotlight('go to')
-    expect(document.querySelector('[data-testid="spotlight-command-view:page:zentrale"]')).toBeNull()
+    expect(document.querySelector('[data-testid="spotlight-command-view:page:zentrale"]')?.textContent).toContain('Go to Ops board')
     const option = document.querySelector('[data-testid="spotlight-command-view:page:p-a"]')
     expect(option?.textContent).toContain('Go to Morning')
     ;(option as HTMLElement).click()
@@ -149,13 +164,14 @@ describe('spotlightSearch commands and hand-off', () => {
   })
 
   // Text that matched nothing goes to the Kontor session, never to the backlog.
-  it('hands free text that matched nothing to Kontor and switches to the Zentrale', async () => {
+  // The default layout keeps the Kontor tile on the Ops board.
+  it('hands free text that matched nothing to Kontor and switches to the Ops board', async () => {
     const wrapper = await openSpotlight('plan phase 4 of the dashboard')
     expect(document.querySelector('[data-testid="spotlight-kontor"]')?.textContent).toContain('Kontor')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     await flushPromises()
     expect(send).toHaveBeenCalledWith('plan phase 4 of the dashboard')
-    expect(activeView.value).toBe('zentrale')
+    expect(activeView.value).toBe('page:zentrale')
     expect(document.querySelector('input[placeholder]')).toBeNull()
     wrapper.unmount()
   })

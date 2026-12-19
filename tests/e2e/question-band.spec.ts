@@ -10,12 +10,12 @@ async function stubAuthDisabled(page: Page) {
   }))
 }
 
-// The needs-you triage band this suite exercises lives on the dashboard
+// The needs-you triage band this suite exercises lives on the fleet
 // view, not the cockpit landing view — pin the landing view the same way
 // dashboard.spec.ts does.
 async function pinDashboardLanding(page: Page) {
   await page.addInitScript(() => {
-    localStorage.setItem('agent-active-view', 'dashboard')
+    localStorage.setItem('agent-active-view', 'fleet')
   })
 }
 

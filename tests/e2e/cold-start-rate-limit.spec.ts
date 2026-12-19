@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { landOnOpsBoard } from './helpers'
 import { LIMITER_BASE_URL } from './servers'
 
 /**
@@ -21,6 +22,8 @@ async function loadAndCollectThrottles(page: Page): Promise<string[]> {
     if (response.status() === 429)
       throttled.push(`${response.status()} ${response.url()}`)
   })
+  // The Ops board's widgets are the busiest cold start the app has.
+  await landOnOpsBoard(page)
   await page.goto(LIMITER_BASE_URL)
   await expect(page.getByTestId('workspace-page-zentrale')).toBeVisible()
   return throttled

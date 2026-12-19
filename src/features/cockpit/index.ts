@@ -5,6 +5,8 @@
 // directly.
 export { default as AgentsPanel } from './components/AgentsPanel.vue'
 export { default as CockpitPanel } from './components/CockpitPanel.vue'
+// Rendered by the Fleet stub until Fleet replaces it (R6).
+export { default as DashboardView } from './components/DashboardView.vue'
 export { default as GitHubPanel } from './components/GitHubPanel.vue'
 export { default as MemoryPanel } from './components/MemoryPanel.vue'
 export { default as PipelinePanel } from './components/PipelinePanel.vue'
