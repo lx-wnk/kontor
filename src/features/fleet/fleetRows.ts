@@ -1,0 +1,164 @@
+import type { CloudAccount, CloudSessionView, RemoteCloudAccount, RemoteCloudSession } from '@/features/cloud'
+import type { Agent } from '@/types'
+import type { FleetItem } from '@/utils/agentGroup'
+import { SPAWNER_SOURCE_ENV } from '@/types'
+import { agentProjectKey, isNeedsYou } from '@/utils/agentGroup'
+import { attentionFor } from '@/utils/attention'
+import { secondsSince, shortModel } from '@/utils/format'
+import { friendlyProjectName } from '@/utils/friendlyProjectName'
+import { agentDisplayStatus } from '@/utils/statusColors'
+
+export interface FleetAction {
+  /** 'permission' resolves in the row (Allow/Deny); 'open' selects the row for its detail. */
+  kind: 'permission' | 'open'
+  label: string
+}
+
+export interface FleetRow extends FleetItem {
+  /** The session id; what `fleetFocusKey` carries. */
+  key: string
+  project: string
+  title: string
+  where: string
+  doing: string
+  action: FleetAction | null
+  url?: string
+  agent?: Agent
+  cloud?: CloudSessionView
+  remote?: RemoteCloudSession
+}
+
+export const FLEET_STATUS_LABEL: Record<FleetRow['status'], string> = { working: 'Working', waiting: 'Needs you', idle: 'Idle', error: 'Failed' }
+
+const OPEN_LABEL: Record<string, string> = { question: 'Answer', permission: 'Review request', dialog: 'Open', error: 'Review', stalled: 'Check' }
+
+export function agentRow(agent: Agent, secs: number | null): FleetRow {
+  const attention = attentionFor(agent, secs)
+  const needsYou = isNeedsYou(agent, secs)
+  const resolvable = attention?.kind === 'permission' && Boolean(agent.pipelineTaskId && agent.pendingPermissions?.length)
+  let status: FleetRow['status'] = 'idle'
+  if (attention?.kind === 'error')
+    status = 'error'
+  else if (needsYou)
+    status = 'waiting'
+  else if (agentDisplayStatus(agent) === 'working')
+    status = 'working'
+
+  let action: FleetAction | null = null
+  if (resolvable)
+    action = { kind: 'permission', label: 'Allow' }
+  else if (needsYou && attention)
+    action = { kind: 'open', label: OPEN_LABEL[attention.kind] ?? 'Open' }
+
+  let where = 'This Mac'
+  if (agent.machine)
+    where = agent.machine
+  else if (agent.provider !== 'claude')
+    where = agent.spawnerName || agent.provider
+
+  return {
+    key: agent.sessionId,
+    kind: agent.machine ? 'machine' : 'mac',
+    status,
+    needsYou,
+    project: friendlyProjectName(agent.projectName),
+    projectKey: agentProjectKey(agent),
+    projectLabel: friendlyProjectName(agent.projectName),
+    title: agent.sessionTitle ?? '',
+    where,
+    doing: agent.currentAction || attention?.label || agent.lastTools.at(-1)?.name || (status === 'idle' ? 'Idle' : ''),
+    cost: agent.costUnknown ? null : agent.costEstimate,
+    model: shortModel(agent.model ?? null),
+    spawnerId: agent.spawnerId ?? '',
+    spawnerName: agent.spawnerName ?? '',
+    spawnerDerived: agent.spawnerSource === SPAWNER_SOURCE_ENV,
+    idleSecs: secs,
+    uptime: agent.uptime,
+    action,
+    agent,
+  }
+}
+
+const accountName = (configDir: string) => configDir.split('/').filter(Boolean).at(-1) ?? 'default'
+const isRunning = (s: RemoteCloudSession) => s.status === 'running' || s.workerStatus === 'running'
+const repoName = (repository: string) => repository.split('/').at(-1) ?? repository
+
+function remoteDoing(s: RemoteCloudSession): string {
+  if (s.lifecycleStatus === 'archived')
+    return 'Archived'
+  return s.repository ? `${s.repository}${s.branch ? ` · ${s.branch}` : ''}` : (isRunning(s) ? 'Running' : 'Idle')
+}
+
+/** Tracked cloud sessions first, then every other session claude.ai lists; Remote Control ones are `remote`. */
+export function cloudRows(
+  sessions: readonly CloudSessionView[],
+  accounts: readonly CloudAccount[],
+  remoteAccounts: readonly RemoteCloudAccount[],
+  nowMs: number = Date.now(),
+): FleetRow[] {
+  const accountBySpawner = new Map(accounts.flatMap(a => a.spawners.map(s => [s.id, a] as const)))
+  const remoteById = new Map(remoteAccounts.flatMap(a => a.sessions.map(s => [s.id, s] as const)))
+  const tracked = new Set(sessions.map(s => s.sessionId))
+  const base = (iso: string | null | undefined, created: string) => ({
+    needsYou: false,
+    cost: null,
+    action: null,
+    idleSecs: secondsSince(iso ?? null, nowMs),
+    uptime: secondsSince(created, nowMs) ?? 0,
+  })
+
+  const rows: FleetRow[] = sessions.map((s) => {
+    const account = accountBySpawner.get(s.spawnerId)
+    const remote = remoteById.get(s.sessionId)
+    const repository = remote?.repository ?? ''
+    const spawner = account?.spawners.find(sp => sp.id === s.spawnerId)
+    return {
+      ...base(s.lastMessageAt ?? s.updatedAt, s.createdAt),
+      key: s.sessionId,
+      kind: 'cloud',
+      status: s.lastError ? 'error' : (remote && isRunning(remote) ? 'working' : 'idle'),
+      project: repository ? repoName(repository) : 'Cloud session',
+      projectKey: repository || 'cloud',
+      projectLabel: repository ? repoName(repository) : 'Cloud session',
+      title: s.title,
+      where: `Cloud · ${accountName(account?.configDir ?? '')}`,
+      doing: s.lastError || s.lastMessage || (remote ? remoteDoing(remote) : 'Idle'),
+      model: shortModel(remote?.model || null),
+      spawnerId: s.spawnerId,
+      spawnerName: spawner?.name ?? '',
+      spawnerDerived: false,
+      url: s.url,
+      cloud: s,
+      remote,
+    }
+  })
+
+  for (const account of remoteAccounts) {
+    const spawner = accounts.find(a => a.configDir === account.configDir)?.spawners[0]
+    for (const s of account.sessions) {
+      if (tracked.has(s.id))
+        continue
+      const bridge = s.environmentKind === 'bridge'
+      const archived = s.lifecycleStatus === 'archived'
+      rows.push({
+        ...base(s.lastEventAt || s.updatedAt, s.createdAt),
+        key: s.id,
+        kind: bridge ? 'remote' : 'cloud',
+        status: isRunning(s) && !archived ? 'working' : 'idle',
+        project: s.repository ? repoName(s.repository) : (bridge ? 'Remote control' : 'Cloud session'),
+        projectKey: s.repository || (bridge ? 'remote' : 'cloud'),
+        projectLabel: s.repository ? repoName(s.repository) : (bridge ? 'Remote control' : 'Cloud session'),
+        title: s.title || 'Untitled session',
+        where: bridge ? `Remote control${s.connectionStatus === 'disconnected' ? ' · offline' : ''}` : `Cloud · ${accountName(account.configDir)}`,
+        doing: remoteDoing(s),
+        model: shortModel(s.model || null),
+        spawnerId: spawner?.id ?? '',
+        spawnerName: spawner?.name ?? '',
+        spawnerDerived: false,
+        url: s.url,
+        remote: s,
+      })
+    }
+  }
+  return rows
+}

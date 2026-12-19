@@ -130,8 +130,8 @@ function editState(wrapper: Awaited<ReturnType<typeof mountView>>) {
 }
 
 async function mountView() {
-  const { default: CloudSessionsView } = await import('../CloudSessionsView.vue')
-  const wrapper = mount(CloudSessionsView, { attachTo: document.body })
+  const { default: CloudRoutinesPanel } = await import('../CloudRoutinesPanel.vue')
+  const wrapper = mount(CloudRoutinesPanel, { attachTo: document.body })
   await flushPromises()
   return wrapper
 }
@@ -236,7 +236,9 @@ describe('cloud routines section', () => {
     expect(result.attributes('role')).toBe('status')
     expect(result.text()).toContain('Fired s1')
     expect(result.get('a').attributes('href')).toBe('https://claude.ai/code/session_s1')
-    expect(wrapper.findAll('[data-testid="cloud-session"]').map(s => s.text())).toEqual([expect.stringContaining('Fired s1')])
+    // Fleet lists the fired session from this shared state.
+    const { useCloudSessions } = await import('../composables/useCloudSessions')
+    expect(useCloudSessions({ autoStart: false }).sessions.value.map(s => s.title)).toEqual([expect.stringContaining('Fired s1')])
     wrapper.unmount()
   })
 
