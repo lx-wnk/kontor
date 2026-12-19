@@ -1,20 +1,12 @@
 <script setup lang="ts">
-import type { KontorStatus } from '../composables/useKontorSession'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useViewState } from '@/composables/useViewState'
 import { AgentSessionPane, AgentTerminalModal } from '@/features/agents'
-import { useKontorAgent, useKontorSession } from '../composables/useKontorSession'
+import { KONTOR_STATE_LABELS, useKontorAgent, useKontorSession } from '../composables/useKontorSession'
 import { readInput, SLASH_COMMAND_REFUSAL } from '../composables/useReading'
 
 const { status, error, refresh, send, end, renew, pendingPrompt, takePendingPrompt } = useKontorSession()
 const { activeView } = useViewState()
-
-const STATE_LABELS: Record<KontorStatus, string> = {
-  idle: 'No session',
-  starting: 'Starting…',
-  running: 'Running',
-  error: 'Failed',
-}
 
 const text = ref('')
 const problem = ref('')
@@ -143,7 +135,7 @@ async function renewSession() {
           Kontor
         </h2>
         <span data-testid="kontor-state" class="font-mono text-[0.625rem] uppercase tracking-widest text-fg-mute">
-          {{ STATE_LABELS[status] }}
+          {{ KONTOR_STATE_LABELS[status] }}
         </span>
         <span class="flex-grow" />
         <button
