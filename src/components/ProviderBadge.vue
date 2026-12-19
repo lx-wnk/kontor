@@ -17,9 +17,9 @@ interface ProviderMeta {
 const meta = computed<ProviderMeta | null>(() => {
   switch (props.provider) {
     case ProviderCodex:
-      return { emoji: 'O', label: 'Codex', classes: 'text-purple-600 dark:text-purple-400 border-purple-600 dark:border-purple-400' }
+      return { emoji: 'O', label: 'Codex', classes: 'text-neutral-text border-neutral-line' }
     case ProviderGemini:
-      return { emoji: 'G', label: 'Gemini', classes: 'text-warning-text border-warning-line' }
+      return { emoji: 'G', label: 'Gemini', classes: 'text-neutral-text border-neutral-line' }
     case ProviderClaude:
     default:
       return null

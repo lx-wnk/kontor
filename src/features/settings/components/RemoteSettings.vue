@@ -55,13 +55,13 @@ async function remove(id: string) {
           <span
             v-if="r.connectionOk !== undefined"
             class="text-xs"
-            :class="r.connectionOk ? 'text-green-500' : 'text-danger-text'"
+            :class="r.connectionOk ? 'text-success-text' : 'text-danger-text'"
           >
             {{ r.connectionOk ? '● Connected' : '● Unreachable' }}
           </span>
         </div>
         <button
-          class="text-xs text-danger-text hover:text-danger-text transition-colors"
+          class="text-xs text-danger-text rounded px-1 hover:bg-danger-soft transition-colors"
           @click="remove(r.id)"
         >
           Remove

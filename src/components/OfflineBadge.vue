@@ -7,7 +7,7 @@ const { pendingCount } = usePendingMessages()
 <template>
   <span
     v-if="pendingCount > 0"
-    class="inline-flex items-center gap-1 text-[0.6875rem] font-mono px-2 py-0.5 rounded-full bg-warning-soft text-warning-text border border-warning-line whitespace-nowrap"
+    class="inline-flex items-center gap-1 text-[0.6875rem] font-mono px-2 py-0.5 rounded-full bg-neutral-soft text-neutral-text border border-neutral-line whitespace-nowrap"
     title="Messages queued while offline — will be sent on reconnect"
     :aria-label="`${pendingCount} message${pendingCount === 1 ? '' : 's'} queued offline`"
     role="status"

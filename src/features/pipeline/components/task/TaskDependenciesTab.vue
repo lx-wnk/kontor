@@ -48,7 +48,7 @@ const onCancelActionOptions: Array<{ value: 'cancel' | 'start' | 'on_hold', labe
           <span
             class="px-1.5 py-px rounded text-[0.625rem] font-mono"
             :class="dep.dependsOnStage === dep.requiredStage
-              ? 'bg-green-50 dark:bg-green-950/50 text-green-600 dark:text-green-400 border border-green-300 dark:border-green-700'
+              ? 'bg-success-soft text-success-text border border-success-line'
               : 'bg-danger-soft text-danger-text border border-danger-line'"
           >{{ dep.dependsOnStage }}</span>
           <span class="text-[0.625rem] text-fg-mute font-mono">on cancel: {{ dep.onCancelAction }}</span>

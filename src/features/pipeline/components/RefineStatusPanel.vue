@@ -30,7 +30,7 @@ const showStepper = computed(() => props.status === 'refining' || done.value.siz
 const badge = computed(() => {
   switch (props.status) {
     case 'refining': return { text: 'Refining…', cls: 'text-info-text' }
-    case 'draft_ready': return { text: 'Ready', cls: 'text-green-600 dark:text-green-400' }
+    case 'draft_ready': return { text: 'Ready', cls: 'text-success-text' }
     case 'failed': return { text: 'Failed', cls: 'text-danger-text' }
     default: return { text: '', cls: '' }
   }
@@ -50,7 +50,7 @@ const badge = computed(() => {
         :data-phase-state="phaseState(p)"
         class="flex items-center gap-1"
         :class="{
-          'text-green-600 dark:text-green-400': phaseState(p) === 'done',
+          'text-success-text': phaseState(p) === 'done',
           'text-info-text font-semibold': phaseState(p) === 'current',
           'text-muted': phaseState(p) === 'pending',
         }"

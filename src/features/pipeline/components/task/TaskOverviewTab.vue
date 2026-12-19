@@ -192,9 +192,9 @@ watch(
 
     <div
       v-if="pendingRequests.length > 0"
-      class="bg-yellow-50 dark:bg-yellow-950/30 border border-yellow-300 dark:border-yellow-700/60 rounded-md px-3.5 py-3"
+      class="bg-warning-soft border border-warning-line rounded-md px-3.5 py-3"
     >
-      <h3 class="text-[0.6875rem] uppercase tracking-[0.5px] text-yellow-700 dark:text-yellow-400 font-semibold mb-2 flex items-center gap-1.5">
+      <h3 class="text-[0.6875rem] uppercase tracking-[0.5px] text-warning-text font-semibold mb-2 flex items-center gap-1.5">
         <span aria-hidden="true">⚠</span> Waiting for Permission ({{ pendingRequests.length }})
       </h3>
       <TaskPendingRequests />
@@ -406,7 +406,7 @@ watch(
     </section>
 
     <details v-if="task.description" class="mb-1 text-xs border-t border-line pt-3">
-      <summary class="cursor-pointer text-fg-mute py-1.5 select-none hover:text-slate-500 dark:hover:text-slate-400">
+      <summary class="cursor-pointer text-fg-mute py-1.5 select-none hover:text-fg-soft">
         Origin Prompt
       </summary>
       <div class="mt-1.5 px-3 py-3 bg-app rounded-md text-[0.8125rem] leading-relaxed whitespace-pre-wrap text-fg-mute">
@@ -465,7 +465,7 @@ watch(
         </div>
 
         <details v-else-if="latestStageRun.output && !latestRunError" class="mt-1.5">
-          <summary class="cursor-pointer text-[0.6875rem] text-fg-mute py-0.5 select-none hover:text-slate-500">
+          <summary class="cursor-pointer text-[0.6875rem] text-fg-mute py-0.5 select-none hover:text-fg-soft">
             Stage output
           </summary>
           <StageOutputView :stage="latestStageRun.stage" :output="latestStageRun.output" :status="latestStageRun.status" />

@@ -666,7 +666,7 @@ function setDefault(targetRow: FolderRow) {
                     <button
                       type="button"
                       :disabled="row.saving"
-                      class="text-[0.6875rem] px-2 py-0.5 rounded bg-transparent border-none text-danger-text hover:text-danger-text disabled:opacity-50 cursor-pointer"
+                      class="text-[0.6875rem] px-2 py-0.5 rounded bg-transparent border-none text-danger-text hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
                       @click="removeFolderRow(row)"
                     >
                       Remove

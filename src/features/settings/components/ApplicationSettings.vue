@@ -486,7 +486,7 @@ async function writeAppVersion(name: string) {
         <div v-for="envName in app.requiredEnv" :key="envName" class="flex items-center gap-2 text-sm">
           <code class="min-w-48">{{ envName }}</code>
           <span v-if="isSet(app, envName)" class="text-fg-mute">set</span>
-          <span v-else :data-testid="`secret-missing-${envName}`" class="text-warning-text">missing — runs attaching this application will fail</span>
+          <span v-else :data-testid="`secret-missing-${envName}`" class="text-danger-text">missing — runs attaching this application will fail</span>
           <input
             v-model="drafts[draftKey(app, envName)]"
             type="password"
@@ -562,7 +562,7 @@ async function writeAppVersion(name: string) {
             sandbox="allow-forms allow-scripts allow-same-origin"
             class="w-full h-[28rem] rounded border border-line"
           />
-          <p role="note" :data-testid="`application-setup-warning-${app.resourceId}`" class="text-xs text-warning-text">
+          <p role="note" :data-testid="`application-setup-warning-${app.resourceId}`" class="text-xs text-danger-text">
             {{ setupSessions[app.resourceId].warning }}
           </p>
           <a
@@ -681,7 +681,7 @@ async function writeAppVersion(name: string) {
               :data-testid="`application-tool-allowed-in-${tool.name}`"
             >allowed in {{ tool.allowedIn.join(', ') }}</span>
             <span v-if="tool.readOnlyHint" class="text-xs text-fg-mute">read-only (per server)</span>
-            <span v-if="tool.destructiveHint" class="text-xs text-warning-text">destructive (per server)</span>
+            <span v-if="tool.destructiveHint" class="text-xs text-danger-text">destructive (per server)</span>
           </li>
         </ul>
       </div>

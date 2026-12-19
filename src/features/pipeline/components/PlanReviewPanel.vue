@@ -175,7 +175,7 @@ function renderedPlan(): string {
         </button>
         <button
           data-testid="approve-plan-btn"
-          class="flex-1 py-3 px-4 rounded-xl bg-green-500 text-black font-bold text-[0.95rem] tracking-tight border-none cursor-pointer transition-all hover:enabled:opacity-90 hover:enabled:-translate-y-px disabled:opacity-40 disabled:cursor-default"
+          class="flex-1 py-3 px-4 rounded-xl bg-success text-on-success font-bold text-[0.95rem] tracking-tight border-none cursor-pointer transition-all hover:enabled:opacity-90 hover:enabled:-translate-y-px disabled:opacity-40 disabled:cursor-default"
           :disabled="!awaitingUser || !planReady || isActing || loading"
           @click="handleApprove"
         >

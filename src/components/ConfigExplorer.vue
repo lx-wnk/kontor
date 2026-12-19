@@ -192,7 +192,7 @@ function closeEditor(): void {
       </span>
       <span
         v-if="builtinsMayBeStale"
-        class="text-[0.6875rem] text-warning-text px-1.5 py-0.5 rounded bg-warning-soft"
+        class="text-[0.6875rem] text-neutral-text px-1.5 py-0.5 rounded bg-neutral-soft"
         title="The engine version differs from the version the built-in command list was curated against; built-ins shown may be out of date."
       >
         built-ins may be stale
@@ -353,7 +353,7 @@ function closeEditor(): void {
         <header class="flex items-center gap-2 p-3 border-b border-line">
           <span class="text-[0.6875rem] text-fg-mute px-1.5 py-0.5 rounded bg-raised">{{ editorSource }}</span>
           <code class="text-[0.75rem] text-fg font-mono break-all flex-1">{{ editorPath }}</code>
-          <span v-if="isDirty" class="text-[0.6875rem] text-warning-text">● unsaved</span>
+          <span v-if="isDirty" class="text-[0.6875rem] text-fg-soft">● unsaved</span>
           <button
             type="button"
             class="text-fg-mute border-none bg-transparent cursor-pointer hover:text-fg-soft text-lg leading-none px-1"
@@ -366,12 +366,12 @@ function closeEditor(): void {
 
         <div
           v-if="editorConflict"
-          class="m-3 mb-0 px-3 py-2 rounded bg-warning-soft text-[0.75rem] text-warning-text flex items-center gap-2"
+          class="m-3 mb-0 px-3 py-2 rounded bg-danger-soft text-[0.75rem] text-danger-text flex items-center gap-2"
         >
           <span class="flex-1">File changed on disk since you loaded it. Reload to get the latest (your edits will be lost).</span>
           <button
             type="button"
-            class="text-[0.6875rem] font-semibold text-warning-text border border-warning-line rounded px-2 py-0.5 cursor-pointer hover:bg-warning-soft"
+            class="text-[0.6875rem] font-semibold text-danger-text border border-danger-line rounded px-2 py-0.5 cursor-pointer hover:bg-card"
             @click="reloadEditor"
           >
             Reload

@@ -114,7 +114,7 @@ function shortPath(full: string): string {
             <code
               class="font-mono text-[0.625rem] px-1.5 py-px rounded font-semibold"
               :class="pretty.passed
-                ? 'bg-green-50 dark:bg-green-950/50 text-green-600 dark:text-green-400'
+                ? 'bg-success-soft text-success-text'
                 : 'bg-danger-soft text-danger-text'"
             >
               {{ pretty.passed ? '✓ PASSED' : '✗ FAILED' }}
@@ -208,7 +208,7 @@ function shortPath(full: string): string {
 
       <!-- Raw JSON collapse (only when there's something beyond error+agentMessage) -->
       <details v-if="!outputError && !agentMessage" class="mt-1">
-        <summary class="cursor-pointer text-fg-mute text-[0.6875rem] select-none hover:text-slate-500">
+        <summary class="cursor-pointer text-fg-mute text-[0.6875rem] select-none hover:text-fg-soft">
           Raw output
         </summary>
         <pre class="bg-raised/60 p-2 rounded text-[0.6875rem] text-fg-soft max-h-60 overflow-auto mt-1.5 whitespace-pre-wrap break-words">{{ JSON.stringify(output, null, 2) }}</pre>

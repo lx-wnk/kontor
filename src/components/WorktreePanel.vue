@@ -218,7 +218,7 @@ async function handleCreate(): Promise<void> {
 
         <!-- Dirty confirm prompt -->
         <template v-else>
-          <span class="text-[0.6875rem] text-warning-text">
+          <span class="text-[0.6875rem] text-danger-text">
             Discard {{ status?.fileCount ?? 0 }} uncommitted change{{ (status?.fileCount ?? 0) === 1 ? '' : 's' }}?
           </span>
           <button

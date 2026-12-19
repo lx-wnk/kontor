@@ -293,7 +293,7 @@ defineExpose({ scrollToBottom })
       <template v-for="(entry, i) in chatEntries" :key="i">
         <div v-if="entry.kind === 'tool_group'" class="flex justify-center">
           <details class="w-full border border-line rounded-md bg-app text-xs">
-            <summary class="px-2.5 py-1 text-fg-mute cursor-pointer select-none hover:text-slate-600 dark:hover:text-slate-400">
+            <summary class="px-2.5 py-1 text-fg-mute cursor-pointer select-none hover:text-fg-soft">
               {{ entry.calls.length }} tool call{{ entry.calls.length > 1 ? 's' : '' }}
             </summary>
             <div class="border-t border-line py-1">
@@ -318,7 +318,7 @@ defineExpose({ scrollToBottom })
               <span
                 class="flex-shrink-0 w-3.5 text-center font-semibold"
                 :class="{
-                  'text-green-600 dark:text-green-400': task.status === 'completed',
+                  'text-success-text': task.status === 'completed',
                   'text-info-text': task.status === 'in_progress',
                   'text-fg-mute': task.status === 'pending',
                 }"
@@ -343,7 +343,7 @@ defineExpose({ scrollToBottom })
           <div v-if="entry.msg.role === 'human'" class="flex flex-col items-end gap-0.5 max-w-[80%]">
             <div
               class="max-w-full px-3 py-2 rounded-xl rounded-br-sm text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap bg-raised text-fg-mute"
-              :class="{ 'border border-yellow-400/40': entry.msg.queued }"
+              :class="{ 'border border-neutral-line': entry.msg.queued }"
             >
               {{ entry.msg.content }}
             </div>
@@ -362,7 +362,7 @@ defineExpose({ scrollToBottom })
           </div>
           <div v-else-if="entry.msg.role === 'channel_reply'" class="flex flex-col items-start gap-0.5 max-w-[80%]">
             <div
-              class="max-w-full shrink-0 min-w-0 px-3 py-2 rounded-xl rounded-bl-sm text-[0.8125rem] leading-relaxed break-words bg-raised text-fg-mute border-l-2 border-green-500 dark:border-green-400 markdown-body"
+              class="max-w-full shrink-0 min-w-0 px-3 py-2 rounded-xl rounded-bl-sm text-[0.8125rem] leading-relaxed break-words bg-raised text-fg-mute border-l-2 border-success markdown-body"
               v-html="renderMarkdown(entry.msg.content)"
             />
             <time

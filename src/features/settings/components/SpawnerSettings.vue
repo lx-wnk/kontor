@@ -32,10 +32,10 @@ watch(error, (msg) => {
 // ── Adapter-type display helpers ────────────────────────────────────────────
 const ADAPTER_TYPE_BADGE: Record<SpawnerAdapterType, string> = {
   claude: 'bg-raised text-fg-soft',
-  ollama: 'bg-cyan-50 dark:bg-cyan-950/30 text-cyan-600 dark:text-cyan-400',
-  openai: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400',
-  custom: 'bg-warning-soft text-warning-text',
-  acp: 'bg-violet-50 dark:bg-violet-950/30 text-violet-600 dark:text-violet-400',
+  ollama: 'bg-neutral-soft text-neutral-text',
+  openai: 'bg-neutral-soft text-neutral-text',
+  custom: 'bg-neutral-soft text-neutral-text',
+  acp: 'bg-neutral-soft text-neutral-text',
 }
 
 function adapterTypeOf(spawner: Spawner): SpawnerAdapterType {
@@ -393,7 +393,7 @@ async function handleSetDefault(id: string) {
                 <span class="font-semibold text-fg">{{ spawner.name }}</span>
                 <span
                   v-if="spawner.isDefault"
-                  class="text-[0.5625rem] font-semibold uppercase tracking-wider px-1 py-px rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400"
+                  class="text-[0.5625rem] font-semibold uppercase tracking-wider px-1 py-px rounded bg-info-soft text-info-text"
                   title="Used when a task or its project names no spawner"
                 >★ Default</span>
               </div>
@@ -438,7 +438,7 @@ async function handleSetDefault(id: string) {
                 <button
                   v-if="!spawner.isDefault"
                   type="button"
-                  class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/30 hover:text-emerald-600 dark:hover:text-emerald-400 mr-1 disabled:opacity-50"
+                  class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-info-soft hover:text-info-text mr-1 disabled:opacity-50"
                   :disabled="settingDefaultId === spawner.id"
                   @click="handleSetDefault(spawner.id)"
                 >
@@ -618,7 +618,7 @@ async function handleSetDefault(id: string) {
         <div v-if="showCommandFields">
           <div class="flex items-center justify-between mb-2">
             <label class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Environment Variables</label>
-            <button type="button" class="text-[0.6875rem] px-2 py-0.5 rounded border border-line-strong text-fg-mute hover:bg-slate-50 dark:hover:bg-slate-800" @click="addEnvRow">
+            <button type="button" class="text-[0.6875rem] px-2 py-0.5 rounded border border-line-strong text-fg-mute hover:bg-raised" @click="addEnvRow">
               + Add
             </button>
           </div>
@@ -634,7 +634,7 @@ async function handleSetDefault(id: string) {
                 placeholder="KEY"
                 :aria-label="`Environment variable name ${row._k}`"
               >
-              <span class="text-slate-400 text-xs">=</span>
+              <span class="text-fg-mute text-xs">=</span>
               <input
                 v-model="row.value"
                 type="text"
@@ -644,7 +644,7 @@ async function handleSetDefault(id: string) {
               >
               <button
                 type="button"
-                class="bg-transparent border-none text-danger-text hover:text-danger-text cursor-pointer text-sm p-1"
+                class="bg-transparent border-none text-danger-text rounded hover:bg-danger-soft cursor-pointer text-sm p-1"
                 :aria-label="`Remove env variable ${row.key}`"
                 @click="removeEnvRow(row._k)"
               >

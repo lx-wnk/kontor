@@ -70,7 +70,7 @@ const showAheadBehind = computed(() => {
     <span
       v-if="status.dirty"
       aria-label="dirty"
-      class="inline-block w-1.5 h-1.5 rounded-full bg-warning"
+      class="inline-block w-1.5 h-1.5 rounded-full bg-fg-mute"
       data-testid="worktree-pill-dirty"
     />
   </button>
