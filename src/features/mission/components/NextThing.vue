@@ -168,13 +168,13 @@ async function answer(intent: AnswerIntent) {
           {{ next.title }}
         </template>
       </div>
-      <div data-testid="mission-context" class="small text-fg-mute truncate">
+      <div data-testid="mission-context" class="small text-fg-soft truncate">
         {{ [next.kind === 'capability' ? next.decision?.context : (next.projectName || next.taskTitle), next.stage, formatRelativeThenDate(next.since)].filter(Boolean).join(' · ') }}
       </div>
       <p v-if="next.request?.outsideSafeList" class="small text-warning-text">
         Outside the server's safe list: allowing it is a deliberate override.
       </p>
-      <p v-if="next.kind === 'capability' && next.decision?.reason" data-testid="mission-capability-reason" class="small text-fg-mute">
+      <p v-if="next.kind === 'capability' && next.decision?.reason" data-testid="mission-capability-reason" class="small text-fg-soft">
         {{ next.decision.reason }}
       </p>
     </div>
@@ -208,7 +208,7 @@ async function answer(intent: AnswerIntent) {
         <button v-if="next.terminalAttachable" type="button" data-testid="mission-dialog-terminal" class="k-btn k-btn--secondary k-btn--sm" @click="next.pid !== undefined && (terminal = { pid: next.pid, title: next.projectName })">
           Open terminal
         </button>
-        <span v-else data-testid="mission-dialog-tmux" class="small text-fg-mute">Answer in its tmux pane</span>
+        <span v-else data-testid="mission-dialog-tmux" class="small text-fg-soft">Answer in its tmux pane</span>
       </template>
       <button v-else-if="next.kind === 'failed' || next.kind === 'finished'" type="button" data-testid="mission-open-agent" class="k-btn k-btn--secondary k-btn--sm" @click="openAgent">
         Open agent
@@ -225,7 +225,7 @@ async function answer(intent: AnswerIntent) {
       <QuestionCard v-else-if="next.question" :detected-question="next.question" :disabled="guarding" @answer="answer" />
       <ConfirmCard v-else-if="next.confirm" :detected-confirm="next.confirm" :disabled="guarding" @answer="answer" />
     </div>
-    <p v-if="problem" data-testid="mission-problem" role="alert" class="need__answer small text-warning-text">
+    <p v-if="problem" data-testid="mission-problem" role="alert" class="need__answer small text-danger-text">
       {{ problem }}
     </p>
   </div>

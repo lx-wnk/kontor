@@ -325,6 +325,16 @@ describe('nextThing row variant', () => {
     expect(w.emitted('open')).toEqual([['t1']])
   })
 
+  // The row sits on gold (signal-soft); ink-mute drops under 4.5:1 there in the dark themes.
+  it('sets its secondary text in ink-soft, never ink-mute, on the gold surface', () => {
+    const w = mountRow(capability)
+    for (const id of ['mission-context', 'mission-capability-reason']) {
+      const cls = w.get(`[data-testid="${id}"]`).classes()
+      expect(cls).toContain('text-fg-soft')
+      expect(cls).not.toContain('text-fg-mute')
+    }
+  })
+
   it('shows why a capability was asked for', () => {
     const w = mountRow(capability)
     expect(w.get('[data-testid="mission-capability-reason"]').text()).toBe('not granted')
