@@ -362,6 +362,7 @@ describe('useRemoteCloudSessions', () => {
 
     const { result } = withSetup(() => mod.useRemoteCloudSessions())
     await vi.waitFor(() => expect(result.accounts.value).toHaveLength(1))
+    expect(result.loaded.value).toBe(true)
     expect(fetchMock).toHaveBeenCalledWith('/api/cloud-accounts/sessions')
 
     result.showArchived.value = true
@@ -375,5 +376,6 @@ describe('useRemoteCloudSessions', () => {
 
     const { result } = withSetup(() => mod.useRemoteCloudSessions())
     await vi.waitFor(() => expect(result.error.value).toBe('HTTP 500'))
+    expect(result.loaded.value).toBe(true)
   })
 })

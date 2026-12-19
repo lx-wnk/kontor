@@ -1,0 +1,471 @@
+import type { CloudAccount, CloudSessionView, RemoteCloudAccount, RemoteCloudSession } from '@/features/cloud'
+import type { Agent, Spawner } from '@/types'
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, ref, shallowRef } from 'vue'
+import { fleetFocusKey } from '@/composables/crossLinks'
+import { useViewState } from '@/composables/useViewState'
+import FleetView from '../FleetView.vue'
+
+const state = vi.hoisted(() => ({
+  refetch: vi.fn(),
+  refetchAccounts: vi.fn(),
+  refreshAccounts: vi.fn(),
+  refetchRemote: vi.fn(),
+  refreshRemote: vi.fn(),
+}))
+
+const agents = shallowRef<Agent[]>([])
+const sessions = shallowRef<CloudSessionView[]>([])
+const accounts = shallowRef<CloudAccount[]>([])
+const remoteAccounts = shallowRef<RemoteCloudAccount[]>([])
+const spawners = shallowRef<Spawner[]>([])
+const agentsLoading = ref(false)
+const accountsLoading = ref(false)
+const sessionsError = ref<string | null>(null)
+const accountsError = ref<string | null>(null)
+const remoteError = ref<string | null>(null)
+const showArchived = ref(false)
+const remoteLoaded = ref(true)
+
+vi.mock('@/features/agents', () => ({
+  useAgents: () => ({ agents, attentionAgents: ref([]), pendingCapabilityDecisions: ref([]), isLoading: agentsLoading, dismissAgent: vi.fn() }),
+  AgentTriageBand: { name: 'AgentTriageBand', template: '<div data-testid="triage-band" />' },
+}))
+vi.mock('@/features/cloud', async () => ({
+  useCloudSessions: () => ({ sessions, error: sessionsError, refetch: state.refetch }),
+  useCloudAccounts: () => ({ accounts, isLoading: accountsLoading, error: accountsError, refetch: state.refetchAccounts, refresh: state.refreshAccounts }),
+  useRemoteCloudSessions: () => ({ accounts: remoteAccounts, loaded: remoteLoaded, error: remoteError, showArchived, refetch: state.refetchRemote, refresh: state.refreshRemote }),
+  CloudStartForm: { name: 'CloudStartForm', template: '<form data-testid="start-form" />' },
+}))
+vi.mock('@/composables/useSpawners', () => ({ useSpawners: () => ({ spawners }) }))
+
+const stubs = {
+  AutoApprovingStrip: { template: '<div />' },
+  ChannelScriptCallout: { template: '<div />' },
+  FleetDetail: { name: 'FleetDetail', props: ['row'], emits: ['close'], template: '<aside data-testid="fleet-detail"><button data-testid="stub-close" @click="$emit(\'close\')" />{{ row.key }}</aside>' },
+  FleetImportForm: { template: '<form data-testid="import-form" />' },
+}
+
+function makeAgent(sessionId: string, overrides: Partial<Agent> = {}): Agent {
+  return {
+    pid: Number(sessionId.replace(/\D/g, '')) || 1,
+    sessionId,
+    provider: 'claude',
+    projectName: 'kontor',
+    projectPath: '/repo/kontor',
+    cwd: '/repo/kontor',
+    status: 'active',
+    working: true,
+    uptime: 60,
+    lastActivity: new Date().toISOString(),
+    currentAction: 'Edit a.go',
+    lastTools: [],
+    costEstimate: 1,
+    tokenUsage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 },
+    tasks: [],
+    subagents: [],
+    ...overrides,
+  } as unknown as Agent
+}
+
+function makeSession(id: string, overrides: Partial<CloudSessionView> = {}): CloudSessionView {
+  return {
+    id,
+    sessionId: `session_${id}`,
+    url: `https://claude.ai/code/session_${id}`,
+    spawnerId: 'sp1',
+    title: `Cloud ${id}`,
+    origin: 'started',
+    lastMessage: '',
+    lastMessageAt: null,
+    lastError: '',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    ...overrides,
+  }
+}
+
+function makeRemote(id: string, overrides: Partial<RemoteCloudSession> = {}): RemoteCloudSession {
+  return {
+    id,
+    url: `https://claude.ai/code/${id}`,
+    title: `Remote ${id}`,
+    status: 'idle',
+    environmentKind: 'anthropic_cloud',
+    connectionStatus: '',
+    lifecycleStatus: 'active',
+    workerStatus: '',
+    origin: '',
+    repository: '',
+    branch: '',
+    model: '',
+    lastEventAt: '2026-12-18T10:00:00Z',
+    updatedAt: '2026-12-18T10:00:00Z',
+    createdAt: '2026-12-18T09:00:00Z',
+    unread: false,
+    pinned: false,
+    ...overrides,
+  }
+}
+
+const account: CloudAccount = { configDir: '/home/a/.claude', spawners: [{ id: 'sp1', name: 'Claude Code' }], auth: null, ready: true, loginHint: 'claude auth login' }
+
+function mountView() {
+  return mount(FleetView, { props: { permissionItems: [], focusedSessionId: null }, global: { stubs }, attachTo: document.body })
+}
+
+const question = { header: 'h', question: 'Which?', multiSelect: false, options: [{ index: 1, label: 'A' }], typeSomethingIndex: 2, chatAboutIndex: 3 }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  agents.value = []
+  sessions.value = []
+  accounts.value = [account]
+  remoteAccounts.value = []
+  spawners.value = []
+  agentsLoading.value = false
+  accountsLoading.value = false
+  sessionsError.value = null
+  accountsError.value = null
+  remoteError.value = null
+  showArchived.value = false
+  remoteLoaded.value = true
+  fleetFocusKey.value = null
+  const view = useViewState()
+  view.dashboardProject.value = 'all'
+  view.dashboardSpawner.value = 'all'
+  view.dashboardSort.value = 'latest'
+  view.setDashboardGroup('none')
+})
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+describe('fleetView list', () => {
+  beforeEach(() => {
+    agents.value = [makeAgent('a1'), makeAgent('a2', { working: true, pendingQuestion: question as Agent['pendingQuestion'] })]
+    sessions.value = [makeSession('c1')]
+    remoteAccounts.value = [{ configDir: account.configDir, more: false, sessions: [makeRemote('rc1', { environmentKind: 'bridge' }), makeRemote('c1x')] }]
+  })
+
+  it('lists local, remote-control and cloud sessions in one list with their where-labels', () => {
+    const wrapper = mountView()
+    const rows = wrapper.findAll('[data-testid="fleet-row"]')
+    expect(rows).toHaveLength(5)
+    const wheres = wrapper.findAll('[data-testid="fleet-row-where"]').map(w => w.text())
+    expect(wheres.filter(w => w === 'This Mac')).toHaveLength(2)
+    expect(wheres).toContain('Remote control')
+    expect(wheres.filter(w => w.startsWith('Cloud'))).toHaveLength(2)
+    wrapper.unmount()
+  })
+
+  it('shows a count on every chip and filters by the pressed one', async () => {
+    const wrapper = mountView()
+    const count = (id: string) => wrapper.get(`[data-testid="fleet-chip-${id}"]`).text()
+    expect(count('all')).toContain('5')
+    expect(count('needsYou')).toContain('1')
+    expect(count('mac')).toContain('2')
+    expect(count('remote')).toContain('1')
+    expect(count('cloud')).toContain('2')
+
+    await wrapper.get('[data-testid="fleet-chip-needsYou"]').trigger('click')
+    expect(wrapper.get('[data-testid="fleet-chip-needsYou"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.findAll('[data-testid="fleet-row"]')).toHaveLength(1)
+
+    await wrapper.get('[data-testid="fleet-chip-remote"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="fleet-row"]').map(r => r.attributes('data-key'))).toEqual(['rc1'])
+    wrapper.unmount()
+  })
+
+  it('gives the Needs you count the signal style only while something waits', () => {
+    const wrapper = mountView()
+    expect(wrapper.get('[data-testid="fleet-chip-needsYou"] .k-count').classes()).toContain('k-count--signal')
+    wrapper.unmount()
+  })
+
+  it('offers Show all when a chip empties a list that has rows', async () => {
+    agents.value = [makeAgent('a1')]
+    sessions.value = []
+    remoteAccounts.value = []
+    const wrapper = mountView()
+    await wrapper.get('[data-testid="fleet-chip-cloud"]').trigger('click')
+    expect(wrapper.find('[data-testid="fleet-row"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="fleet-show-all"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="fleet-row"]')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('narrows by search across project, title, where and doing', async () => {
+    const wrapper = mountView()
+    await wrapper.get('[data-testid="toolbar-search"]').setValue('cloud c1')
+    expect(wrapper.findAll('[data-testid="fleet-row"]').map(r => r.attributes('data-key'))).toEqual(['session_c1'])
+    wrapper.unmount()
+  })
+
+  it('finds a session by its path, last output, session id or machine', async () => {
+    agents.value = [makeAgent('a1', { projectPath: '/srv/zebra', lastOutput: 'compiling widgets' } as Partial<Agent>), makeAgent('a2', { machine: 'build-box' } as Partial<Agent>)]
+    const wrapper = mountView()
+    const keys = async (q: string) => {
+      await wrapper.get('[data-testid="toolbar-search"]').setValue(q)
+      return wrapper.findAll('[data-testid="fleet-row"]').map(r => r.attributes('data-key'))
+    }
+    expect(await keys('zebra')).toEqual(['a1'])
+    expect(await keys('widgets')).toEqual(['a1'])
+    expect(await keys('a2')).toEqual(['a2'])
+    expect(await keys('build-box')).toEqual(['a2'])
+    wrapper.unmount()
+  })
+
+  it('groups under labelled headings', async () => {
+    useViewState().setDashboardGroup('status')
+    const wrapper = mountView()
+    await nextTick()
+    const headings = wrapper.findAll('h3').map(h => h.text())
+    expect(headings.some(h => h.startsWith('Needs you'))).toBe(true)
+    expect(headings.some(h => h.startsWith('Idle'))).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('shows the empty state without any session', () => {
+    agents.value = []
+    sessions.value = []
+    remoteAccounts.value = []
+    const wrapper = mountView()
+    expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('No sessions yet')
+    wrapper.unmount()
+  })
+})
+
+describe('fleetView detail', () => {
+  beforeEach(() => {
+    agents.value = [makeAgent('a1'), makeAgent('a2')]
+  })
+
+  it('opens the detail panel beside the list, not as a dialog, and closes it with focus back on the row', async () => {
+    const wrapper = mountView()
+    expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(false)
+    await wrapper.findAll('[data-testid="fleet-row-open"]')[1]!.trigger('click')
+    expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="fleet-view"]').classes()).toContain('has-detail')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="fleet-row"]')[1]!.attributes('aria-selected')).toBe('true')
+
+    await wrapper.get('[data-testid="stub-close"]').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.findAll('[data-testid="fleet-row-open"]')[1]!.element)
+    wrapper.unmount()
+  })
+
+  it('closes the detail with Escape wherever focus is in the view', async () => {
+    const wrapper = mountView()
+    await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('click')
+    await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('honours fleetFocusKey: shows the session whatever the filters hide, then clears the key', async () => {
+    agents.value = [makeAgent('a1'), makeAgent('a2', { projectName: 'other', projectPath: '/repo/other' })]
+    useViewState().dashboardProject.value = 'kontor'
+    fleetFocusKey.value = 'a2'
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="fleet-detail"]').text()).toContain('a2')
+    expect(useViewState().dashboardProject.value).toBe('kontor')
+    expect(fleetFocusKey.value).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('applies the saved project filter again once the cross-linked session is removed', async () => {
+    agents.value = [makeAgent('a1'), makeAgent('a2', { projectName: 'other', projectPath: '/repo/other' })]
+    useViewState().dashboardProject.value = 'kontor'
+    fleetFocusKey.value = 'a2'
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="fleet-row"]')).toHaveLength(2)
+    await wrapper.getComponent({ name: 'FleetDetail' }).vm.$emit('removed')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="fleet-row"]').map(x => x.attributes('data-key'))).toEqual(['a1'])
+    wrapper.unmount()
+  })
+
+  it('keeps Escape inside the prompt or a send box from closing the panel', async () => {
+    const wrapper = mountView()
+    await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('click')
+    const box = document.createElement('textarea')
+    wrapper.get('[data-testid="fleet-view"]').element.appendChild(box)
+    await box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('keeps an Escape another control already handled from closing the panel', async () => {
+    const wrapper = mountView()
+    await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('click')
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    event.preventDefault()
+    wrapper.get('[data-testid="stub-close"]').element.dispatchEvent(event)
+    await nextTick()
+    expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('moves focus to the next row when the open session is removed', async () => {
+    const wrapper = mountView()
+    await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('click')
+    const next = wrapper.findAll('[data-testid="fleet-row"]')[1]!.attributes('data-key')
+    agents.value = [agents.value[1]!]
+    await wrapper.getComponent({ name: 'FleetDetail' }).vm.$emit('removed')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get(`[data-key="${next}"] [data-testid="fleet-row-open"]`).element)
+    wrapper.unmount()
+  })
+
+  it('honours a fleetFocusKey that is set after mount', async () => {
+    const wrapper = mountView()
+    fleetFocusKey.value = 'a1'
+    await flushPromises()
+    expect(wrapper.get('[data-testid="fleet-detail"]').text()).toContain('a1')
+    wrapper.unmount()
+  })
+
+  it('keeps a fleetFocusKey for a remote-only session until the remote list has loaded', async () => {
+    remoteLoaded.value = false
+    fleetFocusKey.value = 'session_later'
+    const wrapper = mountView()
+    await flushPromises()
+    expect(fleetFocusKey.value).toBe('session_later')
+    remoteAccounts.value = [{ configDir: account.configDir, more: false, sessions: [makeRemote('session_later')] }]
+    remoteLoaded.value = true
+    await flushPromises()
+    expect(wrapper.get('[data-testid="fleet-detail"]').text()).toContain('session_later')
+    wrapper.unmount()
+  })
+
+  it('lets go of a fleetFocusKey that names nothing once everything has loaded', async () => {
+    fleetFocusKey.value = 'missing'
+    const wrapper = mountView()
+    await flushPromises()
+    expect(fleetFocusKey.value).toBeNull()
+    expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('drops the detail when the session disappears', async () => {
+    const wrapper = mountView()
+    await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('click')
+    agents.value = []
+    await nextTick()
+    expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('fleetView cloud controls', () => {
+  it('opens the start form and the import form from the toolbar, one at a time', async () => {
+    const wrapper = mountView()
+    await wrapper.get('[data-testid="fleet-new-cloud"]').trigger('click')
+    expect(wrapper.find('[data-testid="start-form"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="fleet-import-link"]').trigger('click')
+    expect(wrapper.find('[data-testid="start-form"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="import-form"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="fleet-import-link"]').trigger('click')
+    expect(wrapper.find('[data-testid="import-form"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('points to the import form from the Cloud chip', async () => {
+    const wrapper = mountView()
+    await wrapper.get('[data-testid="fleet-chip-cloud"]').trigger('click')
+    expect(wrapper.get('[data-testid="fleet-cloud-notice"]').text()).toContain('started or imported')
+    wrapper.unmount()
+  })
+
+  it('refetches the remote list when archived sessions are switched on', async () => {
+    const wrapper = mountView()
+    await wrapper.get('[data-testid="cloud-show-archived"]').setValue(true)
+    expect(showArchived.value).toBe(true)
+    expect(state.refetchRemote).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('refreshes accounts, sessions and claude.ai together, and disables the button meanwhile', async () => {
+    let resolve!: () => void
+    state.refreshAccounts.mockReturnValue(new Promise<void>(r => (resolve = r)))
+    const wrapper = mountView()
+    await wrapper.get('[data-testid="cloud-refresh"]').trigger('click')
+    expect(wrapper.get('[data-testid="cloud-refresh"]').text()).toBe('Refreshing…')
+    expect(wrapper.get('[data-testid="cloud-refresh"]').attributes('disabled')).toBeDefined()
+    expect(state.refetch).toHaveBeenCalledOnce()
+    expect(state.refreshRemote).toHaveBeenCalledOnce()
+    resolve()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="cloud-refresh"]').text()).toBe('Refresh')
+    wrapper.unmount()
+  })
+
+  it('announces load errors as alerts', () => {
+    sessionsError.value = 'HTTP 500'
+    accountsError.value = 'HTTP 502'
+    remoteError.value = 'HTTP 503'
+    const wrapper = mountView()
+    expect(wrapper.get('[data-testid="sessions-error"]').attributes('role')).toBe('alert')
+    expect(wrapper.get('[data-testid="accounts-error"]').text()).toContain('HTTP 502')
+    expect(wrapper.get('[data-testid="remote-error"]').text()).toContain('HTTP 503')
+    wrapper.unmount()
+  })
+
+  it('shows the sign-in command for an account that is not signed in, and an account error', () => {
+    accounts.value = [
+      { ...account, ready: false },
+      { ...account, configDir: '/home/b/.claude', ready: false, error: 'lookup failed' },
+    ]
+    const wrapper = mountView()
+    const notices = wrapper.findAll('[data-testid="fleet-account-notice"]')
+    expect(notices[0]!.text()).toContain('claude auth login')
+    expect(notices[1]!.text()).toContain('lookup failed')
+    expect(notices[1]!.attributes('role')).toBe('alert')
+    wrapper.unmount()
+  })
+
+  it('mentions that claude.ai holds more sessions, and shows a per-account list error', () => {
+    remoteAccounts.value = [
+      { configDir: '/a', more: true, sessions: [] },
+      { configDir: '/b', more: false, sessions: [], error: 'started inside a Claude Code session' },
+    ]
+    const wrapper = mountView()
+    const text = wrapper.findAll('[data-testid="remote-account-notice"]').map(n => n.text())
+    expect(text).toEqual(['claude.ai holds more sessions than Kontor read.', 'started inside a Claude Code session'])
+    wrapper.unmount()
+  })
+})
+
+describe('fleetView account lookups', () => {
+  it('refetches the cached accounts once per unknown spawner, never with refresh', async () => {
+    accounts.value = []
+    sessions.value = [makeSession('1', { spawnerId: 'ghost' })]
+    const wrapper = mountView()
+    await flushPromises()
+    expect(state.refetchAccounts).toHaveBeenCalledOnce()
+    sessions.value = [makeSession('1', { spawnerId: 'ghost' }), makeSession('2', { spawnerId: 'ghost' })]
+    await flushPromises()
+    expect(state.refetchAccounts).toHaveBeenCalledOnce()
+    expect(state.refreshAccounts).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('waits for the accounts to load before looking up a spawner', async () => {
+    accountsLoading.value = true
+    accounts.value = []
+    sessions.value = [makeSession('1', { spawnerId: 'ghost' })]
+    const wrapper = mountView()
+    await flushPromises()
+    expect(state.refetchAccounts).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})

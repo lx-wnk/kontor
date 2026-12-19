@@ -13,19 +13,18 @@ defineExpose({ focusAll: () => root.value?.querySelector<HTMLElement>('[data-tes
 </script>
 
 <template>
-  <div ref="root" role="group" aria-label="Filter agents by state" class="mb-3 flex flex-wrap gap-2">
+  <div ref="root" role="group" aria-label="Filter sessions" class="fleet-chips" data-testid="fleet-chips">
     <button
       v-for="filter in FLEET_FILTERS"
       :key="filter.value"
       type="button"
+      class="k-chip"
       :data-testid="`fleet-chip-${filter.value}`"
       :aria-pressed="filter.value === modelValue"
-      class="cursor-pointer rounded-full border px-3 py-1 text-[0.75rem] focus-visible:outline-2 focus-visible:outline-accent"
-      :class="filter.value === modelValue ? 'border-accent bg-accent-soft text-fg' : 'border-line-strong text-fg-mute'"
       @click="emit('update:modelValue', filter.value)"
     >
       {{ filter.label }}
-      <span class="ml-1 tabular-nums">{{ counts[filter.value] }}</span>
+      <span class="k-count" :class="{ 'k-count--signal': filter.value === 'needsYou' && counts.needsYou > 0 }">{{ counts[filter.value] }}</span>
     </button>
   </div>
 </template>

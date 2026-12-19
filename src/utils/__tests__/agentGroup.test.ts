@@ -1,8 +1,8 @@
 import type { Agent } from '../../types'
+import type { FleetItem } from '../agentGroup'
 import { describe, expect, it } from 'vitest'
-import { agentGroupOptions, FLEET_FILTERS, fleetBucket, fleetCounts, groupAgents, resolveGroup, sortAgents } from '../agentGroup'
+import { agentGroupOptions, FLEET_FILTERS, fleetCounts, fleetMatches, groupAgents, isNeedsYou, resolveGroup, sortAgents } from '../agentGroup'
 import { STALLED_THRESHOLD_SECONDS } from '../format'
-import { statusLabel } from '../statusColors'
 
 function makeAgent(overrides: Partial<Agent> = {}): Agent {
   return {
@@ -31,169 +31,103 @@ function makeAgent(overrides: Partial<Agent> = {}): Agent {
   } as unknown as Agent
 }
 
-const NOW_MS = Date.now()
+function makeItem(overrides: Partial<FleetItem> = {}): FleetItem {
+  return {
+    kind: 'mac',
+    needsYou: false,
+    status: 'idle',
+    projectKey: 'p-1',
+    projectLabel: 'Project',
+    model: 'Sonnet',
+    spawnerId: '',
+    spawnerName: '',
+    spawnerDerived: false,
+    idleSecs: 10,
+    uptime: 0,
+    cost: 0,
+    ...overrides,
+  }
+}
 
 describe('sortAgents', () => {
-  it('returns a new array, not the same reference', () => {
-    const list = [makeAgent()]
-    const result = sortAgents(list, 'latest', NOW_MS)
+  it('returns a new array and does not mutate the input', () => {
+    const list = [makeItem({ uptime: 10 }), makeItem({ uptime: 20 })]
+    const result = sortAgents(list, 'longest')
     expect(result).not.toBe(list)
+    expect(list.map(i => i.uptime)).toEqual([10, 20])
   })
 
-  it('latest: sorts by ascending seconds-since-activity (most recent first)', () => {
-    const recent = makeAgent({ pid: 1, lastActivity: new Date(NOW_MS - 5_000).toISOString() })
-    const older = makeAgent({ pid: 2, lastActivity: new Date(NOW_MS - 60_000).toISOString() })
-    const result = sortAgents([older, recent], 'latest', NOW_MS)
-    expect(result[0].pid).toBe(1)
-    expect(result[1].pid).toBe(2)
+  it('latest: most recently active first, unknown activity last', () => {
+    const result = sortAgents([makeItem({ idleSecs: null, uptime: 3 }), makeItem({ idleSecs: 60, uptime: 2 }), makeItem({ idleSecs: 5, uptime: 1 })], 'latest')
+    expect(result.map(i => i.uptime)).toEqual([1, 2, 3])
   })
 
-  it('longest: sorts descending by uptime', () => {
-    const short = makeAgent({ pid: 1, uptime: 100 })
-    const long = makeAgent({ pid: 2, uptime: 500 })
-    const result = sortAgents([short, long], 'longest', NOW_MS)
-    expect(result[0].pid).toBe(2)
-    expect(result[1].pid).toBe(1)
+  it('longest: descending by uptime', () => {
+    expect(sortAgents([makeItem({ uptime: 100 }), makeItem({ uptime: 500 })], 'longest').map(i => i.uptime)).toEqual([500, 100])
   })
 
-  it('expensive: sorts descending by costEstimate', () => {
-    const cheap = makeAgent({ pid: 1, costEstimate: 0.1 })
-    const costly = makeAgent({ pid: 2, costEstimate: 5.0 })
-    const result = sortAgents([cheap, costly], 'expensive', NOW_MS)
-    expect(result[0].pid).toBe(2)
-    expect(result[1].pid).toBe(1)
-  })
-
-  it('does not mutate the input array', () => {
-    const list = [makeAgent({ pid: 1, uptime: 10 }), makeAgent({ pid: 2, uptime: 20 })]
-    const original = [...list]
-    sortAgents(list, 'longest', NOW_MS)
-    expect(list.map(a => a.pid)).toEqual(original.map(a => a.pid))
+  it('expensive: descending by cost', () => {
+    expect(sortAgents([makeItem({ cost: 0.1 }), makeItem({ cost: 5 })], 'expensive').map(i => i.cost)).toEqual([5, 0.1])
   })
 })
 
 describe('groupAgents', () => {
-  it('project: keys by project id, so equal names of different projects stay apart', () => {
+  it('project: keys by project key, so equal labels of different projects stay apart', () => {
     const groups = groupAgents([
-      makeAgent({ pid: 1, projectId: 'p-1', projectName: 'Website' }),
-      makeAgent({ pid: 2, projectId: 'p-2', projectName: 'Website' }),
-      makeAgent({ pid: 3, projectId: 'p-1', projectName: 'Website' }),
-      makeAgent({ pid: 4, projectId: '', projectName: 'loose-folder' }),
+      makeItem({ projectKey: 'p-1', projectLabel: 'Website' }),
+      makeItem({ projectKey: 'p-2', projectLabel: 'Website' }),
+      makeItem({ projectKey: 'p-1', projectLabel: 'Website' }),
     ], 'project')
-    expect(groups.map(g => [g.key, g.agents.map(a => a.pid)])).toEqual([
-      ['p-1', [1, 3]],
-      ['p-2', [2]],
-      ['loose-folder', [4]],
-    ])
+    expect(groups.map(g => [g.key, g.items.length])).toEqual([['p-1', 2], ['p-2', 1]])
   })
 
-  it('none: returns single group with null label containing all agents', () => {
-    const agents = [makeAgent({ pid: 1 }), makeAgent({ pid: 2 })]
-    const groups = groupAgents(agents, 'none')
+  it('none: one group with a null label', () => {
+    const list = [makeItem(), makeItem()]
+    const groups = groupAgents(list, 'none')
     expect(groups).toHaveLength(1)
-    expect(groups[0].key).toBe('all')
     expect(groups[0].label).toBeNull()
-    expect(groups[0].agents).toHaveLength(2)
+    expect(groups[0].items).toEqual(list)
   })
 
-  it('status: groups by status in AGENT_STATUSES order', () => {
-    const active = makeAgent({ pid: 1, status: 'active' })
-    const idle = makeAgent({ pid: 2, status: 'idle' })
-    const waiting = makeAgent({ pid: 3, status: 'waiting' })
-    const groups = groupAgents([idle, waiting, active], 'status')
-    expect(groups.map(g => g.key)).toEqual(['active', 'waiting', 'idle'])
+  it('status: Needs you, Working, Failed, Idle bands; empty bands drop', () => {
+    const groups = groupAgents([makeItem({ status: 'idle' }), makeItem({ status: 'waiting' }), makeItem({ status: 'idle' })], 'status')
+    expect(groups.map(g => [g.label, g.items.length])).toEqual([['Needs you', 1], ['Idle', 2]])
   })
 
-  it('status: drops empty groups', () => {
-    const active = makeAgent({ pid: 1, status: 'active' })
-    const groups = groupAgents([active], 'status')
-    expect(groups).toHaveLength(1)
-    expect(groups[0].key).toBe('active')
+  it('model: groups by model in first-seen order', () => {
+    const groups = groupAgents([makeItem({ model: 'Opus' }), makeItem({ model: 'Sonnet' }), makeItem({ model: 'Opus' })], 'model')
+    expect(groups.map(g => [g.label, g.items.length])).toEqual([['Opus', 2], ['Sonnet', 1]])
   })
 
-  it('status: a working agent bucket-folds into active regardless of its idle/waiting time bucket', () => {
-    const workingIdle = makeAgent({ pid: 1, status: 'idle', working: true })
-    const groups = groupAgents([workingIdle], 'status')
-    expect(groups.map(g => g.key)).toEqual(['active'])
-    expect(groups[0].agents.map(a => a.pid)).toEqual([1])
-  })
-
-  it('status: applies human-readable labels', () => {
-    const a = makeAgent({ status: 'active' })
-    const w = makeAgent({ status: 'waiting' })
-    const i = makeAgent({ status: 'idle' })
-    const groups = groupAgents([a, w, i], 'status')
-    expect(groups.map(g => g.label)).toEqual(['Live', 'Quiet', 'Idle'])
-  })
-
-  // A band names what the badges inside it say, or an umbrella over them: the
-  // waiting band holds agents badged "Quiet", never "waiting on you".
-  it('status: names the quiet and idle bands exactly as their badges', () => {
-    const groups = groupAgents([makeAgent({ status: 'waiting' }), makeAgent({ status: 'idle' })], 'status')
-    expect(groups.map(g => g.label)).toEqual([statusLabel('waiting'), statusLabel('idle')])
-  })
-
-  it('model: groups by shortModel, preserving first-seen order', () => {
-    const a1 = makeAgent({ pid: 1, model: 'claude-opus-4' })
-    const a2 = makeAgent({ pid: 2, model: 'claude-sonnet-4' })
-    const a3 = makeAgent({ pid: 3, model: 'claude-opus-4' })
-    const groups = groupAgents([a1, a2, a3], 'model')
-    expect(groups).toHaveLength(2)
-    expect(groups[0].agents.map(a => a.pid)).toEqual([1, 3])
-    expect(groups[1].agents.map(a => a.pid)).toEqual([2])
-  })
-
-  it('model: uses shortModel for group label', () => {
-    const a = makeAgent({ model: 'claude-opus-4' })
-    const groups = groupAgents([a], 'model')
-    expect(groups[0].label).toBe('opus 4')
-  })
-
-  it('spawner: buckets by the spawner the server attributed, labelled with its name', () => {
-    const a1 = makeAgent({ pid: 1, spawnerId: 's1', spawnerName: 'Claude (default)' })
-    const a2 = makeAgent({ pid: 2, spawnerId: 's2', spawnerName: 'Claude Work' })
-    const a3 = makeAgent({ pid: 3, spawnerId: 's1', spawnerName: 'Claude (default)' })
-    const groups = groupAgents([a1, a2, a3], 'spawner')
-    expect(groups.map(g => [g.key, g.label])).toEqual([['s1', 'Claude (default)'], ['s2', 'Claude Work']])
-    expect(groups[0].agents.map(a => a.pid)).toEqual([1, 3])
-  })
-
-  it('spawner: collects unattributed agents in a trailing "Unassigned" group', () => {
-    const free = makeAgent({ pid: 1, spawnerId: undefined })
-    const owned = makeAgent({ pid: 2, spawnerId: 's1', spawnerName: 'Claude Work' })
-    const groups = groupAgents([free, owned], 'spawner')
-    expect(groups.map(g => g.label)).toEqual(['Claude Work', 'Unassigned'])
-    expect(groups[1].agents.map(a => a.pid)).toEqual([1])
-  })
-
-  it('spawner: falls back to the id when the server sent no name', () => {
-    const groups = groupAgents([makeAgent({ spawnerId: 's1' })], 'spawner')
-    expect(groups[0].label).toBe('s1')
+  it('spawner: buckets by attributed spawner, names it, and trails the unassigned group', () => {
+    const groups = groupAgents([
+      makeItem({ spawnerId: '' }),
+      makeItem({ spawnerId: 'sp-1', spawnerName: 'Claude Code' }),
+      makeItem({ spawnerId: 'sp-2' }),
+    ], 'spawner')
+    expect(groups.map(g => g.label)).toEqual(['Claude Code', 'sp-2', 'Unassigned'])
   })
 
   it('spawner: marks a group the server derived rather than recorded', () => {
-    const derived = makeAgent({ pid: 1, spawnerId: 's1', spawnerName: 'Claude Work', spawnerSource: 'env' })
-    const recorded = makeAgent({ pid: 2, spawnerId: 's2', spawnerName: 'Pipeline', spawnerSource: 'task' })
-    const groups = groupAgents([derived, recorded], 'spawner')
-    expect(groups[0].derivedFrom).toContain('config directory')
-    expect(groups[1].derivedFrom).toBeUndefined()
+    const groups = groupAgents([makeItem({ spawnerId: 'sp-1', spawnerDerived: true }), makeItem({ spawnerId: 'sp-2' })], 'spawner')
+    expect(groups.find(g => g.key === 'sp-1')?.derivedFrom).toMatch(/config directory/)
+    expect(groups.find(g => g.key === 'sp-2')?.derivedFrom).toBeUndefined()
   })
 })
 
 describe('agentGroupOptions / resolveGroup', () => {
   it('offers spawner grouping only while no spawner is filtered', () => {
     expect(agentGroupOptions('all').map(o => o.value)).toContain('spawner')
-    expect(agentGroupOptions('s1').map(o => o.value)).not.toContain('spawner')
+    expect(agentGroupOptions('sp-1').map(o => o.value)).not.toContain('spawner')
   })
 
   it('falls back to "none" when spawner grouping is filtered away', () => {
-    expect(resolveGroup('spawner', 'all')).toBe('spawner')
-    expect(resolveGroup('spawner', 's1')).toBe('none')
-    expect(resolveGroup('status', 's1')).toBe('status')
+    expect(resolveGroup('spawner', 'sp-1')).toBe('none')
+    expect(resolveGroup('project', 'sp-1')).toBe('project')
   })
 })
 
-describe('fleet buckets', () => {
+describe('fleet filters', () => {
   const question = {
     header: 'Choose',
     question: 'Which one?',
@@ -203,50 +137,41 @@ describe('fleet buckets', () => {
     chatAboutIndex: 3,
   }
 
-  const pendingQuestion = makeAgent({ pid: 1, status: 'active', working: true, pendingQuestion: question as Agent['pendingQuestion'] })
-  const errored = makeAgent({ pid: 2, status: 'active', working: true, errorState: 'auth_failed' as Agent['errorState'] })
-  const working = makeAgent({ pid: 3, status: 'active', working: true })
-  const yourTurn = makeAgent({ pid: 4, status: 'active', working: false })
-  const finished = makeAgent({ pid: 5, status: 'finished', working: false })
-  const fleet = [pendingQuestion, errored, working, yourTurn, finished]
-  const secsOf = () => 10
-
-  it('fleet filter chips carry the spec labels', () => {
+  it('chips carry the spec labels in order', () => {
     expect(FLEET_FILTERS.map(f => [f.value, f.label])).toEqual([
       ['all', 'All'],
       ['needsYou', 'Needs you'],
-      ['working', 'Working'],
-      ['idle', 'Idle or done'],
+      ['mac', 'This Mac'],
+      ['remote', 'Remote control'],
+      ['cloud', 'Cloud'],
     ])
   })
 
-  it('pendingQuestion lands in needsYou', () => {
-    expect(fleetBucket(pendingQuestion, 10)).toBe('needsYou')
+  it('a pending question, an error and a stalled agent need you; working, your turn and finished do not', () => {
+    expect(isNeedsYou(makeAgent({ working: true, pendingQuestion: question as Agent['pendingQuestion'] }), 10)).toBe(true)
+    expect(isNeedsYou(makeAgent({ working: true, errorState: 'auth_failed' as Agent['errorState'] }), 10)).toBe(true)
+    expect(isNeedsYou(makeAgent({ working: true }), STALLED_THRESHOLD_SECONDS + 1)).toBe(true)
+    expect(isNeedsYou(makeAgent({ working: true }), 10)).toBe(false)
+    expect(isNeedsYou(makeAgent({ working: false }), 10)).toBe(false)
+    expect(isNeedsYou(makeAgent({ status: 'finished', working: false }), 10)).toBe(false)
   })
 
-  it('errorState lands in needsYou', () => {
-    expect(fleetBucket(errored, 10)).toBe('needsYou')
+  const items = [
+    makeItem({ kind: 'mac', needsYou: true }),
+    makeItem({ kind: 'mac' }),
+    makeItem({ kind: 'machine' }),
+    makeItem({ kind: 'remote', needsYou: true }),
+    makeItem({ kind: 'cloud' }),
+    makeItem({ kind: 'cloud' }),
+  ]
+
+  it('counts every chip; a machine agent shows under All only', () => {
+    expect(fleetCounts(items)).toEqual({ all: 6, needsYou: 2, mac: 2, remote: 1, cloud: 2 })
   })
 
-  it('a stalled working agent lands in needsYou', () => {
-    expect(fleetBucket(working, STALLED_THRESHOLD_SECONDS + 1)).toBe('needsYou')
-  })
-
-  it('working with no attention lands in working', () => {
-    expect(fleetBucket(working, 10)).toBe('working')
-  })
-
-  it('a finished agent or one awaiting a new instruction lands in idle', () => {
-    expect(fleetBucket(yourTurn, 10)).toBe('idle')
-    expect(fleetBucket(finished, 10)).toBe('idle')
-  })
-
-  it('counts the five-agent fleet into the buckets', () => {
-    expect(fleetCounts(fleet, secsOf)).toEqual({ all: 5, needsYou: 2, working: 1, idle: 2 })
-  })
-
-  it('the three buckets partition the list: needsYou + working + idle equals all', () => {
-    const counts = fleetCounts(fleet, secsOf)
-    expect(counts.needsYou + counts.working + counts.idle).toBe(counts.all)
+  it('fleetMatches agrees with the counts for every chip', () => {
+    const counts = fleetCounts(items)
+    for (const f of FLEET_FILTERS)
+      expect(items.filter(i => fleetMatches(f.value, i))).toHaveLength(counts[f.value])
   })
 })

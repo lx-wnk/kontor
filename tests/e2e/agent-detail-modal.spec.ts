@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { parkPointerOffNav, stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
 
 function agentWithTools() {
   return {
@@ -35,53 +35,60 @@ async function stubAgents(page: Page) {
   await stubEmptyStream(page, '/api/agents/stream')
 }
 
-test.describe('agent detail modal', () => {
+test.describe('fleet detail panel', () => {
   test.beforeEach(async ({ page }) => {
-    // The agent card this suite clicks lives on the fleet view, not the
-    // cockpit landing view — pin the landing view the same way dashboard.spec.ts does.
+    // The row this suite clicks lives on the fleet view, not the landing view.
     await page.addInitScript(() => {
       localStorage.setItem('agent-active-view', 'fleet')
     })
     await stubAuthDisabled(page)
     await stubAgents(page)
-    // The modal's chat stream polls these on mount; stub them so the panel stays
+    // The panel's chat stream polls these on mount; stub them so it stays
     // quiet (no error toast, no 503 noise) and the run is deterministic.
     await stubJson(page, '/api/agents/sess-xyz/output', { messages: [] })
     await stubJson(page, '/api/agents/sess-xyz/replies', { replies: [] })
   })
 
-  test('opens from the card and closes', async ({ page }) => {
+  test('opens beside the list from the row and closes with Escape, returning focus to the row', async ({ page }) => {
     await page.goto('/')
+    await parkPointerOffNav(page)
 
-    // The card body paints over the full-card overlay button; clicking it
-    // bubbles to the AppCard @click that emits select and opens the modal.
-    await page.getByTestId('agent-card-body').click()
+    const row = page.getByTestId('fleet-row').filter({ hasText: 'Agent Dashboard' })
+    await row.getByTestId('fleet-row-open').click()
 
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('agent-dashboard')).toBeVisible()
-
-    // The transcript is the modal's only view: the bottom drawer is gone, the
-    // terminal moved to the agent card, and with the waterfall removed there is
-    // no tablist left to switch between.
-    await expect(dialog.getByRole('tablist')).toHaveCount(0)
-    await expect(dialog.getByRole('tab')).toHaveCount(0)
-    await expect(dialog.getByLabel('Chat transcript')).toBeVisible()
+    const panel = page.getByTestId('fleet-detail')
+    await expect(panel).toBeVisible()
+    // A panel in the pane, not a modal: the list stays reachable.
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(row).toBeVisible()
+    await expect(panel.getByTestId('fleet-detail-title')).toContainText('Agent Dashboard')
+    await expect(panel.getByTestId('fleet-detail-knowhow')).toContainText('No notes yet')
+    await expect(panel.getByLabel('Chat transcript')).toBeVisible()
 
     await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
+    await expect(panel).toBeHidden()
+    await expect(row.getByTestId('fleet-row-open')).toBeFocused()
   })
 
   test('closes via the close button', async ({ page }) => {
     await page.goto('/')
+    await parkPointerOffNav(page)
 
-    // The card body paints over the full-card overlay button; clicking it
-    // bubbles to the AppCard @click that emits select and opens the modal.
-    await page.getByTestId('agent-card-body').click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
+    await page.getByTestId('fleet-row-open').first().click()
+    const panel = page.getByTestId('fleet-detail')
+    await expect(panel).toBeVisible()
 
-    await page.locator('button[aria-label="Close"]').click()
-    await expect(dialog).toBeHidden()
+    await panel.getByRole('button', { name: 'Close details' }).click()
+    await expect(panel).toBeHidden()
+  })
+
+  test('Ask Kontor session attaches the agent and opens the dock', async ({ page }) => {
+    await page.goto('/')
+    await parkPointerOffNav(page)
+
+    await page.getByTestId('fleet-row-open').first().click()
+    await page.getByTestId('fleet-detail-ask').click()
+
+    await expect(page.getByTestId('topbar-dock')).toHaveAttribute('aria-pressed', 'true')
   })
 })
