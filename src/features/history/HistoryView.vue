@@ -4,35 +4,16 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import SessionDetailModal from '@/components/SessionDetailModal.vue'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useSessions } from '@/composables/useSessions'
-import { formatCost, formatRelativeThenDate, shortModel } from '@/utils/format'
+import { formatCost, formatRelativeThenDate } from '@/utils/format'
+import { filterSessions, sessionOutcome, sessionWhere } from './historyRows'
 
-// Stub of the History page: today's past-sessions list (search + resume) as a
-// page instead of a dialog, until the History stream replaces it.
 const { homedir: homeDir } = useServerConfig()
 const { sessions, loading: isLoading, refetch: loadSessions } = useSessions()
 
 const search = ref('')
 const selectedSession = ref<SessionInfo | null>(null)
 
-const filtered = computed(() => {
-  const q = search.value.toLowerCase()
-  // Exclude currently running sessions — they don't need resuming
-  const inactive = sessions.value.filter(s => !s.isRunning)
-  if (!q)
-    return inactive
-  return inactive.filter(s =>
-    s.projectName.toLowerCase().includes(q)
-    || s.projectPath.toLowerCase().includes(q)
-    || (s.firstPrompt && s.firstPrompt.toLowerCase().includes(q)),
-  )
-})
-
-function shortenPath(path: string): string {
-  if (homeDir.value && path.startsWith(homeDir.value)) {
-    return `~${path.slice(homeDir.value.length)}`
-  }
-  return path
-}
+const filtered = computed(() => filterSessions(sessions.value, search.value))
 
 let refreshInterval: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
@@ -46,49 +27,87 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section data-testid="history-view" aria-label="Past sessions" class="max-w-3xl">
-    <div>
-      <div class="mb-3">
-        <input
-          v-model="search"
-          aria-label="Filter past sessions"
-          class="w-full bg-app border border-line rounded text-fg text-[0.8125rem] px-2.5 py-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent placeholder:text-fg-faint"
-          type="text"
-          placeholder="Filter by project or prompt..."
-        >
-      </div>
+  <section data-testid="history-view" aria-label="Past sessions" class="flex flex-col gap-6 max-w-[1200px] mx-auto w-full">
+    <label class="k-field max-w-[360px] w-full">
+      <span class="k-field__label">Search sessions</span>
+      <input
+        v-model="search"
+        class="k-input"
+        type="search"
+        placeholder="Title, project, where or outcome"
+        autocomplete="off"
+      >
+    </label>
 
-      <p v-if="isLoading" class="text-center py-12 text-fg-mute text-sm">
-        Loading sessions...
-      </p>
-      <p v-else-if="filtered.length === 0" class="text-center py-12 text-fg-mute text-sm">
-        No sessions found.
-      </p>
+    <p v-if="isLoading && sessions.length === 0" class="small muted" role="status">
+      Loading sessions…
+    </p>
 
-      <div v-else class="flex flex-col gap-2">
-        <div
-          v-for="s in filtered"
-          :key="s.sessionId"
-          class="bg-app border border-line rounded-md px-3 py-2.5 cursor-pointer hover:border-slate-400 dark:hover:border-slate-600 transition-colors"
-          @click="selectedSession = s"
-        >
-          <p v-if="s.firstPrompt" class="text-sm font-semibold text-fg line-clamp-2 mb-1 leading-snug">
-            {{ s.firstPrompt }}
-          </p>
-          <span v-else class="text-sm font-semibold text-fg mb-1 block">{{ s.projectName }}</span>
-
-          <code class="font-mono text-xs text-fg-mute truncate block mb-1.5">{{ shortenPath(s.projectPath) }}</code>
-
-          <pre v-if="s.lastResponse" class="text-[0.6875rem] font-mono text-fg-mute bg-card border-l-2 border-line px-2 py-1.5 mb-2 rounded-r leading-relaxed whitespace-pre-wrap break-words max-h-[5.5lh] overflow-y-auto">{{ s.lastResponse }}</pre>
-
-          <div class="flex flex-wrap gap-1.5 items-center">
-            <span v-if="s.model" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute uppercase tracking-wide font-mono">{{ shortModel(s.model) }}</span>
-            <span v-if="s.costEstimate > 0" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-green-600 dark:text-green-400 font-mono">{{ formatCost(s.costEstimate) }}</span>
-            <span class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute font-mono" :title="s.sessionId">{{ s.sessionId.slice(0, 8) }}</span>
-            <span class="ml-auto text-[0.625rem] text-fg-mute">{{ formatRelativeThenDate(s.lastModified) }}</span>
-          </div>
-        </div>
-      </div>
+    <div v-else class="k-card p-2 overflow-x-auto">
+      <table class="w-full border-collapse">
+        <thead>
+          <tr class="label muted text-left">
+            <th scope="col" class="px-4 py-2 border-b border-line">
+              Session
+            </th>
+            <th scope="col" class="px-4 py-2 border-b border-line max-sm:hidden">
+              Project
+            </th>
+            <th scope="col" class="px-4 py-2 border-b border-line max-lg:hidden">
+              Where
+            </th>
+            <th scope="col" class="px-4 py-2 border-b border-line max-sm:hidden">
+              Ended
+            </th>
+            <th scope="col" class="px-4 py-2 border-b border-line text-right">
+              Cost
+            </th>
+            <th scope="col" class="px-4 py-2 border-b border-line">
+              Outcome
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-if="filtered.length === 0">
+            <td colspan="6" class="text-center text-fg-soft p-8" data-testid="history-empty">
+              <template v-if="search.trim()">
+                No past sessions match “{{ search.trim() }}”. Clear the search to see all.
+              </template>
+              <template v-else>
+                No past sessions yet.
+              </template>
+            </td>
+          </tr>
+          <tr v-for="s in filtered" :key="s.sessionId" class="hover:bg-raised">
+            <td class="px-4 py-2 border-t border-line first:border-t-0 font-medium max-w-[28rem]">
+              <button
+                type="button"
+                data-testid="history-open"
+                class="text-left max-w-full truncate rounded focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+                :title="s.sessionId"
+                @click="selectedSession = s"
+              >
+                {{ s.firstPrompt || s.projectName }}
+              </button>
+            </td>
+            <td class="px-4 py-2 border-t border-line max-sm:hidden">
+              {{ s.projectName }}
+            </td>
+            <td class="px-4 py-2 border-t border-line max-lg:hidden">
+              <span class="k-where">{{ sessionWhere(s) }}</span>
+            </td>
+            <td class="px-4 py-2 border-t border-line small muted max-sm:hidden">
+              {{ formatRelativeThenDate(s.lastModified) }}
+            </td>
+            <td class="px-4 py-2 border-t border-line k-mono small text-right">
+              {{ s.costEstimate > 0 ? formatCost(s.costEstimate) : '—' }}
+            </td>
+            <td class="px-4 py-2 border-t border-line">
+              <span class="k-pill" :class="`k-pill--${sessionOutcome(s).tone}`">{{ sessionOutcome(s).label }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </section>
 
