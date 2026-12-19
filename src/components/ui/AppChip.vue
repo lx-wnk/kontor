@@ -20,7 +20,7 @@ const toneClasses: Record<ChipTone, string> = {
   danger: 'k-pill--error',
   info: 'k-pill--info',
   neutral: 'k-pill--idle',
-  accent: 'bg-[var(--brick-soft)] text-[var(--brick)]',
+  accent: 'bg-[var(--info-soft)] text-[var(--info)]',
 }
 </script>
 

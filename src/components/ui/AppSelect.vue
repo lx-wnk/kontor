@@ -87,17 +87,15 @@ function isSelected(opt: SelectOption<T>): boolean {
   return opt.value === props.modelValue
 }
 
-// Active row uses the solid accent fill (same bg-accent/text-accent-contrast
-// pairing as AppButton's primary variant) instead of bg-card, whose contrast
-// against the bg-raised panel measured 1.10:1/1.13:1 (light/dark) — far below
-// the 3:1 WCAG 2.2 non-text minimum and visually indistinguishable from the
-// panel. Selected-only rows keep the lighter text-accent + checkmark cue so
+// Active row uses the solid ink fill (the primary-button pairing) because a
+// --surface-3 row on the --surface-2 panel is ~1.1:1, far below the 3:1 WCAG
+// 2.2 non-text minimum. Selected-only rows keep the lighter text-accent + checkmark cue so
 // active and selected stay visually distinct even when combined.
 function optionClass(opt: SelectOption<T>, idx: number) {
   if (opt.disabled)
     return 'opacity-50 cursor-not-allowed text-[var(--ink-mute)]'
   if (idx === activeIndex.value) {
-    return ['bg-[var(--surface-3)] text-[var(--ink)]', isSelected(opt) ? 'font-medium' : '']
+    return ['bg-[var(--ink)] text-[var(--on-ink)]', isSelected(opt) ? 'font-medium' : '']
   }
   return isSelected(opt) ? 'text-[var(--ink)] font-medium' : 'text-[var(--ink-soft)]'
 }
@@ -413,7 +411,7 @@ onUnmounted(() => {
         @mousemove="onOptionMouseMove(idx, opt)"
       >
         <span class="truncate">{{ opt.label }}</span>
-        <span v-if="isSelected(opt)" aria-hidden="true" class="flex-shrink-0 text-[var(--brick)]">✓</span>
+        <span v-if="isSelected(opt)" aria-hidden="true" class="flex-shrink-0" :class="idx === activeIndex ? 'text-[var(--on-ink)]' : 'text-[var(--brick)]'">✓</span>
       </div>
       <div v-if="!visibleOptions.length" role="option" aria-disabled="true" aria-selected="false" class="px-3 py-1.5 text-sm text-fg-mute">
         No matches

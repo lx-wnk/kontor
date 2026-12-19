@@ -139,6 +139,13 @@ describe('appSelect', () => {
     expect(input().getAttribute('aria-activedescendant')).toBe(optionEls()[2].id)
   })
 
+  it('the active row is an ink fill, not a surface step the panel cannot distinguish', async () => {
+    const w = mountSelect({ modelValue: 'a', options })
+    await openByKey(w)
+    expect(optionEls()[0].classList.contains('bg-[var(--ink)]')).toBe(true)
+    expect(optionEls()[1].classList.contains('bg-[var(--ink)]')).toBe(false)
+  })
+
   it('arrowDown opens the panel', async () => {
     const w = mountSelect({ modelValue: 'a', options })
     expect(panel()).toBeNull()

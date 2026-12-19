@@ -23,7 +23,7 @@ const emit = defineEmits<{
   openSettings: []
 }>()
 
-const { expanded, pinned, togglePinned, setHovering, setFocused, collapseAfterSelect, newPageRequests } = useSidebar()
+const { narrow, expanded, pinned, togglePinned, setHovering, setFocused, collapseAfterSelect, newPageRequests } = useSidebar()
 const { activeView, focusAfterNavigation, editAfterNavigation } = useViewState()
 
 const grouped = computed(() =>
@@ -38,7 +38,7 @@ const newPageDisabled = computed(() => !workspace.loaded.value || !!workspace.lo
 
 // Unpinned expansion floats above the content instead of widening the rail, so
 // hovering the nav never reflows the page behind it.
-const floating = computed(() => expanded.value && !pinned.value)
+const floating = computed(() => expanded.value && (!pinned.value || narrow.value))
 
 function onFocusOut(event: FocusEvent): void {
   const next = event.relatedTarget as Node | null
@@ -97,7 +97,7 @@ async function createPage(event: KeyboardEvent): Promise<void> {
 <template>
   <div
     class="relative shrink-0 h-full transition-[width] duration-200 motion-reduce:transition-none"
-    :class="pinned ? 'w-[232px] max-[800px]:w-[56px]' : 'w-[56px]'"
+    :class="pinned && !narrow ? 'w-[232px]' : 'w-[56px]'"
     data-testid="sidebar-rail"
   >
     <nav
@@ -161,7 +161,7 @@ async function createPage(event: KeyboardEvent): Promise<void> {
             :expanded="expanded"
             @select="selectView(item.view)"
           >
-            <template v-if="navCounts[item.view]" #badge>
+            <template v-if="(navCounts[item.view]?.n ?? 0) > 0" #badge>
               <span
                 :data-testid="`nav-count-${item.view}`"
                 class="k-count"

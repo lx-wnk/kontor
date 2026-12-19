@@ -93,6 +93,28 @@ describe('appSidebar', () => {
     expect(w.findAll('[data-testid^="nav-count-"]')).toHaveLength(2)
   })
 
+  it('renders no badge for a zero count', async () => {
+    const { AppSidebar } = await load()
+    const w = mount(AppSidebar, { props: { ...props, navCounts: { fleet: { n: 0, tone: 'signal' as const } } } })
+    expect(w.find('[data-testid="nav-count-fleet"]').exists()).toBe(false)
+  })
+
+  it('stays a 56px rail on a narrow viewport even when pinned', async () => {
+    const listeners: Array<(e: { matches: boolean }) => void> = []
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: (_: string, fn: (e: { matches: boolean }) => void) => listeners.push(fn) }))
+    try {
+      const { AppSidebar, useSidebar } = await load()
+      useSidebar().togglePinned()
+      const w = mount(AppSidebar, { props })
+      expect(w.get('[data-testid="sidebar-rail"]').classes()).toContain('w-[56px]')
+      expect(w.get('nav').classes()).toContain('w-[56px]')
+      expect(w.get('nav').classes()).not.toContain('w-[232px]')
+    }
+    finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('marks only a signal count as needing the user', async () => {
     const { AppSidebar } = await load()
     const w = mount(AppSidebar, { props: { ...props, navCounts: { fleet: { n: 3, tone: 'signal' as const }, pipeline: { n: 5, tone: 'neutral' as const } } } })

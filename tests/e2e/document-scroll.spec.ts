@@ -79,3 +79,19 @@ for (const viewport of [{ width: 1560, height: 1050 }, { width: 1440, height: 90
     })
   })
 }
+
+test.describe('a stored sidebar pin on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('keeps the 56px rail and the document still', async ({ page }) => {
+    await stubAuthDisabled(page)
+    await stubAgents(page)
+    await page.addInitScript(() => localStorage.setItem('agent-sidebar-pinned', 'true'))
+    await page.goto('/')
+    await page.waitForSelector('[aria-label="Primary"]')
+    await page.mouse.move(300, 400)
+    // The nav animates its width, so wait for it to settle.
+    await expect.poll(() => page.getByRole('navigation', { name: 'Primary' }).evaluate(el => el.getBoundingClientRect().width)).toBe(56)
+    expect(await documentOverflow(page)).toEqual({ x: 0, y: 0 })
+  })
+})

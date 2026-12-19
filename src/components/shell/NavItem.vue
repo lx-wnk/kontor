@@ -30,7 +30,7 @@ defineEmits<{ select: [] }>()
     <!-- Collapsed, the count stays visible as a corner badge so a gold "needs you" never hides in the rail. -->
     <span
       class="ml-auto whitespace-nowrap transition-opacity duration-150 motion-reduce:transition-none"
-      :class="expanded ? 'opacity-100 delay-75' : 'absolute -top-0.5 -right-0.5 ml-0 scale-75'"
+      :class="expanded ? 'opacity-100 delay-75' : 'absolute -top-0.5 -right-0.5 ml-0 scale-75 [&>.k-count:not(.k-count--signal)]:hidden'"
     ><slot name="badge" /></span>
   </button>
 </template>

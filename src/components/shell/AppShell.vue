@@ -5,7 +5,7 @@
       class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[9999] focus:px-4 focus:py-2 focus:bg-accent focus:text-accent-contrast focus:rounded focus:text-sm focus:font-semibold"
     >Skip to main content</a>
 
-    <div class="flex-1 flex min-h-0">
+    <div class="relative flex-1 flex min-h-0">
       <slot name="sidebar" />
       <div class="flex-1 flex flex-col min-w-0">
         <slot name="topbar" />
@@ -39,11 +39,11 @@
 /* Below 1180px the dock floats over the content instead of squeezing it. */
 @media (max-width: 1180px) {
   .shell-dock:has(> *) {
-    position: fixed;
+    position: absolute;
     z-index: 40;
     top: 0;
     right: 0;
-    bottom: var(--size-statusbar);
+    bottom: 0;
     width: min(420px, 100vw);
     box-shadow: var(--shadow-overlay);
   }
