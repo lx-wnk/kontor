@@ -338,7 +338,7 @@ async function handleSetDefault(id: string) {
     <!-- Header (hidden while inspecting a single spawner — detail view owns its own header) -->
     <div v-if="!viewingSpawner" class="flex items-start justify-between gap-3">
       <div v-if="!hideTitle">
-        <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
+        <h3 class="set-panel-title text-[1.0625rem] font-bold text-fg mb-1">
           Spawners
         </h3>
         <p class="text-xs text-fg-mute">

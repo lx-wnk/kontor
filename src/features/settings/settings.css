@@ -52,3 +52,6 @@
   .theme-cards { grid-template-columns: minmax(0, 1fr); }
   .set-row { align-items: flex-start; }
 }
+
+/* A panel title that repeats its group's heading (marked in the panel) shows once. */
+.set-grp .set-panel-title { display: none; }

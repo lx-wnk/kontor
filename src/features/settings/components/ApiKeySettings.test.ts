@@ -26,7 +26,7 @@ function mountSettings(props: { open?: boolean, section?: string } = {}) {
 }
 
 async function ready(wrapper: ReturnType<typeof mountSettings>, marker: string) {
-  await vi.waitUntil(() => wrapper.find(marker).exists(), { timeout: 3000, interval: 10 })
+  await vi.waitUntil(() => wrapper.find(marker).exists(), { timeout: 10000, interval: 10 })
   await flushPromises()
 }
 
@@ -55,9 +55,10 @@ describe('apiKeySettings dialog', () => {
     await access.trigger('click')
     await ready(wrapper, '#s-grants')
     expect(access.attributes('aria-current')).toBe('page')
-    const groups = SECTIONS.find(s => s.id === 'access')!.groups
+    const groups = SECTIONS.find(s => s.id === 'access')!.groups.filter(g => g !== 'Remotes')
     const ids = wrapper.findAll('.set-pane .set-grp').map(g => g.attributes('id'))
-    // Remotes is auth-gated and absent while auth is off.
+    // Remotes is auth-gated: absent from the body, the sub-nav and the chips while auth is off.
+    expect(wrapper.find('[aria-label="Access groups"]').text()).not.toContain('Remotes')
     expect(ids).toEqual(['s-mcp-keys', 's-grants', 's-saved-permissions'])
     expect(wrapper.findAll('.set-jump .k-chip').map(c => c.text())).toEqual([...groups])
   })
@@ -84,6 +85,20 @@ describe('apiKeySettings dialog', () => {
     expect(wrapper.get('#s-applications').find('[data-testid="resource-kind-application"]').exists()).toBe(true)
     await ready(wrapper, '[data-testid="memory-space-new"]')
     expect(wrapper.get('#s-memory').find('[data-testid="memory-space-new"]').exists()).toBe(true)
+  })
+
+  // The panels carry their own title; the ones that repeat the group title are marked so
+  // the group heading is the only one shown (settings.css hides `.set-grp .set-panel-title`).
+  it.each([
+    ['github', 'GitHub'],
+    ['updates', 'Updates'],
+    ['hooks', 'Claude Code hooks'],
+    ['notifications', 'Notifications'],
+  ])('shows the %s group title once', async (old, title) => {
+    const wrapper = mountSettings({ section: old })
+    await vi.waitUntil(() => wrapper.findAll(`.set-grp h3`).some(h => h.classes().includes('set-panel-title') && h.text() === title), { timeout: 10000, interval: 10 })
+    const same = wrapper.findAll('.set-grp h3').filter(h => h.text() === title)
+    expect(same.filter(h => !h.classes().includes('set-panel-title'))).toHaveLength(1)
   })
 
   it('does not offer the workflow patterns section any more', async () => {

@@ -71,11 +71,13 @@ function settingsSectionNav(page: Page) {
 async function openMemoryPanel(page: Page) {
   await openSettings(page)
   await settingsSectionNav(page).getByRole('button', { name: 'Integrations' }).click()
+  await page.getByRole('group', { name: 'Integrations groups' }).getByRole('button', { name: 'Memory' }).click()
 }
 
 async function openRegistryPanel(page: Page) {
   await openSettings(page)
   await settingsSectionNav(page).getByRole('button', { name: 'Integrations' }).click()
+  await page.getByRole('group', { name: 'Integrations groups' }).getByRole('button', { name: 'Applications' }).click()
 }
 
 test.describe('Settings gated panels', () => {

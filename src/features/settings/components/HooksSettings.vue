@@ -34,7 +34,7 @@ async function run() {
 <template>
   <div class="flex flex-col gap-4" data-testid="hooks-settings">
     <div>
-      <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
+      <h3 class="set-panel-title text-[1.0625rem] font-bold text-fg mb-1">
         Claude Code hooks
       </h3>
       <p class="text-xs text-fg-mute">

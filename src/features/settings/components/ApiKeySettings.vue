@@ -3,7 +3,8 @@ import type { Component } from 'vue'
 import type { SectionId } from '../sections'
 import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import AppModal from '@/components/ui/AppModal.vue'
-import { groupId, resolveSection, SECTIONS } from '../sections'
+import { useUser } from '@/composables/useUser'
+import { groupId, groupVisible, resolveSection, SECTIONS } from '../sections'
 import '../settings.css'
 
 // Name kept: App.vue mounts this dialog. `section` is a section id or any id the old dialog accepted.
@@ -26,7 +27,8 @@ const current = ref<string>('')
 let pin: string | null = null
 let pendingGroup: string | undefined
 
-const activeDef = () => SECTIONS.find(s => s.id === active.value)!
+const { authEnabled } = useUser()
+const groupsOf = (id: SectionId) => SECTIONS.find(s => s.id === id)!.groups.filter(g => groupVisible(g, authEnabled.value))
 
 async function show(id: SectionId, group?: string) {
   active.value = id
@@ -136,7 +138,7 @@ onBeforeUnmount(() => {
             </button>
             <div v-if="active === s.id" class="set-sub" role="group" :aria-label="`${s.label} groups`">
               <button
-                v-for="g in s.groups"
+                v-for="g in groupsOf(s.id)"
                 :key="g"
                 type="button"
                 class="k-nav__item"
@@ -157,7 +159,7 @@ onBeforeUnmount(() => {
         <div id="set-pane" ref="pane" class="set-pane" tabindex="-1" data-testid="settings-pane" @scroll.passive="syncCurrent">
           <div class="set-jump" role="group" aria-label="Jump to group" data-testid="settings-jump">
             <button
-              v-for="g in activeDef().groups"
+              v-for="g in groupsOf(active)"
               :key="g"
               type="button"
               class="k-chip"

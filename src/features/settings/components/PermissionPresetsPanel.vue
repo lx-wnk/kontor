@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { usePermissionPresets } from '@/composables/usePermissionPresets'
 import { toast } from '@/composables/useToast'
@@ -36,7 +36,19 @@ function basename(path: string): string {
   return path.split('/').filter(Boolean).pop() ?? path
 }
 
-onMounted(loadPresets)
+// Capture phase, ahead of the dialog's own Escape handler: Esc cancels an open confirm only.
+function onEscape(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || !confirmResetCwd.value)
+    return
+  confirmResetCwd.value = null
+  e.stopPropagation()
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onEscape, true)
+  void loadPresets()
+})
+onUnmounted(() => window.removeEventListener('keydown', onEscape, true))
 </script>
 
 <template>

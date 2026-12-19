@@ -158,4 +158,13 @@ test.describe('Settings dialog', () => {
     await jump.getByRole('button', { name: 'Pipeline defaults' }).click()
     await expect(jump.getByRole('button', { name: 'Pipeline defaults' })).toHaveAttribute('aria-pressed', 'true')
   })
+
+  test('a grouped panel shows its title once', async ({ page }) => {
+    await stubJson(page, '/api/settings/api-keys', [])
+
+    await openSettings(page)
+    await settingsSectionNav(page).getByRole('button', { name: 'Integrations' }).click()
+    await expect(page.locator('#s-github')).toBeVisible()
+    await expect(page.locator('#s-github').getByRole('heading', { name: 'GitHub', exact: true })).toHaveCount(1)
+  })
 })

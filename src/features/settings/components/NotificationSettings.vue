@@ -110,7 +110,7 @@ async function handleSaveConfig() {
 <template>
   <div class="space-y-6">
     <div>
-      <h3 class="text-sm font-semibold text-fg-soft">
+      <h3 class="set-panel-title text-sm font-semibold text-fg-soft">
         Notifications
       </h3>
       <p class="text-xs text-fg-mute mt-0.5">

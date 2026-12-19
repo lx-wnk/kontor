@@ -2,6 +2,7 @@
 import { defineAsyncComponent } from 'vue'
 import AuditLogTab from '@/components/AuditLogTab.vue'
 import { useUser } from '@/composables/useUser'
+import { groupVisible } from '../sections'
 import SettingsGroup from './SettingsGroup.vue'
 
 // Declared so the dialog shell's listeners do not fall through a multi-root component.
@@ -29,7 +30,7 @@ const { authEnabled } = useUser()
   <SettingsGroup title="Saved permissions">
     <PermissionPresetsPanel />
   </SettingsGroup>
-  <SettingsGroup v-if="authEnabled" title="Remotes">
+  <SettingsGroup v-if="groupVisible('Remotes', authEnabled)" title="Remotes">
     <RemoteSettings />
   </SettingsGroup>
 </template>

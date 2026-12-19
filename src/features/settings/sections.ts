@@ -51,3 +51,9 @@ export function resolveSection(id?: string): SettingsTarget {
     return { section: id as SectionId }
   return (id && ALIASES[id]) || { section: 'general' }
 }
+
+// Groups only meaningful with auth on; the nav, the chips and the section body all ask here.
+const AUTH_ONLY_GROUPS: readonly string[] = ['Remotes']
+export function groupVisible(label: string, authEnabled: boolean): boolean {
+  return authEnabled || !AUTH_ONLY_GROUPS.includes(label)
+}

@@ -220,12 +220,25 @@ function formatDate(iso: string | null) {
   return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
+// Capture phase, ahead of the dialog's own Escape handler: Esc cancels an open confirm only.
+function onEscape(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || !(confirmRevokeId.value || confirmRegenerateId.value))
+    return
+  confirmRevokeId.value = null
+  confirmRegenerateId.value = null
+  e.stopPropagation()
+}
+
 onMounted(() => {
+  window.addEventListener('keydown', onEscape, true)
   void loadKeys()
   void loadServerConfig()
 })
 // A revealed token must not outlive the panel that showed it.
-onUnmounted(dismissReveal)
+onUnmounted(() => {
+  window.removeEventListener('keydown', onEscape, true)
+  dismissReveal()
+})
 </script>
 
 <template>
