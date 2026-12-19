@@ -173,3 +173,72 @@ func TestCloudAccounts_SecFetchSite(t *testing.T) {
 		})
 	}
 }
+
+type remoteRow struct {
+	ConfigDir string                `json:"configDir"`
+	Sessions  []cloud.RemoteSession `json:"sessions"`
+	More      bool                  `json:"more"`
+	Error     string                `json:"error"`
+}
+
+func (f *fixture) remoteSessions(t *testing.T, query string) []remoteRow {
+	t.Helper()
+	rr := f.do("GET", "/api/cloud-accounts/sessions"+query, "")
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+	var rows []remoteRow
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &rows), rr.Body.String())
+	return rows
+}
+
+func TestRemoteSessions_HidesArchivedUnlessAskedAndCaches(t *testing.T) {
+	f := newFixture(t)
+	f.cli.list = cloud.SessionList{More: true, Sessions: []cloud.RemoteSession{
+		{ID: "session_live0001", EnvironmentKind: "bridge", LifecycleStatus: "active"},
+		{ID: "session_gone0001", EnvironmentKind: "anthropic_cloud", LifecycleStatus: "archived"},
+	}}
+
+	rows := f.remoteSessions(t, "")
+	require.Len(t, rows, 1)
+	require.Equal(t, f.dir, rows[0].ConfigDir)
+	require.Empty(t, rows[0].Error)
+	require.True(t, rows[0].More)
+	require.Len(t, rows[0].Sessions, 1)
+	require.Equal(t, "session_live0001", rows[0].Sessions[0].ID)
+
+	rows = f.remoteSessions(t, "?archived=1")
+	require.Len(t, rows[0].Sessions, 2)
+	require.Equal(t, 1, f.cli.listCount(), "a second request within the TTL reuses the list")
+
+	f.remoteSessions(t, "?refresh=1")
+	require.Equal(t, 2, f.cli.listCount())
+}
+
+func TestRemoteSessions_AccountErrorsStayInTheirRow(t *testing.T) {
+	f := newFixture(t)
+	f.cli.auth = cloud.AuthStatus{LoggedIn: true, AuthMethod: "console"}
+
+	rows := f.remoteSessions(t, "")
+	require.Len(t, rows, 1)
+	require.Equal(t, "not signed in with claude.ai", rows[0].Error)
+	require.Equal(t, 0, f.cli.listCount())
+	require.NotNil(t, rows[0].Sessions)
+
+	f.cli.auth = cloud.AuthStatus{LoggedIn: true, AuthMethod: "claude.ai"}
+	f.cli.listErr = errors.New("Cloud sessions cannot be used from a program that was started inside a Claude Code session.")
+	rows = f.remoteSessions(t, "")
+	require.Contains(t, rows[0].Error, "started inside a Claude Code session")
+	require.Equal(t, 1, f.cli.listCount())
+	rows = f.remoteSessions(t, "")
+	require.Equal(t, 2, f.cli.listCount(), "a failed list is not cached")
+	require.NotEmpty(t, rows[0].Error)
+}
+
+func TestRemoteSessions_RefusesCrossSite(t *testing.T) {
+	f := newFixture(t)
+	req := httptest.NewRequest("GET", "/api/cloud-accounts/sessions", nil)
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	rr := httptest.NewRecorder()
+	f.router.ServeHTTP(rr, req)
+	require.Equal(t, http.StatusForbidden, rr.Code)
+	require.Equal(t, 0, f.cli.listCount())
+}

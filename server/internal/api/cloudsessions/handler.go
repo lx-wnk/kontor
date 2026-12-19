@@ -32,6 +32,7 @@ const (
 	maxTextBytes        = 100000
 	maxBodyBytes        = 1 << 20
 	authCacheTTL        = 60 * time.Second
+	listCacheTTL        = 30 * time.Second
 	claudeAdapter       = "claude"
 	sendFailedText      = "the cloud session did not accept the message"
 )
@@ -41,6 +42,7 @@ type CLI interface {
 	Send(ctx context.Context, sp *ent.Spawner, sessionID, text string) (cloud.SendResult, error)
 	AuthStatus(ctx context.Context, sp *ent.Spawner) (cloud.AuthStatus, error)
 	Start(ctx context.Context, sp *ent.Spawner, dir, description string) (cloud.StartResult, error)
+	ListSessions(ctx context.Context, sp *ent.Spawner) (cloud.SessionList, error)
 }
 
 // ValidateTitle returns the trimmed session title, or an error when it is too long or holds control characters.
@@ -61,8 +63,8 @@ func RunsClaude(sp *ent.Spawner) bool {
 	return sp.AdapterType == "" || sp.AdapterType == claudeAdapter
 }
 
-type authEntry struct {
-	status  cloud.AuthStatus
+type cacheEntry[T any] struct {
+	value   T
 	fetched time.Time
 }
 
@@ -73,52 +75,63 @@ func detachedUntil(parent, life context.Context) (context.Context, context.Cance
 	return c, func() { stop(); cancel() }
 }
 
-// authCache memoises `claude auth status` per account dir.
-type authCache struct {
-	cli     CLI
+// accountCache memoises one CLI lookup per account dir.
+type accountCache[T any] struct {
+	fetch   func(context.Context, *ent.Spawner) (T, error)
+	keep    func(T) bool
+	ttl     time.Duration
 	now     func() time.Time
 	life    context.Context
 	flight  singleflight.Group
 	mu      sync.Mutex
-	entries map[string]authEntry
+	entries map[string]cacheEntry[T]
 }
 
-// newAuthCache returns a cache with a 60 s TTL; now is the clock, life ends in-flight lookups.
-func newAuthCache(cli CLI, now func() time.Time, life context.Context) *authCache {
-	return &authCache{cli: cli, now: now, life: life, entries: map[string]authEntry{}}
+// newAuthCache caches `claude auth status` for 60 s; now is the clock, life ends
+// in-flight lookups. Only CloudReady results are kept, so a retry right after
+// `claude auth login` sees the new state.
+func newAuthCache(cli CLI, now func() time.Time, life context.Context) *accountCache[cloud.AuthStatus] {
+	return &accountCache[cloud.AuthStatus]{fetch: cli.AuthStatus, keep: cloud.AuthStatus.CloudReady,
+		ttl: authCacheTTL, now: now, life: life, entries: map[string]cacheEntry[cloud.AuthStatus]{}}
 }
 
-// Status returns the cached status for the spawner's config dir, asking the CLI
+// newListCache caches the account's claude.ai session list for listCacheTTL.
+func newListCache(cli CLI, now func() time.Time, life context.Context) *accountCache[cloud.SessionList] {
+	return &accountCache[cloud.SessionList]{fetch: cli.ListSessions, keep: func(cloud.SessionList) bool { return true },
+		ttl: listCacheTTL, now: now, life: life, entries: map[string]cacheEntry[cloud.SessionList]{}}
+}
+
+// Get returns the cached value for the spawner's config dir, asking the CLI
 // when the entry is older than the TTL or refresh is set. Concurrent lookups for
-// one account share a single CLI call. Only CloudReady results are cached, so a
-// retry right after `claude auth login` sees the new state.
-func (c *authCache) Status(ctx context.Context, sp *ent.Spawner, refresh bool) (cloud.AuthStatus, error) {
+// one account share a single CLI call.
+func (c *accountCache[T]) Get(ctx context.Context, sp *ent.Spawner, refresh bool) (T, error) {
 	key := cloud.AccountDir(sp)
 	c.mu.Lock()
 	e, ok := c.entries[key]
 	c.mu.Unlock()
-	if ok && !refresh && c.now().Sub(e.fetched) < authCacheTTL {
-		return e.status, nil
+	if ok && !refresh && c.now().Sub(e.fetched) < c.ttl {
+		return e.value, nil
 	}
 	// The shared call must not die with the first caller's request.
 	v, err, _ := c.flight.Do(key, func() (any, error) {
 		probe, cancel := detachedUntil(ctx, c.life)
 		defer cancel()
-		st, err := c.cli.AuthStatus(probe, sp)
+		val, err := c.fetch(probe, sp)
 		if err != nil {
 			return nil, err
 		}
-		if st.CloudReady() {
+		if c.keep(val) {
 			c.mu.Lock()
-			c.entries[key] = authEntry{status: st, fetched: c.now()}
+			c.entries[key] = cacheEntry[T]{value: val, fetched: c.now()}
 			c.mu.Unlock()
 		}
-		return st, nil
+		return val, nil
 	})
 	if err != nil {
-		return cloud.AuthStatus{}, err
+		var zero T
+		return zero, err
 	}
-	return v.(cloud.AuthStatus), nil
+	return v.(T), nil
 }
 
 // Handler serves the cloud session routes.
@@ -128,7 +141,8 @@ type Handler struct {
 	spawners    repo.SpawnerRepo
 	folders     repo.ProjectFolderRepo
 	cli         CLI
-	auth        *authCache
+	auth        *accountCache[cloud.AuthStatus]
+	lists       *accountCache[cloud.SessionList]
 	broadcaster *sse.TypedBroadcaster[sse.CloudSessionEvent]
 
 	startingMu sync.Mutex
@@ -154,6 +168,7 @@ func NewHandler(life context.Context, sessions repo.CloudSessionRepo, spawners r
 		folders:     folders,
 		cli:         cli,
 		auth:        newAuthCache(cli, time.Now, life),
+		lists:       newListCache(cli, time.Now, life),
 		broadcaster: broadcaster,
 		starting:    map[string]struct{}{},
 		sending:     map[string]struct{}{},
@@ -195,6 +210,7 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Post("/api/cloud-sessions/{id}/messages", apierr.ErrorMiddleware(h.Send))
 	r.Delete("/api/cloud-sessions/{id}", apierr.ErrorMiddleware(h.Delete))
 	r.Get("/api/cloud-accounts", apierr.ErrorMiddleware(h.Accounts))
+	r.Get("/api/cloud-accounts/sessions", apierr.ErrorMiddleware(h.RemoteSessions))
 }
 
 // Stream serves GET /api/cloud-sessions/stream — live cloud session events.
@@ -330,7 +346,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) error {
 	ctx := context.WithoutCancel(r.Context())
 	cliCtx, cancelCLI := h.cliContext(r)
 	defer cancelCLI()
-	st, err := h.auth.Status(cliCtx, sp, false)
+	st, err := h.auth.Get(cliCtx, sp, false)
 	if err != nil {
 		return apierr.NewAppError(http.StatusBadGateway, err.Error())
 	}
@@ -543,7 +559,7 @@ func (h *Handler) Send(w http.ResponseWriter, r *http.Request) error {
 	ctx := context.WithoutCancel(r.Context())
 	cliCtx, cancelCLI := h.cliContext(r)
 	defer cancelCLI()
-	st, err := h.auth.Status(cliCtx, sp, false)
+	st, err := h.auth.Get(cliCtx, sp, false)
 	if err != nil {
 		updated, recErr := h.sessions.RecordError(ctx, session.ID, err.Error())
 		if recErr != nil {

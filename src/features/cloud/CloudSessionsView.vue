@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CloudAccount, CloudSessionView } from './composables/useCloudSessions'
+import type { CloudAccount, CloudSessionView, RemoteCloudAccount, RemoteCloudSession } from './composables/useCloudSessions'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import AppBadge from '../../components/ui/AppBadge.vue'
 import AppButton from '../../components/ui/AppButton.vue'
@@ -18,7 +18,7 @@ import { useClaudeSpawnerPicker } from './claudeSpawners'
 import CloudRoutinesSection from './CloudRoutinesSection.vue'
 import CloudStartForm from './CloudStartForm.vue'
 import { isCloudUrl } from './cloudUrl'
-import { importSession, removeSession, sendMessage, useCloudAccounts, useCloudSessions } from './composables/useCloudSessions'
+import { importSession, removeSession, sendMessage, useCloudAccounts, useCloudSessions, useRemoteCloudSessions } from './composables/useCloudSessions'
 
 interface AccountGroup {
   key: string
@@ -34,6 +34,8 @@ const DEFAULT_ACCOUNT_LABEL = 'default (no CLAUDE_CONFIG_DIR)'
 const { sessions, error: sessionsError, refetch: refetchSessions } = useCloudSessions()
 const { accounts, isLoading: accountsLoading, error: accountsError, refetch: refetchAccounts, refresh: refreshAccounts } = useCloudAccounts()
 const { spawners } = useSpawners()
+const { accounts: remoteAccounts, isLoading: remoteLoading, error: remoteError, showArchived, refetch: refetchRemote, refresh: refreshRemote } = useRemoteCloudSessions()
+watch(showArchived, () => void refetchRemote())
 const { items: settingItems, loading: settingsLoading, error: settingsError, refetch: refetchSettings, savedCount } = useSettings()
 const previewEnabled = computed(() => parseBool(settingItems.value.find(i => i.key === PREVIEW_FEATURES_KEY)?.value))
 const showPreviewHint = computed(() => !settingsLoading.value && !settingsError.value && !previewEnabled.value)
@@ -81,7 +83,7 @@ async function refreshAll() {
     return
   refreshing.value = true
   try {
-    await Promise.all([refreshAccounts(), refetchSessions()])
+    await Promise.all([refreshAccounts(), refetchSessions(), refreshRemote()])
   }
   finally {
     refreshing.value = false
@@ -111,6 +113,46 @@ async function refetchForUnknownSpawners() {
 }
 
 watch([sessions, accounts, accountsLoading], refetchForUnknownSpawners, { immediate: true })
+
+const trackedIds = computed(() => new Set(sessions.value.map(s => s.sessionId)))
+const remoteByDir = computed(() => new Map(remoteAccounts.value.map(a => [a.configDir, a])))
+
+function remoteFor(group: AccountGroup): RemoteCloudAccount | undefined {
+  return group.account ? remoteByDir.value.get(group.account.configDir) : undefined
+}
+
+// Sessions already tracked in Kontor show above with their send box.
+function remoteRows(group: AccountGroup): RemoteCloudSession[] {
+  return (remoteFor(group)?.sessions ?? []).filter(s => !trackedIds.value.has(s.id))
+}
+
+function remoteBadge(s: RemoteCloudSession): { variant: 'working' | 'idle', label: string } {
+  if (s.lifecycleStatus === 'archived')
+    return { variant: 'idle', label: 'Archived' }
+  if (s.status === 'running' || s.workerStatus === 'running')
+    return { variant: 'working', label: 'Running' }
+  return { variant: 'idle', label: s.status === 'idle' ? 'Idle' : (s.status || 'Unknown') }
+}
+
+const tracking = reactive<Record<string, boolean>>({})
+const trackErrors = reactive<Record<string, string>>({})
+
+async function track(group: AccountGroup, s: RemoteCloudSession) {
+  const spawnerId = group.account?.spawners[0]?.id
+  if (!spawnerId || tracking[s.id])
+    return
+  tracking[s.id] = true
+  trackErrors[s.id] = ''
+  try {
+    await importSession({ spawnerId, url: s.url, title: s.title || undefined })
+  }
+  catch (err) {
+    trackErrors[s.id] = errorMessage(err)
+  }
+  finally {
+    tracking[s.id] = false
+  }
+}
 
 function spawnerNames(account: CloudAccount): string {
   return account.spawners.map(s => s.name).join(', ')
@@ -213,8 +255,11 @@ async function runImport() {
       <h1 class="text-lg font-semibold text-fg">
         Cloud sessions
       </h1>
+      <label class="ml-auto flex items-center gap-2 text-sm text-fg-mute">
+        <input v-model="showArchived" type="checkbox" data-testid="cloud-show-archived">
+        Show archived
+      </label>
       <AppButton
-        class="ml-auto"
         variant="ghost"
         size="sm"
         :disabled="refreshing"
@@ -230,6 +275,9 @@ async function runImport() {
     </p>
     <p v-if="accountsError" role="alert" class="text-danger-text text-sm" data-testid="accounts-error">
       Could not load accounts: {{ accountsError }}
+    </p>
+    <p v-if="remoteError" role="alert" class="text-danger-text text-sm" data-testid="remote-error">
+      Could not list sessions on claude.ai: {{ remoteError }}
     </p>
 
     <CloudStartForm :spawners="spawners" />
@@ -316,7 +364,7 @@ async function runImport() {
       </div>
 
       <p v-if="group.sessions.length === 0" class="px-3 py-3 text-sm text-fg-faint">
-        No sessions yet.
+        No sessions tracked in Kontor.
       </p>
       <ul v-else class="divide-y divide-line">
         <li v-for="session in group.sessions" :key="session.id" class="flex flex-col gap-2 px-3 py-3" data-testid="cloud-session">
@@ -394,6 +442,58 @@ async function runImport() {
           </div>
         </li>
       </ul>
+
+      <div v-if="group.account" class="border-t border-line" data-testid="remote-sessions">
+        <h3 class="px-3 pt-3 text-xs font-semibold text-fg-mute">
+          On claude.ai
+        </h3>
+        <p v-if="remoteFor(group)?.error" role="alert" class="px-3 py-2 text-xs text-danger-text" data-testid="remote-account-error">
+          {{ remoteFor(group)?.error }}
+        </p>
+        <p v-else-if="!remoteFor(group)" class="px-3 py-2 text-xs text-fg-faint">
+          {{ remoteLoading ? 'Asking claude.ai…' : 'Not listed yet.' }}
+        </p>
+        <p v-else-if="remoteRows(group).length === 0" class="px-3 py-2 text-xs text-fg-faint">
+          No other sessions{{ showArchived ? '' : ' (archived ones are hidden)' }}.
+        </p>
+        <ul v-else class="divide-y divide-line">
+          <li v-for="s in remoteRows(group)" :key="s.id" class="flex items-center gap-2 flex-wrap px-3 py-2" data-testid="remote-session">
+            <AppBadge :variant="remoteBadge(s).variant" :label="remoteBadge(s).label" />
+            <span class="text-sm text-fg truncate min-w-0">{{ s.title || 'Untitled session' }}</span>
+            <AppChip v-if="s.environmentKind === 'bridge'" tone="info" :data-testid="`remote-control-${s.id}`">
+              Remote Control{{ s.connectionStatus === 'disconnected' ? ' · offline' : '' }}
+            </AppChip>
+            <AppChip v-if="s.unread" tone="accent">
+              New
+            </AppChip>
+            <span v-if="s.repository" class="font-mono text-xs text-fg-mute truncate min-w-0">
+              {{ s.repository }}<template v-if="s.branch"> · {{ s.branch }}</template>
+            </span>
+            <span class="ml-auto text-xs text-fg-faint">{{ formatRelativeThenDate(s.lastEventAt || s.updatedAt) }}</span>
+            <a
+              v-if="isCloudUrl(s.url)"
+              :href="s.url"
+              target="_blank"
+              rel="noopener"
+              class="text-xs text-accent hover:underline"
+            >Open</a>
+            <AppButton
+              variant="ghost"
+              size="sm"
+              :disabled="tracking[s.id]"
+              :aria-label="`Track in Kontor: ${s.title || s.id}`"
+              :data-testid="`track-${s.id}`"
+              @click="track(group, s)"
+            >
+              {{ tracking[s.id] ? 'Tracking…' : 'Track' }}
+            </AppButton>
+            <span v-if="trackErrors[s.id]" role="alert" class="w-full text-xs text-danger-text">{{ trackErrors[s.id] }}</span>
+          </li>
+        </ul>
+        <p v-if="remoteFor(group)?.more" class="px-3 pb-3 text-xs text-fg-faint">
+          claude.ai holds more sessions than Kontor read.
+        </p>
+      </div>
     </AppCard>
   </div>
 </template>

@@ -353,3 +353,27 @@ describe('useCloudAccounts', () => {
     await vi.waitFor(() => expect(result.error.value).toBe('HTTP 500'))
   })
 })
+
+describe('useRemoteCloudSessions', () => {
+  it('loads the claude.ai list, adds archived=1 when asked and refresh=1 on refresh', async () => {
+    const rows = [{ configDir: '/home/u/.claude', sessions: [], more: false }]
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, rows))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { result } = withSetup(() => mod.useRemoteCloudSessions())
+    await vi.waitFor(() => expect(result.accounts.value).toHaveLength(1))
+    expect(fetchMock).toHaveBeenCalledWith('/api/cloud-accounts/sessions')
+
+    result.showArchived.value = true
+    await result.refresh()
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/cloud-accounts/sessions?archived=1&refresh=1')
+    result.showArchived.value = false
+  })
+
+  it('records the error when the request fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(500, {})))
+
+    const { result } = withSetup(() => mod.useRemoteCloudSessions())
+    await vi.waitFor(() => expect(result.error.value).toBe('HTTP 500'))
+  })
+})
