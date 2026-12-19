@@ -86,7 +86,8 @@ describe('appSidebar', () => {
   })
 
   it('shows the counts it is given on their nav items, and none elsewhere', async () => {
-    const { AppSidebar } = await load()
+    const { AppSidebar, useSidebar } = await load()
+    useSidebar().togglePinned()
     const w = mount(AppSidebar, { props })
     expect(w.get('[data-testid="nav-item-fleet"] [data-testid="nav-count-fleet"]').text()).toBe('12')
     expect(w.get('[data-testid="nav-item-pipeline"] [data-testid="nav-count-pipeline"]').text()).toBe('5')
@@ -97,6 +98,26 @@ describe('appSidebar', () => {
     const { AppSidebar } = await load()
     const w = mount(AppSidebar, { props: { ...props, navCounts: { fleet: { n: 0, tone: 'signal' as const } } } })
     expect(w.find('[data-testid="nav-count-fleet"]').exists()).toBe(false)
+  })
+
+  it('shows only a signal count in the collapsed rail', async () => {
+    const { AppSidebar } = await load()
+    const w = mount(AppSidebar, { props: { ...props, navCounts: { fleet: { n: 3, tone: 'signal' as const }, pipeline: { n: 5, tone: 'neutral' as const } } } })
+    expect(w.find('[data-testid="nav-count-fleet"]').exists()).toBe(true)
+    expect(w.find('[data-testid="nav-count-pipeline"]').exists()).toBe(false)
+  })
+
+  it('ignores the pin toggle while narrow', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {} }))
+    try {
+      const { useSidebar } = await load()
+      const sb = useSidebar()
+      sb.togglePinned()
+      expect(sb.pinned.value).toBe(false)
+    }
+    finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('stays a 56px rail on a narrow viewport even when pinned', async () => {
@@ -116,7 +137,8 @@ describe('appSidebar', () => {
   })
 
   it('marks only a signal count as needing the user', async () => {
-    const { AppSidebar } = await load()
+    const { AppSidebar, useSidebar } = await load()
+    useSidebar().togglePinned()
     const w = mount(AppSidebar, { props: { ...props, navCounts: { fleet: { n: 3, tone: 'signal' as const }, pipeline: { n: 5, tone: 'neutral' as const } } } })
     expect(w.get('[data-testid="nav-count-fleet"]').classes()).toContain('k-count--signal')
     expect(w.get('[data-testid="nav-count-pipeline"]').classes()).not.toContain('k-count--signal')

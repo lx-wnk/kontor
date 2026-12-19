@@ -33,6 +33,12 @@ describe('appChip', () => {
     expect(wrapper.classes()).toContain('k-pill--info')
   })
 
+  it('applies accent tone classes', () => {
+    const wrapper = mount(AppChip, { props: { tone: 'accent' } })
+    expect(wrapper.classes()).toContain('bg-[var(--info-soft)]')
+    expect(wrapper.classes()).toContain('text-[var(--info)]')
+  })
+
   it('defaults to neutral tone', () => {
     const wrapper = mount(AppChip)
     expect(wrapper.classes()).toContain('k-pill--idle')

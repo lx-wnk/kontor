@@ -31,6 +31,9 @@ watch(pinned, (v) => {
 }, { flush: 'sync' })
 
 function togglePinned() {
+  // A pin has no visible effect on a phone, so it must not flip silently.
+  if (narrow.value)
+    return
   pinned.value = !pinned.value
 }
 

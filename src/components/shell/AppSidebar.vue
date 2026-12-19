@@ -161,7 +161,7 @@ async function createPage(event: KeyboardEvent): Promise<void> {
             :expanded="expanded"
             @select="selectView(item.view)"
           >
-            <template v-if="(navCounts[item.view]?.n ?? 0) > 0" #badge>
+            <template v-if="(navCounts[item.view]?.n ?? 0) > 0 && (expanded || navCounts[item.view]!.tone === 'signal')" #badge>
               <span
                 :data-testid="`nav-count-${item.view}`"
                 class="k-count"
