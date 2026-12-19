@@ -56,12 +56,24 @@ const filter = ref<FleetFilter>('all')
 const query = ref('')
 const chips = ref<InstanceType<typeof FleetChips> | null>(null)
 
+const selectedKey = ref<string | null>(null)
+const selected = computed(() => rows.value.find(r => r.key === selectedKey.value) ?? null)
+const listEl = ref<HTMLElement | null>(null)
+
 // A cross-link shows its session whatever the saved project and spawner filters say, without rewriting them.
 const ignoreSavedFilters = ref(false)
 
+// Whatever ends the selection (remove, the session vanishing) also ends the cross-link bypass.
+watch(selected, (row) => {
+  if (!row) {
+    selectedKey.value = null
+    ignoreSavedFilters.value = false
+  }
+})
+
 const preChip = computed(() => {
   const q = query.value.trim().toLowerCase()
-  const saved = !ignoreSavedFilters.value
+  const saved = !(ignoreSavedFilters.value && selected.value)
   return rows.value.filter(r =>
     (!saved || dashboardProject.value === 'all' || r.projectKey === dashboardProject.value)
     && (!saved || dashboardSpawner.value === 'all' || r.spawnerId === dashboardSpawner.value)
@@ -104,9 +116,6 @@ watch(agents, (list: Agent[]) => {
   dashboardProject.value = legacy ? (legacy.projectId || legacy.projectName) : 'all'
 }, { immediate: true })
 
-const selectedKey = ref<string | null>(null)
-const selected = computed(() => rows.value.find(r => r.key === selectedKey.value) ?? null)
-
 function focusRow(key: string) {
   const open = [...document.querySelectorAll<HTMLElement>('[data-testid="fleet-row"]')].find(el => el.dataset.key === key)?.querySelector<HTMLElement>('[data-testid="fleet-row-open"]')
   open?.focus()
@@ -118,7 +127,7 @@ function closeDetail() {
   selectedKey.value = null
   ignoreSavedFilters.value = false
   if (key)
-    void nextTick(() => focusRow(key))
+    void nextTick(() => shown.value.some(r => r.key === key) ? focusRow(key) : listEl.value?.focus())
 }
 
 // Typing in the prompt or a send box keeps its draft: Escape there is not for the panel.
@@ -130,7 +139,6 @@ function onEscape(e: KeyboardEvent) {
 
 // Where the detail overlays the list (<=1000px), the list behind it must not take focus.
 const overlay = useMediaQuery('(max-width: 1000px)')
-const listEl = ref<HTMLElement | null>(null)
 
 // The removed session's row is gone: put focus on its neighbour, else on the list.
 function onRemoved() {

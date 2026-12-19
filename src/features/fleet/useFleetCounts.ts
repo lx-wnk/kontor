@@ -7,11 +7,12 @@ import { secondsSince } from '@/utils/format'
 import { agentRow, cloudRows } from './fleetRows'
 
 /**
- * `needsYou` is the Fleet chip's count: local agents that wait on input. It is a Fleet row filter,
- * not the app-wide needs-you count (permission items, capability decisions, plans).
  * What the sidebar shows next to Fleet. Reads the shared agent and cloud-session state
  * without starting a stream, so claude.ai sessions Kontor has not tracked are counted
  * only on the Fleet page itself, where they are listed.
+ *
+ * `needsYou` is the Fleet chip's count: local agents that wait on input. It is a Fleet row filter,
+ * not the app-wide needs-you count (permission items, capability decisions, plans).
  */
 export function useFleetCounts() {
   const { agents } = useAgents({ autoStart: false })

@@ -279,6 +279,19 @@ describe('fleetView detail', () => {
     wrapper.unmount()
   })
 
+  it('applies the saved project filter again once the cross-linked session is removed', async () => {
+    agents.value = [makeAgent('a1'), makeAgent('a2', { projectName: 'other', projectPath: '/repo/other' })]
+    useViewState().dashboardProject.value = 'kontor'
+    fleetFocusKey.value = 'a2'
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="fleet-row"]')).toHaveLength(2)
+    await wrapper.getComponent({ name: 'FleetDetail' }).vm.$emit('removed')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="fleet-row"]').map(x => x.attributes('data-key'))).toEqual(['a1'])
+    wrapper.unmount()
+  })
+
   it('keeps Escape inside the prompt or a send box from closing the panel', async () => {
     const wrapper = mountView()
     await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('click')
