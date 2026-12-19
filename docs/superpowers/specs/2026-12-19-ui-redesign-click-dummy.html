@@ -1,0 +1,2472 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kontor click dummy</title>
+<meta name="claude:search" content="An interactive click dummy of a redesigned Kontor, a dark navy dashboard for Claude Code agents. It has a sidebar, a unified Fleet list of local, remote-control and cloud sessions, a Know-how view of vault notes linked to the agents that use them, a docked Kontor main session that steers everything, a GitHub inbox, pipeline, schedules, insights, a five-section settings dialog and a setup wizard. Toggle Notes to see why each design decision was made.">
+<style>
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap");
+/* Kontor — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --bg: #0E1422;
+  --surface-1: #141C2F;
+  --surface-2: #1B2540;
+  --surface-3: #24304F;
+  --line: rgba(148, 163, 204, 0.16);
+  --line-strong: rgba(148, 163, 204, 0.30);
+  --ink: #E9EDF6;
+  --ink-soft: #B8C1D6;
+  --ink-mute: #8F9AB2;
+  --on-ink: #0E1422;
+  --brick: #E07A5C;
+  --brick-soft: rgba(224, 122, 92, 0.14);
+  --on-brick: #0E1422;
+  --patina: #6CC2AC;
+  --patina-soft: rgba(108, 194, 172, 0.14);
+  --signal: #F7C04A;
+  --signal-fill: #F7C04A;
+  --signal-soft: rgba(247, 192, 74, 0.14);
+  --on-signal: #141B30;
+  --danger: #F2848C;
+  --danger-soft: rgba(242, 132, 140, 0.14);
+  --on-danger: #0E1422;
+  --info: #A9B6FC;
+  --info-soft: rgba(169, 182, 252, 0.14);
+  --focus: #A9B6FC;
+  --status-working: var(--patina);
+  --status-waiting: var(--signal-fill);
+  --status-idle: var(--ink-mute);
+  --status-error: var(--danger);
+  --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.48);
+}
+[data-theme="light"] {
+  --bg: #F5F3EE;
+  --surface-1: #FFFFFF;
+  --surface-2: #EEEBE4;
+  --surface-3: #E4E0D6;
+  --line: rgba(20, 27, 48, 0.12);
+  --line-strong: rgba(20, 27, 48, 0.24);
+  --ink: #141B30;
+  --ink-soft: #3B4461;
+  --ink-mute: #5C6580;
+  --on-ink: #FFFFFF;
+  --brick: #A6412A;
+  --brick-soft: rgba(166, 65, 42, 0.10);
+  --on-brick: #FFFFFF;
+  --patina: #22705F;
+  --patina-soft: rgba(34, 112, 95, 0.10);
+  --signal: #8A5300;
+  --signal-fill: #F2B417;
+  --signal-soft: rgba(242, 180, 23, 0.16);
+  --on-signal: #141B30;
+  --danger: #B3261E;
+  --danger-soft: rgba(179, 38, 30, 0.08);
+  --on-danger: #FFFFFF;
+  --info: #3C47B8;
+  --info-soft: rgba(60, 71, 184, 0.08);
+  --focus: #3C47B8;
+  --status-working: var(--patina);
+  --status-waiting: var(--signal-fill);
+  --status-idle: var(--ink-mute);
+  --status-error: var(--danger);
+  --shadow-overlay: 0 16px 48px rgba(20, 27, 48, 0.16);
+}
+[data-theme="graphite-dark"] {
+  --bg: #121315;
+  --surface-1: #18191C;
+  --surface-2: #202226;
+  --surface-3: #2A2D33;
+  --line: rgba(160, 166, 180, 0.16);
+  --line-strong: rgba(160, 166, 180, 0.30);
+  --ink: #ECEDEF;
+  --ink-soft: #BCC0C7;
+  --ink-mute: #949AA4;
+  --on-ink: #121315;
+  --brick: #B79CFF;
+  --brick-soft: rgba(183, 156, 255, 0.14);
+  --on-brick: #121315;
+  --patina: #5FC9A0;
+  --patina-soft: rgba(95, 201, 160, 0.14);
+  --signal: #F2C14E;
+  --signal-fill: #F2C14E;
+  --signal-soft: rgba(242, 193, 78, 0.14);
+  --on-signal: #141B30;
+  --danger: #F4858D;
+  --danger-soft: rgba(244, 133, 141, 0.14);
+  --on-danger: #121315;
+  --info: #7DC3F2;
+  --info-soft: rgba(125, 195, 242, 0.14);
+  --focus: #7DC3F2;
+  --status-working: var(--patina);
+  --status-waiting: var(--signal-fill);
+  --status-idle: var(--ink-mute);
+  --status-error: var(--danger);
+  --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.48);
+}
+[data-theme="graphite-light"] {
+  --bg: #F4F4F5;
+  --surface-1: #FFFFFF;
+  --surface-2: #EBECEE;
+  --surface-3: #E0E2E6;
+  --line: rgba(22, 24, 28, 0.12);
+  --line-strong: rgba(22, 24, 28, 0.24);
+  --ink: #16181C;
+  --ink-soft: #3D424B;
+  --ink-mute: #5D636F;
+  --on-ink: #FFFFFF;
+  --brick: #5B3FC4;
+  --brick-soft: rgba(91, 63, 196, 0.10);
+  --on-brick: #FFFFFF;
+  --patina: #1D6E55;
+  --patina-soft: rgba(29, 110, 85, 0.10);
+  --signal: #875200;
+  --signal-fill: #F2B417;
+  --signal-soft: rgba(242, 180, 23, 0.16);
+  --on-signal: #141B30;
+  --danger: #B3261E;
+  --danger-soft: rgba(179, 38, 30, 0.08);
+  --on-danger: #FFFFFF;
+  --info: #1F5F96;
+  --info-soft: rgba(31, 95, 150, 0.08);
+  --focus: #1F5F96;
+  --status-working: var(--patina);
+  --status-waiting: var(--signal-fill);
+  --status-idle: var(--ink-mute);
+  --status-error: var(--danger);
+  --shadow-overlay: 0 16px 48px rgba(20, 27, 48, 0.16);
+}
+[data-theme="forest-dark"] {
+  --bg: #0D1511;
+  --surface-1: #121C17;
+  --surface-2: #19251F;
+  --surface-3: #22312A;
+  --line: rgba(157, 184, 168, 0.16);
+  --line-strong: rgba(157, 184, 168, 0.30);
+  --ink: #E8F0EA;
+  --ink-soft: #B5C6BB;
+  --ink-mute: #8DA295;
+  --on-ink: #0D1511;
+  --brick: #E8955C;
+  --brick-soft: rgba(232, 149, 92, 0.14);
+  --on-brick: #0D1511;
+  --patina: #7DD8A8;
+  --patina-soft: rgba(125, 216, 168, 0.14);
+  --signal: #F5CA55;
+  --signal-fill: #F5CA55;
+  --signal-soft: rgba(245, 202, 85, 0.14);
+  --on-signal: #141B30;
+  --danger: #F4878B;
+  --danger-soft: rgba(244, 135, 139, 0.14);
+  --on-danger: #0D1511;
+  --info: #93C5F5;
+  --info-soft: rgba(147, 197, 245, 0.14);
+  --focus: #93C5F5;
+  --status-working: var(--patina);
+  --status-waiting: var(--signal-fill);
+  --status-idle: var(--ink-mute);
+  --status-error: var(--danger);
+  --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.48);
+}
+[data-theme="forest-light"] {
+  --bg: #F2F4EF;
+  --surface-1: #FFFFFF;
+  --surface-2: #E8ECE4;
+  --surface-3: #DCE3D7;
+  --line: rgba(18, 32, 26, 0.12);
+  --line-strong: rgba(18, 32, 26, 0.24);
+  --ink: #12201A;
+  --ink-soft: #34463C;
+  --ink-mute: #54675C;
+  --on-ink: #FFFFFF;
+  --brick: #9A4A16;
+  --brick-soft: rgba(154, 74, 22, 0.10);
+  --on-brick: #FFFFFF;
+  --patina: #1E6B45;
+  --patina-soft: rgba(30, 107, 69, 0.10);
+  --signal: #7E5300;
+  --signal-fill: #F2B417;
+  --signal-soft: rgba(242, 180, 23, 0.16);
+  --on-signal: #141B30;
+  --danger: #B3261E;
+  --danger-soft: rgba(179, 38, 30, 0.08);
+  --on-danger: #FFFFFF;
+  --info: #235E92;
+  --info-soft: rgba(35, 94, 146, 0.08);
+  --focus: #235E92;
+  --status-working: var(--patina);
+  --status-waiting: var(--signal-fill);
+  --status-idle: var(--ink-mute);
+  --status-error: var(--danger);
+  --shadow-overlay: 0 16px 48px rgba(20, 27, 48, 0.16);
+}
+[data-theme="plum-dark"] {
+  --bg: #151017;
+  --surface-1: #1C151F;
+  --surface-2: #251C29;
+  --surface-3: #302435;
+  --line: rgba(185, 163, 191, 0.16);
+  --line-strong: rgba(185, 163, 191, 0.30);
+  --ink: #F2ECF3;
+  --ink-soft: #C9BCCD;
+  --ink-mute: #A291A7;
+  --on-ink: #151017;
+  --brick: #E89BE6;
+  --brick-soft: rgba(232, 155, 230, 0.14);
+  --on-brick: #151017;
+  --patina: #6CC9A8;
+  --patina-soft: rgba(108, 201, 168, 0.14);
+  --signal: #F4C35A;
+  --signal-fill: #F4C35A;
+  --signal-soft: rgba(244, 195, 90, 0.14);
+  --on-signal: #141B30;
+  --danger: #FF8A72;
+  --danger-soft: rgba(255, 138, 114, 0.14);
+  --on-danger: #151017;
+  --info: #9EB7F7;
+  --info-soft: rgba(158, 183, 247, 0.14);
+  --focus: #9EB7F7;
+  --status-working: var(--patina);
+  --status-waiting: var(--signal-fill);
+  --status-idle: var(--ink-mute);
+  --status-error: var(--danger);
+  --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.48);
+}
+[data-theme="plum-light"] {
+  --bg: #F6F2F5;
+  --surface-1: #FFFFFF;
+  --surface-2: #EEE7EC;
+  --surface-3: #E4DAE2;
+  --line: rgba(30, 20, 34, 0.12);
+  --line-strong: rgba(30, 20, 34, 0.24);
+  --ink: #1E1422;
+  --ink-soft: #4A3B50;
+  --ink-mute: #6C5A72;
+  --on-ink: #FFFFFF;
+  --brick: #8E2F8C;
+  --brick-soft: rgba(142, 47, 140, 0.10);
+  --on-brick: #FFFFFF;
+  --patina: #1F6B57;
+  --patina-soft: rgba(31, 107, 87, 0.10);
+  --signal: #835400;
+  --signal-fill: #F2B417;
+  --signal-soft: rgba(242, 180, 23, 0.16);
+  --on-signal: #141B30;
+  --danger: #B42A12;
+  --danger-soft: rgba(180, 42, 18, 0.08);
+  --on-danger: #FFFFFF;
+  --info: #3B4DB0;
+  --info-soft: rgba(59, 77, 176, 0.08);
+  --focus: #3B4DB0;
+  --status-working: var(--patina);
+  --status-waiting: var(--signal-fill);
+  --status-idle: var(--ink-mute);
+  --status-error: var(--danger);
+  --shadow-overlay: 0 16px 48px rgba(20, 27, 48, 0.16);
+}
+:root {
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+  --size-rail: 56px;
+  --size-sidebar: 232px;
+  --size-topbar: 48px;
+  --size-statusbar: 28px;
+  --size-control: 32px;
+  --size-control-sm: 24px;
+  --size-icon: 16px;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+.display { font-family: var(--font-sans); font-size: 1.75rem; line-height: 2rem; font-weight: 600; letter-spacing: -0.01em; }
+.title { font-family: var(--font-sans); font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; }
+.heading { font-family: var(--font-sans); font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
+.body { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.25rem; font-weight: 400; }
+.body-strong { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; }
+.small { font-family: var(--font-sans); font-size: 0.75rem; line-height: 1rem; font-weight: 400; }
+.label { font-family: var(--font-sans); font-size: 0.6875rem; line-height: 1rem; font-weight: 600; letter-spacing: 0.06em; }
+.mono { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.25rem; font-weight: 400; }
+.mono-small { font-family: var(--font-mono); font-size: 0.75rem; line-height: 1rem; font-weight: 400; }
+
+/* Kontor components. Every value is a token from tokens.css. */
+
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.25rem; -webkit-font-smoothing: antialiased; }
+.k-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.k-icon { width: var(--size-icon); height: var(--size-icon); flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+:where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Button: one primary per screen. */
+.k-btn { display: inline-flex; align-items: center; gap: var(--space-8); height: var(--size-control); padding: 0 var(--space-16); border-radius: var(--radius-md); border: 1px solid transparent; font: 500 0.875rem/1.25rem var(--font-sans); cursor: pointer; white-space: nowrap; transition: background-color 120ms ease, border-color 120ms ease; }
+.k-btn--primary { background: var(--ink); color: var(--on-ink); }
+.k-btn--primary:hover { background: var(--ink-soft); }
+.k-btn--secondary { background: var(--surface-2); color: var(--ink); border-color: var(--line-strong); }
+.k-btn--secondary:hover { background: var(--surface-3); }
+.k-btn--ghost { background: transparent; color: var(--ink-soft); }
+.k-btn--ghost:hover { background: var(--surface-2); color: var(--ink); }
+.k-btn--danger { background: var(--danger); color: var(--on-danger); }
+.k-btn--sm { height: var(--size-control-sm); padding: 0 var(--space-8); gap: var(--space-4); font-size: 0.75rem; border-radius: var(--radius-sm); }
+.k-btn--icon { width: var(--size-control); padding: 0; justify-content: center; }
+.k-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.k-kbd { font: 0.75rem/1rem var(--font-mono); padding: 0 var(--space-4); border-radius: var(--radius-sm); border: 1px solid var(--line-strong); color: var(--ink-mute); }
+
+/* Field: label above control, hint below; 8px inside the group. */
+.k-field { display: flex; flex-direction: column; gap: var(--space-8); }
+.k-field__label { font-weight: 500; color: var(--ink); }
+.k-field__hint { font-size: 0.75rem; line-height: 1rem; color: var(--ink-mute); }
+.k-field__error { font-size: 0.75rem; line-height: 1rem; color: var(--danger); display: flex; gap: var(--space-4); align-items: center; }
+.k-input, .k-select { height: var(--size-control); padding: 0 var(--space-8); border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink); font: 0.875rem/1.25rem var(--font-sans); width: 100%; }
+.k-input::placeholder { color: var(--ink-mute); }
+.k-input--mono { font-family: var(--font-mono); font-size: 0.8125rem; }
+.k-input[aria-invalid="true"] { border-color: var(--danger); }
+.k-toggle { position: relative; width: 32px; height: 20px; border-radius: var(--radius-full); background: var(--surface-3); border: 1px solid var(--line-strong); cursor: pointer; flex: none; }
+.k-toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: var(--radius-full); background: var(--ink-mute); transition: transform 120ms ease; }
+.k-toggle[aria-checked="true"] { background: var(--patina); border-color: var(--patina); }
+.k-toggle[aria-checked="true"]::after { transform: translateX(12px); background: var(--on-ink); }
+
+/* Status pill and dot: colour plus word, never colour alone. */
+.k-pill { display: inline-flex; align-items: center; gap: var(--space-4); height: 20px; padding: 0 var(--space-8); border-radius: var(--radius-full); font: 500 0.75rem/1rem var(--font-sans); white-space: nowrap; }
+.k-pill--working { background: var(--patina-soft); color: var(--patina); }
+.k-pill--waiting { background: var(--signal-soft); color: var(--signal); }
+.k-pill--idle { background: var(--surface-2); color: var(--ink-mute); }
+.k-pill--error { background: var(--danger-soft); color: var(--danger); }
+.k-pill--info { background: var(--info-soft); color: var(--info); }
+.k-dot { width: 8px; height: 8px; border-radius: var(--radius-full); flex: none; background: var(--status-idle); }
+.k-dot--working { background: var(--status-working); box-shadow: 0 0 0 3px var(--patina-soft); }
+.k-dot--waiting { background: var(--status-waiting); }
+.k-dot--error { background: var(--status-error); }
+.k-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 var(--space-4); border-radius: var(--radius-full); font: 600 0.6875rem/1rem var(--font-mono); background: var(--surface-3); color: var(--ink-soft); }
+.k-count--signal { background: var(--signal-fill); color: var(--on-signal); }
+
+/* Chip: a filter. Selected = brick tint. */
+.k-chip { display: inline-flex; align-items: center; gap: var(--space-8); height: 28px; padding: 0 var(--space-8) 0 var(--space-8); border-radius: var(--radius-md); border: 1px solid var(--line); background: transparent; color: var(--ink-soft); font: 500 0.75rem/1rem var(--font-sans); cursor: pointer; }
+.k-chip:hover { background: var(--surface-2); color: var(--ink); }
+.k-chip[aria-pressed="true"] { background: var(--brick-soft); border-color: transparent; color: var(--brick); }
+.k-chip .k-count { height: 16px; min-width: 16px; font-size: 0.625rem; }
+
+/* Card / panel: lighter than the ground, no shadow. */
+.k-card { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.k-card__head { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-16) var(--space-16) 0; }
+.k-card__title { font: 600 1rem/1.5rem var(--font-sans); margin: 0; flex: 1; }
+.k-card__body { padding: var(--space-16); }
+.k-card--signal { background: linear-gradient(var(--signal-soft), var(--signal-soft)), var(--surface-1); border-color: transparent; }
+
+/* Rows: agent, PR, session. */
+.k-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-8) var(--space-16); padding: var(--space-8) var(--space-16); border-radius: var(--radius-md); }
+.k-row:hover { background: var(--surface-2); }
+.k-row[aria-selected="true"] { background: var(--surface-3); }
+.k-row__title { font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-row__meta { font-size: 0.75rem; line-height: 1rem; color: var(--ink-mute); display: flex; gap: var(--space-8); flex-wrap: wrap; }
+.k-row__aside { display: flex; align-items: center; gap: var(--space-8); color: var(--ink-soft); }
+.k-where { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--ink-mute); }
+
+/* Nav: no gaps between hover targets; current = surface-3 + brick marker. */
+.k-nav { display: flex; flex-direction: column; }
+.k-nav__group { font: 600 0.6875rem/1rem var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mute); padding: var(--space-16) var(--space-8) var(--space-4); }
+.k-nav__item { position: relative; display: flex; align-items: center; gap: var(--space-8); height: var(--size-control); padding: 0 var(--space-8); border-radius: var(--radius-md); color: var(--ink-soft); text-decoration: none; font-weight: 500; cursor: pointer; }
+.k-nav__item:hover { background: var(--surface-2); color: var(--ink); }
+.k-nav__item[aria-current="page"] { background: var(--surface-3); color: var(--ink); }
+.k-nav__item[aria-current="page"]::before { content: ""; position: absolute; left: -8px; top: 8px; bottom: 8px; width: 3px; border-radius: var(--radius-full); background: var(--brick); }
+.k-nav__item .k-count { margin-left: auto; }
+
+/* Status bar: keys in label style, values in mono. */
+.k-statusbar { display: flex; align-items: center; gap: var(--space-16); height: var(--size-statusbar); padding: 0 var(--space-16); background: var(--surface-1); border-top: 1px solid var(--line); font: 0.75rem/1rem var(--font-mono); color: var(--ink-soft); white-space: nowrap; overflow: hidden; }
+.k-statusbar__key { font: 600 0.6875rem/1rem var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mute); margin-right: var(--space-4); }
+.k-statusbar__sep { width: 1px; height: 12px; background: var(--line-strong); }
+.k-statusbar__warn { color: var(--signal); }
+.k-meter { display: inline-block; width: 32px; height: 4px; border-radius: var(--radius-full); background: var(--surface-3); vertical-align: middle; overflow: hidden; }
+.k-meter > i { display: block; height: 100%; background: var(--patina); }
+
+/* Dialog: the only element with a shadow. */
+.k-dialog { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-overlay); display: flex; flex-direction: column; max-height: calc(100dvh - 64px); overflow: hidden; }
+.k-dialog__head { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-24) var(--space-24) var(--space-16); }
+.k-dialog__title { font: 600 1.25rem/1.75rem var(--font-sans); margin: 0; flex: 1; }
+.k-dialog__body { padding: 0 var(--space-24) var(--space-24); overflow: auto; display: flex; flex-direction: column; gap: var(--space-24); }
+.k-dialog__foot { display: flex; justify-content: flex-end; gap: var(--space-8); padding: var(--space-16) var(--space-24); border-top: 1px solid var(--line); }
+
+/* Stepper: the setup wizard. */
+.k-steps { display: flex; flex-direction: column; gap: 0; list-style: none; margin: 0; padding: 0; }
+.k-step { display: grid; grid-template-columns: 24px 1fr; gap: var(--space-8) var(--space-16); position: relative; padding-bottom: var(--space-24); }
+.k-step:not(:last-child)::after { content: ""; position: absolute; left: 11px; top: 28px; bottom: 4px; width: 2px; border-radius: var(--radius-full); background: var(--line-strong); }
+.k-step__mark { width: 24px; height: 24px; border-radius: var(--radius-full); display: grid; place-items: center; font: 600 0.75rem/1rem var(--font-mono); background: var(--surface-2); color: var(--ink-mute); border: 1px solid var(--line-strong); }
+.k-step--done .k-step__mark { background: var(--patina); color: var(--on-ink); border-color: var(--patina); }
+.k-step--current .k-step__mark { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.k-step__title { font-weight: 600; color: var(--ink); line-height: 24px; }
+.k-step--todo .k-step__title { color: var(--ink-mute); font-weight: 500; }
+.k-step__body { grid-column: 2; display: flex; flex-direction: column; gap: var(--space-8); color: var(--ink-soft); }
+.k-code { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8); border-radius: var(--radius-md); background: var(--bg); border: 1px solid var(--line); font: 0.8125rem/1.25rem var(--font-mono); color: var(--ink); }
+.k-code > span { flex: 1; overflow: auto; white-space: nowrap; }
+
+/* Notice: inline, never a toast for something the user must act on. */
+.k-notice { display: flex; gap: var(--space-8); align-items: flex-start; padding: var(--space-8) var(--space-16); border-radius: var(--radius-md); font-size: 0.875rem; }
+.k-notice--info { background: var(--info-soft); color: var(--ink); }
+.k-notice--info .k-icon { color: var(--info); }
+.k-notice--danger { background: var(--danger-soft); color: var(--ink); }
+.k-notice--danger .k-icon { color: var(--danger); }
+.k-notice--success { background: var(--patina-soft); color: var(--ink); }
+.k-notice--success .k-icon { color: var(--patina); }
+
+@media (prefers-reduced-motion: reduce) {
+  .k-btn, .k-toggle::after { transition: none; }
+}
+
+/* ===== Page layout for the click dummy. Tokens only; components come from bundle.css. ===== */
+:root { color-scheme: dark; }
+[data-theme$="light"] { color-scheme: light; }
+html, body { height: 100%; overflow: hidden; }
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+[hidden] { display: none !important; }
+a { color: var(--info); }
+a.k-btn { text-decoration: none; }
+code { font-family: var(--font-mono); }
+h1, h2, h3, p, dl, dd, ul, ol { margin: 0; }
+.grow { flex: 1; min-width: 0; }
+.min0 { min-width: 0; }
+.muted { color: var(--ink-mute); }
+.soft { color: var(--ink-soft); }
+.trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-flex { display: flex; align-items: center; gap: var(--space-8); }
+.stack-8 { display: flex; flex-direction: column; gap: var(--space-8); }
+.tone-patina { color: var(--patina); }
+.tone-danger { color: var(--danger); }
+.tone-signal { color: var(--signal); }
+.k-btn--sm.k-btn--icon { width: var(--size-control-sm); }
+.k-btn--ghost[aria-pressed="true"] { background: var(--surface-3); color: var(--ink); }
+.k-btn .k-icon { flex: none; }
+
+/* ----- Shell: exactly 100dvh, the document never scrolls ----- */
+.app { --sb: var(--size-sidebar); display: grid; height: 100dvh; grid-template-columns: var(--sb) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--size-statusbar); grid-template-areas: "side main" "stat stat"; overflow: hidden; }
+.app.is-rail { --sb: var(--size-rail); }
+.side { grid-area: side; display: flex; flex-direction: column; min-height: 0; background: var(--surface-1); border-right: 1px solid var(--line); }
+.main { grid-area: main; display: grid; grid-template-rows: var(--size-topbar) minmax(0, 1fr); min-width: 0; min-height: 0; }
+.stat { grid-area: stat; }
+.topbar { display: flex; align-items: center; gap: var(--space-8); padding: 0 var(--space-16) 0 var(--space-24); border-bottom: 1px solid var(--line); min-width: 0; }
+.topbar .title { min-width: 0; }
+.pane { position: relative; overflow: auto; min-height: 0; min-width: 0; padding: var(--space-24); }
+.pane:focus { outline: none; }
+.pane--flush { padding: 0; }
+.page { display: flex; flex-direction: column; gap: var(--space-24); max-width: 1200px; margin-inline: auto; }
+.page--flush { max-width: none; }
+
+/* ----- Sidebar ----- */
+.brand { display: flex; align-items: center; gap: var(--space-8); height: var(--size-topbar); padding: 0 var(--space-16); flex: none; }
+.brand .heading { flex: 1; }
+.live { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--ink-mute); }
+.logo { display: block; flex: none; overflow: hidden; }
+.logo svg { display: block; width: 100%; height: 100%; }
+.logo--sm { width: 28px; height: 28px; border-radius: var(--radius-md); }
+.logo--lg { width: 96px; height: 96px; border-radius: var(--radius-xl); }
+.side-nav { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-16) var(--space-16); }
+.side-foot { flex: none; padding: var(--space-8) var(--space-16) var(--space-16); border-top: 1px solid var(--line); }
+button.k-nav__item { border: 0; background: transparent; font: inherit; font-weight: 500; width: 100%; text-align: left; cursor: pointer; }
+.k-nav__item--quiet { color: var(--ink-mute); }
+.k-nav__item .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dirty-dot { width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--info); margin-left: auto; flex: none; }
+.is-rail .brand { justify-content: center; padding: 0; }
+.is-rail .side-nav, .is-rail .side-foot { padding-inline: calc((var(--size-rail) - var(--size-control)) / 2); }
+.is-rail .lbl { display: none; }
+.is-rail .k-nav__item { width: var(--size-control); padding: 0; justify-content: center; }
+.is-rail .k-nav__item .k-count { position: absolute; top: calc(var(--space-4) * -1); right: calc(var(--space-4) * -1); min-width: 16px; height: 16px; font-size: 0.625rem; margin: 0; padding: 0 var(--space-4); }
+.is-rail .k-nav__group { height: 1px; padding: 0; margin: var(--space-8) 0; overflow: hidden; background: var(--line); font-size: 0; }
+.is-rail .k-nav__group:first-child { display: none; }
+@media (max-width: 800px) { .nav-collapse { display: none; } }
+
+/* ----- Top bar ----- */
+@media (max-width: 900px) {
+  .tb-btn { width: var(--size-control); padding: 0; justify-content: center; }
+  .tb-lbl { display: none; }
+}
+
+/* ----- Status bar ----- */
+.stat .grow { flex: 1; }
+.sb-g { display: inline-flex; align-items: center; gap: var(--space-4); }
+.k-meter--warn > i { background: var(--signal); }
+.sb-sample { font-family: var(--font-sans); color: var(--ink-mute); }
+@media (max-width: 1000px) { .sb-disk { display: none; } }
+@media (max-width: 800px) { .sb-cpu, .sb-mem { display: none; } }
+@media (max-width: 560px) { .sb-today, .sb-7d { display: none; } }
+
+/* ----- Cards, rows ----- */
+.k-card__foot { padding: 0 var(--space-16) var(--space-16); }
+.card-pad { padding: var(--space-8); }
+.card-rows { padding: var(--space-8); }
+.rows { list-style: none; padding: 0; display: flex; flex-direction: column; }
+.empty { padding: var(--space-32); display: flex; flex-direction: column; gap: var(--space-8); align-items: flex-start; }
+.k-row { position: relative; }
+.k-row__aside { position: relative; z-index: 1; justify-content: flex-end; }
+.rows .k-row__meta { flex-wrap: nowrap; min-width: 0; }
+.rows .k-where { flex: none; }
+.meta-doing { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.row-open { display: block; max-width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.row-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-md); }
+.row-open:focus-visible { outline: none; }
+.row-open:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
+.row-cost { min-width: 56px; text-align: right; }
+.row-act { display: flex; justify-content: flex-end; min-width: 96px; }
+.gh-ic { display: grid; place-items: center; color: var(--ink-mute); }
+.k-row--gh .row-open { color: var(--ink-soft); font-weight: 400; }
+.k-row--gh.is-fresh .row-open { color: var(--ink); font-weight: 500; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+
+/* ----- Zentrale ----- */
+.hero { display: flex; flex-direction: column; gap: var(--space-8); }
+.zgrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-24); align-items: start; }
+.zgrid--even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.zcol { display: flex; flex-direction: column; gap: var(--space-24); min-width: 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: var(--space-16); }
+.links { padding: var(--space-8); display: flex; flex-direction: column; gap: var(--space-4); }
+.link-row { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8); border-radius: var(--radius-md); color: var(--ink); text-decoration: none; }
+.link-row:hover { background: var(--surface-2); }
+.link-row > .k-icon:last-child { color: var(--ink-mute); }
+.needs { list-style: none; padding: var(--space-8) var(--space-16) var(--space-8); }
+.need { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-8) var(--space-16); align-items: center; padding: var(--space-16) 0; border-top: 1px solid var(--line); }
+.need:first-child { border-top: 0; }
+.need__icon { display: grid; place-items: center; height: 20px; align-self: start; color: var(--signal); }
+.need__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.need__code { padding: 0 var(--space-4); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); }
+.need__act { display: flex; align-items: center; gap: var(--space-8); }
+.answer { grid-column: 2 / -1; display: flex; flex-direction: column; gap: var(--space-8); }
+.answer__opts { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.answer__row { display: flex; gap: var(--space-8); }
+@media (max-width: 1180px) { .zgrid, .zgrid--even { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .need { grid-template-columns: auto minmax(0, 1fr); }
+  .need__act { grid-column: 2; }
+}
+
+/* ----- Fleet ----- */
+.fleet { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; }
+.fleet.has-detail { grid-template-columns: minmax(0, 1fr) 400px; }
+.fleet__main { display: flex; flex-direction: column; gap: var(--space-16); min-height: 0; min-width: 0; padding: var(--space-24) var(--space-24) 0; }
+.fleet__scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--space-24); }
+.detail { display: flex; flex-direction: column; gap: var(--space-16); min-height: 0; overflow: auto; padding: var(--space-24); background: var(--surface-1); border-left: 1px solid var(--line); }
+.detail__head { display: flex; align-items: center; gap: var(--space-8); }
+.detail__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-16); }
+.facts dd { overflow-wrap: anywhere; }
+.tx { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-8) var(--space-16); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.tx__line { display: flex; gap: var(--space-8); }
+.tx__k { flex: none; width: 56px; color: var(--ink-mute); }
+.tx__v { min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.k-notice .k-btn { flex: none; }
+@media (max-width: 1000px) {
+  .fleet.has-detail { grid-template-columns: minmax(0, 1fr); }
+  .detail { position: absolute; inset: 0; z-index: 2; border-left: 0; background: var(--bg); }
+}
+
+/* ----- GitHub ----- */
+.gh-head { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
+@media (max-width: 900px) {
+  .k-row--gh { grid-template-columns: auto minmax(0, 1fr); }
+  .k-row--gh .k-row__aside { grid-column: 2; justify-content: flex-start; flex-wrap: wrap; }
+  .k-row--gh .k-row__aside .k-btn--icon { margin-left: auto; }
+}
+
+/* ----- Pipeline ----- */
+.board { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)); gap: var(--space-16); align-items: start; overflow-x: auto; padding-bottom: var(--space-8); }
+.col { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.col__head { display: flex; align-items: center; gap: var(--space-8); }
+.col__list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-8); }
+.task { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-16); }
+.task__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-8); }
+.task__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); color: var(--ink-mute); }
+.task__foot .k-where { min-width: 0; }
+
+/* ----- Schedules ----- */
+.sched { grid-template-columns: auto minmax(0, 1fr) auto; }
+.sched__aside { gap: var(--space-24); }
+.sched__last { display: inline-flex; align-items: center; gap: var(--space-8); }
+@media (max-width: 1100px) {
+  .sched { grid-template-columns: auto minmax(0, 1fr); }
+  .sched__aside { grid-column: 2; justify-content: flex-start; flex-wrap: wrap; gap: var(--space-8) var(--space-16); }
+  .sched__aside .k-btn { margin-left: auto; }
+}
+
+/* ----- Insights ----- */
+.ins-head { align-items: flex-end; }
+.ins-select { width: 240px; }
+.ins-range { line-height: var(--size-control); }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-16); }
+.kpi { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-16); }
+.chart { --chart-h: 240px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-8); padding: var(--space-24) var(--space-16) var(--space-16); }
+.chart__y { position: relative; height: var(--chart-h); min-width: 48px; color: var(--ink-mute); }
+.chart__y span { position: absolute; right: 0; transform: translateY(-50%); }
+.chart__plot { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: var(--space-8); align-items: end; height: var(--chart-h); border-bottom: 1px solid var(--line-strong); background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 20%; }
+.bar-col { display: flex; align-items: flex-end; justify-content: center; height: 100%; }
+.bar { position: relative; width: 100%; max-width: 48px; min-height: 2px; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--info); }
+.bar--today { background: var(--ink); }
+.bar:hover::after, .bar:focus-visible::after { content: attr(data-v); position: absolute; bottom: calc(100% + var(--space-4)); left: 50%; transform: translateX(-50%); z-index: 2; padding: var(--space-4) var(--space-8); border-radius: var(--radius-sm); background: var(--surface-3); color: var(--ink); font: 0.75rem/1rem var(--font-mono); white-space: nowrap; }
+.chart__x { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: var(--space-8); text-align: center; color: var(--ink-mute); }
+.chart__x .is-today { color: var(--ink); font-weight: 500; }
+.seq { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto auto; }
+.seq__tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); color: var(--ink-mute); }
+.tool { padding: 0 var(--space-4); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); }
+.seq__bar { height: 4px; border-radius: var(--radius-full); background: var(--surface-3); overflow: hidden; }
+.seq__bar > i { display: block; height: 100%; background: var(--info); }
+.seq__n { min-width: 40px; text-align: right; }
+.seq__avg { min-width: 72px; text-align: right; }
+@media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .seq { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .seq__bar { display: none; }
+  .chart__x span:nth-child(even) { visibility: hidden; }
+  .ins-range { display: none; }
+}
+
+/* ----- History table ----- */
+.hist-search { max-width: 360px; width: 100%; }
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { padding: var(--space-8) var(--space-16); text-align: left; font: 600 0.6875rem/1rem var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mute); border-bottom: 1px solid var(--line); }
+.tbl td { padding: var(--space-8) var(--space-16); border-top: 1px solid var(--line); vertical-align: middle; }
+.tbl tbody tr:first-child td { border-top: 0; }
+.tbl tbody tr:hover { background: var(--surface-2); }
+.tbl__title { font-weight: 500; }
+.tbl .k-where { display: flex; }
+.tbl__num { text-align: right; }
+.tbl__empty { text-align: center; color: var(--ink-soft); padding: var(--space-32); }
+.tbl--raw td { overflow-wrap: anywhere; }
+@media (max-width: 1000px) { .col-where { display: none; } }
+@media (max-width: 720px) { .col-project, .col-ended { display: none; } }
+
+/* ----- Wizard ----- */
+.wiz { max-width: 640px; padding-top: var(--space-24); }
+.wiz__head { display: flex; align-items: center; gap: var(--space-24); }
+.wiz__head .title { margin-bottom: var(--space-4); }
+.wiz__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: center; margin-top: var(--space-8); }
+.k-step__body p { margin: 0; }
+.summary { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-8); }
+.summary li { display: flex; align-items: flex-start; gap: var(--space-8); }
+.summary .k-icon { margin-top: 2px; }
+@media (max-width: 520px) { .wiz__head { flex-direction: column; align-items: flex-start; } }
+
+/* ----- Form extras ----- */
+.k-textarea { height: auto; min-height: 96px; padding: var(--space-8); resize: vertical; }
+.k-seg { display: inline-flex; align-self: flex-start; gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.k-seg__btn { display: inline-flex; align-items: center; gap: var(--space-8); height: var(--size-control-sm); padding: 0 var(--space-8); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-soft); font: 500 0.75rem/1rem var(--font-sans); cursor: pointer; }
+.k-seg__btn:hover { color: var(--ink); }
+.k-seg__btn[aria-checked="true"] { background: var(--surface-3); color: var(--ink); }
+.k-seg__btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+select.k-select { cursor: pointer; }
+
+/* ----- Dialogs ----- */
+.scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--space-16); background: color-mix(in srgb, var(--bg) 72%, transparent); }
+.scrim--top { place-items: start center; padding-top: 12vh; }
+.scrim.is-entering { animation: k-fade 200ms ease; }
+.scrim.is-entering .dlg { animation: k-rise 200ms ease; }
+@keyframes k-fade { from { opacity: 0; } }
+@keyframes k-rise { from { opacity: 0; transform: translateY(var(--space-8)); } }
+.dlg { width: min(480px, 100%); }
+.dlg:focus { outline: none; }
+.dlg .k-dialog__body { gap: var(--space-16); }
+.dlg--pal { width: min(560px, 100%); }
+.dlg--settings { width: min(960px, 100%); height: min(640px, calc(100dvh - 64px)); }
+.dlg--settings .set-body { flex: 1; min-height: 0; flex-direction: row; gap: 0; padding: 0; overflow: hidden; }
+.set-nav { flex: none; width: 208px; padding: 0 var(--space-16) var(--space-16) var(--space-24); overflow-y: auto; }
+.set-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-24); overflow: auto; padding: var(--space-8) var(--space-24) var(--space-24); border-left: 1px solid var(--line); }
+.set-pane:focus { outline: none; }
+.set-pane > .grp + .grp, .set-pane > .k-notice + .grp { padding-top: var(--space-24); border-top: 1px solid var(--line); }
+.set-sub { position: relative; display: flex; flex-direction: column; margin: var(--space-4) 0 var(--space-8) var(--space-16); padding-left: var(--space-8); border-left: 1px solid var(--line); }
+.set-sub .k-nav__item { height: 28px; font-size: 0.75rem; line-height: 1rem; color: var(--ink-mute); }
+.set-sub .k-nav__item:hover { color: var(--ink); }
+.set-sub .k-nav__item[aria-current="location"] { color: var(--ink); background: var(--surface-2); }
+.set-sub .k-nav__item[aria-current="location"]::before { content: ""; position: absolute; left: calc(var(--space-8) * -1 - 1px); top: 6px; bottom: 6px; width: 2px; border-radius: var(--radius-full); background: var(--brick); }
+.set-jump { display: none; gap: var(--space-8); }
+.set-foot { align-items: center; }
+.grp { display: flex; flex-direction: column; gap: var(--space-16); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); }
+.set-row__text { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.set-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-8); }
+.set-item { display: flex; align-items: center; gap: var(--space-16); padding: var(--space-8) var(--space-16); border-radius: var(--radius-md); background: var(--surface-2); }
+.set-item__ic { display: grid; place-items: center; color: var(--ink-mute); }
+.set-item__aside { display: flex; align-items: center; gap: var(--space-8); margin-left: auto; flex: none; }
+.set-item .k-pill { vertical-align: middle; margin-left: var(--space-4); }
+.disc > summary { display: flex; align-items: center; gap: var(--space-8); height: var(--size-control); padding: 0 var(--space-8); border-radius: var(--radius-md); font-weight: 500; cursor: pointer; list-style: none; }
+.disc > summary::-webkit-details-marker { display: none; }
+.disc > summary:hover { background: var(--surface-2); }
+.disc > summary .k-icon { color: var(--ink-mute); transition: transform 120ms ease; }
+.disc[open] > summary .k-icon { transform: rotate(90deg); }
+.disc__body { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-8) 0 var(--space-8) var(--space-24); }
+.theme-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-16); }
+.theme-card { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-8); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface-2); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.theme-card:hover { background: var(--surface-3); }
+.theme-card[aria-checked="true"] { border-color: var(--brick); background: var(--surface-3); }
+.theme-card__label { display: flex; align-items: center; gap: var(--space-8); padding: 0 var(--space-4); font-weight: 500; }
+.theme-card__check { margin-left: auto; color: var(--brick); }
+.theme-prev { position: relative; display: block; height: 64px; overflow: hidden; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--bg); }
+.theme-prev i { position: absolute; display: block; }
+.pv-side { left: 0; top: 0; bottom: 0; width: 24px; background: var(--surface-1); border-right: 1px solid var(--line); }
+.pv-l1 { left: var(--space-32); top: var(--space-8); width: 40%; height: var(--space-8); border-radius: var(--radius-sm); background: var(--ink-mute); }
+.pv-l2 { left: var(--space-32); top: var(--space-24); width: 60%; height: var(--space-8); border-radius: var(--radius-sm); background: var(--surface-3); }
+.pv-chip { left: var(--space-32); top: 40px; width: var(--space-24); height: var(--space-8); border-radius: var(--radius-sm); background: var(--brick); }
+.theme-prev--split { display: grid; grid-template-columns: 1fr 1fr; }
+.theme-prev--split > span { position: relative; background: var(--bg); }
+.theme-prev--split > span:last-child .pv-l1 { left: var(--space-8); }
+.theme-prev--split > span:last-child .pv-chip { left: var(--space-8); }
+.plan { padding-left: var(--space-24); display: flex; flex-direction: column; gap: var(--space-8); }
+@media (max-width: 720px) {
+  .scrim { padding: var(--space-8); }
+  .dlg--settings { height: calc(100dvh - var(--space-16)); }
+  .dlg--settings .set-body { flex-direction: column; }
+  .set-nav { display: flex; width: auto; padding: var(--space-4) var(--space-16) var(--space-8); overflow-x: auto; overflow-y: hidden; flex-direction: row; gap: var(--space-4); }
+  .set-nav .k-nav__item { width: auto; flex: none; }
+  .set-nav .k-nav__item[aria-current="page"]::before { display: none; }
+  .set-pane { border-left: 0; border-top: 1px solid var(--line); padding: var(--space-16); }
+  .set-sub { display: none; }
+  .set-jump { display: flex; flex-wrap: nowrap; overflow-x: auto; flex: none; position: sticky; top: calc(var(--space-16) * -1); z-index: 1; margin: calc(var(--space-16) * -1) calc(var(--space-16) * -1) 0; padding: var(--space-8) var(--space-16); background: var(--surface-1); border-bottom: 1px solid var(--line); }
+  .set-jump .k-chip { flex: none; }
+  .theme-cards { grid-template-columns: minmax(0, 1fr); }
+  .dlg .k-dialog__head, .dlg .k-dialog__body { padding-inline: var(--space-16); }
+  .dlg--settings .set-body { padding-inline: 0; }
+  .dlg .k-dialog__foot { padding-inline: var(--space-16); }
+  .set-row { align-items: flex-start; }
+}
+
+/* ----- Command palette ----- */
+.pal__head { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--line); color: var(--ink-mute); }
+.pal__input { flex: 1; min-width: 0; height: var(--size-control); border: 0; background: transparent; color: var(--ink); font: 0.875rem/1.25rem var(--font-sans); }
+.pal__input::placeholder { color: var(--ink-mute); }
+.pal__list { display: flex; flex-direction: column; max-height: 320px; overflow: auto; padding: var(--space-8); }
+.pal__item { display: flex; align-items: center; gap: var(--space-8); height: var(--size-control); padding: 0 var(--space-8); border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.pal__item:hover, .pal__item:focus-visible { background: var(--surface-2); }
+.pal__item .k-icon { color: var(--ink-mute); }
+.pal__empty { padding: var(--space-16) var(--space-8); }
+
+/* ----- Portals: fixed, never add height ----- */
+#menu .menu { position: fixed; z-index: 60; min-width: 224px; display: flex; flex-direction: column; padding: var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-2); box-shadow: var(--shadow-overlay); }
+.menu__item { display: flex; align-items: center; gap: var(--space-8); height: var(--size-control); padding: 0 var(--space-8); border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.menu__item:hover { background: var(--surface-3); }
+.menu__item .k-icon { color: var(--ink-mute); }
+#toast { position: fixed; left: 0; right: 0; bottom: calc(var(--size-statusbar) + var(--space-16)); z-index: 90; display: flex; justify-content: center; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: var(--space-8); max-width: min(560px, calc(100vw - 32px)); padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-3); box-shadow: var(--shadow-overlay); }
+.toast.is-new { animation: k-rise 200ms ease; }
+.tip { position: fixed; z-index: 95; padding: var(--space-4) var(--space-8); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-3); color: var(--ink); font: 500 0.75rem/1rem var(--font-sans); white-space: nowrap; pointer-events: none; }
+#notes, #notepop { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
+.nm { position: fixed; pointer-events: auto; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-full); background: var(--signal-fill); color: var(--on-signal); font: 600 0.6875rem/1 var(--font-mono); cursor: pointer; }
+.nm[aria-expanded="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.notepop { position: fixed; pointer-events: auto; display: flex; flex-direction: column; gap: var(--space-8); width: min(320px, calc(100vw - 16px)); padding: var(--space-16); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface-2); box-shadow: var(--shadow-overlay); }
+
+/* ----- Narrow ----- */
+@media (max-width: 720px) {
+  .k-row__aside .row-cost { display: none; }
+}
+@media (max-width: 520px) {
+  .pane { padding: var(--space-16); }
+  .fleet__main { padding: var(--space-16) var(--space-16) 0; }
+  .detail { padding: var(--space-16); }
+  .row-act:has(.k-pill) { display: none; }
+  .kpis { grid-template-columns: minmax(0, 1fr); }
+  .ins-select { width: 100%; }
+  .stats { gap: var(--space-8); }
+  .facts { gap: var(--space-8) var(--space-16); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrim.is-entering, .scrim.is-entering .dlg, .toast.is-new { animation: none; }
+  .disc > summary .k-icon { transition: none; }
+}
+
+/* ----- Know-how ----- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+button.link-row { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.links--flush { padding: 0; }
+.kh-line { display: block; }
+.kh { position: relative; display: grid; grid-template-columns: 380px minmax(0, 1fr); height: 100%; }
+.kh__side { display: flex; flex-direction: column; gap: var(--space-16); min-height: 0; min-width: 0; padding: var(--space-24) var(--space-16) 0 var(--space-24); }
+.kh__scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--space-24); }
+.kh-ic { display: grid; place-items: center; height: 20px; align-self: start; }
+.kh-empty { padding: var(--space-16); }
+.kh-note { display: flex; flex-direction: column; gap: var(--space-16); min-height: 0; min-width: 0; overflow: auto; padding: var(--space-24) var(--space-32); background: var(--surface-1); border-left: 1px solid var(--line); }
+.kh-note > * { max-width: 760px; }
+.kh-body { display: flex; flex-direction: column; gap: var(--space-8); }
+.kh-body .heading { margin-top: var(--space-8); }
+.kh-ul { display: flex; flex-direction: column; gap: var(--space-4); padding-left: var(--space-24); color: var(--ink); }
+.kh-added { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-8) var(--space-16); border-left: 2px solid var(--info); background: var(--info-soft); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+@media (max-width: 1000px) {
+  .kh { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .kh__side { padding: var(--space-16) var(--space-16) 0; }
+  .kh__scroll { max-height: 220px; flex: none; padding-bottom: var(--space-16); }
+  .kh-note { border-left: 0; border-top: 1px solid var(--line); padding: var(--space-16); }
+}
+
+/* ----- Kontor session: composer on Zentrale, dock on every page ----- */
+.ks-z { display: flex; gap: var(--space-8); }
+.ks-z .k-input { flex: 1; min-width: 0; }
+.ks-compose .k-card__title .k-icon, .ks-av { color: var(--brick); }
+.ks-compose .k-card__head { gap: var(--space-16); }
+.app.has-dock { grid-template-columns: var(--sb) minmax(0, 1fr) 400px; grid-template-areas: "side main dock" "stat stat stat"; }
+.ks { grid-area: dock; display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--surface-1); border-left: 1px solid var(--line); }
+.ks__head { display: flex; align-items: center; gap: var(--space-8); height: var(--size-topbar); padding: 0 var(--space-8) 0 var(--space-16); border-bottom: 1px solid var(--line); flex: none; }
+.ks-av { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--radius-md); background: var(--brick-soft); }
+.ks__msgs { flex: 1; min-height: 0; overflow: auto; list-style: none; padding: var(--space-16); display: flex; flex-direction: column; gap: var(--space-16); }
+.ks-msg { display: flex; gap: var(--space-8); align-items: flex-start; }
+.ks-msg--user { justify-content: flex-end; }
+.ks-bubble { position: relative; display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; max-width: 100%; }
+.ks-msg--user .ks-bubble { max-width: 85%; padding: var(--space-8) var(--space-16); border-radius: var(--radius-lg); background: var(--surface-3); }
+.ks-msg__ctx { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.ks-chip { cursor: default; max-width: 100%; min-width: 0; }
+.ks-chip:hover { background: transparent; color: var(--ink-soft); }
+.ks-x { display: grid; place-items: center; width: 20px; height: 20px; margin-right: calc(var(--space-4) * -1); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-mute); cursor: pointer; }
+.ks-x:hover { background: var(--surface-3); color: var(--ink); }
+.ks-card { list-style: none; display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-8); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); }
+.ks-item { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
+.ks-card > .ks-item + .ks-item { padding-top: var(--space-8); border-top: 1px solid var(--line); }
+.ks-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.ks-diff { margin: 0; padding: var(--space-8); border-radius: var(--radius-sm); background: var(--patina-soft); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ks-done { color: var(--patina); }
+.ks__foot { flex: none; display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-8) var(--space-16) var(--space-16); border-top: 1px solid var(--line); }
+.ks__ctx { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); min-width: 0; }
+.ks__input { display: flex; gap: var(--space-8); align-items: flex-end; }
+.ks__input .k-textarea { flex: 1; min-width: 0; min-height: 0; height: 64px; resize: none; }
+@media (max-width: 1180px) {
+  .app.has-dock { grid-template-columns: var(--sb) minmax(0, 1fr); grid-template-areas: "side main" "stat stat"; }
+  .ks { position: fixed; z-index: 20; top: 0; right: 0; bottom: var(--size-statusbar); width: min(420px, 100vw); box-shadow: var(--shadow-overlay); }
+}
+.theme-cards--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 720px) { .theme-cards--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1640px) { .has-dock .zgrid, .has-dock .zgrid--even { grid-template-columns: minmax(0, 1fr); } }
+
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side" id="sidebar" aria-label="Sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="pane" id="pane" tabindex="-1"></main>
+  </div>
+  <aside class="ks" id="dock" aria-label="Kontor session" hidden></aside>
+  <footer class="k-statusbar stat" id="status"></footer>
+</div>
+<div id="layer"></div>
+<div id="menu"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="notes"></div>
+<div id="notepop"></div>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<script>
+{
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = n => n.toLocaleString('en-US');
+const sentence = parts => parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* The Kontor mark, inlined from public/icon.svg. */
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+  <!-- Kontor: a Speicherstadt warehouse on its island in the Fleet, canals arriving from every side,
+       the lit loading hatch in the middle. Flat on a 32px grid; scripts/gen-icons.mjs renders the PNGs. -->
+  <rect x="100" y="100" width="824" height="824" fill="#16213D"/>
+  <g fill="#2C4373">
+    <rect x="492" y="-48" width="40" height="300" transform="rotate(28 512 512)"/>
+    <rect x="492" y="-48" width="40" height="300" transform="rotate(104 512 512)"/>
+    <rect x="492" y="-48" width="40" height="300" transform="rotate(196 512 512)"/>
+    <rect x="492" y="-48" width="40" height="300" transform="rotate(283 512 512)"/>
+  </g>
+  <circle cx="512" cy="512" r="280" fill="none" stroke="#2C4373" stroke-width="40"/>
+  <circle cx="512" cy="152" r="20" fill="#A5B4FC" transform="rotate(104 512 512)"/>
+  <path d="M384 704V480h32v-32h32v-32h32v-32h64v32h32v32h32v32h32v224z" fill="#B4472F"/>
+  <path d="M512 304l32 80h-64z" fill="#5EAD9A"/>
+  <rect x="480" y="432" width="64" height="64" rx="8" fill="#3A1A14"/>
+  <rect x="480" y="528" width="64" height="64" rx="8" fill="#FBBF24"/>
+  <rect x="480" y="624" width="64" height="80" rx="8" fill="#3A1A14"/>
+</svg>`;
+
+/* Lucide (ISC) geometry, drawn at 16px with stroke 1.75 by .k-icon. */
+const ICONS = {
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  laptop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  radio: '<circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/>',
+  pr: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/>',
+  issue: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/>',
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  fleet: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  kanban: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 7v7M12 7v4M16 7v9"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  chart: '<path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
+  sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+  alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  terminal: '<path d="m4 17 6-6-6-6M12 19h8"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+  chevron: '<path d="m9 18 6-6-6-6"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  plug: '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"/>',
+  bot: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M12 4v4M8 14h.01M16 14h.01"/>',
+  zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+  panel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+  layout: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  ellipsis: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  ext: '<path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  play: '<path d="M6 3 20 12 6 21z"/>',
+  message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  key: '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  pencil: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
+  arrowLeft: '<path d="m12 19-7-7 7-7M19 12H5"/>',
+  checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  xCircle: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+  book: '<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  db: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>',
+  branch: '<path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+  stop: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+  eye: '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',
+  smartphone: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  sparkle: '<path d="M9.94 14.5A2 2 0 0 0 8.5 13.06L2.36 11.48a.5.5 0 0 1 0-.96L8.5 8.94A2 2 0 0 0 9.94 7.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 7.5A2 2 0 0 0 15.5 8.94l6.14 1.58a.5.5 0 0 1 0 .96L15.5 13.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/>',
+  send: '<path d="M14.54 21.69a.5.5 0 0 0 .94-.02l6.5-19a.5.5 0 0 0-.64-.63l-19 6.5a.5.5 0 0 0-.02.94l7.93 3.18a2 2 0 0 1 1.11 1.11z"/><path d="m21.85 2.15-10.94 10.93"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+};
+const ic = (n, cls = '') => `<svg class="k-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+
+/* ---------- Sample data ---------- */
+const PROJECTS = [
+  { id: 'kontor', path: '~/code/kontor' },
+  { id: 'ops-scripts', path: '~/code/ops-scripts' },
+  { id: 'acp-go-sdk', path: '~/code/acp-go-sdk' },
+  { id: 'homepage', path: '~/code/homepage' },
+];
+const PROJECT_IDS = PROJECTS.map(p => p.id);
+const projectPath = id => (PROJECTS.find(p => p.id === id) || {}).path || '~/code/' + id;
+const SPAWNERS = ['Claude Code · personal', 'Claude Code · work', 'Ollama · qwen3'];
+
+const KIND = { mac: { icon: 'laptop' }, remote: { icon: 'radio' }, cloud: { icon: 'cloud' } };
+const STATUS_LABEL = { working: 'Working', waiting: 'Needs you', idle: 'Idle', error: 'Failed' };
+const STATUS_ORDER = { waiting: 0, working: 1, error: 2, idle: 3 };
+
+const A = (id, project, title, kind, where, st, doing, cost, model, age, need) =>
+  ({ id, project, title, kind, where, st, doing, cost, model, age, need });
+const AGENTS = [
+  A('a1', 'kontor', 'feat/github-all-repos', 'mac', 'This Mac', 'working', 'Edit server/internal/api/github/handler.go', 4.12, 'Sonnet 5.5', '38 min'),
+  A('a2', 'kontor', 'fix/hooks-install', 'mac', 'This Mac', 'waiting', 'Wants to run: Bash rm -rf build/', 1.37, 'Sonnet 5.5', '14 min', 'n-perm'),
+  A('a3', 'kontor', 'Settings IA', 'mac', 'This Mac', 'waiting', 'Plan ready for review', 2.90, 'Opus 4.7', '52 min', 'n-plan'),
+  A('a4', 'kontor', 'refactor/design-tokens', 'mac', 'Ollama · qwen3', 'working', 'Run pnpm typecheck', 0, 'qwen3:32b', '21 min'),
+  A('a5', 'acp-go-sdk', 'fix/flaky-stream-test', 'mac', 'This Mac', 'working', 'Run go test -race ./...', 6.45, 'Sonnet 5.5', '1 h 05 min'),
+  A('a6', 'acp-go-sdk', 'feat/session-resume', 'mac', 'This Mac', 'idle', 'Idle for 12 min', 3.02, 'Sonnet 5.5', '2 h'),
+  A('a7', 'homepage', 'feat/dark-mode', 'mac', 'This Mac', 'idle', 'Idle for 25 min', 1.18, 'Sonnet 5.5', '3 h'),
+  A('a8', 'homepage', 'copy/hero', 'mac', 'This Mac', 'idle', 'Idle for 41 min', 0.64, 'Haiku 4.8', '3 h'),
+  A('a9', 'ops-scripts', 'lint-shell', 'mac', 'This Mac', 'idle', 'Idle for 1 h', 0.21, 'Haiku 4.8', '4 h'),
+  A('a10', 'kontor', 'docs/readme-update', 'mac', 'This Mac', 'error', 'Tests failed: 3 failing in useFleet.spec.ts', 2.05, 'Sonnet 5.5', '1 h 20 min'),
+  A('a11', 'kontor', 'chore/deps', 'mac', 'This Mac', 'idle', 'Idle for 2 h', 0.77, 'Haiku 4.8', '5 h'),
+  A('a12', 'ops-scripts', 'backup-check', 'mac', 'Ollama · qwen3', 'working', 'Read scripts/backup.sh', 0, 'qwen3:32b', '9 min'),
+  A('a13', 'acp-go-sdk', 'docs/readme', 'mac', 'This Mac', 'idle', 'Idle for 3 h', 0.35, 'Haiku 4.8', '6 h'),
+  A('a14', 'homepage', 'perf/images', 'mac', 'This Mac', 'idle', 'Idle for 4 h', 0.52, 'Sonnet 5.5', '7 h'),
+  A('a15', 'ops-scripts', 'rotate certs', 'remote', 'Remote control · iPhone', 'waiting', 'Asks: “Overwrite the existing keychain?”', 0.88, 'Sonnet 5.5', '27 min', 'n-ask'),
+  A('a16', 'homepage', 'dark mode', 'remote', 'Remote control · iPad', 'working', 'Edit src/styles/tokens.css', 1.94, 'Sonnet 5.5', '17 min'),
+  A('a17', 'kontor', 'mobile review', 'remote', 'Remote control · MacBook Air', 'idle', 'Idle for 33 min', 0.41, 'Haiku 4.8', '2 h'),
+  A('a18', 'kontor', 'PR #591 review', 'cloud', 'Cloud · work account', 'waiting', 'Opened lx-wnk/kontor#591, waiting for your review', 3.66, 'Opus 4.7', '1 h 40 min', 'n-pr'),
+  A('a19', 'acp-go-sdk', 'fix flaky stream test', 'cloud', 'Cloud · personal', 'working', 'Run go test -race ./...', 5.20, 'Sonnet 5.5', '44 min'),
+  A('a20', 'homepage', 'refactor hero', 'cloud', 'Cloud · work account', 'idle', 'Idle for 12 min', 0.88, 'Sonnet 5.5', '2 h'),
+  A('a21', 'kontor', 'cloud session import', 'cloud', 'Cloud · work account', 'working', 'Edit server/internal/api/cloudsessions/import.go', 2.31, 'Sonnet 5.5', '31 min'),
+  A('a22', 'ops-scripts', 'rotate certs dry-run', 'cloud', 'Cloud · personal', 'idle', 'Idle for 2 h', 0.49, 'Haiku 4.8', '5 h'),
+  A('a23', 'kontor', 'dependabot batch', 'cloud', 'Cloud · work account', 'idle', 'Idle for 3 h', 1.02, 'Sonnet 5.5', '6 h'),
+];
+const LIVE_IDS = ['a1', 'a16', 'a19', 'a4'];
+
+/* Per-project transcript lines; the last line is built from the agent's own state. */
+const TX = {
+  kontor: [['Read', 'src/features/settings/settingLabels.ts'], ['Grep', '"SETTING_LABELS" in src'], ['Edit', 'src/features/settings/SettingsDialog.vue  +62 −14'], ['Bash', 'pnpm typecheck  (0 errors)']],
+  'acp-go-sdk': [['Read', 'stream/reader.go'], ['Grep', '"flaky" in stream'], ['Edit', 'stream/reader_test.go  +21 −9'], ['Bash', 'go vet ./...  (ok)']],
+  homepage: [['Read', 'src/styles/tokens.css'], ['Grep', '"--ink" in src'], ['Edit', 'src/components/Hero.astro  +18 −4'], ['Bash', 'pnpm build  (ok, 2.1 s)']],
+  'ops-scripts': [['Read', 'scripts/rotate-certs.sh'], ['Grep', '"keychain" in scripts'], ['Edit', 'scripts/rotate-certs.sh  +12 −3'], ['Bash', 'shellcheck scripts/*.sh  (ok)']],
+};
+const TX_LAST = { working: 'Now', waiting: 'Waiting', idle: 'Idle', error: 'Error' };
+
+/* What waits on the user. Each belongs to one agent. */
+const NEEDS = [
+  { id: 'n-perm', type: 'perm', agent: 'a2', icon: 'shield', title: 'Allow Bash command?', code: 'rm -rf build/', where: 'kontor · fix/hooks-install', loc: 'This Mac', locIcon: 'laptop', age: '2 min ago', short: 'a permission request', rowAction: 'Review request' },
+  { id: 'n-ask', type: 'ask', agent: 'a15', icon: 'message', title: 'Overwrite the existing keychain?', where: 'ops-scripts · rotate certs', loc: 'Remote control · iPhone', locIcon: 'radio', age: '6 min ago', short: 'a question from your iPhone', rowAction: 'Answer', options: ['Overwrite', 'Keep existing', 'Create a new keychain'] },
+  { id: 'n-plan', type: 'plan', agent: 'a3', icon: 'kanban', title: 'Plan ready: Settings IA', where: 'kontor · pipeline task', loc: 'This Mac', locIcon: 'laptop', age: '8 min ago', short: 'a plan to review', rowAction: 'Review plan' },
+  { id: 'n-pr', type: 'pr', agent: 'a18', icon: 'pr', title: 'Review requested: lx-wnk/kontor#591', where: 'Settings: five sections instead of 22 · @mira', loc: 'GitHub', locIcon: 'pr', age: '12 min ago', short: 'a pull request to review', rowAction: 'Review PR' },
+];
+const PLAN_STEPS = [
+  'Collapse the 22 settings sections into General, Agents, Integrations, Access and Advanced.',
+  'Move Workflow patterns to Insights and fold the read-only Registry into the section it lists.',
+  'Show raw setting keys only in Advanced, next to their labels.',
+  'Save per section: one primary action, disabled until something changes.',
+];
+
+/* GitHub: every repository the user is involved in; rows from excluded repositories are hidden. */
+const G = (id, cat, type, repo, n, title, author, upd, ci, rv, fresh, label) => ({ id, cat, type, repo, n, title, author, upd, ci, rv, fresh, label });
+const GH = [
+  G('g1', 'review', 'pr', 'lx-wnk/kontor', 591, 'Settings: five sections instead of 22', 'mira', '12 min ago', 'pass', 'requested', true),
+  G('g2', 'review', 'pr', 'acme/billing-api', 1204, 'Retry idempotent charges on 409', 'jonas', '1 h ago', 'pend', 'requested', true),
+  G('g3', 'review', 'pr', 'acme/design-tokens', 88, 'Add alpha line tokens', 'sofia', '3 h ago', 'pass', 'requested', false),
+  G('g4', 'mine', 'pr', 'lx-wnk/kontor', 590, 'Cloud sessions: import by link', 'you', '5 min ago', 'fail', 'awaiting', true),
+  G('g5', 'mine', 'pr', 'lx-wnk/acp-go-sdk', 142, 'Fix flaky stream test', 'you', '44 min ago', 'fail', 'awaiting', true),
+  G('g6', 'mine', 'pr', 'lx-wnk/homepage', 77, 'Dark mode tokens', 'you', '2 h ago', 'pass', 'approved', false),
+  G('g7', 'mine', 'pr', 'lx-wnk/ops-scripts', 31, 'Rotate certs script', 'you', '4 h ago', 'pend', 'awaiting', true),
+  G('g8', 'mine', 'pr', 'acme/billing-api', 1198, 'Redact card numbers in logs', 'you', 'Yesterday', 'pass', 'changes', false),
+  G('g9', 'assigned', 'issue', 'lx-wnk/kontor', 574, 'Cloud sessions never list remote-control sessions', 'mira', '1 h ago', null, null, true, 'bug'),
+  G('g10', 'assigned', 'issue', 'lx-wnk/kontor', 569, 'Wizard re-check does not stop polling', 'you', '3 h ago', null, null, true, 'bug'),
+  G('g11', 'assigned', 'issue', 'lx-wnk/acp-go-sdk', 139, 'Support session resume', 'lars', 'Yesterday', null, null, false, 'feature'),
+  G('g12', 'assigned', 'issue', 'acme/billing-api', 1190, 'Webhook signature drift after rotation', 'jonas', 'Yesterday', null, null, true, 'bug'),
+  G('g13', 'mention', 'pr', 'lx-wnk/homepage', 80, 'Hero copy for the Kontor page', 'mira', '2 h ago', 'pass', 'awaiting', false),
+  G('g14', 'mention', 'issue', 'acme/design-tokens', 91, 'Contrast of ink-mute on surface-3', 'sofia', '2 days ago', null, null, true, 'a11y'),
+];
+const GH_FILTERS = [
+  { id: 'review', label: 'Review requested', icon: 'hand' },
+  { id: 'mine', label: 'Your pull requests', icon: 'pr' },
+  { id: 'assigned', label: 'Assigned issues', icon: 'issue' },
+  { id: 'mention', label: 'Mentioned', icon: 'user' },
+  { id: 'all', label: 'All', icon: 'list' },
+];
+const GH_BASE_TRACKED = 37;
+const GH_BASE_EXCLUDED = 2;
+const CI = { pass: ['working', 'Checks passing', 'check'], fail: ['error', 'Failing', 'xCircle'], pend: ['idle', 'Pending', 'clock'] };
+const RV = { requested: ['waiting', 'Review requested'], approved: ['working', 'Approved'], awaiting: ['idle', 'Awaiting review'], changes: ['info', 'Changes requested'] };
+
+/* Pipeline */
+const T = (id, col, title, project, prio, agent, st, need) => ({ id, col, title, project, prio, agent, st, need });
+const COLS = [['backlog', 'Backlog'], ['ready', 'Ready'], ['plan', 'Plan review'], ['progress', 'In progress'], ['done', 'Done']];
+const TASKS = [
+  T('t1', 'backlog', 'Tracker sync for GitHub Issues', 'kontor', 'Medium', 'Not assigned', 'idle'),
+  T('t2', 'backlog', 'Hub minimap labels', 'kontor', 'Low', 'Not assigned', 'idle'),
+  T('t3', 'ready', 'Wizard re-check on focus', 'kontor', 'High', 'Claude Code · work', 'idle'),
+  T('t4', 'ready', 'Rotate certs dry-run', 'ops-scripts', 'Medium', 'Claude Code · personal', 'idle'),
+  T('t5', 'plan', 'Settings IA', 'kontor', 'High', 'Claude Code · work', 'waiting', 'n-plan'),
+  T('t6', 'plan', 'Dark mode tokens', 'homepage', 'Medium', 'Claude Code · personal', 'working'),
+  T('t7', 'progress', 'GitHub: track all repositories', 'kontor', 'High', 'Claude Code · work', 'working'),
+  T('t8', 'progress', 'Fix flaky stream test', 'acp-go-sdk', 'High', 'Claude Code · personal', 'working'),
+  T('t9', 'progress', 'Hero copy refresh', 'homepage', 'Low', 'Ollama · qwen3', 'idle'),
+  T('t10', 'done', 'Cloud routines list', 'kontor', 'Medium', 'Claude Code · work', 'idle'),
+  T('t11', 'done', 'Hooks installer', 'kontor', 'High', 'Claude Code · work', 'idle'),
+  T('t12', 'done', 'Release notes script', 'kontor', 'Low', 'Claude Code · personal', 'idle'),
+];
+const OPEN_COLS = ['ready', 'plan', 'progress'];
+
+/* Schedules */
+const SCHEDULES = [
+  { id: 's1', name: 'Morning PR triage', project: 'kontor', when: 'Weekdays 08:47', last: 'ok', lastAt: 'Today 08:47', next: 'Monday 08:47' },
+  { id: 's2', name: 'Dependency audit', project: 'acp-go-sdk', when: 'Mondays 06:00', last: 'ok', lastAt: 'Dec 14, 06:00', next: 'Monday 06:00' },
+  { id: 's3', name: 'Fleet health check', project: 'ops-scripts', when: 'Every 4 hours', last: 'fail', lastAt: 'Today 12:00', next: 'Today 16:00' },
+  { id: 's4', name: 'Monthly cost report', project: 'kontor', when: 'First of the month, 09:00', last: 'ok', lastAt: 'Dec 1, 09:00', next: 'Jan 1, 09:00' },
+];
+
+/* Insights: cost per day Dec 5 to Dec 18; the last bar is today. */
+const DAILY = [420, 150, 1260, 1480, 1720, 1390, 1010, 240, 180, 1540, 1830, 1960, 1890, 2108.2];
+const DAILY_FIRST_DAY = 5;
+const INSIGHT_SCALE = { all: 1, kontor: 0.46, 'acp-go-sdk': 0.21, homepage: 0.2, 'ops-scripts': 0.13 };
+const TOOL_SEQS = [
+  [['Read', 'Grep', 'Edit'], 412, '$3.18'],
+  [['Read', 'Edit', 'Bash'], 336, '$2.74'],
+  [['Grep', 'Read', 'Edit', 'Bash'], 281, '$4.05'],
+  [['Bash', 'Read', 'Edit'], 197, '$2.31'],
+  [['WebFetch', 'Read', 'Write'], 88, '$1.62'],
+];
+
+/* History */
+const H = (title, project, kind, where, ended, cost, outcome) => ({ title, project, kind, where, ended, cost, outcome });
+const HISTORY = [
+  H('feat/hub-minimap', 'kontor', 'mac', 'This Mac', 'Today 11:42', 7.84, 'Finished'),
+  H('Fix flaky stream test', 'acp-go-sdk', 'cloud', 'Cloud · personal', 'Today 10:15', 5.20, 'Finished'),
+  H('rotate certs', 'ops-scripts', 'remote', 'Remote control · iPhone', 'Today 09:03', 1.12, 'Stopped'),
+  H('chore/deps', 'kontor', 'mac', 'This Mac', 'Yesterday 18:05', 0.77, 'Finished'),
+  H('refactor hero', 'homepage', 'cloud', 'Cloud · work account', 'Yesterday 16:40', 2.48, 'Finished'),
+  H('docs/readme-update', 'kontor', 'mac', 'This Mac', 'Yesterday 15:12', 2.05, 'Failed'),
+  H('backup-check', 'ops-scripts', 'mac', 'Ollama · qwen3', 'Yesterday 11:30', 0, 'Finished'),
+  H('feat/session-resume', 'acp-go-sdk', 'mac', 'This Mac', 'Dec 16, 17:48', 9.31, 'Finished'),
+  H('dark mode', 'homepage', 'remote', 'Remote control · iPad', 'Dec 16, 14:20', 3.07, 'Finished'),
+  H('Cloud routines list', 'kontor', 'cloud', 'Cloud · work account', 'Dec 16, 09:55', 4.66, 'Finished'),
+  H('lint-shell', 'ops-scripts', 'mac', 'This Mac', 'Dec 15, 16:02', 0.21, 'Finished'),
+  H('hooks installer', 'kontor', 'mac', 'This Mac', 'Dec 15, 11:37', 6.12, 'Failed'),
+  H('perf/images', 'homepage', 'mac', 'This Mac', 'Dec 14, 13:08', 1.43, 'Stopped'),
+  H('release notes script', 'kontor', 'cloud', 'Cloud · personal', 'Dec 12, 10:21', 2.77, 'Finished'),
+];
+
+/* Know-how: notes from the Obsidian vault and the agents that read or wrote them.
+   refs maps an agent id to 'read' or 'wrote'. Body lines: "## " heading, "- " list item, else a paragraph. */
+const KH_FOLDERS = [['all', 'All notes', 'book'], ['projects', 'Projects', 'folder'], ['decisions', 'Decisions', 'checkCircle'], ['lessons', 'Lessons', 'alert'], ['runbooks', 'Runbooks', 'terminal']];
+const KH = (id, folder, project, title, path, upd, refs, body, links) => ({ id, folder, project, title, path, upd, refs, body, links });
+const KNOWHOW = [
+  KH('kh1', 'projects', 'kontor', 'Kontor overview', 'Projects/kontor/Overview.md', '2 h ago', { a1: 'read', a3: 'read', a10: 'read', a21: 'wrote', a17: 'read' }, [
+    'Kontor is a local dashboard for Claude Code agents. The Go server reads session logs and process data; the Vue app shows them.',
+    '## Ground rules',
+    '- The server binds to 127.0.0.1, never 0.0.0.0.',
+    '- Every shared constant lives in exactly one place.',
+    '- Docs change in the same pull request as the code.',
+    '## Where things live',
+    '- Server: server/internal/…',
+    '- App: src/features/…',
+  ], ['kh2', 'kh3', 'kh4']),
+  KH('kh2', 'decisions', 'kontor', 'ADR-0021: list cloud sessions through the CLI', 'Projects/kontor/Decisions/ADR-0021.md', 'today', { a21: 'wrote', a18: 'read' }, [
+    'Kontor asks the claude CLI for the list of claude.ai sessions instead of reading a token itself.',
+    '## Why',
+    '- The terms forbid collecting or storing claude.ai session tokens.',
+    '- The CLI already holds the sign-in, per account.',
+    '## Consequences',
+    '- Listing costs no tokens: no prompt is sent.',
+    '- Inside a Claude Code session the CLI refuses, so tests run outside one.',
+  ], ['kh1']),
+  KH('kh3', 'lessons', 'kontor', 'Run go vet module-wide', 'Lessons/go-vet-module-wide.md', 'yesterday', { a1: 'read', a10: 'wrote', a5: 'read' }, [
+    'A narrow go test misses _test.go files in sibling packages that use a changed type.',
+    '- Run go vet ./... in every module before you report done.',
+  ], ['kh1']),
+  KH('kh4', 'decisions', 'kontor', 'Design tokens: ink, brick, signal', 'Projects/kontor/Decisions/Design tokens.md', '3 days ago', { a4: 'wrote', a16: 'read', a7: 'read' }, [
+    'Ink is the primary action. Brick marks where you are. Signal (gold) only ever means "needs you".',
+    '- Text reaches 4.5:1 on every ground in every theme.',
+    '- Palettes: Kontor, Graphite, Forest and Plum, each dark and light.',
+  ], ['kh1']),
+  KH('kh5', 'runbooks', 'ops-scripts', 'Rotate the signing certificates', 'Runbooks/rotate-certs.md', '1 week ago', { a15: 'read', a22: 'read' }, [
+    'Run once a year, before the Developer ID certificate expires.',
+    '- Export the new certificate with its intermediate.',
+    '- Keep the existing keychain; create a new one only for a fresh machine.',
+    '- Update the release secrets, then run a dry-run release.',
+  ], []),
+  KH('kh6', 'projects', 'acp-go-sdk', 'acp-go-sdk overview', 'Projects/acp-go-sdk/Overview.md', '4 days ago', { a5: 'read', a6: 'read', a19: 'read', a13: 'wrote' }, [
+    'A Go SDK for the Agent Client Protocol. Kontor uses it to talk to ACP agents.',
+    '- Every exported type has a test that round-trips its JSON.',
+  ], ['kh7']),
+  KH('kh7', 'lessons', 'acp-go-sdk', 'Flaky stream tests: drain the reader first', 'Lessons/flaky-stream.md', 'today', { a5: 'wrote', a19: 'read' }, [
+    'The stream test failed one run in twenty because it closed the pipe before the reader drained it.',
+    '- Wait for the reader goroutine before you assert.',
+  ], ['kh6']),
+  KH('kh8', 'projects', 'homepage', 'Homepage overview', 'Projects/homepage/Overview.md', '2 weeks ago', { a7: 'read', a8: 'read', a14: 'read', a16: 'read', a20: 'read' }, [
+    'The Astro site. Tokens come from the Kontor design system.',
+    '- Images go through the build pipeline, never straight into public/.',
+  ], ['kh4']),
+];
+
+/* The Kontor session: one main session that can see and steer everything. */
+const KS_SUGGEST = ['What needs me?', 'Stop the agents on homepage', 'Start an agent that fixes the failing tests', 'Summarise today'];
+const KS_HELLO = 'I am your Kontor session. I see every agent, the pipeline, GitHub and your vault. Ask me to start, stop or answer agents, or to change a note.';
+
+/* ---------- Routes, nav, sparring notes ---------- */
+const NEW_AGENT = { label: 'New agent', icon: 'plus', act: 'dlg', arg: 'new-agent' };
+const ROUTES = {
+  zentrale: { title: 'Zentrale', primary: NEW_AGENT },
+  fleet: { title: 'Fleet', primary: NEW_AGENT },
+  knowhow: { title: 'Know-how', primary: { label: 'New note', icon: 'plus', act: 'ks-new-note', arg: '' } },
+  github: { title: 'GitHub', primary: null },
+  pipeline: { title: 'Pipeline', primary: { label: 'New task', icon: 'plus', act: 'dlg', arg: 'new-task' } },
+  schedules: { title: 'Schedules', primary: { label: 'New schedule', icon: 'plus', act: 'dlg', arg: 'new-schedule' } },
+  insights: { title: 'Insights', primary: null },
+  history: { title: 'History', primary: null },
+  setup: { title: 'Setup', primary: null },
+  'ops-board': { title: 'Ops board', primary: NEW_AGENT },
+};
+const SECTIONS = [
+  { id: 'general', label: 'General', icon: 'sliders' },
+  { id: 'agents', label: 'Agents', icon: 'bot' },
+  { id: 'integrations', label: 'Integrations', icon: 'plug' },
+  { id: 'access', label: 'Access', icon: 'lock' },
+  { id: 'advanced', label: 'Advanced', icon: 'wrench' },
+];
+
+const NOTES = {
+  zentrale: [
+    { sel: '[data-note="hero"]', at: 'tr', text: 'One question per screen: what needs me? Zentrale leads with that number instead of a wall of widgets. Replaces the old Mission home.' },
+    { sel: '[data-note="ks-composer"]', at: 'tr', text: 'The main session is the first thing on Zentrale. Ask in words; the same session opens on every page with the button in the top bar or ⌘J.' },
+    { sel: '#need-card', at: 'tr', text: 'Gold means only "needs you". Each item carries its own action, so you can allow, deny or answer without opening the session first.' },
+    { sel: '[data-note-target="primary"]', at: 'tr', text: 'The page\'s one primary action is ink, not indigo. It is the highest-contrast thing on the screen and never takes a hue.' },
+    { sel: '.k-nav__item[aria-current="page"]', at: 'r', text: 'Brick marks where you are: the nav marker, a selected chip. It is never a status and never a button fill.' },
+    { sel: '#status', at: 'tl', text: 'The shell is exactly 100dvh: the document never scrolls, only this pane and the lists inside it. Fixes the stray page scroll of the old layout.' },
+  ],
+  fleet: [
+    { sel: '[data-note="chips"]', at: 'tr', text: 'Fleet replaces Dashboard and Cloud sessions: one list, and the where-label is the only difference between local, remote-control and cloud.' },
+    { sel: '[data-fk="nav-fleet"]', at: 'r', text: 'The gold count is the same Needs you number as on Zentrale, so the two screens can never disagree.' },
+    { sel: '[data-note="row-remote"]', at: 'tr', text: 'Everything that runs on a PC via remote control is listed, next to local and cloud sessions. Replaces the cloud view that showed nothing.' },
+    { sel: '[data-note="detail"]', at: 'tr', text: 'Details open in a panel inside the pane, not a modal, so the list keeps its place and filter.' },
+    { sel: '[data-note="agent-kh"]', at: 'tr', text: 'Know-how this agent read or wrote. A note opens in Know-how; Ask Kontor session hands this agent to the main session.' },
+    { sel: '[data-note="cloud-notice"]', at: 'tr', text: 'An empty-ish list says why and offers the one action that fills it, instead of a blank pane.' },
+  ],
+  knowhow: [
+    { sel: '[data-note="kh-list"]', at: 'tr', text: 'Know-how is the vault, first class: projects, decisions, lessons and runbooks. Each row says how many agents use the note.' },
+    { sel: '[data-note="kh-used"]', at: 'tr', text: 'Used by agents: who read or wrote this note. A row opens the agent in Fleet, where the same note is listed under Know-how.' },
+    { sel: '[data-note="kh-edit"]', at: 'tr', text: 'Edit with Kontor session attaches the note to the main session. It proposes a change, and nothing is written until you apply it.' },
+  ],
+  dock: [
+    { sel: '[data-note="ks-ctx"]', at: 'tl', text: 'The Kontor session is one main session on every page. Chips show what it is looking at; remove one to ask without it.' },
+    { sel: '[data-note="ks-msgs"]', at: 'tl', text: 'Actions come back as cards with their own buttons, so you confirm before anything is stopped, started or written.' },
+  ],
+  github: [
+    { sel: '[data-note="gh-head"]', at: 'tr', text: 'Kontor tracks every repository you are involved in. You exclude what you do not want; you no longer opt in repository by repository.' },
+    { sel: '[data-note="chips"]', at: 'tr', text: 'Five chips replace the old tabs and filters: review requested, your pull requests, assigned, mentioned, all.' },
+    { sel: '[data-note="gh-ci"]', at: 'tr', text: 'CI and review state are a word plus a colour, never a colour alone.' },
+    { sel: '[data-note-target="gh-menu"]', at: 'tr', text: 'Exclude from the row itself. The rule lands in Settings › Integrations › GitHub, where you can edit it as text.' },
+  ],
+  pipeline: [
+    { sel: '[data-note="board"]', at: 'tr', text: 'Five columns instead of eight stages. Cards are the same on every column; only the state changes.' },
+    { sel: '[data-note="plan-card"]', at: 'tr', text: 'Gold appears only where a plan waits on you. Approve it from Zentrale or here.' },
+    { sel: '[data-note-target="primary"]', at: 'tr', text: 'New task is the one primary action on this page.' },
+  ],
+  schedules: [
+    { sel: '[data-note="sched-list"]', at: 'tr', text: 'Cron expressions are shown in words ("Weekdays 08:47"). The raw cron lives in the edit view.' },
+    { sel: '[data-note-target="run-now"]', at: 'tr', text: 'Run now is secondary: nothing on this page competes with New schedule.' },
+  ],
+  insights: [
+    { sel: '[data-note="kpis"]', at: 'tr', text: 'Numbers are display plus mono with one caption each. Tabular figures keep columns aligned.' },
+    { sel: '[data-note="chart"]', at: 'tr', text: 'A plain HTML chart with a labelled axis. Hover or focus a bar for its exact value.' },
+    { sel: '[data-note="tools"]', at: 'tr', text: 'Top tool sequences moved here from Settings › Workflow patterns: it is analysis, not configuration.' },
+  ],
+  history: [
+    { sel: '[data-note="hist-search"]', at: 'tr', text: 'Search filters in place across title, project, where and outcome.' },
+    { sel: '[data-note="hist-table"]', at: 'tr', text: 'Past sessions use the same where-label as Fleet, so a cloud run and a local run read alike.' },
+  ],
+  setup: [
+    { sel: '[data-note="wiz-logo"]', at: 'tr', text: 'The mark appears at 96px only here, on the ground, never on a coloured block.' },
+    { sel: '[data-note="wiz-steps"]', at: 'tr', text: 'The wizard checks itself and shows exactly one current step. Done steps say what was found, so you can trust them.' },
+  ],
+  'prefs-general': [
+    { sel: '[data-note="set-nav"]', at: 'tr', text: '22 settings sections became 5. Appearance, notifications, updates and setup now live in General.' },
+    { sel: '[data-note="theme"]', at: 'tr', text: 'Appearance is labelled in here instead of a lone sun icon in the corner. It applies immediately.' },
+    { sel: '[data-note="palette"]', at: 'tr', text: 'Four palettes from the design system: Kontor, Graphite, Forest and Plum. Each has a dark and a light version, and every text colour passes 4.5:1 in all eight.' },
+    { sel: '#save-btn', at: 'tr', text: 'Save is per section and disabled until something changed.' },
+  ],
+  'prefs-agents': [
+    { sel: '[data-note="spawners"]', at: 'tr', text: 'Spawners, provider toggles, projects and system prompts are one section; before they were five.' },
+  ],
+  'prefs-integrations': [
+    { sel: '[data-note="gh-settings"]', at: 'tr', text: 'GitHub: sign-in status first, exclusions second, the base URL hidden behind Advanced.' },
+    { sel: '[data-note="hooks"]', at: 'tr', text: 'Claude Code hooks show their state in words with one action, instead of a separate page.' },
+  ],
+  'prefs-access': [
+    { sel: '[data-note="keys"]', at: 'tr', text: 'MCP keys, grants, saved permissions and remotes are everything that decides who may do what.' },
+  ],
+  'prefs-advanced': [
+    { sel: '[data-note="raw"]', at: 'tr', text: 'Raw setting keys appear only here, in mono, next to their labels. Everywhere else the UI says words.' },
+  ],
+};
+
+/* Command palette entries */
+const PALETTE = [
+  { id: 'zentrale', label: 'Go to Zentrale', icon: 'home', go: 'zentrale' },
+  { id: 'fleet', label: 'Go to Fleet', icon: 'fleet', go: 'fleet' },
+  { id: 'knowhow', label: 'Go to Know-how', icon: 'book', go: 'knowhow' },
+  { id: 'github', label: 'Go to GitHub', icon: 'pr', go: 'github' },
+  { id: 'ks', label: 'Open Kontor session', icon: 'sparkle', ks: true },
+  { id: 'pipeline', label: 'Go to Pipeline', icon: 'kanban', go: 'pipeline' },
+  { id: 'schedules', label: 'Go to Schedules', icon: 'clock', go: 'schedules' },
+  { id: 'insights', label: 'Go to Insights', icon: 'chart', go: 'insights' },
+  { id: 'history', label: 'Go to History', icon: 'history', go: 'history' },
+  { id: 'new-agent', label: 'New agent', icon: 'plus', dlg: 'new-agent' },
+  { id: 'settings', label: 'Open settings', icon: 'gear', settings: 'general' },
+  { id: 'setup', label: 'Run setup again', icon: 'terminal', go: 'setup' },
+];
+
+/* ---------- State: one plain object, snapshotted for hot reload ---------- */
+const PREFS = {
+  notifyNeeds: true, notifyPipeline: true, notifyFailed: false, channel: 'System notification', autoUpdate: true,
+  watchCodex: true, watchGemini: false, stageTimeout: '30 minutes',
+  promptPlan: 'You plan before you build. Read the task, list the files you will touch and the risks, and stop for review.',
+  promptBuild: 'You implement the approved plan in small commits. Run the project gate commands before you report done.',
+  promptReview: 'You review a diff for correctness, missing tests and unclear names. Do not edit files.',
+  ghSource: 'GitHub CLI (gh auth token)', ghToken: '', ghExclude: 'acme/legacy, oss-mirror/*', ghBase: 'https://api.github.com',
+  obsUrl: 'http://127.0.0.1:27123', obsKey: 'obsidian-local-key', tracker: 'GitHub Issues',
+  plugCtx: true, plugSlack: false, plugGit: true,
+  keyExpiry: '90 days',
+  previewFeatures: false, port: '13120', dataDir: '~/Library/Application Support/Kontor',
+};
+const SECTION_KEYS = {
+  general: ['notifyNeeds', 'notifyPipeline', 'notifyFailed', 'channel', 'autoUpdate'],
+  agents: ['watchCodex', 'watchGemini', 'stageTimeout', 'promptPlan', 'promptBuild', 'promptReview'],
+  integrations: ['ghSource', 'ghToken', 'ghExclude', 'ghBase', 'obsUrl', 'obsKey', 'tracker', 'plugCtx', 'plugSlack', 'plugGit'],
+  access: ['keyExpiry'],
+  advanced: ['previewFeatures', 'port', 'dataDir'],
+};
+
+const defaults = () => ({
+  route: 'zentrale', theme: 'dark', palette: 'kontor', rail: false, notes: false, openNote: null,
+  fleet: { filter: 'all', sel: null }, menu: null,
+  resolved: {}, ov: {}, answer: { for: null, choice: null, text: '' },
+  gh: { filter: 'all', busy: false },
+  kh: { folder: 'all', sel: 'kh1', q: '' }, khEdits: {},
+  ks: { open: false, ctx: [], draft: '', busy: false, msgs: [{ who: 'kontor', text: KS_HELLO }] },
+  hist: { q: '' }, ins: { project: 'all' }, running: {}, ran: {},
+  dialog: null, settings: { open: false, section: 'general' }, open: {}, busy: {},
+  prefs: { ...PREFS }, saved: { ...PREFS },
+  started: [], tasks: [], scheds: [], pages: [],
+  keys: [
+    { id: 'k1', name: 'Claude Code on this Mac', role: 'operator', created: 'Nov 3' },
+    { id: 'k2', name: 'Obsidian plugin', role: 'viewer', created: 'Nov 19' },
+    { id: 'k3', name: 'CI release bot', role: 'admin', created: 'Dec 2' },
+  ],
+  newKey: null,
+  grants: [
+    { id: 'r1', rule: 'Bash(git status)', scope: 'Allow in all projects' },
+    { id: 'r2', rule: 'Edit(src/**)', scope: 'Allow in kontor' },
+    { id: 'r3', rule: 'WebFetch', scope: 'Ask every time' },
+  ],
+  perms: [
+    { id: 'p1', project: 'kontor', count: 6 },
+    { id: 'p2', project: 'acp-go-sdk', count: 3 },
+    { id: 'p3', project: 'homepage', count: 2 },
+  ],
+  remotes: [
+    { id: 'm1', name: 'iPhone', note: 'Paired Nov 7 · last seen 6 min ago' },
+    { id: 'm2', name: 'iPad', note: 'Paired Nov 21 · last seen 17 min ago' },
+  ],
+  wiz: { step: 2, results: { 1: 'Found Claude Code v2.1.270 at ~/.local/bin/claude' }, copied: false, checking: false },
+});
+
+let state = defaults();
+
+/* ---------- Derived values ---------- */
+const agents = () => [...state.started, ...AGENTS];
+const statusOf = a => state.ov[a.id] || (a.need && state.resolved[a.need] ? 'working' : a.st);
+const doingOf = a => state.ov[a.id] ? (state.ov[a.id] === 'working' ? 'Resumed by you' : 'Stopped by you') : a.need && state.resolved[a.need] ? 'Continuing after your answer' : a.doing;
+const needOf = a => (a.need && !state.resolved[a.need] && !state.ov[a.id]) ? NEEDS.find(n => n.id === a.need) : null;
+const openNeeds = () => NEEDS.filter(n => !state.resolved[n.id]);
+
+const FLEET_FILTERS = [
+  { id: 'all', label: 'All', icon: 'fleet', test: () => true },
+  { id: 'needs', label: 'Needs you', icon: 'hand', test: a => statusOf(a) === 'waiting' },
+  { id: 'mac', label: 'This Mac', icon: 'laptop', test: a => a.kind === 'mac' },
+  { id: 'remote', label: 'Remote control', icon: 'radio', test: a => a.kind === 'remote' },
+  { id: 'cloud', label: 'Cloud', icon: 'cloud', test: a => a.kind === 'cloud' },
+];
+const fleetCount = id => agents().filter(FLEET_FILTERS.find(f => f.id === id).test).length;
+const fleetSorted = list => list.map((a, i) => [a, i]).sort((x, y) => STATUS_ORDER[statusOf(x[0])] - STATUS_ORDER[statusOf(y[0])] || x[1] - y[1]).map(x => x[0]);
+
+/* GitHub exclusions come from the saved setting: owner/repo or owner/* */
+const excludes = () => state.saved.ghExclude.split(',').map(s => s.trim()).filter(Boolean);
+const isExcluded = repo => excludes().some(p => p.endsWith('/*') ? repo.startsWith(p.slice(0, -1)) : repo === p);
+const ghItems = () => GH.filter(i => !isExcluded(i.repo));
+const ghTracked = () => GH_BASE_TRACKED - (excludes().length - GH_BASE_EXCLUDED);
+const ghFresh = () => ghItems().filter(i => i.fresh).length;
+const ghCount = id => ghItems().filter(i => id === 'all' || i.cat === id).length;
+const ghFailing = () => ghItems().filter(i => i.cat === 'mine' && i.ci === 'fail').length;
+
+const tasks = () => [...state.tasks, ...TASKS];
+const colOf = t => (t.need && state.resolved[t.need]) ? 'progress' : t.col;
+const pipelineOpen = () => tasks().filter(t => OPEN_COLS.includes(colOf(t))).length;
+
+const dirtyKeys = sec => SECTION_KEYS[sec].filter(k => state.prefs[k] !== state.saved[k]);
+const dirtyTotal = () => SECTIONS.reduce((n, s) => n + dirtyKeys(s.id).length, 0);
+
+/* ---------- Theme ---------- */
+const lightQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+const effectiveTheme = () => state.theme === 'system' ? (lightQuery && lightQuery.matches ? 'light' : 'dark') : state.theme;
+/* The design system names themes <palette>-<mode>; Kontor's own palette keeps the bare mode. */
+const PALETTES = [['kontor', 'Kontor'], ['graphite', 'Graphite'], ['forest', 'Forest'], ['plum', 'Plum']];
+const themeId = (palette, mode) => palette === 'kontor' ? mode : `${palette}-${mode}`;
+const applyTheme = () => { document.documentElement.setAttribute('data-theme', themeId(state.palette, effectiveTheme())); };
+
+/* ---------- Know-how ---------- */
+const noteBody = n => [...n.body, ...(state.khEdits[n.id] || [])];
+const noteById = id => KNOWHOW.find(n => n.id === id);
+const notesOf = agentId => KNOWHOW.filter(n => n.refs[agentId]);
+const khList = () => {
+  const q = state.kh.q.trim().toLowerCase();
+  return KNOWHOW.filter(n => (state.kh.folder === 'all' || n.folder === state.kh.folder) && (!q || (n.title + ' ' + n.path + ' ' + n.body.join(' ')).toLowerCase().includes(q)));
+};
+
+/* ---------- Shell: sidebar, topbar, status bar ---------- */
+const forcedRail = window.matchMedia ? window.matchMedia('(max-width: 800px)') : { matches: false };
+const isRail = () => state.rail || forcedRail.matches;
+const routeInfo = () => ROUTES[state.route] || { title: (state.pages.find(p => p.r === state.route) || { label: 'Page' }).label, primary: NEW_AGENT };
+
+const NAV = [
+  ['Monitor', [['zentrale', 'home', 'Zentrale'], ['fleet', 'fleet', 'Fleet', () => openNeeds().length, true], ['knowhow', 'book', 'Know-how'], ['github', 'pr', 'GitHub', () => ghFresh()]]],
+  ['Build', [['pipeline', 'kanban', 'Pipeline', () => pipelineOpen()], ['schedules', 'clock', 'Schedules']]],
+  ['Insights', [['insights', 'chart', 'Insights']]],
+];
+const navItem = ([r, icon, label, count, sig]) => {
+  const c = count ? count() : 0;
+  const cur = state.route === r;
+  return `<a class="k-nav__item" href="#${r}" data-fk="nav-${r}" data-tip="${esc(label)}"${cur ? ' aria-current="page"' : ''}${isRail() ? ` aria-label="${esc(label)}${c ? ', ' + c : ''}"` : ''}>${ic(icon)}<span class="lbl">${esc(label)}</span>${c ? `<span class="k-count${sig ? ' k-count--signal' : ''}">${c}</span>` : ''}</a>`;
+};
+
+const renderSidebar = () => {
+  const pages = [{ r: 'ops-board', label: 'Ops board' }, ...state.pages];
+  $('#sidebar').innerHTML = `
+    <div class="brand">
+      <span class="logo logo--sm" role="img" aria-label="Kontor">${LOGO}</span>
+      <span class="heading lbl">Kontor</span>
+      <span class="live small lbl"><i class="k-dot k-dot--working" aria-hidden="true"></i>Live</span>
+    </div>
+    <nav class="k-nav side-nav" aria-label="Primary">
+      ${NAV.map(([g, items]) => `<div class="k-nav__group">${g}</div>${items.map(navItem).join('')}`).join('')}
+      <div class="k-nav__group">Pages</div>
+      ${pages.map(p => navItem([p.r, 'layout', p.label])).join('')}
+      <button class="k-nav__item k-nav__item--quiet" data-act="dlg" data-arg="new-page" data-tip="New page"${isRail() ? ' aria-label="New page"' : ''}>${ic('plus')}<span class="lbl">New page</span></button>
+    </nav>
+    <div class="k-nav side-foot">
+      ${navItem(['history', 'history', 'History'])}
+      <button class="k-nav__item" data-act="settings" data-tip="Settings"${isRail() ? ' aria-label="Settings"' : ''} data-fk="open-settings">${ic('gear')}<span class="lbl">Settings</span></button>
+      <button class="k-nav__item k-nav__item--quiet nav-collapse" data-act="rail" data-tip="${state.rail ? 'Expand sidebar' : 'Collapse sidebar'}" aria-label="${state.rail ? 'Expand sidebar' : 'Collapse sidebar'}" aria-pressed="${state.rail}">${ic('panel')}<span class="lbl">Collapse sidebar</span></button>
+    </div>`;
+};
+
+const renderTopbar = () => {
+  const r = routeInfo();
+  const p = r.primary;
+  $('#topbar').innerHTML = `
+    <h1 class="title trunc">${esc(r.title)}</h1>
+    <span class="grow"></span>
+    <button class="k-btn k-btn--ghost tb-btn" data-act="dlg" data-arg="palette" aria-label="Search" data-tip="Search">${ic('search')}<span class="tb-lbl">Search</span><kbd class="k-kbd tb-lbl">⌘K</kbd></button>
+    <button class="k-btn k-btn--ghost tb-btn" data-act="ks-toggle" data-fk="ks-toggle" aria-pressed="${state.ks.open}" aria-label="Kontor session" data-tip="Kontor session (⌘J)">${ic('sparkle')}<span class="tb-lbl">Kontor session</span><kbd class="k-kbd tb-lbl">⌘J</kbd></button>
+    <button class="k-btn k-btn--ghost tb-btn" data-act="notes" aria-pressed="${state.notes}" aria-label="Sparring notes" data-tip="Notes">${ic('message')}<span class="tb-lbl">Notes</span></button>
+    ${p ? `<button class="k-btn k-btn--primary" data-act="${p.act}" data-arg="${p.arg}" data-note-target="primary">${ic(p.icon)}<span class="tb-prim">${esc(p.label)}</span></button>` : ''}`;
+};
+
+const meter = (pct, warn) => `<span class="k-meter${warn ? ' k-meter--warn' : ''}" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
+const renderStatus = () => {
+  const g = (cls, key, body) => `<span class="sb-g ${cls}"><span class="k-statusbar__key">${key}</span>${body}</span>`;
+  $('#status').innerHTML = [
+    g('sb-usage', 'Usage', '5h 296.9M<span class="sb-7d"> · 7d 4,832.7M</span>'),
+    '<i class="k-statusbar__sep sb-cpu" aria-hidden="true"></i>', g('sb-cpu', 'CPU', `${meter(36)} 36%`),
+    '<i class="k-statusbar__sep sb-mem" aria-hidden="true"></i>', g('sb-mem k-statusbar__warn', 'MEM', `${meter(95, true)} 95%`),
+    '<i class="k-statusbar__sep sb-disk" aria-hidden="true"></i>', g('sb-disk', 'Disk', '69%'),
+    '<i class="k-statusbar__sep sb-today" aria-hidden="true"></i>', g('sb-today', 'Today', '$2,108.20'),
+    '<span class="grow"></span><span class="sb-sample small">Sample data</span>',
+  ].join('');
+};
+
+/* ---------- Shared bits ---------- */
+const pill = st => `<span class="k-pill k-pill--${st}">${st === 'error' ? ic('alert') : ''}${STATUS_LABEL[st]}</span>`;
+const dotCls = st => ({ working: ' k-dot--working', waiting: ' k-dot--waiting', error: ' k-dot--error' }[st] || '');
+const where = a => `<span class="k-where">${ic(KIND[a.kind].icon)}${esc(a.where)}</span>`;
+const btn = (label, act, arg, cls = 'k-btn--secondary', icon = '', extra = '') => `<button class="k-btn ${cls}" data-act="${act}"${arg !== undefined ? ` data-arg="${esc(arg)}"` : ''}${extra}>${icon ? ic(icon) : ''}${esc(label)}</button>`;
+const chip = (act, arg, label, icon, count, pressed, sig) => `<button class="k-chip" data-act="${act}" data-arg="${arg}" aria-pressed="${pressed}">${ic(icon)}${esc(label)}<span class="k-count${sig && count ? ' k-count--signal' : ''}">${count}</span></button>`;
+
+const agentRow = (a, sel = false, noteAttr = '') => {
+  const st = statusOf(a), n = needOf(a);
+  return `<li class="k-row"${sel ? ' aria-selected="true"' : ''}${noteAttr}>
+    <span class="k-dot${dotCls(st)}" role="img" aria-label="${STATUS_LABEL[st]}"></span>
+    <div class="min0">
+      <div class="k-row__title"><button class="row-open" data-act="open-agent" data-arg="${a.id}"${sel ? ' aria-current="true"' : ''}>${esc(a.project)} · ${esc(a.title)}</button></div>
+      <div class="k-row__meta">${where(a)}<span class="meta-doing">${esc(doingOf(a))}</span></div>
+    </div>
+    <div class="k-row__aside"><span class="k-mono small row-cost">${money(a.cost)}</span><span class="row-act">${n ? btn(n.rowAction, 'open-agent', a.id, 'k-btn--secondary k-btn--sm') : pill(st)}</span></div>
+  </li>`;
+};
+
+/* ---------- Zentrale ---------- */
+const answerForm = n => {
+  const a = state.answer;
+  if (a.for !== n.id) return '';
+  return `<div class="answer" role="group" aria-label="Answer this question">
+    <div class="answer__opts">${n.options.map(o => `<button class="k-chip" aria-pressed="${a.choice === o}" data-act="answer-pick" data-arg="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+    <div class="answer__row"><input class="k-input" id="answer-text" data-form="answer" placeholder="Or type an answer" aria-label="Type an answer" value="${esc(a.text)}" autocomplete="off"><button class="k-btn k-btn--secondary" id="answer-send" data-act="answer-send" data-arg="${n.id}"${a.choice || a.text.trim() ? '' : ' disabled'}>Send answer</button></div>
+  </div>`;
+};
+const needActions = n => {
+  if (n.type === 'perm') return btn('Deny', 'deny', n.id, 'k-btn--ghost k-btn--sm') + btn('Allow', 'allow', n.id, 'k-btn--secondary k-btn--sm');
+  if (n.type === 'ask') return btn('Answer', 'answer-toggle', n.id, 'k-btn--secondary k-btn--sm', '', ` aria-expanded="${state.answer.for === n.id}"`);
+  if (n.type === 'plan') return btn('Review plan', 'dlg', 'plan', 'k-btn--secondary k-btn--sm', 'eye');
+  return btn('Review on GitHub', 'ext', 'github.com/lx-wnk/kontor/pull/591', 'k-btn--secondary k-btn--sm', 'ext');
+};
+const needItem = n => `<li class="need">
+  <span class="need__icon">${ic(n.icon)}</span>
+  <div class="min0">
+    <div class="body-strong need__title">${esc(n.title)}${n.code ? ` <code class="mono-small need__code">${esc(n.code)}</code>` : ''}</div>
+    <div class="k-row__meta"><span class="k-where">${ic(n.locIcon)}${esc(n.loc)}</span><span class="meta-doing">${esc(n.where)}</span><span>${esc(n.age)}</span></div>
+  </div>
+  <div class="need__act">${needActions(n)}</div>
+  ${answerForm(n)}
+</li>`;
+const needsCard = open => `<section class="k-card k-card--signal" id="need-card" aria-labelledby="need-h">
+  <div class="k-card__head"><h3 class="k-card__title" id="need-h">Needs you</h3>${open.length ? `<span class="k-count k-count--signal">${open.length}</span>` : ''}</div>
+  ${open.length ? `<ul class="needs">${open.map(needItem).join('')}</ul>` : `<div class="k-card__body body soft">Nothing is waiting for you. Start an agent with New agent or in any terminal.</div>`}
+</section>`;
+const liveCard = () => `<section class="k-card" id="live-card" aria-labelledby="live-h">
+  <div class="k-card__head"><h3 class="k-card__title" id="live-h">Live work</h3><a class="k-btn k-btn--ghost k-btn--sm" href="#fleet">All ${agents().length}${ic('chevron')}</a></div>
+  <ul class="rows card-rows">${LIVE_IDS.map(id => agentRow(agents().find(a => a.id === id))).join('')}</ul>
+</section>`;
+const stat = (v, cap) => `<div><div class="title k-mono">${v}</div><div class="small muted">${cap}</div></div>`;
+const todayCard = () => `<section class="k-card" aria-labelledby="today-h">
+  <div class="k-card__head"><h3 class="k-card__title" id="today-h">Today</h3></div>
+  <div class="k-card__body stats">${stat('$2,108.20', 'Cost')}${stat('612.4M', 'Tokens')}${stat('37', 'Sessions')}</div>
+  <div class="k-card__foot small muted">$1,890.00 yesterday at this time</div>
+</section>`;
+const linkRow = (filter, icon, cls, text) => `<a class="link-row" href="#github" data-act="gh-filter" data-arg="${filter}"><span class="${cls}">${ic(icon)}</span><span class="grow">${text}</span>${ic('chevron')}</a>`;
+const githubCard = () => {
+  const f = ghFailing(), r = ghCount('review');
+  return `<section class="k-card" aria-labelledby="gh-h">
+    <div class="k-card__head"><h3 class="k-card__title" id="gh-h">GitHub</h3></div>
+    <div class="k-card__body links">
+      ${linkRow('mine', 'xCircle', 'tone-danger', `<span class="k-mono">${f}</span> failing ${f === 1 ? 'check' : 'checks'} on your pull requests`)}
+      ${linkRow('review', 'hand', 'tone-signal', `<span class="k-mono">${r}</span> review ${r === 1 ? 'request' : 'requests'}`)}
+    </div>
+  </section>`;
+};
+const ksComposer = () => `<section class="k-card ks-compose" aria-labelledby="ksc-h" data-note="ks-composer">
+  <div class="k-card__head"><h3 class="k-card__title row-flex" id="ksc-h">${ic('sparkle')}Kontor session</h3><span class="small muted trunc">Sees all ${agents().length} agents, the pipeline, GitHub and your vault</span></div>
+  <div class="k-card__body stack-8">
+    <div class="ks-z"><input class="k-input" id="ksz-input" data-form="ksz" placeholder="Ask anything, or tell your agents what to do" aria-label="Message to Kontor session" value="${esc(state.ks.zdraft || '')}" autocomplete="off">${btn('Send', 'ks-send-z', undefined, 'k-btn--secondary', 'send')}</div>
+    <div class="chips">${KS_SUGGEST.map(t => `<button class="k-chip" data-act="ks-ask" data-arg="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+  </div>
+</section>`;
+const khCard = () => `<section class="k-card" aria-labelledby="kh-h">
+  <div class="k-card__head"><h3 class="k-card__title" id="kh-h">Know-how</h3><a class="k-btn k-btn--ghost k-btn--sm" href="#knowhow">All ${KNOWHOW.length}${ic('chevron')}</a></div>
+  <div class="k-card__body links">${KNOWHOW.filter(n => Object.values(n.refs).includes('wrote')).slice(0, 3).map(n => {
+    const a = agents().find(x => x.id === Object.keys(n.refs).find(id => n.refs[id] === 'wrote'));
+    return `<button class="link-row" data-act="open-note" data-arg="${n.id}"><span class="muted">${ic('file')}</span><span class="grow min0"><span class="body-strong trunc kh-line">${esc(n.title)}</span><span class="small muted trunc kh-line">Updated by ${esc(a.project)} · ${esc(a.title)} · ${esc(n.upd)}</span></span>${ic('chevron')}</button>`;
+  }).join('')}</div>
+</section>`;
+const zentrale = () => {
+  const open = openNeeds();
+  const working = agents().filter(a => statusOf(a) === 'working').length;
+  const head = open.length ? `${open.length} ${open.length === 1 ? 'needs' : 'need'} you` : 'Nothing needs you';
+  const sum = (open.length ? cap(sentence(open.map(n => n.short))) + '. ' : 'Nothing is waiting. ') + `${working} agents are working.`;
+  return `<div class="page">
+    <div class="hero" data-note="hero"><h2 class="display">${head}</h2><p class="body soft">${esc(sum)}</p></div>
+    ${ksComposer()}
+    <div class="zgrid">
+      <div class="zcol">${needsCard(open)}${liveCard()}</div>
+      <div class="zcol">${todayCard()}${khCard()}${githubCard()}</div>
+    </div>
+  </div>`;
+};
+const opsBoard = () => `<div class="page"><div class="zgrid zgrid--even"><div class="zcol">${liveCard()}</div><div class="zcol">${todayCard()}${githubCard()}</div></div></div>`;
+const userPage = () => `<div class="page"><div class="k-card empty"><p class="heading">This page is empty</p><p class="body soft">Add a widget to build your own view of the fleet. Widgets such as Live work, Today and GitHub come from Zentrale.</p>${btn('Add widget', 'stub', 'Widget picker is not part of this click dummy.', 'k-btn--secondary', 'plus')}</div></div>`;
+
+/* ---------- Fleet ---------- */
+const transcript = a => {
+  const st = statusOf(a);
+  const lines = [...(TX[a.project] || TX.kontor), [TX_LAST[st], doingOf(a)]];
+  return lines.map(([k, v]) => `<div class="tx__line"><span class="tx__k">${esc(k)}</span><span class="tx__v">${esc(v)}</span></div>`).join('');
+};
+const facts = a => [
+  ['Project', projectPath(a.project)], ['Branch', a.title.includes('/') ? a.title : 'main'],
+  ['Model', a.model], ['Cost', money(a.cost)], ['Running for', a.age], ['Where', a.where],
+].map(([k, v]) => `<div><dt class="small muted">${k}</dt><dd class="mono-small">${esc(v)}</dd></div>`).join('');
+const detailActions = a => {
+  const st = statusOf(a), n = needOf(a);
+  const tx = btn('Open transcript', 'stub', 'The full transcript opens in a tab.', 'k-btn--ghost', 'terminal');
+  let main = '';
+  if (n && n.type === 'perm') main = btn('Deny', 'deny', n.id, 'k-btn--ghost') + btn('Allow', 'allow', n.id, 'k-btn--secondary');
+  else if (n && n.type === 'ask') main = btn('Answer', 'answer-toggle', n.id, 'k-btn--secondary', '', ` aria-expanded="${state.answer.for === n.id}"`);
+  else if (n && n.type === 'plan') main = btn('Review plan', 'dlg', 'plan', 'k-btn--secondary', 'eye');
+  else if (n) main = btn('Review on GitHub', 'ext', 'github.com/lx-wnk/kontor/pull/591', 'k-btn--secondary', 'ext');
+  else if (a.kind === 'cloud') main = btn('Open in claude.ai', 'ext', 'claude.ai/code/session_01Hk4mQ', 'k-btn--secondary', 'ext');
+  else if (st === 'working') main = btn('Stop agent', 'stop', a.id, 'k-btn--danger', 'stop');
+  else if (st === 'idle') main = btn('Resume', 'resume', a.id, 'k-btn--secondary', 'play');
+  return main + btn('Ask Kontor session', 'ks-agent', a.id, 'k-btn--ghost', 'sparkle') + tx;
+};
+const agentKnowhow = a => {
+  const ns = notesOf(a.id);
+  return `<div class="stack-8" data-note="agent-kh"><h3 class="label muted">Know-how</h3>${ns.length ? `<div class="links links--flush">${ns.map(n => `<button class="link-row" data-act="open-note" data-arg="${n.id}"><span class="muted">${ic('file')}</span><span class="grow trunc">${esc(n.title)}</span><span class="small muted">${n.refs[a.id] === 'wrote' ? 'Wrote' : 'Read'}</span>${ic('chevron')}</button>`).join('')}</div>` : '<p class="small muted">This agent has not used a note yet.</p>'}</div>`;
+};
+const detail = a => {
+  const st = statusOf(a), n = needOf(a);
+  return `<aside class="detail" aria-label="Session details" data-note="detail" data-sk="detail">
+    <div class="detail__head">${pill(st)}<span class="grow"></span><button class="k-btn k-btn--ghost k-btn--icon" data-act="close-agent" aria-label="Close details">${ic('x')}</button></div>
+    <h2 class="title">${esc(a.project)} · ${esc(a.title)}</h2>
+    <div class="small">${where(a)}</div>
+    <dl class="facts">${facts(a)}</dl>
+    ${agentKnowhow(a)}
+    <div class="stack-8"><h3 class="label muted">Last lines</h3><div class="tx mono-small">${transcript(a)}</div></div>
+    ${n && n.type === 'ask' ? answerForm(n) : ''}
+    <div class="detail__actions">${detailActions(a)}</div>
+  </aside>`;
+};
+const fleet = () => {
+  const f = state.fleet.filter;
+  const list = fleetSorted(agents().filter(FLEET_FILTERS.find(x => x.id === f).test));
+  const sel = state.fleet.sel && agents().find(a => a.id === state.fleet.sel);
+  const firstRemote = (list.find(a => a.kind === 'remote') || {}).id;
+  const rows = list.map(a => agentRow(a, sel && sel.id === a.id, a.id === firstRemote ? ' data-note="row-remote"' : '')).join('');
+  return `<div class="fleet${sel ? ' has-detail' : ''}">
+    <div class="fleet__main">
+      <div class="chips" role="group" aria-label="Filter sessions" data-note="chips">${FLEET_FILTERS.map(c => chip('fleet-filter', c.id, c.label, c.icon, fleetCount(c.id), f === c.id, c.id === 'needs')).join('')}</div>
+      ${f === 'cloud' ? `<div class="k-notice k-notice--info" data-note="cloud-notice">${ic('info')}<span class="grow">Kontor lists cloud sessions it started or imported. Sessions started on claude.ai appear after you import their link.</span>${btn('Import session', 'dlg', 'import', 'k-btn--secondary k-btn--sm')}</div>` : ''}
+      <div class="fleet__scroll" data-sk="fleet-list">${list.length ? `<div class="k-card card-pad"><ul class="rows">${rows}</ul></div>` : `<div class="k-card empty"><p class="heading">No agents here</p><p class="body soft">Nothing matches this filter. Start one with New agent or in any terminal.</p></div>`}</div>
+    </div>
+    ${sel ? detail(sel) : ''}
+  </div>`;
+};
+
+/* ---------- Know-how ---------- */
+const mdBody = lines => {
+  let out = '', ul = false;
+  for (const l of lines) {
+    const li = l.startsWith('- ');
+    if (ul && !li) { out += '</ul>'; ul = false; }
+    if (li) { if (!ul) { out += '<ul class="kh-ul">'; ul = true; } out += `<li>${esc(l.slice(2))}</li>`; }
+    else if (l.startsWith('## ')) out += `<h3 class="heading">${esc(l.slice(3))}</h3>`;
+    else out += `<p class="body">${esc(l)}</p>`;
+  }
+  return out + (ul ? '</ul>' : '');
+};
+const khRows = list => list.length ? list.map(n => {
+  const used = Object.keys(n.refs).length, cur = state.kh.sel === n.id;
+  return `<li class="k-row"${cur ? ' aria-selected="true"' : ''}><span class="muted kh-ic">${ic('file')}</span><div class="min0"><div class="k-row__title"><button class="row-open" data-act="open-note" data-arg="${n.id}"${cur ? ' aria-current="true"' : ''}>${esc(n.title)}</button></div><div class="k-row__meta"><span class="mono-small trunc">${esc(n.path)}</span></div></div><div class="k-row__aside"><span class="small muted">${used} ${used === 1 ? 'agent' : 'agents'}</span></div></li>`;
+}).join('') : '<li class="body soft kh-empty">No note matches. Ask the Kontor session to write one.</li>';
+const usedRow = (id, role) => {
+  const a = agents().find(x => x.id === id), st = statusOf(a);
+  return `<li class="k-row"><span class="k-dot${dotCls(st)}" role="img" aria-label="${STATUS_LABEL[st]}"></span><div class="min0"><div class="k-row__title"><button class="row-open" data-act="open-agent" data-arg="${a.id}">${esc(a.project)} · ${esc(a.title)}</button></div><div class="k-row__meta">${where(a)}</div></div><div class="k-row__aside"><span class="k-pill k-pill--${role === 'wrote' ? 'info' : 'idle'}">${role === 'wrote' ? 'Wrote' : 'Read'}</span></div></li>`;
+};
+const noteView = n => {
+  const added = state.khEdits[n.id] || [], refs = Object.entries(n.refs).sort((x, y) => (x[1] === 'wrote' ? 0 : 1) - (y[1] === 'wrote' ? 0 : 1));
+  return `<article class="kh-note" aria-labelledby="kh-title" data-sk="kh-note">
+    <div class="row-flex small muted"><span class="mono-small trunc grow">${esc(n.path)}</span><span>Updated ${added.length ? 'just now by Kontor session' : esc(n.upd)}</span></div>
+    <h2 class="title" id="kh-title">${esc(n.title)}</h2>
+    <div class="detail__actions">${btn('Edit with Kontor session', 'ks-note', n.id, 'k-btn--secondary', 'sparkle', ' data-note="kh-edit"')}${btn('Open in Obsidian', 'ext', 'obsidian://open?vault=Kontor&file=' + n.path, 'k-btn--ghost', 'ext')}</div>
+    <div class="kh-body">${mdBody(n.body)}${added.length ? `<div class="kh-added"><span class="label muted">Added by Kontor session</span>${mdBody(added)}</div>` : ''}</div>
+    ${n.links.length ? `<div class="stack-8"><h3 class="label muted">Linked notes</h3><div class="chips">${n.links.map(id => `<button class="k-chip" data-act="open-note" data-arg="${id}">${ic('file')}${esc(noteById(id).title)}</button>`).join('')}</div></div>` : ''}
+    <section class="stack-8" data-note="kh-used" aria-labelledby="kh-used-h"><h3 class="label muted" id="kh-used-h">Used by agents · ${refs.length}</h3><div class="k-card card-pad"><ul class="rows">${refs.map(([id, role]) => usedRow(id, role)).join('')}</ul></div></section>
+  </article>`;
+};
+const knowhow = () => {
+  const sel = noteById(state.kh.sel);
+  return `<div class="kh">
+    <div class="kh__side">
+      <div class="chips" role="group" aria-label="Filter notes">${KH_FOLDERS.map(([id, label, icon]) => chip('kh-folder', id, label, icon, KNOWHOW.filter(n => id === 'all' || n.folder === id).length, state.kh.folder === id)).join('')}</div>
+      <input class="k-input" id="kh-search" data-form="kh" type="search" placeholder="Search notes" aria-label="Search notes" value="${esc(state.kh.q)}" autocomplete="off">
+      <div class="kh__scroll" data-sk="kh-list" data-note="kh-list"><div class="k-card card-pad"><ul class="rows" id="kh-rows">${khRows(khList())}</ul></div></div>
+    </div>
+    ${sel ? noteView(sel) : ''}
+  </div>`;
+};
+
+/* ---------- GitHub ---------- */
+const ghRow = (i, first) => {
+  const ciP = i.ci ? `<span class="k-pill k-pill--${CI[i.ci][0]}"${first ? ' data-note="gh-ci"' : ''}>${ic(CI[i.ci][2])}${CI[i.ci][1]}</span>` : '';
+  const rvP = i.rv ? `<span class="k-pill k-pill--${RV[i.rv][0]}">${RV[i.rv][1]}</span>` : (i.label ? `<span class="k-pill k-pill--idle">${esc(i.label)}</span>` : '');
+  return `<li class="k-row k-row--gh${i.fresh ? ' is-fresh' : ''}">
+    <span class="gh-ic">${ic(i.type)}</span>
+    <div class="min0">
+      <div class="k-row__title"><button class="row-open" data-act="ext" data-arg="github.com/${esc(i.repo)}/${i.type === 'pr' ? 'pull' : 'issues'}/${i.n}">${esc(i.title)}</button></div>
+      <div class="k-row__meta"><span class="mono-small">${esc(i.repo)}#${i.n}</span><span>@${esc(i.author)}</span><span>${esc(i.upd)}</span></div>
+    </div>
+    <div class="k-row__aside">${ciP}${rvP}<button class="k-btn k-btn--ghost k-btn--icon k-btn--sm" data-act="gh-menu" data-arg="${i.id}" aria-haspopup="menu" aria-expanded="${state.menu === i.id}" aria-label="More actions for ${esc(i.repo)}#${i.n}"${first ? ' data-note-target="gh-menu"' : ''}>${ic('ellipsis')}</button></div>
+  </li>`;
+};
+const github = () => {
+  const f = state.gh.filter;
+  const items = ghItems().filter(i => f === 'all' || i.cat === f);
+  return `<div class="page">
+    <div class="gh-head" data-note="gh-head">
+      <p class="body soft grow">Tracking every repository you are involved in · <span class="mono">${ghTracked()}</span> repositories · <span class="mono">${excludes().length}</span> excluded</p>
+      <button class="k-btn k-btn--ghost k-btn--sm" data-act="settings" data-arg="integrations">Manage${ic('chevron')}</button>
+      <button class="k-btn k-btn--secondary" data-act="refresh"${state.gh.busy ? ' disabled' : ''}>${ic('refresh')}${state.gh.busy ? 'Refreshing…' : 'Refresh'}</button>
+    </div>
+    <div class="chips" role="group" aria-label="Filter GitHub items" data-note="chips">${GH_FILTERS.map(c => chip('gh-filter', c.id, c.label, c.icon, ghCount(c.id), f === c.id, c.id === 'review')).join('')}</div>
+    ${items.length ? `<div class="k-card card-pad"><ul class="rows">${items.map((i, ix) => ghRow(i, ix === 0)).join('')}</ul></div>` : `<div class="k-card empty"><p class="heading">Nothing here</p><p class="body soft">No items match this filter. Kontor checks every tracked repository again on Refresh.</p></div>`}
+  </div>`;
+};
+
+/* ---------- Pipeline ---------- */
+const taskCard = t => {
+  const need = t.need && !state.resolved[t.need];
+  const st = need ? 'waiting' : t.st;
+  return `<li class="k-card task"${need ? ' data-note="plan-card"' : ''}>
+    <div class="task__head"><div class="body-strong">${esc(t.title)}</div>${need ? '<span class="k-pill k-pill--waiting">Plan ready</span>' : ''}</div>
+    <div class="k-row__meta"><span class="k-where">${ic('folder')}${esc(t.project)}</span><span class="k-pill k-pill--idle">${esc(t.prio)}</span></div>
+    <div class="task__foot"><span class="k-where"><i class="k-dot${dotCls(st)}" aria-hidden="true"></i>${esc(t.agent)}</span></div>
+  </li>`;
+};
+const pipeline = () => `<div class="page page--flush"><div class="board" data-note="board" data-sk="board">${COLS.map(([id, label]) => {
+  const ts = tasks().filter(t => colOf(t) === id);
+  return `<section class="col" aria-label="${label}"><div class="col__head"><h3 class="label muted">${label}</h3><span class="k-count">${ts.length}</span></div><ul class="col__list">${ts.map(taskCard).join('')}</ul></section>`;
+}).join('')}</div></div>`;
+
+/* ---------- Schedules ---------- */
+const schedRow = (s, first) => {
+  const run = state.running[s.id];
+  const last = state.ran[s.id] ? ['ok', 'Just now'] : [s.last, s.lastAt];
+  const lp = run ? '<span class="k-pill k-pill--working">Running</span>' : last[0] === 'ok' ? `<span class="k-pill k-pill--working">${ic('check')}Succeeded</span>` : `<span class="k-pill k-pill--error">${ic('alert')}Failed</span>`;
+  return `<li class="k-row sched">
+    <span class="gh-ic">${ic('clock')}</span>
+    <div class="min0"><div class="k-row__title">${esc(s.name)}</div><div class="k-row__meta"><span class="k-where">${ic('folder')}${esc(s.project)}</span><span>${esc(s.when)}</span></div></div>
+    <div class="k-row__aside sched__aside"><span class="sched__last">${lp}<span class="small muted">${run ? 'Started just now' : esc(last[1])}</span></span><span class="small muted sched__next">Next: ${esc(s.next)}</span>
+    <button class="k-btn k-btn--secondary k-btn--sm" data-act="run-now" data-arg="${s.id}"${run ? ' disabled' : ''}${first ? ' data-note-target="run-now"' : ''}>${ic('play')}${run ? 'Running…' : 'Run now'}</button></div>
+  </li>`;
+};
+const schedules = () => `<div class="page"><div class="k-card card-pad" data-note="sched-list"><ul class="rows">${[...state.scheds, ...SCHEDULES].map((s, i) => schedRow(s, i === 0)).join('')}</ul></div></div>`;
+
+/* ---------- Insights ---------- */
+const niceStep = max => [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].find(s => s * 5 >= max);
+const insights = () => {
+  const k = state.ins.project, sc = INSIGHT_SCALE[k];
+  const vals = DAILY.map(v => v * sc);
+  const sum7 = vals.slice(-7).reduce((a, b) => a + b, 0);
+  const step = niceStep(Math.max(...vals)), top = step * 5;
+  const kpi = (v, cap, sub) => `<div class="k-card kpi"><div class="display k-mono">${v}</div><div class="small soft">${cap}</div><div class="small muted">${sub}</div></div>`;
+  const maxSeq = TOOL_SEQS[0][1];
+  return `<div class="page">
+    <div class="row-flex ins-head">
+      <label class="k-field ins-select"><span class="k-field__label">Project</span><select class="k-select" id="ins-project" data-form="ins-project">${['all', ...PROJECT_IDS].map(p => `<option value="${p}"${k === p ? ' selected' : ''}>${p === 'all' ? 'All projects' : p}</option>`).join('')}</select></label>
+      <span class="small muted grow ins-range">Last 14 days, to Dec 18</span>
+    </div>
+    <div class="kpis" data-note="kpis">${kpi(money(sum7), 'Cost, 7 days', '+18% on the 7 days before')}${kpi(num(Math.round(4832.7 * sc * 10) / 10) + 'M', 'Tokens, 7 days', 'Input, output and cache')}${kpi(num(Math.round(212 * sc)), 'Sessions, 7 days', 'Local, remote control and cloud')}${kpi({ all: 94, kontor: 92, 'acp-go-sdk': 95, homepage: 97, 'ops-scripts': 91 }[k] + '%', 'Success rate', 'Sessions that ended without error')}</div>
+    <section class="k-card chart-card" aria-labelledby="chart-h" data-note="chart">
+      <div class="k-card__head"><h3 class="k-card__title" id="chart-h">Cost per day</h3><span class="small muted">December 2026</span></div>
+      <div class="chart" role="group" aria-label="Cost per day, December 5 to 18">
+        <div class="chart__y mono-small" aria-hidden="true">${[5, 4, 3, 2, 1, 0].map((v, i) => `<span style="top:${i * 20}%">$${num(v * step)}</span>`).join('')}</div>
+        <div class="chart__plot">${vals.map((v, i) => { const d = DAILY_FIRST_DAY + i, today = i === vals.length - 1; return `<div class="bar-col"><div class="bar${today ? ' bar--today' : ''}" tabindex="0" style="height:${(v / top * 100).toFixed(1)}%" data-v="Dec ${d}: ${money(v)}" aria-label="Dec ${d}: ${money(v)}"></div></div>`; }).join('')}</div>
+        <div></div>
+        <div class="chart__x mono-small" aria-hidden="true">${vals.map((v, i) => `<span${i === vals.length - 1 ? ' class="is-today"' : ''}>${DAILY_FIRST_DAY + i}</span>`).join('')}</div>
+      </div>
+    </section>
+    <section class="k-card" aria-labelledby="tools-h" data-note="tools">
+      <div class="k-card__head"><h3 class="k-card__title" id="tools-h">Top tool sequences</h3><span class="small muted">Last 7 days</span></div>
+      <ul class="rows card-rows">${TOOL_SEQS.map(([seq, n, avg]) => `<li class="k-row seq"><div class="seq__tools">${seq.map(t => `<code class="tool mono-small">${t}</code>`).join(ic('chevron'))}</div><div class="seq__bar" aria-hidden="true"><i style="width:${(n / maxSeq * 100).toFixed(0)}%"></i></div><span class="k-mono small seq__n">${num(Math.round(n * sc))}</span><span class="k-mono small muted seq__avg">${avg} avg</span></li>`).join('')}</ul>
+    </section>
+  </div>`;
+};
+
+/* ---------- History ---------- */
+const OUTCOME = { Finished: ['working', 'check'], Failed: ['error', 'alert'], Stopped: ['idle', 'stop'] };
+const histRows = () => {
+  const q = state.hist.q.trim().toLowerCase();
+  const rows = HISTORY.filter(h => !q || [h.title, h.project, h.where, h.outcome].join(' ').toLowerCase().includes(q));
+  if (!rows.length) return `<tr><td colspan="6" class="tbl__empty">No past sessions match “${esc(state.hist.q)}”. Clear the search to see all ${HISTORY.length}.</td></tr>`;
+  return rows.map(h => `<tr>
+    <td class="tbl__title">${esc(h.title)}</td><td class="col-project">${esc(h.project)}</td>
+    <td class="col-where"><span class="k-where">${ic(KIND[h.kind].icon)}${esc(h.where)}</span></td>
+    <td class="small muted col-ended">${esc(h.ended)}</td><td class="k-mono small tbl__num">${money(h.cost)}</td>
+    <td><span class="k-pill k-pill--${OUTCOME[h.outcome][0]}">${ic(OUTCOME[h.outcome][1])}${h.outcome}</span></td></tr>`).join('');
+};
+const historyPage = () => `<div class="page">
+  <div class="row-flex"><label class="k-field hist-search" data-note="hist-search"><span class="k-field__label">Search sessions</span><input class="k-input" id="hist-q" type="search" data-form="hist" placeholder="Title, project, where or outcome" value="${esc(state.hist.q)}" autocomplete="off"></label></div>
+  <div class="k-card card-pad" data-note="hist-table"><table class="tbl"><thead><tr><th scope="col">Session</th><th scope="col" class="col-project">Project</th><th scope="col" class="col-where">Where</th><th scope="col" class="col-ended">Ended</th><th scope="col" class="tbl__num">Cost</th><th scope="col">Outcome</th></tr></thead><tbody id="hist-body">${histRows()}</tbody></table></div>
+</div>`;
+
+/* ---------- Setup wizard ---------- */
+const CMD = 'claude mcp add kontor --transport http http://127.0.0.1:13120/mcp';
+const WIZ = [
+  [1, 'Claude Code'],
+  [2, 'Connect Kontor to Claude Code'],
+  [3, 'See sessions you start in a terminal'],
+  [4, 'GitHub'],
+  [5, 'Done'],
+];
+const wizBody = n => {
+  const w = state.wiz;
+  const back = n > 2 ? btn('Back', 'wiz-back', '', 'k-btn--ghost', 'arrowLeft') : '';
+  if (n === 2) return `<p>Claude Code needs to know Kontor exists. Connecting adds Kontor as an MCP server, so agents can report back and you can steer them from here.</p>
+    <div class="k-code"><span class="mono">${esc(CMD)}</span><button class="k-btn k-btn--ghost k-btn--sm" data-act="wiz-copy">${ic(w.copied ? 'check' : 'copy')}${w.copied ? 'Copied' : 'Copy'}</button></div>
+    <div class="wiz__actions"><button class="k-btn k-btn--primary" data-act="wiz-connect"${w.checking ? ' disabled' : ''}>${w.checking ? 'Checking…' : 'Connect automatically'}</button></div>`;
+  if (n === 3) return `<p>Kontor can also see sessions you start in any terminal. It installs two small hooks in your Claude Code settings: one for permission requests and one for session end.</p>
+    <div class="wiz__actions"><button class="k-btn k-btn--primary" data-act="wiz-next" data-arg="Installed 2 hooks in ~/.claude/settings.json">Install hooks</button><button class="k-btn k-btn--ghost" data-act="wiz-next" data-arg="Skipped. Terminal sessions will not appear.">Skip</button>${back}</div>`;
+  if (n === 4) return `<p>Optional. Kontor found the GitHub CLI and can use it to track your pull requests, reviews and issues. Your token stays in <code class="mono-small">gh</code>.</p>
+    <div class="wiz__actions"><button class="k-btn k-btn--primary" data-act="wiz-next" data-arg="Signed in as @you via gh · 37 repositories">Use GitHub CLI</button><button class="k-btn k-btn--ghost" data-act="wiz-next" data-arg="Skipped. Add GitHub later in Settings.">Skip</button>${back}</div>`;
+  const rows = [1, 2, 3, 4].map(i => `<li>${ic(String(w.results[i] || '').startsWith('Skipped') || !w.results[i] ? 'info' : 'checkCircle', String(w.results[i] || '').startsWith('Skipped') ? '' : 'tone-patina')}<span>${esc(w.results[i] || 'Not set up')}</span></li>`).join('');
+  return `<ul class="summary">${rows}</ul><div class="wiz__actions"><a class="k-btn k-btn--primary" href="#zentrale" data-act="wiz-done">Open Kontor</a>${back}</div>`;
+};
+const setup = () => {
+  const w = state.wiz;
+  return `<div class="page wiz">
+    <header class="wiz__head"><span class="logo logo--lg" role="img" aria-label="Kontor" data-note="wiz-logo">${LOGO}</span><div><h2 class="title">Set up Kontor</h2><p class="body soft">Four quick checks. Kontor tests each one and moves on by itself.</p></div></header>
+    <ol class="k-steps" data-note="wiz-steps">${WIZ.map(([n, title]) => {
+      const cls = n < w.step ? 'done' : n === w.step ? 'current' : 'todo';
+      const opt = n === 4 && cls === 'todo' ? ' <span class="small muted">optional</span>' : '';
+      const body = cls === 'done' ? `<span class="small">${esc(w.results[n] || '')}</span>` : cls === 'current' ? wizBody(n) : '';
+      return `<li class="k-step k-step--${cls}"${cls === 'current' ? ' aria-current="step"' : ''}><span class="k-step__mark">${cls === 'done' ? ic('check') : n}</span><div class="k-step__title">${esc(title)}${opt}</div>${body ? `<div class="k-step__body">${body}</div>` : ''}</li>`;
+    }).join('')}</ol>
+  </div>`;
+};
+
+const PAGES = { zentrale, fleet, knowhow, github, pipeline, schedules, insights, history: historyPage, setup, 'ops-board': opsBoard };
+const renderPane = () => { $('#pane').classList.toggle('pane--flush', state.route === 'fleet' || state.route === 'knowhow'); $('#pane').innerHTML = (PAGES[state.route] || userPage)(); };
+
+/* ---------- Dialog frames ---------- */
+const dlgHead = (title, id = 'dlg-title') => `<div class="k-dialog__head"><h2 class="k-dialog__title" id="${id}">${esc(title)}</h2><button class="k-btn k-btn--ghost k-btn--icon" data-act="close" aria-label="Close">${ic('x')}</button></div>`;
+const dlg = (inner, cls = '') => `<div class="scrim" data-scrim><div class="k-dialog dlg ${cls}" role="dialog" aria-modal="true" aria-labelledby="dlg-title" tabindex="-1">${inner}</div></div>`;
+const foot = (...btns) => `<div class="k-dialog__foot">${btns.join('')}</div>`;
+
+/* Small single-purpose forms share one renderer. */
+const slugify = s => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'page';
+const FORMS = {
+  'new-task': {
+    title: 'New task', submit: 'Create task', first: 'title',
+    fields: [{ k: 'title', label: 'Title', ph: 'Wizard re-check on focus' }, { k: 'project', label: 'Project', opts: PROJECT_IDS }, { k: 'prio', label: 'Priority', opts: ['High', 'Medium', 'Low'] }],
+    init: () => ({ title: '', project: 'kontor', prio: 'Medium' }),
+    ok: f => { state.tasks.unshift({ id: 'tn' + Date.now(), col: 'backlog', title: f.title.trim(), project: f.project, prio: f.prio, agent: 'Not assigned', st: 'idle' }); toast(`Added “${f.title.trim()}” to Backlog.`); },
+  },
+  'new-schedule': {
+    title: 'New schedule', submit: 'Create schedule', first: 'name',
+    fields: [{ k: 'name', label: 'Name', ph: 'Nightly lint sweep' }, { k: 'when', label: 'When', opts: ['Weekdays 08:47', 'Every 4 hours', 'Mondays 06:00', 'Every night, 02:00'] }, { k: 'project', label: 'Project', opts: PROJECT_IDS }],
+    init: () => ({ name: '', when: 'Weekdays 08:47', project: 'kontor' }),
+    ok: f => { state.scheds.unshift({ id: 'sn' + Date.now(), name: f.name.trim(), project: f.project, when: f.when, last: 'ok', lastAt: 'Not run yet', next: 'Soon' }); toast(`Created schedule “${f.name.trim()}”.`); },
+  },
+  'new-page': {
+    title: 'New page', submit: 'Create page', first: 'name',
+    fields: [{ k: 'name', label: 'Page name', ph: 'Release watch', hint: 'Pages are your own views of the fleet. They appear in the sidebar.' }],
+    init: () => ({ name: '' }),
+    ok: f => { const r = 'page-' + slugify(f.name); state.pages.push({ r, label: f.name.trim() }); state.dialog = null; location.hash = r; },
+  },
+  import: {
+    title: 'Import a cloud session', submit: 'Import', first: 'link',
+    fields: [{ k: 'link', label: 'Session link', ph: 'https://claude.ai/code/session_…', mono: true, hint: 'Paste the link from claude.ai or the Claude app.' }],
+    init: () => ({ link: '' }),
+    check: f => /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+/.test(f.link.trim()) ? '' : 'Start with https://claude.ai/code/session_ and paste the full link.',
+    ok: f => {
+      const id = f.link.trim().split('session_')[1].slice(0, 6);
+      state.started.unshift({ id: 'imp' + Date.now(), project: 'kontor', title: 'session_' + id, kind: 'cloud', where: 'Cloud · work account', st: 'idle', doing: 'Imported just now', cost: 0, model: 'Sonnet 5.5', age: 'unknown' });
+      state.fleet.filter = 'cloud'; state.dialog = null; toast('Imported the cloud session. It now appears in Fleet.'); location.hash = 'fleet';
+    },
+  },
+};
+const formField = (F, f, d, x) => {
+  const id = 'f-' + x.k;
+  const err = d.error && x.k === F.first ? d.error : '';
+  const ctl = x.opts
+    ? `<select class="k-select" id="${id}" data-form="dlgf" data-k="${x.k}">${x.opts.map(o => `<option${f[x.k] === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+    : `<input class="k-input${x.mono ? ' k-input--mono' : ''}" id="${id}" data-form="dlgf" data-k="${x.k}" placeholder="${esc(x.ph || '')}" value="${esc(f[x.k])}" autocomplete="off"${err ? ' aria-invalid="true"' : ''} data-autofocus${x.hint ? ` aria-describedby="${id}-h"` : ''}>`;
+  return `<div class="k-field"><label class="k-field__label" for="${id}">${x.label}</label>${ctl}${err ? `<span class="k-field__error" id="${id}-h">${ic('alert')}${esc(err)}</span>` : x.hint ? `<span class="k-field__hint" id="${id}-h">${x.hint}</span>` : ''}</div>`;
+};
+const formDialog = d => {
+  const F = FORMS[d.type];
+  return dlg(`${dlgHead(F.title)}<div class="k-dialog__body">${F.fields.map(x => formField(F, d.f, d, x)).join('')}</div>${foot(btn('Cancel', 'close', undefined, 'k-btn--ghost'), `<button class="k-btn k-btn--primary" id="form-submit" data-act="form-submit"${d.f[F.first].trim() ? '' : ' disabled'}>${F.submit}</button>`)}`);
+};
+
+/* New agent: project, spawner, where, prompt. */
+const newAgentDialog = d => {
+  const f = d.f, ollama = f.spawner.startsWith('Ollama');
+  const sel = (k, opts, label) => `<label class="k-field"><span class="k-field__label">${label}</span><select class="k-select" data-form="na" data-k="${k}">${opts.map(o => `<option${f[k] === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+  return dlg(`${dlgHead('New agent')}<div class="k-dialog__body">
+    ${sel('project', PROJECT_IDS, 'Project')}
+    ${sel('spawner', SPAWNERS, 'Spawner')}
+    <div class="k-field"><span class="k-field__label" id="na-where">Where</span>
+      <div class="k-seg" role="radiogroup" aria-labelledby="na-where">
+        <button class="k-seg__btn" role="radio" aria-checked="${f.where === 'mac'}" data-act="na-where" data-arg="mac">${ic('laptop')}This Mac</button>
+        <button class="k-seg__btn" role="radio" aria-checked="${f.where === 'cloud'}" data-act="na-where" data-arg="cloud"${ollama ? ' disabled' : ''}>${ic('cloud')}Cloud</button>
+      </div>
+      <span class="k-field__hint">${ollama ? 'Ollama runs on this Mac only.' : f.where === 'cloud' ? 'Runs on claude.ai. You can watch it in Fleet and open it there.' : 'Runs in a terminal session on this Mac.'}</span>
+    </div>
+    <label class="k-field"><span class="k-field__label">Prompt</span><textarea class="k-input k-textarea" id="na-prompt" data-form="na" data-k="prompt" placeholder="Fix the flaky stream test and open a pull request." rows="4" data-autofocus>${esc(f.prompt)}</textarea></label>
+  </div>${foot(btn('Cancel', 'close', undefined, 'k-btn--ghost'), `<button class="k-btn k-btn--primary" id="form-submit" data-act="na-start"${f.prompt.trim() ? '' : ' disabled'}>Start</button>`)}`);
+};
+
+const planDialog = () => {
+  const done = state.resolved['n-plan'];
+  return dlg(`${dlgHead('Plan: Settings IA')}<div class="k-dialog__body">
+    <div class="k-row__meta"><span class="k-where">${ic('folder')}kontor</span><span>Opus 4.7</span><span>Ready 8 min ago</span></div>
+    <ol class="plan">${PLAN_STEPS.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+    <div class="k-notice k-notice--info">${ic('info')}<span>Approving moves the task to In progress and lets the agent start. You can stop it any time from Fleet.</span></div>
+  </div>${foot(btn('Request changes', 'plan-changes', undefined, 'k-btn--ghost'), `<button class="k-btn k-btn--primary" data-act="plan-approve" data-autofocus${done ? ' disabled' : ''}>Approve plan</button>`)}`);
+};
+
+const paletteItems = () => { const q = (state.dialog.q || '').trim().toLowerCase(); return PALETTE.filter(p => !q || p.label.toLowerCase().includes(q)); };
+const paletteList = () => { const items = paletteItems(); return items.length ? items.map(p => `<button class="pal__item" role="option" data-act="pal" data-arg="${p.id}">${ic(p.icon)}<span class="grow">${esc(p.label)}</span>${p.go ? `<span class="small muted">Page</span>` : ''}</button>`).join('') : '<p class="pal__empty body soft">Nothing matches. Try a page name or New agent.</p>'; };
+const paletteDialog = () => `<div class="scrim scrim--top" data-scrim><div class="k-dialog dlg dlg--pal" role="dialog" aria-modal="true" aria-label="Search" tabindex="-1">
+  <div class="pal__head">${ic('search')}<input class="pal__input" id="pal-q" data-form="pal" placeholder="Search pages and actions" aria-label="Search pages and actions" value="${esc(state.dialog.q || '')}" autocomplete="off" data-autofocus><kbd class="k-kbd">Esc</kbd></div>
+  <div class="pal__list" id="pal-list" role="listbox" aria-label="Results">${paletteList()}</div></div></div>`;
+
+/* ---------- Settings ---------- */
+const P = k => state.prefs[k];
+const grp = (title, body, attrs = '') => `<section class="grp" id="s-${slugify(title)}"${attrs}><h3 class="heading">${title}</h3>${body}</section>`;
+const fld = (id, label, control, hint) => `<div class="k-field"><label class="k-field__label" for="${id}">${label}</label>${control}${hint ? `<span class="k-field__hint" id="${id}-h">${hint}</span>` : ''}</div>`;
+const inp = (k, o = {}) => `<input class="k-input${o.mono ? ' k-input--mono' : ''}" id="p-${k}" data-pref="${k}" type="${o.type || 'text'}" value="${esc(P(k))}" placeholder="${esc(o.ph || '')}" autocomplete="off" spellcheck="false">`;
+const selp = (k, opts) => `<select class="k-select" id="p-${k}" data-pref="${k}">${opts.map(o => `<option${P(k) === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+const tgl = (k, label, hint) => `<div class="set-row"><div class="set-row__text"><span class="k-field__label" id="p-${k}-l">${label}</span>${hint ? `<span class="k-field__hint">${hint}</span>` : ''}</div><button class="k-toggle" role="switch" aria-checked="${!!P(k)}" aria-labelledby="p-${k}-l" data-act="tgl" data-arg="${k}"></button></div>`;
+const item = (icon, main, sub, aside) => `<li class="set-item"><span class="set-item__ic">${ic(icon)}</span><div class="min0"><div class="body-strong trunc">${main}</div>${sub ? `<div class="small muted trunc">${sub}</div>` : ''}</div><div class="set-item__aside">${aside || ''}</div></li>`;
+const disc = (id, summary, inner) => `<details class="disc" data-d="${id}"${state.open[id] ? ' open' : ''}><summary>${ic('chevron')}${summary}</summary><div class="disc__body">${inner}</div></details>`;
+const notice = (kind, icon, text) => `<div class="k-notice k-notice--${kind}">${ic(icon)}<span>${text}</span></div>`;
+const busyBtn = (id, label, busyLabel, cls = 'k-btn--secondary') => `<button class="k-btn ${cls}" data-act="${id}"${state.busy[id] ? ' disabled' : ''}>${state.busy[id] ? busyLabel : label}</button>`;
+
+const THEMES = [['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'monitor']];
+const preview = t => `<span class="theme-prev" data-theme="${t}" aria-hidden="true"><i class="pv-side"></i><i class="pv-l1"></i><i class="pv-l2"></i><i class="pv-chip"></i></span>`;
+const paletteCards = () => `<span class="k-field__label" id="pal-l">Palette</span><div class="theme-cards theme-cards--4" role="radiogroup" aria-labelledby="pal-l" data-note="palette">${PALETTES.map(([id, label]) => `<button class="theme-card" role="radio" aria-checked="${state.palette === id}" data-act="palette" data-arg="${id}">${preview(themeId(id, effectiveTheme()))}<span class="theme-card__label">${label}${state.palette === id ? ic('check', 'theme-card__check') : ''}</span></button>`).join('')}</div>`;
+const secGeneral = () => [
+  grp('Appearance', `<span class="k-field__label" id="mode-l">Mode</span><div class="theme-cards" role="radiogroup" aria-labelledby="mode-l" data-note="theme">${THEMES.map(([id, label, icon]) => `<button class="theme-card" role="radio" aria-checked="${state.theme === id}" data-act="theme" data-arg="${id}">${id === 'system' ? `<span class="theme-prev theme-prev--split" aria-hidden="true"><span data-theme="${themeId(state.palette, 'light')}"><i class="pv-side"></i><i class="pv-l1"></i></span><span data-theme="${themeId(state.palette, 'dark')}"><i class="pv-l1"></i><i class="pv-chip"></i></span></span>` : preview(themeId(state.palette, id))}<span class="theme-card__label">${ic(icon)}${label}${state.theme === id ? ic('check', 'theme-card__check') : ''}</span></button>`).join('')}</div>${paletteCards()}<span class="k-field__hint">Applies immediately. System follows your operating system; every palette has a dark and a light version.</span>`),
+  grp('Notifications', `${tgl('notifyNeeds', 'Needs you', 'A permission, question, plan or review waits on you.')}${tgl('notifyPipeline', 'Pipeline finished', 'A pipeline task reaches Done.')}${tgl('notifyFailed', 'Failed runs', 'An agent or schedule ends with an error.')}${fld('p-channel', 'Channel', selp('channel', ['System notification', 'In-app only', 'System notification and in-app']))}`),
+  grp('Updates', `<div class="set-row"><div class="set-row__text"><span class="k-field__label">Kontor <span class="mono">0.3.0</span></span><span class="k-field__hint">You have the latest version. Last checked 2 hours ago.</span></div>${busyBtn('check-update', 'Check now', 'Checking…')}</div>${tgl('autoUpdate', 'Check automatically', 'Kontor looks for a new version once a day.')}`),
+  grp('Setup', `<div class="set-row"><div class="set-row__text"><span class="k-field__label">Setup wizard</span><span class="k-field__hint">Check Claude Code, hooks and GitHub again.</span></div>${btn('Run setup again', 'run-setup')}</div>`),
+].join('');
+
+const secAgents = () => [
+  grp('Spawners', `<ul class="set-list" data-note="spawners">${item('bot', 'Claude Code · personal <span class="k-pill k-pill--idle">Default</span>', 'claude · ~/.claude', btn('Edit', 'stub', 'The spawner editor is not part of this click dummy.', 'k-btn--secondary k-btn--sm', 'pencil'))}${item('bot', 'Claude Code · work', 'claude · ~/.claude-work', btn('Edit', 'stub', 'The spawner editor is not part of this click dummy.', 'k-btn--secondary k-btn--sm', 'pencil'))}${item('bot', 'Ollama · qwen3', 'http://127.0.0.1:11434 · qwen3:32b', btn('Edit', 'stub', 'The spawner editor is not part of this click dummy.', 'k-btn--secondary k-btn--sm', 'pencil'))}</ul><div>${btn('Add spawner', 'stub', 'The spawner editor is not part of this click dummy.', 'k-btn--ghost', 'plus')}</div>`),
+  grp('Also watch', `${tgl('watchCodex', 'Codex', 'Show Codex sessions from ~/.codex in Fleet.')}${tgl('watchGemini', 'Gemini', 'Show Gemini CLI sessions in Fleet.')}`),
+  grp('Projects', `<ul class="set-list">${PROJECTS.map(p => item('folder', esc(p.id), `<span class="mono-small">${esc(p.path)}</span>`)).join('')}</ul><div>${btn('Add project', 'stub', 'The project picker is not part of this click dummy.', 'k-btn--ghost', 'plus')}</div>`),
+  grp('System prompts', `<div class="stack-8">${[['promptPlan', 'Planning'], ['promptBuild', 'Building'], ['promptReview', 'Review']].map(([k, l]) => disc('d-' + k, l, `<textarea class="k-input k-textarea" id="p-${k}" data-pref="${k}" rows="4" aria-label="${l} system prompt">${esc(P(k))}</textarea>`)).join('')}</div>`),
+  grp('Pipeline defaults', fld('p-stageTimeout', 'Stage timeout', selp('stageTimeout', ['15 minutes', '30 minutes', '60 minutes', '2 hours']), 'A stage that runs longer than this is stopped and marked failed.')),
+].join('');
+
+const secIntegrations = () => {
+  const pat = P('ghSource') === 'Personal access token';
+  return [
+    grp('GitHub', `${fld('p-ghSource', 'Token source', selp('ghSource', ['GitHub CLI (gh auth token)', 'Personal access token']))}
+      ${pat ? fld('p-ghToken', 'Personal access token', inp('ghToken', { type: 'password', mono: true, ph: 'ghp_…' }), 'Needs the repo and read:org scopes. Kontor stores it in the macOS keychain.') : ''}
+      ${pat && !P('ghToken') ? notice('danger', 'alert', 'No token yet. Paste a personal access token, or switch to GitHub CLI and run <code class="mono-small">gh auth login</code>.') : notice('success', 'checkCircle', `Signed in as <strong>@you</strong> via ${pat ? 'a personal access token' : 'gh'} · <span class="mono">${ghTracked()}</span> repositories`)}
+      ${fld('p-ghExclude', 'Exclude repositories', inp('ghExclude', { mono: true, ph: 'owner/repo, owner/*' }), 'Kontor tracks every repository you are involved in. Exclude <code class="mono-small">owner/repo</code> or <code class="mono-small">owner/*</code>.')}
+      ${disc('d-ghAdvanced', 'Advanced', fld('p-ghBase', 'Base URL', inp('ghBase', { mono: true }), 'Change this only for GitHub Enterprise Server.'))}`, ' data-note="gh-settings"'),
+    grp('Claude Code hooks', `${notice('success', 'checkCircle', 'Connected. 2 hooks installed in <span class="mono-small">~/.claude/settings.json</span>.')}<div>${busyBtn('reinstall', 'Reinstall hooks', 'Reinstalling…')}</div>`, ' data-note="hooks"'),
+    grp('Obsidian', `${fld('p-obsUrl', 'Vault URL', inp('obsUrl', { mono: true }), 'The Local REST API plugin address.')}${fld('p-obsKey', 'API key', inp('obsKey', { type: 'password', mono: true }))}`),
+    grp('Tracker', fld('p-tracker', 'Issue tracker', selp('tracker', ['GitHub Issues', 'Linear', 'None']), 'Pipeline tasks can sync with this tracker.')),
+    grp('Plugins', `${tgl('plugCtx', 'Docs lookup', 'Library documentation for agents through MCP.')}${tgl('plugGit', 'Git helpers', 'Branch and worktree tools for pipeline tasks.')}${tgl('plugSlack', 'Slack notifier', 'Post finished and failed runs to a channel.')}`),
+    grp('Applications', `<ul class="set-list">${item('laptop', 'Menu bar app', 'Running · version 0.3.0', '<span class="k-pill k-pill--working">Running</span>')}${item('terminal', 'Browser tab', 'http://127.0.0.1:13120', btn('Open', 'stub', 'Opens the dashboard in your browser.', 'k-btn--secondary k-btn--sm', 'ext'))}</ul>`),
+    grp('Memory', `<div class="set-row"><div class="set-row__text"><span class="k-field__label">Shared memory</span><span class="k-field__hint"><span class="mono">3</span> spaces across your projects.</span></div>${btn('Open memory', 'stub', 'Memory opens as its own page in the app.', 'k-btn--secondary', 'db')}</div>`),
+  ].join('');
+};
+
+const secAccess = () => [
+  grp('MCP keys', `<ul class="set-list" data-note="keys">${state.keys.map(k => item('key', esc(k.name), `Created ${esc(k.created)}`, `<span class="k-pill k-pill--idle">${esc(k.role)}</span>${btn('Revoke', 'revoke', k.id, 'k-btn--ghost k-btn--sm')}`)).join('')}</ul>
+    ${state.newKey ? notice('info', 'info', `Copy this key now. Kontor shows it once: <code class="mono-small">${esc(state.newKey)}</code>`) : ''}
+    <div>${btn('New key', 'new-key', undefined, 'k-btn--secondary', 'plus')}</div>
+    ${fld('p-keyExpiry', 'Key expiry', selp('keyExpiry', ['Never', '30 days', '90 days', '1 year']), 'New keys stop working after this time.')}`),
+  grp('Grants', state.grants.length ? `<ul class="set-list">${state.grants.map(g => item('shield', `<span class="mono">${esc(g.rule)}</span>`, esc(g.scope), `<button class="k-btn k-btn--ghost k-btn--icon k-btn--sm" data-act="rm-grant" data-arg="${g.id}" aria-label="Remove grant ${esc(g.rule)}">${ic('trash')}</button>`)).join('')}</ul>` : '<p class="body soft">No grants. Agents ask before they use a tool.</p>'),
+  grp('Saved permissions', state.perms.length ? `<ul class="set-list">${state.perms.map(p => item('folder', esc(p.project), `<span class="mono">${p.count}</span> saved ${p.count === 1 ? 'answer' : 'answers'}`, btn('Reset', 'rm-perm', p.id, 'k-btn--secondary k-btn--sm'))).join('')}</ul>` : '<p class="body soft">No saved permissions. Kontor asks each time.</p>'),
+  grp('Remotes', `<ul class="set-list">${state.remotes.map(r => item('smartphone', esc(r.name), esc(r.note), btn('Revoke', 'rm-remote', r.id, 'k-btn--ghost k-btn--sm'))).join('')}</ul><div>${btn('Pair a device', 'stub', 'Pairing shows a QR code in the app.', 'k-btn--secondary', 'plus')}</div>`),
+].join('');
+
+const RAW = [
+  ['Exclude repositories', 'github.exclude', () => state.saved.ghExclude],
+  ['Token source', 'github.tokenSource', () => state.saved.ghSource.startsWith('GitHub CLI') ? 'gh' : 'pat'],
+  ['Check for updates', 'update.auto', () => String(state.saved.autoUpdate)],
+  ['Stage timeout', 'pipeline.stageTimeoutSeconds', () => String(parseInt(state.saved.stageTimeout, 10) * (state.saved.stageTimeout.includes('hour') ? 3600 : 60))],
+  ['Preview features', 'preview.enabled', () => String(state.saved.previewFeatures)],
+  ['Server port', 'server.port', () => state.saved.port],
+];
+const secAdvanced = () => [
+  notice('info', 'alert', 'These settings are for troubleshooting. A wrong value can stop Kontor from starting; Restart server applies them.'),
+  grp('Preview features', tgl('previewFeatures', 'Preview features', 'Turns on screens that are still being built. They can change or disappear.')),
+  grp('Server', `${fld('p-port', 'Port', inp('port', { mono: true }), 'Kontor only listens on 127.0.0.1. Changing the port needs a restart.')}${fld('p-dataDir', 'Data folder', inp('dataDir', { mono: true }))}<div>${busyBtn('restart', 'Restart server', 'Restarting…')}</div>`),
+  grp('Raw keys', `<table class="tbl tbl--raw" data-note="raw"><thead><tr><th scope="col">Setting</th><th scope="col">Key</th><th scope="col">Value</th></tr></thead><tbody>${RAW.map(([l, k, v]) => `<tr><td>${l}</td><td class="mono-small muted">${k}</td><td class="mono-small">${esc(v())}</td></tr>`).join('')}</tbody></table>`),
+].join('');
+const SUBS = {
+  general: ['Appearance', 'Notifications', 'Updates', 'Setup'],
+  agents: ['Spawners', 'Also watch', 'Projects', 'System prompts', 'Pipeline defaults'],
+  integrations: ['GitHub', 'Claude Code hooks', 'Obsidian', 'Tracker', 'Plugins', 'Applications', 'Memory'],
+  access: ['MCP keys', 'Grants', 'Saved permissions', 'Remotes'],
+  advanced: ['Preview features', 'Server', 'Raw keys'],
+};
+let subPin = null;
+const syncSub = () => {
+  const pane = $('#set-pane'); if (!pane) return;
+  const gs = $$('.grp[id]', pane); if (!gs.length) return;
+  const jump = $('.set-jump', pane), top = pane.getBoundingClientRect().top + (jump ? jump.offsetHeight : 0) + 32;
+  let cur = gs[0].id;
+  gs.forEach(g => { if (g.getBoundingClientRect().top <= top) cur = g.id; });
+  if (pane.scrollTop > 0 && pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 2) cur = gs[gs.length - 1].id;
+  if (subPin && document.getElementById(subPin)) cur = subPin;
+  $$('[data-act="sub"]').forEach(b => {
+    const on = b.dataset.arg === cur;
+    if (b.classList.contains('k-chip')) b.setAttribute('aria-pressed', on); else if (on) b.setAttribute('aria-current', 'location'); else b.removeAttribute('aria-current');
+  });
+  const chip = jump && jump.querySelector('[aria-pressed="true"]');
+  if (chip && jump.offsetHeight) { const jr = jump.getBoundingClientRect(), cr = chip.getBoundingClientRect(); if (cr.left < jr.left || cr.right > jr.right) jump.scrollLeft += cr.left - jr.left - 16; }
+};
+const clearPin = () => { if (subPin) { subPin = null; syncSub(); } };
+document.addEventListener('wheel', clearPin, { passive: true });
+document.addEventListener('touchstart', clearPin, { passive: true });
+const SEC_VIEWS = { general: secGeneral, agents: secAgents, integrations: secIntegrations, access: secAccess, advanced: secAdvanced };
+
+const dirtyNote = () => { const sec = state.settings.section, n = dirtyKeys(sec).length; return n ? `${n} unsaved ${n === 1 ? 'change' : 'changes'} in ${SECTIONS.find(s => s.id === sec).label}` : 'All changes saved'; };
+const settingsDialog = () => {
+  const sec = state.settings.section, n = dirtyKeys(sec).length;
+  return dlg(`${dlgHead('Settings')}
+    <div class="k-dialog__body set-body">
+      <nav class="k-nav set-nav" aria-label="Settings sections" data-note="set-nav">${SECTIONS.map(s => `<button class="k-nav__item" data-act="section" data-arg="${s.id}"${sec === s.id ? ' aria-current="page" data-autofocus' : ''}>${ic(s.icon)}<span>${s.label}</span><i class="dirty-dot" data-dirty="${s.id}"${dirtyKeys(s.id).length ? '' : ' hidden'} role="img" aria-label="Unsaved changes"></i></button>${sec === s.id ? `<div class="set-sub" role="group" aria-label="${s.label} groups">${SUBS[s.id].map(t => `<button class="k-nav__item" data-act="sub" data-arg="s-${slugify(t)}">${esc(t)}</button>`).join('')}</div>` : ''}`).join('')}</nav>
+      <div class="set-pane" data-sk="settings-pane" id="set-pane" tabindex="-1"><div class="set-jump" role="group" aria-label="Jump to group">${SUBS[sec].map(t => `<button class="k-chip" data-act="sub" data-arg="s-${slugify(t)}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>${SEC_VIEWS[sec]()}</div>
+    </div>
+    <div class="k-dialog__foot set-foot"><span class="small muted grow" id="dirty-note" aria-live="polite">${dirtyNote()}</span><button class="k-btn k-btn--ghost" id="discard-btn" data-act="discard"${n ? '' : ' disabled'}>Discard changes</button><button class="k-btn k-btn--primary" id="save-btn" data-act="save"${n ? '' : ' disabled'}>Save changes</button></div>`, 'dlg--settings');
+};
+
+const renderLayer = () => {
+  const d = state.dialog;
+  $('#layer').innerHTML = state.settings.open ? settingsDialog()
+    : !d ? ''
+    : d.type === 'new-agent' ? newAgentDialog(d)
+    : d.type === 'plan' ? planDialog()
+    : d.type === 'palette' ? paletteDialog()
+    : formDialog(d);
+};
+
+/* ---------- Kontor session: the main session, docked on every page ---------- */
+const ctxIcon = c => c.type === 'note' ? 'file' : 'bot';
+const ctxLabel = c => {
+  if (c.type === 'note') return (noteById(c.id) || {}).title || 'Note';
+  const a = agents().find(x => x.id === c.id);
+  return a ? `${a.project} · ${a.title}` : 'Agent';
+};
+const ctxChip = c => `<span class="k-chip ks-chip">${ic(ctxIcon(c))}<span class="trunc">${esc(ctxLabel(c))}</span></span>`;
+
+const ksNeedRow = n => {
+  const done = state.resolved[n.id];
+  const act = done ? `<span class="small muted row-flex">${ic('check')}Done</span>`
+    : n.type === 'perm' ? btn('Deny', 'deny', n.id, 'k-btn--ghost k-btn--sm') + btn('Allow', 'allow', n.id, 'k-btn--secondary k-btn--sm')
+    : btn(n.rowAction, 'open-agent', n.agent, 'k-btn--secondary k-btn--sm');
+  return `<li class="ks-item"><span class="tone-signal">${ic(n.icon)}</span><span class="grow min0"><span class="body-strong trunc kh-line">${esc(n.title)}</span><span class="small muted trunc kh-line">${esc(n.where)}</span></span><span class="row-flex">${act}</span></li>`;
+};
+const ksDone = text => `<p class="small row-flex ks-done">${ic('checkCircle')}${esc(text)}</p>`;
+const ksCard = (c, i) => {
+  if (c.type === 'needs') return `<ul class="ks-card">${c.ids.map(id => ksNeedRow(NEEDS.find(n => n.id === id))).join('')}</ul>`;
+  if (c.type === 'stop') return `<div class="ks-card"><ul class="ks-list">${c.ids.map(id => `<li>${ctxChip({ type: 'agent', id })}</li>`).join('')}</ul>${c.done ? ksDone(`Stopped ${c.ids.length} ${c.ids.length === 1 ? 'agent' : 'agents'}. Their work so far is kept.`) : `<div class="row-flex">${btn(`Stop ${c.ids.length === 1 ? 'it' : 'them'}`, 'ks-do', i, 'k-btn--danger k-btn--sm', 'stop')}${btn('Cancel', 'ks-skip', i, 'k-btn--ghost k-btn--sm')}</div>`}</div>`;
+  if (c.type === 'start') { const a = agents().find(x => x.id === c.id); return `<div class="ks-card"><div class="ks-item">${ic('play')}<span class="grow min0 trunc">${esc(a.project)} · ${esc(a.title)}</span>${btn('Open', 'open-agent', a.id, 'k-btn--secondary k-btn--sm')}</div></div>`; }
+  if (c.type === 'diff') {
+    const n = noteById(c.note);
+    return `<div class="ks-card"><div class="small muted row-flex">${ic('file')}<span class="trunc">${esc(n.path)}</span></div><pre class="ks-diff mono-small">${c.add.map(l => '+ ' + esc(l)).join('\n')}</pre>${c.done === 'applied' ? ksDone('Written to your vault.') : c.done === 'skipped' ? '<p class="small muted">Discarded. Nothing was written.</p>' : `<div class="row-flex">${btn('Apply to note', 'ks-do', i, 'k-btn--secondary k-btn--sm', 'check')}${btn('Discard', 'ks-skip', i, 'k-btn--ghost k-btn--sm')}${btn('View note', 'open-note', c.note, 'k-btn--ghost k-btn--sm')}</div>`}</div>`;
+  }
+  return '';
+};
+const ksMsg = (m, i) => `<li class="ks-msg ks-msg--${m.who}">
+  ${m.who === 'kontor' ? `<span class="ks-av" aria-hidden="true">${ic('sparkle')}</span>` : ''}
+  <div class="ks-bubble"><span class="sr-only">${m.who === 'kontor' ? 'Kontor session:' : 'You:'}</span>
+    ${m.ctx && m.ctx.length ? `<div class="ks-msg__ctx">${m.ctx.map(ctxChip).join('')}</div>` : ''}
+    <p class="body">${esc(m.text)}</p>${m.card ? ksCard(m.card, i) : ''}
+  </div>
+</li>`;
+
+const renderDock = () => {
+  const D = $('#dock'), k = state.ks;
+  D.hidden = !k.open;
+  if (!k.open) { D.innerHTML = ''; return; }
+  D.innerHTML = `
+    <div class="ks__head"><span class="ks-av" aria-hidden="true">${ic('sparkle')}</span><div class="min0 grow"><h2 class="heading">Kontor session</h2><div class="small muted trunc">Main session · sees ${agents().length} agents, pipeline, GitHub, vault</div></div><button class="k-btn k-btn--ghost k-btn--icon" data-act="ks-toggle" aria-label="Close Kontor session">${ic('x')}</button></div>
+    <ol class="ks__msgs" data-sk="ks-msgs" data-note="ks-msgs" aria-live="polite">${k.msgs.map(ksMsg).join('')}${k.busy ? `<li class="ks-msg ks-msg--kontor"><span class="ks-av" aria-hidden="true">${ic('sparkle')}</span><div class="ks-bubble"><p class="body muted">Working on it…</p></div></li>` : ''}</ol>
+    <div class="ks__foot">
+      ${k.msgs.length < 2 ? `<div class="chips">${KS_SUGGEST.map(t => `<button class="k-chip" data-act="ks-ask" data-arg="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
+      <div class="ks__ctx" data-note="ks-ctx"><span class="small muted">Looking at</span><span class="k-chip ks-chip">${ic('layout')}${esc(routeInfo().title)}</span>${k.ctx.map((c, i) => `<span class="k-chip ks-chip">${ic(ctxIcon(c))}<span class="trunc">${esc(ctxLabel(c))}</span><button class="ks-x" data-act="ks-unctx" data-arg="${i}" aria-label="Remove ${esc(ctxLabel(c))}">${ic('x')}</button></span>`).join('')}</div>
+      <div class="ks__input"><textarea class="k-input k-textarea" id="ks-input" data-form="ks" rows="2" placeholder="Ask, or tell your agents what to do" aria-label="Message to Kontor session">${esc(k.draft)}</textarea><button class="k-btn k-btn--primary k-btn--icon" id="ks-send" data-act="ks-send" aria-label="Send"${k.draft.trim() && !k.busy ? '' : ' disabled'}>${ic('send')}</button></div>
+    </div>`;
+};
+
+/* Scripted replies: the real session is Claude; the dummy understands a handful of asks. */
+const mentioned = t => PROJECT_IDS.find(p => t.includes(p));
+const ksReply = (text, ctx) => {
+  const t = text.toLowerCase(), note = ctx.find(c => c.type === 'note'), ag = ctx.find(c => c.type === 'agent');
+  if (/^write a new note/.test(t)) {
+    return { who: 'kontor', text: 'In the app I write the note into your vault and link it to the project. This click dummy keeps its eight notes, so attach one with Edit with Kontor session to try a change.' };
+  }
+  if (note) {
+    const line = text.trim().replace(/^(please\s+)?(add|note|write down|update this note|ergänze)\s*:?\s*(that\s+)?/i, '').replace(/\.$/, '');
+    return { who: 'kontor', text: `Here is my change to “${noteById(note.id).title}”. Nothing is written until you apply it.`, card: { type: 'diff', note: note.id, add: [cap(line) + '.'] } };
+  }
+  if (/need|wait|warte/.test(t)) {
+    const open = openNeeds();
+    return open.length
+      ? { who: 'kontor', text: `${open.length} ${open.length === 1 ? 'thing waits' : 'things wait'} on you. You can decide right here.`, card: { type: 'needs', ids: open.map(n => n.id) } }
+      : { who: 'kontor', text: 'Nothing waits on you right now.' };
+  }
+  if (/stop|halt/.test(t)) {
+    const p = mentioned(t);
+    const ids = ag ? [ag.id] : agents().filter(a => statusOf(a) === 'working' && (!p || a.project === p)).map(a => a.id);
+    if (!ids.length) return { who: 'kontor', text: `No agent is working${p ? ' on ' + p : ''}, so there is nothing to stop.` };
+    return { who: 'kontor', text: `${ids.length} ${ids.length === 1 ? 'agent is' : 'agents are'} working${p ? ' on ' + p : ''}. Stop ${ids.length === 1 ? 'it' : 'them'}?`, card: { type: 'stop', ids } };
+  }
+  if (/start|spawn|fix|new agent/.test(t)) {
+    const project = mentioned(t) || (ag && agents().find(a => a.id === ag.id).project) || 'kontor';
+    const title = /test/.test(t) ? 'fix failing tests' : text.length > 34 ? text.slice(0, 33).trimEnd() + '…' : text;
+    const a = { id: 'ks' + Date.now(), project, title, kind: 'mac', where: 'This Mac', st: 'working', doing: 'Reading the failing tests', cost: 0, model: 'Sonnet 5.5', age: 'just now' };
+    state.started.unshift(a);
+    return { who: 'kontor', text: `Started an agent on ${project}. It reads “Run go vet module-wide” from your know-how first.`, card: { type: 'start', id: a.id } };
+  }
+  if (/summar|today|heute/.test(t)) {
+    const w = agents().filter(a => statusOf(a) === 'working').length;
+    return { who: 'kontor', text: `Today: $2,108.20 across 37 sessions. ${w} agents are working and ${openNeeds().length} things wait on you. kontor cost the most ($970.31); acp-go-sdk fixed its flaky stream test and wrote that down as a lesson.` };
+  }
+  if (ag) {
+    const a = agents().find(x => x.id === ag.id), ns = notesOf(a.id);
+    return { who: 'kontor', text: `${a.project} · ${a.title} is ${STATUS_LABEL[statusOf(a)].toLowerCase()}: ${doingOf(a)}. ${ns.length ? 'It used ' + sentence(ns.map(n => '“' + n.title + '”')) + '.' : 'It has not used any know-how yet.'}` };
+  }
+  return { who: 'kontor', text: 'In the app, Claude answers this with everything Kontor sees. This click dummy understands: what needs me, stop or start agents, summarise today, and changes to a note you attach.' };
+};
+
+/* ---------- Render loop: keep focus, caret and scroll across re-renders ---------- */
+let retFk = null, lastDlgKey = '', toastTimer = null, toastUndo = null, ksToEnd = false;
+const resetScroll = new Set();
+
+const fkOf = el => {
+  if (!el || el === document.body || !el.dataset) return null;
+  if (el.id) return `[id="${el.id}"]`;
+  if (el.dataset.fk) return `[data-fk="${el.dataset.fk}"]`;
+  if (el.dataset.act) return `[data-act="${el.dataset.act}"]` + (el.dataset.arg === undefined ? ':not([data-arg])' : `[data-arg="${el.dataset.arg}"]`);
+  return null;
+};
+const refocus = fk => { const el = fk && document.querySelector(fk); if (el && !el.closest('[inert]')) { el.focus({ preventScroll: true }); return true; } return false; };
+const dlgKey = () => state.settings.open ? 'settings' : state.dialog ? state.dialog.type : '';
+const focusDialog = () => {
+  const d = $('#layer .k-dialog'); if (!d) return;
+  (d.querySelector('[data-autofocus]:not([disabled])') || d.querySelector('input, select, textarea, button:not([disabled])') || d).focus({ preventScroll: true });
+};
+
+let rendering = false;
+function render() {
+  /* Removing a focused field fires blur and change; a handler may call render() again, so queue it. */
+  if (rendering) { queueMicrotask(render); return; }
+  rendering = true;
+  try { renderNow(); } finally { rendering = false; }
+}
+function renderNow() {
+  const act = document.activeElement, fk = fkOf(act);
+  const caret = act && typeof act.selectionStart === 'number' ? [act.selectionStart, act.selectionEnd] : null;
+  const keep = {}; $$('[data-sk]').forEach(e => { keep[e.dataset.sk] = e.scrollTop; });
+  const paneTop = $('#pane').scrollTop;
+
+  applyTheme();
+  $('#app').classList.toggle('is-rail', isRail());
+  $('#app').classList.toggle('has-dock', state.ks.open);
+  renderSidebar(); renderTopbar(); renderPane(); renderDock(); renderStatus(); renderLayer();
+  $('#app').inert = !!(state.settings.open || state.dialog);
+
+  if (!resetScroll.has('pane')) $('#pane').scrollTop = paneTop;
+  $$('[data-sk]').forEach(e => { if (keep[e.dataset.sk] != null && !resetScroll.has(e.dataset.sk)) e.scrollTop = keep[e.dataset.sk]; });
+  resetScroll.clear();
+  if (ksToEnd) { const m = $('.ks__msgs'); if (m) m.scrollTop = m.scrollHeight; ksToEnd = false; }
+
+  if (fk && refocus(fk) && caret) { try { document.activeElement.setSelectionRange(caret[0], caret[1]); } catch (_) { /* not a text input */ } }
+  const key = dlgKey();
+  if (key && key !== lastDlgKey) { $('#layer .scrim').classList.add('is-entering'); focusDialog(); }
+  else if (!key && lastDlgKey && !refocus(retFk)) { /* opener is gone */ }
+  lastDlgKey = key;
+  renderMenu(); renderNotes(); syncSub();
+}
+
+/* ---------- Toast, tooltip, menu ---------- */
+function toast(text, undo) {
+  toastUndo = undo || null;
+  $('#toast').innerHTML = `<div class="toast is-new"><span>${esc(text)}</span>${undo ? '<button class="k-btn k-btn--ghost k-btn--sm" data-act="toast-undo">Undo</button>' : ''}<button class="k-btn k-btn--ghost k-btn--icon k-btn--sm" data-act="toast-close" aria-label="Dismiss">${ic('x')}</button></div>`;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').innerHTML = ''; }, 5000);
+}
+const hideTip = () => { $('#tip').hidden = true; };
+const showTip = el => {
+  const tip = $('#tip'), side = el.closest('#sidebar');
+  if (side ? !isRail() : (el.querySelector('.tb-lbl') && getComputedStyle(el.querySelector('.tb-lbl')).display !== 'none')) return hideTip();
+  tip.textContent = el.dataset.tip; tip.hidden = false;
+  const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+  tip.style.left = (side ? r.right + 8 : Math.max(8, Math.min(innerWidth - t.width - 8, r.left + r.width / 2 - t.width / 2))) + 'px';
+  tip.style.top = (side ? r.top + (r.height - t.height) / 2 : r.bottom + 8) + 'px';
+};
+
+const placeMenu = () => {
+  const m = $('#menu .menu'); if (!m) return;
+  const b = document.querySelector(`[data-act="gh-menu"][data-arg="${state.menu}"]`); if (!b) return;
+  const r = b.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+  m.style.top = (r.bottom + 4 + h > innerHeight - 8 ? r.top - h - 4 : r.bottom + 4) + 'px';
+};
+function renderMenu() {
+  const M = $('#menu'), i = state.menu && GH.find(x => x.id === state.menu);
+  if (!i || !document.querySelector(`[data-act="gh-menu"][data-arg="${state.menu}"]`)) { state.menu = null; M.innerHTML = ''; return; }
+  const had = M.firstChild;
+  if (had) { placeMenu(); return; }
+  M.innerHTML = `<div class="menu" role="menu" aria-label="Actions for ${esc(i.repo)}#${i.n}">
+    <button class="menu__item" role="menuitem" data-act="ext" data-arg="github.com/${esc(i.repo)}/${i.type === 'pr' ? 'pull' : 'issues'}/${i.n}">${ic('ext')}Open on GitHub</button>
+    <button class="menu__item" role="menuitem" data-act="gh-exclude" data-arg="${esc(i.repo)}">${ic('x')}Exclude ${esc(i.repo)}</button></div>`;
+  placeMenu();
+}
+
+/* ---------- Sparring notes ---------- */
+const notesKey = () => state.settings.open ? 'prefs-' + state.settings.section : state.dialog ? null : state.route;
+const notesList = () => { const key = notesKey(); return key ? [...(NOTES[key] || []), ...(state.ks.open && !key.startsWith('prefs-') ? NOTES.dock : [])] : []; };
+function renderNotes() {
+  const L = $('#notes'), list = notesList();
+  if (!state.notes || !list.length) { L.innerHTML = ''; $('#notepop').innerHTML = ''; return; }
+  L.innerHTML = list.map((n, i) => `<button class="nm" data-act="note" data-arg="${i}" aria-label="Note ${i + 1}" aria-expanded="${state.openNote === i}" hidden>${i + 1}</button>`).join('');
+  positionNotes();
+}
+function positionNotes() {
+  const list = notesList();
+  const pop = $('#notepop');
+  if (!state.notes || !list.length) { pop.innerHTML = ''; return; }
+  const markers = $$('#notes .nm');
+  markers.forEach((b, i) => {
+    const n = list[i], el = document.querySelector(n.sel);
+    let vis = !!el;
+    let r = null;
+    if (el) {
+      r = el.getBoundingClientRect(); vis = r.width > 0 && r.height > 0;
+      const clip = el.closest('[data-sk]') || el.closest('#pane');
+      if (vis && clip) { const c = clip.getBoundingClientRect(); vis = r.bottom > c.top + 16 && r.top < c.bottom - 16 && r.right > c.left && r.left < c.right; }
+    }
+    b.hidden = !vis;
+    if (!vis) return;
+    const x = n.at === 'tl' ? r.left + 2 : n.at === 'r' ? r.right + 8 : r.right - 2;
+    const y = n.at === 'r' ? r.top + r.height / 2 : r.top + 2;
+    b.style.left = Math.max(2, Math.min(innerWidth - 22, x - 10)) + 'px';
+    b.style.top = Math.max(2, Math.min(innerHeight - 22, y - 10)) + 'px';
+  });
+  const i = state.openNote, mk = i != null ? markers[i] : null;
+  if (!mk || mk.hidden) { pop.innerHTML = ''; return; }
+  if (!pop.firstChild) pop.innerHTML = `<div class="notepop" role="dialog" aria-label="Note ${i + 1}"><div class="label muted">Note ${i + 1} of ${list.length}</div><p class="body">${esc(list[i].text)}</p></div>`;
+  const p = pop.firstChild, r = mk.getBoundingClientRect();
+  p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.right - p.offsetWidth)) + 'px';
+  p.style.top = (r.bottom + 8 + p.offsetHeight > innerHeight - 8 ? r.top - 8 - p.offsetHeight : r.bottom + 8) + 'px';
+}
+
+/* ---------- Navigation and dialogs ---------- */
+function go(r) { if (location.hash === '#' + r) render(); else location.hash = r; }
+function openDialog(type) {
+  if (state.settings.open) return;
+  if (!state.dialog) retFk = fkOf(document.activeElement);
+  const d = { type };
+  if (type === 'new-agent') d.f = { project: 'kontor', spawner: SPAWNERS[0], where: 'mac', prompt: '' };
+  else if (FORMS[type]) d.f = FORMS[type].init();
+  else if (type === 'palette') d.q = '';
+  state.dialog = d; render();
+}
+function openSettings(sec) {
+  if (!state.settings.open) retFk = fkOf(document.activeElement);
+  state.dialog = null; state.settings = { open: true, section: sec }; resetScroll.add('settings-pane'); render();
+}
+function closeDialog() {
+  state.dialog = null; state.settings.open = false;
+  if (location.hash.startsWith('#prefs-')) history.replaceState(null, '', '#' + state.route);
+  render();
+}
+function onHash() {
+  const h = location.hash.slice(1);
+  if (h.startsWith('prefs-') && SECTIONS.some(s => s.id === h.slice(6))) { if (!state.settings.open) retFk = null; state.dialog = null; state.settings = { open: true, section: h.slice(6) }; render(); return; }
+  const r = ROUTES[h] || state.pages.some(p => p.r === h) ? h : 'zentrale';
+  if (r !== state.route) { ['pane', 'fleet-list', 'detail', 'board'].forEach(k => resetScroll.add(k)); state.menu = null; state.openNote = null; }
+  state.route = r; state.settings.open = false; state.dialog = null;
+  render();
+}
+
+function resolve(id, text) {
+  state.resolved[id] = true;
+  if (state.answer.for === id) state.answer = { for: null, choice: null, text: '' };
+  toast(text, () => { delete state.resolved[id]; render(); });
+  render();
+}
+function ksOpen(open, focus = true) {
+  state.ks.open = open; ksToEnd = open; render();
+  if (open && focus) { const i = $('#ks-input'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  else if (!open) refocus('[data-fk="ks-toggle"]');
+}
+function ksAttach(c, draft) {
+  if (!state.ks.ctx.some(x => x.type === c.type && x.id === c.id)) state.ks.ctx.push(c);
+  if (!state.ks.draft.trim()) state.ks.draft = draft;
+  ksOpen(true);
+}
+function ksSend(text) {
+  const k = state.ks;
+  if (!text.trim() || k.busy) return;
+  const ctx = [...k.ctx];
+  k.msgs.push({ who: 'user', text: text.trim(), ctx }); k.draft = ''; k.busy = true; ksToEnd = true; render();
+  setTimeout(() => { k.msgs.push(ksReply(text.trim(), ctx)); k.busy = false; ksToEnd = true; render(); }, 600);
+}
+const busyFor = (key, ms, done) => { state.busy[key] = true; render(); setTimeout(() => { delete state.busy[key]; done(); render(); }, ms); };
+const without = (list, repo) => list.split(',').map(s => s.trim()).filter(s => s && s !== repo).join(', ');
+
+const ACT = {
+  rail() { state.rail = !state.rail; render(); },
+  notes() { state.notes = !state.notes; state.openNote = null; render(); },
+  note(i) { state.openNote = state.openNote === +i ? null : +i; $('#notepop').innerHTML = ''; renderNotes(); },
+  dlg(type) { openDialog(type); },
+  close() { closeDialog(); },
+  settings(sec) { openSettings(sec || 'general'); },
+  section(id) { state.settings.section = id; subPin = null; resetScroll.add('settings-pane'); render(); },
+  sub(id) {
+    const pane = $('#set-pane'), g = document.getElementById(id); if (!pane || !g) return;
+    const jump = $('.set-jump', pane), jh = jump ? jump.offsetHeight : 0;
+    subPin = id;
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    pane.scrollTo({ top: pane.scrollTop + g.getBoundingClientRect().top - pane.getBoundingClientRect().top - jh - 8, behavior: reduce ? 'auto' : 'smooth' });
+    syncSub();
+  },
+  theme(id) { state.theme = id; render(); },
+  palette(id) { state.palette = id; render(); },
+
+  'ks-toggle'() { ksOpen(!state.ks.open); },
+  'ks-send'() { ksSend(state.ks.draft); },
+  'ks-ask'(text) { ksOpen(true, false); ksSend(text); },
+  'ks-send-z'() { const v = (state.ks.zdraft || '').trim(); if (!v) { $('#ksz-input').focus(); return; } state.ks.zdraft = ''; ksOpen(true, false); ksSend(v); },
+  'ks-note'(id) { ksAttach({ type: 'note', id }, 'Add that '); },
+  'ks-agent'(id) { ksAttach({ type: 'agent', id }, ''); },
+  'ks-new-note'() { state.ks.ctx = []; state.ks.draft = 'Write a new note about '; ksOpen(true); },
+  'ks-unctx'(i) { state.ks.ctx.splice(+i, 1); render(); $('#ks-input').focus(); },
+  'ks-do'(i) {
+    const c = state.ks.msgs[+i].card;
+    if (c.type === 'stop') { c.ids.forEach(id => { state.ov[id] = 'idle'; }); toast(`Stopped ${c.ids.length} ${c.ids.length === 1 ? 'agent' : 'agents'}.`); }
+    if (c.type === 'diff') { state.khEdits[c.note] = [...(state.khEdits[c.note] || []), ...c.add]; toast(`Updated “${noteById(c.note).title}” in your vault.`); }
+    c.done = 'applied'; render();
+  },
+  'ks-skip'(i) { state.ks.msgs[+i].card.done = 'skipped'; render(); },
+  'open-note'(id) { const n = noteById(id); state.kh.sel = id; if (state.kh.folder !== 'all' && state.kh.folder !== n.folder) state.kh.folder = 'all'; state.kh.q = ''; resetScroll.add('kh-note'); if (state.route !== 'knowhow') go('knowhow'); else render(); },
+  'kh-folder'(id) { state.kh.folder = id; render(); },
+  tgl(k) { state.prefs[k] = !state.prefs[k]; render(); },
+  save() { const s = state.settings.section; SECTION_KEYS[s].forEach(k => { state.saved[k] = state.prefs[k]; }); toast(`${SECTIONS.find(x => x.id === s).label} settings saved.`); render(); },
+  discard() { SECTION_KEYS[state.settings.section].forEach(k => { state.prefs[k] = state.saved[k]; }); render(); },
+  'check-update'() { busyFor('check-update', 900, () => toast('Kontor 0.3.0 is the latest version.')); },
+  reinstall() { busyFor('reinstall', 1000, () => toast('Reinstalled 2 hooks in ~/.claude/settings.json.')); },
+  restart() { busyFor('restart', 1400, () => toast(`Server restarted on 127.0.0.1:${state.saved.port}.`)); },
+  'run-setup'() { state.wiz = { step: 2, results: { 1: defaults().wiz.results[1] }, copied: false, checking: false }; state.settings.open = false; go('setup'); },
+  'new-key'() { state.keys.push({ id: 'k' + Date.now(), name: `Key ${state.keys.length + 1}`, role: 'viewer', created: 'Today' }); state.newKey = 'kt_live_9f2a6c41d0b7e3a8'; render(); },
+  revoke(id) { state.keys = state.keys.filter(k => k.id !== id); state.newKey = null; toast('Revoked the key. Clients that use it stop working.'); render(); },
+  'rm-grant'(id) { state.grants = state.grants.filter(g => g.id !== id); render(); },
+  'rm-perm'(id) { const p = state.perms.find(x => x.id === id); state.perms = state.perms.filter(x => x.id !== id); toast(`Reset saved permissions for ${p.project}.`); render(); },
+  'rm-remote'(id) { state.remotes = state.remotes.filter(x => x.id !== id); toast('Revoked the device. It has to pair again.'); render(); },
+
+  'fleet-filter'(id) { state.fleet.filter = id; render(); },
+  'open-agent'(id) { state.fleet.sel = id; resetScroll.add('detail'); if (state.route !== 'fleet') { state.fleet.filter = 'all'; go('fleet'); } else render(); },
+  'close-agent'() { state.fleet.sel = null; render(); },
+  allow(id) { resolve(id, 'Allowed. kontor · fix/hooks-install continues.'); },
+  deny(id) { resolve(id, 'Denied. The agent was told to find another way.'); },
+  'answer-toggle'(id) { state.answer = state.answer.for === id ? { for: null, choice: null, text: '' } : { for: id, choice: null, text: '' }; render(); if (state.answer.for) { const i = $('#answer-text'); if (i) i.focus(); } },
+  'answer-pick'(o) { state.answer.choice = state.answer.choice === o ? null : o; render(); },
+  'answer-send'(id) { const a = state.answer, v = a.text.trim() || a.choice; resolve(id, `Sent “${v}” to ops-scripts · rotate certs on your iPhone.`); },
+  'plan-approve'() { state.dialog = null; resolve('n-plan', 'Plan approved. Settings IA moved to In progress.'); },
+  'plan-changes'() { state.dialog = null; toast('Sent your change request to the planning agent.'); render(); },
+  stop(id) { state.ov[id] = 'idle'; toast('Stopped the agent. Its work so far is kept.', () => { delete state.ov[id]; render(); }); render(); },
+  resume(id) { state.ov[id] = 'working'; toast('Resumed the session.'); render(); },
+  'na-where'(w) { state.dialog.f.where = w; render(); },
+  'na-start'() {
+    const f = state.dialog.f, p = f.prompt.trim(), cloud = f.where === 'cloud', ollama = f.spawner.startsWith('Ollama');
+    const title = p.length > 34 ? p.slice(0, 33).trimEnd() + '…' : p;
+    const where = cloud ? (f.spawner.includes('work') ? 'Cloud · work account' : 'Cloud · personal') : ollama ? 'Ollama · qwen3' : 'This Mac';
+    const a = { id: 'new' + Date.now(), project: f.project, title, kind: cloud ? 'cloud' : 'mac', where, st: 'working', doing: 'Reading your prompt', cost: 0, model: ollama ? 'qwen3:32b' : 'Sonnet 5.5', age: 'just now' };
+    state.started.unshift(a); state.dialog = null; state.fleet.filter = 'all'; state.fleet.sel = a.id; resetScroll.add('detail');
+    toast(`Started ${f.project} · ${title} on ${where}.`); go('fleet');
+  },
+  'form-submit'() {
+    const d = state.dialog, F = FORMS[d.type], err = F.check ? F.check(d.f) : '';
+    if (err) { d.error = err; render(); return; }
+    F.ok(d.f); state.dialog = null; render();
+  },
+  pal(id) {
+    const p = PALETTE.find(x => x.id === id); state.dialog = null;
+    if (p.go) { go(p.go); } else if (p.dlg) { openDialog(p.dlg); } else if (p.settings) { openSettings(p.settings); } else if (p.ks) { ksOpen(true); }
+  },
+
+  'gh-filter'(id) { state.gh.filter = id; render(); },
+  'gh-menu'(id) { state.menu = state.menu === id ? null : id; $('#menu').innerHTML = ''; render(); const m = $('#menu .menu__item'); if (m && state.menu) m.focus(); },
+  'gh-exclude'(repo) {
+    const before = ghItems().length;
+    state.menu = null; $('#menu').innerHTML = '';
+    const add = s => (s.trim() ? s.trim().replace(/,$/, '') + ', ' : '') + repo;
+    state.saved.ghExclude = add(state.saved.ghExclude); state.prefs.ghExclude = add(state.prefs.ghExclude);
+    const hidden = before - ghItems().length;
+    toast(`Excluded ${repo}. ${hidden} ${hidden === 1 ? 'row' : 'rows'} hidden.`, () => { state.saved.ghExclude = without(state.saved.ghExclude, repo); state.prefs.ghExclude = without(state.prefs.ghExclude, repo); render(); });
+    render();
+  },
+  refresh() { state.gh.busy = true; render(); setTimeout(() => { state.gh.busy = false; toast(`Checked ${ghTracked()} repositories. Everything is up to date.`); render(); }, 900); },
+  'run-now'(id) { state.running[id] = true; render(); setTimeout(() => { delete state.running[id]; state.ran[id] = true; toast('Run finished. It succeeded.'); render(); }, 1800); },
+  ext(url) { toast(`Opens ${url} in your browser.`); },
+  stub(text) { toast(text); },
+  'toast-undo'() { const u = toastUndo; $('#toast').innerHTML = ''; if (u) u(); },
+  'toast-close'() { $('#toast').innerHTML = ''; },
+
+  'wiz-copy'() {
+    try { navigator.clipboard.writeText(CMD).catch(() => {}); } catch (_) { /* clipboard blocked in the frame */ }
+    state.wiz.copied = true; render(); setTimeout(() => { state.wiz.copied = false; render(); }, 1500);
+  },
+  'wiz-connect'() {
+    const w = state.wiz; w.checking = true; render();
+    setTimeout(() => { w.checking = false; w.results[2] = 'Connected. Kontor answers at http://127.0.0.1:13120/mcp'; w.step = 3; render(); }, 1000);
+  },
+  'wiz-next'(text) { const w = state.wiz; w.results[w.step] = text; w.step += 1; render(); },
+  'wiz-back'() { const w = state.wiz; w.step = Math.max(2, w.step - 1); delete w.results[w.step]; render(); },
+  'wiz-done'() { /* the link navigates */ },
+};
+
+/* ---------- Events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.matches && t.matches('[data-scrim]')) { closeDialog(); return; }
+  if (state.menu && !t.closest('.menu') && !t.closest('[data-act="gh-menu"]')) { state.menu = null; renderMenu(); }
+  if (state.openNote != null && !t.closest('.nm') && !t.closest('.notepop')) { state.openNote = null; $('#notepop').innerHTML = ''; renderNotes(); }
+  const el = t.closest('[data-act]');
+  if (!el || el.disabled || !ACT[el.dataset.act]) return;
+  ACT[el.dataset.act](el.dataset.arg, el, e);
+});
+
+const refreshDirty = () => {
+  const n = dirtyKeys(state.settings.section).length;
+  const s = $('#save-btn'), d = $('#discard-btn'), note = $('#dirty-note');
+  if (s) s.disabled = !n; if (d) d.disabled = !n; if (note) note.textContent = dirtyNote();
+  $$('[data-dirty]').forEach(x => { x.hidden = !dirtyKeys(x.dataset.dirty).length; });
+};
+const submitState = () => { const d = state.dialog, b = $('#form-submit'); if (!d || !b) return; b.disabled = d.type === 'new-agent' ? !d.f.prompt.trim() : !d.f[FORMS[d.type].first].trim(); };
+document.addEventListener('input', e => {
+  const t = e.target, f = t.dataset && t.dataset.form;
+  if (t.dataset && t.dataset.pref && t.tagName !== 'SELECT') { state.prefs[t.dataset.pref] = t.value; refreshDirty(); }
+  else if (f === 'answer') { state.answer.text = t.value; $('#answer-send').disabled = !(state.answer.choice || t.value.trim()); }
+  else if (f === 'ks') { state.ks.draft = t.value; $('#ks-send').disabled = !t.value.trim() || state.ks.busy; }
+  else if (f === 'ksz') { state.ks.zdraft = t.value; }
+  else if (f === 'kh') { state.kh.q = t.value; $('#kh-rows').innerHTML = khRows(khList()); }
+  else if (f === 'hist') { state.hist.q = t.value; $('#hist-body').innerHTML = histRows(); }
+  else if (f === 'dlgf' && t.tagName !== 'SELECT' && state.dialog) { state.dialog.f[t.dataset.k] = t.value; state.dialog.error = ''; submitState(); }
+  else if (f === 'na' && t.tagName !== 'SELECT' && state.dialog) { state.dialog.f[t.dataset.k] = t.value; submitState(); }
+  else if (f === 'pal' && state.dialog) { state.dialog.q = t.value; $('#pal-list').innerHTML = paletteList(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target, f = t.dataset && t.dataset.form;
+  if (t.tagName !== 'SELECT') return;
+  if (t.dataset && t.dataset.pref && t.tagName === 'SELECT') { state.prefs[t.dataset.pref] = t.value; if (t.dataset.pref === 'ghSource') render(); else refreshDirty(); }
+  else if (f === 'ins-project') { state.ins.project = t.value; render(); }
+  else if (f === 'dlgf' && state.dialog) state.dialog.f[t.dataset.k] = t.value;
+  else if (f === 'na' && state.dialog) { state.dialog.f[t.dataset.k] = t.value; if (t.dataset.k === 'spawner' && t.value.startsWith('Ollama')) state.dialog.f.where = 'mac'; render(); }
+});
+document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.d) state.open[d.dataset.d] = d.open; }, true);
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+document.addEventListener('keydown', e => {
+  const modal = state.settings.open || state.dialog;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (state.dialog && state.dialog.type === 'palette') closeDialog(); else if (!modal) openDialog('palette');
+    return;
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); if (!modal) ksOpen(!state.ks.open); return; }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.id === 'ks-input') { e.preventDefault(); ksSend(state.ks.draft); return; }
+  if (e.key === 'Enter' && e.target.id === 'ksz-input') { e.preventDefault(); ACT['ks-send-z'](); return; }
+  if (e.key === 'Escape' && !modal && state.openNote == null && state.ks.open && e.target.closest && e.target.closest('#dock')) { ksOpen(false); return; }
+  if (e.key === 'Escape') {
+    if (state.openNote != null) { state.openNote = null; $('#notepop').innerHTML = ''; renderNotes(); return; }
+    if (state.menu) { const fk = `[data-act="gh-menu"][data-arg="${state.menu}"]`; state.menu = null; $('#menu').innerHTML = ''; render(); refocus(fk); return; }
+    if (modal) { closeDialog(); return; }
+    return;
+  }
+  const menu = $('#menu .menu');
+  if (menu && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && menu.contains(document.activeElement)) {
+    e.preventDefault(); const items = $$('[role="menuitem"]', menu), i = items.indexOf(document.activeElement);
+    items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); return;
+  }
+  const dlgEl = $('#layer .k-dialog');
+  if (dlgEl && e.key === 'Tab') {
+    const f = $$(FOCUSABLE, dlgEl).filter(x => x.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !dlgEl.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    return;
+  }
+  if (state.dialog && state.dialog.type === 'palette' && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
+    const items = $$('.pal__item'), i = items.indexOf(document.activeElement);
+    if (e.key === 'Enter') { if (i < 0 && items[0]) { e.preventDefault(); items[0].click(); } return; }
+    e.preventDefault(); if (!items.length) return;
+    (items[i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]).focus(); return;
+  }
+  if (e.key === 'Enter' && state.dialog && e.target.matches && e.target.matches('.dlg input')) {
+    const b = $('#form-submit'); if (b && !b.disabled) { e.preventDefault(); b.click(); }
+  }
+});
+
+document.addEventListener('mouseover', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) showTip(t); });
+document.addEventListener('mouseout', e => { if (e.target.closest && e.target.closest('[data-tip]')) hideTip(); });
+document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) showTip(t); else hideTip(); });
+document.addEventListener('focusout', hideTip);
+document.addEventListener('scroll', () => { positionNotes(); placeMenu(); syncSub(); }, true);
+window.addEventListener('resize', () => { positionNotes(); placeMenu(); });
+
+/* ---------- Boot ---------- */
+const start = data => {
+  state = Object.assign(defaults(), data || {});
+  state.menu = null;
+  window.claude?.hot?.snapshot?.(() => state);
+  const host = document.documentElement.getAttribute('data-theme');
+  if (!(data && data.theme) && (host === 'light' || host === 'dark')) state.theme = host;
+  if (forcedRail.addEventListener) forcedRail.addEventListener('change', render);
+  if (lightQuery && lightQuery.addEventListener) lightQuery.addEventListener('change', () => { if (state.theme === 'system') render(); });
+  window.addEventListener('hashchange', onHash);
+  onHash();
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+
+}
+</script>
+</body>
+</html>
