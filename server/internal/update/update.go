@@ -234,6 +234,9 @@ func (c *Checker) fetch(ctx context.Context, beta bool) (*Release, error) {
 	if !ok {
 		return nil, fmt.Errorf("update check: release tag %q is not a version", pick.Tag)
 	}
+	if !beta && len(v.pre) > 0 { // the stable channel holds even if a candidate lost its prerelease flag
+		return nil, fmt.Errorf("update check: latest release %q is a release candidate", pick.Tag)
+	}
 	r := &Release{Version: strings.TrimPrefix(pick.Tag, "v"), Prerelease: len(v.pre) > 0, Notes: pick.Body, URL: pick.HTMLURL, PublishedAt: pick.Published, assets: map[string]string{}}
 	for _, a := range pick.Assets {
 		r.assets[a.Name] = a.URL

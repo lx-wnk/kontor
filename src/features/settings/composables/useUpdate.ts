@@ -1,4 +1,5 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { savedCount } from './useSettings'
 
 /** GET /api/update (hand-kept parity with Go `update.Status`). */
 export interface UpdateStatus {
@@ -31,6 +32,10 @@ async function refresh(): Promise<void> {
   status.value = await (await call('GET', '/api/update')).json() as UpdateStatus
 }
 
+// A saved setting may be updates.check or updates.prerelease, from the Updates
+// switch or from Advanced › Raw keys; the server asks GitHub again only if it must.
+watch(savedCount, () => void refresh().catch(() => {}))
+
 export function useUpdate() {
   if (!status.value && !loading)
     loading = refresh().catch(() => {}).finally(() => { loading = null })
@@ -44,5 +49,5 @@ export function useUpdate() {
     await call('POST', '/api/update/apply')
   }
 
-  return { status, check, apply, refresh }
+  return { status, check, apply }
 }

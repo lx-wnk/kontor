@@ -12,7 +12,7 @@ export interface SettingView {
 }
 
 // Bumped on every saved setting so views that read settings elsewhere can refetch.
-const savedCount = ref(0)
+export const savedCount = ref(0)
 
 export function useSettings() {
   const items = ref<SettingView[]>([])

@@ -1,6 +1,7 @@
 import type { UpdateStatus } from '../composables/useUpdate'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useSettings } from '../composables/useSettings'
 import { useUpdate } from '../composables/useUpdate'
 import UpdateSettings from './UpdateSettings.vue'
 
@@ -8,7 +9,7 @@ const latest = { version: '0.2.0', prerelease: false, notes: '### Added\n- a thi
 
 const beta = { key: 'updates.prerelease', type: 'bool', value: 'false', default: 'false', apply: 'live', category: 'updates' }
 
-function serve(status: UpdateStatus, calls: string[] = [], afterSave?: UpdateStatus) {
+function serve(status: UpdateStatus, calls: string[] = [], afterSave?: UpdateStatus, failUpdate = false) {
   let saved = false
   vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? 'GET'} ${url}${init?.body ? ` ${init.body}` : ''}`)
@@ -23,6 +24,8 @@ function serve(status: UpdateStatus, calls: string[] = [], afterSave?: UpdateSta
       saved = true
       body = { key: beta.key, value: 'true', applied: 'live' }
     }
+    if (url === '/api/update' && failUpdate)
+      return Promise.resolve(new Response('{"error":"down"}', { status: 500 }))
     return Promise.resolve(new Response(JSON.stringify(body), { status: url === '/api/update/apply' ? 202 : 200 }))
   }))
 }
@@ -69,6 +72,27 @@ describe('updateSettings', () => {
     expect(calls.at(-1)).toBe('GET /api/update')
     expect(toggle.attributes('aria-checked')).toBe('true')
     expect(w.get('[data-testid="update-state"]').text()).toContain('0.4.0-rc.1 is available')
+    expect(w.get('[data-testid="update-rc"]').text()).toBe('Release candidate')
+  })
+
+  it('shows the beta switch when the update status does not load', async () => {
+    serve({ current: '0.1.0', enabled: true, available: false, method: 'self' }, [], undefined, true)
+    const w = mount(UpdateSettings)
+    await flushPromises()
+    expect(w.text()).toContain('Loading…')
+    expect(w.get('[data-testid="update-prerelease-toggle"]').attributes('aria-checked')).toBe('false')
+  })
+
+  it('refreshes the update status when the beta setting is saved elsewhere, e.g. Advanced › Raw keys', async () => {
+    const calls: string[] = []
+    const rc = { ...latest, version: '0.4.0-rc.1', prerelease: true }
+    serve({ current: '0.1.0', enabled: true, available: false, method: 'self', latest: { ...latest, version: '0.1.0' } }, calls, { current: '0.1.0', enabled: true, available: true, method: 'self', latest: rc })
+    const w = mount(UpdateSettings)
+    await flushPromises()
+    expect(w.find('[data-testid="update-rc"]').exists()).toBe(false)
+    await useSettings().update('updates.prerelease', 'true') // a second useSettings instance, as AppSettings has
+    await flushPromises()
+    expect(calls.at(-1)).toBe('GET /api/update')
     expect(w.get('[data-testid="update-rc"]').text()).toBe('Release candidate')
   })
 })

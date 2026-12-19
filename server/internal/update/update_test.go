@@ -325,3 +325,49 @@ func TestApplyInstallsAReleaseCandidate(t *testing.T) {
 		t.Fatalf("binary = %q", got)
 	}
 }
+
+func TestStableChannelNeverOffersAReleaseCandidateTag(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		// A candidate whose GitHub prerelease flag was cleared by hand.
+		_, _ = w.Write([]byte(`{"tag_name":"v0.4.0-rc.1","prerelease":false}`))
+	}))
+	t.Cleanup(srv.Close)
+	c, _ := checkerFor(t, srv)
+	if s := c.Status(context.Background(), false); s.Latest != nil || s.Available || !strings.Contains(s.Error, "release candidate") {
+		t.Fatalf("status = %+v", s)
+	}
+}
+
+func TestBetaChannelWithNothingPublishedSaysSo(t *testing.T) {
+	for name, list := range map[string]string{
+		"empty":      `[]`,
+		"all drafts": `[{"tag_name":"v0.5.0","draft":true},{"tag_name":"v0.4.0-rc.1","draft":true,"prerelease":true}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, _ := channels(t, list)
+			c, _ := checkerFor(t, srv)
+			c.prerelease = func() bool { return true }
+			if s := c.Status(context.Background(), false); s.Latest != nil || s.Available || !strings.Contains(s.Error, "no published release") {
+				t.Fatalf("status = %+v", s)
+			}
+		})
+	}
+}
+
+func TestApplyRefusesAReleaseFetchedForTheOtherChannel(t *testing.T) {
+	srv, _ := channels(t, candidates)
+	c, exe := checkerFor(t, srv)
+	c.current = "0.3.0"
+	beta := true
+	c.prerelease = func() bool { return beta }
+	if s := c.Status(context.Background(), false); !s.Available {
+		t.Fatalf("beta: %+v", s)
+	}
+	beta = false // switched, and no Status call in between
+	if _, err := c.Apply(context.Background()); err == nil || !strings.Contains(err.Error(), "no newer release known") {
+		t.Fatalf("err = %v", err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "old" {
+		t.Fatalf("binary was touched: %q", got)
+	}
+}
