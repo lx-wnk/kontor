@@ -37,10 +37,10 @@ async function stubAgents(page: Page) {
 
 test.describe('agent detail modal', () => {
   test.beforeEach(async ({ page }) => {
-    // The agent card this suite clicks lives on the dashboard view, not the
+    // The agent card this suite clicks lives on the fleet view, not the
     // cockpit landing view — pin the landing view the same way dashboard.spec.ts does.
     await page.addInitScript(() => {
-      localStorage.setItem('agent-active-view', 'dashboard')
+      localStorage.setItem('agent-active-view', 'fleet')
     })
     await stubAuthDisabled(page)
     await stubAgents(page)

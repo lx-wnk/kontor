@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { parkPointerOffNav, stubAgents, stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { landOnOpsBoard, parkPointerOffNav, stubAgents, stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
 
 const NOW = new Date().toISOString()
 const TASK = {
@@ -108,6 +108,7 @@ test.describe('triage keys on every view', () => {
       await held
       await route.continue()
     })
+    await landOnOpsBoard(page)
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await parkPointerOffNav(page)
     await expect(page).toHaveTitle(/^\(2\)/)
@@ -173,7 +174,7 @@ test.describe('fleet filter chips', () => {
   })
 
   test('Needs you leaves only the asking agent on the roster', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'dashboard'))
+    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'fleet'))
     await stubAuthDisabled(page)
     await stubAgents(page, [asking, agent(2, {})])
     await page.goto('/')
@@ -335,6 +336,7 @@ test('the docked hub queue leaves out finished agents but keeps permissions', as
     tasks: [],
     subagents: [],
   }])
+  await landOnOpsBoard(page)
   await page.goto('/')
   await expect(card(page)).toBeVisible()
   await expect(page).toHaveTitle(/^\(2\)/)

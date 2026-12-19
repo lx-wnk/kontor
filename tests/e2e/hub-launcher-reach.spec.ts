@@ -1,7 +1,12 @@
 import type { Page } from '@playwright/test'
 import type { GraphResponse } from '../../src/features/hub/graphApi'
 import { expect, test } from '@playwright/test'
-import { parkPointerOffNav, storeLayout, stubAgents } from './helpers'
+import { landOnOpsBoard, parkPointerOffNav, storeLayout, stubAgents } from './helpers'
+
+// The hub lives on the Ops board, not on the Zentrale view.
+test.beforeEach(async ({ page }) => {
+  await landOnOpsBoard(page)
+})
 
 test.afterEach(async ({ request, baseURL }) => {
   await storeLayout(request, baseURL, '')
@@ -174,6 +179,8 @@ const STATES = [
 for (const viewport of STAGES) {
   for (const { name: state, agents, vault } of STATES) {
     test(`no launcher is covered at any zoom: ${viewport.width}x${viewport.height}${viewport.wide ? ' widened' : ''}, ${state}`, async ({ page }) => {
+      // The Ops board's ring holds seven views now; probing each at every wheel step outlasts the default 30 s.
+      test.setTimeout(60_000)
       // Reduced motion: the camera lands synchronously and the dock easing never runs.
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.setViewportSize(viewport)

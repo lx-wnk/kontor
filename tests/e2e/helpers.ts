@@ -23,6 +23,18 @@ export async function parkPointerOffNav(page: Page): Promise<void> {
   await page.mouse.move(640, 360)
 }
 
+/**
+ * Lands on the Ops board — the customisable workspace page stored under the
+ * zentrale id — instead of the Zentrale view, unless the test stores a view of
+ * its own (the slot is only filled while empty, so reloads keep later values).
+ */
+export async function landOnOpsBoard(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('agent-active-view'))
+      localStorage.setItem('agent-active-view', 'page:zentrale')
+  })
+}
+
 export async function storeLayout(request: APIRequestContext, baseURL: string | undefined, value: string): Promise<void> {
   const res = await request.patch('/api/settings/workspace.layout', {
     headers: { Origin: baseURL ?? APP_BASE_URL },

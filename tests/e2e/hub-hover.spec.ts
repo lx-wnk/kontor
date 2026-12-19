@@ -1,7 +1,12 @@
 import type { Page } from '@playwright/test'
 import type { GraphResponse } from '../../src/features/hub/graphApi'
 import { expect, test } from '@playwright/test'
-import { stubAgents } from './helpers'
+import { landOnOpsBoard, stubAgents } from './helpers'
+
+// The hub lives on the Ops board, not on the Zentrale view.
+test.beforeEach(async ({ page }) => {
+  await landOnOpsBoard(page)
+})
 
 // The unit tests hand HubBrainCanvas a `hoveredNote` prop directly; only a real pointer over a real
 // dot proves the HubWidget wiring (pointermove → hitNote → prop) reaches the canvas.

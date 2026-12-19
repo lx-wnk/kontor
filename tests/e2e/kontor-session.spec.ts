@@ -4,7 +4,7 @@ import { stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
 const PID = 4242
 
 test('Mission input starts a Kontor session instead of creating a task', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('agent-active-view', 'zentrale'))
+  await page.addInitScript(() => localStorage.setItem('agent-active-view', 'page:zentrale'))
   await stubAuthDisabled(page)
   await stubJson(page, '/api/agents', [])
   await stubEmptyStream(page, '/api/agents/stream')

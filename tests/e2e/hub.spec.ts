@@ -1,6 +1,11 @@
 import type { GraphResponse } from '../../src/features/hub/graphApi'
 import { expect, test } from '@playwright/test'
-import { storeLayout, stubAgents } from './helpers'
+import { landOnOpsBoard, storeLayout, stubAgents } from './helpers'
+
+// The hub lives on the Ops board, not on the Zentrale view.
+test.beforeEach(async ({ page }) => {
+  await landOnOpsBoard(page)
+})
 
 const FOLDERS = ['Work', 'Private', 'Misc']
 const NOTE_COUNT = 300
