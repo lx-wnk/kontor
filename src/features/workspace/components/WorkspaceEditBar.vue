@@ -2,6 +2,8 @@
 import type { WorkspacePage } from '../layout'
 import { computed, ref, watch } from 'vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
+import { pageView } from '@/composables/useViewState'
+import { viewTitle } from '@/utils/navConfig'
 import { addTile, ZENTRALE_PAGE_ID } from '../layout'
 import { widgetIds, WIDGETS } from '../widgetRegistry'
 
@@ -45,7 +47,7 @@ function rename(event: Event) {
       Editing
       <input data-testid="workspace-rename" :value="page.title" aria-label="Page title" class="rounded-md border border-line-strong bg-app px-2 py-1 font-normal" @input="confirmingDelete = false" @change="rename">
     </label>
-    <span v-else class="font-medium text-fg">Editing {{ page.title }}</span>
+    <span v-else class="font-medium text-fg">Editing {{ viewTitle(pageView(page.id)) }}</span>
     <span class="text-fg-mute">Arrows move · Shift+arrows resize · Delete removes</span>
     <span class="flex-grow" />
     <AppSelect v-model="choice" :options="addOptions" data-testid="workspace-add" aria-label="Tile to add" size="compact" placeholder="Add a tile…" />
@@ -68,7 +70,7 @@ function rename(event: Event) {
     <button type="button" data-testid="workspace-done" class="rounded-md bg-accent px-2.5 py-1 text-accent-contrast" @click="emit('done')">
       Done
     </button>
-    <p data-testid="workspace-refusal" aria-live="polite" class="basis-full text-warning-text empty:hidden">
+    <p data-testid="workspace-refusal" aria-live="polite" class="basis-full text-danger-text empty:hidden">
       {{ refusal ?? '' }}
     </p>
   </div>

@@ -183,7 +183,7 @@ export function validateLayout(value: unknown): string | null {
     }
   }
   if (!seen.has(ZENTRALE_PAGE_ID))
-    return 'The Zentrale page is missing.'
+    return 'The Ops board page is missing.'
   return null
 }
 
