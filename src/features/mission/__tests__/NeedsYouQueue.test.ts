@@ -13,10 +13,10 @@ const items = ref<NextThing[]>([
 
 vi.mock('../components/NextThing.vue', () => ({
   default: {
-    props: ['next', 'position'],
+    props: ['next', 'position', 'variant'],
     emits: ['open', 'resolved', 'putAway'],
     template: '<div>'
-      + '<p data-testid="stub-next" :data-position="position">{{ next ? next.title : "calm" }}</p>'
+      + '<p data-testid="stub-next" :data-position="position" :data-variant="variant || \'full\'">{{ next ? next.title : "calm" }}</p>'
       + '<button type="button" data-testid="stub-open" @click="$emit(\'open\', \'t1\')">open</button>'
       + '<button type="button" data-testid="needs-you-put-away" aria-label="Put away until the agent posts something new" @click="$emit(\'putAway\')">put away</button>'
       + '<button type="button" data-testid="stub-resolved" @click="$emit(\'resolved\')">resolved</button>'
@@ -91,6 +91,18 @@ describe('needsYouQueue', () => {
     expect(strip.find('[data-testid="needs-you"]').exists()).toBe(false)
     docked.unmount()
     strip.unmount()
+  })
+
+  it('draws the strip as compact rows and keeps the full card in the hub dock', () => {
+    items.value = [perm('t1'), perm('t2')]
+    const variants = (v: 'docked' | 'strip') => {
+      const w = mountQueue(v)
+      const found = w.findAll('[data-testid="stub-next"]').map(n => n.attributes('data-variant'))
+      w.unmount()
+      return found
+    }
+    expect(variants('strip')).toEqual(['row', 'row'])
+    expect(variants('docked')).toEqual(['full', 'full'])
   })
 
   it('announces the strip variant as a status region, unlike the docked one', () => {

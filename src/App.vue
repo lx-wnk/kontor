@@ -246,6 +246,8 @@ function onCreateTaskAndRefine(task: PipelineTask) {
 const currentPageId = computed(() => pageIdOf(activeView.value))
 const pageHasHub = computed(() => currentPageId.value !== null && !workspaceChunkFailed.value && !failedWidgets.has(HUB_WIDGET) && !!workspace.page(currentPageId.value)?.tiles.some(t => t.widget === HUB_WIDGET))
 const needsYouPlace = computed(() => needsYouPlacement({ view: activeView.value, pageHasHub: pageHasHub.value, error: !!error.value }))
+// These pages centre their content at 1200px; the strip lines up with it.
+const CENTRED_VIEWS: readonly string[] = ['github', 'schedules', 'insights', 'history']
 const triageList = computed(() => triageListFor(needsYou.value, needsYouPlace.value))
 const triage = useNeedsYouTriage(triageList, pendingPermissions.refresh, () => activeView.value)
 provide(NEEDS_YOU_FOCUS, triage.focusedKey)
@@ -469,7 +471,7 @@ onMounted(() => usageComposable.start())
               v-if="currentPageId !== null && !error && !workspaceChunkFailed && workspace.loaded.value && !workspace.locked.value && !workspace.editing.value"
               type="button"
               data-testid="workspace-edit-toggle"
-              class="h-8 rounded-md border border-line-strong px-3 text-[0.78125rem] text-fg-soft"
+              class="h-8 shrink-0 whitespace-nowrap rounded-md border border-line-strong px-3 text-[0.78125rem] text-fg-soft"
               @click="enterEditLayout"
             >
               Edit layout
@@ -479,7 +481,7 @@ onMounted(() => usageComposable.start())
       </template>
 
       <div class="p-5 flex flex-col min-h-full" :class="{ 'h-full': currentPageId !== null }">
-        <NeedsYouQueue v-if="needsYouPlace.strip" variant="strip" :kinds="needsYouPlace.kinds" class="mb-3" />
+        <NeedsYouQueue v-if="needsYouPlace.strip" variant="strip" :kinds="needsYouPlace.kinds" class="mb-3" :class="{ 'max-w-[1200px] mx-auto w-full': CENTRED_VIEWS.includes(activeView) }" />
         <div v-if="isLoading && activeView === 'fleet'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           <SkeletonCard v-for="n in 6" :key="n" />
         </div>
