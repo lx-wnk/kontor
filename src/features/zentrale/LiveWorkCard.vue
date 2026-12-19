@@ -10,7 +10,8 @@ const LIVE_ROWS = 5
 
 const { agents } = useAgents({ autoStart: false })
 const { activeView } = useViewState()
-const rows = computed(() => liveAgents(agents.value, LIVE_ROWS).map(a => ({ agent: a, status: liveStatus(a) })))
+const live = computed(() => liveAgents(agents.value, Infinity))
+const rows = computed(() => live.value.slice(0, LIVE_ROWS).map(a => ({ agent: a, status: liveStatus(a) })))
 </script>
 
 <template>
@@ -19,13 +20,13 @@ const rows = computed(() => liveAgents(agents.value, LIVE_ROWS).map(a => ({ agen
       <h3 id="zentrale-live-title" class="k-card__title">
         Live work
       </h3>
-      <button type="button" class="k-btn k-btn--ghost k-btn--sm" @click="activeView = 'fleet'">
-        All {{ agents.length }} <span aria-hidden="true" class="z-chevron">›</span>
+      <button type="button" data-testid="zentrale-live-all" class="k-btn k-btn--ghost k-btn--sm" @click="activeView = 'fleet'">
+        All {{ live.length }} live <span aria-hidden="true" class="z-chevron">›</span>
       </button>
     </div>
     <ul v-if="rows.length" class="live">
       <li v-for="{ agent: a, status } in rows" :key="a.sessionId">
-        <button type="button" data-testid="zentrale-live-row" class="k-row live__row" @click="openFleetAgent(`local:${a.sessionId}`)">
+        <button type="button" data-testid="zentrale-live-row" class="k-row live__row" @click="openFleetAgent(a.sessionId)">
           <span class="k-dot" :class="status.tone !== 'idle' && `k-dot--${status.tone}`" aria-hidden="true" />
           <span class="min-w-0">
             <span class="k-row__title z-line">{{ agentLabel(a) }}</span>

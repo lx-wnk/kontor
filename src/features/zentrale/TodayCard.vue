@@ -4,6 +4,7 @@
 import type { InsightsSummary } from '@/features/insights/insightsApi'
 import { useIntervalFn } from '@vueuse/core'
 import { onMounted, ref } from 'vue'
+import { useTodayCost } from '@/composables/useTodayCost'
 // eslint-disable-next-line boundary/feature-internals
 import { fetchSummary } from '@/features/insights/insightsApi'
 import { formatCost, formatTokens } from '@/utils/format'
@@ -11,6 +12,8 @@ import { formatCost, formatTokens } from '@/utils/format'
 // Matches the server's cost re-scan cadence (useTodayCost).
 const REFRESH_MS = 5 * 60 * 1000
 
+// Cost comes from the status bar's own source, so the two never disagree on one screen.
+const { todayUsd, start } = useTodayCost()
 const summary = ref<InsightsSummary | null>(null)
 const failed = ref(false)
 
@@ -18,6 +21,7 @@ async function load() {
   // The server keys days in UTC, as presetRange does.
   const day = new Date().toISOString().slice(0, 10)
   try {
+    // shortcut: fetchSummary ignores preset but its type requires it; drop it once the type allows (INT request in the S5 report).
     summary.value = await fetchSummary({ preset: '7d', from: day, to: day })
     failed.value = false
   }
@@ -26,7 +30,10 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  start()
+  void load()
+})
 useIntervalFn(load, REFRESH_MS)
 </script>
 
@@ -40,7 +47,7 @@ useIntervalFn(load, REFRESH_MS)
     <div v-if="summary" class="k-card__body stats">
       <div>
         <div data-testid="zentrale-today-cost" class="title mono">
-          {{ formatCost(summary.current.costUsd) }}
+          {{ todayUsd === null ? '—' : formatCost(todayUsd) }}
         </div>
         <div class="small text-fg-mute">
           Cost

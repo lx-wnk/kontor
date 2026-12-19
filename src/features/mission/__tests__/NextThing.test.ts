@@ -301,18 +301,33 @@ describe('nextThing row variant', () => {
     return mount(NextThing, { props: { next, variant: 'row' }, global: { stubs } })
   }
 
-  it('offers Deny and Allow for a permission and resolves once', async () => {
+  it('offers every permission decision the full card offers, and resolves through the same call', async () => {
     vi.useFakeTimers()
     vi.mocked(resolvePermissionRequest).mockClear()
     vi.mocked(resolvePermissionRequest).mockResolvedValue(undefined as never)
     const w = mountRow(permission)
     expect(w.get('[data-testid="mission-row-title"]').text()).toBe('Let this agent run Bash(task lint)?')
-    expect(w.find('[data-testid="mission-decide-allow_routine"]').exists()).toBe(false)
+    expect(w.get('[data-testid="mission-decide-allow_routine"]').text()).toBe('Allow for this routine')
     await vi.advanceTimersByTimeAsync(500)
     await w.get('[data-testid="mission-decide-allow_once"]').trigger('click')
     expect(resolvePermissionRequest).toHaveBeenCalledWith('t1', 'r1', 'allow_once')
+    await w.get('[data-testid="mission-decide-allow_routine"]').trigger('click')
+    expect(vi.mocked(resolvePermissionRequest).mock.calls.at(-1)).toEqual(['t1', 'r1', 'allow_routine'])
     await w.get('[data-testid="mission-decide-deny_once"]').trigger('click')
     expect(vi.mocked(resolvePermissionRequest).mock.calls.at(-1)).toEqual(['t1', 'r1', 'deny_once'])
+  })
+
+  it('opens the agent behind a permission', async () => {
+    const w = mountRow(permission)
+    const open = w.get('[data-testid="mission-open"]')
+    expect(open.text()).toBe('Open agent')
+    await open.trigger('click')
+    expect(w.emitted('open')).toEqual([['t1']])
+  })
+
+  it('shows why a capability was asked for', () => {
+    const w = mountRow(capability)
+    expect(w.get('[data-testid="mission-capability-reason"]').text()).toBe('not granted')
   })
 
   it('keeps the question card behind Answer', async () => {

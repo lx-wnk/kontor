@@ -15,6 +15,8 @@ describe('hero', () => {
 
   it('summarises the kinds that wait and the agents that work', () => {
     expect(heroSummary([], 0)).toBe('Nothing is waiting. No agent is working.')
+    expect(heroSummary([thing('permission')], 0)).toBe('1 permission waits. No agent is working.')
+    expect(heroSummary([thing('question'), thing('question')], 0)).toBe('2 questions wait. No agent is working.')
     expect(heroSummary([thing('permission'), thing('question'), thing('question')], 1))
       .toBe('1 permission and 2 questions wait. 1 agent is working.')
     expect(heroSummary([thing('plan'), thing('failed'), thing('permission')], 4))

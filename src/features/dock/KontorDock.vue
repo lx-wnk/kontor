@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { DockRef } from '@/composables/kontorDock'
 import { computed, inject, nextTick, onMounted, ref, watchEffect } from 'vue'
 import { useKontorDock } from '@/composables/kontorDock'
 import { NEEDS_YOU, OPEN_TASK, PENDING_PERMISSIONS } from '@/composables/openTask'
@@ -7,7 +8,7 @@ import { AgentChatStream } from '@/features/agents'
 import { KONTOR_STATE_LABELS, markSeen, NextThingCard, SLASH_COMMAND_REFUSAL, useKontorAgent, useKontorSession } from '@/features/mission'
 import { useWorkspace } from '@/features/workspace'
 import { viewTitle } from '@/utils/navConfig'
-import { composeMessage, kontorConfirms, KS_HELLO, KS_SUGGEST } from './dockMessage'
+import { composeMessage, dockDraft as draft, kontorConfirms, KS_HELLO, KS_SUGGEST } from './dockMessage'
 
 const dock = useKontorDock()
 const kontor = useKontorSession()
@@ -21,7 +22,7 @@ const pending = inject(PENDING_PERMISSIONS, null)
 const confirms = computed(() => kontorConfirms(needsYou?.value ?? [], agent.value))
 
 const pageLabel = computed(() => viewTitle(activeView.value, layout.value.pages))
-const draft = ref('')
+const pageRef = (): DockRef => ({ kind: 'page', id: activeView.value, label: pageLabel.value })
 const sending = ref(false)
 const problem = ref('')
 const input = ref<HTMLTextAreaElement | null>(null)
@@ -47,20 +48,24 @@ function deliver(message: string): Promise<boolean> {
         problem.value = kontor.error.value || 'Could not reach the Kontor session.'
       return ok
     }
+    catch {
+      problem.value = 'Could not reach the Kontor session.'
+      return false
+    }
     finally {
       sending.value = false
     }
   })
-  chain = run
+  chain = run.catch(() => {})
   return run
 }
 
-// The one path for what the user sends from the dock: their text, plus the refs they attached.
+// The one path for what the user sends from the dock: their text, the page, and the refs they attached.
 async function sendText(text: string): Promise<boolean> {
   const refs = [...dock.context.value]
-  const message = composeMessage(text, refs)
-  const ok = await deliver(message)
-  if (ok && message !== text) {
+  const ok = await deliver(composeMessage(text, [pageRef(), ...refs])).catch(() => false)
+  // A slash command goes bare, so its refs wait for the next message.
+  if (ok && !text.startsWith('/')) {
     for (const r of refs)
       dock.detach(r.id)
   }
@@ -98,9 +103,9 @@ watchEffect(() => {
   }
 })
 watchEffect(() => {
-  // Written by the user elsewhere (Zentrale composer, palette), where no refs were shown: sent as written.
+  // Written by the user elsewhere (Zentrale composer, palette), where no refs were shown: the page only.
   for (const text of dock.takeQueued())
-    void deliver(text)
+    void deliver(composeMessage(text, [pageRef()])).catch(() => {})
 })
 
 function close() {
@@ -204,12 +209,12 @@ onMounted(() => {
 .ks__ctx { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); min-width: 0; }
 .ks__chip { cursor: default; max-width: 100%; min-width: 0; }
 .ks__chip:hover { background: transparent; color: var(--ink-soft); }
-.ks__x { display: grid; place-items: center; width: 20px; height: 20px; margin-right: calc(var(--space-4) * -1); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-mute); cursor: pointer; }
+.ks__x { display: grid; place-items: center; width: 24px; height: 24px; margin-right: calc(var(--space-4) * -1); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-mute); cursor: pointer; }
 .ks__x:hover { background: var(--surface-3); color: var(--ink); }
 .ks__input { display: flex; gap: var(--space-8); align-items: flex-end; }
 .ks__textarea { flex: 1; min-width: 0; height: 64px; padding-block: var(--space-8); resize: none; }
 @media (max-width: 1180px) {
-  .ks { position: fixed; z-index: 40; top: 0; right: 0; bottom: var(--size-statusbar); width: min(420px, 100vw); box-shadow: var(--shadow-overlay); }
+  .ks { position: fixed; z-index: 40; top: 0; right: 0; bottom: var(--size-statusbar); width: min(400px, 100vw); box-shadow: var(--shadow-overlay); }
 }
 @media (max-width: 600px) {
   .ks { width: 100vw; }

@@ -174,11 +174,20 @@ async function answer(intent: AnswerIntent) {
       <p v-if="next.request?.outsideSafeList" class="small text-warning-text">
         Outside the server's safe list: allowing it is a deliberate override.
       </p>
+      <p v-if="next.kind === 'capability' && next.decision?.reason" data-testid="mission-capability-reason" class="small text-fg-mute">
+        {{ next.decision.reason }}
+      </p>
     </div>
     <div class="need__act">
       <template v-if="next.kind === 'permission'">
+        <button type="button" data-testid="mission-open" class="k-btn k-btn--ghost k-btn--sm" @click="emit('open', next.taskId)">
+          Open agent
+        </button>
         <button type="button" data-testid="mission-decide-deny_once" class="k-btn k-btn--ghost k-btn--sm" :disabled="busy !== null || guarding" @click="decide('deny_once')">
           {{ busy === 'deny_once' ? 'Working…' : 'Deny' }}
+        </button>
+        <button type="button" data-testid="mission-decide-allow_routine" class="k-btn k-btn--ghost k-btn--sm" :disabled="busy !== null || guarding" @click="decide('allow_routine')">
+          {{ busy === 'allow_routine' ? 'Working…' : 'Allow for this routine' }}
         </button>
         <button type="button" data-testid="mission-decide-allow_once" class="k-btn k-btn--secondary k-btn--sm" :disabled="busy !== null || guarding" @click="decide('allow_once')">
           {{ busy === 'allow_once' ? 'Working…' : 'Allow' }}
@@ -383,7 +392,7 @@ async function answer(intent: AnswerIntent) {
 .need { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-8) var(--space-16); align-items: center; }
 .need__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .need__code { padding: 0 var(--space-4); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); }
-.need__act { display: flex; align-items: center; gap: var(--space-8); }
+.need__act { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-8); }
 .need__answer { grid-column: 1 / -1; }
 @media (max-width: 720px) {
   .need { grid-template-columns: minmax(0, 1fr); }

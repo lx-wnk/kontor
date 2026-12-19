@@ -31,7 +31,7 @@ export function heroSummary(things: readonly NextThing[], working: number): stri
   for (const t of things)
     counts.set(t.kind, (counts.get(t.kind) ?? 0) + 1)
   const parts = [...counts].sort(([a], [b]) => KIND_RANK[a] - KIND_RANK[b]).map(([k, n]) => `${n} ${KIND_NOUN[k][n === 1 ? 0 : 1]}`)
-  const waiting = parts.length ? `${sentence(parts)} wait.` : 'Nothing is waiting.'
+  const waiting = parts.length ? `${sentence(parts)} ${things.length === 1 ? 'waits' : 'wait'}.` : 'Nothing is waiting.'
   const busy = working === 0 ? 'No agent is working.' : `${working} ${working === 1 ? 'agent is' : 'agents are'} working.`
   return `${waiting} ${busy}`
 }

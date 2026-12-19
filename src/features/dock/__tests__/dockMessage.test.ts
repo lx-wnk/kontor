@@ -18,6 +18,13 @@ describe('composeMessage', () => {
     expect(composeMessage('Summarise', [{ kind: 'note', id: 'a.md', label: 'a.md' }])).toBe('Context:\n- note: a.md\n\nSummarise')
   })
 
+  it('names a page by its title only', () => {
+    expect(composeMessage('Why is it red?', [
+      { kind: 'page', id: 'page:zentrale', label: 'Zentrale' },
+      { kind: 'note', id: 'a.md', label: 'A' },
+    ])).toBe('Context:\n- page: Zentrale\n- note: A (a.md)\n\nWhy is it red?')
+  })
+
   it('leaves a slash command bare, it would not run behind a prefix', () => {
     expect(composeMessage('/compact', [{ kind: 'note', id: 'a.md', label: 'A' }])).toBe('/compact')
   })

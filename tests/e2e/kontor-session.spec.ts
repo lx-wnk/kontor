@@ -49,6 +49,9 @@ test('Mission input starts a Kontor session instead of creating a task', async (
   expect(taskPosts).toEqual([])
 })
 
+// The dock sends the page it is looking at with every message the user writes.
+const onZentrale = (text: string) => `Context:\n- page: Zentrale\n\n${text}`
+
 async function stubKontorShell(page: import('@playwright/test').Page, prompts: unknown[], messages: unknown[]) {
   await stubAuthDisabled(page)
   await stubJson(page, '/api/agents', [])
@@ -87,16 +90,20 @@ test.describe('Kontor session dock', () => {
     expect(prompts).toEqual([])
     await input.fill('What needs me?')
     await input.press('Enter')
-    await expect.poll(() => prompts).toEqual([{ prompt: 'What needs me?' }])
+    await expect.poll(() => prompts).toEqual([{ prompt: onZentrale('What needs me?') }])
     await expect(input).toHaveValue('')
 
     await input.fill('And the pipeline?')
     await input.press('Enter')
-    await expect.poll(() => messages).toEqual([{ message: 'And the pipeline?' }])
+    await expect.poll(() => messages).toEqual([{ message: onZentrale('And the pipeline?') }])
 
+    await input.fill('Half a thought')
     await input.press('Escape')
     await expect(page.getByTestId('kontor-dock')).toHaveCount(0)
     await expect(page.getByTestId('topbar-dock')).toBeFocused()
+    await page.getByTestId('topbar-dock').click()
+    await expect(page.getByTestId('kontor-dock-input')).toHaveValue('Half a thought')
+    expect(messages).toHaveLength(1)
   })
 
   test('the Zentrale composer hands its text to the dock, which sends it once', async ({ page }) => {
@@ -107,7 +114,7 @@ test.describe('Kontor session dock', () => {
     await composer.fill('Summarise today')
     await composer.press('Enter')
     await expect(page.getByTestId('kontor-dock')).toBeVisible()
-    await expect.poll(() => prompts).toEqual([{ prompt: 'Summarise today' }])
+    await expect.poll(() => prompts).toEqual([{ prompt: onZentrale('Summarise today') }])
     await page.waitForTimeout(300)
     expect(prompts).toHaveLength(1)
   })

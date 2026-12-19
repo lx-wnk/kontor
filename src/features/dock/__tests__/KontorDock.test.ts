@@ -25,6 +25,7 @@ vi.mock('@/features/mission/components/NextThing.vue', () => ({ default: { props
 vi.mock('@/features/workspace', () => ({ useWorkspace: () => ({ layout: ref({ pages: [] }) }) }))
 
 const { default: KontorDock } = await import('../KontorDock.vue')
+const { dockDraft } = await import('../dockMessage')
 
 const dock = useKontorDock()
 const needsYou = ref<NextThing[]>([])
@@ -54,12 +55,15 @@ beforeEach(() => {
   for (const r of dock.context.value) dock.detach(r.id)
   dock.takeQueued()
   dock.takePrefill()
+  dockDraft.value = ''
 })
 
 afterEach(() => {
   document.body.innerHTML = ''
 })
 
+// The page the dock is looking at goes with every message the user sends.
+const onPage = (text: string) => `Context:\n- page: Zentrale\n\n${text}`
 const input = (w: ReturnType<typeof mountDock>) => w.get<HTMLTextAreaElement>('[data-testid="kontor-dock-input"]')
 
 describe('kontorDock sending', () => {
@@ -70,7 +74,7 @@ describe('kontorDock sending', () => {
     expect(send).not.toHaveBeenCalled()
     await input(w).trigger('keydown', { key: 'Enter' })
     await flushPromises()
-    expect(send).toHaveBeenCalledExactlyOnceWith('What needs me?')
+    expect(send).toHaveBeenCalledExactlyOnceWith(onPage('What needs me?'))
     expect(input(w).element.value).toBe('')
     w.unmount()
   })
@@ -87,13 +91,13 @@ describe('kontorDock sending', () => {
     await input(w).setValue('Add a lesson')
     await w.get('[data-testid="kontor-dock-send"]').trigger('click')
     await flushPromises()
-    expect(send).toHaveBeenCalledExactlyOnceWith('Context:\n- note: Go lessons (Lessons/go.md)\n- agent: kontor · fix (local:s1)\n\nAdd a lesson')
+    expect(send).toHaveBeenCalledExactlyOnceWith('Context:\n- page: Zentrale\n- note: Go lessons (Lessons/go.md)\n- agent: kontor · fix (local:s1)\n\nAdd a lesson')
     expect(dock.context.value).toEqual([])
 
     await input(w).setValue('And another')
     await input(w).trigger('keydown', { key: 'Enter' })
     await flushPromises()
-    expect(send).toHaveBeenLastCalledWith('And another')
+    expect(send).toHaveBeenLastCalledWith(onPage('And another'))
     w.unmount()
   })
 
@@ -105,7 +109,7 @@ describe('kontorDock sending', () => {
     await input(w).setValue('Hi')
     await input(w).trigger('keydown', { key: 'Enter' })
     await flushPromises()
-    expect(send).toHaveBeenCalledExactlyOnceWith('Hi')
+    expect(send).toHaveBeenCalledExactlyOnceWith(onPage('Hi'))
     w.unmount()
   })
 
@@ -138,21 +142,60 @@ describe('kontorDock sending', () => {
     const w = mountDock()
     await w.findAll('[data-testid="kontor-dock-suggestion"]')[0]!.trigger('click')
     await flushPromises()
-    expect(send).toHaveBeenCalledExactlyOnceWith('What needs me?')
+    expect(send).toHaveBeenCalledExactlyOnceWith(onPage('What needs me?'))
+    w.unmount()
+  })
+
+  it('sends a slash command bare and keeps the refs for the next message', async () => {
+    session.pid.value = 7
+    const w = mountDock()
+    dock.attach({ kind: 'note', id: 'a.md', label: 'A' })
+    await input(w).setValue('/compact')
+    await input(w).trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(send).toHaveBeenCalledExactlyOnceWith('/compact')
+    expect(dock.context.value).toHaveLength(1)
+    w.unmount()
+  })
+
+  it('keeps the draft across close and reopen, and sends nothing', async () => {
+    const w = mountDock()
+    await input(w).setValue('Half a thought')
+    await input(w).trigger('keydown', { key: 'Escape' })
+    w.unmount()
+    dock.show()
+    const again = mountDock()
+    expect(input(again).element.value).toBe('Half a thought')
+    expect(send).not.toHaveBeenCalled()
+    again.unmount()
+  })
+
+  it('keeps going after a send throws', async () => {
+    send.mockRejectedValueOnce(new Error('boom'))
+    const w = mountDock()
+    await input(w).setValue('One')
+    await input(w).trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(w.get('[data-testid="kontor-dock-problem"]').text()).toBe('Could not reach the Kontor session.')
+    expect(input(w).element.value).toBe('One')
+    await input(w).setValue('Two')
+    await input(w).trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(send).toHaveBeenLastCalledWith(onPage('Two'))
     w.unmount()
   })
 })
 
 describe('kontorDock hand-offs', () => {
-  it('sends queued messages once, on open and while open, without the refs', async () => {
+  it('sends queued messages once, on open and while open, with the page but without the refs', async () => {
     dock.queue('first')
     dock.attach({ kind: 'note', id: 'a.md', label: 'A' })
     const w = mountDock()
     await flushPromises()
-    expect(send.mock.calls).toEqual([['first']])
+    expect(send.mock.calls).toEqual([[onPage('first')]])
     dock.queue('second')
     await flushPromises()
-    expect(send.mock.calls).toEqual([['first'], ['second']])
+    expect(send.mock.calls).toEqual([[onPage('first')], [onPage('second')]])
     expect(dock.takeQueued()).toEqual([])
     expect(dock.context.value).toHaveLength(1)
     w.unmount()
