@@ -63,13 +63,14 @@ test.describe('markdown code block + heading overlap', () => {
       const cs = window.getComputedStyle(h2)
       return {
         fontSize: Number.parseFloat(cs.fontSize),
+        bodyFontSize: Number.parseFloat(window.getComputedStyle(h2.parentElement!).fontSize),
         fontWeight: Number(cs.fontWeight),
         marginTop: Number.parseFloat(cs.marginTop),
       }
     })
 
-    // h2 must have a visible font size (not the preflight-reset 1em/16px-or-less)
-    expect(styles.fontSize).toBeGreaterThan(16)
+    // h2 must stand out from the body text (preflight resets it to 1em)
+    expect(styles.fontSize).toBeGreaterThan(styles.bodyFontSize)
     // h2 must be bold
     expect(styles.fontWeight).toBeGreaterThanOrEqual(600)
     // h2 must have margin-top separating it from the preceding element

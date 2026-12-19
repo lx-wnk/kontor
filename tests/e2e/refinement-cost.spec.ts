@@ -50,13 +50,13 @@ test.describe('Cost analytics', () => {
     const preset7d = page.getByRole('button', { name: '7d', exact: true })
 
     // '30d' is the default active preset — verify the baseline before switching.
-    await expect(preset30d).toHaveClass(/bg-accent/)
-    await expect(preset7d).not.toHaveClass(/bg-accent/)
+    await expect(preset30d).toHaveAttribute('aria-pressed', 'true')
+    await expect(preset7d).toHaveAttribute('aria-pressed', 'false')
 
     await preset7d.click()
 
-    await expect(preset7d).toHaveClass(/bg-accent/)
-    await expect(preset30d).not.toHaveClass(/bg-accent/)
+    await expect(preset7d).toHaveAttribute('aria-pressed', 'true')
+    await expect(preset30d).toHaveAttribute('aria-pressed', 'false')
   })
 })
 

@@ -188,16 +188,16 @@ test.describe('fleet filter chips', () => {
     await stubAgents(page, [asking, agent(2, {})])
     await page.goto('/')
 
-    const chips = page.getByRole('group', { name: 'Filter agents by state' })
+    const chips = page.getByRole('group', { name: 'Filter sessions' })
     await expect(chips.getByRole('button', { name: 'All 2' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByTestId('agent-card-project')).toHaveCount(2)
+    await expect(page.getByTestId('fleet-row')).toHaveCount(2)
 
     await parkPointerOffNav(page)
     await chips.getByRole('button', { name: 'Needs you 1' }).click()
 
     await expect(chips.getByRole('button', { name: 'Needs you 1' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByTestId('agent-card-project')).toHaveCount(1)
-    await expect(page.getByTestId('agent-card-project')).toHaveText('Proj 1')
+    await expect(page.getByTestId('fleet-row')).toHaveCount(1)
+    await expect(page.getByTestId('fleet-row')).toContainText(/proj.1/i)
   })
 })
 
