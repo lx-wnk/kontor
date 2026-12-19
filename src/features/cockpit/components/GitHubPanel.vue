@@ -96,7 +96,7 @@ async function confirmMerge(pr: { repo: string, number: number, title: string })
   try {
     await mergePullRequest(pr.repo, pr.number)
     pending.value = null
-    await fetchSummary()
+    await fetchSummary({ afterWrite: true })
   }
   catch (e) {
     // A 403 is this server refusing, and both of its causes are the operator's
