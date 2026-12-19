@@ -1,5 +1,7 @@
+import { useEventListener } from '@vueuse/core'
 import { onUnmounted, ref, shallowRef } from 'vue'
 import { createSseResource } from '../../../composables/useSseResource'
+import { useVisibilityPolling } from '../../../composables/useVisibilityPolling'
 import { errorMessage } from '../../../utils/errorMessage'
 
 export type CloudSessionOrigin = 'started' | 'imported' | 'routine'
@@ -279,9 +281,16 @@ async function fetchRemote(refresh = false): Promise<void> {
   remoteLoaded.value = true
 }
 
+// The server caches the claude.ai list for 30 s (listCacheTTL), so polling faster gains nothing.
+export const REMOTE_POLL_MS = 30_000
+
 // Every cloud session claude.ai serves each account, Remote Control included.
+// Untracked sessions have no stream: the caller's component polls while mounted
+// and visible, and refetches when the window regains focus.
 export function useRemoteCloudSessions() {
-  void fetchRemote()
+  const poll = () => (remoteLoading.value ? undefined : fetchRemote())
+  useVisibilityPolling(poll, REMOTE_POLL_MS)
+  useEventListener(window, 'focus', poll)
 
   return {
     accounts: remoteAccounts,

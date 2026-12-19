@@ -360,7 +360,7 @@ describe('useRemoteCloudSessions', () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, rows))
     vi.stubGlobal('fetch', fetchMock)
 
-    const { result } = withSetup(() => mod.useRemoteCloudSessions())
+    const { result, wrapper } = withSetup(() => mod.useRemoteCloudSessions())
     await vi.waitFor(() => expect(result.accounts.value).toHaveLength(1))
     expect(result.loaded.value).toBe(true)
     expect(fetchMock).toHaveBeenCalledWith('/api/cloud-accounts/sessions')
@@ -369,13 +369,56 @@ describe('useRemoteCloudSessions', () => {
     await result.refresh()
     expect(fetchMock).toHaveBeenLastCalledWith('/api/cloud-accounts/sessions?archived=1&refresh=1')
     result.showArchived.value = false
+    wrapper.unmount()
   })
 
   it('records the error when the request fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(500, {})))
 
-    const { result } = withSetup(() => mod.useRemoteCloudSessions())
+    const { result, wrapper } = withSetup(() => mod.useRemoteCloudSessions())
     await vi.waitFor(() => expect(result.error.value).toBe('HTTP 500'))
     expect(result.loaded.value).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('polls every 30 s while mounted and visible, refetches on focus, and stops when unmounted', async () => {
+    vi.useFakeTimers()
+    let hidden = false
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, []))
+    vi.stubGlobal('fetch', fetchMock)
+    const calls = () => fetchMock.mock.calls.filter(c => String(c[0]).startsWith('/api/cloud-accounts/sessions')).length
+    try {
+      const { wrapper } = withSetup(() => mod.useRemoteCloudSessions())
+      await vi.advanceTimersByTimeAsync(0)
+      expect(calls()).toBe(1)
+      await vi.advanceTimersByTimeAsync(mod.REMOTE_POLL_MS)
+      expect(calls()).toBe(2)
+
+      hidden = true
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(mod.REMOTE_POLL_MS * 3)
+      expect(calls()).toBe(2)
+
+      hidden = false
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(calls()).toBe(3)
+      await vi.advanceTimersByTimeAsync(mod.REMOTE_POLL_MS)
+      expect(calls()).toBe(4)
+
+      window.dispatchEvent(new Event('focus'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(calls()).toBe(5)
+
+      wrapper.unmount()
+      window.dispatchEvent(new Event('focus'))
+      await vi.advanceTimersByTimeAsync(mod.REMOTE_POLL_MS * 3)
+      expect(calls()).toBe(5)
+    }
+    finally {
+      delete (document as { hidden?: boolean }).hidden
+      vi.useRealTimers()
+    }
   })
 })
