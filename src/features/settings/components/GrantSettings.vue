@@ -166,7 +166,7 @@ function isLegacy(grantedBy: string): boolean {
   <div class="flex flex-col gap-4">
     <div class="flex items-start justify-between gap-3">
       <div>
-        <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
+        <h3 class="set-panel-title text-[1.0625rem] font-bold text-fg mb-1">
           Grants
         </h3>
         <p class="text-xs text-fg-mute">
