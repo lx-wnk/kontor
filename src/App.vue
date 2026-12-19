@@ -39,6 +39,7 @@ import { failedWidgets, HUB_WIDGET, useWorkspace, watchExternalChanges, ZENTRALE
 import { formatCost } from './utils/format'
 import { isTypingTarget } from './utils/isTypingTarget'
 import { viewTitle } from './utils/navConfig'
+import { openTaskCount } from './utils/stageLabels'
 
 // PERF-BUNDLE1: AgentModal is only ever rendered on agent selection — split into its own chunk
 const AgentModal = defineAsyncComponent(() => import('@/features/agents/components/AgentModal.vue'))
@@ -234,7 +235,7 @@ const navCounts = computed(() => ({
     ? { n: needsYouCount.value, tone: 'signal' as const }
     : { n: sourceCounts.value.fleetTotal, tone: 'neutral' as const },
   github: { n: sourceCounts.value.githubFresh, tone: 'signal' as const },
-  pipeline: { n: tasks.value.length, tone: 'neutral' as const },
+  pipeline: { n: openTaskCount(tasks.value), tone: 'neutral' as const },
 }))
 
 function onCreateTaskAndRefine(task: PipelineTask) {

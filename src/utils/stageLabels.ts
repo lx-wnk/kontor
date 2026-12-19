@@ -45,3 +45,8 @@ export const BOARD_COLUMNS: BoardColumn[] = [
 export function boardColumnOf(stage: PipelineStage): BoardColumnId | null {
   return BOARD_COLUMNS.find(c => c.stages.includes(stage))?.id ?? null
 }
+
+/** Tasks the board shows outside its Done column (done and cancelled are closed). */
+export function openTaskCount(tasks: readonly { currentStage: PipelineStage }[]): number {
+  return tasks.filter(t => boardColumnOf(t.currentStage) !== 'done').length
+}

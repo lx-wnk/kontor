@@ -1,6 +1,6 @@
 import type { PipelineStage } from '@/types'
 import { describe, expect, it } from 'vitest'
-import { BOARD_COLUMNS, boardColumnOf } from './stageLabels'
+import { BOARD_COLUMNS, boardColumnOf, openTaskCount } from './stageLabels'
 
 describe('board columns (R13)', () => {
   it('has the five columns in order', () => {
@@ -29,5 +29,13 @@ describe('board columns (R13)', () => {
   it('lists every mapped stage under exactly one column', () => {
     const all = BOARD_COLUMNS.flatMap(c => c.stages)
     expect(new Set(all).size).toBe(all.length)
+  })
+})
+
+describe('openTaskCount', () => {
+  it('counts every task outside the Done column, so done and cancelled never count', () => {
+    const stages: PipelineStage[] = ['backlog', 'ready', 'plan_review', 'implementation', 'on_hold', 'done', 'cancelled']
+    expect(openTaskCount(stages.map(currentStage => ({ currentStage })))).toBe(5)
+    expect(openTaskCount([{ currentStage: 'done' }, { currentStage: 'cancelled' }])).toBe(0)
   })
 })
