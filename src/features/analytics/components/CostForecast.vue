@@ -99,7 +99,7 @@ watch([trend, forecast, theme], ([t, f]) => {
         :key="alert.message"
         class="text-xs px-3 py-1.5 rounded border mb-2"
         :class="alert.level === 'critical'
-          ? 'bg-red-100 text-red-700 border-red-300 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800'
+          ? 'bg-danger-soft text-danger-text border-danger-line'
           : 'bg-yellow-100 text-yellow-700 border-yellow-300 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-800'"
       >
         {{ alert.message }}

@@ -21,12 +21,12 @@ describe('appCard', () => {
 
   it('app surface applies bg-app', () => {
     const wrapper = mount(AppCard, { props: { surface: 'app' } })
-    expect(wrapper.classes()).toContain('!bg-[var(--bg)]')
+    expect(wrapper.classes()).toContain('bg-[var(--bg)]')
   })
 
   it('md radius applies rounded-md', () => {
     const wrapper = mount(AppCard, { props: { radius: 'md' } })
-    expect(wrapper.classes()).toContain('!rounded-md')
+    expect(wrapper.classes()).toContain('rounded-md')
   })
 
   it('non-interactive has no hover-border class', () => {

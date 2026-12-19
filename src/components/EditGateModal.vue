@@ -96,7 +96,7 @@ useVisibilityPolling(pollPending, 3000)
         class="leading-5 whitespace-pre"
         :class="{
           'text-green-400 bg-green-900/20': line.type === 'add',
-          'text-red-400 bg-red-900/20': line.type === 'remove',
+          'text-danger-text bg-danger-soft': line.type === 'remove',
           'text-slate-400': line.type === 'context',
         }"
       >
@@ -113,7 +113,7 @@ useVisibilityPolling(pollPending, 3000)
       </button>
       <button
         type="button"
-        class="px-4 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700"
+        class="px-4 py-1.5 text-sm rounded bg-accent text-accent-contrast hover:bg-accent/90"
         @click="respond('accept')"
       >
         Accept

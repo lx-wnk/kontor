@@ -218,12 +218,12 @@ async function handleCreate(): Promise<void> {
 
         <!-- Dirty confirm prompt -->
         <template v-else>
-          <span class="text-[0.6875rem] text-amber-600 dark:text-amber-400">
+          <span class="text-[0.6875rem] text-warning-text">
             Discard {{ status?.fileCount ?? 0 }} uncommitted change{{ (status?.fileCount ?? 0) === 1 ? '' : 's' }}?
           </span>
           <button
             type="button"
-            class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-red-600 dark:text-red-400 border-red-300/60 dark:border-red-700/60 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+            class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-danger-text border-danger-line hover:bg-danger-soft transition-colors"
             data-testid="worktree-confirm-remove-btn"
             @click="confirmRemove"
           >

@@ -142,7 +142,7 @@ function formatDelta(d: number | null): string {
       </div>
     </div>
 
-    <div class="k-statusbar !border-t-0 !gap-3 max-[800px]:!px-2">
+    <div class="k-statusbar border-t-0 gap-3 max-[800px]:px-2">
       <button
         v-if="stale"
         type="button"

@@ -319,7 +319,7 @@ defineExpose({ scrollToBottom })
                 class="flex-shrink-0 w-3.5 text-center font-semibold"
                 :class="{
                   'text-green-600 dark:text-green-400': task.status === 'completed',
-                  'text-blue-600 dark:text-blue-400': task.status === 'in_progress',
+                  'text-info-text': task.status === 'in_progress',
                   'text-fg-mute': task.status === 'pending',
                 }"
               >{{ task.status === 'completed' ? '✓' : task.status === 'in_progress' ? '›' : '○' }}</span>
@@ -383,7 +383,7 @@ defineExpose({ scrollToBottom })
             >{{ formatMsgTime(entry.msg.timestamp) }}</time>
           </div>
           <div v-else-if="entry.msg.role === 'subagent'" class="flex items-center gap-1.5 px-2.5 py-1 border border-line rounded-md bg-app text-xs text-fg-mute">
-            <span class="text-[0.875rem] text-blue-600 dark:text-blue-400">⑂</span>
+            <span class="text-[0.875rem] text-info-text">⑂</span>
             <span class="font-semibold text-fg text-[0.6875rem] uppercase tracking-wide">{{ entry.msg.subagentType }}</span>
             <span class="text-fg-mute">{{ entry.msg.content }}</span>
           </div>

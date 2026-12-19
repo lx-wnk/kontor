@@ -630,7 +630,7 @@ watch(() => props.focusedSessionId, (id) => {
           Needs you
         </h2>
         <span
-          class="text-[0.625rem] font-bold font-mono bg-red-500 text-white rounded-full px-1.5 leading-[1rem]"
+          class="text-[0.625rem] font-bold font-mono bg-danger text-on-danger rounded-full px-1.5 leading-[1rem]"
           :aria-label="`${totalCount} items need attention`"
         >{{ totalCount }}</span>
         <span v-if="breakdown" class="text-[0.6875rem] text-fg-faint">{{ breakdown }}</span>

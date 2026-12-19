@@ -34,7 +34,7 @@ const ADAPTER_TYPE_BADGE: Record<SpawnerAdapterType, string> = {
   claude: 'bg-raised text-fg-soft',
   ollama: 'bg-cyan-50 dark:bg-cyan-950/30 text-cyan-600 dark:text-cyan-400',
   openai: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400',
-  custom: 'bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400',
+  custom: 'bg-warning-soft text-warning-text',
   acp: 'bg-violet-50 dark:bg-violet-950/30 text-violet-600 dark:text-violet-400',
 }
 
@@ -415,7 +415,7 @@ async function handleSetDefault(id: string) {
                 class="text-[0.625rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
                 :class="spawner.builtIn
                   ? 'bg-raised text-fg-mute'
-                  : 'bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400'"
+                  : 'bg-info-soft text-info-text'"
               >{{ spawner.builtIn ? 'Built-in' : 'Custom' }}</span>
             </td>
             <td class="px-3 py-2.5 border-b border-line whitespace-nowrap">
@@ -430,7 +430,7 @@ async function handleSetDefault(id: string) {
               <template v-else>
                 <button
                   type="button"
-                  class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-blue-50 dark:hover:bg-blue-950/30 hover:text-blue-600 dark:hover:text-blue-400 mr-1"
+                  class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-info-soft hover:text-accent mr-1"
                   @click="openView(spawner)"
                 >
                   Details
@@ -446,7 +446,7 @@ async function handleSetDefault(id: string) {
                 </button>
                 <button
                   type="button"
-                  class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-blue-50 dark:hover:bg-blue-950/30 hover:text-blue-600 dark:hover:text-blue-400 mr-1"
+                  class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-info-soft hover:text-accent mr-1"
                   @click="openEdit(spawner)"
                 >
                   Edit
@@ -454,7 +454,7 @@ async function handleSetDefault(id: string) {
                 <button
                   v-if="!spawner.builtIn && !spawner.isDefault"
                   type="button"
-                  class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400"
+                  class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-danger-soft hover:text-danger-text"
                   @click="confirmDeleteId = spawner.id"
                 >
                   Delete
@@ -644,7 +644,7 @@ async function handleSetDefault(id: string) {
               >
               <button
                 type="button"
-                class="bg-transparent border-none text-red-400 hover:text-red-600 cursor-pointer text-sm p-1"
+                class="bg-transparent border-none text-danger-text hover:text-danger-text cursor-pointer text-sm p-1"
                 :aria-label="`Remove env variable ${row.key}`"
                 @click="removeEnvRow(row._k)"
               >

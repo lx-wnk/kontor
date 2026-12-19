@@ -19,7 +19,7 @@ const meta = computed<ProviderMeta | null>(() => {
     case ProviderCodex:
       return { emoji: 'O', label: 'Codex', classes: 'text-purple-600 dark:text-purple-400 border-purple-600 dark:border-purple-400' }
     case ProviderGemini:
-      return { emoji: 'G', label: 'Gemini', classes: 'text-amber-600 dark:text-amber-400 border-amber-600 dark:border-amber-400' }
+      return { emoji: 'G', label: 'Gemini', classes: 'text-warning-text border-warning-line' }
     case ProviderClaude:
     default:
       return null

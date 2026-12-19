@@ -49,10 +49,10 @@ const onCancelActionOptions: Array<{ value: 'cancel' | 'start' | 'on_hold', labe
             class="px-1.5 py-px rounded text-[0.625rem] font-mono"
             :class="dep.dependsOnStage === dep.requiredStage
               ? 'bg-green-50 dark:bg-green-950/50 text-green-600 dark:text-green-400 border border-green-300 dark:border-green-700'
-              : 'bg-red-50 dark:bg-red-950/50 text-danger-text border border-red-300 dark:border-red-700/50'"
+              : 'bg-danger-soft text-danger-text border border-danger-line'"
           >{{ dep.dependsOnStage }}</span>
           <span class="text-[0.625rem] text-fg-mute font-mono">on cancel: {{ dep.onCancelAction }}</span>
-          <button type="button" class="bg-transparent border-none cursor-pointer text-fg-mute px-1 py-px text-[0.625rem] rounded hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400" title="Remove dependency" @click="handleRemoveDependency(dep.id)">
+          <button type="button" class="bg-transparent border-none cursor-pointer text-fg-mute px-1 py-px text-[0.625rem] rounded hover:bg-danger-soft hover:text-danger-text" title="Remove dependency" @click="handleRemoveDependency(dep.id)">
             ✕
           </button>
         </div>
@@ -83,7 +83,7 @@ const onCancelActionOptions: Array<{ value: 'cancel' | 'start' | 'on_hold', labe
           size="compact"
           class="text-[0.6875rem]"
         />
-        <button type="submit" class="px-2.5 py-1 bg-blue-600 text-white border-none rounded text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-110" :disabled="isAddingDep || !newDepId.trim()">
+        <button type="submit" class="px-2.5 py-1 bg-accent text-accent-contrast border-none rounded text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-110" :disabled="isAddingDep || !newDepId.trim()">
           Add
         </button>
       </form>

@@ -277,7 +277,7 @@ async function writeAppVersion(name: string) {
       </p>
     </div>
 
-    <p v-if="actionError" class="text-sm text-red-500" role="alert">
+    <p v-if="actionError" class="text-sm text-danger-text" role="alert">
       {{ actionError }}
     </p>
 
@@ -316,7 +316,7 @@ async function writeAppVersion(name: string) {
     <p v-if="panelState === 'loading'" class="text-sm text-fg-mute" aria-live="polite">
       Loading applications…
     </p>
-    <p v-else-if="panelState === 'error'" class="text-sm text-red-500" role="alert">
+    <p v-else-if="panelState === 'error'" class="text-sm text-danger-text" role="alert">
       {{ error }}
     </p>
     <p v-else-if="panelState === 'empty'" data-testid="applications-empty" class="text-sm text-fg-mute">
@@ -375,7 +375,7 @@ async function writeAppVersion(name: string) {
       <p
         v-if="app.preset === IMAP_PRESET && !app.allowedSpawners.length"
         role="note"
-        class="text-xs text-amber-600"
+        class="text-xs text-warning-text"
         :data-testid="`application-spawners-warning-${app.resourceId}`"
       >
         Any spawner can read this mailbox.
@@ -486,7 +486,7 @@ async function writeAppVersion(name: string) {
         <div v-for="envName in app.requiredEnv" :key="envName" class="flex items-center gap-2 text-sm">
           <code class="min-w-48">{{ envName }}</code>
           <span v-if="isSet(app, envName)" class="text-fg-mute">set</span>
-          <span v-else :data-testid="`secret-missing-${envName}`" class="text-amber-600">missing — runs attaching this application will fail</span>
+          <span v-else :data-testid="`secret-missing-${envName}`" class="text-warning-text">missing — runs attaching this application will fail</span>
           <input
             v-model="drafts[draftKey(app, envName)]"
             type="password"
@@ -562,7 +562,7 @@ async function writeAppVersion(name: string) {
             sandbox="allow-forms allow-scripts allow-same-origin"
             class="w-full h-[28rem] rounded border border-line"
           />
-          <p role="note" :data-testid="`application-setup-warning-${app.resourceId}`" class="text-xs text-amber-600">
+          <p role="note" :data-testid="`application-setup-warning-${app.resourceId}`" class="text-xs text-warning-text">
             {{ setupSessions[app.resourceId].warning }}
           </p>
           <a
@@ -609,7 +609,7 @@ async function writeAppVersion(name: string) {
         </div>
 
         <div v-if="setupAccountError[app.resourceId]" class="flex flex-col gap-2">
-          <p class="text-sm text-red-500" role="alert">
+          <p class="text-sm text-danger-text" role="alert">
             {{ setupAccountError[app.resourceId] }}
           </p>
           <div class="flex items-center gap-2 text-sm">
@@ -648,7 +648,7 @@ async function writeAppVersion(name: string) {
             Refresh tool list
           </button>
         </div>
-        <p v-if="app.catalogueError" class="text-sm text-red-500" role="alert">
+        <p v-if="app.catalogueError" class="text-sm text-danger-text" role="alert">
           {{ app.catalogueError }}
         </p>
         <p v-if="app.catalogueRefreshedAt" class="text-xs text-fg-mute">
@@ -662,7 +662,7 @@ async function writeAppVersion(name: string) {
             <code>{{ tool.capability }}</code>
             <span
               v-if="tool.state === 'denied'"
-              class="text-xs text-red-600"
+              class="text-xs text-danger-text"
               :data-testid="`application-tool-state-denied-${tool.name}`"
             >denied by default</span>
             <span
@@ -681,7 +681,7 @@ async function writeAppVersion(name: string) {
               :data-testid="`application-tool-allowed-in-${tool.name}`"
             >allowed in {{ tool.allowedIn.join(', ') }}</span>
             <span v-if="tool.readOnlyHint" class="text-xs text-fg-mute">read-only (per server)</span>
-            <span v-if="tool.destructiveHint" class="text-xs text-amber-600">destructive (per server)</span>
+            <span v-if="tool.destructiveHint" class="text-xs text-warning-text">destructive (per server)</span>
           </li>
         </ul>
       </div>
