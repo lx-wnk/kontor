@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import type { ComputedRef } from 'vue'
 import type { Agent, PipelineTask } from './types'
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, watch, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, ref, watch, watchEffect } from 'vue'
 import { useAgents } from '@/features/agents/composables/useAgents'
 import BacklogForm from '@/features/pipeline/components/BacklogForm.vue'
 import { findOrFetchTask, useTasks } from '@/features/pipeline/composables/useTasks'
@@ -35,8 +34,6 @@ import { useTodayCost } from './composables/useTodayCost'
 import { useUsage } from './composables/useUsage'
 import { useUser } from './composables/useUser'
 import { pageIdOf, resolveView, useViewState } from './composables/useViewState'
-import { useFleetCounts } from './features/fleet'
-import { useGitHubFresh } from './features/github'
 import { agentOutcome, markOutcomeSeen, NeedsYouQueue, rankNextThings, useAttentionMarks, useNeedsYouTriage, visibleNextThings } from './features/mission'
 import { failedWidgets, HUB_WIDGET, useWorkspace, watchExternalChanges, ZENTRALE_PAGE_ID } from './features/workspace'
 import { formatCost } from './utils/format'
@@ -63,6 +60,7 @@ const KnowHowView = defineAsyncComponent(() => import('@/features/knowhow/KnowHo
 const GitHubView = defineAsyncComponent(() => import('@/features/github/GitHubView.vue'))
 const HistoryView = defineAsyncComponent(() => import('@/features/history/HistoryView.vue'))
 const KontorDock = defineAsyncComponent(() => import('@/features/dock/KontorDock.vue'))
+const NavCountsSource = defineAsyncComponent(() => import('./components/shell/NavCountsSource.vue'))
 const InsightsView = defineAsyncComponent(() => import('@/features/insights/components/InsightsView.vue'))
 const PipelineBoard = defineAsyncComponent(() => import('@/features/pipeline/components/PipelineBoard.vue'))
 const SchedulesView = defineAsyncComponent(() => import('./components/SchedulesView.vue'))
@@ -128,9 +126,8 @@ watch(
 )
 provide(NEEDS_YOU, needsYou)
 const needsYouCount = computed(() => needsYou.value.length)
-const fleetCounts = useFleetCounts()
-// Set after auth (below): the first call fetches the GitHub summary.
-const githubFresh = shallowRef<ComputedRef<number>>()
+// Reported by NavCountsSource, which mounts with the authenticated shell.
+const sourceCounts = ref({ fleetTotal: 0, githubFresh: 0 })
 const BASE_TITLE = document.title
 watchEffect(() => {
   document.title = needsYouCount.value ? `(${needsYouCount.value}) ${BASE_TITLE}` : BASE_TITLE
@@ -145,7 +142,6 @@ watch(loaded, (isLoaded) => {
     startMarks()
     startTasks()
     startTodayCost()
-    githubFresh.value = useGitHubFresh().fresh
     // Here, not only when a workspace page mounts: page titles and palette entries are needed on every view.
     void useWorkspace().load()
     fetchOnboardingStatus().then(() => {
@@ -236,8 +232,8 @@ const primary = computed(() => {
 const navCounts = computed(() => ({
   fleet: needsYouCount.value > 0
     ? { n: needsYouCount.value, tone: 'signal' as const }
-    : { n: fleetCounts.total.value, tone: 'neutral' as const },
-  github: { n: githubFresh.value?.value ?? 0, tone: 'signal' as const },
+    : { n: sourceCounts.value.fleetTotal, tone: 'neutral' as const },
+  github: { n: sourceCounts.value.githubFresh, tone: 'signal' as const },
   pipeline: { n: tasks.value.length, tone: 'neutral' as const },
 }))
 
@@ -438,6 +434,7 @@ onMounted(() => usageComposable.start())
 <template>
   <LoginPage v-if="loaded && showLogin" ref="loginPageRef" />
   <div v-else-if="loaded">
+    <NavCountsSource @counts="(fleetTotal, githubFresh) => sourceCounts = { fleetTotal, githubFresh }" />
     <AppShell>
       <template #sidebar>
         <AppSidebar
