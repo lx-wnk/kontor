@@ -451,10 +451,8 @@ func (c *Client) involved(ctx context.Context, searches []involvedSearch) ([]Inv
 		}
 		for _, it := range items {
 			key := strings.ToLower(it.Repo) + "#" + strconv.Itoa(it.Number)
-			i, seen := index[key]
-			if !seen {
-				i = len(out)
-				index[key] = i
+			if _, seen := index[key]; !seen {
+				index[key] = len(out)
 				tags[key] = map[string]bool{}
 				out = append(out, it)
 			}
