@@ -67,7 +67,7 @@ onUnmounted(() => {
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody class="[&>tr:first-child>td]:border-t-0">
           <tr v-if="filtered.length === 0">
             <td colspan="6" class="text-center text-fg-soft p-8" data-testid="history-empty">
               <template v-if="search.trim()">
@@ -79,7 +79,7 @@ onUnmounted(() => {
             </td>
           </tr>
           <tr v-for="s in filtered" :key="s.sessionId" class="hover:bg-raised">
-            <td class="px-4 py-2 border-t border-line first:border-t-0 font-medium max-w-[28rem]">
+            <td class="px-4 py-2 border-t border-line font-medium max-w-[28rem]">
               <button
                 type="button"
                 data-testid="history-open"

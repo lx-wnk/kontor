@@ -170,7 +170,8 @@ describe('schedulesView — redesign', () => {
   })
 
   it('posts to run-now when Run now is clicked', async () => {
-    const fetchMock = makeFetchMock(makeSchedule())
+    const base = makeFetchMock(makeSchedule())
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => base(url))
     globalThis.fetch = fetchMock as any
     const w = mount(SchedulesView)
     await flushPromises()
