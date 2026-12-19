@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 
 	"github.com/lx-wnk/kontor/server/internal/apps/github"
 	"github.com/lx-wnk/kontor/server/internal/settings"
@@ -63,12 +64,24 @@ func buildGitHubClient(ctx context.Context, settingsSvc *settings.Service) (*git
 	if err != nil {
 		return nil, err
 	}
+	// github.exclude is read per check, so a saved change applies to the next
+	// request. A value that no longer parses keeps the last good list: failing
+	// open would show repositories the user excluded.
+	var lastExclude atomic.Pointer[[]string]
+	lastExclude.Store(&exclude)
+	excludeFunc := func() []string {
+		if parsed, err := github.ParseExclude(settingsSvc.String("github.exclude")); err == nil {
+			lastExclude.Store(&parsed)
+			return parsed
+		}
+		return *lastExclude.Load()
+	}
 
 	client, err := github.NewClient(github.Config{
-		Token:   token,
-		BaseURL: settingsSvc.String("github.baseURL"),
-		Watch:   watch,
-		Exclude: exclude,
+		Token:       token,
+		BaseURL:     settingsSvc.String("github.baseURL"),
+		Watch:       watch,
+		ExcludeFunc: excludeFunc,
 	})
 	if err != nil {
 		return nil, err

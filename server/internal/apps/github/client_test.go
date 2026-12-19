@@ -224,21 +224,35 @@ func TestSearchIssuesReportsTheOwningRepository(t *testing.T) {
 	require.Contains(t, last.URL.Query().Get("q"), "flaky")
 }
 
-// TestInvolvedPullRequestsAsksTwiceAndReachesAnyRepository: a review request is
-// not part of involves:, so it is its own search, and neither search is limited
-// to a list of repositories.
-func TestInvolvedPullRequestsAsksTwiceAndReachesAnyRepository(t *testing.T) {
+// TestInvolvedPullRequestsTagsEachItemWithTheSearchesThatFoundIt: every
+// qualifier is its own search, none is limited to a list of repositories, and a
+// pull request several searches found comes back once with all its tags.
+func TestInvolvedPullRequestsTagsEachItemWithTheSearchesThatFoundIt(t *testing.T) {
 	var queries []string
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "/search/issues", r.URL.Path)
-		queries = append(queries, r.URL.Query().Get("q"))
-		_ = json.NewEncoder(w).Encode(map[string]any{"items": []map[string]any{{
-			"number": 7, "title": "Fix the flake", "draft": true,
-			"html_url":       "https://github.com/other/repo/pull/7",
-			"repository_url": "https://api.github.com/repos/other/repo",
-			"updated_at":     "2026-09-01T10:00:00Z",
-			"user":           map[string]any{"login": "someone"},
-		}}})
+		q := r.URL.Query().Get("q")
+		queries = append(queries, q)
+		item := func(n int, updated string) map[string]any {
+			return map[string]any{
+				"number": n, "title": "pr", "draft": n == 7,
+				"html_url":       "https://github.com/other/repo/pull/" + updated,
+				"repository_url": "https://api.github.com/repos/other/repo",
+				"updated_at":     updated, "user": map[string]any{"login": "someone"},
+			}
+		}
+		var items []map[string]any
+		switch {
+		case strings.Contains(q, "review-requested"):
+			items = []map[string]any{item(7, "2026-09-01T10:00:00Z")}
+		case strings.Contains(q, "author:"):
+			items = []map[string]any{item(7, "2026-09-01T10:00:00Z"), item(8, "2026-09-02T10:00:00Z")}
+		case strings.Contains(q, "mentions:"):
+			items = []map[string]any{item(7, "2026-09-01T10:00:00Z")}
+		case strings.Contains(q, "involves:"):
+			items = []map[string]any{item(9, "2026-09-03T10:00:00Z")}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"items": items})
 	}))
 	t.Cleanup(ts.Close)
 
@@ -247,18 +261,68 @@ func TestInvolvedPullRequestsAsksTwiceAndReachesAnyRepository(t *testing.T) {
 
 	prs, err := c.InvolvedPullRequests(context.Background())
 	require.NoError(t, err)
-	require.Equal(t, []string{"is:pr is:open involves:@me", "is:pr is:open review-requested:@me"}, queries)
-	require.Len(t, prs, 2, "the caller dedupes a pull request both searches found")
-	require.Equal(t, github.InvolvedItem{
-		Repo: "other/repo", Number: 7, Title: "Fix the flake", Author: "someone", Draft: true,
-		URL: "https://github.com/other/repo/pull/7", UpdatedAt: prs[0].UpdatedAt,
-	}, prs[0])
-	require.False(t, prs[0].UpdatedAt.IsZero())
+	require.Equal(t, []string{
+		"is:pr is:open involves:@me", "is:pr is:open review-requested:@me", "is:pr is:open author:@me",
+		"is:pr is:open assignee:@me", "is:pr is:open mentions:@me",
+	}, queries)
+	require.Len(t, prs, 3)
+	byNumber := map[int][]string{}
+	for _, p := range prs {
+		byNumber[p.Number] = p.Involvement
+	}
+	require.Equal(t, []string{"review_requested", "author", "mentioned"}, byNumber[7])
+	require.Equal(t, []string{"author"}, byNumber[8])
+	require.Empty(t, byNumber[9], "found only by involves: (a commenter) proves no narrower tag")
+	require.Equal(t, 9, prs[0].Number, "newest first")
 
 	queries = nil
 	_, err = c.InvolvedIssues(context.Background())
 	require.NoError(t, err)
-	require.Equal(t, []string{"is:issue is:open involves:@me"}, queries)
+	require.Equal(t, []string{"is:issue is:open involves:@me", "is:issue is:open author:@me", "is:issue is:open assignee:@me", "is:issue is:open mentions:@me"}, queries)
+}
+
+func TestReviewStateMapsTheLatestDecisiveReviewPerReviewer(t *testing.T) {
+	cases := map[string]struct{ body, want string }{
+		"none":                          {`[]`, "review_required"},
+		"comment only":                  {`[{"state":"COMMENTED","user":{"login":"a"}}]`, "review_required"},
+		"approved":                      {`[{"state":"APPROVED","user":{"login":"a"}}]`, "approved"},
+		"changes then approve":          {`[{"state":"CHANGES_REQUESTED","user":{"login":"a"}},{"state":"APPROVED","user":{"login":"a"}}]`, "approved"},
+		"approve then changes":          {`[{"state":"APPROVED","user":{"login":"a"}},{"state":"CHANGES_REQUESTED","user":{"login":"a"}}]`, "changes_requested"},
+		"one blocks the other approves": {`[{"state":"APPROVED","user":{"login":"a"}},{"state":"CHANGES_REQUESTED","user":{"login":"b"}}]`, "changes_requested"},
+		"dismissed withdraws":           {`[{"state":"CHANGES_REQUESTED","user":{"login":"a"}},{"state":"DISMISSED","user":{"login":"a"}}]`, "review_required"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				require.Equal(t, "/repos/other/repo/pulls/3/reviews", r.URL.Path)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			t.Cleanup(ts.Close)
+			c, err := github.NewClient(github.Config{Token: "t", BaseURL: ts.URL, AllowLoopback: true})
+			require.NoError(t, err)
+			got, err := c.ReviewState(context.Background(), "other/repo", 3)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+		})
+	}
+}
+
+// ExcludeFunc is read on every check: a change applies to the very next call.
+func TestExcludeFuncIsReadOnEveryCheck(t *testing.T) {
+	exclude := []string{}
+	c, err := github.NewClient(github.Config{Token: "t", Watch: []string{"mine/app"}, ExcludeFunc: func() []string { return exclude }})
+	require.NoError(t, err)
+	_, err = c.CanonicalRepo("mine/app")
+	require.NoError(t, err)
+	require.Equal(t, []string{"mine/app"}, c.Watched())
+
+	exclude = []string{"Mine/*"}
+	_, err = c.CanonicalRepo("mine/app")
+	require.ErrorIs(t, err, github.ErrRepoNotTracked)
+	require.Empty(t, c.Watched(), "exclusion wins over watching, live")
+
+	exclude = nil
+	require.Equal(t, []string{"mine/app"}, c.Watched())
 }
 
 // An excluded repository never leaves the client, whatever the search found.

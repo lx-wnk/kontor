@@ -782,3 +782,112 @@ func TestGateMatchesGrantPatternsOnOneRepoSpelling(t *testing.T) {
 	rec = do(t, h, http.MethodPost, "/api/github/merge", `{"repo":"Someone/Else","number":42}`)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 }
+
+// TestSummaryCarriesInvolvementAndReviewState: the tags come from the searches
+// that found each item (also for a watched repository's own pull request), and
+// the review state from the reviews lookup; a draft has none.
+func TestSummaryCarriesInvolvementAndReviewState(t *testing.T) {
+	h, grants, ctx := newEnvWithUpstream(t, func(w http.ResponseWriter, r *http.Request) {
+		item := func(n int, repo string) map[string]any {
+			return map[string]any{
+				"number": n, "title": "t", "html_url": "u", "updated_at": "2026-09-01T00:00:00Z",
+				"repository_url": "https://api.github.com/repos/" + repo,
+			}
+		}
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/pulls"):
+			_ = json.NewEncoder(w).Encode([]map[string]any{summaryPullFixture(42, "watched", "sha-42")})
+		case strings.HasSuffix(r.URL.Path, "/pulls/42/reviews"):
+			_, _ = w.Write([]byte(`[{"state":"CHANGES_REQUESTED","user":{"login":"a"}}]`))
+		case strings.HasSuffix(r.URL.Path, "/reviews"):
+			_, _ = w.Write([]byte(`[{"state":"APPROVED","user":{"login":"a"}}]`))
+		case strings.HasSuffix(r.URL.Path, "/search/issues"):
+			q := r.URL.Query().Get("q")
+			switch {
+			case strings.Contains(q, "is:pr") && strings.Contains(q, "review-requested"):
+				searchItems(w, r, []map[string]any{item(5, "other/repo")})
+			case strings.Contains(q, "is:pr") && strings.Contains(q, "author:"):
+				searchItems(w, r, []map[string]any{item(42, testRepo)})
+			case strings.Contains(q, "is:issue") && strings.Contains(q, "assignee:"):
+				searchItems(w, r, []map[string]any{item(9, "other/repo")})
+			default:
+				searchItems(w, r, nil)
+			}
+		default:
+			_ = json.NewEncoder(w).Encode(map[string]any{})
+		}
+	})
+	allowGlobally(t, grants, ctx, githubapp.CapabilityRead)
+	rec := do(t, h, http.MethodGet, "/api/github/summary", "")
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+	var body struct {
+		Repos []struct {
+			Repo         string `json:"repo"`
+			PullRequests []struct {
+				Number      int      `json:"number"`
+				Involvement []string `json:"involvement"`
+				ReviewState *string  `json:"reviewState"`
+			} `json:"pullRequests"`
+			Issues []struct {
+				Involvement []string `json:"involvement"`
+			} `json:"issues"`
+		} `json:"repos"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	for _, repo := range body.Repos {
+		for _, pr := range repo.PullRequests {
+			require.NotNil(t, pr.ReviewState)
+			switch pr.Number {
+			case 42:
+				require.Equal(t, []string{"author"}, pr.Involvement, "a watched repo's own PR still gets the search tags")
+				require.Equal(t, "changes_requested", *pr.ReviewState)
+			case 5:
+				require.Equal(t, []string{"review_requested"}, pr.Involvement)
+				require.Equal(t, "approved", *pr.ReviewState)
+			}
+		}
+		if repo.Repo == "other/repo" {
+			require.Len(t, repo.Issues, 1)
+			require.Equal(t, []string{"assignee"}, repo.Issues[0].Involvement)
+		}
+	}
+}
+
+// Review Focus 5: a changed github.exclude applies to the next summary request
+// with no rebuild, and restoring the previous value restores the listing.
+func TestSummaryReadsExcludePerRequest(t *testing.T) {
+	exclude := []string{}
+	h, grants, ctx := newEnvWithConfig(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/search/issues") && strings.Contains(r.URL.Query().Get("q"), "involves") {
+			searchItems(w, r, []map[string]any{{
+				"number": 5, "title": "t", "html_url": "u", "updated_at": "2026-09-01T00:00:00Z",
+				"repository_url": "https://api.github.com/repos/noisy/app",
+			}}, "is:pr")
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"items": []any{}})
+	}, githubapp.Config{ExcludeFunc: func() []string { return exclude }})
+	allowGlobally(t, grants, ctx, githubapp.CapabilityRead)
+
+	repoNames := func() []string {
+		rec := do(t, h, http.MethodGet, "/api/github/summary", "")
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		var body struct {
+			Repos []struct {
+				Repo string `json:"repo"`
+			} `json:"repos"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		names := []string{}
+		for _, r := range body.Repos {
+			names = append(names, r.Repo)
+		}
+		return names
+	}
+	require.Equal(t, []string{"noisy/app"}, repoNames())
+	exclude = []string{"noisy/*"}
+	require.Empty(t, repoNames())
+	exclude = []string{}
+	require.Equal(t, []string{"noisy/app"}, repoNames())
+}
