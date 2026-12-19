@@ -136,6 +136,14 @@ describe('cloudRows', () => {
     expect(row).toMatchObject({ status: 'working', project: 'kontor' })
   })
 
+  it('a tracked Remote Control session stays a Remote control row, offline when disconnected', () => {
+    const rc = makeRemote('session_a', { environmentKind: 'bridge', repository: '' })
+    const [row] = cloudRows([makeSession('a')], [account], [remoteAccount([rc])])
+    expect(row).toMatchObject({ key: 'session_a', kind: 'remote', where: 'Remote control', project: 'Remote control', projectKey: 'remote' })
+    const [offline] = cloudRows([makeSession('a')], [account], [remoteAccount([{ ...rc, connectionStatus: 'disconnected' }])])
+    expect(offline).toMatchObject({ kind: 'remote', where: 'Remote control · offline' })
+  })
+
   it('a tracked session with an error shows as failed', () => {
     const [row] = cloudRows([makeSession('a', { lastError: 'boom' })], [account], [])
     expect(row).toMatchObject({ status: 'error', doing: 'boom' })
