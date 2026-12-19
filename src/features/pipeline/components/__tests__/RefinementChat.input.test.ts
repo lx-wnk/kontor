@@ -77,7 +77,7 @@ describe('refinementChat — input availability while approval-ready', () => {
 
     // Typing + send works.
     await textarea.setValue('use the SystemConfig key for S-02')
-    await wrapper.find('button[class*="bg-blue"]').trigger('click')
+    await wrapper.find('[data-testid="refinement-send"]').trigger('click')
     await flushPromises()
 
     expect(sendMessageMock).toHaveBeenCalledWith('use the SystemConfig key for S-02', undefined)

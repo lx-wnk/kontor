@@ -1,16 +1,14 @@
 <script setup lang="ts">
-// shortcut: deep imports until the knowhow folder has a barrel (INT request in the S5 report).
-// eslint-disable-next-line boundary/feature-internals
-import type { NoteRef } from '@/features/knowhow/noteRefs'
+import type { NoteRef } from '@/features/knowhow'
 import { computed, inject } from 'vue'
 import { noteFocusPath, openNote } from '@/composables/crossLinks'
 import { OPEN_SETTINGS } from '@/composables/openTask'
 import { useViewState } from '@/composables/useViewState'
 import { useAgents } from '@/features/agents'
-// eslint-disable-next-line boundary/feature-internals
-import { useNoteRefs } from '@/features/knowhow/noteRefs'
+import { titleOf } from '@/features/hub'
+import { useNoteRefs } from '@/features/knowhow'
 import { formatRelativeThenDate } from '@/utils/format'
-import { agentLabel, noteTitle, recentWrites } from './zentrale'
+import { agentLabel, recentWrites } from './zentrale'
 
 const NOTE_ROWS = 3
 
@@ -53,7 +51,7 @@ function openAll() {
     <div v-else-if="rows.length" class="z-links">
       <button v-for="r in rows" :key="r.path" type="button" data-testid="zentrale-knowhow-row" class="z-link-row" @click="openNote(r.path)">
         <span class="min-w-0 flex-1">
-          <span class="body-strong z-line">{{ noteTitle(r.path) }}</span>
+          <span class="body-strong z-line">{{ titleOf(r.path) }}</span>
           <span class="small text-fg-mute z-line">{{ updatedBy(r) }}</span>
         </span>
         <span aria-hidden="true" class="z-chevron">›</span>

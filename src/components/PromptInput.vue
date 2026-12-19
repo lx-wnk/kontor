@@ -440,10 +440,9 @@ defineExpose({ focus, prefill, trackedMessages })
         type="button"
         :aria-label="isResumeMode ? 'Resume session with prompt (creates a new session)' : 'Send message'"
         :title="isResumeMode ? 'No live channel — resumes this session as a new session' : 'Send'"
-        class="border-none rounded font-bold cursor-pointer flex-shrink-0 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+        class="border-none rounded font-bold cursor-pointer flex-shrink-0 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed bg-accent text-accent-contrast"
         :class="[
           variant === 'full' ? 'px-3.5 py-1.5 text-[0.875rem]' : 'px-2.5 py-1 text-[0.8125rem]',
-          isResumeMode ? 'bg-amber-600 text-white' : 'bg-accent text-accent-contrast',
         ]"
         :disabled="isSending || (promptInput.trim().length === 0 && attachments.length === 0)"
         @click="handleSend"
@@ -456,11 +455,11 @@ defineExpose({ focus, prefill, trackedMessages })
       v-if="resumeConfirm !== null"
       role="region"
       aria-label="Confirm resume as new session"
-      class="border-t border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40"
+      class="border-t border-neutral-line bg-neutral-soft"
       :class="variant === 'full' ? 'px-4 py-2.5' : 'px-3 py-2'"
       @keydown="onConfirmStripKeydown"
     >
-      <p class="text-[0.6875rem] text-amber-800 dark:text-amber-300 mb-2">
+      <p class="text-[0.6875rem] text-neutral-text mb-2">
         <template v-if="resumeReason === 'internal'">
           ⚠ This is a Claude Code <strong>internal process</strong>, not a session — it cannot be messaged.
         </template>
@@ -479,7 +478,7 @@ defineExpose({ focus, prefill, trackedMessages })
       <div class="flex gap-2">
         <button
           type="button"
-          class="text-white bg-amber-600 hover:brightness-110 border-none rounded font-bold cursor-pointer flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+          class="text-accent-contrast bg-accent hover:brightness-110 border-none rounded font-bold cursor-pointer flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
           :class="variant === 'full' ? 'px-3.5 py-1.5 text-[0.8125rem]' : 'px-2.5 py-1 text-[0.75rem]'"
           :disabled="isSending"
           @click="confirmResume"
@@ -500,7 +499,7 @@ defineExpose({ focus, prefill, trackedMessages })
     <p
       v-if="isResumeMode && !sendStatus"
       data-testid="resume-hint"
-      class="text-[0.6875rem] text-amber-700 dark:text-amber-400"
+      class="text-[0.6875rem] text-fg-soft"
       :class="variant === 'full' ? 'px-4 pb-2' : 'px-3 pb-1.5 pt-0.5'"
     >
       <template v-if="resumeReason === 'internal'">

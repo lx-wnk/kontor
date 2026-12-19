@@ -185,7 +185,9 @@ describe('schedulesView — redesign', () => {
     globalThis.fetch = makeFetchMock(makeSchedule()) as any
     const w = mount(SchedulesView)
     await flushPromises()
-    expect(w.find('[data-testid="cloud-routines-hint"]').exists()).toBe(true)
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(w.find('[data-testid="routines-preview-hint"]').exists()).toBe(true)
     w.unmount()
   })
 })

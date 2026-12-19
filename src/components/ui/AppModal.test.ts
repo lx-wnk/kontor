@@ -41,4 +41,16 @@ describe('appModal drawer', () => {
     expect(document.activeElement).toBe(trigger)
     wrapper.unmount()
   })
+
+  it('focuses the [data-autofocus] element on open instead of the panel', async () => {
+    const wrapper = mount(AppModal, {
+      props: { open: false },
+      slots: { default: '<button>first</button><input data-autofocus>' },
+      attachTo: document.body,
+    })
+    await wrapper.setProps({ open: true })
+    await nextTick()
+    expect(document.activeElement).toBe(document.body.querySelector('[data-autofocus]'))
+    wrapper.unmount()
+  })
 })

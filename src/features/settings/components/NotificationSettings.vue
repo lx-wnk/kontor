@@ -220,7 +220,7 @@ async function handleSaveConfig() {
                 <!-- F004 — aria-label on each checkbox for full context -->
                 <input
                   type="checkbox"
-                  class="cursor-pointer accent-blue-500"
+                  class="cursor-pointer accent-accent"
                   :aria-label="`Send ${ev.label} notifications via ${ch}`"
                   :checked="getPref(ev.type).channels.includes(ch)"
                   :disabled="!getPref(ev.type).enabled || savingPref === ev.type"

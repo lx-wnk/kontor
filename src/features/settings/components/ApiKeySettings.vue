@@ -2,6 +2,7 @@
 import type { Component } from 'vue'
 import type { SectionId } from '../sections'
 import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import { useUser } from '@/composables/useUser'
 import { groupId, groupVisible, resolveSection, SECTIONS } from '../sections'
@@ -134,6 +135,7 @@ onBeforeUnmount(() => {
               :aria-current="active === s.id ? 'page' : undefined"
               @click="show(s.id)"
             >
+              <AppIcon :name="s.icon" />
               <span>{{ s.label }}</span>
             </button>
             <div v-if="active === s.id" class="set-sub" role="group" :aria-label="`${s.label} groups`">

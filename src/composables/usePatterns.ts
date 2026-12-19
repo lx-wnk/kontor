@@ -30,9 +30,26 @@ export function usePatterns() {
     }
   }
 
+  // The server recomputes patterns on its own schedule; this asks for it now.
+  async function refresh() {
+    isLoading.value = true
+    error.value = null
+    try {
+      const res = await fetch('/api/analytics/patterns/refresh', { method: 'POST' })
+      if (!res.ok)
+        throw new Error(`HTTP ${res.status}`)
+    }
+    catch (e) {
+      error.value = errorMessage(e, 'Failed to refresh patterns')
+      isLoading.value = false
+      return
+    }
+    await load()
+  }
+
   onMounted(() => {
     void load()
   })
 
-  return { patterns, isLoading, error, reload: load }
+  return { patterns, isLoading, error, reload: load, refresh }
 }

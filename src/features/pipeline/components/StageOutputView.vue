@@ -77,9 +77,9 @@ function shortPath(full: string): string {
           Steps <span class="font-normal">({{ pretty.steps.length }})</span>
         </h4>
         <ol class="list-none p-0 m-0 flex flex-col gap-2.5">
-          <li v-for="(step, i) in pretty.steps" :key="step.id ?? i" class="bg-app rounded p-2 px-2.5 border-l-2 border-blue-500 dark:border-blue-400">
+          <li v-for="(step, i) in pretty.steps" :key="step.id ?? i" class="bg-app rounded p-2 px-2.5 border-l-2 border-accent">
             <div class="flex gap-2 items-baseline flex-wrap">
-              <code v-if="step.id" class="font-mono text-[0.625rem] bg-raised text-blue-600 dark:text-blue-400 px-1.5 py-px rounded font-semibold">{{ step.id }}</code>
+              <code v-if="step.id" class="font-mono text-[0.625rem] bg-raised text-info-text px-1.5 py-px rounded font-semibold">{{ step.id }}</code>
               <span class="text-xs text-fg leading-snug">{{ step.description ?? '(no description)' }}</span>
             </div>
             <ul v-if="step.files && step.files.length > 0" class="list-none p-0 pt-1.5 m-0 flex flex-wrap gap-1">
@@ -96,7 +96,7 @@ function shortPath(full: string): string {
         </h4>
         <ul class="list-none p-0 m-0 flex flex-col gap-1 text-[0.6875rem]">
           <li v-for="(tr, i) in pretty.toolRequests" :key="i" class="py-1 px-2 bg-app rounded">
-            <code class="font-mono text-blue-600 dark:text-blue-400 font-semibold">{{ tr.tool }}<template v-if="tr.pattern">({{ tr.pattern }})</template></code>
+            <code class="font-mono text-info-text font-semibold">{{ tr.tool }}<template v-if="tr.pattern">({{ tr.pattern }})</template></code>
             <span v-if="tr.reason" class="text-fg-mute ml-1">— {{ tr.reason }}</span>
           </li>
         </ul>
@@ -114,8 +114,8 @@ function shortPath(full: string): string {
             <code
               class="font-mono text-[0.625rem] px-1.5 py-px rounded font-semibold"
               :class="pretty.passed
-                ? 'bg-green-50 dark:bg-green-950/50 text-green-600 dark:text-green-400'
-                : 'bg-red-50 dark:bg-red-950/50 text-danger-text'"
+                ? 'bg-success-soft text-success-text'
+                : 'bg-danger-soft text-danger-text'"
             >
               {{ pretty.passed ? '✓ PASSED' : '✗ FAILED' }}
             </code>
@@ -136,7 +136,7 @@ function shortPath(full: string): string {
         </h4>
         <ul class="list-none p-0 m-0 flex flex-col gap-1 text-xs text-fg-mute">
           <li v-for="(f, i) in pretty.findings" :key="i" class="py-1 px-2 bg-app rounded leading-relaxed">
-            <code v-if="f.severity" class="font-mono text-[0.625rem] bg-raised text-blue-600 dark:text-blue-400 px-1.5 py-px rounded font-semibold">{{ f.severity }}</code>
+            <code v-if="f.severity" class="font-mono text-[0.625rem] bg-raised text-info-text px-1.5 py-px rounded font-semibold">{{ f.severity }}</code>
             {{ f.message ?? '' }}
             <code v-if="f.file" class="font-mono text-[0.625rem] text-fg-mute ml-1">{{ shortPath(f.file) }}</code>
           </li>
@@ -189,11 +189,11 @@ function shortPath(full: string): string {
     <!-- Error / unrecognized output -->
     <template v-else>
       <!-- Error banner -->
-      <div v-if="outputError" class="rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 px-3 py-2.5 mb-2">
+      <div v-if="outputError" class="rounded-md bg-danger-soft border border-danger-line px-3 py-2.5 mb-2">
         <div class="text-[0.625rem] font-semibold uppercase tracking-wider text-danger-text mb-1">
           Stage error
         </div>
-        <p class="text-xs text-red-700 dark:text-red-300 font-mono leading-relaxed whitespace-pre-wrap break-words">
+        <p class="text-xs text-danger-text font-mono leading-relaxed whitespace-pre-wrap break-words">
           {{ outputError }}
         </p>
       </div>
@@ -208,7 +208,7 @@ function shortPath(full: string): string {
 
       <!-- Raw JSON collapse (only when there's something beyond error+agentMessage) -->
       <details v-if="!outputError && !agentMessage" class="mt-1">
-        <summary class="cursor-pointer text-fg-mute text-[0.6875rem] select-none hover:text-slate-500">
+        <summary class="cursor-pointer text-fg-mute text-[0.6875rem] select-none hover:text-fg-soft">
           Raw output
         </summary>
         <pre class="bg-raised/60 p-2 rounded text-[0.6875rem] text-fg-soft max-h-60 overflow-auto mt-1.5 whitespace-pre-wrap break-words">{{ JSON.stringify(output, null, 2) }}</pre>

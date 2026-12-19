@@ -82,4 +82,18 @@ describe('usePatterns', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     wrapper.unmount()
   })
+
+  it('recomputes the patterns on the server, then reloads them', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ patterns: [] }) })
+    vi.stubGlobal('fetch', fetchMock)
+    const { result, wrapper } = withSetup(() => usePatterns())
+    await vi.waitUntil(() => !result.isLoading.value)
+    fetchMock.mockClear()
+    await result.refresh()
+    expect(fetchMock.mock.calls.map(c => [c[0], c[1]?.method])).toEqual([
+      ['/api/analytics/patterns/refresh', 'POST'],
+      ['/api/analytics/patterns', undefined],
+    ])
+    wrapper.unmount()
+  })
 })

@@ -199,7 +199,8 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.ks { display: flex; flex-direction: column; flex: none; width: 400px; min-height: 0; min-width: 0; background: var(--surface-1); border-left: 1px solid var(--line); }
+/* The shell's dock column owns width, border and, below 1180px, the overlay; the session fills it. */
+.ks { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; background: var(--surface-1); }
 .ks__head { display: flex; align-items: center; gap: var(--space-8); height: var(--size-topbar); padding: 0 var(--space-8) 0 var(--space-16); border-bottom: 1px solid var(--line); flex: none; }
 .ks__msgs { flex: 1; min-height: 0; overflow: auto; padding: var(--space-16); }
 .ks__hello { max-width: 85%; color: var(--ink-soft); }
@@ -213,10 +214,4 @@ onMounted(() => {
 .ks__x:hover { background: var(--surface-3); color: var(--ink); }
 .ks__input { display: flex; gap: var(--space-8); align-items: flex-end; }
 .ks__textarea { flex: 1; min-width: 0; height: 64px; padding-block: var(--space-8); resize: none; }
-@media (max-width: 1180px) {
-  .ks { position: fixed; z-index: 40; top: 0; right: 0; bottom: var(--size-statusbar); width: min(400px, 100vw); box-shadow: var(--shadow-overlay); }
-}
-@media (max-width: 600px) {
-  .ks { width: 100vw; }
-}
 </style>

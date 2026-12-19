@@ -9,8 +9,8 @@ import HubList from '../components/HubList.vue'
 const a1 = { pid: 1, projectName: 'kontor-hub' } as Agent
 const a2 = { pid: 2, projectName: 'web-app' } as Agent
 const launchers: Launcher[] = [
-  { id: 'pipeline', label: 'Pipeline', icon: '⇶', kind: 'view', view: 'pipeline' },
-  { id: 'new-page', label: 'New page', icon: '+', kind: 'new-page' },
+  { id: 'pipeline', label: 'Pipeline', icon: 'kanban', kind: 'view', view: 'pipeline' },
+  { id: 'new-page', label: 'New page', icon: 'plus', kind: 'new-page' },
 ]
 
 function mountList(openSettings = vi.fn(), graphStatus: GraphStatus = 'ready', graphMessage = '') {

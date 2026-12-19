@@ -21,11 +21,9 @@ describe('useViewState', () => {
     localStorage.clear()
   })
 
-  it('defaults to zentrale/cards with no stored state', async () => {
+  it('defaults to zentrale with no stored state', async () => {
     const { useViewState } = await freshModule()
-    const { activeView, dashboardLayout } = useViewState()
-    expect(activeView.value).toBe('zentrale')
-    expect(dashboardLayout.value).toBe('cards')
+    expect(useViewState().activeView.value).toBe('zentrale')
   })
 
   it('migrates legacy agent-view-mode="pipeline" to activeView=pipeline', async () => {
@@ -68,15 +66,7 @@ describe('useViewState', () => {
     }
   })
 
-  it('migrates legacy "list" to fleet view + list layout', async () => {
-    localStorage.setItem('agent-view-mode', 'list')
-    const { useViewState } = await freshModule()
-    const vs = useViewState()
-    expect(vs.activeView.value).toBe('fleet')
-    expect(vs.dashboardLayout.value).toBe('list')
-  })
-
-  it.each(['cards', 'config-explorer'])('migrates legacy "%s" to the fleet view', async (legacy) => {
+  it.each(['list', 'cards', 'config-explorer'])('migrates legacy "%s" to the fleet view', async (legacy) => {
     localStorage.setItem('agent-view-mode', legacy)
     expect((await freshModule()).useViewState().activeView.value).toBe('fleet')
   })
@@ -97,12 +87,6 @@ describe('useViewState', () => {
     const { useViewState } = await freshModule()
     useViewState().activeView.value = 'insights'
     expect(localStorage.getItem('agent-active-view')).toBe('insights')
-  })
-
-  it('persists dashboardLayout changes', async () => {
-    const { useViewState } = await freshModule()
-    useViewState().dashboardLayout.value = 'list'
-    expect(localStorage.getItem('agent-dashboard-layout')).toBe('list')
   })
 
   it('keeps a stored page view and recognises core views', async () => {

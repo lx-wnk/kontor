@@ -50,10 +50,11 @@ watch(() => props.open, (isOpen) => {
     releaseScroll ??= lockBodyScroll()
     // Capture currently focused element so it can be restored on close
     previouslyFocused.value = document.activeElement as HTMLElement | null
-    // Focus the modal panel so keyboard events are captured immediately
+    // Focus the slot's [data-autofocus] element, else the panel, so keyboard events are captured immediately
     nextTick(() => {
-      if (modalPanelRef.value)
-        modalPanelRef.value.focus()
+      const panel = modalPanelRef.value
+      if (panel)
+        (panel.querySelector<HTMLElement>('[data-autofocus]') ?? panel).focus()
     })
   }
   else {

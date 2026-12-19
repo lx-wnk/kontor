@@ -44,7 +44,7 @@
     top: 0;
     right: 0;
     bottom: 0;
-    width: min(420px, 100vw);
+    width: min(400px, 100vw);
     box-shadow: var(--shadow-overlay);
   }
 }

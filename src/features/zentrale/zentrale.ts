@@ -1,8 +1,5 @@
-// shortcut: deep imports until the cockpit and knowhow barrels export these (INT request in the S5 report).
-// eslint-disable-next-line boundary/feature-internals
-import type { GitHubRepoSummary } from '@/features/cockpit/composables/useGitHubSummary'
-// eslint-disable-next-line boundary/feature-internals
-import type { NoteRef } from '@/features/knowhow/noteRefs'
+import type { GitHubRepoSummary } from '@/features/cockpit'
+import type { NoteRef } from '@/features/knowhow'
 import type { NextKind, NextThing } from '@/features/mission'
 import type { Agent } from '@/types'
 import { KIND_RANK } from '@/features/mission'
@@ -75,10 +72,4 @@ export function liveStatus(agent: Agent): { tone: LiveTone, label: string } {
 export function agentLabel(agent: Pick<Agent, 'projectName' | 'sessionTitle' | 'pipelineTaskTitle'>): string {
   const title = agent.sessionTitle || agent.pipelineTaskTitle
   return title ? `${agent.projectName} · ${title}` : agent.projectName
-}
-
-const MD_EXT = /\.md$/i
-
-export function noteTitle(path: string): string {
-  return (path.split('/').pop() ?? path).replace(MD_EXT, '')
 }

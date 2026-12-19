@@ -11,10 +11,10 @@ const emit = defineEmits<{ close: [] }>()
 </script>
 
 <template>
-  <header class="k-dialog__head !pb-4 border-b border-[var(--line)] shrink-0">
+  <header class="k-dialog__head pb-4 border-b border-[var(--line)] shrink-0">
     <h2
       :id="id"
-      class="k-dialog__title !flex-none whitespace-nowrap"
+      class="k-dialog__title flex-none whitespace-nowrap"
     >
       {{ title }}
     </h2>

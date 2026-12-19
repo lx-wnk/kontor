@@ -400,7 +400,7 @@ function setDefault(targetRow: FolderRow) {
             <template v-else>
               <button
                 type="button"
-                class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-blue-50 dark:hover:bg-blue-950/30 hover:text-blue-600 dark:hover:text-blue-400 mr-1"
+                class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-info-soft hover:text-accent mr-1"
                 :data-testid="`proj-edit-${project.slug}`"
                 @click="openEdit(project)"
               >
@@ -408,7 +408,7 @@ function setDefault(targetRow: FolderRow) {
               </button>
               <button
                 type="button"
-                class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400"
+                class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-danger-soft hover:text-danger-text"
                 @click="confirmDeleteId = project.id"
               >
                 Delete
@@ -648,7 +648,7 @@ function setDefault(targetRow: FolderRow) {
                     type="radio"
                     :name="`folder-default-${editingProject.id}`"
                     :checked="row.isDefault"
-                    class="accent-blue-600"
+                    class="accent-accent"
                     @change="setDefault(row)"
                   >
                 </td>
@@ -658,7 +658,7 @@ function setDefault(targetRow: FolderRow) {
                       v-if="row.isDirty"
                       type="button"
                       :disabled="row.saving"
-                      class="text-[0.6875rem] px-2 py-0.5 rounded bg-blue-600 text-white disabled:opacity-50 hover:bg-blue-700"
+                      class="text-[0.6875rem] px-2 py-0.5 rounded bg-accent text-accent-contrast disabled:opacity-50 hover:bg-accent/90"
                       @click="saveFolderRow(row)"
                     >
                       {{ row.saving ? '…' : 'Save' }}
@@ -666,7 +666,7 @@ function setDefault(targetRow: FolderRow) {
                     <button
                       type="button"
                       :disabled="row.saving"
-                      class="text-[0.6875rem] px-2 py-0.5 rounded bg-transparent border-none text-red-400 hover:text-red-600 disabled:opacity-50 cursor-pointer"
+                      class="text-[0.6875rem] px-2 py-0.5 rounded bg-transparent border-none text-danger-text hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
                       @click="removeFolderRow(row)"
                     >
                       Remove

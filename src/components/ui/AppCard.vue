@@ -19,11 +19,11 @@ const slots = defineSlots<{
 // Literal class strings so Tailwind v4 can statically extract all utilities.
 const surfaceClasses = {
   card: '',
-  app: '!bg-[var(--bg)]',
+  app: 'bg-[var(--bg)]',
 } as const
 
 const radiusClasses = {
-  md: '!rounded-md',
+  md: 'rounded-md',
   lg: '',
 } as const
 </script>

@@ -19,13 +19,13 @@ defineEmits<{
       {{ title }}
     </h1>
     <div class="ml-auto flex items-center gap-2">
-      <button type="button" data-testid="topbar-search" class="k-btn k-btn--ghost max-[800px]:!w-8 max-[800px]:!px-0 max-[800px]:justify-center" aria-label="Search" title="Search (⌘K)" aria-keyshortcuts="Control+K Meta+K" @click="$emit('openSearch')">
+      <button type="button" data-testid="topbar-search" class="k-btn k-btn--ghost max-[800px]:w-8 max-[800px]:px-0 max-[800px]:justify-center" aria-label="Search" title="Search (⌘K)" aria-keyshortcuts="Control+K Meta+K" @click="$emit('openSearch')">
         <AppIcon name="search" /><span class="max-[800px]:hidden">Search</span> <kbd class="k-kbd max-[800px]:hidden" aria-hidden="true">⌘K</kbd>
       </button>
       <button
         type="button"
         data-testid="topbar-dock"
-        class="k-btn k-btn--ghost max-[800px]:!w-8 max-[800px]:!px-0 max-[800px]:justify-center"
+        class="k-btn k-btn--ghost max-[800px]:w-8 max-[800px]:px-0 max-[800px]:justify-center"
         aria-label="Kontor session"
         title="Kontor session (⌘J)"
         aria-keyshortcuts="Control+J Meta+J"

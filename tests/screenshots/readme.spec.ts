@@ -24,13 +24,15 @@ async function pinView(page: import('@playwright/test').Page, view: string): Pro
 }
 
 test.describe('README screenshots', () => {
-  test('hero — Zentrale hub with agents, sectors and needs-you items', async ({ page, baseURL }) => {
+  test('hero — Ops board hub with agents, sectors and needs-you items', async ({ page, baseURL }) => {
     const guard = installNetworkGuard(page, new URL(baseURL!).origin)
     await installDemoRoutes(page)
     await page.clock.setFixedTime(DEMO_NOW)
+    // The customisable grid with the hub is the Ops board, stored under the zentrale page id.
+    await pinView(page, 'page:zentrale')
 
     await page.goto('/', { waitUntil: 'domcontentloaded' })
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Zentrale')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ops board')
     await expect(page.getByTestId('hub-stage')).toBeVisible()
     await expect(page.locator('[data-testid^="hub-agent-"]').first()).toBeVisible()
     await expect(page.getByTestId('needs-you')).toBeVisible()
@@ -40,17 +42,17 @@ test.describe('README screenshots', () => {
     await assertNoNetworkLeaks(guard)
   })
 
-  test('dashboard — agent roster and permission triage band', async ({ page, baseURL }) => {
+  test('fleet — agent list and permission triage band', async ({ page, baseURL }) => {
     const guard = installNetworkGuard(page, new URL(baseURL!).origin)
     await installDemoRoutes(page)
     await page.clock.setFixedTime(DEMO_NOW)
-    await pinView(page, 'dashboard')
+    await pinView(page, 'fleet')
 
     await page.goto('/', { waitUntil: 'domcontentloaded' })
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard')
-    await expect(page.locator('[data-testid="agent-card-body"]').first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fleet')
+    await expect(page.getByTestId('fleet-row').first()).toBeVisible()
 
-    await page.screenshot({ path: assetPath('dashboard.png') })
+    await page.screenshot({ path: assetPath('fleet.png') })
     await assertNoNetworkLeaks(guard)
   })
 
@@ -87,10 +89,10 @@ test.describe('README screenshots', () => {
     await assertNoNetworkLeaks(guard)
   })
 
-  test('agent detail — modal open with transcript and tools', async ({ page, baseURL }) => {
+  test('agent detail — Fleet side panel with transcript and tools', async ({ page, baseURL }) => {
     const guard = installNetworkGuard(page, new URL(baseURL!).origin)
     await installDemoRoutes(page)
-    // This screenshot's dashboard shows exactly one agent — the detail agent's
+    // This screenshot's Fleet shows exactly one agent — the detail agent's
     // own transcript — mirroring agent-detail-modal.spec.ts, which also stubs
     // a single-agent /api/agents response. Registered after installDemoRoutes
     // so these two overrides win over the shared multi-agent fixture.
@@ -107,14 +109,14 @@ test.describe('README screenshots', () => {
       body: `data: ${JSON.stringify({ agents: [DETAIL_AGENT] })}\n\n`,
     }))
     await page.clock.setFixedTime(DEMO_NOW)
-    await pinView(page, 'dashboard')
+    await pinView(page, 'fleet')
 
     await page.goto('/', { waitUntil: 'domcontentloaded' })
-    await page.getByTestId('agent-card-body').click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByLabel('Chat transcript')).toBeVisible()
-    await expect(dialog.getByText(DETAIL_TRANSCRIPT[0].content)).toBeVisible()
+    await page.getByTestId('fleet-row-open').first().click()
+    const detail = page.getByTestId('fleet-detail')
+    await expect(detail).toBeVisible()
+    await expect(detail.getByLabel('Chat transcript')).toBeVisible()
+    await expect(detail.getByText(DETAIL_TRANSCRIPT[0].content)).toBeVisible()
 
     await page.screenshot({ path: assetPath('agent-detail.png') })
     await assertNoNetworkLeaks(guard)

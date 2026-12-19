@@ -2,6 +2,7 @@
 import type { GraphNote } from './knowhow'
 import type { NoteRef } from './noteRefs'
 import { computed, ref, watch } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { openFleetAgent } from '@/composables/crossLinks'
 import { useKontorDock } from '@/composables/kontorDock'
 import { useAgents } from '@/features/agents'
@@ -10,7 +11,6 @@ import { errorMessage } from '@/utils/errorMessage'
 import { formatRelativeThenDate } from '@/utils/format'
 import { renderMarkdown } from '@/utils/markdown'
 import { agentDisplayStatus, statusLabel } from '@/utils/statusColors'
-import KhIcon from './KhIcon.vue'
 import { linkedNotes, stripFrontmatter, usersOf } from './knowhow'
 import { fetchNote } from './noteRefs'
 
@@ -86,10 +86,10 @@ async function openObsidian(): Promise<void> {
     </h2>
     <div class="kh-note__actions">
       <button type="button" class="k-btn k-btn--secondary" data-testid="knowhow-edit" @click="editWithKontor">
-        <KhIcon name="sparkle" />Edit with Kontor session
+        <AppIcon name="sparkle" />Edit with Kontor session
       </button>
       <button type="button" class="k-btn k-btn--ghost" data-testid="knowhow-open-obsidian" @click="openObsidian">
-        <KhIcon name="ext" />Open in Obsidian
+        <AppIcon name="ext" />Open in Obsidian
       </button>
     </div>
     <p role="status" class="small kh-note__status">
@@ -111,7 +111,7 @@ async function openObsidian(): Promise<void> {
       </h3>
       <div class="kh-chips">
         <button v-for="n in linked" :key="n.path" type="button" class="k-chip" data-testid="knowhow-linked" @click="emit('openNote', n.path)">
-          <KhIcon name="file" />{{ n.title }}
+          <AppIcon name="file" />{{ n.title }}
         </button>
       </div>
     </div>

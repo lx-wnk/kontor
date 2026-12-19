@@ -70,7 +70,7 @@ test('pages are offered in the command palette on a view that holds no workspace
   await expect(page.locator('[data-testid^="workspace-page-"]')).toHaveCount(0)
 
   await page.keyboard.press('ControlOrMeta+k')
-  await page.getByPlaceholder('Search tasks and agents…').fill('Morning')
+  await page.getByPlaceholder('Search pages, actions, tasks and agents…').fill('Morning')
   await expect(page.getByTestId('spotlight-command-view:page:p-morning')).toContainText('Go to Morning')
 })
 
@@ -423,7 +423,9 @@ test('below md the stacked tiles keep their content height and the hub stays vis
   await page.setViewportSize({ width: 700, height: 900 })
   await page.goto('/')
   await expect(page.getByTestId('hub-stage')).toBeVisible()
-  expect((await page.getByTestId('hub').boundingBox())!.height).toBeGreaterThanOrEqual(544)
+  // The hub keeps its 34rem minimum; the root font size is a design token, so measure rem instead of assuming 16px.
+  const rem = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize))
+  expect((await page.getByTestId('hub').boundingBox())!.height).toBeGreaterThanOrEqual(34 * rem - 0.5)
   const tiles = await page.locator('[data-testid^="workspace-tile-"]').evaluateAll(els => els
     .map(el => ({ widget: el.getAttribute('data-testid'), top: el.getBoundingClientRect().top, contentBottom: el.firstElementChild!.getBoundingClientRect().bottom }))
     .sort((a, b) => a.top - b.top))

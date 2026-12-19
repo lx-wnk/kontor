@@ -74,7 +74,6 @@ const actionCommands: Command[] = [
 
 const open = ref(false)
 const query = ref('')
-const inputRef = ref<HTMLInputElement | null>(null)
 const selectedIdx = ref(0)
 
 // Focus management: store the element that triggered the dialog so we can restore focus on close
@@ -195,8 +194,6 @@ function openDialog() {
   previouslyFocusedElement = document.activeElement
   selectedIdx.value = 0
   open.value = true
-  // AppModal focuses its own panel on the tick it opens; the field takes focus on the next one.
-  void nextTick(() => nextTick(() => inputRef.value?.focus()))
 }
 
 // The topbar's Search button opens the same dialog as ⌘K.
@@ -280,8 +277,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <div class="pal__head">
         <kbd class="k-kbd" aria-hidden="true">⌘K</kbd>
         <input
-          ref="inputRef"
           v-model="query"
+          data-autofocus
           type="text"
           role="combobox"
           :aria-expanded="flatResults.length > 0"

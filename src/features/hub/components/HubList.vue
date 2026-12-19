@@ -6,6 +6,7 @@ import type { Agent, NoteTouchKind } from '@/types'
 import type { AgentDisplayStatus } from '@/utils/statusColors'
 import { computed, inject, onMounted, ref } from 'vue'
 import AppChip from '@/components/ui/AppChip.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { OPEN_SETTINGS } from '@/composables/openTask'
 import { formatRelativeThenDate } from '@/utils/format'
 import { friendlyProjectName } from '@/utils/friendlyProjectName'
@@ -135,7 +136,7 @@ const TOUCH_VERB: Record<NoteTouchKind, string> = { read: 'read', write: 'wrote'
       :class="ROW"
       @click="emit('launch', launcher)"
     >
-      <span><span aria-hidden="true" class="mr-2 text-fg-mute">{{ launcher.icon }}</span>{{ launcher.label }}</span>
+      <span class="inline-flex items-center gap-2"><AppIcon :name="launcher.icon" class="text-fg-mute" />{{ launcher.label }}</span>
     </button>
   </div>
 </template>

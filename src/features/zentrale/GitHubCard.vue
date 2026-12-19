@@ -2,9 +2,7 @@
 import { computed, inject, onMounted } from 'vue'
 import { OPEN_SETTINGS } from '@/composables/openTask'
 import { useViewState } from '@/composables/useViewState'
-// shortcut: deep import until the cockpit barrel exports it (INT request in the S5 report).
-// eslint-disable-next-line boundary/feature-internals
-import { useGitHubSummary } from '@/features/cockpit/composables/useGitHubSummary'
+import { useGitHubSummary } from '@/features/cockpit'
 import { githubCounts } from './zentrale'
 
 const { repos, loading, error, denied, unconfigured, fetchSummary } = useGitHubSummary()

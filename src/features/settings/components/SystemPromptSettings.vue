@@ -209,7 +209,7 @@ onMounted(fetchPrompts)
             <button
               v-else
               type="button"
-              class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400"
+              class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-danger-soft hover:text-danger-text"
               @click="confirmDeleteId = p.id"
             >
               Delete

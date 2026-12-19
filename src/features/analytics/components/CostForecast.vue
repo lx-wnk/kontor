@@ -90,7 +90,7 @@ watch([trend, forecast, theme], ([t, f]) => {
     <h3 class="text-sm font-semibold mb-2 text-fg-soft">
       30-Day Cost Trend + 7-Day Forecast
     </h3>
-    <div v-if="loading" class="text-sm text-slate-500">
+    <div v-if="loading" class="text-sm text-fg-mute">
       Loading forecast…
     </div>
     <template v-else>
@@ -99,13 +99,13 @@ watch([trend, forecast, theme], ([t, f]) => {
         :key="alert.message"
         class="text-xs px-3 py-1.5 rounded border mb-2"
         :class="alert.level === 'critical'
-          ? 'bg-red-100 text-red-700 border-red-300 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800'
-          : 'bg-yellow-100 text-yellow-700 border-yellow-300 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-800'"
+          ? 'bg-danger-soft text-danger-text border-danger-line'
+          : 'bg-neutral-soft text-neutral-text border-neutral-line'"
       >
         {{ alert.message }}
       </div>
       <svg ref="svgRef" class="w-full text-fg" style="min-height: 120px;" />
-      <p class="text-[0.625rem] text-slate-400 mt-1">
+      <p class="text-[0.625rem] text-fg-mute mt-1">
         Blue = actual cumulative cost. Orange dashed = linear regression forecast.
       </p>
     </template>

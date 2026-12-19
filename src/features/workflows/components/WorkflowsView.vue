@@ -137,7 +137,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
           Loading…
         </div>
         <div v-else-if="patterns.length === 0" class="text-xs text-fg-mute">
-          No pattern data yet. Refresh patterns via Settings → Analytics.
+          No pattern data yet. Refresh them under Insights › Overview › Top tool sequences.
         </div>
         <div v-else class="flex flex-col gap-2.5">
           <div
@@ -286,7 +286,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
         role="tab"
         :aria-selected="activeTab === tab.key"
         class="text-xs px-3 py-1 rounded-md border-none cursor-pointer"
-        :class="activeTab === tab.key ? 'bg-blue-600 text-white' : 'bg-raised text-fg-mute hover:text-fg-soft'"
+        :class="activeTab === tab.key ? 'bg-accent text-accent-contrast' : 'bg-raised text-fg-mute hover:text-fg-soft'"
         @click="setActiveTab(tab.key)"
       >
         {{ tab.label }}
@@ -297,7 +297,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
         role="tab"
         :aria-selected="activeTab === 'dag'"
         class="text-xs px-3 py-1 rounded-md border-none cursor-pointer"
-        :class="activeTab === 'dag' ? 'bg-blue-600 text-white' : 'bg-raised text-fg-mute hover:text-fg-soft'"
+        :class="activeTab === 'dag' ? 'bg-accent text-accent-contrast' : 'bg-raised text-fg-mute hover:text-fg-soft'"
         @click="setActiveTab('dag')"
       >
         Session DAG

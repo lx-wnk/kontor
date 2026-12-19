@@ -77,7 +77,7 @@ test.describe('app shell', () => {
   // Topbar: Search, the Kontor session dock, one primary action per page
   // -------------------------------------------------------------------------
   test('the topbar Search button and Ctrl+K open the command palette, ready to type', async ({ page }) => {
-    const field = page.getByPlaceholder('Search tasks and agents…')
+    const field = page.getByPlaceholder('Search pages, actions, tasks and agents…')
     await page.getByTestId('topbar-search').click()
     await expect(field).toBeFocused()
     await page.keyboard.press('Escape')
@@ -97,7 +97,7 @@ test.describe('app shell', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')
 
     await page.keyboard.press('Control+k')
-    await page.getByPlaceholder('Search tasks and agents…').press('Control+j')
+    await page.getByPlaceholder('Search pages, actions, tasks and agents…').press('Control+j')
     await expect(page.getByTestId('kontor-dock')).toHaveCount(0)
   })
 

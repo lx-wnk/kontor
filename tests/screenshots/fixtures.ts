@@ -573,6 +573,10 @@ export async function installDemoRoutes(page: Page): Promise<void> {
   await page.route('**/api/projects/stream', route => route.fulfill(emptyStream()))
 
   await page.route('**/api/obsidian/graph', route => route.fulfill(json(demoGraph())))
+  // Fleet lists cloud sessions and accounts next to local agents; the {} fallback is not a list.
+  await page.route('**/api/cloud-sessions', route => route.fulfill(json([])))
+  await page.route('**/api/cloud-accounts*', route => route.fulfill(json([])))
+  await page.route('**/api/cloud-accounts/sessions*', route => route.fulfill(json([])))
   await page.route('**/api/github/summary', route => route.fulfill(json(demoGitHubSummary())))
   await page.route(RESOURCES_RE, (route) => {
     const kind = new URL(route.request().url()).searchParams.get('kind') ?? ''

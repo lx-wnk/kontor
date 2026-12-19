@@ -9,7 +9,7 @@ Authorization: Bearer mcp_<hex>
 Accept: application/json, text/event-stream
 ```
 
-Generate tokens in **Settings → API Keys**. Only the SHA-256 hash is stored; the raw token is shown once at creation and never again.
+Generate tokens in **Settings → Access → MCP keys**. Only the SHA-256 hash is stored; the raw token is shown once at creation and never again.
 
 ## Scopes
 
@@ -56,7 +56,7 @@ Scopes are hierarchical — a higher scope implies all lower ones.
 
 **`keys:manage`** — `list_api_keys`, `create_api_key`, `revoke_api_key`
 
-The four `obsidian_*` tools reach the vault configured under **Settings → Obsidian**
+The four `obsidian_*` tools reach the vault configured under **Settings → Integrations → Obsidian**
 (`server/internal/apps/obsidian`); when that vault is not fully configured (`obsidian.baseURL`,
 `obsidian.vaultRoot`, and `obsidian.apiKey` are a required trio), none of the four are listed in
 `tools/list` or callable via `tools/call`, rather than being offered and always failing. That check
@@ -68,7 +68,7 @@ send it yet.
 `obsidian_write` and `obsidian_delete` are irreversible: a write overwrites any existing note at
 that path, and a delete cannot be undone.
 
-The four `github_*` tools reach every repository you track under **Settings → GitHub**
+The four `github_*` tools reach every repository you track under **Settings → Integrations → GitHub**
 (`server/internal/apps/github`: everything but `github.exclude`); when no token is configured, none
 of the four are registered, for the same reason. `github:write` implies `github:read` but deliberately
 **not** `github:merge`, and `github:merge` implies `github:read` but deliberately not `github:write`
@@ -85,7 +85,7 @@ its project and the call fails if no project carries it, so a typo cannot silent
 unattached task. When no project matches, create one with `create_project` (slug and name required)
 and use the returned id or slug. A project created this way has no folders yet, and the UI's New-Task
 form takes its working directory *only* from a project's folders — so that form cannot be submitted
-for the new project until a folder is added under **Settings → Projects**. `create_project` says so
+for the new project until a folder is added under **Settings → Agents → Projects**. `create_project` says so
 in its tool description and returns it as `nextStep` on the created project, so the agent can pass
 the handover on; tasks created over MCP are unaffected because `create_task` carries its own `cwd`.
 
@@ -96,7 +96,7 @@ unconditionally. It is the one tool whose schema declares `"additionalProperties
 handler enforces it: any key outside `slug`, `name`, `description`, `color`, and `defaultSpawnerId`
 fails the call by name instead of being dropped in silence. `name` is capped at 200 characters and
 `description` at 10 000 — the same limits `POST /api/projects` applies, so the rule does not depend
-on which door the caller used. Set it in the UI under **Settings → Projects** instead. For the same reason
+on which door the caller used. Set it in the UI under **Settings → Agents → Projects** instead. For the same reason
 `list_projects` and `create_project` report `hasSetupCommand` (a boolean) rather than the command
 itself: the text is deliberately never put on the wire, because those strings routinely carry
 registry tokens and `tasks:read` is enough to call `list_projects`.
@@ -136,7 +136,7 @@ holds it, expires with it, and is revoked the moment the run ends; see
 lives.
 
 The rest of this page is for **your own** Claude Code client — a session you start yourself in a
-terminal — which still needs a key from **Settings → API Keys**, because there is no stage run to
+terminal — which still needs a key from **Settings → Access → MCP keys**, because there is no stage run to
 attribute it to.
 
 ## MCP applications
@@ -145,7 +145,7 @@ An MCP server the dashboard knows is an *application*. The dashboard holds the s
 
 ### Add a server
 
-**Settings → Applications → Add server**: a name, the command, its arguments and any non-secret environment variables. The server is available to the next run — no restart.
+**Settings → Integrations → Applications → Add server**: a name, the command, its arguments and any non-secret environment variables. The server is available to the next run — no restart.
 
 - The name must be a valid slug — lowercase letters, digits and hyphens (`^[a-z0-9][a-z0-9-]{0,63}$`). Anything else is refused with the pattern in the message.
 - `dashboard-channel` and `dashboard-tasks` are the dashboard's own servers; those names are refused.
@@ -160,7 +160,7 @@ The same over HTTP: `POST /api/applications` with `{"name": "mail", "command": "
 
 Servers that existed in `~/.claude.json` when this version first started were imported once, definition and all, and are marked as mirrored back into that file. Afterwards the app's copy is the one runs use, and the two are compared rather than merged:
 
-- A server in `~/.claude.json` that the app does not know is offered in Settings → Applications as **Found `<name>` — import?**. Importing reads the definition out of that file; the browser never supplies one.
+- A server in `~/.claude.json` that the app does not know is offered in Settings → Integrations → Applications as **Found `<name>` — import?**. Importing reads the definition out of that file; the browser never supplies one.
 - A server the app mirrors whose entry in that file was edited elsewhere is shown as **Changed outside the app**, with two ways out: *Take the change* stops mirroring, so the edit stands, and *Write the app's version back* overwrites it with the stored definition.
 - The dashboard watches the file and refreshes the panel when it changes, so neither banner needs a restart to appear. `GET /api/applications/drift` returns the same two lists. A config that cannot be read reports neither — no information is not evidence of an edit.
 
@@ -168,7 +168,7 @@ Servers that existed in `~/.claude.json` when this version first started were im
 
 The switch on an application writes its definition into `~/.claude.json` as `mcpServers.<name>`, so a plain `claude` session sees the same server. The dashboard changes only that one key, keeps every other key and the file's mode, writes through a temporary file in the same directory, and refuses to write through a symlinked config. Secrets are never written: the exported entry is the stored definition, not the one a run gets with its secrets merged in.
 
-The switch is off and cannot be turned on while the application is [limited to spawners](#limiting-an-application-to-spawners): an exported entry sits in a config directory that every session of that account sees, which would defeat the limit. `PATCH /api/applications/{resourceId}` refuses the combination with `400` and `exportToClaude: not allowed while allowedSpawners is set`. To limit an application that is already exported — servers imported when this version first started are — turn export off first; Settings → Applications disables the **Allowed spawners** checklist while the application is exported and shows `Turn export off to limit this application to spawners.`
+The switch is off and cannot be turned on while the application is [limited to spawners](#limiting-an-application-to-spawners): an exported entry sits in a config directory that every session of that account sees, which would defeat the limit. `PATCH /api/applications/{resourceId}` refuses the combination with `400` and `exportToClaude: not allowed while allowedSpawners is set`. To limit an application that is already exported — servers imported when this version first started are — turn export off first; Settings → Integrations → Applications disables the **Allowed spawners** checklist while the application is exported and shows `Turn export off to limit this application to spawners.`
 
 Export is also unavailable for an application that runs in [its own home](#setting-a-server-up) (today `imap-mcp-server`): the exported entry is the stored definition, which carries no isolated `HOME`. `PATCH /api/applications/{resourceId}` refuses turning it on with `400` and `exportToClaude: not available for applications with their own home`, and the switch is disabled with `Export is unavailable for applications with their own home.` unless the application is already exported, so it can still be turned off.
 
@@ -180,7 +180,7 @@ Export is also unavailable for an application that runs in [its own home](#setti
 
 A run receives the dashboard's own servers, every application marked **Attach to every run**, and the applications of the routine that created its task — nothing else from `~/.claude.json`.
 
-- Servers that already existed when applications were introduced are marked **Attach to every run**, so existing setups keep working. Servers added later start unattached. Change it per application in Settings → Applications.
+- Servers that already existed when applications were introduced are marked **Attach to every run**, so existing setups keep working. Servers added later start unattached. Change it per application in Settings → Integrations → Applications.
 - To attach an application to a routine, tick it under **Applications** in the routine form (**Build → Schedules**), or send `applications` — a list of application resource ids — with `POST` or `PATCH /api/schedules`. An unknown id is rejected with `400`.
 - The scheduler copies the routine's list onto every task it creates. The task API does not accept `applications`; a task gets applications only from its routine.
 - An application can be limited to chosen spawners, so a run reaches it only through a spawner on its list. See [Limiting an application to spawners](#limiting-an-application-to-spawners).
@@ -189,7 +189,7 @@ A run receives the dashboard's own servers, every application marked **Attach to
 
 **An application with a list of allowed spawners reaches only those spawners.** The list is empty by default, which means unrestricted, so existing applications behave as before. Use it to keep a mailbox from reaching the wrong Claude account: a spawner is what selects the account, through its `CLAUDE_CONFIG_DIR` (or `~/.claude` when it sets none).
 
-In **Settings → Applications**, each application has an **Allowed spawners** checklist of the Claude spawners, labelled `<name> (<CLAUDE_CONFIG_DIR or ~/.claude>)`. None ticked means any spawner. An application using the `imap-mcp-server` preset with an empty list shows the warning `Any spawner can read this mailbox.` The routine form shows `Limited to: <names>` under each restricted application.
+In **Settings → Integrations → Applications**, each application has an **Allowed spawners** checklist of the Claude spawners, labelled `<name> (<CLAUDE_CONFIG_DIR or ~/.claude>)`. None ticked means any spawner. An application using the `imap-mcp-server` preset with an empty list shows the warning `Any spawner can read this mailbox.` The routine form shows `Limited to: <names>` under each restricted application.
 
 The same over HTTP: `PATCH /api/applications/{resourceId}` with `{"allowedSpawners": ["<spawner id>", …]}`; `[]` lifts the limit. A spawner ID that is not already stored and names no spawner is refused with `400` and `allowedSpawners: unknown spawner <id>`. Only Claude spawners can be listed: a new ID of a spawner that does not run Claude is refused with `400` and `allowedSpawners: spawner <id> does not run Claude`. The checklist is disabled while the application is exported (see above) and while a change is being saved.
 
@@ -205,7 +205,7 @@ The same over HTTP: `PATCH /api/applications/{resourceId}` with `{"allowedSpawne
 
 ### Secrets
 
-In Settings → Applications, add the environment variable names the server reads its credentials from with **Add variable** (names match `^[A-Z_][A-Z0-9_]*$`), then enter a value for each. A server that takes per-account passwords from the environment might, for example, need `IMAP_MCP_ACCOUNT_OVH_IMAP_PASSWORD` and `IMAP_MCP_ACCOUNT_OVH_SMTP_PASSWORD`.
+In Settings → Integrations → Applications, add the environment variable names the server reads its credentials from with **Add variable** (names match `^[A-Z_][A-Z0-9_]*$`), then enter a value for each. A server that takes per-account passwords from the environment might, for example, need `IMAP_MCP_ACCOUNT_OVH_IMAP_PASSWORD` and `IMAP_MCP_ACCOUNT_OVH_SMTP_PASSWORD`.
 
 - Values are encrypted with AES-256-GCM using the dashboard's secret key and never returned by any API; the panel only shows whether a value is set and when it last changed. Without a configured key, storing a value fails with `503`.
 - At spawn, the values are written into the `env` of that application's entry in the run's temporary MCP config. No other server in the run sees them.
@@ -231,13 +231,13 @@ Grants resolve from the most specific context: task, routine, project (the task'
 
 **Dangerous tools are denied without being asked about.** A shipped preset lists the tools of a known server that must never run unattended — for `imap-mcp-server` that is sending, replying, forwarding, deleting, attachment download and upload, account and spam-list changes. The preset is found by what the server actually runs: its `match` string is looked for in the application's command line, so a definition is recognised without anyone naming a preset. Its denies are written as global `deny` grants when the application is added, when it is imported, and again on demand with `POST /api/applications/{resourceId}/denies`, which answers with the capability names it `created` and those already `existing`. It is idempotent, and it denies a tool the last refresh did not list — the window between adding a server and reading its tool list is exactly when an unguarded tool would be reachable.
 
-Allows are not part of a preset. Everything the denies do not cover asks on first use, and the answer — once, always for this routine, always deny for this routine, deny once — is what writes the grant. A request for a tool that is already denied carries no decision at all: the needs-you card says so and points at Settings → Grants, because answering it would change nothing — the run's allow list is built from the same resolution.
+Allows are not part of a preset. Everything the denies do not cover asks on first use, and the answer — once, always for this routine, always deny for this routine, deny once — is what writes the grant. A request for a tool that is already denied carries no decision at all: the needs-you card says so and points at Settings → Access → Grants, because answering it would change nothing — the run's allow list is built from the same resolution.
 
-Settings → Applications lists every tool with what it resolves to today: **denied by default**, **asks on first use**, or **allowed**, plus the contexts a live allow grant names (`routine:<id>`, for instance). The server's own `readOnlyHint` and `destructiveHint` stay visible beside it and stay untrusted.
+Settings → Integrations → Applications lists every tool with what it resolves to today: **denied by default**, **asks on first use**, or **allowed**, plus the contexts a live allow grant names (`routine:<id>`, for instance). The server's own `readOnlyHint` and `destructiveHint` stay visible beside it and stay untrusted.
 
 ### Setting a server up
 
-A preset may also declare a `setup` block — a command, its arguments with a `{port}` placeholder, and a readiness path. **Set up** in Settings → Applications then starts that command on a free port, passing the application's own environment and its stored secrets, and shows the server's own configuration page in a sandboxed frame once the readiness path answers.
+A preset may also declare a `setup` block — a command, its arguments with a `{port}` placeholder, and a readiness path. **Set up** in Settings → Integrations → Applications then starts that command on a free port, passing the application's own environment and its stored secrets, and shows the server's own configuration page in a sandboxed frame once the readiness path answers.
 
 - The port is also handed to the child as `SETUP_PORT`.
 - **An application whose preset declares `isolateHome` always runs in its own home.** Every start of its server uses it: the setup page, agent runs, the account lookup below and **Refresh tool list**. The server runs with `HOME` set to `~/.claude/kontor/apps/<resourceId>` (created with mode `0700`) and `npm_config_cache` pointing at your real npm cache, so a setup does not reinstall the package. `imap-mcp-server` keeps its accounts, stored passwords and their key under `HOME/.imap-mcp`; every start uses the same home, so what you configure in the setup page is what the agent sees, and a second application starts with an empty store. **Upgrading:** an `imap-mcp-server` application created before this release ran with the shared `HOME`, so its accounts sit in `~/.imap-mcp`. It now uses an empty `~/.claude/kontor/apps/<resourceId>`, so run **Set up** again for each mail application. The old `~/.imap-mcp` is left in place; delete it once the accounts are set up again. If your user home cannot be determined, or is not an absolute path, each of those four fails instead of falling back to the shared `HOME`: a run does not start, and the setup, account lookup and refresh endpoints answer with an error (the refresh answers `502` with `tool catalogue: …` and records the error on the application). Adding or importing an application does not refresh its tools.
@@ -258,7 +258,7 @@ method available in the key dialog.
 
 ### One-command setup (recommended)
 
-1. Open **Settings → API Keys** in the dashboard.
+1. Open **Settings → Access → MCP keys** in the dashboard.
 2. Click **+ Add Key**, choose the **Developer** or **Admin** role, and click **Create Key**.
 3. In the token-reveal dialog, find the **CLI command** block — it shows a ready-to-run command
    like:

@@ -102,14 +102,14 @@ async function getJson<T>(path: string, params: URLSearchParams, signal?: AbortS
   return await res.json() as T
 }
 
-function filterParams(f: InsightsFilters): URLSearchParams {
+function filterParams(f: Pick<InsightsFilters, 'from' | 'to' | 'project'>): URLSearchParams {
   const params = rangeParams(f)
   if (f.project)
     params.set('project', f.project)
   return params
 }
 
-export function fetchSummary(f: InsightsFilters, signal?: AbortSignal): Promise<InsightsSummary> {
+export function fetchSummary(f: Pick<InsightsFilters, 'from' | 'to' | 'project'>, signal?: AbortSignal): Promise<InsightsSummary> {
   return getJson('/api/insights/summary', filterParams(f), signal)
 }
 

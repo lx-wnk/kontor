@@ -264,7 +264,7 @@ Supported stages for both maps: `implementation`, `self_review`, `finalization`.
 4. Global `stageModel.<stage>` config row
 5. Coded default per stage
 
-The UI exposes these pickers in **Settings → Pipeline** (global) and on each project's
+The UI exposes these pickers in **Settings → Agents → Pipeline defaults** (global) and on each project's
 settings page (per-project).
 
 ## Scheduler (pipeline DB config keys)

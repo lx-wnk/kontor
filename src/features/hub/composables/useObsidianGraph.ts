@@ -17,7 +17,8 @@ const notes = shallowRef<HubNote[]>([])
 let lastFetchMs = 0
 let inFlight: Promise<void> | null = null
 
-function titleOf(path: string): string {
+/** A note's display title: its file name without `.md`; an index note takes its folders' names. */
+export function titleOf(path: string): string {
   const slash = path.lastIndexOf('/')
   const name = path.slice(slash + 1)
   const base = name.endsWith('.md') ? name.slice(0, -3) : name

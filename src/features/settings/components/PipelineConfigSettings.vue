@@ -98,7 +98,7 @@ const stageModelOptions = AVAILABLE_MODELS.map(model => ({ value: model, label: 
               type="number"
               min="1"
               max="20"
-              class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus:outline-none focus:border-blue-500"
+              class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus:outline-none focus:border-accent"
             >
             <p class="text-[0.6875rem] text-fg-mute mt-0.5">
               Concurrent agent-driven stage slots (1–20).
@@ -117,7 +117,7 @@ const stageModelOptions = AVAILABLE_MODELS.map(model => ({ value: model, label: 
               v-model.number="effectiveConfig.stageTimeoutSeconds"
               type="number"
               min="0"
-              class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus:outline-none focus:border-blue-500"
+              class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus:outline-none focus:border-accent"
             >
             <p class="text-[0.6875rem] text-fg-mute mt-0.5">
               SIGTERM is sent after this many seconds. Set to 0 to disable.

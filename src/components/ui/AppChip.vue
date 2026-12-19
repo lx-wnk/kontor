@@ -26,7 +26,7 @@ const toneClasses: Record<ChipTone, string> = {
 
 <template>
   <span
-    class="k-pill !h-auto !px-1.5 !py-px !rounded !text-[0.625rem] !leading-tight"
+    class="k-pill h-auto px-1.5 py-px rounded text-[0.625rem] leading-tight"
     :class="[
       toneClasses[props.tone],
       props.bordered ? 'border border-[color-mix(in_srgb,currentColor_30%,transparent)]' : '',

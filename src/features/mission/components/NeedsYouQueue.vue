@@ -79,7 +79,8 @@ watch(focusedKey, async (key) => {
       </h2>
       <ul class="flex flex-col gap-3">
         <li v-for="(t, i) in ranked" :key="t.key" :data-key="t.key" :aria-current="t.key === focusedKey ? 'true' : undefined" class="flex flex-col gap-2 rounded-lg" :class="t.key === focusedKey ? 'ring-2 ring-accent' : ''">
-          <NextThing :next="t" :position="i" @resolved="refresh" @open="openTask" @put-away="markSeen(t.key, t.since)" />
+          <!-- strip: the compact row, as on the Zentrale card; the hub dock keeps the full card. -->
+          <NextThing :next="t" :position="i" :variant="variant === 'strip' ? 'row' : undefined" @resolved="refresh" @open="openTask" @put-away="markSeen(t.key, t.since)" />
         </li>
       </ul>
     </template>

@@ -8,7 +8,6 @@ export type CoreView = 'zentrale' | 'fleet' | 'knowhow' | 'github' | 'pipeline' 
 // A page the operator created. The prefix keeps "is this one of mine?"
 // answerable in one line everywhere a view is compared.
 export type ActiveView = CoreView | `page:${string}`
-export type DashboardLayout = 'cards' | 'list'
 
 // Exported: the command palette derives one navigation command per view, so
 // a view added here shows up there without a second list to keep in step.
@@ -52,14 +51,12 @@ function trySet(ls: Storage | null, key: string, value: string): void {
 const AGENT_SORT_VALUES: AgentSort[] = AGENT_SORT_OPTIONS.map(o => o.value)
 const AGENT_GROUP_VALUES: AgentGroup[] = AGENT_GROUP_OPTIONS.map(o => o.value)
 
-function readInitial(): { view: ActiveView, layout: DashboardLayout } {
+function readInitial(): ActiveView {
   const ls = typeof localStorage !== 'undefined' ? localStorage : null
   const stored = ls?.getItem('agent-active-view')
-  const storedLayout = ls?.getItem('agent-dashboard-layout')
 
   const legacy = ls?.getItem('agent-view-mode')
   let view: ActiveView
-  let layout: DashboardLayout = storedLayout === 'list' ? 'list' : 'cards'
 
   // A page view is kept unchecked: the layout loads after this runs, and
   // resolveView falls back once it has.
@@ -98,12 +95,8 @@ function readInitial(): { view: ActiveView, layout: DashboardLayout } {
           writeInsightsTab(FOLDED_LEGACY_TABS[legacy])
           break
         case 'list':
-          view = 'fleet'
-          layout = 'list'
-          break
         case 'cards':
           view = 'fleet'
-          layout = 'cards'
           break
       }
       try {
@@ -112,7 +105,7 @@ function readInitial(): { view: ActiveView, layout: DashboardLayout } {
       catch {}
     }
   }
-  return { view, layout }
+  return view
 }
 
 function readStoredSort(): AgentSort {
@@ -144,14 +137,12 @@ function readStoredSpawner(): string {
   return ls?.getItem('agent-dashboard-spawner') ?? 'all'
 }
 
-const initial = readInitial()
-const activeView = ref<ActiveView>(initial.view)
+const activeView = ref<ActiveView>(readInitial())
 // A caller sets this CSS selector before changing activeView; App.vue's watcher focuses
 // it once and clears it, falling back to #main-content when unset or not in the DOM.
 const focusAfterNavigation = ref<string | null>(null)
 // Set alongside focusAfterNavigation when edit mode should survive the navigation about to happen; consumed once.
 const editAfterNavigation = ref(false)
-const dashboardLayout = ref<DashboardLayout>(initial.layout)
 const dashboardSort = ref<AgentSort>(readStoredSort())
 const dashboardGroup = ref<AgentGroup>(readStoredGroup())
 const dashboardProject = ref<string>(readStoredProject())
@@ -183,10 +174,6 @@ watch(activeView, (v) => {
   if (typeof localStorage !== 'undefined')
     localStorage.setItem('agent-active-view', v)
 }, { flush: 'sync' })
-watch(dashboardLayout, (l) => {
-  if (typeof localStorage !== 'undefined')
-    localStorage.setItem('agent-dashboard-layout', l)
-}, { flush: 'sync' })
 watch(dashboardSort, (v) => {
   if (typeof localStorage !== 'undefined')
     localStorage.setItem('agent-dashboard-sort', v)
@@ -209,5 +196,5 @@ watch(dashboardSpawner, (v) => {
 }, { flush: 'sync' })
 
 export function useViewState() {
-  return { activeView, focusAfterNavigation, editAfterNavigation, dashboardLayout, dashboardSort, dashboardGroup, setDashboardGroup, dashboardProject, dashboardSpawner }
+  return { activeView, focusAfterNavigation, editAfterNavigation, dashboardSort, dashboardGroup, setDashboardGroup, dashboardProject, dashboardSpawner }
 }

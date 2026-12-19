@@ -103,7 +103,7 @@ async function save() {
         GitHub
       </h3>
       <p class="text-xs text-fg-mute">
-        Connect a personal access token. Kontor tracks every repository you are involved in. Changes apply after a server restart.
+        Connect a personal access token. Kontor tracks every repository you are involved in. Exclusions apply at once; the token, its source, repositories and API URL apply after a server restart.
       </p>
     </div>
 
