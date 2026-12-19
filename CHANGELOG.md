@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Each release's GitHub notes, and the "What's new" text in Settings › Updates, are
 its section of this file: `scripts/release-prepare.sh VERSION` turns `[Unreleased]`
-into that section, and the release workflow refuses a tag that has none.
+into that section, and the release workflow refuses a tag that has none. A release
+candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ## [Unreleased]
 
@@ -21,10 +22,12 @@ into that section, and the release workflow refuses a tag that has none.
 - **Know-how page:** the vault's notes by folder, with search, the rendered note, linked notes, the agents that read or wrote it (opening in Fleet), *Edit with Kontor session* and *Open in Obsidian*. Two new routes behind the graph's `memory.read` gate: `GET /api/obsidian/note?path=` (only notes the vault graph lists; empty, absolute and `..` paths answer 400) and `GET /api/obsidian/references`. See [Obsidian](docs/guides/obsidian.md#know-how-page).
 - **History page:** every recorded session as a searchable table, with resume; it replaces the *Sessions* dialog and keeps its footer entry.
 - **The Kontor session is a dock on every page.** `Enter` sends, `Shift+Enter` adds a line, `Esc` closes and keeps the draft. Each message carries the page you are on; notes and agents you attach go with the next message as a short `Context:` block. Nothing is sent unless you send it.
+- **Beta: release candidates.** Turn on **Beta: release candidates** in Settings › General › Updates (`updates.prerelease`, off by default) to be offered release candidates such as `0.4.0-rc.1` before the final release; the top bar badge and Settings mark one as *Release candidate*. Kontor then offers the highest release, candidate or full, and switching asks GitHub again at once while checks are on. Turned off, only full releases are offered, and a candidate you run still gets its final release. When the offered release is a candidate, a Docker copy is told to pull its version tag (`docker pull ghcr.io/lx-wnk/kontor:<version>`); for a full release it gets `:latest`, also on a candidate. Pin a candidate at install time with `KONTOR_VERSION=v0.4.0-rc.1`. See [Beta: release candidates](docs/guides/install.md#beta-release-candidates).
 - **Eight themes:** four palettes (Kontor, Graphite, Forest, Plum), each dark and light, in Settings › General › Appearance (the palette is stored as `agent-palette`).
 
 ### Changed
 
+- **Release candidates ship without a CHANGELOG commit.** A tag such as `v0.4.0-rc.1` with no section of its own takes `[Unreleased]` as its notes (`scripts/release-notes.sh`), `task release:prepare` refuses a release candidate, and only a full release moves the Docker `latest` tag. The update check reads versions with a pre-release suffix (SemVer precedence: `0.4.0-rc.1 < 0.4.0-rc.2 < 0.4.0`), so a build of a candidate is no longer treated as unversioned. A candidate's release page shows how to install that exact tag (`KONTOR_VERSION=vX.Y.Z-rc.N`), and the macOS app's bundle version drops the suffix (`0.4.0-rc.1` is stamped `0.4.0`, as Apple wants integers there) while the app still reports its full version.
 - The release waits up to 60 minutes, not 30, for Apple to notarize the macOS app, so a slow notarization no longer fails the first macOS job.
 - **`github.repos` is no longer an allow-list.** A token is all GitHub needs, so the token-plus-repositories pair rule is gone and saving is never blocked. An install that set `github.repos` keeps what it saw: those repositories still contribute their open pull requests, involved or not (the field, now *Also list pull requests of*, is shown only while it has a value; clear it to drop them). Comments and merges are no longer limited to listed repositories: any repository that is not excluded is writable once the capability gate allows it, and `github.merge` is still denied by default. The summary no longer marks a repository `mergeable`, and a check state is never `not_tracked`. The gate now sees a repository in lower case unless `github.repos` lists it, so write `github.*` grant patterns in lower case. `github_search` and `GET /api/github/search` keep a query that names no `repo:`, `org:`, `user:`, `owner:` or `involves:` to what you are involved in, instead of appending a `repo:` per listed repository. A failed search now fails the summary instead of drawing an empty tile. Decision recorded as ADR-0020; the cockpit spec's D4 carries a dated note.
 - **GitHub is a page.** Monitor › GitHub lists every item you are involved in with a CI pill and a review pill, five filter chips (Review requested, Your pull requests, Assigned issues, Mentioned, All), Manage and Refresh. A row's menu excludes its repository (writes `github.exclude`, with Undo). `github.exclude` now applies on the next request without a restart. `GET /api/github/summary` gains `involvement` on pull requests and issues and `reviewState` on pull requests; each reason is now its own search, so a summary costs more search requests than before.
@@ -60,6 +63,7 @@ into that section, and the release workflow refuses a tag that has none.
 - Gold marks only what needs you: the GitHub nav count, the sidebar's *Reconnecting…* dot, send errors in needs-you rows, the Ops board's edit refusals and the Ops board GitHub panel's errors (now red) and refusals (now blue) no longer use it, and the triage band's *Needs you* count is gold like every other. Secondary text in needs-you rows uses a stronger ink so it keeps 4.5:1 contrast on the gold card.
 - The hub and the Ops board are called *Hub* and *Ops board* in their labels, tile title and messages, including to screen readers, instead of *Zentrale*, which is the landing page.
 - PRIVACY.md lists every route that reads the Obsidian vault, including the Know-how note route that sends note bodies to the browser.
+- Settings › General › Updates, PRIVACY.md and the install guide say **Check for updates** is under Settings › Advanced › Raw keys, where it is, instead of *Server*.
 
 ## [0.3.0] - 2026-12-18
 

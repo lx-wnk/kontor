@@ -57,9 +57,11 @@ dockers_v2:
       - bin/notices/THIRD_PARTY_LICENSES.md
     images:
       - ghcr.io/lx-wnk/kontor
+    # A release candidate (v0.4.0-rc.1) gets only its version tag: :latest stays
+    # on the newest full release. GoReleaser drops a tag that renders empty.
     tags:
       - '{{ .Version }}'
-      - latest
+      - '{{ if not .Prerelease }}latest{{ end }}'
     platforms:
       - linux/amd64
       - linux/arm64
@@ -86,7 +88,11 @@ release:
   prerelease: auto
   footer: |
     ## Install
-
+    {{ if .Prerelease }}
+    **This is a release candidate.** The commands below install the latest full release; to install
+    this one, pin it: `curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | KONTOR_VERSION={{ .Tag }} sh`
+    (add `-s -- --app` after `sh` for the desktop app), or download `Kontor.dmg` below.
+    {{ end }}
     **One-liner (macOS / Linux):**
     ```sh
     curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh

@@ -164,9 +164,11 @@ tasks:
       # wails has no CLI flag for productVersion — it only reads desktop/wails.json —
       # so stamp it in before the build and restore it via defer: above, which
       # runs even on failure. Block scalar: the pattern contains ": ", which
-      # YAML would otherwise read as a mapping.
+      # YAML would otherwise read as a mapping. Apple wants a bundle version of
+      # integers only, so a release candidate's suffix is cut here (0.4.0-rc.1 ->
+      # 0.4.0); the ldflags below keep the full version the app reports.
       - |
-        sed -i '' "s/\"productVersion\": \"[^\"]*\"/\"productVersion\": \"{{trimPrefix "v" .VERSION}}\"/" desktop/wails.json
+        sed -i '' "s/\"productVersion\": \"[^\"]*\"/\"productVersion\": \"{{trimPrefix "v" .VERSION | splitList "-" | first}}\"/" desktop/wails.json
       # Same production tag + UniformTypeIdentifiers ldflag as build:desktop, driven
       # through `wails build` so it also renders desktop/wails.json + Info.plist into
       # a real .app bundle instead of a bare Mach-O binary.
@@ -267,8 +269,10 @@ tasks:
       - task: build:desktop
       - rm -f '{{.BINARY}}'
       - cp bin/kontor-desktop '{{.BINARY}}'
-      - /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString {{.VERSION}}' '{{.APP}}/Contents/Info.plist'
-      - /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion {{.VERSION}}' '{{.APP}}/Contents/Info.plist'
+      # Integers only, as Apple documents both keys: 0.4.0-rc.1 is stamped 0.4.0.
+      # build:desktop's ldflags keep the full version the app reports.
+      - /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString {{trimPrefix "v" .VERSION | splitList "-" | first}}' '{{.APP}}/Contents/Info.plist'
+      - /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion {{trimPrefix "v" .VERSION | splitList "-" | first}}' '{{.APP}}/Contents/Info.plist'
       - codesign --force --deep --sign "$KONTOR_SIGN_IDENTITY" --identifier com.lxwnk.kontor '{{.APP}}'
       - codesign --verify --deep --strict '{{.APP}}'
 

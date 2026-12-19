@@ -29,7 +29,29 @@ func TestNewer(t *testing.T) {
 		{"0.1.0", "0.1.0", false},
 		{"0.1.0", "0.2.0", false},
 		{"1.0.0", "dev", false},
-		{"0.2.0-rc.1", "0.1.0", false},
+		{"0.4.0-rc.1", "0.3.0", true},
+		{"0.4.0", "0.4.0-rc.1", true},
+		{"0.4.0-rc.2", "0.4.0-rc.1", true},
+		{"0.4.0-rc.10", "0.4.0-rc.2", true}, // numeric identifiers compare as numbers
+		{"0.4.0-rc.1", "0.4.0", false},
+		{"0.4.0-rc.1", "0.4.0-rc.1", false},
+		{"0.3.0", "0.4.0-rc.1", false},              // a release candidate is never offered an older stable release
+		{"1.0.0-alpha.beta", "1.0.0-alpha.1", true}, // alphanumeric ranks above numeric
+		{"1.0.0-alpha.1", "1.0.0-alpha", true},      // more identifiers rank higher
+		{"1.0.0-beta", "1.0.0-alpha.beta", true},    // compared as ASCII
+		{"0.5.0", "0.4.0+build.1", false},           // build metadata is not a version
+		{"0.5.0+build.1", "0.4.0", false},
+		{"0.5.0-", "0.4.0", false},
+		{"0.5.0-rc..1", "0.4.0", false},
+		{"0.5.0-rc.01", "0.4.0", false}, // leading zero in a numeric identifier
+		{"0.5.0-rc_1", "0.4.0", false},
+		{"0.5.0", "0.4.0-dev", true},
+		{"0.5.0", "+0.4.0", false},
+		// a source build stamped by git describe is not a version
+		{"0.3.0", "v0.3.0-5-g49da219f", false},
+		{"0.3.0", "v0.3.0-5-g49da219f-dirty", false},
+		{"0.3.0", "0.3.0-dirty", false},
+		{"0.4.0-rc.2", "0.4.0-rc.1-3-gabc1234", false},
 	} {
 		if got := newer(tc.latest, tc.current); got != tc.want {
 			t.Errorf("newer(%q, %q) = %v", tc.latest, tc.current, got)
@@ -82,7 +104,7 @@ func checkerFor(t *testing.T, srv *httptest.Server) (*Checker, string) {
 	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return &Checker{current: "0.1.0", client: srv.Client(), url: srv.URL + "/latest", exe: exe, now: time.Now}, exe
+	return &Checker{current: "0.1.0", client: srv.Client(), url: srv.URL + "/latest", listURL: srv.URL + "/releases", exe: exe, now: time.Now}, exe
 }
 
 func TestStatusThenApplyReplacesTheBinary(t *testing.T) {
@@ -120,16 +142,19 @@ func TestApplyRefusesAnArchiveThatDoesNotMatchItsChecksum(t *testing.T) {
 
 func TestOnlyTheInstallerBinaryUpdatesItself(t *testing.T) {
 	c := &Checker{current: "0.1.0", exe: "/opt/homebrew/Caskroom/kontor/0.1.0/kontor"}
-	if m, cmd := c.method(); m != MethodHomebrew || !strings.HasPrefix(cmd, "brew upgrade") {
+	if m, cmd := c.method(nil); m != MethodHomebrew || !strings.HasPrefix(cmd, "brew upgrade") {
 		t.Fatalf("homebrew: %s %q", m, cmd)
 	}
 	c.exe = "/Applications/Kontor.app/Contents/MacOS/kontor"
-	if m, _ := c.method(); m != MethodManual {
+	if m, _ := c.method(nil); m != MethodManual {
 		t.Fatalf("desktop: %s", m)
 	}
 	c.docker = true
-	if m, _ := c.method(); m != MethodDocker {
-		t.Fatalf("docker: %s", m)
+	if m, cmd := c.method(nil); m != MethodDocker || cmd != "docker pull ghcr.io/lx-wnk/kontor:latest" {
+		t.Fatalf("docker: %s %q", m, cmd)
+	}
+	if _, cmd := c.method(&Release{Version: "0.4.0-rc.1", Prerelease: true}); cmd != "docker pull ghcr.io/lx-wnk/kontor:0.4.0-rc.1" {
+		t.Fatalf("docker, release candidate: %q", cmd)
 	}
 	if _, err := c.Apply(context.Background()); err != ErrNotApplicable {
 		t.Fatalf("apply on docker: %v", err)
@@ -155,5 +180,194 @@ func TestDisabledChecksAskNothingUntilForced(t *testing.T) {
 	dev.current = "dev"
 	if dev.Status(context.Background(), false); calls != 1 {
 		t.Fatalf("a source build asked GitHub on its own: calls=%d", calls)
+	}
+}
+
+// channels serves releases/latest (stable 0.3.0) and a release list holding a
+// draft, a tag that is not a version, the stable release and two candidates.
+func channels(t *testing.T, list string) (*httptest.Server, *[]string) {
+	var calls []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.URL.Path)
+		switch r.URL.Path {
+		case "/latest":
+			_, _ = w.Write([]byte(`{"tag_name":"v0.3.0","prerelease":false}`))
+		case "/releases":
+			_, _ = w.Write([]byte(list))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &calls
+}
+
+const candidates = `[
+	{"tag_name":"v0.5.0","draft":true},
+	{"tag_name":"nightly","prerelease":true},
+	{"tag_name":"v0.4.0-rc.2","prerelease":true,"body":"rc2 notes"},
+	{"tag_name":"v0.4.0-rc.10","prerelease":true,"body":"rc10 notes"},
+	{"tag_name":"v0.3.0"}
+]`
+
+func TestBetaChannelOffersTheHighestReleaseCandidate(t *testing.T) {
+	srv, calls := channels(t, candidates)
+	c, _ := checkerFor(t, srv)
+	c.current = "0.3.0"
+	c.prerelease = func() bool { return true }
+	s := c.Status(context.Background(), false)
+	if !s.Available || s.Latest.Version != "0.4.0-rc.10" || !s.Latest.Prerelease || s.Latest.Notes != "rc10 notes" {
+		t.Fatalf("status = %+v latest=%+v", s, s.Latest)
+	}
+	if len(*calls) != 1 || (*calls)[0] != "/releases" {
+		t.Fatalf("calls = %v", *calls)
+	}
+}
+
+func TestBetaChannelAlsoOffersAStableReleaseNewerThanTheCandidates(t *testing.T) {
+	srv, _ := channels(t, `[{"tag_name":"v0.4.0"},{"tag_name":"v0.4.0-rc.2","prerelease":true}]`)
+	c, _ := checkerFor(t, srv)
+	c.current = "0.4.0-rc.2"
+	c.prerelease = func() bool { return true }
+	if s := c.Status(context.Background(), false); !s.Available || s.Latest.Version != "0.4.0" || s.Latest.Prerelease {
+		t.Fatalf("status = %+v latest=%+v", s, s.Latest)
+	}
+}
+
+func TestStableChannelOffersAReleaseCandidateItsFinalReleaseButNothingOlder(t *testing.T) {
+	srv, calls := channels(t, candidates)
+	c, _ := checkerFor(t, srv)
+	c.current = "0.3.0-rc.1"
+	if s := c.Status(context.Background(), false); !s.Available || s.Latest.Version != "0.3.0" || s.Latest.Prerelease {
+		t.Fatalf("status = %+v", s)
+	}
+	c.current = "0.4.0-rc.1"
+	if s := c.Status(context.Background(), true); s.Available {
+		t.Fatalf("offered an older stable release: %+v", s)
+	}
+	if (*calls)[0] != "/latest" {
+		t.Fatalf("calls = %v", *calls)
+	}
+}
+
+func TestSwitchingTheChannelAsksAgainAtOnce(t *testing.T) {
+	srv, calls := channels(t, candidates)
+	c, _ := checkerFor(t, srv)
+	c.current = "0.3.0"
+	beta := false
+	c.prerelease = func() bool { return beta }
+	if s := c.Status(context.Background(), false); s.Available {
+		t.Fatalf("stable: %+v", s)
+	}
+	beta = true
+	if s := c.Status(context.Background(), false); !s.Available || s.Latest.Version != "0.4.0-rc.10" {
+		t.Fatalf("after switching to beta: %+v", s)
+	}
+	beta = false
+	if s := c.Status(context.Background(), false); s.Available || s.Latest.Version != "0.3.0" {
+		t.Fatalf("after switching back: %+v", s)
+	}
+	if got := strings.Join(*calls, ","); got != "/latest,/releases,/latest" {
+		t.Fatalf("calls = %s", got)
+	}
+	c.Status(context.Background(), false)
+	if len(*calls) != 3 {
+		t.Fatalf("same channel within a day asked again: %v", *calls)
+	}
+}
+
+func TestSwitchingTheChannelWithChecksOffDropsTheOtherChannelsRelease(t *testing.T) {
+	srv, calls := channels(t, candidates)
+	c, _ := checkerFor(t, srv)
+	c.current = "0.3.0"
+	c.enabled = func() bool { return false }
+	beta := true
+	c.prerelease = func() bool { return beta }
+	if s := c.Status(context.Background(), true); !s.Available {
+		t.Fatalf("forced beta: %+v", s)
+	}
+	beta = false
+	if s := c.Status(context.Background(), false); s.Latest != nil || s.Available || s.CheckedAt != "" || len(*calls) != 1 {
+		t.Fatalf("kept the candidate or asked with checks off: %+v calls=%v", s, *calls)
+	}
+	if _, err := c.Apply(context.Background()); err == nil {
+		t.Fatal("applied a release from the other channel")
+	}
+}
+
+func TestApplyInstallsAReleaseCandidate(t *testing.T) {
+	archive := archiveWith(t, "candidate")
+	h := sha256.Sum256(archive)
+	name := fmt.Sprintf("kontor_0.4.0-rc.1_%s_%s.tar.gz", runtime.GOOS, runtime.GOARCH)
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/releases":
+			_ = json.NewEncoder(w).Encode([]map[string]any{{
+				"tag_name": "v0.4.0-rc.1", "prerelease": true,
+				"assets": []map[string]string{
+					{"name": name, "browser_download_url": srv.URL + "/a"},
+					{"name": "checksums.txt", "browser_download_url": srv.URL + "/sums"},
+				},
+			}})
+		case "/a":
+			_, _ = w.Write(archive)
+		case "/sums":
+			fmt.Fprintf(w, "%s  %s\n", hex.EncodeToString(h[:]), name)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	c, exe := checkerFor(t, srv)
+	c.prerelease = func() bool { return true }
+	c.Status(context.Background(), false)
+	if v, err := c.Apply(context.Background()); err != nil || v != "0.4.0-rc.1" {
+		t.Fatalf("apply: %q %v", v, err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "candidate" {
+		t.Fatalf("binary = %q", got)
+	}
+}
+
+func TestStableChannelNeverOffersAReleaseCandidateTag(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		// A candidate whose GitHub prerelease flag was cleared by hand.
+		_, _ = w.Write([]byte(`{"tag_name":"v0.4.0-rc.1","prerelease":false}`))
+	}))
+	t.Cleanup(srv.Close)
+	c, _ := checkerFor(t, srv)
+	if s := c.Status(context.Background(), false); s.Latest != nil || s.Available || !strings.Contains(s.Error, "release candidate") {
+		t.Fatalf("status = %+v", s)
+	}
+}
+
+func TestBetaChannelWithNothingPublishedSaysSo(t *testing.T) {
+	for name, list := range map[string]string{
+		"empty":      `[]`,
+		"all drafts": `[{"tag_name":"v0.5.0","draft":true},{"tag_name":"v0.4.0-rc.1","draft":true,"prerelease":true}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, _ := channels(t, list)
+			c, _ := checkerFor(t, srv)
+			c.prerelease = func() bool { return true }
+			if s := c.Status(context.Background(), false); s.Latest != nil || s.Available || !strings.Contains(s.Error, "no published release") {
+				t.Fatalf("status = %+v", s)
+			}
+		})
+	}
+}
+
+func TestApplyRefusesAReleaseFetchedForTheOtherChannel(t *testing.T) {
+	srv, _ := channels(t, candidates)
+	c, exe := checkerFor(t, srv)
+	c.current = "0.3.0"
+	beta := true
+	c.prerelease = func() bool { return beta }
+	if s := c.Status(context.Background(), false); !s.Available {
+		t.Fatalf("beta: %+v", s)
+	}
+	beta = false // switched, and no Status call in between
+	if _, err := c.Apply(context.Background()); err == nil || !strings.Contains(err.Error(), "no newer release known") {
+		t.Fatalf("err = %v", err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "old" {
+		t.Fatalf("binary was touched: %q", got)
 	}
 }
