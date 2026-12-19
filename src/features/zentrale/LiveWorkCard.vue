@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { openFleetAgent } from '@/composables/crossLinks'
+import { useViewState } from '@/composables/useViewState'
+import { useAgents } from '@/features/agents'
+import { formatCost } from '@/utils/format'
+import { agentLabel, liveAgents, liveStatus } from './zentrale'
+
+const LIVE_ROWS = 5
+
+const { agents } = useAgents({ autoStart: false })
+const { activeView } = useViewState()
+const rows = computed(() => liveAgents(agents.value, LIVE_ROWS).map(a => ({ agent: a, status: liveStatus(a) })))
+</script>
+
+<template>
+  <section data-testid="zentrale-live" class="k-card" aria-labelledby="zentrale-live-title">
+    <div class="k-card__head">
+      <h3 id="zentrale-live-title" class="k-card__title">
+        Live work
+      </h3>
+      <button type="button" class="k-btn k-btn--ghost k-btn--sm" @click="activeView = 'fleet'">
+        All {{ agents.length }} <span aria-hidden="true" class="z-chevron">›</span>
+      </button>
+    </div>
+    <ul v-if="rows.length" class="live">
+      <li v-for="{ agent: a, status } in rows" :key="a.sessionId">
+        <button type="button" data-testid="zentrale-live-row" class="k-row live__row" @click="openFleetAgent(`local:${a.sessionId}`)">
+          <span class="k-dot" :class="status.tone !== 'idle' && `k-dot--${status.tone}`" aria-hidden="true" />
+          <span class="min-w-0">
+            <span class="k-row__title z-line">{{ agentLabel(a) }}</span>
+            <span class="k-row__meta z-line">{{ a.currentAction || a.lastOutput || a.cwd }}</span>
+          </span>
+          <span class="k-row__aside">
+            <span class="mono-small">{{ a.costUnknown ? '—' : formatCost(a.costEstimate) }}</span>
+            <span class="k-pill" :class="`k-pill--${status.tone}`">{{ status.label }}</span>
+          </span>
+        </button>
+      </li>
+    </ul>
+    <p v-else class="k-card__body body text-fg-soft">
+      No agent runs right now.
+    </p>
+  </section>
+</template>
+
+<style scoped>
+.live { list-style: none; margin: 0; padding: var(--space-8); }
+.live__row { width: 100%; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+</style>

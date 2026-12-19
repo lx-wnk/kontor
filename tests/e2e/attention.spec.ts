@@ -63,6 +63,15 @@ test.describe('triage keys on every view', () => {
     await expect.poll(stub.resolved).toEqual([{ id: 'p1', decision: 'allow_once' }])
   })
 
+  test('the Zentrale card allows a permission inline', async ({ page }) => {
+    const stub = await stubPermissions(page, ['p1'])
+    await page.goto('/')
+    const row = page.locator('[data-testid="needs-you"][data-variant="card"] li[data-key="permission:p1"]')
+    await expect(page.getByTestId('zentrale-hero')).toHaveText('1 needs you')
+    await row.getByTestId('mission-decide-allow_once').click()
+    await expect.poll(stub.resolved).toEqual([{ id: 'p1', decision: 'allow_once' }])
+  })
+
   test('typing n in the spotlight input does not move focus', async ({ page }) => {
     await stubPermissions(page, ['p1'])
     await page.goto('/')

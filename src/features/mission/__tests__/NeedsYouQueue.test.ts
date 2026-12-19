@@ -32,7 +32,7 @@ const { default: NeedsYouQueue } = await import('../components/NeedsYouQueue.vue
 // App.vue is the one owner of usePendingPermissions(tasks) (SSOT) — every
 // mount here provides a fresh stand-in instead of letting the component reach
 // for a second, out-of-sync cache.
-function mountQueue(variant: 'docked' | 'strip', overrides: { queues?: Ref<number>, openTask?: (taskId: string) => void, refresh?: () => void, kinds?: NextThing['kind'][], focused?: string | null } = {}) {
+function mountQueue(variant: 'docked' | 'strip' | 'card', overrides: { queues?: Ref<number>, openTask?: (taskId: string) => void, refresh?: () => void, kinds?: NextThing['kind'][], focused?: string | null } = {}) {
   return mount(NeedsYouQueue, {
     props: { variant, kinds: overrides.kinds },
     global: {

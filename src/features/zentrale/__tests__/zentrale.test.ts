@@ -2,7 +2,7 @@ import type { GitHubRepoSummary } from '@/features/cockpit/composables/useGitHub
 import type { NoteRef } from '@/features/knowhow/noteRefs'
 import type { NextThing } from '@/features/mission'
 import { describe, expect, it } from 'vitest'
-import { githubCounts, heroHeadline, heroSummary, liveAgents, liveStatus, recentWrites } from '../zentrale'
+import { agentLabel, githubCounts, heroHeadline, heroSummary, liveAgents, liveStatus, noteTitle, recentWrites } from '../zentrale'
 
 const thing = (kind: NextThing['kind']): NextThing => ({ kind, key: kind, since: '', taskId: '', taskTitle: '', projectName: '', stage: '', why: '' })
 
@@ -73,5 +73,17 @@ describe('live work', () => {
     expect(liveStatus(agent({ errorState: 'rate_limited' }))).toEqual({ tone: 'error', label: 'Error' })
     expect(liveStatus(agent({ status: 'idle' }))).toEqual({ tone: 'idle', label: 'Idle' })
     expect(liveStatus(agent({}))).toEqual({ tone: 'idle', label: 'Your turn' })
+  })
+})
+
+describe('labels', () => {
+  it('names an agent by project and session title', () => {
+    expect(agentLabel({ projectName: 'kontor', sessionTitle: 'fix hooks' } as never)).toBe('kontor · fix hooks')
+    expect(agentLabel({ projectName: 'kontor', pipelineTaskTitle: 'Task A' } as never)).toBe('kontor · Task A')
+    expect(agentLabel({ projectName: 'kontor' } as never)).toBe('kontor')
+  })
+
+  it('names a note by its file name', () => {
+    expect(noteTitle('Lessons/Run go vet module-wide.md')).toBe('Run go vet module-wide')
   })
 })

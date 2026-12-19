@@ -4,7 +4,7 @@ export { default as KontorWidget } from './components/KontorWidget.vue'
 export { default as LiveWorkWidget } from './components/LiveWorkWidget.vue'
 export { default as NeedsYouQueue } from './components/NeedsYouQueue.vue'
 // The dock lists the Kontor session's own asks with the same row the Zentrale card uses.
-export { default as NextThing } from './components/NextThing.vue'
+export { default as NextThingCard } from './components/NextThing.vue'
 export { markOutcomeSeen, markSeen, useAttentionMarks, visibleNextThings } from './composables/useAttentionMarks'
 export { KONTOR_STATE_LABELS, useKontorAgent, useKontorSession } from './composables/useKontorSession'
 export { useNeedsYouTriage } from './composables/useNeedsYouTriage'

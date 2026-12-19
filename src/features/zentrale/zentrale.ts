@@ -71,3 +71,14 @@ export function liveStatus(agent: Agent): { tone: LiveTone, label: string } {
     default: return { tone: 'idle', label: 'Idle' }
   }
 }
+
+export function agentLabel(agent: Pick<Agent, 'projectName' | 'sessionTitle' | 'pipelineTaskTitle'>): string {
+  const title = agent.sessionTitle || agent.pipelineTaskTitle
+  return title ? `${agent.projectName} · ${title}` : agent.projectName
+}
+
+const MD_EXT = /\.md$/i
+
+export function noteTitle(path: string): string {
+  return (path.split('/').pop() ?? path).replace(MD_EXT, '')
+}

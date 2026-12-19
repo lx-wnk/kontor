@@ -4,7 +4,7 @@ import { useKontorDock } from '@/composables/kontorDock'
 import { NEEDS_YOU, OPEN_TASK, PENDING_PERMISSIONS } from '@/composables/openTask'
 import { useViewState } from '@/composables/useViewState'
 import { AgentChatStream } from '@/features/agents'
-import { KONTOR_STATE_LABELS, markSeen, NextThing, SLASH_COMMAND_REFUSAL, useKontorAgent, useKontorSession } from '@/features/mission'
+import { KONTOR_STATE_LABELS, markSeen, NextThingCard, SLASH_COMMAND_REFUSAL, useKontorAgent, useKontorSession } from '@/features/mission'
 import { useWorkspace } from '@/features/workspace'
 import { viewTitle } from '@/utils/navConfig'
 import { composeMessage, kontorConfirms, KS_HELLO, KS_SUGGEST } from './dockMessage'
@@ -150,7 +150,7 @@ onMounted(() => {
 
     <ul v-if="confirms.length" data-testid="kontor-dock-confirms" class="ks__confirms" aria-label="Waiting on you">
       <li v-for="(t, i) in confirms" :key="t.key">
-        <NextThing :next="t" :position="i" variant="row" @resolved="pending?.refresh()" @open="openTask" @put-away="markSeen(t.key, t.since)" />
+        <NextThingCard :next="t" :position="i" variant="row" @resolved="pending?.refresh()" @open="openTask" @put-away="markSeen(t.key, t.since)" />
       </li>
     </ul>
 
