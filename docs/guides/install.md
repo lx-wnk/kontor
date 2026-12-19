@@ -117,7 +117,7 @@ how you installed it:
 - **Source build:** no automatic check, since it has no version to compare; pull and rebuild.
 
 The check asks `api.github.com`; turn it off with **Check for updates** under
-Settings › Advanced › Server. See [PRIVACY.md](../../PRIVACY.md).
+Settings › Advanced › Raw keys. See [PRIVACY.md](../../PRIVACY.md).
 
 ### Beta: release candidates
 

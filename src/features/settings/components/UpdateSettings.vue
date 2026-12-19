@@ -55,7 +55,7 @@ async function run(what: 'check' | 'apply') {
         Updates
       </h3>
       <p class="text-xs text-fg-mute">
-        Kontor asks GitHub once a day whether a new release exists. Turn that off with “Check for updates” under Server;
+        Kontor asks GitHub once a day whether a new release exists. Turn that off with “Check for updates” under Advanced › Raw keys;
         “Check now” still works.
       </p>
     </div>

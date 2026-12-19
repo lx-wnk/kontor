@@ -88,7 +88,11 @@ release:
   prerelease: auto
   footer: |
     ## Install
-
+    {{ if .Prerelease }}
+    **This is a release candidate.** The commands below install the latest full release; to install
+    this one, pin it: `curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | KONTOR_VERSION={{ .Tag }} sh`
+    (add `-s -- --app` after `sh` for the desktop app), or download `Kontor.dmg` below.
+    {{ end }}
     **One-liner (macOS / Linux):**
     ```sh
     curl -fsSL https://raw.githubusercontent.com/lx-wnk/kontor/main/install.sh | sh
