@@ -8,6 +8,7 @@ import { errorMessage } from '@/utils/errorMessage'
 import { formatRelativeThenDate } from '@/utils/format'
 
 const props = defineProps<{ row: FleetRow }>()
+const emit = defineEmits<{ removed: [] }>()
 
 const draft = ref('')
 const sending = ref(false)
@@ -55,6 +56,7 @@ async function remove(id: string) {
   removeError.value = ''
   try {
     await removeSession(id)
+    emit('removed')
   }
   catch (err) {
     removeError.value = errorMessage(err)
@@ -143,11 +145,12 @@ async function track() {
     </div>
   </div>
 
-  <div v-else-if="row.remote && row.kind === 'cloud'" class="flex flex-wrap items-center gap-2" data-testid="fleet-track">
-    <button type="button" class="k-btn k-btn--secondary" :disabled="tracking || !row.spawnerId" :aria-label="`Track in Kontor: ${row.remote.title || row.remote.id}`" :data-testid="`track-${row.remote.id}`" @click="track">
+  <div v-else-if="row.remote" class="flex flex-wrap items-center gap-2" data-testid="fleet-track">
+    <button type="button" class="k-btn k-btn--secondary" :disabled="tracking || !row.spawnerId" :aria-describedby="row.spawnerId ? undefined : `track-why-${row.remote.id}`" :aria-label="`Track in Kontor: ${row.remote.title || row.remote.id}`" :data-testid="`track-${row.remote.id}`" @click="track">
       {{ tracking ? 'Tracking…' : 'Track in Kontor' }}
     </button>
-    <span class="small text-fg-mute">Tracked sessions accept messages from here.</span>
+    <span v-if="!row.spawnerId" :id="`track-why-${row.remote.id}`" class="small text-fg-mute" data-testid="track-why">No Claude spawner is linked to this account, so Kontor cannot track the session.</span>
+    <span v-else class="small text-fg-mute">Tracked sessions accept messages from here.</span>
     <span v-if="trackError" role="alert" class="small text-danger-text w-full">{{ trackError }}</span>
   </div>
 </template>

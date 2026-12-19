@@ -3,6 +3,7 @@ import type { PermissionItem } from '@/composables/usePendingPermissions'
 import type { PermissionDecision } from '@/features/pipeline'
 import type { Agent } from '@/types'
 import type { FleetFilter } from '@/utils/agentGroup'
+import { useMediaQuery } from '@vueuse/core'
 import { computed, nextTick, ref, watch } from 'vue'
 import AutoApprovingStrip from '@/components/AutoApprovingStrip.vue'
 import ChannelScriptCallout from '@/components/shell/ChannelScriptCallout.vue'
@@ -14,6 +15,7 @@ import { AgentTriageBand, useAgents } from '@/features/agents'
 import { CloudStartForm, useCloudAccounts, useCloudSessions, useRemoteCloudSessions } from '@/features/cloud'
 import { fleetCounts, fleetMatches, groupAgents, sortAgents } from '@/utils/agentGroup'
 import { secondsSince } from '@/utils/format'
+import { isTypingTarget } from '@/utils/isTypingTarget'
 import FleetChips from './FleetChips.vue'
 import FleetDetail from './FleetDetail.vue'
 import FleetImportForm from './FleetImportForm.vue'
@@ -38,7 +40,7 @@ const emit = defineEmits<{
 const { agents, attentionAgents, pendingCapabilityDecisions, isLoading: agentsLoading } = useAgents({ autoStart: false })
 const { sessions, error: sessionsError, refetch: refetchSessions } = useCloudSessions()
 const { accounts, isLoading: accountsLoading, error: accountsError, refetch: refetchAccounts, refresh: refreshAccounts } = useCloudAccounts()
-const { accounts: remoteAccounts, isLoading: remoteLoading, error: remoteError, showArchived, refetch: refetchRemote, refresh: refreshRemote } = useRemoteCloudSessions()
+const { accounts: remoteAccounts, loaded: remoteLoaded, error: remoteError, showArchived, refetch: refetchRemote, refresh: refreshRemote } = useRemoteCloudSessions()
 const { dashboardSort, dashboardGroup, setDashboardGroup, dashboardProject, dashboardSpawner } = useViewState()
 const { spawners } = useSpawners()
 const { nowMs } = useNow()
@@ -54,12 +56,16 @@ const filter = ref<FleetFilter>('all')
 const query = ref('')
 const chips = ref<InstanceType<typeof FleetChips> | null>(null)
 
+// A cross-link shows its session whatever the saved project and spawner filters say, without rewriting them.
+const ignoreSavedFilters = ref(false)
+
 const preChip = computed(() => {
   const q = query.value.trim().toLowerCase()
+  const saved = !ignoreSavedFilters.value
   return rows.value.filter(r =>
-    (dashboardProject.value === 'all' || r.projectKey === dashboardProject.value)
-    && (dashboardSpawner.value === 'all' || r.spawnerId === dashboardSpawner.value)
-    && (!q || [r.project, r.title, r.where, r.doing].join(' ').toLowerCase().includes(q)),
+    (!saved || dashboardProject.value === 'all' || r.projectKey === dashboardProject.value)
+    && (!saved || dashboardSpawner.value === 'all' || r.spawnerId === dashboardSpawner.value)
+    && (!q || [r.project, r.title, r.where, r.doing, r.searchText].join(' ').toLowerCase().includes(q)),
   )
 })
 const counts = computed(() => fleetCounts(preChip.value))
@@ -110,8 +116,29 @@ function focusRow(key: string) {
 function closeDetail() {
   const key = selectedKey.value
   selectedKey.value = null
+  ignoreSavedFilters.value = false
   if (key)
     void nextTick(() => focusRow(key))
+}
+
+// Typing in the prompt or a send box keeps its draft: Escape there is not for the panel.
+function onEscape(e: KeyboardEvent) {
+  if (!selected.value || e.defaultPrevented || isTypingTarget(e.target))
+    return
+  closeDetail()
+}
+
+// Where the detail overlays the list (<=1000px), the list behind it must not take focus.
+const overlay = useMediaQuery('(max-width: 1000px)')
+const listEl = ref<HTMLElement | null>(null)
+
+// The removed session's row is gone: put focus on its neighbour, else on the list.
+function onRemoved() {
+  const list = shown.value
+  const i = list.findIndex(r => r.key === selectedKey.value)
+  const next = list[i + 1] ?? list[i - 1]
+  selectedKey.value = null
+  void nextTick(() => next ? focusRow(next.key) : listEl.value?.focus())
 }
 
 // A cross-link names a session; show it whatever the chips hide, then let go of the key.
@@ -122,13 +149,11 @@ watch([fleetFocusKey, rows], () => {
   if (rows.value.some(r => r.key === key)) {
     filter.value = 'all'
     query.value = ''
-    dashboardProject.value = 'all'
-    dashboardSpawner.value = 'all'
+    ignoreSavedFilters.value = true
     selectedKey.value = key
     fleetFocusKey.value = null
-    void nextTick(() => focusRow(key))
   }
-  else if (!agentsLoading.value && !accountsLoading.value && !remoteLoading.value) {
+  else if (!agentsLoading.value && !accountsLoading.value && remoteLoaded.value) {
     fleetFocusKey.value = null
   }
 }, { immediate: true })
@@ -186,8 +211,8 @@ const remoteNotices = computed(() => remoteAccounts.value.filter(a => a.error ||
 </script>
 
 <template>
-  <div class="fleet" :class="{ 'has-detail': selected }" data-testid="fleet-view" @keydown.esc="selected && closeDetail()">
-    <div class="fleet__main">
+  <div class="fleet" :class="{ 'has-detail': selected }" data-testid="fleet-view" @keydown.esc="onEscape">
+    <div class="fleet__main" :inert="!!selected && overlay">
       <AgentTriageBand
         :agents="attentionAgents"
         :permission-items="permissionItems"
@@ -214,8 +239,8 @@ const remoteNotices = computed(() => remoteAccounts.value.filter(a => a.error ||
         :total="rows.length"
         :shown="shown.length"
         :refreshing="refreshing"
-        @update:spawner="dashboardSpawner = $event"
-        @update:project="dashboardProject = $event"
+        @update:spawner="dashboardSpawner = $event; ignoreSavedFilters = false"
+        @update:project="dashboardProject = $event; ignoreSavedFilters = false"
         @update:sort-by="dashboardSort = $event"
         @update:group-by="setDashboardGroup($event)"
         @refresh="refreshAll"
@@ -257,7 +282,7 @@ const remoteNotices = computed(() => remoteAccounts.value.filter(a => a.error ||
         </template>
       </p>
 
-      <div class="fleet__scroll" data-testid="fleet-list">
+      <div ref="listEl" class="fleet__scroll" tabindex="-1" data-testid="fleet-list">
         <div v-if="chipEmptied" role="status" class="fleet-empty">
           <p class="body text-fg-soft">
             No sessions match this filter.
@@ -288,6 +313,6 @@ const remoteNotices = computed(() => remoteAccounts.value.filter(a => a.error ||
         <ChannelScriptCallout />
       </div>
     </div>
-    <FleetDetail v-if="selected" :key="selected.key" :row="selected" @close="closeDetail" @navigate="emit('navigate', $event)" />
+    <FleetDetail v-if="selected" :key="selected.key" :row="selected" @close="closeDetail" @removed="onRemoved" @navigate="emit('navigate', $event)" />
   </div>
 </template>

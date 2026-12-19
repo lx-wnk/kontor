@@ -39,7 +39,7 @@ async function resolve(outcome: 'granted' | 'denied') {
       </div>
     </div>
     <div class="k-row__aside">
-      <span class="mono-small fleet-cost">{{ row.cost === null ? '' : formatCost(row.cost) }}</span>
+      <span class="mono-small fleet-cost" :title="row.costUnknown ? 'Cost unknown' : undefined">{{ row.costUnknown ? '?' : (row.cost === null ? '' : formatCost(row.cost)) }}</span>
       <span class="fleet-act">
         <template v-if="row.action?.kind === 'permission'">
           <button type="button" class="k-btn k-btn--ghost k-btn--sm" :disabled="busy" :aria-label="`Deny permission for ${name}`" data-testid="fleet-row-deny" @click="resolve('denied')">

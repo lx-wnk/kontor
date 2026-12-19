@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FleetRow } from './fleetRows'
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { openNote } from '@/composables/crossLinks'
 import { useKontorDock } from '@/composables/kontorDock'
 import { usePermissionResolve } from '@/composables/usePermissionResolve'
@@ -15,7 +15,11 @@ import FleetCloudActions from './FleetCloudActions.vue'
 import { FLEET_STATUS_LABEL } from './fleetRows'
 
 const props = defineProps<{ row: FleetRow }>()
-const emit = defineEmits<{ close: [], navigate: [taskId: string] }>()
+const emit = defineEmits<{ close: [], navigate: [taskId: string], removed: [] }>()
+
+const heading = ref<HTMLElement | null>(null)
+// Opening the panel moves focus into it, so keyboard users land on what they chose.
+onMounted(() => heading.value?.focus())
 
 const { bySession } = useNoteRefs()
 const dock = useKontorDock()
@@ -41,7 +45,9 @@ const notes = computed(() => {
 
 const facts = computed(() => {
   const list: Array<[string, string]> = [['Model', props.row.model], ['Running for', formatUptime(props.row.uptime)], ['Where', props.row.where]]
-  if (props.row.cost !== null)
+  if (props.row.costUnknown)
+    list.splice(1, 0, ['Cost', '?'])
+  else if (props.row.cost !== null)
     list.splice(1, 0, ['Cost', formatCost(props.row.cost)])
   if (props.row.remote?.repository)
     list.push(['Repository', props.row.remote.branch ? `${props.row.remote.repository} · ${props.row.remote.branch}` : props.row.remote.repository])
@@ -111,7 +117,7 @@ async function toggleArmed() {
         ✕
       </button>
     </div>
-    <h2 class="title" data-testid="fleet-detail-title">
+    <h2 ref="heading" tabindex="-1" class="title" data-testid="fleet-detail-title">
       {{ name }}
     </h2>
     <div class="small">
@@ -177,6 +183,6 @@ async function toggleArmed() {
     <div v-if="agent" class="fleet-session" data-testid="fleet-detail-session">
       <AgentSessionPane :key="agent.pid" :agent="agent" @navigate="emit('navigate', $event)" />
     </div>
-    <FleetCloudActions v-else :row="row" />
+    <FleetCloudActions v-else :row="row" @removed="emit('removed')" />
   </aside>
 </template>

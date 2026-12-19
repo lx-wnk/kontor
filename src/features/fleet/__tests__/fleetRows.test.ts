@@ -109,7 +109,13 @@ describe('agentRow', () => {
   })
 
   it('an agent without a known cost has a null cost', () => {
-    expect(agentRow(makeAgent({ costUnknown: true }), 5).cost).toBeNull()
+    expect(agentRow(makeAgent({ costUnknown: true }), 5)).toMatchObject({ cost: null, costUnknown: true })
+  })
+
+  it('searchText gathers path, last output, session id, action and machine', () => {
+    const { searchText } = agentRow(makeAgent({ projectPath: '/srv/Zebra', lastOutput: 'Built It', machine: 'box' } as Partial<Agent>), 5)
+    for (const part of ['/srv/zebra', 'built it', 'box', makeAgent().sessionId.toLowerCase()])
+      expect(searchText).toContain(part)
   })
 })
 
@@ -118,6 +124,11 @@ describe('cloudRows', () => {
     const [row] = cloudRows([makeSession('a')], [account], [remoteAccount([])])
     expect(row).toMatchObject({ key: 'session_a', kind: 'cloud', status: 'idle', title: 'Title a', where: 'Cloud · .claude-work', cost: null, url: 'https://claude.ai/code/session_a', needsYou: false })
     expect(row.cloud?.id).toBe('a')
+  })
+
+  it('a tracked session without a matching account says so instead of calling it default', () => {
+    const [row] = cloudRows([makeSession('a')], [], [])
+    expect(row!.where).toBe('Cloud · Unknown account')
   })
 
   it('a tracked session takes its status and repository from the matching claude.ai session', () => {

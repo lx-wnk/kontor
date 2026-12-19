@@ -84,8 +84,13 @@ describe('fleetListRow', () => {
     expect(wrapper.emitted('select')).toEqual([['s1']])
   })
 
-  it('leaves the cost empty for a row without one', () => {
+  it('shows ? for a local row whose cost is unknown', () => {
     const wrapper = mount(FleetListRow, { props: { row: agentRow(makeAgent({ costUnknown: true }), 5), selected: false } })
-    expect(wrapper.get('.fleet-cost').text()).toBe('')
+    expect(wrapper.get('.fleet-cost').text()).toBe('?')
+  })
+
+  it('leaves the cost empty for a row without one', () => {
+    const row = { ...agentRow(makeAgent(), 5), cost: null, costUnknown: false }
+    expect(mount(FleetListRow, { props: { row, selected: false } }).get('.fleet-cost').text()).toBe('')
   })
 })

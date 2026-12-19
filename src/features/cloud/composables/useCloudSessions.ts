@@ -253,6 +253,8 @@ export interface RemoteCloudAccount {
 
 const remoteAccounts = shallowRef<RemoteCloudAccount[]>([])
 const remoteLoading = ref(false)
+// True once any fetch has finished, so a caller can tell "not asked yet" from "asked, nothing there".
+const remoteLoaded = ref(false)
 const remoteError = ref<string | null>(null)
 const showArchived = ref(false)
 
@@ -274,6 +276,7 @@ async function fetchRemote(refresh = false): Promise<void> {
     remoteError.value = errorMessage(err)
   }
   remoteLoading.value = false
+  remoteLoaded.value = true
 }
 
 // Every cloud session claude.ai serves each account, Remote Control included.
@@ -283,6 +286,7 @@ export function useRemoteCloudSessions() {
   return {
     accounts: remoteAccounts,
     isLoading: remoteLoading,
+    loaded: remoteLoaded,
     error: remoteError,
     showArchived,
     refetch: () => fetchRemote(),

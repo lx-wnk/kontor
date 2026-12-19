@@ -174,8 +174,29 @@ describe('fleetCloudActions track', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe('already imported')
   })
 
-  it('offers no tracking for a Remote Control session', () => {
+  it('offers tracking for a Remote Control session too, under the account\'s spawner', async () => {
+    state.importSession.mockResolvedValue(makeSession('9'))
     const row = cloudRows([], [account], [{ configDir: account.configDir, more: false, sessions: [{ ...remote, environmentKind: 'bridge' }] }])[0]!
-    expect(mount(FleetCloudActions, { props: { row } }).find('[data-testid="fleet-track"]').exists()).toBe(false)
+    const wrapper = mount(FleetCloudActions, { props: { row } })
+    await wrapper.get('[data-testid="track-session_cloud001"]').trigger('click')
+    expect(state.importSession).toHaveBeenCalledWith({ spawnerId: 'sp1', url: remote.url, title: 'Remote one' })
+  })
+
+  it('says why Track is disabled when the account has no spawner', () => {
+    const bare = { ...account, spawners: [] }
+    const row = cloudRows([], [bare], [{ configDir: bare.configDir, more: false, sessions: [remote] }])[0]!
+    const wrapper = mount(FleetCloudActions, { props: { row } })
+    const button = wrapper.get('[data-testid="track-session_cloud001"]')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(wrapper.get(`#${button.attributes('aria-describedby')}`).text()).toContain('No Claude spawner')
+  })
+
+  it('announces a successful remove so the view can move focus', async () => {
+    state.removeSession.mockResolvedValue(undefined)
+    const wrapper = mountTracked()
+    await wrapper.get('[data-testid="remove-1"]').trigger('click')
+    await wrapper.get('[data-testid="remove-confirm-1"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('removed')).toHaveLength(1)
   })
 })

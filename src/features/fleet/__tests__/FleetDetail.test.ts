@@ -76,6 +76,17 @@ describe('fleetDetail for a local agent', () => {
     expect(facts).toContain('sonnet')
   })
 
+  it('shows ? as the cost of an agent whose cost is unknown', () => {
+    const wrapper = mountDetail(agentRow(makeAgent({ costUnknown: true }), 5))
+    expect(wrapper.get('[data-testid="fleet-detail-facts"]').text()).toContain('?')
+  })
+
+  it('moves focus to its heading when it opens', () => {
+    const wrapper = mount(FleetDetail, { props: { row: agentRow(makeAgent(), 5) }, attachTo: document.body, global: { stubs: { FleetCloudActions: { template: '<div />' } } } })
+    expect(document.activeElement).toBe(wrapper.get('h2').element)
+    wrapper.unmount()
+  })
+
   it('embeds the agent session pane as its last lines', () => {
     const wrapper = mountDetail(agentRow(makeAgent(), 5))
     expect(wrapper.get('[data-testid="session-pane"]').text()).toBe('sess-1')

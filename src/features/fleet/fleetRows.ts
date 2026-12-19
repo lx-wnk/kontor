@@ -22,6 +22,10 @@ export interface FleetRow extends FleetItem {
   where: string
   doing: string
   action: FleetAction | null
+  /** True for a local agent whose provider reports no cost; the UI shows `?`. */
+  costUnknown: boolean
+  /** Lower-cased text the search box matches against. */
+  searchText: string
   url?: string
   agent?: Agent
   cloud?: CloudSessionView
@@ -68,6 +72,8 @@ export function agentRow(agent: Agent, secs: number | null): FleetRow {
     where,
     doing: agent.currentAction || attention?.label || agent.lastTools.at(-1)?.name || (status === 'idle' ? 'Idle' : ''),
     cost: agent.costUnknown ? null : agent.costEstimate,
+    costUnknown: Boolean(agent.costUnknown),
+    searchText: [agent.projectName, agent.projectPath, agent.lastOutput, agent.sessionId, agent.currentAction, agent.machine, agent.sessionTitle].filter(Boolean).join(' ').toLowerCase(),
     model: shortModel(agent.model ?? null),
     spawnerId: agent.spawnerId ?? '',
     spawnerName: agent.spawnerName ?? '',
@@ -102,6 +108,7 @@ export function cloudRows(
   const base = (iso: string | null | undefined, created: string) => ({
     needsYou: false,
     cost: null,
+    costUnknown: false,
     action: null,
     idleSecs: secondsSince(iso ?? null, nowMs),
     uptime: secondsSince(created, nowMs) ?? 0,
@@ -121,7 +128,7 @@ export function cloudRows(
       projectKey: repository || 'cloud',
       projectLabel: repository ? repoName(repository) : 'Cloud session',
       title: s.title,
-      where: `Cloud · ${accountName(account?.configDir ?? '')}`,
+      where: account ? `Cloud · ${accountName(account.configDir)}` : 'Cloud · Unknown account',
       doing: s.lastError || s.lastMessage || (remote ? remoteDoing(remote) : 'Idle'),
       model: shortModel(remote?.model || null),
       spawnerId: s.spawnerId,
@@ -130,6 +137,7 @@ export function cloudRows(
       url: s.url,
       cloud: s,
       remote,
+      searchText: [s.title, s.sessionId, s.lastMessage, repository, remote?.branch].filter(Boolean).join(' ').toLowerCase(),
     }
   })
 
@@ -157,6 +165,7 @@ export function cloudRows(
         spawnerDerived: false,
         url: s.url,
         remote: s,
+        searchText: [s.title, s.id, s.repository, s.branch].filter(Boolean).join(' ').toLowerCase(),
       })
     }
   }
