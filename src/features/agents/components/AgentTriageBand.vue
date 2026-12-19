@@ -639,7 +639,6 @@ watch(() => props.focusedSessionId, (id) => {
           <kbd class="not-italic">a</kbd> approve ·
           <kbd class="not-italic">d</kbd> deny ·
           <kbd class="not-italic">⇧A</kbd> approve all ·
-          <kbd class="not-italic">c</kbd> density ·
           <kbd class="not-italic">⌘K</kbd> search
         </span>
       </div>

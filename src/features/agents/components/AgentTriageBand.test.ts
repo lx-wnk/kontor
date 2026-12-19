@@ -168,6 +168,15 @@ describe('agentTriageBand stalled card', () => {
     }))
     expect(wrapper.text()).toContain('Approve')
   })
+
+  it('lists only the keys Fleet still handles in its shortcut hint', () => {
+    const wrapper = mountBand(makeAgent({
+      pipelineTaskId: 'task-1',
+      pendingPermissions: [{ id: 'perm_1', tool: 'Bash', pattern: 'npm publish', requestedAt: new Date().toISOString() }],
+    }))
+    expect(wrapper.text()).toContain('approve all')
+    expect(wrapper.text()).not.toContain('density')
+  })
 })
 
 describe('agentTriageBand all-clear state', () => {
