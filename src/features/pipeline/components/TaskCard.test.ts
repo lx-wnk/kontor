@@ -263,3 +263,26 @@ describe('taskCard — drag handle', () => {
     expect(wrapper.find('.task-drag-handle').exists()).toBe(false)
   })
 })
+
+describe('taskCard — status pills (R13)', () => {
+  it('shows the gold "Plan ready" pill when a plan waits for review', () => {
+    const wrapper = mount(TaskCard, { props: { task: { ...baseTask, currentStage: 'plan_review' } }, global: { stubs } })
+    const pill = wrapper.find('[data-testid="task-plan-ready"]')
+    expect(pill.text()).toBe('Plan ready')
+    expect(pill.classes()).toContain('k-pill--waiting')
+  })
+
+  it('shows a "Cancelled" pill on cancelled tasks, never a gold one', () => {
+    const wrapper = mount(TaskCard, { props: { task: { ...baseTask, currentStage: 'cancelled' } }, global: { stubs } })
+    const pill = wrapper.find('[data-testid="task-cancelled"]')
+    expect(pill.text()).toBe('Cancelled')
+    expect(pill.classes()).toContain('k-pill--idle')
+    expect(wrapper.find('[data-testid="task-plan-ready"]').exists()).toBe(false)
+  })
+
+  it('shows neither pill on other stages', () => {
+    const wrapper = mount(TaskCard, { props: { task: baseTask }, global: { stubs } })
+    expect(wrapper.find('[data-testid="task-plan-ready"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="task-cancelled"]').exists()).toBe(false)
+  })
+})
