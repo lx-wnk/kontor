@@ -147,6 +147,9 @@ async function openObsidian(): Promise<void> {
 .kh-note__status:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .kh-note__status { color: var(--danger); }
 .kh-note__body { color: var(--ink); }
+.kh-note__body :deep(ul) { list-style: disc; }
+.kh-note__body :deep(ol) { list-style: decimal; }
+.kh-note__body :deep(h1), .kh-note__body :deep(h2), .kh-note__body :deep(h3) { margin: var(--space-8) 0 var(--space-4); }
 .kh-note__error { color: var(--danger); }
 .kh-note__soft { color: var(--ink-mute); }
 .kh-note__stack { display: flex; flex-direction: column; gap: var(--space-8); }
