@@ -345,7 +345,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .pal__input:focus-visible { outline: none; }
 .pal__head:focus-within { box-shadow: inset 0 -2px 0 var(--focus); }
 .pal__input::placeholder { color: var(--ink-mute); }
-.pal__list { display: flex; flex-direction: column; max-height: 320px; overflow: auto; padding: var(--space-8); }
+.pal__list { display: flex; flex-direction: column; max-height: min(440px, 60vh); overflow: auto; padding: var(--space-8); }
 .pal__group { padding: var(--space-4) var(--space-8); }
 .pal__group--next { margin-top: var(--space-8); }
 .pal__item { display: flex; align-items: center; gap: var(--space-8); min-height: var(--size-control); padding: 0 var(--space-8); border-radius: var(--radius-md); color: var(--ink); font-weight: 500; cursor: pointer; }

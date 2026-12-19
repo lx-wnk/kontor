@@ -209,7 +209,7 @@ onMounted(() => {
 .ks__input { display: flex; gap: var(--space-8); align-items: flex-end; }
 .ks__textarea { flex: 1; min-width: 0; height: 64px; padding-block: var(--space-8); resize: none; }
 @media (max-width: 1180px) {
-  .ks { position: fixed; z-index: 20; top: 0; right: 0; bottom: var(--size-statusbar); width: min(420px, 100vw); box-shadow: var(--shadow-overlay); }
+  .ks { position: fixed; z-index: 40; top: 0; right: 0; bottom: var(--size-statusbar); width: min(420px, 100vw); box-shadow: var(--shadow-overlay); }
 }
 @media (max-width: 600px) {
   .ks { width: 100vw; }
