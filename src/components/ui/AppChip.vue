@@ -15,21 +15,21 @@ const props = withDefaults(defineProps<{
 
 // Full literal class strings per tone so Tailwind v4 can statically extract them.
 const toneClasses: Record<ChipTone, string> = {
-  success: 'bg-success-soft text-success-text border-success-line',
-  warning: 'bg-warning-soft text-warning-text border-warning-line',
-  danger: 'bg-danger-soft text-danger-text border-danger-line',
-  info: 'bg-info-soft text-info-text border-info-line',
-  neutral: 'bg-neutral-soft text-neutral-text border-neutral-line',
-  accent: 'bg-accent-soft text-accent border-transparent',
+  success: 'k-pill--working',
+  warning: 'k-pill--waiting',
+  danger: 'k-pill--error',
+  info: 'k-pill--info',
+  neutral: 'k-pill--idle',
+  accent: 'bg-[var(--brick-soft)] text-[var(--brick)]',
 }
 </script>
 
 <template>
   <span
-    class="inline-flex items-center rounded px-1.5 py-px text-[0.625rem] leading-tight"
+    class="k-pill !h-auto !px-1.5 !py-px !rounded !text-[0.625rem] !leading-tight"
     :class="[
       toneClasses[props.tone],
-      props.bordered ? 'border' : '',
+      props.bordered ? 'border border-[color-mix(in_srgb,currentColor_30%,transparent)]' : '',
       props.mono ? 'font-mono' : '',
       props.uppercase ? 'uppercase' : '',
     ]"

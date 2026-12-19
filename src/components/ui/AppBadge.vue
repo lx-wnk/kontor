@@ -11,9 +11,9 @@ const dotClass: Record<Variant, string> = {
   working: 'bg-info-dot animate-pulse',
   replied: 'bg-accent',
   waiting: 'bg-warning-dot',
-  idle: 'bg-slate-400 dark:bg-slate-500',
-  finished: 'bg-slate-400 dark:bg-slate-500',
-  completed: 'bg-slate-400 dark:bg-slate-500',
+  idle: 'bg-[var(--status-idle)]',
+  finished: 'bg-[var(--status-idle)]',
+  completed: 'bg-[var(--status-idle)]',
   error: 'bg-danger-dot',
   info: 'bg-info-dot',
 }

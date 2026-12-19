@@ -50,7 +50,7 @@ const resizeClass: Record<ResizeProp, string> = {
     <label
       v-if="label"
       :for="inputId"
-      class="block text-sm font-medium text-fg-soft mb-1"
+      class="k-field__label block mb-1"
     >{{ label }}</label>
     <textarea
       v-if="type === 'textarea'"
@@ -62,7 +62,7 @@ const resizeClass: Record<ResizeProp, string> = {
       :rows="rows"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="describedBy"
-      class="w-full bg-app border border-line rounded-md px-3 py-1.5 text-sm text-fg placeholder:text-fg-faint focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent disabled:opacity-50 font-sans"
+      class="k-input !h-auto py-1.5 disabled:opacity-50"
       :class="resizeClass[resize]"
       @input="$emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
     />
@@ -75,7 +75,7 @@ const resizeClass: Record<ResizeProp, string> = {
       :disabled="disabled"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="describedBy"
-      class="w-full bg-app border border-line rounded-md px-3 py-1.5 text-sm text-fg placeholder:text-fg-faint focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent disabled:opacity-50 font-sans"
+      class="k-input disabled:opacity-50"
       @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
     >
     <p
@@ -83,7 +83,7 @@ const resizeClass: Record<ResizeProp, string> = {
       :id="errorId"
       role="status"
       aria-live="polite"
-      class="text-danger-text text-sm mt-1"
+      class="k-field__error mt-1"
     >
       {{ error }}
     </p>

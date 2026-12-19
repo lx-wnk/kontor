@@ -18,28 +18,28 @@ const slots = defineSlots<{
 
 // Literal class strings so Tailwind v4 can statically extract all utilities.
 const surfaceClasses = {
-  card: 'bg-card',
-  app: 'bg-app',
+  card: '',
+  app: '!bg-[var(--bg)]',
 } as const
 
 const radiusClasses = {
-  md: 'rounded-md',
-  lg: 'rounded-lg',
+  md: '!rounded-md',
+  lg: '',
 } as const
 </script>
 
 <template>
   <div
-    class="border border-line overflow-hidden"
+    class="k-card overflow-hidden"
     :class="[
       surfaceClasses[surface],
       radiusClasses[radius],
-      interactive && 'transition-all hover:border-line-strong',
+      interactive && 'transition-all hover:border-[var(--line-strong)]',
       interactive && lift && 'hover:-translate-y-px',
       interactive && !lift && 'hover:shadow-card-hover',
     ]"
   >
-    <div v-if="slots.header" class="flex items-center justify-between gap-2 px-3 py-2 bg-raised border-b border-line">
+    <div v-if="slots.header" class="flex items-center justify-between gap-2 px-3 py-2 bg-[var(--surface-2)] border-b border-[var(--line)]">
       <slot name="header" />
     </div>
     <slot />

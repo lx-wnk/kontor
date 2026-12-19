@@ -32,7 +32,7 @@ const sizeClass = computed(() => SIZE_CLASSES[props.size])
 // exists, and the CSS max-height applied to the panel itself.
 const PANEL_MAX_HEIGHT = 320
 
-const TRIGGER_CLASS = 'bg-card border border-line rounded-md text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent'
+const TRIGGER_CLASS = 'bg-[var(--surface-2)] border border-[var(--line-strong)] rounded-md text-[var(--ink)]'
 
 const panelId = useId()
 const buttonRef = ref<HTMLButtonElement | null>(null)
@@ -95,11 +95,11 @@ function isSelected(opt: SelectOption<T>): boolean {
 // active and selected stay visually distinct even when combined.
 function optionClass(opt: SelectOption<T>, idx: number) {
   if (opt.disabled)
-    return 'opacity-50 cursor-not-allowed text-fg-faint'
+    return 'opacity-50 cursor-not-allowed text-[var(--ink-mute)]'
   if (idx === activeIndex.value) {
-    return ['bg-accent text-accent-contrast', isSelected(opt) ? 'font-medium' : '']
+    return ['bg-[var(--surface-3)] text-[var(--ink)]', isSelected(opt) ? 'font-medium' : '']
   }
-  return isSelected(opt) ? 'text-accent font-medium' : 'text-fg'
+  return isSelected(opt) ? 'text-[var(--ink)] font-medium' : 'text-[var(--ink-soft)]'
 }
 
 function firstEnabledIndex(): number {
@@ -386,7 +386,7 @@ onUnmounted(() => {
       ref="panelRef"
       role="listbox"
       :aria-label="ariaLabel"
-      class="fixed z-[1500] bg-raised border border-line-strong rounded-md shadow-modal py-1 overflow-y-auto"
+      class="fixed z-[1500] bg-[var(--surface-2)] border border-[var(--line-strong)] rounded-md shadow-[var(--shadow-overlay)] py-1 overflow-y-auto"
       :style="{ ...panelPosition, maxHeight: `${PANEL_MAX_HEIGHT}px` }"
       @mousedown.prevent
     >
@@ -413,7 +413,7 @@ onUnmounted(() => {
         @mousemove="onOptionMouseMove(idx, opt)"
       >
         <span class="truncate">{{ opt.label }}</span>
-        <span v-if="isSelected(opt)" aria-hidden="true" class="flex-shrink-0" :class="idx === activeIndex ? 'text-accent-contrast' : 'text-accent'">✓</span>
+        <span v-if="isSelected(opt)" aria-hidden="true" class="flex-shrink-0 text-[var(--brick)]">✓</span>
       </div>
       <div v-if="!visibleOptions.length" role="option" aria-disabled="true" aria-selected="false" class="px-3 py-1.5 text-sm text-fg-mute">
         No matches

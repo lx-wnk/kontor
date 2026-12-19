@@ -15,38 +15,32 @@ describe('appChip', () => {
 
   it('applies success tone classes', () => {
     const wrapper = mount(AppChip, { props: { tone: 'success' } })
-    expect(wrapper.classes()).toContain('bg-success-soft')
-    expect(wrapper.classes()).toContain('text-success-text')
+    expect(wrapper.classes()).toContain('k-pill--working')
   })
 
   it('applies warning tone classes', () => {
     const wrapper = mount(AppChip, { props: { tone: 'warning' } })
-    expect(wrapper.classes()).toContain('bg-warning-soft')
-    expect(wrapper.classes()).toContain('text-warning-text')
+    expect(wrapper.classes()).toContain('k-pill--waiting')
   })
 
   it('applies danger tone classes', () => {
     const wrapper = mount(AppChip, { props: { tone: 'danger' } })
-    expect(wrapper.classes()).toContain('bg-danger-soft')
-    expect(wrapper.classes()).toContain('text-danger-text')
+    expect(wrapper.classes()).toContain('k-pill--error')
   })
 
   it('applies info tone classes', () => {
     const wrapper = mount(AppChip, { props: { tone: 'info' } })
-    expect(wrapper.classes()).toContain('bg-info-soft')
-    expect(wrapper.classes()).toContain('text-info-text')
+    expect(wrapper.classes()).toContain('k-pill--info')
   })
 
   it('defaults to neutral tone', () => {
     const wrapper = mount(AppChip)
-    expect(wrapper.classes()).toContain('bg-neutral-soft')
-    expect(wrapper.classes()).toContain('text-neutral-text')
+    expect(wrapper.classes()).toContain('k-pill--idle')
   })
 
   it('applies border class when bordered (default)', () => {
     const wrapper = mount(AppChip, { props: { tone: 'success' } })
     expect(wrapper.classes()).toContain('border')
-    expect(wrapper.classes()).toContain('border-success-line')
   })
 
   it('omits border class when bordered=false', () => {

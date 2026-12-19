@@ -23,7 +23,7 @@ async function documentOverflow(page: Page): Promise<{ x: number, y: number }> {
   })
 }
 
-for (const viewport of [{ width: 1560, height: 1050 }, { width: 1000, height: 700 }]) {
+for (const viewport of [{ width: 1560, height: 1050 }, { width: 1440, height: 900 }, { width: 1000, height: 700 }, { width: 390, height: 844 }]) {
   test.describe(`document never scrolls at ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport })
 
@@ -63,6 +63,12 @@ for (const viewport of [{ width: 1560, height: 1050 }, { width: 1000, height: 70
     test('on Insights with a chart below the fold', async ({ page }) => {
       await page.getByTestId('nav-item-insights').click()
       await expect(page.getByTestId('day-bar')).toHaveCount(BY_DAY.length)
+      expect(await documentOverflow(page)).toEqual({ x: 0, y: 0 })
+    })
+
+    test('with the Kontor session dock open', async ({ page }) => {
+      await page.getByTestId('topbar-dock').click()
+      await expect(page.getByTestId('kontor-dock')).toBeVisible()
       expect(await documentOverflow(page)).toEqual({ x: 0, y: 0 })
     })
 

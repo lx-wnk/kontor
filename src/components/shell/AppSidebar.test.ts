@@ -161,7 +161,7 @@ describe('appSidebar', () => {
 
     // Same box, same height class, whichever state it is in.
     for (const slot of [...collapsed.findAll('[data-testid="nav-group-slot"]'), ...expanded.findAll('[data-testid="nav-group-slot"]')])
-      expect(slot.classes()).toContain('h-7')
+      expect(slot.classes()).toContain('h-8')
   })
 
   it('the caption is the visible one once the rules are back to hairlines', async () => {
@@ -188,18 +188,18 @@ describe('appSidebar', () => {
     expect(nav.classes()).toContain('absolute')
 
     await nav.trigger('mouseenter')
-    expect(nav.classes()).toContain('w-[220px]')
+    expect(nav.classes()).toContain('w-[232px]')
     // Rail unchanged → the content behind it never reflows.
     expect(rail.classes()).toContain('w-[56px]')
-    expect(nav.classes()).toContain('shadow-[4px_0_16px_rgba(0,0,0,0.18)]')
+    expect(nav.classes()).toContain('shadow-[var(--shadow-overlay)]')
   })
 
   it('widens the rail instead of floating once pinned', async () => {
     const { AppSidebar, useSidebar } = await load()
     useSidebar().togglePinned()
     const w = mount(AppSidebar, { props })
-    expect(w.get('[data-testid="sidebar-rail"]').classes()).toContain('w-[220px]')
-    expect(w.get('nav').classes()).not.toContain('shadow-[4px_0_16px_rgba(0,0,0,0.18)]')
+    expect(w.get('[data-testid="sidebar-rail"]').classes()).toContain('w-[232px]')
+    expect(w.get('nav').classes()).not.toContain('shadow-[var(--shadow-overlay)]')
   })
 
   it('expands on keyboard focus and collapses when focus leaves the nav', async () => {
@@ -207,7 +207,7 @@ describe('appSidebar', () => {
     const w = mount(AppSidebar, { props })
     const nav = w.get('nav')
     await nav.trigger('focusin')
-    expect(nav.classes()).toContain('w-[220px]')
+    expect(nav.classes()).toContain('w-[232px]')
 
     await nav.trigger('focusout', { relatedTarget: document.createElement('button') })
     expect(nav.classes()).toContain('w-[56px]')
@@ -220,7 +220,7 @@ describe('appSidebar', () => {
     const w = mount(AppSidebar, { props })
     const nav = w.get('nav')
     await nav.trigger('mouseenter')
-    expect(nav.classes()).toContain('w-[220px]')
+    expect(nav.classes()).toContain('w-[232px]')
 
     await w.findAll('button').find(b => b.text().includes('Pipeline'))!.trigger('click')
     expect(nav.classes()).toContain('w-[56px]')
@@ -254,7 +254,7 @@ describe('appSidebar', () => {
 
     await nav.trigger('mouseleave')
     await nav.trigger('mouseenter')
-    expect(nav.classes()).toContain('w-[220px]')
+    expect(nav.classes()).toContain('w-[232px]')
   })
 
   it('leaves keyboard expansion untouched by a pointer suppression', async () => {
@@ -266,7 +266,7 @@ describe('appSidebar', () => {
     expect(nav.classes()).toContain('w-[56px]')
 
     await nav.trigger('focusin')
-    expect(nav.classes()).toContain('w-[220px]')
+    expect(nav.classes()).toContain('w-[232px]')
   })
 
   it('keeps the nav open while focus moves between its own items', async () => {
@@ -275,7 +275,7 @@ describe('appSidebar', () => {
     const nav = w.get('nav')
     await nav.trigger('focusin')
     await nav.trigger('focusout', { relatedTarget: nav.element.querySelector('button') })
-    expect(nav.classes()).toContain('w-[220px]')
+    expect(nav.classes()).toContain('w-[232px]')
   })
 
   it('lists the stored pages, the zentrale page as the Ops board, and opens one', async () => {
@@ -413,10 +413,10 @@ describe('appSidebar', () => {
     const { AppSidebar } = await load()
     const w = mount(AppSidebar, { props })
     const box = () => w.get('[data-testid="nav-new-page-slot"]')
-    expect(box().classes()).toContain('h-10')
+    expect(box().classes()).toContain('h-8')
     await w.get('[data-testid="nav-new-page"]').trigger('click')
     expect(box().find('[data-testid="nav-new-page-input"]').exists()).toBe(true)
-    expect(box().classes()).toContain('h-10')
+    expect(box().classes()).toContain('h-8')
   })
 
   // Disabled, not hidden, while unloaded: hiding it would shift the Insights group, and enabling early would save over a layout not yet arrived.

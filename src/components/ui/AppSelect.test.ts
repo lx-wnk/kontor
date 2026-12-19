@@ -101,7 +101,7 @@ describe('appSelect', () => {
     const w = mountSelect({ 'modelValue': 'a', options, 'class': 'w-full', 'data-testid': 'my-select' })
     const button = w.get('button')
     expect(button.classes()).toContain('w-full')
-    expect(button.classes()).toContain('bg-card')
+    expect(button.classes()).toContain('bg-[var(--surface-2)]')
     expect(button.attributes('data-testid')).toBe('my-select')
   })
 
