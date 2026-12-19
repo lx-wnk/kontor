@@ -86,12 +86,20 @@ test.describe('app shell', () => {
     await expect(field).toBeFocused()
   })
 
-  test('Ctrl+J and the topbar button toggle the Kontor session dock, but not while typing', async ({ page }) => {
+  test('Ctrl+J and the topbar button toggle the Kontor session dock, but not while typing elsewhere', async ({ page }) => {
     const toggle = page.getByTestId('topbar-dock')
     await expect(page.getByTestId('kontor-dock')).toHaveCount(0)
     await page.keyboard.press('Control+j')
     await expect(page.getByTestId('kontor-dock')).toBeVisible()
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    // The dock focuses its own field; Ctrl+J from there still closes it and focus returns to the toggle.
+    await expect(page.getByTestId('kontor-dock').locator('textarea')).toBeFocused()
+    await page.keyboard.press('Control+j')
+    await expect(page.getByTestId('kontor-dock')).toHaveCount(0)
+    await expect(toggle).toBeFocused()
+
+    await toggle.click()
+    await expect(page.getByTestId('kontor-dock')).toBeVisible()
     await toggle.click()
     await expect(page.getByTestId('kontor-dock')).toHaveCount(0)
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')
