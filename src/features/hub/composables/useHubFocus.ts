@@ -5,7 +5,7 @@ import { HUB_WIDGET, pageWithWidget, useWorkspace } from '@/features/workspace'
 
 export type HubTarget = { kind: 'note', path: string } | { kind: 'agent', pid: number }
 
-export const NO_HUB_PAGE_MESSAGE = 'No page shows the Zentrale hub; add the hub tile to a page.'
+export const NO_HUB_PAGE_MESSAGE = 'No page shows the hub; add the hub tile to a page.'
 
 export const hubFocusRequest: Ref<HubTarget | null> = ref(null)
 

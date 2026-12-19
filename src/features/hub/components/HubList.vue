@@ -50,11 +50,11 @@ const TOUCH_VERB: Record<NoteTouchKind, string> = { read: 'read', write: 'wrote'
     ref="panel"
     data-hub-layer
     role="dialog"
-    aria-label="Zentrale as a list"
+    aria-label="Hub as a list"
     class="absolute inset-x-[50px] bottom-[50px] top-[60px] z-20 overflow-auto rounded-[10px] border border-line-strong bg-card px-3.5 py-2.5 shadow-lg"
   >
     <div class="flex items-center justify-between gap-3">
-      <span class="text-[0.75rem] text-fg-mute">Zentrale as a list — the same content, for keyboard and screen readers</span>
+      <span class="text-[0.75rem] text-fg-mute">Hub as a list — the same content, for keyboard and screen readers</span>
       <button type="button" aria-label="Close list" class="cursor-pointer rounded px-1.5 text-fg-mute hover:text-fg" @click="emit('close')">
         ✕
       </button>

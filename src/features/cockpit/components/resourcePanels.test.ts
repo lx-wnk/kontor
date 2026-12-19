@@ -20,7 +20,7 @@ vi.mock('@/features/hub', () => ({
   notesInLens,
   STALE_AFTER_DAYS,
   focusInHub,
-  NO_HUB_PAGE_MESSAGE: 'No page shows the Zentrale hub; add the hub tile to a page.',
+  NO_HUB_PAGE_MESSAGE: 'No page shows the hub; add the hub tile to a page.',
 }))
 
 const { default: MemoryPanel } = await import('./MemoryPanel.vue')

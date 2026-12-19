@@ -24,7 +24,7 @@ function spec(id: WidgetId, title: string, def: [number, number], min: [number, 
 // rules import this without pulling in a single component.
 export const WIDGET_SPECS: Record<WidgetId, WidgetSpec> = {
   'kontor': spec('kontor', 'Kontor', [6, 1], [4, 1]),
-  'hub': spec('hub', 'Zentrale', [6, 11], [6, 6]),
+  'hub': spec('hub', 'Hub', [6, 11], [6, 6]),
   'live-work': spec('live-work', 'Live work', [3, 5], [3, 3]),
   'agents': spec('agents', 'Agents', [3, 3], [3, 2]),
   'pipeline': spec('pipeline', 'Pipeline', [3, 3], [3, 2]),

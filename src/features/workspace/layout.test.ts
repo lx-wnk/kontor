@@ -196,7 +196,7 @@ describe('parsing', () => {
   })
 
   it('refuses a layout without the zentrale page, duplicate ids, or a bad id', () => {
-    expect(validateLayout({ version: 1, pages: [{ id: 'other', title: 'O', tiles: [] }] })).toMatch(/zentrale/i)
+    expect(validateLayout({ version: 1, pages: [{ id: 'other', title: 'O', tiles: [] }] })).toBe('The Ops board page is missing.')
     expect(validateLayout({ version: 1, pages: [page(), page()] })).toMatch(/twice/i)
     expect(validateLayout({ version: 1, pages: [page(), { id: 'Bad Id', title: 'B', tiles: [] }] })).toMatch(/id/i)
   })

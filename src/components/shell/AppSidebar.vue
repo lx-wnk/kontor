@@ -122,7 +122,7 @@ async function createPage(event: KeyboardEvent): Promise<void> {
         >
           <span class="heading text-[var(--ink)] truncate leading-tight">Kontor</span>
           <span class="flex items-center gap-1 small text-[var(--ink-mute)] whitespace-nowrap" role="status">
-            <i class="k-dot" :class="live ? 'k-dot--working' : 'k-dot--waiting'" aria-hidden="true" />
+            <i class="k-dot" :class="{ 'k-dot--working': live }" aria-hidden="true" />
             {{ live ? 'Live · all systems normal' : 'Reconnecting…' }}
           </span>
         </div>

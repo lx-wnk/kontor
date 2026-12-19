@@ -227,6 +227,22 @@ describe('kontorDock shell', () => {
     w.unmount()
   })
 
+  it.each([['ctrlKey'], ['metaKey']])('cmd/Ctrl+J from its own field closes it (%s) without reaching the window', async (mod) => {
+    const opener = document.createElement('button')
+    opener.dataset.testid = 'topbar-dock'
+    document.body.appendChild(opener)
+    const onWindow = vi.fn()
+    window.addEventListener('keydown', onWindow)
+    const w = mountDock()
+    await input(w).trigger('keydown', { key: 'j', [mod]: true })
+    expect(dock.open.value).toBe(false)
+    expect(document.activeElement).toBe(opener)
+    // The shell's own toggle must not see it, or it would reopen the dock.
+    expect(onWindow).not.toHaveBeenCalled()
+    window.removeEventListener('keydown', onWindow)
+    w.unmount()
+  })
+
   it('shows suggestions and the greeting until a session transcript exists', async () => {
     const w = mountDock()
     expect(w.findAll('[data-testid="kontor-dock-suggestion"]')).toHaveLength(4)

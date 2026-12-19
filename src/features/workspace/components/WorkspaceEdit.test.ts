@@ -253,8 +253,10 @@ describe('workspace edit bar', () => {
 describe('page rename and delete', () => {
   const morning = { id: 'p-morning', title: 'Morning', tiles: [] }
 
-  it('offers neither rename nor delete for the Zentrale', () => {
+  it('offers neither rename nor delete for the Ops board, and names it by its UI title', () => {
     const w = mount(WorkspaceEditBar, { props: { page, refusal: null } })
+    expect(w.text()).toContain('Editing Ops board')
+    expect(w.text()).not.toContain('Zentrale')
     expect(w.find('[data-testid="workspace-rename"]').exists()).toBe(false)
     expect(w.find('[data-testid="workspace-delete-page"]').exists()).toBe(false)
     w.unmount()

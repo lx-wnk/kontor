@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import script from '../../../public/theme-init.js?raw'
+import { PALETTES } from '../../utils/themes'
 
 let lightMatches = false
 let mqlListener: (() => void) | null = null
@@ -79,4 +81,32 @@ describe('useTheme', () => {
     expect(document.documentElement.dataset.theme).toBe('plum-light')
     expect(t.palette.value).toBe('plum')
   })
+})
+
+// public/theme-init.js paints the theme before the app loads; it must pick what useTheme picks.
+describe('theme-init.js parity', () => {
+  const snapshot = () => [document.documentElement.dataset.theme, document.documentElement.classList.contains('dark')]
+  const prefs = [null, 'dark', 'light', 'system', 'bogus']
+  const palettes = [null, 'neon', ...PALETTES.map(p => p.id)]
+
+  for (const pref of prefs) {
+    for (const pal of palettes) {
+      for (const light of [false, true]) {
+        it(`theme=${pref} palette=${pal} osLight=${light}`, async () => {
+          if (pref)
+            localStorage.setItem('agent-theme', pref)
+          if (pal)
+            localStorage.setItem('agent-palette', pal)
+          lightMatches = light
+          // eslint-disable-next-line no-new-func
+          new Function(script)()
+          const early = snapshot()
+          document.documentElement.className = ''
+          document.documentElement.removeAttribute('data-theme')
+          await load()
+          expect(early).toEqual(snapshot())
+        })
+      }
+    }
+  }
 })

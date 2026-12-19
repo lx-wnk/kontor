@@ -36,7 +36,7 @@ into that section, and the release workflow refuses a tag that has none.
 - **Schedules** creates a schedule from the top bar's *New schedule* and shows each schedule's last result. Cloud routines (preview) moved here from Cloud sessions; while Preview features is off, a hint points to Settings › Advanced.
 - The needs-you strip (above Know-how, GitHub, Pipeline, Schedules, Insights and History; on Fleet it holds plan reviews) lists one compact row per item with its actions inline, as Zentrale's *Needs you* card does; the hub keeps the full card.
 - **Insights Overview** has a labelled cost axis and *Top tool sequences*, the workflow patterns formerly under Settings › Analytics, with *Refresh* to recompute them.
-- Agent-to-note references, and the hub's agent-to-note edges, also come from Read, Edit, Write and MultiEdit calls on vault files on disk and from Kontor's own `obsidian_read` / `obsidian_write` tools.
+- Agent-to-note references, and the hub's agent-to-note edges, also come from Read, Edit, Write and MultiEdit calls on vault files on disk and from Kontor's own `obsidian_read` / `obsidian_write` tools. NotebookEdit calls are not counted: a notebook is not a vault note.
 
 ### Removed
 
@@ -51,6 +51,15 @@ into that section, and the release workflow refuses a tag that has none.
 - The desktop window, its error dialogs, the non-macOS hint (now `kontor serve`), the login page and the hook decision reasons say "Kontor" instead of the old "Agent Dashboard" name.
 - The palette's search field takes focus when the palette opens.
 - **A missing or logged-out GitHub CLI no longer reads as a boot failure in Settings.** The Token source hint said the server refuses to start; it stays up with GitHub off and the reason in the log.
+- `Cmd+J` / `Ctrl+J` closes the Kontor session dock from its own text field too, and focus returns to the top bar toggle.
+- Light themes and the Graphite, Forest and Plum palettes no longer open with a flash of the dark Kontor theme: `theme-init.js` sets the theme before first paint.
+- The Pipeline nav count counts open tasks only, not done and cancelled ones.
+- GitHub: an *Exclude* or *Undo* made while the page was still loading no longer shows the rows from before the change, so *Undo* restores the right list; a *Refresh* made during a load is no longer dropped.
+- Fleet: tracking a Remote Control session keeps it under *Remote control*, and the claude.ai and Remote Control list refreshes every 30 seconds while Fleet is open and visible, and when the window regains focus.
+- The Zentrale's *Know-how* card shows a loading line, or the error, until the vault has answered, instead of asking you to connect a vault.
+- Gold marks only what needs you: the GitHub nav count, the sidebar's *Reconnecting…* dot, send errors in needs-you rows, the Ops board's edit refusals and the Ops board GitHub panel's errors (now red) and refusals (now blue) no longer use it, and the triage band's *Needs you* count is gold like every other. Secondary text in needs-you rows uses a stronger ink so it keeps 4.5:1 contrast on the gold card.
+- The hub and the Ops board are called *Hub* and *Ops board* in their labels, tile title and messages, including to screen readers, instead of *Zentrale*, which is the landing page.
+- PRIVACY.md lists every route that reads the Obsidian vault, including the Know-how note route that sends note bodies to the browser.
 
 ## [0.3.0] - 2026-12-18
 

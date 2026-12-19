@@ -119,16 +119,20 @@ export function cloudRows(
     const remote = remoteById.get(s.sessionId)
     const repository = remote?.repository ?? ''
     const spawner = account?.spawners.find(sp => sp.id === s.spawnerId)
+    // Tracking a Remote Control session keeps it what it is: a session on a computer, not in the cloud.
+    const bridge = remote?.environmentKind === 'bridge'
     return {
       ...base(s.lastMessageAt ?? s.updatedAt, s.createdAt),
       key: s.sessionId,
-      kind: 'cloud',
+      kind: bridge ? 'remote' : 'cloud',
       status: s.lastError ? 'error' : (remote && isRunning(remote) ? 'working' : 'idle'),
-      project: repository ? repoName(repository) : 'Cloud session',
-      projectKey: repository || 'cloud',
-      projectLabel: repository ? repoName(repository) : 'Cloud session',
+      project: repository ? repoName(repository) : (bridge ? 'Remote control' : 'Cloud session'),
+      projectKey: repository || (bridge ? 'remote' : 'cloud'),
+      projectLabel: repository ? repoName(repository) : (bridge ? 'Remote control' : 'Cloud session'),
       title: s.title,
-      where: account ? `Cloud · ${accountName(account.configDir)}` : 'Cloud · Unknown account',
+      where: bridge
+        ? `Remote control${remote.connectionStatus === 'disconnected' ? ' · offline' : ''}`
+        : account ? `Cloud · ${accountName(account.configDir)}` : 'Cloud · Unknown account',
       doing: s.lastError || s.lastMessage || (remote ? remoteDoing(remote) : 'Idle'),
       model: shortModel(remote?.model || null),
       spawnerId: s.spawnerId,

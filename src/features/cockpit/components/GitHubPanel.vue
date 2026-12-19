@@ -96,7 +96,7 @@ async function confirmMerge(pr: { repo: string, number: number, title: string })
   try {
     await mergePullRequest(pr.repo, pr.number)
     pending.value = null
-    await fetchSummary()
+    await fetchSummary({ afterWrite: true })
   }
   catch (e) {
     // A 403 is this server refusing, and both of its causes are the operator's
@@ -126,7 +126,7 @@ const message = computed(() => {
     <p
       v-if="repoFailures.length > 0"
       data-testid="cockpit-github-partial-failure"
-      class="text-[0.75rem] rounded-md px-3 py-2 mb-2 bg-warning-soft text-warning-text"
+      class="text-[0.75rem] rounded-md px-3 py-2 mb-2 bg-danger-soft text-danger-text"
       role="alert"
     >
       {{ repoFailures.join('; ') }}
@@ -221,7 +221,7 @@ const message = computed(() => {
       v-if="mergeError"
       data-testid="cockpit-github-merge-error"
       role="alert"
-      class="text-[0.75rem] rounded-md px-3 py-2 mt-2 bg-warning-soft text-warning-text"
+      class="text-[0.75rem] rounded-md px-3 py-2 mt-2 bg-danger-soft text-danger-text"
     >
       {{ mergeError }}
     </p>

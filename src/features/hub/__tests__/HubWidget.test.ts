@@ -284,7 +284,7 @@ async function pressFocused(key: string): Promise<KeyboardEvent> {
   return e
 }
 
-const LIST = '[role="dialog"][aria-label="Zentrale as a list"]'
+const LIST = '[role="dialog"][aria-label="Hub as a list"]'
 
 describe('hubWidget', () => {
   it('draws the stage at the overview level with one button per live agent and the docked queue', async () => {
@@ -995,7 +995,7 @@ describe('hubWidget', () => {
     await press(w, 'L')
     const row = w.findAll('[data-testid="hub-list-agent"]').find(r => r.attributes('aria-label') === 'Web App, Quiet')!
     await row.trigger('click')
-    expect(w.find('[aria-label="Zentrale as a list"]').exists()).toBe(false)
+    expect(w.find('[aria-label="Hub as a list"]').exists()).toBe(false)
     expect(w.find('[role="dialog"][aria-label="Web App"]').exists()).toBe(true)
     expect(scale(w)).toBeCloseTo(3)
     w.unmount()

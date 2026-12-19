@@ -110,7 +110,7 @@ test('L lists the agents and recently touched notes, and Escape dismisses the no
   await page.goto('/', { waitUntil: 'domcontentloaded' })
 
   const stage = page.getByTestId('hub-stage')
-  const list = page.getByRole('dialog', { name: 'Zentrale as a list' })
+  const list = page.getByRole('dialog', { name: 'Hub as a list' })
   await stage.press('l')
   await expect(list).toBeVisible()
   await expect(list.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible()
@@ -187,7 +187,7 @@ test('L lists the notes an agent touched under that agent, and only notes on the
   await page.goto('/', { waitUntil: 'domcontentloaded' })
 
   await page.getByTestId('hub-stage').press('l')
-  const rows = page.getByRole('dialog', { name: 'Zentrale as a list' }).getByTestId('hub-list-agent-note')
+  const rows = page.getByRole('dialog', { name: 'Hub as a list' }).getByTestId('hub-list-agent-note')
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toHaveAttribute('aria-label', /^note-0, read /)
   await expect(rows.nth(1)).toHaveAttribute('aria-label', /^note-1, wrote /)

@@ -131,6 +131,8 @@ onMounted(() => {
     aria-labelledby="kontor-dock-title"
     class="ks"
     @keydown.esc.stop="close"
+    @keydown.ctrl.j.exact.prevent.stop="close"
+    @keydown.meta.j.exact.prevent.stop="close"
   >
     <header class="ks__head">
       <div class="min-w-0 flex-1">

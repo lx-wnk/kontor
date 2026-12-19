@@ -50,7 +50,7 @@ async function exclude(repo: string) {
     const previous = settings.items.value.find(s => s.key === KEY_EXCLUDE)?.value ?? ''
     const before = inbox.items.value.length
     await settings.update(KEY_EXCLUDE, addExclude(previous, repo))
-    await inbox.fetchSummary()
+    await inbox.fetchSummary({ afterWrite: true })
     undos.value.push({ repo, previous, hidden: Math.max(0, before - inbox.items.value.length) })
     clearTimeout(undoTimer)
     undoTimer = setTimeout(() => (undos.value = []), UNDO_MS)
@@ -70,7 +70,7 @@ async function undoExclude() {
     clearTimeout(undoTimer)
     if (undos.value.length)
       undoTimer = setTimeout(() => (undos.value = []), UNDO_MS)
-    await inbox.fetchSummary()
+    await inbox.fetchSummary({ afterWrite: true })
   }
   catch (e) {
     // The entry stays, so Undo can be retried.

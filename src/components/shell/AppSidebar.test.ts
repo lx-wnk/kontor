@@ -173,6 +173,8 @@ describe('appSidebar', () => {
     useSidebar().togglePinned()
     const w = mount(AppSidebar, { props: { ...props, live: false } })
     expect(w.text()).toContain('Reconnecting')
+    // Gold means needs you; a reconnect is not that, so the dot stays neutral.
+    expect(w.get('[data-testid="sidebar-brand"] .k-dot').classes()).toEqual(['k-dot'])
   })
 
   it('the rule is the visible one when collapsed', async () => {

@@ -12,7 +12,7 @@ import { agentLabel, recentWrites } from './zentrale'
 
 const NOTE_ROWS = 3
 
-const { refs, configured } = useNoteRefs()
+const { refs, configured, error, loaded } = useNoteRefs()
 const { agents } = useAgents({ autoStart: false })
 const { activeView } = useViewState()
 const openSettings = inject(OPEN_SETTINGS, undefined)
@@ -40,7 +40,14 @@ function openAll() {
         All notes <span aria-hidden="true" class="z-chevron">›</span>
       </button>
     </div>
-    <div v-if="!configured" class="z-empty">
+    <p v-if="!loaded" class="k-card__body small text-fg-mute" role="status">
+      Loading notes…
+    </p>
+    <!-- A failed read says nothing about whether a vault is set up, so it never asks to connect one. -->
+    <p v-else-if="error && !configured" data-testid="zentrale-knowhow-error" class="k-card__body small text-danger-text" role="alert">
+      {{ error }}
+    </p>
+    <div v-else-if="!configured" class="z-empty">
       <p class="body text-fg-soft">
         Connect your Obsidian vault to see the notes your agents read and write.
       </p>

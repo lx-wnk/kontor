@@ -25,7 +25,7 @@ describe('hubList', () => {
   it('is a labelled dialog that takes focus on its first button', () => {
     const w = mountList()
     const panel = w.get('[role="dialog"]')
-    expect(panel.attributes('aria-label')).toBe('Zentrale as a list')
+    expect(panel.attributes('aria-label')).toBe('Hub as a list')
     expect(panel.attributes('data-hub-layer')).toBeDefined()
     expect(document.activeElement).toBe(w.findAll('button')[0].element)
     w.unmount()

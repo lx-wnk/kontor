@@ -57,7 +57,7 @@ async function openPipeline(page: import('@playwright/test').Page) {
 }
 
 test.describe('Pipeline board', () => {
-  test('renders a task in the Implementation column', async ({ page }) => {
+  test('shows the Implementation stage on a task card', async ({ page }) => {
     await stubPipelineBoard(page)
     await openPipeline(page)
 

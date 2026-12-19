@@ -67,14 +67,24 @@ export function useGitHubSummary() {
 
   // Concurrent callers share one request: one summary costs nine GitHub searches.
   let inflight: Promise<void> | null = null
+  let inflightRefresh = false
 
   // `refresh` asks the server to skip its short search cache (an explicit user
-  // action only).
-  function fetchSummary(opts?: { refresh?: boolean }): Promise<void> {
-    inflight ??= load(opts?.refresh ?? false).finally(() => {
-      inflight = null
+  // action only). `afterWrite` is for a caller that has just changed what the
+  // summary shows (exclude, undo, merge): a request already in flight was sent
+  // before that write, so it must not answer for it. Either case queues a new
+  // load behind the one in flight instead of joining it.
+  function fetchSummary(opts: { refresh?: boolean, afterWrite?: boolean } = {}): Promise<void> {
+    const refresh = opts.refresh ?? false
+    if (inflight && !opts.afterWrite && (inflightRefresh || !refresh))
+      return inflight
+    const next: Promise<void> = (inflight ? inflight.then(() => load(refresh)) : load(refresh)).finally(() => {
+      if (inflight === next)
+        inflight = null
     })
-    return inflight
+    inflight = next
+    inflightRefresh = refresh
+    return next
   }
 
   async function load(refresh: boolean): Promise<void> {

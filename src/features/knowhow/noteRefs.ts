@@ -49,6 +49,8 @@ export async function fetchNote(path: string): Promise<VaultNote> {
 const refs = shallowRef<NoteRef[]>([])
 const configured = ref(false)
 const error = ref<string | null>(null)
+// True once any fetch has answered, so "not asked yet" never reads as "no vault".
+const loaded = ref(false)
 let users = 0
 let lastFetchMs = Number.NEGATIVE_INFINITY
 
@@ -63,6 +65,7 @@ async function refresh(): Promise<void> {
   catch (err) {
     error.value = errorMessage(err)
   }
+  loaded.value = true
 }
 
 function refreshIfStale(): void {
@@ -106,5 +109,5 @@ export function useNoteRefs() {
       }
     })
   }
-  return { refs, byPath, bySession, configured, error, refresh }
+  return { refs, byPath, bySession, configured, error, loaded, refresh }
 }

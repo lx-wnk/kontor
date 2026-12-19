@@ -633,7 +633,7 @@ watch(hubFocusRequest, (target) => {
   <section
     ref="hub"
     data-testid="hub"
-    aria-label="Zentrale"
+    aria-label="Hub"
     class="relative h-full min-h-[34rem] overflow-hidden rounded-xl border border-line bg-card md:min-h-0"
     @keydown.escape="onEscape"
   >
@@ -643,7 +643,7 @@ watch(hubFocusRequest, (target) => {
       tabindex="0"
       role="application"
       aria-roledescription="zoomable map"
-      aria-label="Zentrale. Arrow keys pan, plus and minus zoom, 0 shows all, F widens, L lists."
+      aria-label="Hub. Arrow keys pan, plus and minus zoom, 0 shows all, F widens, L lists."
       :data-level="level"
       class="absolute inset-0 touch-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-accent"
       :class="dragging ? 'cursor-grabbing' : 'cursor-grab'"
