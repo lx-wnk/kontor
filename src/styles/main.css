@@ -1,39 +1,17 @@
 @import "tailwindcss";
-
-@font-face {
-  font-family: 'Fira Code';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('firacode/distr/woff2/FiraCode-Regular.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Fira Code';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('firacode/distr/woff2/FiraCode-Medium.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Fira Code';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('firacode/distr/woff2/FiraCode-SemiBold.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Fira Code';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('firacode/distr/woff2/FiraCode-Bold.woff2') format('woff2');
-}
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
+@import "./tokens.css";
+@import "./components.css";
 
 /* Dark mode activated by class="dark" on <html> */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-mono: 'Fira Code', 'SF Mono', 'Cascadia Code', 'Menlo', monospace;
+  /* --font-sans / --font-mono come from tokens.css (unlayered, so they beat the Tailwind defaults) */
   --shadow-card-hover: var(--card-hover-shadow);
   --shadow-modal: var(--modal-shadow);
 }
@@ -59,6 +37,9 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-contrast: var(--accent-contrast);
   --color-ring: var(--ring);
+  --color-on-success: var(--on-success);
+  --color-on-danger: var(--on-danger);
+  --color-on-warning: var(--on-warning);
   /* Status families: success / warning / danger / info / neutral */
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
@@ -85,107 +66,49 @@
   --color-neutral-line: var(--neutral-line);
 }
 
+/*
+ * Legacy alias layer (R1). Every variable the 44 `dark:` files and older components
+ * read keeps a value in all eight themes by pointing at a token from tokens.css.
+ * `data-theme` lives on <html>, so the references resolve per theme.
+ */
 :root {
-  --card-hover-shadow: 0 4px 12px rgba(0,0,0,0.08);
-  --modal-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
-  /* Surfaces — calm light: soft, low-contrast chrome */
-  --app: var(--color-slate-50);
-  --card: #ffffff;
-  --raised: var(--color-slate-100);
-  /* Borders — alpha, so they read the same on --app, --card and --raised; on --card they match the old solid slate-200 / slate-300 */
-  --line: color-mix(in oklch, var(--color-slate-400) 24%, transparent);
-  --line-strong: color-mix(in oklch, var(--color-slate-400) 45%, transparent);
-  /* Text hierarchy — WCAG AA audit (2026-06-29), worst-case surface --raised:
-     fg 17.6:1 (AAA), soft 10.9:1 (AAA), mute 7.3:1 (AAA), faint 4.97:1 (AA). All pass. */
-  --fg: var(--color-slate-900);
-  --fg-soft: var(--color-slate-700);
-  --fg-mute: var(--color-slate-600);
-  /* faint off slate-500 (fails AA 4.34:1 on --raised) -> 4.97:1 */
-  --fg-faint: #5c6b7d;
-  /* Accent — indigo */
-  --accent: var(--color-indigo-600);
-  --accent-soft: var(--color-indigo-100);
-  --accent-contrast: #ffffff;
-  --ring: var(--color-blue-500);
-  /* Status tokens — light values reproduce existing hardcoded Tailwind steps.
-     --success darkened green-600 -> green-700: text-white on bg-success (AppButton
-     success variant, PromptInput approve button) was ~3.2:1, below WCAG 1.4.3's
-     4.5:1 for body text. Not overridden in .dark, so this covers both themes. */
-  --success: var(--color-green-700);
-  --success-soft: #dcfce7;
-  --success-text: var(--color-green-600);
-  --success-dot: var(--color-green-400);
-  --success-line: var(--color-green-200);
-  --warning: var(--color-yellow-500);
-  --warning-soft: #fef9c3;
-  --warning-text: var(--color-yellow-700);
-  --warning-dot: var(--color-yellow-600);
-  --warning-line: var(--color-yellow-200);
-  --danger: var(--color-red-600);
-  --danger-soft: #fee2e2;
-  --danger-text: var(--color-red-600);
-  --danger-dot: var(--color-red-400);
-  --danger-line: var(--color-red-200);
-  --info: var(--color-blue-600);
-  --info-soft: #dbeafe;
-  --info-text: var(--color-blue-600);
-  --info-dot: var(--color-blue-400);
-  --info-line: var(--color-blue-300);
-  --neutral-soft: var(--color-slate-100);
-  --neutral-text: var(--color-slate-600);
-  --neutral-line: var(--color-slate-200);
-  --hub-bg: radial-gradient(circle at 50% 50%, var(--color-slate-100) 0, var(--app) 72%);
-  --halo: var(--color-sky-500);
-  --sector-0: #4f6bed;
-  --sector-1: #16a36a;
-  --sector-2: #e06c55;
-  --sector-3: #8b67e0;
-  --sector-4: #c9921a;
-  --sector-5: #0f8fa3;
-  --sector-6: #d0537f;
-  --sector-7: #6b7a2a;
-}
-
-.dark {
-  --card-hover-shadow: 0 2px 12px rgba(0,0,0,0.3);
-  /* Calm dark: deeper background so content lifts via subtle surfaces, not hard borders */
-  --app: #0b0e14;
-  --card: #12151c;
-  --raised: #1c212b;
-  /* Alpha, matching the old #232a37 / #2a313e on --card, and still visible on --raised where the solid ones vanished */
-  --line: color-mix(in oklch, var(--color-slate-500) 22%, transparent);
-  --line-strong: color-mix(in oklch, var(--color-slate-500) 30%, transparent);
-  /* Text hierarchy — WCAG AA audit (2026-06-29), worst-case surface --raised:
-     fg 44:1, soft 38:1, mute 30:1 (AAA), faint 5.9:1 (AA). All pass. */
-  --fg: var(--color-slate-100);
-  --fg-soft: var(--color-slate-200);
-  --fg-mute: var(--color-slate-300);
-  --fg-faint: var(--color-slate-400);
-  --accent: var(--color-indigo-400);
-  --accent-soft: rgba(129, 140, 248, 0.14);
-  --accent-soft: color-mix(in oklch, var(--color-indigo-400) 14%, transparent);
-  /* Status tokens — dark values reproduce existing hardcoded dark: steps */
-  --success-soft: color-mix(in oklch, var(--color-green-400) 16%, transparent);
-  --success-text: var(--color-green-400);
-  --success-dot: var(--color-green-400);
-  --success-line: var(--color-green-700);
-  --warning-soft: color-mix(in oklch, var(--color-yellow-400) 16%, transparent);
-  --warning-text: var(--color-yellow-400);
-  --warning-dot: var(--color-yellow-400);
-  --warning-line: var(--color-yellow-700);
-  --danger-soft: color-mix(in oklch, var(--color-red-400) 16%, transparent);
-  --danger-text: var(--color-red-400);
-  --danger-dot: var(--color-red-400);
-  --danger-line: var(--color-red-700);
-  --info-soft: color-mix(in oklch, var(--color-blue-400) 16%, transparent);
-  --info-text: var(--color-blue-400);
-  --info-dot: var(--color-blue-400);
-  --info-line: var(--color-blue-700);
-  --neutral-soft: var(--color-slate-800);
-  --neutral-text: var(--color-slate-400);
-  --neutral-line: var(--color-slate-700);
-  --hub-bg: radial-gradient(circle at 50% 50%, #131821 0, var(--app) 72%);
-  --halo: #9fe0ff;
+  --card-hover-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+  --modal-shadow: var(--shadow-overlay);
+  --app: var(--bg);
+  --card: var(--surface-1);
+  --raised: var(--surface-2);
+  --fg: var(--ink);
+  --fg-soft: var(--ink-soft);
+  --fg-mute: var(--ink-mute);
+  --fg-faint: var(--ink-mute);
+  --accent: var(--info);
+  --accent-soft: var(--info-soft);
+  --accent-contrast: var(--on-ink);
+  --ring: var(--focus);
+  --on-success: var(--on-ink);
+  --on-warning: var(--on-signal);
+  --success: var(--patina);
+  --success-soft: var(--patina-soft);
+  --success-text: var(--patina);
+  --success-dot: var(--patina);
+  --success-line: color-mix(in oklch, var(--patina) 40%, transparent);
+  --warning: var(--signal-fill);
+  --warning-soft: var(--signal-soft);
+  --warning-text: var(--signal);
+  --warning-dot: var(--signal-fill);
+  --warning-line: color-mix(in oklch, var(--signal-fill) 45%, transparent);
+  --danger-text: var(--danger);
+  --danger-dot: var(--danger);
+  --danger-line: color-mix(in oklch, var(--danger) 40%, transparent);
+  --info-text: var(--info);
+  --info-dot: var(--info);
+  --info-line: color-mix(in oklch, var(--info) 40%, transparent);
+  --neutral-soft: var(--surface-2);
+  --neutral-text: var(--ink-mute);
+  --neutral-line: var(--line-strong);
+  --hub-bg: radial-gradient(circle at 50% 50%, var(--surface-2) 0, var(--bg) 72%);
+  --halo: var(--info);
+  /* Sector hues per mode; the default theme is dark, like tokens.css. */
   --sector-0: #7c9cff;
   --sector-1: #3ddc97;
   --sector-2: #f59e8b;
@@ -194,6 +117,18 @@
   --sector-5: #5fd4e8;
   --sector-6: #ff8fb8;
   --sector-7: #b9d46a;
+}
+
+[data-theme="light"], [data-theme$="-light"] {
+  --card-hover-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --sector-0: #4f6bed;
+  --sector-1: #16a36a;
+  --sector-2: #e06c55;
+  --sector-3: #8b67e0;
+  --sector-4: #c9921a;
+  --sector-5: #0f8fa3;
+  --sector-6: #d0537f;
+  --sector-7: #6b7a2a;
 }
 
 /*
