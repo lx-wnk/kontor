@@ -36,7 +36,10 @@ onBeforeUnmount(() => {
   clearTimeout(undoTimer)
 })
 
-const undo = ref<{ repo: string, previous: string, hidden: number } | null>(null)
+// A stack, so a second exclude never drops the first one's Undo: each entry
+// holds the stored value from before its own write.
+const undos = ref<{ repo: string, previous: string, hidden: number }[]>([])
+const undo = computed(() => undos.value.at(-1) ?? null)
 const actionError = ref('')
 
 async function exclude(repo: string) {
@@ -48,9 +51,9 @@ async function exclude(repo: string) {
     const before = inbox.items.value.length
     await settings.update(KEY_EXCLUDE, addExclude(previous, repo))
     await inbox.fetchSummary()
-    undo.value = { repo, previous, hidden: Math.max(0, before - inbox.items.value.length) }
+    undos.value.push({ repo, previous, hidden: Math.max(0, before - inbox.items.value.length) })
     clearTimeout(undoTimer)
-    undoTimer = setTimeout(() => (undo.value = null), UNDO_MS)
+    undoTimer = setTimeout(() => (undos.value = []), UNDO_MS)
   }
   catch (e) {
     actionError.value = errorMessage(e, `Could not exclude ${repo}`)
@@ -61,13 +64,16 @@ async function undoExclude() {
   const u = undo.value
   if (!u)
     return
-  undo.value = null
-  clearTimeout(undoTimer)
   try {
     await settings.update(KEY_EXCLUDE, u.previous)
+    undos.value.pop()
+    clearTimeout(undoTimer)
+    if (undos.value.length)
+      undoTimer = setTimeout(() => (undos.value = []), UNDO_MS)
     await inbox.fetchSummary()
   }
   catch (e) {
+    // The entry stays, so Undo can be retried.
     actionError.value = errorMessage(e, `Could not restore ${u.repo}`)
   }
 }
@@ -93,7 +99,7 @@ const notice = computed(() => {
       <button type="button" class="k-btn k-btn--ghost k-btn--sm" data-testid="github-manage" @click="openSettings?.('github')">
         Manage
       </button>
-      <button type="button" class="k-btn k-btn--secondary" data-testid="github-refresh" :disabled="inbox.loading.value" @click="inbox.fetchSummary()">
+      <button type="button" class="k-btn k-btn--secondary" data-testid="github-refresh" :disabled="inbox.loading.value" @click="inbox.fetchSummary({ refresh: true })">
         {{ inbox.loading.value ? 'Refreshing…' : 'Refresh' }}
       </button>
     </div>

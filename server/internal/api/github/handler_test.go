@@ -891,3 +891,42 @@ func TestSummaryReadsExcludePerRequest(t *testing.T) {
 	exclude = []string{}
 	require.Equal(t, []string{"noisy/app"}, repoNames())
 }
+
+// Two summaries inside the cache window run the searches once, yet a changed
+// github.exclude still applies to the second one; ?refresh=1 searches again.
+func TestSummaryReusesSearchesButAppliesExcludeAndRefresh(t *testing.T) {
+	exclude := []string{}
+	var searches int
+	h, grants, ctx := newEnvWithConfig(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/search/issues") {
+			searches++
+			searchItems(w, r, []map[string]any{{
+				"number": 5, "title": "t", "html_url": "u", "updated_at": "2026-09-01T00:00:00Z",
+				"repository_url": "https://api.github.com/repos/noisy/app",
+			}}, "is:pr", "involves")
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"items": []any{}})
+	}, githubapp.Config{ExcludeFunc: func() []string { return exclude }})
+	allowGlobally(t, grants, ctx, githubapp.CapabilityRead)
+
+	repos := func(path string) int {
+		rec := do(t, h, http.MethodGet, path, "")
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		var body struct {
+			Repos []struct{ Repo string } `json:"repos"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		return len(body.Repos)
+	}
+	require.Equal(t, 1, repos("/api/github/summary"))
+	first := searches
+	require.Positive(t, first)
+
+	exclude = []string{"noisy/*"}
+	require.Equal(t, 0, repos("/api/github/summary"), "exclude applies on the very next request")
+	require.Equal(t, first, searches, "no second search round inside the window")
+
+	require.Equal(t, 0, repos("/api/github/summary?refresh=1"))
+	require.Greater(t, searches, first, "refresh searches again")
+}

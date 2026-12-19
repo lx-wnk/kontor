@@ -55,7 +55,7 @@ describe('gitHubView', () => {
   it('excludes a repository live and Undo restores the previous list exactly', async () => {
     const w = await mountView()
     await w.get('[data-testid="github-row-menu"]').trigger('click')
-    await w.get('[data-testid="github-exclude"]').trigger('click')
+    await w.get('[data-testid="github-row-exclude"]').trigger('click')
     await flushPromises()
     expect(writes).toEqual(['old/one, noisy/app'])
     expect(w.text()).not.toContain('Noisy PR')
@@ -67,5 +67,39 @@ describe('gitHubView', () => {
     expect(exclude).toBe('old/one')
     expect(w.text()).toContain('Noisy PR')
     expect(w.find('[data-testid="github-undo-bar"]').exists()).toBe(false)
+  })
+
+  it('opens with one summary request, even when the page and the store both ask', async () => {
+    await mountView()
+    const summaryCalls = vi.mocked(fetch).mock.calls.filter(c => String(c[0]).startsWith('/api/github/summary'))
+    expect(summaryCalls).toHaveLength(1)
+  })
+
+  it('keeps the first Undo when a second exclude follows, and keeps the bar when restoring fails', async () => {
+    const w = await mountView()
+    // the first exclude removes noisy/app; the remaining row is mine/app (via All)
+    await w.get('[data-testid="github-row-menu"]').trigger('click')
+    await w.get('[data-testid="github-row-exclude"]').trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    await w.get('[data-testid="github-row-menu"]').trigger('click')
+    await w.get('[data-testid="github-row-exclude"]').trigger('click')
+    await flushPromises()
+    expect(writes).toEqual(['old/one, noisy/app', 'old/one, noisy/app, mine/app'])
+
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 500 }))))
+    await w.get('[data-testid="github-undo"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="github-undo-bar"]').exists()).toBe(true)
+    expect(w.find('[data-testid="github-action-error"]').exists()).toBe(true)
+
+    vi.stubGlobal('fetch', vi.fn(fakeFetch))
+    await w.get('[data-testid="github-undo"]').trigger('click')
+    await flushPromises()
+    expect(exclude).toBe('old/one, noisy/app')
+    expect(w.get('[data-testid="github-undo-bar"]').text()).toContain('Excluded noisy/app')
+    await w.get('[data-testid="github-undo"]').trigger('click')
+    await flushPromises()
+    expect(exclude).toBe('old/one')
   })
 })

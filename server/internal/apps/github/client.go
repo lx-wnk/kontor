@@ -13,7 +13,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/lx-wnk/kontor/server/internal/validation"
 )
@@ -144,6 +147,10 @@ type Client struct {
 	excluded map[string]bool // lower-cased owner/name or owner/*
 	// excludeFn, when non-nil, is the live source of the exclude list.
 	excludeFn func() []string
+
+	cacheMu sync.Mutex
+	cache   map[string]cachedHits
+	flight  singleflight.Group
 }
 
 // NewClient validates cfg and builds a Client.
@@ -184,6 +191,7 @@ func NewClient(cfg Config) (*Client, error) {
 		watched:   make(map[string]string, len(cfg.Watch)),
 		excluded:  excludeSet(cfg.Exclude),
 		excludeFn: cfg.ExcludeFunc,
+		cache:     map[string]cachedHits{},
 	}
 	for _, r := range cfg.Watch {
 		c.watched[strings.ToLower(r)] = r
@@ -469,6 +477,70 @@ func (c *Client) involved(ctx context.Context, searches []involvedSearch) ([]Inv
 // searchOpen runs one search and drops every hit github.exclude covers, so an
 // excluded repository never reaches a caller whatever the query asked for.
 func (c *Client) searchOpen(ctx context.Context, query string) ([]InvolvedItem, error) {
+	hits, err := c.cachedSearch(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	// Exclusion and display spelling are applied after the cache, so a changed
+	// github.exclude or github.repos applies to the very next call.
+	out := make([]InvolvedItem, 0, len(hits))
+	for _, h := range hits {
+		if c.isExcluded(h.Repo) {
+			continue
+		}
+		h.Repo = c.display(h.Repo)
+		out = append(out, h)
+	}
+	return out, nil
+}
+
+// searchCacheTTL is how long one search's raw answer is reused. GitHub allows
+// 30 search requests a minute and one summary costs nine.
+const searchCacheTTL = 60 * time.Second
+
+type freshKey struct{}
+
+// WithFreshSearch makes the searches under ctx bypass the cache (an explicit
+// refresh); their answers still replace the cached ones.
+func WithFreshSearch(ctx context.Context) context.Context {
+	return context.WithValue(ctx, freshKey{}, true)
+}
+
+type cachedHits struct {
+	hits []InvolvedItem
+	at   time.Time
+}
+
+// cachedSearch returns one search's raw hits (excluded repositories included),
+// reusing an answer younger than searchCacheTTL and sharing one in-flight
+// request between concurrent callers. Failures are never cached.
+func (c *Client) cachedSearch(ctx context.Context, query string) ([]InvolvedItem, error) {
+	fresh, _ := ctx.Value(freshKey{}).(bool)
+	if !fresh {
+		c.cacheMu.Lock()
+		e, ok := c.cache[query]
+		c.cacheMu.Unlock()
+		if ok && time.Since(e.at) < searchCacheTTL {
+			return e.hits, nil
+		}
+	}
+	v, err, _ := c.flight.Do(query, func() (any, error) {
+		hits, err := c.rawSearch(ctx, query)
+		if err != nil {
+			return nil, err
+		}
+		c.cacheMu.Lock()
+		c.cache[query] = cachedHits{hits: hits, at: time.Now()}
+		c.cacheMu.Unlock()
+		return hits, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.([]InvolvedItem), nil
+}
+
+func (c *Client) rawSearch(ctx context.Context, query string) ([]InvolvedItem, error) {
 	var raw struct {
 		Items []struct {
 			Number        int       `json:"number"`
@@ -489,11 +561,11 @@ func (c *Client) searchOpen(ctx context.Context, query string) ([]InvolvedItem, 
 	out := make([]InvolvedItem, 0, len(raw.Items))
 	for _, item := range raw.Items {
 		repo := repoFromAPIURL(item.RepositoryURL)
-		if repo == "" || c.isExcluded(repo) {
+		if repo == "" {
 			continue
 		}
 		out = append(out, InvolvedItem{
-			Repo: c.display(repo), Number: item.Number, Title: item.Title, Author: item.User.Login,
+			Repo: repo, Number: item.Number, Title: item.Title, Author: item.User.Login,
 			URL: item.HTMLURL, Draft: item.Draft, UpdatedAt: item.UpdatedAt,
 		})
 	}

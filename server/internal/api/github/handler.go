@@ -246,6 +246,9 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	ctx := r.Context()
+	if r.URL.Query().Get("refresh") == "1" {
+		ctx = githubapp.WithFreshSearch(ctx)
+	}
 	watched := h.client.Watched()
 
 	// One capability check for the whole summary, against "" — the request

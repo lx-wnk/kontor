@@ -60,7 +60,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
         </button>
         <div v-if="open" class="gh-menu" role="menu" :aria-label="`Actions for ${item.repo}#${item.number}`">
           <a class="gh-menu__item" role="menuitem" :href="item.url" target="_blank" rel="noopener noreferrer" @click="close">Open on GitHub</a>
-          <button type="button" class="gh-menu__item" role="menuitem" data-testid="github-exclude" @click="close(); emit('exclude', item.repo)">
+          <button type="button" class="gh-menu__item" role="menuitem" data-testid="github-row-exclude" @click="close(); emit('exclude', item.repo)">
             Exclude {{ item.repo }}
           </button>
         </div>

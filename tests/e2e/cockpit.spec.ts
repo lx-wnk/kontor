@@ -115,7 +115,7 @@ test.describe('cockpit panels', () => {
     await expect(page.getByTestId('github-review')).toHaveText('Review requested')
     await expect(page.getByTestId('github-ci')).toHaveText('Failing')
     await page.getByTestId('github-row-menu').click()
-    await page.getByTestId('github-exclude').click()
+    await page.getByTestId('github-row-exclude').click()
     await expect(page.getByTestId('github-undo-bar')).toContainText('Excluded lx-wnk/kontor')
     await expect(page.getByTestId('github-empty')).toBeVisible()
     await page.getByTestId('github-undo').click()

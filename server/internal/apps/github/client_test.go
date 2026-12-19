@@ -552,3 +552,26 @@ func TestSearchHitsCarryTheWatchedRepoSpelling(t *testing.T) {
 	require.Len(t, involved, 1)
 	require.Equal(t, "lx-wnk/kontor", involved[0].Repo, "a search hit groups with the watched repository's own pull requests")
 }
+
+// One summary costs nine searches against a limit of 30 a minute, so the raw
+// answers are reused for a short while; an explicit refresh bypasses that.
+func TestInvolvedSearchesAreCachedAndRefreshBypasses(t *testing.T) {
+	var searches int
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		searches++
+		_, _ = w.Write([]byte(`{"items":[]}`))
+	}))
+	t.Cleanup(ts.Close)
+	c, err := github.NewClient(github.Config{Token: "t", BaseURL: ts.URL, AllowLoopback: true})
+	require.NoError(t, err)
+
+	_, err = c.InvolvedPullRequests(context.Background())
+	require.NoError(t, err)
+	_, err = c.InvolvedPullRequests(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, 5, searches, "the second round is served from the cache")
+
+	_, err = c.InvolvedPullRequests(github.WithFreshSearch(context.Background()))
+	require.NoError(t, err)
+	require.Equal(t, 10, searches)
+}
