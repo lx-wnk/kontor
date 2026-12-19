@@ -103,7 +103,7 @@ install is recommended.
 ## Updating
 
 Kontor checks once a day for a new release and shows **Kontor x.y.z available**
-in the top bar; Settings › Updates lists what is new. How it updates depends on
+in the top bar; Settings › General › Updates lists what is new. How it updates depends on
 how you installed it:
 
 - **One-liner (Option A):** **Update to x.y.z and restart** downloads the release
@@ -115,7 +115,7 @@ how you installed it:
 - **Source build:** no automatic check, since it has no version to compare; pull and rebuild.
 
 The check asks `api.github.com`; turn it off with **Check for updates** under
-Settings › Server. See [PRIVACY.md](../../PRIVACY.md).
+Settings › Advanced › Server. See [PRIVACY.md](../../PRIVACY.md).
 
 ---
 

@@ -180,9 +180,9 @@ watch(
     <!-- Lingering-pending gate: orchestrator refuses to respawn while pendings linger. -->
     <div
       v-if="task.blockedByPendingPermissions"
-      class="bg-orange-50 dark:bg-orange-950/30 border border-orange-300 dark:border-orange-700/60 rounded-md px-3.5 py-3"
+      class="bg-warning-soft border border-warning-line rounded-md px-3.5 py-3"
     >
-      <h3 class="text-[0.6875rem] uppercase tracking-[0.5px] text-orange-700 dark:text-orange-400 font-semibold mb-1.5 flex items-center gap-1.5">
+      <h3 class="text-[0.6875rem] uppercase tracking-[0.5px] text-warning-text font-semibold mb-1.5 flex items-center gap-1.5">
         <span aria-hidden="true">⏸</span> Respawn blocked
       </h3>
       <p class="text-[0.75rem] text-fg-soft leading-relaxed">
@@ -192,9 +192,9 @@ watch(
 
     <div
       v-if="pendingRequests.length > 0"
-      class="bg-yellow-50 dark:bg-yellow-950/30 border border-yellow-300 dark:border-yellow-700/60 rounded-md px-3.5 py-3"
+      class="bg-warning-soft border border-warning-line rounded-md px-3.5 py-3"
     >
-      <h3 class="text-[0.6875rem] uppercase tracking-[0.5px] text-yellow-700 dark:text-yellow-400 font-semibold mb-2 flex items-center gap-1.5">
+      <h3 class="text-[0.6875rem] uppercase tracking-[0.5px] text-warning-text font-semibold mb-2 flex items-center gap-1.5">
         <span aria-hidden="true">⚠</span> Waiting for Permission ({{ pendingRequests.length }})
       </h3>
       <TaskPendingRequests />
@@ -208,10 +208,10 @@ watch(
         :completed-phases="completedRefinePhases"
         class="mb-2"
       />
-      <div class="flex items-center justify-between gap-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-md px-3.5 py-3 mb-2">
+      <div class="flex items-center justify-between gap-3 bg-info-soft border border-info-line rounded-md px-3.5 py-3 mb-2">
         <div class="flex flex-col gap-0.5">
-          <span class="text-xs font-semibold text-blue-700 dark:text-blue-300">This ticket is waiting for refinement</span>
-          <span class="text-[0.6875rem] text-blue-600/80 dark:text-blue-400/80">Continue the conversation with the refinement assistant</span>
+          <span class="text-xs font-semibold text-info-text">This ticket is waiting for refinement</span>
+          <span class="text-[0.6875rem] text-info-text">Continue the conversation with the refinement assistant</span>
         </div>
         <AppButton variant="primary" size="sm" @click="emit('openChat', task)">
           Continue Chat →
@@ -406,7 +406,7 @@ watch(
     </section>
 
     <details v-if="task.description" class="mb-1 text-xs border-t border-line pt-3">
-      <summary class="cursor-pointer text-fg-mute py-1.5 select-none hover:text-slate-500 dark:hover:text-slate-400">
+      <summary class="cursor-pointer text-fg-mute py-1.5 select-none hover:text-fg-soft">
         Origin Prompt
       </summary>
       <div class="mt-1.5 px-3 py-3 bg-app rounded-md text-[0.8125rem] leading-relaxed whitespace-pre-wrap text-fg-mute">
@@ -436,9 +436,9 @@ watch(
         class="border-t border-line mt-2 pt-3 min-h-[200px] max-h-[40dvh] px-0 py-3"
       />
       <template v-else>
-        <div v-if="latestRunError" class="mt-2 rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 px-3 py-2 flex items-start gap-2">
-          <span class="text-red-500 dark:text-red-400 text-sm leading-none mt-0.5">✗</span>
-          <p class="text-xs text-red-700 dark:text-red-300 font-mono leading-relaxed whitespace-pre-wrap break-words">
+        <div v-if="latestRunError" class="mt-2 rounded-md bg-danger-soft border border-danger-line px-3 py-2 flex items-start gap-2">
+          <span class="text-danger-text text-sm leading-none mt-0.5">✗</span>
+          <p class="text-xs text-danger-text font-mono leading-relaxed whitespace-pre-wrap break-words">
             {{ latestRunError }}
           </p>
         </div>
@@ -465,7 +465,7 @@ watch(
         </div>
 
         <details v-else-if="latestStageRun.output && !latestRunError" class="mt-1.5">
-          <summary class="cursor-pointer text-[0.6875rem] text-fg-mute py-0.5 select-none hover:text-slate-500">
+          <summary class="cursor-pointer text-[0.6875rem] text-fg-mute py-0.5 select-none hover:text-fg-soft">
             Stage output
           </summary>
           <StageOutputView :stage="latestStageRun.stage" :output="latestStageRun.output" :status="latestStageRun.status" />

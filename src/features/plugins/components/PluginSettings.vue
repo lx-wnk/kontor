@@ -183,7 +183,7 @@ async function handleUpdate(id: string) {
               <span
                 v-for="cap in p.capabilities"
                 :key="cap"
-                class="px-2 py-0.5 bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 rounded-full"
+                class="px-2 py-0.5 bg-info-soft text-info-text rounded-full"
               >
                 {{ CAP_LABELS[cap] ?? cap }}
               </span>

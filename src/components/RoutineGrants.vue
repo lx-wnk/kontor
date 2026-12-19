@@ -58,11 +58,11 @@ async function handleRevoke(id: string) {
         <span class="font-mono text-fg">{{ g.capabilityName }}</span>
         <span
           v-if="g.mode === 'allow'"
-          class="px-1.5 py-0.5 rounded-full bg-green-900/40 text-green-400"
+          class="px-1.5 py-0.5 rounded-full bg-success-soft text-success-text"
         >Allowed</span>
         <span
           v-else-if="g.mode === 'deny'"
-          class="px-1.5 py-0.5 rounded-full bg-red-900/40 text-red-400"
+          class="px-1.5 py-0.5 rounded-full bg-danger-soft text-danger-text"
         >Denied</span>
         <span
           v-else
@@ -80,7 +80,7 @@ async function handleRevoke(id: string) {
         <button
           v-else
           type="button"
-          class="bg-transparent border-none text-fg-mute cursor-pointer text-xs px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400"
+          class="bg-transparent border-none text-fg-mute cursor-pointer text-xs px-2 py-1 rounded hover:bg-danger-soft hover:text-danger-text"
           :data-testid="`routine-grant-revoke-${g.id}`"
           @click="confirmRevokeId = g.id"
         >

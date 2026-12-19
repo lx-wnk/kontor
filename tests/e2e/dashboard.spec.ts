@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openListboxOptions, selectListboxOption, stubAgents } from './helpers'
+import { openListboxOptions, selectListboxOption, stubAgents, stubEmptyStream, stubJson } from './helpers'
 
 // ---------------------------------------------------------------------------
 // Helpers — mirrored from shell.spec.ts
@@ -8,15 +8,15 @@ import { openListboxOptions, selectListboxOption, stubAgents } from './helpers'
 /**
  * Clear localStorage keys that useSidebar and useStatusBar read on module
  * initialisation so each test starts from a clean reactive state. Also pins
- * the landing view to the dashboard — the Zentrale is the default landing
- * view now (see the 'landing view' describe below), but this suite exercises
- * the dashboard view itself, not the default.
+ * the landing view to the fleet — the Zentrale is the default landing view
+ * (see the 'landing view' describe below), but this suite exercises the
+ * dashboard the Fleet view renders, not the default.
  */
 async function clearShellStorage(page: import('@playwright/test').Page) {
   await page.addInitScript(() => {
     localStorage.removeItem('agent-sidebar-pinned')
     localStorage.removeItem('agent-statusbar-collapsed')
-    localStorage.setItem('agent-active-view', 'dashboard')
+    localStorage.setItem('agent-active-view', 'fleet')
   })
 }
 
@@ -36,7 +36,7 @@ async function stubAuthDisabled(page: import('@playwright/test').Page) {
 // Dashboard view
 // ---------------------------------------------------------------------------
 
-test.describe('dashboard view', () => {
+test.describe('fleet view', () => {
   test.beforeEach(async ({ page }) => {
     await clearShellStorage(page)
     await stubAuthDisabled(page)
@@ -48,41 +48,29 @@ test.describe('dashboard view', () => {
   // -------------------------------------------------------------------------
   // Default view
   // -------------------------------------------------------------------------
-  test('the dashboard view still renders under its own heading', async ({ page }) => {
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard')
+  test('the dashboard renders under the Fleet heading', async ({ page }) => {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fleet')
+    await expect(page.getByTestId('fleet-view')).toBeVisible()
   })
 
   // -------------------------------------------------------------------------
-  // Cards / List layout toggle
+  // Filter chips
   // -------------------------------------------------------------------------
-  // Density moved into the toolbar's ⋮ overflow when the toolbar was split into
-  // narrow-the-set controls (search, filters) and arrange-what-is-left controls.
-  test('cards/list layout toggle switches aria-pressed', async ({ page }) => {
-    const overflow = page.getByRole('button', { name: 'More view options' })
-    const cards = page.getByTestId('layout-cards')
-    const list = page.getByTestId('layout-list')
-
-    await overflow.click()
-    await expect(cards).toHaveAttribute('aria-pressed', 'true')
-    await list.click()
-
-    // Selecting a density closes the menu, so reopen it to read the new state.
-    await overflow.click()
-    await expect(list).toHaveAttribute('aria-pressed', 'true')
-    await expect(cards).toHaveAttribute('aria-pressed', 'false')
-
-    await cards.click()
-    await overflow.click()
-    await expect(cards).toHaveAttribute('aria-pressed', 'true')
-    await expect(list).toHaveAttribute('aria-pressed', 'false')
+  test('the chips filter the one list by where a session runs', async ({ page }) => {
+    const chips = page.getByRole('group', { name: 'Filter sessions' })
+    for (const label of ['All', 'Needs you', 'This Mac', 'Remote control', 'Cloud'])
+      await expect(chips.getByRole('button', { name: new RegExp(`^${label}`) })).toBeVisible()
+    await expect(chips.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
+    await chips.getByRole('button', { name: /^Cloud/ }).click()
+    await expect(chips.getByRole('button', { name: /^Cloud/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('fleet-cloud-notice')).toBeVisible()
   })
 
   // -------------------------------------------------------------------------
   // Spawner filter
   // -------------------------------------------------------------------------
-  // The boolean "Claude only" toggle was replaced by a general "Filter by
-  // spawner" select (see DashboardToolbar.vue) when multi-provider support
-  // landed — it now lists every configured spawner, not just Claude.
+  // The spawner filter lives in the toolbar's View options menu and lists every
+  // configured spawner, not just Claude.
   test('spawner filter select lists spawners and updates its value', async ({ page }) => {
     await page.route('/api/spawners', route => route.fulfill({
       status: 200,
@@ -107,7 +95,7 @@ test.describe('dashboard view', () => {
     await page.reload()
     await page.waitForSelector('[aria-label="Primary"]', { timeout: 10000 })
 
-    await page.getByRole('button', { name: 'Filter agents' }).click()
+    await page.getByRole('button', { name: 'View options' }).click()
     const trigger = page.getByTestId('select-spawner')
     // AppSelect is a <button>, not a <select> — there is no `value`, so assert
     // the visible label of the currently selected option instead (aria-label
@@ -123,17 +111,57 @@ test.describe('dashboard view', () => {
   // -------------------------------------------------------------------------
   // Agent content area / empty state
   // -------------------------------------------------------------------------
-  test('dashboard content area or empty state is present', async ({ page }) => {
-    // With no live backend there will be no agents — the empty state must appear.
-    // Either the agent content container or the empty-state element is present.
-    const contentOrEmpty = page.locator(
-      '[data-testid="agent-content"], [data-testid="empty-state"], .empty-state, .empty',
-    )
-    // Give SSE/polling a moment to settle then assert at least one match exists.
-    await expect(contentOrEmpty.first()).toBeVisible({ timeout: 8000 }).catch(() => {
-      // Fallback: the whole dashboard view wrapper must at least be in the DOM.
-      return expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  test('the fleet list or its empty state is present', async ({ page }) => {
+    await expect(page.getByTestId('fleet-list')).toBeVisible()
+    await expect(page.getByTestId('fleet-row').or(page.getByTestId('empty-state')).first()).toBeVisible({ timeout: 8000 })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Cloud and Remote Control sessions share the list with local agents
+// ---------------------------------------------------------------------------
+
+test.describe('fleet cloud rows', () => {
+  test('claude.ai sessions join the list, labelled by where they run', async ({ page }) => {
+    await clearShellStorage(page)
+    await stubAuthDisabled(page)
+    await stubAgents(page)
+    await stubJson(page, '/api/cloud-sessions', [])
+    await stubEmptyStream(page, '/api/cloud-sessions/stream')
+    await stubJson(page, '/api/cloud-accounts', [{ configDir: '/home/me/.claude-work', spawners: [{ id: 'sp1', name: 'Claude Code' }], auth: null, ready: true, loginHint: '' }])
+    const remote = (id: string, title: string, environmentKind: string) => ({
+      id,
+      url: `https://claude.ai/code/${id}`,
+      title,
+      status: 'running',
+      environmentKind,
+      connectionStatus: '',
+      lifecycleStatus: 'active',
+      workerStatus: '',
+      origin: '',
+      repository: 'lx-wnk/kontor',
+      branch: 'main',
+      model: '',
+      lastEventAt: '2026-12-18T10:00:00Z',
+      updatedAt: '2026-12-18T10:00:00Z',
+      createdAt: '2026-12-18T09:00:00Z',
+      unread: false,
+      pinned: false,
     })
+    await stubJson(page, '/api/cloud-accounts/sessions', [{ configDir: '/home/me/.claude-work', more: false, sessions: [remote('session_rc1', 'Phone session', 'bridge'), remote('session_cl1', 'Cloud run', 'anthropic_cloud')] }])
+    await page.goto('/')
+
+    await expect(page.getByTestId('fleet-row')).toHaveCount(2)
+    await expect(page.getByTestId('fleet-chip-remote')).toContainText('1')
+    await expect(page.getByTestId('fleet-chip-cloud')).toContainText('1')
+
+    await page.getByTestId('fleet-chip-remote').click()
+    await expect(page.getByTestId('fleet-row')).toHaveCount(1)
+    await expect(page.getByTestId('fleet-row-where')).toHaveText('Remote control')
+
+    await page.getByTestId('fleet-chip-cloud').click()
+    await page.getByTestId('fleet-row-open').click()
+    await expect(page.getByTestId('fleet-detail-open-cloud')).toHaveAttribute('href', 'https://claude.ai/code/session_cl1')
   })
 })
 
@@ -148,6 +176,19 @@ test.describe('landing view', () => {
     await stubAgents(page)
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Zentrale')
-    await expect(page.getByTestId('workspace-page-zentrale')).toBeVisible()
+    await expect(page.getByTestId('zentrale-view')).toBeVisible()
   })
+
+  // Fleet replaced Dashboard and Cloud sessions; a stored old view lands on it once.
+  for (const old of ['dashboard', 'cloud']) {
+    test(`a stored ${old} view opens the Fleet`, async ({ page }) => {
+      await stubAuthDisabled(page)
+      await stubAgents(page)
+      await page.goto('/')
+      await page.evaluate(v => localStorage.setItem('agent-active-view', v), old)
+      await page.reload()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fleet')
+      expect(await page.evaluate(() => localStorage.getItem('agent-active-view'))).toBe('fleet')
+    })
+  }
 })

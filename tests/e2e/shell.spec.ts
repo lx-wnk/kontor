@@ -74,6 +74,62 @@ test.describe('app shell', () => {
   })
 
   // -------------------------------------------------------------------------
+  // Topbar: Search, the Kontor session dock, one primary action per page
+  // -------------------------------------------------------------------------
+  test('the topbar Search button and Ctrl+K open the command palette, ready to type', async ({ page }) => {
+    const field = page.getByPlaceholder('Search pages, actions, tasks and agents…')
+    await page.getByTestId('topbar-search').click()
+    await expect(field).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(field).toHaveCount(0)
+    await page.keyboard.press('Control+k')
+    await expect(field).toBeFocused()
+  })
+
+  test('Ctrl+J and the topbar button toggle the Kontor session dock, but not while typing elsewhere', async ({ page }) => {
+    const toggle = page.getByTestId('topbar-dock')
+    await expect(page.getByTestId('kontor-dock')).toHaveCount(0)
+    await page.keyboard.press('Control+j')
+    await expect(page.getByTestId('kontor-dock')).toBeVisible()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    // The dock focuses its own field; Ctrl+J from there still closes it and focus returns to the toggle.
+    await expect(page.getByTestId('kontor-dock').locator('textarea')).toBeFocused()
+    await page.keyboard.press('Control+j')
+    await expect(page.getByTestId('kontor-dock')).toHaveCount(0)
+    await expect(toggle).toBeFocused()
+
+    await toggle.click()
+    await expect(page.getByTestId('kontor-dock')).toBeVisible()
+    await toggle.click()
+    await expect(page.getByTestId('kontor-dock')).toHaveCount(0)
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+
+    await page.keyboard.press('Control+k')
+    await page.getByPlaceholder('Search pages, actions, tasks and agents…').press('Control+j')
+    await expect(page.getByTestId('kontor-dock')).toHaveCount(0)
+  })
+
+  test('each page shows its own primary action, or none', async ({ page }) => {
+    const nav = page.getByRole('navigation', { name: 'Primary' })
+    const primary = page.getByTestId('topbar-primary')
+    await expect(primary).toHaveText('New agent')
+    await nav.getByTestId('nav-item-pipeline').click()
+    await expect(primary).toHaveText('New task')
+    await nav.getByTestId('nav-item-github').click()
+    await expect(primary).toHaveCount(0)
+    await nav.getByTestId('nav-item-fleet').click()
+    await primary.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+  })
+
+  test('History opens as a page from the sidebar footer', async ({ page }) => {
+    await page.getByTestId('footer-sessions').click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('History')
+    await expect(page.getByTestId('history-view')).toBeVisible()
+    await expect(page.getByTestId('footer-sessions')).toHaveAttribute('aria-current', 'page')
+  })
+
+  // -------------------------------------------------------------------------
   // Status bar segment expands a detail panel
   // -------------------------------------------------------------------------
   test('status bar segment expands a detail panel', async ({ page }) => {

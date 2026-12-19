@@ -14,23 +14,27 @@ withDefaults(defineProps<{
   disabled: false,
   type: 'button',
 })
+
+// info and success have no k-btn variant: fills with the contrast-safe text tokens.
+const variantClass: Record<Variant, string> = {
+  primary: 'k-btn--primary',
+  secondary: 'k-btn--secondary',
+  ghost: 'k-btn--ghost',
+  danger: 'k-btn--danger',
+  info: 'bg-info text-accent-contrast hover:brightness-110',
+  success: 'bg-success text-on-success hover:brightness-110',
+  outline: 'bg-transparent border-[var(--line-strong)] text-[var(--ink-soft)] hover:bg-[var(--surface-2)]',
+}
 </script>
 
 <template>
   <button
     :type="type"
     :disabled="disabled"
-    class="inline-flex items-center justify-center font-semibold rounded-md cursor-pointer transition-all font-sans disabled:opacity-40 disabled:cursor-not-allowed focus-visible:ring-[3px] focus-visible:ring-offset-2 focus-visible:ring-accent"
+    class="k-btn"
     :class="[
-      size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-1.5 text-sm',
-      variant !== 'outline' && 'border-0',
-      variant === 'primary' && 'bg-accent text-accent-contrast hover:brightness-110',
-      variant === 'secondary' && 'bg-raised text-fg-mute hover:brightness-95',
-      variant === 'ghost' && 'bg-transparent text-fg-mute hover:text-fg-soft',
-      variant === 'danger' && 'bg-danger text-white hover:brightness-110',
-      variant === 'info' && 'bg-info text-white hover:brightness-110',
-      variant === 'success' && 'bg-success text-white hover:brightness-110',
-      variant === 'outline' && 'border border-line-strong text-fg-soft hover:bg-raised',
+      size === 'sm' && 'k-btn--sm',
+      variantClass[variant],
     ]"
   >
     <slot />

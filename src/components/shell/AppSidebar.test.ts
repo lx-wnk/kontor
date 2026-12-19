@@ -44,9 +44,7 @@ async function load() {
 }
 
 const props = {
-  agentCount: 12,
-  attentionCount: 0,
-  taskCount: 5,
+  navCounts: { fleet: { n: 12, tone: 'neutral' as const }, pipeline: { n: 5, tone: 'neutral' as const } },
   live: true,
   theme: 'dark' as const,
   canInstall: false,
@@ -87,18 +85,80 @@ describe('appSidebar', () => {
     expect(toggle.attributes('aria-expanded')).toBe('true')
   })
 
-  it('shows agent count badge on Dashboard', async () => {
+  it('shows the counts it is given on their nav items, and none elsewhere', async () => {
     const { AppSidebar, useSidebar } = await load()
     useSidebar().togglePinned()
     const w = mount(AppSidebar, { props })
-    expect(w.text()).toContain('12')
+    expect(w.get('[data-testid="nav-item-fleet"] [data-testid="nav-count-fleet"]').text()).toBe('12')
+    expect(w.get('[data-testid="nav-item-pipeline"] [data-testid="nav-count-pipeline"]').text()).toBe('5')
+    expect(w.findAll('[data-testid^="nav-count-"]')).toHaveLength(2)
   })
 
-  it('shows task count badge on Pipeline', async () => {
+  it('renders no badge for a zero count', async () => {
+    const { AppSidebar } = await load()
+    const w = mount(AppSidebar, { props: { ...props, navCounts: { fleet: { n: 0, tone: 'signal' as const } } } })
+    expect(w.find('[data-testid="nav-count-fleet"]').exists()).toBe(false)
+  })
+
+  it('shows only a signal count in the collapsed rail', async () => {
+    const { AppSidebar } = await load()
+    const w = mount(AppSidebar, { props: { ...props, navCounts: { fleet: { n: 3, tone: 'signal' as const }, pipeline: { n: 5, tone: 'neutral' as const } } } })
+    expect(w.find('[data-testid="nav-count-fleet"]').exists()).toBe(true)
+    expect(w.find('[data-testid="nav-count-pipeline"]').exists()).toBe(false)
+  })
+
+  it('ignores the pin toggle while narrow', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {} }))
+    try {
+      const { useSidebar } = await load()
+      const sb = useSidebar()
+      sb.togglePinned()
+      expect(sb.pinned.value).toBe(false)
+    }
+    finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('stays a 56px rail on a narrow viewport even when pinned', async () => {
+    const listeners: Array<(e: { matches: boolean }) => void> = []
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: (_: string, fn: (e: { matches: boolean }) => void) => listeners.push(fn) }))
+    try {
+      const { AppSidebar, useSidebar } = await load()
+      // A pin stored on a wide screen; togglePinned itself is a no-op while narrow.
+      useSidebar().pinned.value = true
+      const w = mount(AppSidebar, { props })
+      expect(useSidebar().pinned.value).toBe(true)
+      expect(w.get('[data-testid="sidebar-rail"]').classes()).toContain('w-[56px]')
+      expect(w.get('nav').classes()).toContain('w-[56px]')
+      expect(w.get('nav').classes()).not.toContain('w-[232px]')
+    }
+    finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('marks only a signal count as needing the user', async () => {
     const { AppSidebar, useSidebar } = await load()
     useSidebar().togglePinned()
+    const w = mount(AppSidebar, { props: { ...props, navCounts: { fleet: { n: 3, tone: 'signal' as const }, pipeline: { n: 5, tone: 'neutral' as const } } } })
+    expect(w.get('[data-testid="nav-count-fleet"]').classes()).toContain('k-count--signal')
+    expect(w.get('[data-testid="nav-count-pipeline"]').classes()).not.toContain('k-count--signal')
+  })
+
+  it('lists the views of spec B in their groups, with History in the footer', async () => {
+    const { AppSidebar } = await load()
     const w = mount(AppSidebar, { props })
-    expect(w.text()).toContain('5')
+    const ids = w.get('[data-testid="nav-items"]').findAll('[data-testid^="nav-item-"]').map(b => b.attributes('data-testid'))
+    expect(ids).toEqual(['zentrale', 'fleet', 'knowhow', 'github', 'pipeline', 'schedules', 'insights'].map(v => `nav-item-${v}`))
+  })
+
+  it('opens History from the footer and marks it current', async () => {
+    const { AppSidebar, useViewState } = await load()
+    const w = mount(AppSidebar, { props })
+    await w.get('[data-testid="footer-sessions"]').trigger('click')
+    expect(useViewState().activeView.value).toBe('history')
+    expect(w.get('[data-testid="footer-sessions"]').attributes('aria-current')).toBe('page')
   })
 
   it('shows the live status line under the brand when expanded', async () => {
@@ -113,6 +173,8 @@ describe('appSidebar', () => {
     useSidebar().togglePinned()
     const w = mount(AppSidebar, { props: { ...props, live: false } })
     expect(w.text()).toContain('Reconnecting')
+    // Gold means needs you; a reconnect is not that, so the dot stays neutral.
+    expect(w.get('[data-testid="sidebar-brand"] .k-dot').classes()).toEqual(['k-dot'])
   })
 
   it('the rule is the visible one when collapsed', async () => {
@@ -147,7 +209,7 @@ describe('appSidebar', () => {
 
     // Same box, same height class, whichever state it is in.
     for (const slot of [...collapsed.findAll('[data-testid="nav-group-slot"]'), ...expanded.findAll('[data-testid="nav-group-slot"]')])
-      expect(slot.classes()).toContain('h-7')
+      expect(slot.classes()).toContain('h-8')
   })
 
   it('the caption is the visible one once the rules are back to hairlines', async () => {
@@ -174,18 +236,18 @@ describe('appSidebar', () => {
     expect(nav.classes()).toContain('absolute')
 
     await nav.trigger('mouseenter')
-    expect(nav.classes()).toContain('w-[220px]')
+    expect(nav.classes()).toContain('w-[232px]')
     // Rail unchanged → the content behind it never reflows.
     expect(rail.classes()).toContain('w-[56px]')
-    expect(nav.classes()).toContain('shadow-[4px_0_16px_rgba(0,0,0,0.18)]')
+    expect(nav.classes()).toContain('shadow-[var(--shadow-overlay)]')
   })
 
   it('widens the rail instead of floating once pinned', async () => {
     const { AppSidebar, useSidebar } = await load()
     useSidebar().togglePinned()
     const w = mount(AppSidebar, { props })
-    expect(w.get('[data-testid="sidebar-rail"]').classes()).toContain('w-[220px]')
-    expect(w.get('nav').classes()).not.toContain('shadow-[4px_0_16px_rgba(0,0,0,0.18)]')
+    expect(w.get('[data-testid="sidebar-rail"]').classes()).toContain('w-[232px]')
+    expect(w.get('nav').classes()).not.toContain('shadow-[var(--shadow-overlay)]')
   })
 
   it('expands on keyboard focus and collapses when focus leaves the nav', async () => {
@@ -193,7 +255,7 @@ describe('appSidebar', () => {
     const w = mount(AppSidebar, { props })
     const nav = w.get('nav')
     await nav.trigger('focusin')
-    expect(nav.classes()).toContain('w-[220px]')
+    expect(nav.classes()).toContain('w-[232px]')
 
     await nav.trigger('focusout', { relatedTarget: document.createElement('button') })
     expect(nav.classes()).toContain('w-[56px]')
@@ -206,7 +268,7 @@ describe('appSidebar', () => {
     const w = mount(AppSidebar, { props })
     const nav = w.get('nav')
     await nav.trigger('mouseenter')
-    expect(nav.classes()).toContain('w-[220px]')
+    expect(nav.classes()).toContain('w-[232px]')
 
     await w.findAll('button').find(b => b.text().includes('Pipeline'))!.trigger('click')
     expect(nav.classes()).toContain('w-[56px]')
@@ -222,9 +284,9 @@ describe('appSidebar', () => {
     const nav = w.get('nav')
     await nav.trigger('mouseenter')
 
-    const dashboard = w.findAll('button').find(b => b.text().includes('Dashboard'))!
-    await dashboard.trigger('focusin')
-    await dashboard.trigger('click')
+    const fleet = w.get('[data-testid="nav-item-fleet"]')
+    await fleet.trigger('focusin')
+    await fleet.trigger('click')
 
     expect(nav.classes()).toContain('w-[56px]')
     await nav.trigger('mouseleave')
@@ -240,7 +302,7 @@ describe('appSidebar', () => {
 
     await nav.trigger('mouseleave')
     await nav.trigger('mouseenter')
-    expect(nav.classes()).toContain('w-[220px]')
+    expect(nav.classes()).toContain('w-[232px]')
   })
 
   it('leaves keyboard expansion untouched by a pointer suppression', async () => {
@@ -252,7 +314,7 @@ describe('appSidebar', () => {
     expect(nav.classes()).toContain('w-[56px]')
 
     await nav.trigger('focusin')
-    expect(nav.classes()).toContain('w-[220px]')
+    expect(nav.classes()).toContain('w-[232px]')
   })
 
   it('keeps the nav open while focus moves between its own items', async () => {
@@ -261,15 +323,18 @@ describe('appSidebar', () => {
     const nav = w.get('nav')
     await nav.trigger('focusin')
     await nav.trigger('focusout', { relatedTarget: nav.element.querySelector('button') })
-    expect(nav.classes()).toContain('w-[220px]')
+    expect(nav.classes()).toContain('w-[232px]')
   })
 
-  it('lists the operator\'s own pages, not the Zentrale, and opens one', async () => {
+  it('lists the stored pages, the zentrale page as the Ops board, and opens one', async () => {
     const { AppSidebar, useViewState } = await load()
     const w = mount(AppSidebar, { props })
     const pages = w.get('[data-testid="nav-pages"]')
     expect(pages.get('[data-testid="nav-page-p-a"]').text()).toContain('Morning')
-    expect(pages.find('[data-testid="nav-page-zentrale"]').exists()).toBe(false)
+    expect(pages.get('[data-testid="nav-page-zentrale"]').text()).toContain('Ops board')
+
+    await w.get('[data-testid="nav-page-zentrale"]').trigger('click')
+    expect(useViewState().activeView.value).toBe('page:zentrale')
 
     await w.get('[data-testid="nav-page-p-a"]').trigger('click')
     expect(useViewState().activeView.value).toBe('page:p-a')
@@ -396,10 +461,10 @@ describe('appSidebar', () => {
     const { AppSidebar } = await load()
     const w = mount(AppSidebar, { props })
     const box = () => w.get('[data-testid="nav-new-page-slot"]')
-    expect(box().classes()).toContain('h-10')
+    expect(box().classes()).toContain('h-8')
     await w.get('[data-testid="nav-new-page"]').trigger('click')
     expect(box().find('[data-testid="nav-new-page-input"]').exists()).toBe(true)
-    expect(box().classes()).toContain('h-10')
+    expect(box().classes()).toContain('h-8')
   })
 
   // Disabled, not hidden, while unloaded: hiding it would shift the Insights group, and enabling early would save over a layout not yet arrived.

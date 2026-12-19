@@ -15,6 +15,11 @@ export interface GitHubChecks {
   url: string
 }
 
+// Why an item is listed for the user. Optional on the items below: a server
+// older than involvement tracking omits both keys.
+export type Involvement = 'review_requested' | 'author' | 'assignee' | 'mentioned'
+export type GitHubReviewState = 'approved' | 'changes_requested' | 'review_required' | null
+
 export interface GitHubPullRequest {
   number: number
   title: string
@@ -24,6 +29,8 @@ export interface GitHubPullRequest {
   updatedAt: string
   // Optional: a server older than the check-run field omits the key entirely.
   checks?: GitHubChecks
+  involvement?: Involvement[]
+  reviewState?: GitHubReviewState
 }
 
 export interface GitHubIssue {
@@ -32,6 +39,7 @@ export interface GitHubIssue {
   author: string
   url: string
   updatedAt: string
+  involvement?: Involvement[]
 }
 
 export interface GitHubRepoSummary {
@@ -57,13 +65,35 @@ export function useGitHubSummary() {
   // `error` because the fix is different — configure it, not repair it.
   const unconfigured = ref(false)
 
-  async function fetchSummary(): Promise<void> {
+  // Concurrent callers share one request: one summary costs nine GitHub searches.
+  let inflight: Promise<void> | null = null
+  let inflightRefresh = false
+
+  // `refresh` asks the server to skip its short search cache (an explicit user
+  // action only). `afterWrite` is for a caller that has just changed what the
+  // summary shows (exclude, undo, merge): a request already in flight was sent
+  // before that write, so it must not answer for it. Either case queues a new
+  // load behind the one in flight instead of joining it.
+  function fetchSummary(opts: { refresh?: boolean, afterWrite?: boolean } = {}): Promise<void> {
+    const refresh = opts.refresh ?? false
+    if (inflight && !opts.afterWrite && (inflightRefresh || !refresh))
+      return inflight
+    const next: Promise<void> = (inflight ? inflight.then(() => load(refresh)) : load(refresh)).finally(() => {
+      if (inflight === next)
+        inflight = null
+    })
+    inflight = next
+    inflightRefresh = refresh
+    return next
+  }
+
+  async function load(refresh: boolean): Promise<void> {
     loading.value = true
     error.value = null
     denied.value = null
     unconfigured.value = false
     try {
-      const res = await fetch('/api/github/summary')
+      const res = await fetch(refresh ? '/api/github/summary?refresh=1' : '/api/github/summary')
       if (res.status === 503) {
         unconfigured.value = true
         repos.value = []

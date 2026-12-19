@@ -37,15 +37,15 @@ const tiles = computed(() => {
 
 <template>
   <div>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-      <AppCard v-for="t in tiles" :key="t.key" :data-testid="`kpi-${t.key}`" class="p-3">
-        <div class="text-xs text-fg-mute">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <AppCard v-for="t in tiles" :key="t.key" :data-testid="`kpi-${t.key}`" class="p-4 flex flex-col gap-1">
+        <div class="small soft">
           {{ t.label }}
         </div>
-        <div class="text-xl font-semibold text-fg tabular-nums" :title="t.marked ? mark.title : undefined">
+        <div class="display k-mono" :title="t.marked ? mark.title : undefined">
           {{ t.marked ? mark.prefix : '' }}<span v-if="t.marked && mark.srLabel" class="sr-only">{{ mark.srLabel }}</span>{{ t.value }}
         </div>
-        <div v-if="delta(t.metric)" class="text-xs text-fg-mute tabular-nums">
+        <div v-if="delta(t.metric)" class="small muted k-mono">
           {{ delta(t.metric) }} vs previous period
         </div>
       </AppCard>

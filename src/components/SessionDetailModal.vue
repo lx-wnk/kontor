@@ -164,7 +164,7 @@ async function resumeSession() {
         <div class="flex flex-wrap items-center gap-1.5">
           <code class="font-mono text-[0.6875rem] text-fg-mute truncate max-w-[280px]">{{ session ? shortenPath(session.projectPath) : '' }}</code>
           <span v-if="session?.model" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute uppercase tracking-wide font-mono">{{ shortModel(session.model) }}</span>
-          <span v-if="session && session.costEstimate > 0" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-green-600 dark:text-green-400 font-mono">{{ formatCost(session.costEstimate) }}</span>
+          <span v-if="session && session.costEstimate > 0" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-success-text font-mono">{{ formatCost(session.costEstimate) }}</span>
           <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute">{{ formatRelativeThenDate(session.lastModified) }}</span>
           <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute font-mono" :title="session.sessionId">{{ session.sessionId.slice(0, 8) }}</span>
         </div>
@@ -191,7 +191,7 @@ async function resumeSession() {
         <template v-for="(msg, i) in messages" :key="i">
           <!-- user / human -->
           <div v-if="msg.role === 'human'" class="flex justify-end mb-2">
-            <div class="bg-blue-600 text-white text-[0.8125rem] px-3 py-2 rounded-lg max-w-[80%] whitespace-pre-wrap break-words">
+            <div class="bg-accent text-accent-contrast text-[0.8125rem] px-3 py-2 rounded-lg max-w-[80%] whitespace-pre-wrap break-words">
               {{ msg.content }}
             </div>
           </div>
@@ -224,7 +224,7 @@ async function resumeSession() {
         >
         <button
           type="button"
-          class="flex-shrink-0 bg-raised text-fg-mute border border-line rounded px-3 py-1.5 min-h-[44px] min-w-[44px] text-xs font-semibold cursor-pointer hover:text-green-600 dark:hover:text-green-400 hover:border-green-500 dark:hover:border-green-500 disabled:opacity-40 disabled:cursor-not-allowed"
+          class="flex-shrink-0 bg-raised text-fg-mute border border-line rounded px-3 py-1.5 min-h-[44px] min-w-[44px] text-xs font-semibold cursor-pointer hover:text-success-text hover:border-success-line disabled:opacity-40 disabled:cursor-not-allowed"
           :disabled="!resumePrompt.trim() || spawning"
           @click="resumeSession"
         >
@@ -235,7 +235,7 @@ async function resumeSession() {
         role="status"
         aria-live="polite"
         class="text-[0.6875rem] mt-1.5"
-        :class="statusMsg ? (statusIsError ? 'text-danger-text' : 'text-green-600 dark:text-green-400') : 'sr-only'"
+        :class="statusMsg ? (statusIsError ? 'text-danger-text' : 'text-success-text') : 'sr-only'"
       >
         {{ statusMsg }}
       </p>

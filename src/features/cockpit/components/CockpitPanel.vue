@@ -38,7 +38,7 @@ const testid = (state: PanelState) => `cockpit-${props.id}-${state}`
     <div v-else-if="state === 'notAsked'" :data-testid="testid('notAsked')" class="text-[0.75rem] text-fg-mute">
       {{ message ?? 'Not configured yet.' }}
     </div>
-    <div v-else-if="state === 'denied'" :data-testid="testid('denied')" class="text-[0.75rem] rounded-md px-3 py-2 bg-warning-soft text-warning-text">
+    <div v-else-if="state === 'denied'" :data-testid="testid('denied')" class="text-[0.75rem] rounded-md px-3 py-2 bg-info-soft text-info-text">
       {{ message ?? 'This read was refused (HTTP 403).' }}
     </div>
     <div v-else-if="state === 'empty'" :data-testid="testid('empty')" class="text-[0.75rem] text-fg-mute">

@@ -1,10 +1,10 @@
 # GitHub integration
 
-Point the dashboard at GitHub from **Settings → GitHub**: a personal access token (or the
+Point the dashboard at GitHub from **Settings → Integrations → GitHub**: a personal access token (or the
 GitHub CLI's, below) and, optionally, repositories to exclude and a base URL (defaults
 to `https://api.github.com`; override it for GitHub Enterprise). That is all: with a token and
 nothing else, Kontor tracks **every repository the token can see that you are involved in**. All
-settings apply only after a server restart.
+settings apply only after a server restart, except **Exclude repositories**, which applies on the next request.
 
 **Exclude what you do not want.** **Exclude repositories** (`github.exclude`) takes comma-separated
 `owner/name` entries and `owner/*` for everything an owner or organisation holds, matched
@@ -16,7 +16,7 @@ what you asked not to see; the reason is in the server log.
 **Upgrading from `github.repos`.** That setting used to be the allow-list of every repository
 Kontor could see. It now means "also list the open pull requests of these", even ones you are not
 involved in, so an install that set it keeps exactly what it saw (plus issues and the rest of what
-you are involved in). The field in **Settings → GitHub** (*Also list pull requests of*) is shown
+you are involved in). The field in **Settings → Integrations → GitHub** (*Also list pull requests of*) is shown
 only while it holds a value; clear it to drop the extra repositories. A token is no longer one half
 of a required pair: `github.repos` without a token is the same as GitHub not being configured.
 
@@ -28,9 +28,16 @@ rather than booting into GitHub calls that all answer 401. This narrows what is 
 an agent on this machine can *reach* — an agent with Bash runs as the same OS user and can invoke
 `gh` itself either way.
 
-Once configured, the **GitHub** tile reads open pull requests and issues from
-`GET /api/github/summary`. Three searches find what you are involved in (`involves:@me` for pull
-requests and for issues, and `review-requested:@me` for review requests), minus the excluded
+Once configured, the **GitHub** page (Monitor › GitHub), the Zentrale's GitHub card and the Ops board's GitHub
+tile read open pull requests and issues from `GET /api/github/summary`. The page lists every item with a CI pill
+and a review pill, and five filter chips: Review requested, Your pull requests, Assigned issues, Mentioned and
+All. A row's menu excludes its repository (it writes `github.exclude`, with Undo). The sidebar counts the items
+updated since you last opened the page (kept in the browser as `github-seen-at`). The server keeps each
+search's hits for 60 seconds, so opening the page and the sidebar count cost one round of searches; **Refresh**
+asks again with `?refresh=1`. The exclude list still applies to every request at once. Searches find what you are involved in (`involves:@me`, plus one per reason: `review-requested:@me`
+for pull requests, `author:@me`, `assignee:@me` and `mentions:@me`), and each item carries its reasons as
+`involvement` (`review_requested`, `author`, `assignee`, `mentioned`); a pull request also carries
+`reviewState` (`approved`, `changes_requested`, `review_required`, or `null` for a draft). All minus the excluded
 repositories; each repository in `github.repos` adds its own open pull requests. Pull requests are
 deduped, sorted by most recently updated and capped at 20, issues likewise; each pull request's check
 state is looked up after the cap, resolving the head commit first for ones the search found. Each

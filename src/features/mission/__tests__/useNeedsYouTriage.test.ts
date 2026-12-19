@@ -35,7 +35,7 @@ describe('useNeedsYouTriage', () => {
     const t = setup([perm('p1'), perm('p2')], () => view.value)
     t.focusNext()
     expect(t.focusedKey.value).toBe('permission:p1')
-    view.value = 'dashboard'
+    view.value = 'fleet'
     await nextTick()
     expect(t.focusedKey.value).toBeNull()
   })

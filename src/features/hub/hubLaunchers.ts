@@ -2,6 +2,7 @@ import type { Camera } from './hubCamera'
 import type { LabelBox } from './hubCanvas'
 import type { ActiveView, CoreView } from '@/composables/useViewState'
 import { pageView } from '@/composables/useViewState'
+import { viewTitle } from '@/utils/navConfig'
 import { toScreen } from './hubCamera'
 import { boxesOverlap } from './hubCanvas'
 import { LAUNCHER_PX, launcherRingRadius, polar } from './hubGeometry'
@@ -20,12 +21,12 @@ export function launchersFor(
     ...items.filter(i => i.hub !== false && i.view !== current).map(i => ({ id: i.view, label: i.label, icon: i.icon, kind: 'view' as const, view: i.view })),
     ...pages
       .filter(p => pageView(p.id) !== current)
-      .map(p => ({ id: pageView(p.id), label: p.title, icon: '▣', kind: 'view' as const, view: pageView(p.id) })),
+      .map(p => ({ id: pageView(p.id), label: viewTitle(pageView(p.id), pages), icon: 'layout', kind: 'view' as const, view: pageView(p.id) })),
   ]
-  const newPage: Launcher = { id: 'new-page', label: 'New page', icon: '+', kind: 'new-page' }
+  const newPage: Launcher = { id: 'new-page', label: 'New page', icon: 'plus', kind: 'new-page' }
   if (views.length + 1 <= max)
     return [...views, newPage]
-  return [...views.slice(0, max - 1), { id: 'more', label: 'More…', icon: '…', kind: 'more' }]
+  return [...views.slice(0, max - 1), { id: 'more', label: 'More…', icon: 'ellipsis', kind: 'more' }]
 }
 
 export function launcherSlotDeg(index: number): number {

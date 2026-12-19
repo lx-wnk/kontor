@@ -145,7 +145,21 @@ func TestNoteTouchesOf(t *testing.T) {
 		{"MCP create_note", toolMessage(t, at, "mcp__obsidian__obsidian_create_note", map[string]string{"path": "claude-memory/a.md"}),
 			[]NoteTouch{touch("claude-memory/a.md", write, at)}},
 		{"MCP search is ignored", toolMessage(t, at, "mcp__obsidian__obsidian_search_vault", map[string]string{"query": "x", "path": "claude-memory/a.md"}), nil},
-		{"the Read tool is ignored", toolMessage(t, at, "Read", map[string]string{"file_path": "/vault/claude-memory/a.md"}), nil},
+		{"Read of an absolute note path is a read", toolMessage(t, at, "Read", map[string]string{"file_path": "/Users/me/Vault/claude-memory/a.md"}),
+			[]NoteTouch{touch("/Users/me/Vault/claude-memory/a.md", read, at)}},
+		{"Edit is a write", toolMessage(t, at, "Edit", map[string]string{"file_path": "/v/claude-memory/a.md", "old_string": "x"}),
+			[]NoteTouch{touch("/v/claude-memory/a.md", write, at)}},
+		{"Write is a write", toolMessage(t, at, "Write", map[string]string{"file_path": "/v/claude-memory/a.md"}),
+			[]NoteTouch{touch("/v/claude-memory/a.md", write, at)}},
+		{"MultiEdit is a write", toolMessage(t, at, "MultiEdit", map[string]string{"file_path": "/v/claude-memory/a.md"}),
+			[]NoteTouch{touch("/v/claude-memory/a.md", write, at)}},
+		{"Kontor's own obsidian_read is root-relative", toolMessage(t, at, "mcp__kontor__obsidian_read", map[string]string{"path": "x/a.md"}),
+			[]NoteTouch{{Path: "x/a.md", Kind: read, At: at, RootRelative: true}}},
+		{"Kontor's own obsidian_write is a root-relative write", toolMessage(t, at, "mcp__obsidian__obsidian_write", map[string]string{"path": "a.md", "content": "x"}),
+			[]NoteTouch{{Path: "a.md", Kind: write, At: at, RootRelative: true}}},
+		{"Kontor's own obsidian_search is ignored", toolMessage(t, at, "mcp__kontor__obsidian_search", map[string]string{"query": "a.md"}), nil},
+		{"Read of a relative path is ignored", toolMessage(t, at, "Read", map[string]string{"file_path": "claude-memory/a.md"}), nil},
+		{"Read of a non-note file is ignored", toolMessage(t, at, "Read", map[string]string{"file_path": "/v/claude-memory/a.go"}), nil},
 		{"a path over the length cap is dropped", toolMessage(t, at, "mcp__obsidian__obsidian_read_note", map[string]string{"path": strings.Repeat("a", 600) + ".md"}), nil},
 		{"Bash carries the message time", toolMessage(t, at, "Bash", map[string]string{"command": `curl "$B/vault/claude-memory/a.md"`}),
 			[]NoteTouch{touch("claude-memory/a.md", read, at)}},
@@ -167,18 +181,22 @@ func TestMergeNoteTouches(t *testing.T) {
 		got := mergeNoteTouches(
 			[]NoteTouch{touch("a.md", read, now.Add(-5*time.Minute))},
 			[]NoteTouch{touch("a.md", read, now.Add(-time.Minute)), touch("a.md", write, now.Add(-2*time.Minute))},
-			now,
 		)
 		assert.Equal(t, []NoteTouch{touch("a.md", read, now.Add(-time.Minute)), touch("a.md", write, now.Add(-2*time.Minute))}, got)
 	})
 
-	t.Run("drops touches older than the window and untimed ones", func(t *testing.T) {
+	t.Run("keeps a root-relative touch apart from a vault-relative one of the same path", func(t *testing.T) {
+		rootRel := NoteTouch{Path: "a.md", Kind: read, At: now, RootRelative: true}
+		got := mergeNoteTouches(nil, []NoteTouch{touch("a.md", read, now), rootRel})
+		assert.ElementsMatch(t, []NoteTouch{touch("a.md", read, now), rootRel}, got)
+	})
+
+	t.Run("keeps the whole session's touches and drops untimed ones", func(t *testing.T) {
 		got := mergeNoteTouches(nil, []NoteTouch{
-			touch("old.md", read, now.Add(-NoteWindow-time.Second)),
-			touch("edge.md", read, now.Add(-NoteWindow)),
+			touch("old.md", read, now.Add(-24*time.Hour)),
 			touch("untimed.md", read, time.Time{}),
-		}, now)
-		assert.Equal(t, []NoteTouch{touch("edge.md", read, now.Add(-NoteWindow))}, got)
+		})
+		assert.Equal(t, []NoteTouch{touch("old.md", read, now.Add(-24*time.Hour))}, got)
 	})
 
 	t.Run("caps at the newest maxNoteTouches", func(t *testing.T) {
@@ -186,7 +204,7 @@ func TestMergeNoteTouches(t *testing.T) {
 		for i := range maxNoteTouches + 10 {
 			add = append(add, touch(fmt.Sprintf("n%03d.md", i), write, now.Add(-time.Duration(i)*time.Second)))
 		}
-		got := mergeNoteTouches(nil, add, now)
+		got := mergeNoteTouches(nil, add)
 		require.Len(t, got, maxNoteTouches)
 		assert.Equal(t, "n000.md", got[0].Path)
 		assert.Equal(t, fmt.Sprintf("n%03d.md", maxNoteTouches-1), got[maxNoteTouches-1].Path)

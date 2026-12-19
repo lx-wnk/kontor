@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { parkPointerOffNav, stubAgents, stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { landOnOpsBoard, parkPointerOffNav, stubAgents, stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
 
 const NOW = new Date().toISOString()
 const TASK = {
@@ -63,6 +63,15 @@ test.describe('triage keys on every view', () => {
     await expect.poll(stub.resolved).toEqual([{ id: 'p1', decision: 'allow_once' }])
   })
 
+  test('the Zentrale card allows a permission inline', async ({ page }) => {
+    const stub = await stubPermissions(page, ['p1'])
+    await page.goto('/')
+    const row = page.locator('[data-testid="needs-you"][data-variant="card"] li[data-key="permission:p1"]')
+    await expect(page.getByTestId('zentrale-hero')).toHaveText('1 needs you')
+    await row.getByTestId('mission-decide-allow_once').click()
+    await expect.poll(stub.resolved).toEqual([{ id: 'p1', decision: 'allow_once' }])
+  })
+
   test('typing n in the spotlight input does not move focus', async ({ page }) => {
     await stubPermissions(page, ['p1'])
     await page.goto('/')
@@ -108,6 +117,7 @@ test.describe('triage keys on every view', () => {
       await held
       await route.continue()
     })
+    await landOnOpsBoard(page)
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await parkPointerOffNav(page)
     await expect(page).toHaveTitle(/^\(2\)/)
@@ -173,21 +183,21 @@ test.describe('fleet filter chips', () => {
   })
 
   test('Needs you leaves only the asking agent on the roster', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'dashboard'))
+    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'fleet'))
     await stubAuthDisabled(page)
     await stubAgents(page, [asking, agent(2, {})])
     await page.goto('/')
 
-    const chips = page.getByRole('group', { name: 'Filter agents by state' })
+    const chips = page.getByRole('group', { name: 'Filter sessions' })
     await expect(chips.getByRole('button', { name: 'All 2' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByTestId('agent-card-project')).toHaveCount(2)
+    await expect(page.getByTestId('fleet-row')).toHaveCount(2)
 
     await parkPointerOffNav(page)
     await chips.getByRole('button', { name: 'Needs you 1' }).click()
 
     await expect(chips.getByRole('button', { name: 'Needs you 1' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByTestId('agent-card-project')).toHaveCount(1)
-    await expect(page.getByTestId('agent-card-project')).toHaveText('Proj 1')
+    await expect(page.getByTestId('fleet-row')).toHaveCount(1)
+    await expect(page.getByTestId('fleet-row')).toContainText(/proj.1/i)
   })
 })
 
@@ -335,6 +345,7 @@ test('the docked hub queue leaves out finished agents but keeps permissions', as
     tasks: [],
     subagents: [],
   }])
+  await landOnOpsBoard(page)
   await page.goto('/')
   await expect(card(page)).toBeVisible()
   await expect(page).toHaveTitle(/^\(2\)/)

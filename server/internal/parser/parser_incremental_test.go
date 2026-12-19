@@ -290,7 +290,7 @@ func TestTokenUsageForFile_RewrittenFileDropsOldNotes(t *testing.T) {
 	assert.Equal(t, []string{"claude-memory/new.md"}, notePaths(got.notes))
 }
 
-func TestParseSessionFile_CarriesRecentNotes(t *testing.T) {
+func TestParseSessionFile_CarriesNotes(t *testing.T) {
 	resetTokenOffsetCache(t)
 	path := filepath.Join(t.TempDir(), "session.jsonl")
 	f, err := os.Create(path)
@@ -300,7 +300,7 @@ func TestParseSessionFile_CarriesRecentNotes(t *testing.T) {
 
 	data, err := ParseSessionFile(path)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"claude-memory/a.md"}, notePaths(data.RecentNotes))
+	assert.Equal(t, []string{"claude-memory/a.md"}, notePaths(data.Notes))
 }
 
 // TestTokenUsageForFile_ConcurrentCallersCountAppendOnce pins that callers

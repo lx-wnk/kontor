@@ -84,20 +84,20 @@ useVisibilityPolling(pollPending, 3000)
         <h2 class="text-sm font-semibold text-fg">
           Edit Gate — {{ current?.toolName }}
         </h2>
-        <p class="text-xs text-slate-500 font-mono mt-0.5">
+        <p class="text-xs text-fg-mute font-mono mt-0.5">
           {{ current?.filePath }}
         </p>
       </div>
     </header>
-    <div class="flex-1 min-h-0 overflow-y-auto bg-slate-950 text-xs font-mono p-4">
+    <div class="flex-1 min-h-0 overflow-y-auto bg-app text-xs font-mono p-4">
       <div
         v-for="(line, idx) in current ? diffLines(current) : []"
         :key="idx"
         class="leading-5 whitespace-pre"
         :class="{
-          'text-green-400 bg-green-900/20': line.type === 'add',
-          'text-red-400 bg-red-900/20': line.type === 'remove',
-          'text-slate-400': line.type === 'context',
+          'text-success-text bg-success-soft': line.type === 'add',
+          'text-danger-text bg-danger-soft': line.type === 'remove',
+          'text-fg-mute': line.type === 'context',
         }"
       >
         {{ line.text }}
@@ -113,7 +113,7 @@ useVisibilityPolling(pollPending, 3000)
       </button>
       <button
         type="button"
-        class="px-4 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700"
+        class="px-4 py-1.5 text-sm rounded bg-accent text-accent-contrast hover:bg-accent/90"
         @click="respond('accept')"
       >
         Accept

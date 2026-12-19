@@ -90,7 +90,7 @@ function formatDelta(d: number | null): string {
 </script>
 
 <template>
-  <div v-if="collapsed" class="shrink-0 flex justify-end border-t border-line bg-card px-2 py-0.5">
+  <div v-if="collapsed" class="shrink-0 flex justify-end border-t border-[var(--line)] bg-[var(--surface-1)] px-2 py-0.5">
     <button
       type="button"
       data-testid="statusbar-tab"
@@ -102,26 +102,26 @@ function formatDelta(d: number | null): string {
     </button>
   </div>
 
-  <div v-else class="shrink-0 border-t border-line bg-card">
-    <div v-if="openSegment === 'system'" data-testid="panel-system" class="px-4 py-3 border-b border-line text-[0.75rem] text-fg-mute">
+  <div v-else class="shrink-0 border-t border-[var(--line)] bg-[var(--surface-1)]">
+    <div v-if="openSegment === 'system'" data-testid="panel-system" class="px-4 py-3 border-b border-[var(--line)] text-[0.75rem] text-fg-mute">
       <div v-if="systemInfo" class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
         <div>CPU <span :class="metricTextClass(systemInfo.cpu.usage)">{{ Math.round(systemInfo.cpu.usage) }}%</span> · {{ systemInfo.cpu.cores }} cores</div>
         <div>MEM <span data-testid="mem-pct" :class="metricTextClass(systemInfo.memory.usagePercent)">{{ Math.round(systemInfo.memory.usagePercent) }}%</span></div>
         <div>DISK <span :class="metricTextClass(systemInfo.disk.usagePercent)">{{ Math.round(systemInfo.disk.usagePercent) }}%</span></div>
         <div>LOAD {{ systemInfo.loadAvg.map(l => l.toFixed(2)).join(' ') }}</div>
       </div>
-      <div v-if="version" data-testid="build-version" class="mt-2 pt-2 border-t border-line font-mono">
+      <div v-if="version" data-testid="build-version" class="mt-2 pt-2 border-t border-[var(--line)] font-mono">
         BUILD {{ version }}
       </div>
-      <div v-if="stale" data-testid="stale-detail" class="mt-2 pt-2 border-t border-line font-mono text-warning-text">
+      <div v-if="stale" data-testid="stale-detail" class="mt-2 pt-2 border-t border-[var(--line)] font-mono text-warning-text">
         Running build {{ version || 'unknown' }} is behind source {{ sourceVersion || 'a newer revision' }} — rebuild and restart in Settings.
       </div>
     </div>
-    <div v-if="openSegment === 'cost'" data-testid="panel-cost" class="px-4 py-3 border-b border-line text-[0.75rem] text-fg-mute font-mono flex flex-col gap-1">
+    <div v-if="openSegment === 'cost'" data-testid="panel-cost" class="px-4 py-3 border-b border-[var(--line)] text-[0.75rem] text-fg-mute font-mono flex flex-col gap-1">
       <span>Today's spend: {{ todayCostLabel }}</span>
       <span>Burn rate (last 5 min): {{ formatDelta(costDelta) }}</span>
     </div>
-    <div v-if="openSegment === 'usage'" data-testid="panel-usage" class="px-4 py-3 border-b border-line text-[0.75rem] text-fg-mute font-mono">
+    <div v-if="openSegment === 'usage'" data-testid="panel-usage" class="px-4 py-3 border-b border-[var(--line)] text-[0.75rem] text-fg-mute font-mono">
       <div v-if="usageData" class="flex flex-col gap-1">
         <div v-for="win in usageData.windows" :key="win.key">
           {{ win.key === '5h' ? 'Session (5h)' : 'Weekly (7d)' }}:
@@ -142,7 +142,7 @@ function formatDelta(d: number | null): string {
       </div>
     </div>
 
-    <div class="flex items-center gap-3 px-3 h-7 text-[0.6875rem] font-mono text-fg-mute">
+    <div class="k-statusbar border-t-0 gap-3 max-[800px]:px-2">
       <button
         v-if="stale"
         type="button"
@@ -162,7 +162,7 @@ function formatDelta(d: number | null): string {
         @click="toggleSegment('usage')"
       >
         <template v-if="worst">
-          <span class="text-fg-faint">{{ usageLabel }}</span>
+          <span class="k-statusbar__key">{{ usageLabel }}</span>
           <span class="inline-block w-16 h-1.5 bg-raised rounded-full overflow-hidden align-middle">
             <span
               class="block h-full rounded-full"
@@ -173,11 +173,11 @@ function formatDelta(d: number | null): string {
           <span class="text-fg">{{ usagePctDisplay }}</span>
         </template>
         <template v-else>
-          <span class="text-fg-faint">USAGE</span>
+          <span class="k-statusbar__key">USAGE</span>
           <span class="text-fg">{{ usageConsumptionText }}</span>
         </template>
       </button>
-      <span class="w-px h-3.5 bg-line" aria-hidden="true" />
+      <i class="k-statusbar__sep" aria-hidden="true" />
       <button
         type="button"
         data-testid="seg-system"
@@ -193,7 +193,7 @@ function formatDelta(d: number | null): string {
         <span v-if="systemInfo">MEM <span data-testid="mem-pct-strip" :class="metricTextClass(systemInfo.memory.usagePercent)">{{ Math.round(systemInfo.memory.usagePercent) }}%</span></span>
         <span v-if="systemInfo">DISK <span :class="metricTextClass(systemInfo.disk.usagePercent)">{{ Math.round(systemInfo.disk.usagePercent) }}%</span></span>
       </button>
-      <span class="w-px h-3.5 bg-line" aria-hidden="true" />
+      <i class="k-statusbar__sep" aria-hidden="true" />
       <button
         type="button"
         data-testid="seg-cost"
@@ -204,7 +204,7 @@ function formatDelta(d: number | null): string {
       >
         TODAY <span class="text-fg">{{ todayCostLabel }}</span>
         <span class="text-fg-faint">·</span>
-        5m <span :class="(costDelta ?? 0) > 0 ? 'text-green-500' : 'text-fg-faint'">{{ formatDelta(costDelta) }}</span>
+        5m <span :class="(costDelta ?? 0) > 0 ? 'text-[var(--patina)]' : 'text-fg-faint'">{{ formatDelta(costDelta) }}</span>
       </button>
       <button
         type="button"

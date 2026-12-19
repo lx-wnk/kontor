@@ -10,9 +10,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/lx-wnk/kontor/server/internal/validation"
 )
@@ -117,6 +121,9 @@ type Config struct {
 	// Exclude lists what is never tracked: owner/name or owner/* entries
 	// (github.exclude).
 	Exclude []string
+	// ExcludeFunc, when set, replaces Exclude and is read on every check, so
+	// a changed github.exclude setting applies to the next request.
+	ExcludeFunc func() []string
 	// AllowLoopback disables validation.SafeDialContext for this client. It
 	// exists for httptest servers, which listen on loopback — the address the
 	// guard refuses by design. Production wiring (serverapp.buildGitHubClient)
@@ -138,6 +145,12 @@ type Client struct {
 	watched  map[string]string // lower-cased owner/name -> configured spelling
 	order    []string
 	excluded map[string]bool // lower-cased owner/name or owner/*
+	// excludeFn, when non-nil, is the live source of the exclude list.
+	excludeFn func() []string
+
+	cacheMu sync.Mutex
+	cache   map[string]cachedHits
+	flight  singleflight.Group
 }
 
 // NewClient validates cfg and builds a Client.
@@ -172,29 +185,39 @@ func NewClient(cfg Config) (*Client, error) {
 	}
 
 	c := &Client{
-		http:     &http.Client{Timeout: 20 * time.Second, Transport: transport},
-		baseURL:  u,
-		token:    cfg.Token,
-		watched:  make(map[string]string, len(cfg.Watch)),
-		excluded: make(map[string]bool, len(cfg.Exclude)),
-	}
-	for _, e := range cfg.Exclude {
-		c.excluded[strings.ToLower(e)] = true
+		http:      &http.Client{Timeout: 20 * time.Second, Transport: transport},
+		baseURL:   u,
+		token:     cfg.Token,
+		watched:   make(map[string]string, len(cfg.Watch)),
+		excluded:  excludeSet(cfg.Exclude),
+		excludeFn: cfg.ExcludeFunc,
+		cache:     map[string]cachedHits{},
 	}
 	for _, r := range cfg.Watch {
-		// Exclusion wins over watching.
-		if !c.isExcluded(r) {
-			c.watched[strings.ToLower(r)] = r
-			c.order = append(c.order, r)
-		}
+		c.watched[strings.ToLower(r)] = r
+		c.order = append(c.order, r)
 	}
 	return c, nil
 }
 
-// Watched returns the repositories to always list, in configured order. A copy,
-// so a caller cannot reorder the client's own list.
+func excludeSet(list []string) map[string]bool {
+	m := make(map[string]bool, len(list))
+	for _, e := range list {
+		m[strings.ToLower(e)] = true
+	}
+	return m
+}
+
+// Watched returns the repositories to always list, in configured order, minus
+// the excluded ones (exclusion wins over watching, and is read live).
 func (c *Client) Watched() []string {
-	return append([]string(nil), c.order...)
+	out := make([]string, 0, len(c.order))
+	for _, r := range c.order {
+		if !c.isExcluded(r) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // isExcluded reports whether github.exclude covers repo, an owner/name pair in
@@ -202,7 +225,11 @@ func (c *Client) Watched() []string {
 func (c *Client) isExcluded(repo string) bool {
 	repo = strings.ToLower(repo)
 	owner, _, _ := strings.Cut(repo, "/")
-	return c.excluded[repo] || c.excluded[owner+"/*"]
+	set := c.excluded
+	if c.excludeFn != nil {
+		set = excludeSet(c.excludeFn())
+	}
+	return set[repo] || set[owner+"/*"]
 }
 
 // display returns repo in the spelling github.repos gave it, else as GitHub
@@ -370,42 +397,148 @@ type InvolvedItem struct {
 	URL       string
 	Draft     bool
 	UpdatedAt time.Time
+	// Involvement lists why the item was found, in the fixed order of
+	// involvementOrder: one entry per qualifier search that returned it. Empty
+	// when only the broad involves: search did (a commenter).
+	Involvement []string
 }
 
 // involvedPageSize is how many hits one search asks for. It is above the
 // summary's caps so that hits dropped for being excluded do not starve them.
 const involvedPageSize = "30"
 
-// pullRequestQueries are the searches that together find "mine to look at".
-// involves: is the author, assignee, mentions and commenter qualifiers ORed; a
-// review request is none of those, so it needs its own search.
-var pullRequestQueries = []string{"is:pr is:open involves:@me", "is:pr is:open review-requested:@me"}
+// involvementOrder is the order an item's Involvement tags are reported in.
+var involvementOrder = []string{"review_requested", "author", "assignee", "mentioned"}
+
+// involvedSearch is one search and the involvement it proves ("" for the broad
+// involves: search, which also finds commenters and so proves nothing narrower).
+type involvedSearch struct{ query, tag string }
+
+func involvedSearches(kind string) []involvedSearch {
+	base := "is:" + kind + " is:open "
+	out := []involvedSearch{{base + "involves:@me", ""}}
+	if kind == "pr" {
+		out = append(out, involvedSearch{base + "review-requested:@me", "review_requested"})
+	}
+	return append(out,
+		involvedSearch{base + "author:@me", "author"},
+		involvedSearch{base + "assignee:@me", "assignee"},
+		involvedSearch{base + "mentions:@me", "mentioned"},
+	)
+}
 
 // InvolvedPullRequests lists open pull requests the authenticated user is
-// involved in or has been asked to review anywhere on GitHub, newest first per
-// search. A pull request found by both searches appears twice; the caller
-// dedupes by repository and number.
+// involved in or has been asked to review anywhere on GitHub, newest first. A
+// pull request several searches found appears once, tagged with each.
 func (c *Client) InvolvedPullRequests(ctx context.Context) ([]InvolvedItem, error) {
-	var out []InvolvedItem
-	for _, q := range pullRequestQueries {
-		items, err := c.searchOpen(ctx, q)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, items...)
-	}
-	return out, nil
+	return c.involved(ctx, involvedSearches("pr"))
 }
 
 // InvolvedIssues lists open issues the authenticated user is involved in
 // anywhere on GitHub, newest first.
 func (c *Client) InvolvedIssues(ctx context.Context) ([]InvolvedItem, error) {
-	return c.searchOpen(ctx, "is:issue is:open involves:@me")
+	return c.involved(ctx, involvedSearches("issue"))
+}
+
+func (c *Client) involved(ctx context.Context, searches []involvedSearch) ([]InvolvedItem, error) {
+	var out []InvolvedItem
+	index := map[string]int{}
+	tags := map[string]map[string]bool{}
+	for _, s := range searches {
+		items, err := c.searchOpen(ctx, s.query)
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range items {
+			key := strings.ToLower(it.Repo) + "#" + strconv.Itoa(it.Number)
+			if _, seen := index[key]; !seen {
+				index[key] = len(out)
+				tags[key] = map[string]bool{}
+				out = append(out, it)
+			}
+			if s.tag != "" {
+				tags[key][s.tag] = true
+			}
+		}
+	}
+	for key, i := range index {
+		for _, tag := range involvementOrder {
+			if tags[key][tag] {
+				out[i].Involvement = append(out[i].Involvement, tag)
+			}
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].UpdatedAt.After(out[j].UpdatedAt) })
+	return out, nil
 }
 
 // searchOpen runs one search and drops every hit github.exclude covers, so an
 // excluded repository never reaches a caller whatever the query asked for.
 func (c *Client) searchOpen(ctx context.Context, query string) ([]InvolvedItem, error) {
+	hits, err := c.cachedSearch(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	// Exclusion and display spelling are applied after the cache, so a changed
+	// github.exclude or github.repos applies to the very next call.
+	out := make([]InvolvedItem, 0, len(hits))
+	for _, h := range hits {
+		if c.isExcluded(h.Repo) {
+			continue
+		}
+		h.Repo = c.display(h.Repo)
+		out = append(out, h)
+	}
+	return out, nil
+}
+
+// searchCacheTTL is how long one search's raw answer is reused. GitHub allows
+// 30 search requests a minute and one summary costs nine.
+const searchCacheTTL = 60 * time.Second
+
+type freshKey struct{}
+
+// WithFreshSearch makes the searches under ctx bypass the cache (an explicit
+// refresh); their answers still replace the cached ones.
+func WithFreshSearch(ctx context.Context) context.Context {
+	return context.WithValue(ctx, freshKey{}, true)
+}
+
+type cachedHits struct {
+	hits []InvolvedItem
+	at   time.Time
+}
+
+// cachedSearch returns one search's raw hits (excluded repositories included),
+// reusing an answer younger than searchCacheTTL and sharing one in-flight
+// request between concurrent callers. Failures are never cached.
+func (c *Client) cachedSearch(ctx context.Context, query string) ([]InvolvedItem, error) {
+	fresh, _ := ctx.Value(freshKey{}).(bool)
+	if !fresh {
+		c.cacheMu.Lock()
+		e, ok := c.cache[query]
+		c.cacheMu.Unlock()
+		if ok && time.Since(e.at) < searchCacheTTL {
+			return e.hits, nil
+		}
+	}
+	v, err, _ := c.flight.Do(query, func() (any, error) {
+		hits, err := c.rawSearch(ctx, query)
+		if err != nil {
+			return nil, err
+		}
+		c.cacheMu.Lock()
+		c.cache[query] = cachedHits{hits: hits, at: time.Now()}
+		c.cacheMu.Unlock()
+		return hits, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.([]InvolvedItem), nil
+}
+
+func (c *Client) rawSearch(ctx context.Context, query string) ([]InvolvedItem, error) {
 	var raw struct {
 		Items []struct {
 			Number        int       `json:"number"`
@@ -426,11 +559,11 @@ func (c *Client) searchOpen(ctx context.Context, query string) ([]InvolvedItem, 
 	out := make([]InvolvedItem, 0, len(raw.Items))
 	for _, item := range raw.Items {
 		repo := repoFromAPIURL(item.RepositoryURL)
-		if repo == "" || c.isExcluded(repo) {
+		if repo == "" {
 			continue
 		}
 		out = append(out, InvolvedItem{
-			Repo: c.display(repo), Number: item.Number, Title: item.Title, Author: item.User.Login,
+			Repo: repo, Number: item.Number, Title: item.Title, Author: item.User.Login,
 			URL: item.HTMLURL, Draft: item.Draft, UpdatedAt: item.UpdatedAt,
 		})
 	}
@@ -452,6 +585,43 @@ func (c *Client) HeadSHA(ctx context.Context, repoName string, number int) (stri
 		return "", err
 	}
 	return raw.Head.SHA, nil
+}
+
+// ReviewState collapses a pull request's reviews to one word: "changes_requested"
+// when any reviewer's latest decisive review asks for changes, else "approved"
+// when one approves, else "review_required". Comments do not decide anything,
+// and a dismissed review withdraws the reviewer's earlier verdict.
+func (c *Client) ReviewState(ctx context.Context, repoName string, number int) (string, error) {
+	if err := c.checkRepo(repoName); err != nil {
+		return "", err
+	}
+	var raw []struct {
+		State string `json:"state"`
+		User  struct {
+			Login string `json:"login"`
+		} `json:"user"`
+	}
+	q := url.Values{"per_page": {"100"}}
+	if err := c.do(ctx, http.MethodGet, "/repos/"+repoName+"/pulls/"+strconv.Itoa(number)+"/reviews", q, nil, &raw); err != nil {
+		return "", err
+	}
+	latest := map[string]string{} // reviews arrive oldest first
+	for _, r := range raw {
+		switch r.State {
+		case "APPROVED", "CHANGES_REQUESTED":
+			latest[r.User.Login] = r.State
+		case "DISMISSED":
+			delete(latest, r.User.Login)
+		}
+	}
+	state := "review_required"
+	for _, v := range latest {
+		if v == "CHANGES_REQUESTED" {
+			return "changes_requested", nil
+		}
+		state = "approved"
+	}
+	return state, nil
 }
 
 // CheckState is the coarse state of a commit's check runs, collapsed from

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { waitForLayoutPatch as patched, selectListboxOption, storeLayout, stubAgents } from './helpers'
+import { landOnOpsBoard, waitForLayoutPatch as patched, selectListboxOption, storeLayout, stubAgents } from './helpers'
 
 // The stored layout is shared server-side state, not per-test-context state —
 // reset it after every test so a mutation here can never leak into the next
@@ -8,18 +8,21 @@ test.afterEach(async ({ request, baseURL }) => {
   await storeLayout(request, baseURL, '')
 })
 
-// Every test in this file lands on the Zentrale, which shows the hub of live
-// agents and (via App.vue's globally-mounted NeedsYouQueue) the needs-you
-// strip — an empty default keeps both off whatever Claude sessions are
-// actually running on the machine executing the suite. Tests that need
-// specific agents call stubAgents(page, agents) again, which overrides this.
+// Every test in this file lands on the Ops board (the workspace page stored
+// under the zentrale id), which shows the hub of live agents and (via App.vue's
+// globally-mounted NeedsYouQueue) the needs-you strip — an empty default keeps
+// both off whatever Claude sessions are actually running on the machine
+// executing the suite. Tests that need specific agents call
+// stubAgents(page, agents) again, which overrides this.
 test.beforeEach(async ({ page }) => {
   await stubAgents(page)
+  await landOnOpsBoard(page)
 })
 
-test('the Zentrale is the default page with the nine widgets', async ({ page }) => {
+test('the Ops board holds the nine widgets', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Zentrale')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ops board')
+  await expect(page.getByTestId('nav-page-zentrale')).toHaveAttribute('aria-current', 'page')
   for (const id of ['live-work', 'agents', 'routines', 'hub', 'kontor', 'github', 'pipeline', 'memory', 'cost-today'])
     await expect(page.getByTestId(`workspace-tile-${id}`)).toBeVisible()
 })
@@ -43,7 +46,7 @@ test('a stored page view shows that page, and a page that is gone falls back to 
 
   await page.evaluate(() => localStorage.setItem('agent-active-view', 'page:p-gone'))
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(page.getByTestId('workspace-page-zentrale')).toBeVisible()
+  await expect(page.getByTestId('zentrale-view')).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Zentrale')
   expect(await page.evaluate(() => localStorage.getItem('agent-active-view'))).toBe('zentrale')
 })
@@ -60,14 +63,14 @@ test('pages are offered in the command palette on a view that holds no workspace
   }
   await storeLayout(request, baseURL, JSON.stringify(layout))
 
-  // Set the view before the first boot: the Dashboard has to be the view the app opens on, not one it navigates to.
-  await page.addInitScript(() => localStorage.setItem('agent-active-view', 'dashboard'))
+  // Set the view before the first boot: the Fleet has to be the view the app opens on, not one it navigates to.
+  await page.addInitScript(() => localStorage.setItem('agent-active-view', 'fleet'))
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fleet')
   await expect(page.locator('[data-testid^="workspace-page-"]')).toHaveCount(0)
 
   await page.keyboard.press('ControlOrMeta+k')
-  await page.getByPlaceholder('Search tasks and agents…').fill('Morning')
+  await page.getByPlaceholder('Search pages, actions, tasks and agents…').fill('Morning')
   await expect(page.getByTestId('spotlight-command-view:page:p-morning')).toContainText('Go to Morning')
 })
 
@@ -116,7 +119,7 @@ test('edit mode ends on navigation and does not survive coming back', async ({ p
   await page.getByTestId('workspace-edit-toggle').click()
   await expect(page.getByTestId('workspace-edit-bar')).toBeVisible()
 
-  await page.getByTestId('nav-item-dashboard').click()
+  await page.getByTestId('nav-item-fleet').click()
   await expect(page.getByTestId('workspace-edit-bar')).toHaveCount(0)
 
   await page.locator('[data-testid^="nav-page-"]', { hasText: 'Morning' }).click()
@@ -128,9 +131,9 @@ test('edit mode ends on navigation and does not survive coming back', async ({ p
 test('choosing a view from the sidebar still lands focus on #main-content', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   // The hub's launchers mirror the sidebar's views; resolve the nav only once they are on screen.
-  await expect(page.getByTestId('hub-launcher-dashboard')).toBeVisible()
+  await expect(page.getByTestId('hub-launcher-fleet')).toBeVisible()
 
-  await page.getByTestId('nav-item-dashboard').focus()
+  await page.getByTestId('nav-item-fleet').focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('#main-content')).toBeFocused()
 
@@ -265,13 +268,13 @@ test('a page of my own is renamed and deleted in its edit mode', async ({ page, 
   const removed = patched(page)
   await page.getByTestId('workspace-delete-confirm').click()
   expect((await removed).ok(), 'save (delete page) request').toBe(true)
-  await expect(page.getByTestId('workspace-page-zentrale')).toBeVisible()
+  await expect(page.getByTestId('zentrale-view')).toBeVisible()
   await expect(page.getByTestId('nav-page-p-morning')).toHaveCount(0)
   // Focus landed on the Zentrale nav item, not pulled back to #main-content by the navigation watcher.
   await expect(page.getByTestId('nav-item-zentrale')).toBeFocused()
 
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(page.getByTestId('workspace-page-zentrale')).toBeVisible()
+  await expect(page.getByTestId('zentrale-view')).toBeVisible()
   await expect(page.getByTestId('nav-page-p-morning')).toHaveCount(0)
 })
 
@@ -349,7 +352,7 @@ test('the hub widens on F, opens the sidebar New page input from its launcher an
   await expect(page.getByTestId('nav-new-page-input')).toBeFocused()
 
   await stage.press('1')
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('agent-active-view'))).toBe('dashboard')
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('agent-active-view'))).toBe('zentrale')
 })
 
 // Many live agents shrink the map, and a pending question fills the queue docked at the top of the hub.
@@ -420,7 +423,9 @@ test('below md the stacked tiles keep their content height and the hub stays vis
   await page.setViewportSize({ width: 700, height: 900 })
   await page.goto('/')
   await expect(page.getByTestId('hub-stage')).toBeVisible()
-  expect((await page.getByTestId('hub').boundingBox())!.height).toBeGreaterThanOrEqual(544)
+  // The hub keeps its 34rem minimum; the root font size is a design token, so measure rem instead of assuming 16px.
+  const rem = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize))
+  expect((await page.getByTestId('hub').boundingBox())!.height).toBeGreaterThanOrEqual(34 * rem - 0.5)
   const tiles = await page.locator('[data-testid^="workspace-tile-"]').evaluateAll(els => els
     .map(el => ({ widget: el.getAttribute('data-testid'), top: el.getBoundingClientRect().top, contentBottom: el.firstElementChild!.getBoundingClientRect().bottom }))
     .sort((a, b) => a.top - b.top))

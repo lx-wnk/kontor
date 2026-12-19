@@ -89,7 +89,7 @@ registering two Claude Code hooks:
 kontor hooks install
 ```
 
-Or, without a terminal: **Settings › Claude Code hooks › Install hooks** does the
+Or, without a terminal: **Settings › Integrations › Claude Code hooks › Install hooks** does the
 same and shows whether the installed hooks are current.
 
 That writes the hook script to `~/.claude/dashboard-hooks/` (mode `0700`,
@@ -139,7 +139,7 @@ answer goes back to Claude Code as the tool's answers, so the terminal never
 opens its question screen. **Skip** tells the agent you declined to answer.
 Unanswered, the hold lapses and the session asks in its terminal as before. An
 installation from before this change registered the entry without
-`AskUserQuestion`; Settings › Claude Code hooks then reads *Installed by an
+`AskUserQuestion`; Settings › Integrations › Claude Code hooks then reads *Installed by an
 older version* — click **Update hooks** (or re-run `kontor hooks install`) and
 restart the session.
 

@@ -28,7 +28,8 @@ export function useVisibilityPolling(fn: () => void | Promise<void>, intervalMs:
 
   onMounted(() => {
     void fn()
-    start()
+    if (!document.hidden)
+      start()
     document.addEventListener('visibilitychange', onVisibilityChange)
   })
 

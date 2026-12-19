@@ -147,7 +147,7 @@ function renderedPlan(): string {
           </button>
           <button
             data-testid="submit-reject-btn"
-            class="px-4 py-2 rounded-xl bg-orange-500 text-white font-semibold text-sm border-none cursor-pointer transition-all hover:enabled:opacity-90 disabled:opacity-40 disabled:cursor-default"
+            class="px-4 py-2 rounded-xl bg-warning text-on-warning font-semibold text-sm border-none cursor-pointer transition-all hover:enabled:opacity-90 disabled:opacity-40 disabled:cursor-default"
             :disabled="!feedbackText.trim() || isActing"
             @click="handleReject"
           >
@@ -167,7 +167,7 @@ function renderedPlan(): string {
         </p>
         <button
           data-testid="reject-plan-btn"
-          class="flex-1 py-3 px-4 rounded-xl bg-raised border border-line text-fg-mute font-semibold text-[0.95rem] cursor-pointer transition-all hover:enabled:border-orange-400 hover:enabled:text-orange-500 disabled:opacity-40 disabled:cursor-default"
+          class="flex-1 py-3 px-4 rounded-xl bg-raised border border-line text-fg-mute font-semibold text-[0.95rem] cursor-pointer transition-all hover:enabled:border-warning-line hover:enabled:text-warning-text disabled:opacity-40 disabled:cursor-default"
           :disabled="!awaitingUser || isActing || loading"
           @click="showRejectForm = true"
         >
@@ -175,7 +175,7 @@ function renderedPlan(): string {
         </button>
         <button
           data-testid="approve-plan-btn"
-          class="flex-1 py-3 px-4 rounded-xl bg-green-500 text-black font-bold text-[0.95rem] tracking-tight border-none cursor-pointer transition-all hover:enabled:opacity-90 hover:enabled:-translate-y-px disabled:opacity-40 disabled:cursor-default"
+          class="flex-1 py-3 px-4 rounded-xl bg-success text-on-success font-bold text-[0.95rem] tracking-tight border-none cursor-pointer transition-all hover:enabled:opacity-90 hover:enabled:-translate-y-px disabled:opacity-40 disabled:cursor-default"
           :disabled="!awaitingUser || !planReady || isActing || loading"
           @click="handleApprove"
         >

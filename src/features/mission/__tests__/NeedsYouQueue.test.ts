@@ -13,10 +13,10 @@ const items = ref<NextThing[]>([
 
 vi.mock('../components/NextThing.vue', () => ({
   default: {
-    props: ['next', 'position'],
+    props: ['next', 'position', 'variant'],
     emits: ['open', 'resolved', 'putAway'],
     template: '<div>'
-      + '<p data-testid="stub-next" :data-position="position">{{ next ? next.title : "calm" }}</p>'
+      + '<p data-testid="stub-next" :data-position="position" :data-variant="variant || \'full\'">{{ next ? next.title : "calm" }}</p>'
       + '<button type="button" data-testid="stub-open" @click="$emit(\'open\', \'t1\')">open</button>'
       + '<button type="button" data-testid="needs-you-put-away" aria-label="Put away until the agent posts something new" @click="$emit(\'putAway\')">put away</button>'
       + '<button type="button" data-testid="stub-resolved" @click="$emit(\'resolved\')">resolved</button>'
@@ -32,7 +32,7 @@ const { default: NeedsYouQueue } = await import('../components/NeedsYouQueue.vue
 // App.vue is the one owner of usePendingPermissions(tasks) (SSOT) — every
 // mount here provides a fresh stand-in instead of letting the component reach
 // for a second, out-of-sync cache.
-function mountQueue(variant: 'docked' | 'strip', overrides: { queues?: Ref<number>, openTask?: (taskId: string) => void, refresh?: () => void, kinds?: NextThing['kind'][], focused?: string | null } = {}) {
+function mountQueue(variant: 'docked' | 'strip' | 'card', overrides: { queues?: Ref<number>, openTask?: (taskId: string) => void, refresh?: () => void, kinds?: NextThing['kind'][], focused?: string | null } = {}) {
   return mount(NeedsYouQueue, {
     props: { variant, kinds: overrides.kinds },
     global: {
@@ -91,6 +91,18 @@ describe('needsYouQueue', () => {
     expect(strip.find('[data-testid="needs-you"]').exists()).toBe(false)
     docked.unmount()
     strip.unmount()
+  })
+
+  it('draws the strip as compact rows and keeps the full card in the hub dock', () => {
+    items.value = [perm('t1'), perm('t2')]
+    const variants = (v: 'docked' | 'strip') => {
+      const w = mountQueue(v)
+      const found = w.findAll('[data-testid="stub-next"]').map(n => n.attributes('data-variant'))
+      w.unmount()
+      return found
+    }
+    expect(variants('strip')).toEqual(['row', 'row'])
+    expect(variants('docked')).toEqual(['full', 'full'])
   })
 
   it('announces the strip variant as a status region, unlike the docked one', () => {
@@ -160,5 +172,19 @@ describe('needsYouQueue', () => {
     expect(queues.value).toBe(1)
     w.unmount()
     expect(queues.value).toBe(0)
+  })
+})
+
+describe('needsYouQueue card variant', () => {
+  it('is a signal card with a count, one row per item, and a calm line when empty', async () => {
+    items.value = [perm('t1'), plan]
+    const w = mountQueue('card')
+    expect(w.get('[data-testid="needs-you"]').classes()).toContain('k-card--signal')
+    expect(w.get('[data-testid="needs-you-count"]').text()).toBe('2')
+    expect(w.findAll('li')).toHaveLength(2)
+    items.value = []
+    await nextTick()
+    expect(w.find('li').exists()).toBe(false)
+    expect(w.get('[data-testid="needs-you-empty"]').text()).toContain('Nothing is waiting for you')
   })
 })

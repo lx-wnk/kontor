@@ -22,6 +22,10 @@ const { status, error: statusError, fetchStatus, registerMcp, complete } = useOn
 const { mcpServerName, mcpEndpoint, loadServerConfig } = useServerConfig()
 const { sessions, loading: sessionsLoading, refetch: loadSessions } = useSessions()
 
+type StepId = 'cli' | 'mcp' | 'session'
+const skipped = ref<Set<StepId>>(new Set())
+const sessionConnected = ref(false)
+
 const controllableSessions = computed(() => sessions.value.filter(s => !s.isRunning))
 
 const rechecking = ref(false)
@@ -49,6 +53,8 @@ const manualMcpCommand = computed(() => registeredCommand.value || previewMcpAdd
 
 watch(() => props.open, (isOpen) => {
   if (isOpen) {
+    skipped.value = new Set()
+    sessionConnected.value = false
     fetchStatus()
     loadServerConfig()
     loadSessions()
@@ -108,6 +114,7 @@ async function connectSession(session: SessionInfo) {
     const data = await res.json()
     if (!res.ok)
       throw new Error(data.error || 'Failed to connect session')
+    sessionConnected.value = true
     await complete()
     emit('spawned', data.pid as number)
     emit('close')
@@ -118,6 +125,28 @@ async function connectSession(session: SessionInfo) {
   finally {
     connectingSessionId.value = null
   }
+}
+
+// Step n is finished by its server check or skipped by the user; the first step that is
+// neither is the current one, and Done (4) takes over once 1-3 are settled.
+const stepDone = computed<Record<StepId, boolean>>(() => ({
+  cli: !!status.value?.cliInstalled,
+  mcp: !!status.value?.mcpRegistered,
+  session: sessionConnected.value,
+}))
+const STEP_IDS: StepId[] = ['cli', 'mcp', 'session']
+const currentStep = computed<number>(() => {
+  const open = STEP_IDS.findIndex(id => !stepDone.value[id] && !skipped.value.has(id))
+  return open === -1 ? 3 : open
+})
+function stepClass(n: number, id?: StepId): string {
+  if (id && stepDone.value[id])
+    return 'k-step--done'
+  return n === currentStep.value ? 'k-step--current' : 'k-step--todo'
+}
+const mark = (n: number, id?: StepId) => (id && stepDone.value[id] ? '✓' : String(n + 1))
+function skipStep(id: StepId) {
+  skipped.value = new Set(skipped.value).add(id)
 }
 
 // Dismisses the overlay for this session without persisting completion — the
@@ -134,133 +163,170 @@ async function finish() {
 
 <template>
   <AppModal :open="open" size="auto" labelled-by="onboarding-title" @close="skip">
-    <div data-testid="onboarding-flow" class="bg-card border border-line rounded-2xl flex flex-col overflow-hidden shadow-2xl w-full" style="max-width: 640px; max-height: 88dvh;">
-      <header class="flex items-center justify-between px-5 py-4 border-b border-line shrink-0">
-        <h2 id="onboarding-title" class="text-lg font-semibold text-fg">
-          Let's get you set up
+    <div data-testid="onboarding-flow" class="k-dialog" style="width: min(640px, calc(100vw - 2rem))">
+      <header class="k-dialog__head">
+        <h2 id="onboarding-title" class="k-dialog__title">
+          Set up Kontor
         </h2>
       </header>
 
-      <div class="flex-1 min-h-0 overflow-y-auto p-5 flex flex-col gap-6">
-        <!-- Step 1: Claude CLI -->
-        <section data-testid="onboarding-step-cli">
-          <h3 class="text-[0.8125rem] font-semibold uppercase tracking-wide text-fg-mute mb-2">
-            1. Claude CLI
-          </h3>
-          <p v-if="status?.cliInstalled" class="text-sm text-green-600 dark:text-green-400 mb-2">
-            &#10003; v{{ status.cliVersion }} detected
-          </p>
-          <template v-else>
-            <p class="text-sm text-warning-text mb-2">
-              Not found &mdash; install it, then re-check:
-            </p>
-            <div
-              role="region"
-              aria-label="CLI install command"
-              class="relative font-mono text-xs bg-raised text-fg-soft p-3 pr-10 rounded border border-line mb-2 break-all"
-            >
-              {{ CLI_INSTALL_COMMAND }}
-              <button
-                type="button"
-                class="absolute right-1.5 top-1.5 p-1.5 rounded hover:bg-app text-fg-mute hover:text-fg transition-colors"
-                aria-label="Copy install command"
-                @click="copyText('cli-install', CLI_INSTALL_COMMAND)"
-              >
-                <span aria-hidden="true" class="text-sm leading-none">{{ copiedKey === 'cli-install' ? '✓' : '⧉' }}</span>
-              </button>
+      <div class="k-dialog__body">
+        <p class="body soft">
+          Kontor checks each step and moves on by itself. Skip what you do not need; you can run setup again from Settings.
+        </p>
+        <ol class="k-steps" aria-label="Setup steps">
+          <!-- 1. Claude CLI -->
+          <li data-testid="onboarding-step-cli" class="k-step" :class="stepClass(0, 'cli')" :aria-current="currentStep === 0 ? 'step' : undefined">
+            <span class="k-step__mark" aria-hidden="true">{{ mark(0, 'cli') }}</span>
+            <span class="k-step__title">Claude CLI</span>
+            <div class="k-step__body">
+              <p v-if="stepDone.cli" class="small">
+                v{{ status?.cliVersion }} detected
+              </p>
+              <p v-else-if="skipped.has('cli')" class="small">
+                Skipped.
+              </p>
+              <template v-else-if="currentStep === 0">
+                <p>Not found. Install it, then re-check:</p>
+                <div role="region" aria-label="CLI install command" class="k-code">
+                  <span>{{ CLI_INSTALL_COMMAND }}</span>
+                  <button type="button" class="k-btn k-btn--ghost k-btn--sm" aria-label="Copy install command" @click="copyText('cli-install', CLI_INSTALL_COMMAND)">
+                    {{ copiedKey === 'cli-install' ? 'Copied' : 'Copy' }}
+                  </button>
+                </div>
+                <div class="wiz-actions">
+                  <AppButton data-testid="onboarding-recheck" variant="primary" :disabled="rechecking" @click="recheck">
+                    {{ rechecking ? 'Checking...' : 'Re-check' }}
+                  </AppButton>
+                  <AppButton data-testid="onboarding-skip-cli" variant="ghost" @click="skipStep('cli')">
+                    Skip
+                  </AppButton>
+                </div>
+              </template>
             </div>
-          </template>
-          <AppButton data-testid="onboarding-recheck" size="sm" variant="secondary" :disabled="rechecking" @click="recheck">
-            {{ rechecking ? 'Checking...' : 'Re-check' }}
-          </AppButton>
-        </section>
+          </li>
 
-        <!-- Step 2: Connect the dashboard -->
-        <section data-testid="onboarding-step-mcp">
-          <h3 class="text-[0.8125rem] font-semibold uppercase tracking-wide text-fg-mute mb-2">
-            2. Connect the dashboard
-          </h3>
-          <div class="flex items-center gap-2 mb-2">
-            <AppButton data-testid="onboarding-connect-mcp" variant="primary" :disabled="connecting" @click="onConnectMcp">
-              {{ connecting ? 'Connecting...' : 'Connect the dashboard' }}
-            </AppButton>
-            <span v-if="status?.mcpRegistered" class="text-sm text-green-600 dark:text-green-400">&#10003; Connected</span>
-          </div>
-          <p v-if="connectError" role="alert" class="text-xs text-danger-text mb-2">
-            {{ connectError }}
-          </p>
-          <p class="text-xs text-fg-mute mb-1">
-            or run it yourself:
-          </p>
-          <div
-            v-if="manualMcpCommand"
-            role="region"
-            aria-label="CLI command"
-            class="relative font-mono text-xs bg-raised text-fg-soft p-3 pr-10 rounded border border-line break-all"
-          >
-            {{ manualMcpCommand }}
-            <button
-              type="button"
-              class="absolute right-1.5 top-1.5 p-1.5 rounded hover:bg-app text-fg-mute hover:text-fg transition-colors"
-              aria-label="Copy CLI command"
-              @click="copyText('mcp-manual', manualMcpCommand)"
-            >
-              <span aria-hidden="true" class="text-sm leading-none">{{ copiedKey === 'mcp-manual' ? '✓' : '⧉' }}</span>
-            </button>
-          </div>
-        </section>
-
-        <!-- Step 3: make a session controllable -->
-        <section data-testid="onboarding-step-session">
-          <h3 class="text-[0.8125rem] font-semibold uppercase tracking-wide text-fg-mute mb-2">
-            3. Make a session controllable
-          </h3>
-          <p v-if="sessionError" role="alert" class="text-xs text-danger-text mb-2">
-            {{ sessionError }}
-          </p>
-          <p v-if="sessionsLoading" class="text-sm text-fg-mute">
-            Loading sessions...
-          </p>
-          <div v-else-if="controllableSessions.length === 0" class="text-sm text-fg-mute">
-            <p class="mb-2">
-              No existing sessions found &mdash; start one from a terminal, then come back here.
-            </p>
-            <ChannelScriptCallout />
-          </div>
-          <ul v-else class="flex flex-col gap-2">
-            <li
-              v-for="s in controllableSessions"
-              :key="s.sessionId"
-              class="bg-app border border-line rounded-md px-3 py-2.5 flex items-center justify-between gap-3"
-            >
-              <div class="min-w-0">
-                <p class="text-sm font-semibold text-fg truncate">
-                  {{ s.firstPrompt ?? s.projectName }}
+          <!-- 2. Connect the dashboard -->
+          <li data-testid="onboarding-step-mcp" class="k-step" :class="stepClass(1, 'mcp')" :aria-current="currentStep === 1 ? 'step' : undefined">
+            <span class="k-step__mark" aria-hidden="true">{{ mark(1, 'mcp') }}</span>
+            <span class="k-step__title">Connect the dashboard</span>
+            <div class="k-step__body">
+              <p v-if="stepDone.mcp" class="small">
+                Connected
+              </p>
+              <p v-else-if="skipped.has('mcp')" class="small">
+                Skipped. Terminal sessions will not reach the dashboard.
+              </p>
+              <template v-else-if="currentStep === 1">
+                <div class="wiz-actions">
+                  <AppButton data-testid="onboarding-connect-mcp" variant="primary" :disabled="connecting" @click="onConnectMcp">
+                    {{ connecting ? 'Connecting...' : 'Connect the dashboard' }}
+                  </AppButton>
+                  <AppButton variant="secondary" :disabled="rechecking" @click="recheck">
+                    Re-check
+                  </AppButton>
+                  <AppButton data-testid="onboarding-skip-mcp" variant="ghost" @click="skipStep('mcp')">
+                    Skip
+                  </AppButton>
+                </div>
+                <p v-if="connectError" role="alert" class="k-field__error">
+                  {{ connectError }}
                 </p>
-                <code class="font-mono text-xs text-fg-mute truncate block">{{ s.projectPath }}</code>
+                <p v-if="manualMcpCommand" class="small">
+                  or run it yourself:
+                </p>
+                <div v-if="manualMcpCommand" role="region" aria-label="CLI command" class="k-code">
+                  <span>{{ manualMcpCommand }}</span>
+                  <button type="button" class="k-btn k-btn--ghost k-btn--sm" aria-label="Copy CLI command" @click="copyText('mcp-manual', manualMcpCommand)">
+                    {{ copiedKey === 'mcp-manual' ? 'Copied' : 'Copy' }}
+                  </button>
+                </div>
+              </template>
+            </div>
+          </li>
+
+          <!-- 3. Make a session controllable -->
+          <li data-testid="onboarding-step-session" class="k-step" :class="stepClass(2, 'session')" :aria-current="currentStep === 2 ? 'step' : undefined">
+            <span class="k-step__mark" aria-hidden="true">{{ mark(2, 'session') }}</span>
+            <span class="k-step__title">Make a session controllable</span>
+            <div class="k-step__body">
+              <p v-if="skipped.has('session')" class="small">
+                Skipped. Start a session from a terminal later.
+              </p>
+              <template v-else-if="currentStep === 2">
+                <p v-if="sessionError" role="alert" class="k-field__error">
+                  {{ sessionError }}
+                </p>
+                <p v-if="sessionsLoading" class="small">
+                  Loading sessions...
+                </p>
+                <div v-else-if="controllableSessions.length === 0" class="small">
+                  <p class="mb-2">
+                    No existing sessions found. Start one from a terminal, then come back here.
+                  </p>
+                  <ChannelScriptCallout />
+                </div>
+                <ul v-else class="wiz-sessions">
+                  <li v-for="s in controllableSessions" :key="s.sessionId" class="wiz-session">
+                    <div class="min-w-0">
+                      <p class="body-strong truncate">
+                        {{ s.firstPrompt ?? s.projectName }}
+                      </p>
+                      <code class="mono-small truncate block">{{ s.projectPath }}</code>
+                    </div>
+                    <AppButton
+                      data-testid="onboarding-session-connect"
+                      size="sm"
+                      variant="secondary"
+                      :disabled="connectingSessionId === s.sessionId"
+                      @click="connectSession(s)"
+                    >
+                      {{ connectingSessionId === s.sessionId ? 'Connecting...' : 'Connect' }}
+                    </AppButton>
+                  </li>
+                </ul>
+                <div class="wiz-actions">
+                  <AppButton data-testid="onboarding-skip-session" variant="ghost" @click="skipStep('session')">
+                    Skip
+                  </AppButton>
+                </div>
+              </template>
+            </div>
+          </li>
+
+          <!-- 4. Done -->
+          <li data-testid="onboarding-step-done" class="k-step" :class="currentStep === 3 ? 'k-step--current' : 'k-step--todo'" :aria-current="currentStep === 3 ? 'step' : undefined">
+            <span class="k-step__mark" aria-hidden="true">4</span>
+            <span class="k-step__title">Done</span>
+            <div v-if="currentStep === 3" class="k-step__body">
+              <ul class="wiz-summary">
+                <li>Claude CLI: {{ stepDone.cli ? `v${status?.cliVersion} detected` : 'Skipped' }}</li>
+                <li>Dashboard connection: {{ stepDone.mcp ? 'Connected' : 'Skipped' }}</li>
+                <li>Controllable session: {{ stepDone.session ? 'Connected' : 'Skipped' }}</li>
+              </ul>
+              <div class="wiz-actions">
+                <AppButton data-testid="onboarding-done" variant="primary" @click="finish">
+                  Done
+                </AppButton>
               </div>
-              <AppButton
-                data-testid="onboarding-session-connect"
-                size="sm"
-                variant="secondary"
-                :disabled="connectingSessionId === s.sessionId"
-                @click="connectSession(s)"
-              >
-                {{ connectingSessionId === s.sessionId ? 'Connecting...' : 'Connect' }}
-              </AppButton>
-            </li>
-          </ul>
-        </section>
+            </div>
+          </li>
+        </ol>
       </div>
 
-      <footer class="flex justify-end gap-2 px-5 py-3 border-t border-line shrink-0">
-        <AppButton data-testid="onboarding-skip" variant="secondary" @click="skip">
+      <footer class="k-dialog__foot">
+        <AppButton data-testid="onboarding-skip" variant="ghost" @click="skip">
           Skip for now
-        </AppButton>
-        <AppButton data-testid="onboarding-done" variant="primary" @click="finish">
-          Done
         </AppButton>
       </footer>
     </div>
   </AppModal>
 </template>
+
+<style scoped>
+.k-step { grid-template-columns: 24px minmax(0, 1fr); }
+.wiz-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: center; }
+.wiz-summary { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.wiz-sessions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-8); }
+.wiz-session { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); padding: var(--space-8) var(--space-16); border-radius: var(--radius-md); background: var(--surface-2); }
+</style>

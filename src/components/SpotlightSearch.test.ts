@@ -2,24 +2,17 @@ import type { GraphStatus, HubNote } from '@/features/hub/composables/useObsidia
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, shallowRef } from 'vue'
-import { toast } from '@/composables/useToast'
+import { noteFocusPath } from '@/composables/crossLinks'
+import { useKontorDock } from '@/composables/kontorDock'
+import { OPEN_SETTINGS } from '@/composables/openTask'
 import { DEFAULT_LAYOUT, useWorkspace } from '@/features/workspace'
 import SpotlightSearch from './SpotlightSearch.vue'
 
-vi.mock('@/composables/useToast', () => ({
-  toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() },
-}))
-
-const activeView = ref('dashboard')
+const activeView = ref('fleet')
 let searchBody: unknown = { tasks: [], agents: [] }
 
-const send = vi.fn()
-const refresh = vi.fn(async () => {})
-const kontorError = ref('')
-const kontorPid = ref<number | null>(null)
-vi.mock('@/features/mission/composables/useKontorSession', () => ({
-  useKontorSession: () => ({ send: (...a: unknown[]) => send(...a), refresh: () => refresh(), error: kontorError, pid: kontorPid }),
-}))
+const showSetup = vi.fn()
+vi.mock('@/composables/useOnboarding', () => ({ useOnboarding: () => ({ show: showSetup }) }))
 vi.mock('@/composables/useViewState', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/composables/useViewState')>()
   return { ...actual, useViewState: () => ({ activeView }) }
@@ -28,12 +21,16 @@ vi.mock('@/composables/useViewState', async (importOriginal) => {
 const graphStatus = ref<GraphStatus>('idle')
 const graphNotes = shallowRef<HubNote[]>([])
 const recentNotesSpy = vi.fn((count: number) => [...graphNotes.value].sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, count))
-const focusInHub = vi.fn((_target: unknown) => true)
 vi.mock('@/features/hub', () => ({
   useObsidianGraph: () => ({ status: graphStatus, notes: graphNotes, recentNotes: (c: number) => recentNotesSpy(c) }),
-  focusInHub: (t: unknown) => focusInHub(t),
-  NO_HUB_PAGE_MESSAGE: 'No page shows the Zentrale hub; add the hub tile to a page.',
 }))
+
+const dock = useKontorDock()
+const openSettings = vi.fn()
+
+function mountSpotlight() {
+  return mount(SpotlightSearch, { attachTo: document.body, global: { provide: { [OPEN_SETTINGS]: openSettings } } })
+}
 
 const mockFetch = vi.fn(async () => ({
   ok: true,
@@ -45,7 +42,7 @@ const mockFetch = vi.fn(async () => ({
 const DEBOUNCE_MS = 200
 
 async function openSpotlight(text: string) {
-  const wrapper = mount(SpotlightSearch, { attachTo: document.body })
+  const wrapper = mountSpotlight()
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
   await flushPromises()
   const input = document.querySelector<HTMLInputElement>('input[placeholder]')!
@@ -59,16 +56,14 @@ async function openSpotlight(text: string) {
 beforeEach(() => {
   vi.stubGlobal('fetch', mockFetch)
   searchBody = { tasks: [], agents: [] }
-  activeView.value = 'dashboard'
-  send.mockReset().mockResolvedValue(true)
-  refresh.mockReset().mockImplementation(async () => {})
-  kontorError.value = ''
-  kontorPid.value = null
+  activeView.value = 'fleet'
   graphStatus.value = 'idle'
   graphNotes.value = []
   recentNotesSpy.mockClear()
-  focusInHub.mockClear()
-  vi.mocked(toast.info).mockClear()
+  showSetup.mockClear()
+  openSettings.mockClear()
+  dock.hide()
+  dock.takeQueued()
 })
 
 afterEach(() => {
@@ -84,7 +79,7 @@ describe('spotlightSearch', () => {
   })
 
   it('opens on Cmd+K', async () => {
-    const wrapper = mount(SpotlightSearch, { attachTo: document.body })
+    const wrapper = mountSpotlight()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
     await wrapper.vm.$nextTick()
     expect(document.querySelector('input[placeholder]')).not.toBeNull()
@@ -92,7 +87,7 @@ describe('spotlightSearch', () => {
   })
 
   it('closes on Escape', async () => {
-    const wrapper = mount(SpotlightSearch, { attachTo: document.body })
+    const wrapper = mountSpotlight()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
     await wrapper.vm.$nextTick()
     expect(document.querySelector('input[placeholder]')).not.toBeNull()
@@ -110,7 +105,7 @@ describe('spotlightSearch', () => {
         agents: [],
       }),
     })
-    const wrapper = mount(SpotlightSearch, { attachTo: document.body })
+    const wrapper = mountSpotlight()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
     await wrapper.vm.$nextTick()
     // The input lives inside a Teleport; set the reactive query directly on the vm
@@ -135,11 +130,26 @@ describe('spotlightSearch commands and hand-off', () => {
     wrapper.unmount()
   })
 
-  it('offers a navigation command for a page of the operator\'s own, but none for the Zentrale page', async () => {
+  it('names the views by their titles', async () => {
+    const wrapper = await openSpotlight('know')
+    expect(document.querySelector('[data-testid="spotlight-command-view:knowhow"]')?.textContent).toContain('Go to Know-how')
+    wrapper.unmount()
+  })
+
+  it('opens from a caller as well as from the keyboard', async () => {
+    const wrapper = mountSpotlight()
+    ;(wrapper.vm as unknown as { open: () => void }).open()
+    await flushPromises()
+    // The dialog's own panel focus must not leave the field without focus.
+    expect(document.activeElement).toBe(document.querySelector('input[placeholder]'))
+    wrapper.unmount()
+  })
+
+  it('offers a navigation command for every page, the zentrale page as the Ops board', async () => {
     const { layout } = useWorkspace()
     layout.value = { version: 1, pages: [...DEFAULT_LAYOUT.pages, { id: 'p-a', title: 'Morning', tiles: [] }] }
     const wrapper = await openSpotlight('go to')
-    expect(document.querySelector('[data-testid="spotlight-command-view:page:zentrale"]')).toBeNull()
+    expect(document.querySelector('[data-testid="spotlight-command-view:page:zentrale"]')?.textContent).toContain('Go to Ops board')
     const option = document.querySelector('[data-testid="spotlight-command-view:page:p-a"]')
     expect(option?.textContent).toContain('Go to Morning')
     ;(option as HTMLElement).click()
@@ -148,60 +158,16 @@ describe('spotlightSearch commands and hand-off', () => {
     wrapper.unmount()
   })
 
-  // Text that matched nothing goes to the Kontor session, never to the backlog.
-  it('hands free text that matched nothing to Kontor and switches to the Zentrale', async () => {
+  // Text that matched nothing goes to the Kontor session dock, which sends it once open; never to the backlog.
+  it('hands free text that matched nothing to the dock and opens it', async () => {
     const wrapper = await openSpotlight('plan phase 4 of the dashboard')
     expect(document.querySelector('[data-testid="spotlight-kontor"]')?.textContent).toContain('Kontor')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     await flushPromises()
-    expect(send).toHaveBeenCalledWith('plan phase 4 of the dashboard')
-    expect(activeView.value).toBe('zentrale')
+    expect(dock.takeQueued()).toEqual(['plan phase 4 of the dashboard'])
+    expect(dock.open.value).toBe(true)
+    expect(activeView.value).toBe('fleet')
     expect(document.querySelector('input[placeholder]')).toBeNull()
-    wrapper.unmount()
-  })
-
-  it('keeps the dialog open with the reason when Kontor cannot take the text', async () => {
-    send.mockImplementation(async () => {
-      kontorError.value = 'Could not start a Kontor session.'
-      return false
-    })
-    const wrapper = await openSpotlight('something')
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
-    await flushPromises()
-    expect(document.querySelector('[data-testid="spotlight-problem"]')?.textContent).toContain('Could not start a Kontor session.')
-    expect(document.querySelector('input[placeholder]')).not.toBeNull()
-    wrapper.unmount()
-  })
-
-  it('refuses a slash command when no session runs, and does not send it', async () => {
-    const wrapper = await openSpotlight('/grant Bash')
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
-    await flushPromises()
-    expect(send).not.toHaveBeenCalled()
-    expect(document.querySelector('[data-testid="spotlight-problem"]')?.textContent).toContain('running Kontor session')
-    expect(document.querySelector('input[placeholder]')).not.toBeNull()
-    wrapper.unmount()
-  })
-
-  it('finds a session that started before this page load and sends the slash command', async () => {
-    refresh.mockImplementation(async () => {
-      kontorPid.value = 4321
-    })
-    const wrapper = await openSpotlight('/compact')
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
-    await flushPromises()
-    expect(refresh).toHaveBeenCalled()
-    expect(send).toHaveBeenCalledWith('/compact')
-    expect(document.querySelector('[data-testid="spotlight-problem"]')).toBeNull()
-    wrapper.unmount()
-  })
-
-  it('sends a slash command to the running session', async () => {
-    kontorPid.value = 1234
-    const wrapper = await openSpotlight('/compact')
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
-    await flushPromises()
-    expect(send).toHaveBeenCalledWith('/compact')
     wrapper.unmount()
   })
 
@@ -212,39 +178,67 @@ describe('spotlightSearch commands and hand-off', () => {
     expect(document.querySelector('[data-testid="spotlight-kontor"]')).toBeNull()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     await flushPromises()
-    expect(send).not.toHaveBeenCalled()
+    expect(dock.takeQueued()).toEqual([])
+    wrapper.unmount()
+  })
+})
+
+describe('spotlightSearch palette', () => {
+  const labels = (group: string) => [...document.querySelectorAll('#spotlight-listbox > *')]
+    .reduce<{ group: string, out: string[] }>((acc, el) => {
+      if (el.getAttribute('role') === 'presentation')
+        acc.group = el.textContent!.trim()
+      else if (acc.group === group)
+        acc.out.push(el.querySelector('.truncate')!.textContent!.trim())
+      return acc
+    }, { group: '', out: [] })
+    .out
+
+  it('lists pages and actions, grouped, before anything is typed', async () => {
+    const wrapper = await openSpotlight('')
+    expect(labels('Pages').slice(0, 3)).toEqual(['Go to Zentrale', 'Go to Fleet', 'Go to Know-how'])
+    expect(labels('Actions')).toEqual(['New agent', 'Open Kontor session', 'Open settings', 'Run setup again'])
     wrapper.unmount()
   })
 
-  // The reply has to land somewhere visible, so hand-off finds the Kontor tile
-  // before it navigates rather than always jumping to the Zentrale.
-  it('navigates to an own page when the Zentrale has no Kontor tile but an own page does', async () => {
-    const { layout } = useWorkspace()
-    layout.value = {
-      version: 1,
-      pages: [
-        { id: 'zentrale', title: 'Zentrale', tiles: [] },
-        { id: 'p-a', title: 'Morning', tiles: [{ widget: 'kontor', col: 1, row: 1, colSpan: 3, rowSpan: 1 }] },
-      ],
-    }
-    const wrapper = await openSpotlight('plan phase 4')
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
-    await flushPromises()
-    expect(send).toHaveBeenCalledWith('plan phase 4')
-    expect(activeView.value).toBe('page:p-a')
+  it('filters as you type', async () => {
+    const wrapper = await openSpotlight('setup')
+    expect(labels('Pages')).toEqual([])
+    expect(labels('Actions')).toEqual(['Run setup again'])
     wrapper.unmount()
   })
 
-  it('stays put and reports the missing tile when no page has a Kontor tile', async () => {
-    const { layout } = useWorkspace()
-    layout.value = { version: 1, pages: [{ id: 'zentrale', title: 'Zentrale', tiles: [] }] }
-    activeView.value = 'pipeline'
-    const wrapper = await openSpotlight('plan phase 4')
+  it('moves with the arrow keys and runs the selected entry on Enter', async () => {
+    const wrapper = await openSpotlight('go to')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
+    await flushPromises()
+    expect(document.querySelector('[aria-selected="true"]')?.textContent).toContain('Go to Fleet')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     await flushPromises()
-    expect(send).not.toHaveBeenCalled()
-    expect(activeView.value).toBe('pipeline')
-    expect(document.querySelector('[data-testid="spotlight-problem"]')?.textContent).toContain('Kontor has no tile')
+    expect(activeView.value).toBe('fleet')
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['action:kontor', () => expect(dock.open.value).toBe(true)],
+    ['action:settings', () => expect(openSettings).toHaveBeenCalledOnce()],
+    ['action:setup', () => expect(showSetup).toHaveBeenCalledOnce()],
+  ])('runs %s', async (id, check) => {
+    const wrapper = await openSpotlight('')
+    ;(document.querySelector(`[data-testid="spotlight-command-${id}"]`) as HTMLElement).click()
+    await flushPromises()
+    check()
+    expect(document.querySelector('input[placeholder]')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('asks App for a new agent', async () => {
+    const wrapper = await openSpotlight('new agent')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    await flushPromises()
+    expect(wrapper.emitted('newAgent')).toHaveLength(1)
     wrapper.unmount()
   })
 })
@@ -258,14 +252,15 @@ describe('spotlightSearch notes', () => {
     ]
   })
 
-  it('offers a note entry for a matching title, with its folder as the hint, and flies to it in the hub', async () => {
+  it('offers a note entry for a matching title, with its folder as the hint, and opens it in Know-how', async () => {
     const wrapper = await openSpotlight('one')
     const option = document.querySelector('[data-testid="spotlight-note:alpha/One.md"]')
     expect(option?.textContent).toContain('One')
     expect(option?.textContent).toContain('alpha')
     ;(option as HTMLElement).click()
     await flushPromises()
-    expect(focusInHub).toHaveBeenCalledWith({ kind: 'note', path: 'alpha/One.md' })
+    expect(noteFocusPath.value).toBe('alpha/One.md')
+    expect(activeView.value).toBe('knowhow')
     wrapper.unmount()
   })
 
@@ -279,16 +274,6 @@ describe('spotlightSearch notes', () => {
   it('caps the notes fed to the matcher at the 2,000 most recent', async () => {
     const wrapper = await openSpotlight('one')
     expect(recentNotesSpy).toHaveBeenCalledWith(2000)
-    wrapper.unmount()
-  })
-
-  it('toasts when no page shows the hub, instead of failing silently', async () => {
-    focusInHub.mockReturnValueOnce(false)
-    const wrapper = await openSpotlight('one')
-    const option = document.querySelector('[data-testid="spotlight-note:alpha/One.md"]')
-    ;(option as HTMLElement).click()
-    await flushPromises()
-    expect(toast.info).toHaveBeenCalledWith('No page shows the Zentrale hub; add the hub tile to a page.')
     wrapper.unmount()
   })
 })

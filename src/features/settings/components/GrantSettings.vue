@@ -166,7 +166,7 @@ function isLegacy(grantedBy: string): boolean {
   <div class="flex flex-col gap-4">
     <div class="flex items-start justify-between gap-3">
       <div>
-        <h3 class="text-[1.0625rem] font-bold text-fg mb-1">
+        <h3 class="set-panel-title text-[1.0625rem] font-bold text-fg mb-1">
           Grants
         </h3>
         <p class="text-xs text-fg-mute">
@@ -306,7 +306,7 @@ function isLegacy(grantedBy: string): boolean {
                 <button
                   v-else
                   type="button"
-                  class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400"
+                  class="bg-transparent border-none text-fg-mute cursor-pointer text-sm px-2 py-1 rounded hover:bg-danger-soft hover:text-danger-text"
                   :data-testid="`grant-revoke-${g.id}`"
                   @click="confirmRevokeId = g.id"
                 >

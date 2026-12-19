@@ -3,6 +3,7 @@ import type { Camera } from '../hubCamera'
 import type { Launcher } from '../hubLaunchers'
 import { useTimeoutFn } from '@vueuse/core'
 import { ref, watch } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { launcherPoint } from '../hubLaunchers'
 
 // angles: ring rotated off the needs-you queue; omitted means the default slots.
@@ -42,7 +43,7 @@ function at(i: number) {
       :style="at(i)"
       @click="$emit('launch', launcher)"
     >
-      <span aria-hidden="true">{{ launcher.icon }}</span>
+      <AppIcon :name="launcher.icon" />
       <span
         aria-hidden="true"
         class="pointer-events-none absolute hidden whitespace-nowrap rounded-[5px] border border-line-strong bg-card px-1.5 text-[0.625rem] text-fg group-hover:block group-focus-visible:block"

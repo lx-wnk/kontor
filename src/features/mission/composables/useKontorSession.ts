@@ -6,6 +6,13 @@ import { errorMessage, readErrorMessage } from '@/utils/errorMessage'
 
 export type KontorStatus = 'idle' | 'starting' | 'running' | 'error'
 
+export const KONTOR_STATE_LABELS: Record<KontorStatus, string> = {
+  idle: 'No session',
+  starting: 'Starting…',
+  running: 'Running',
+  error: 'Failed',
+}
+
 const pid = ref<number | null>(null)
 const status = ref<KontorStatus>('idle')
 const error = ref('')

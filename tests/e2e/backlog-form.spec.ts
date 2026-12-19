@@ -10,7 +10,7 @@ import { openListboxOptions, selectListboxOption, stubAgents, stubAuthDisabled, 
 // is no longer a visible field — it is auto-filled from the selected project's
 // default folder. A project is mandatory: there is no "No project" option.
 //
-// The "+ New Task" CTA in the topbar only renders while the pipeline view is
+// The "New task" primary action in the topbar only renders while the pipeline view is
 // active, so each test pre-sets the persisted view via localStorage
 // (addInitScript runs before any app script reads it).
 //
@@ -22,7 +22,7 @@ import { openListboxOptions, selectListboxOption, stubAgents, stubAuthDisabled, 
 // useTasks.ts (createTask), and useRefinementChat.ts (loadHistory/syncStatus).
 // ---------------------------------------------------------------------------
 
-/** Persist the pipeline view so the "+ New Task" topbar CTA renders on load. */
+/** Persist the pipeline view so the "New task" topbar primary renders on load. */
 async function selectPipelineView(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem('agent-active-view', 'pipeline')
@@ -105,7 +105,7 @@ test('create & refine with a project auto-fills cwd and opens the refinement cha
   await page.goto('/')
 
   // 1. Open the create modal.
-  await page.getByRole('button', { name: '+ New Task' }).click()
+  await page.getByTestId('topbar-primary').click()
   await expect(page.getByRole('heading', { name: 'New Task' })).toBeVisible()
 
   // 2. Select the stubbed project — the watch() handler fetches the suggested
@@ -141,7 +141,7 @@ test('no "No project" option — project select starts empty and must be chosen'
   await stubAgents(page)
   await page.goto('/')
 
-  await page.getByRole('button', { name: '+ New Task' }).click()
+  await page.getByTestId('topbar-primary').click()
   await expect(page.getByRole('heading', { name: 'New Task' })).toBeVisible()
 
   const trigger = page.getByTestId('backlog-project-select')

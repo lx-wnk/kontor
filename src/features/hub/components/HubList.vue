@@ -6,6 +6,7 @@ import type { Agent, NoteTouchKind } from '@/types'
 import type { AgentDisplayStatus } from '@/utils/statusColors'
 import { computed, inject, onMounted, ref } from 'vue'
 import AppChip from '@/components/ui/AppChip.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { OPEN_SETTINGS } from '@/composables/openTask'
 import { formatRelativeThenDate } from '@/utils/format'
 import { friendlyProjectName } from '@/utils/friendlyProjectName'
@@ -49,11 +50,11 @@ const TOUCH_VERB: Record<NoteTouchKind, string> = { read: 'read', write: 'wrote'
     ref="panel"
     data-hub-layer
     role="dialog"
-    aria-label="Zentrale as a list"
+    aria-label="Hub as a list"
     class="absolute inset-x-[50px] bottom-[50px] top-[60px] z-20 overflow-auto rounded-[10px] border border-line-strong bg-card px-3.5 py-2.5 shadow-lg"
   >
     <div class="flex items-center justify-between gap-3">
-      <span class="text-[0.75rem] text-fg-mute">Zentrale as a list — the same content, for keyboard and screen readers</span>
+      <span class="text-[0.75rem] text-fg-mute">Hub as a list — the same content, for keyboard and screen readers</span>
       <button type="button" aria-label="Close list" class="cursor-pointer rounded px-1.5 text-fg-mute hover:text-fg" @click="emit('close')">
         ✕
       </button>
@@ -135,7 +136,7 @@ const TOUCH_VERB: Record<NoteTouchKind, string> = { read: 'read', write: 'wrote'
       :class="ROW"
       @click="emit('launch', launcher)"
     >
-      <span><span aria-hidden="true" class="mr-2 text-fg-mute">{{ launcher.icon }}</span>{{ launcher.label }}</span>
+      <span class="inline-flex items-center gap-2"><AppIcon :name="launcher.icon" class="text-fg-mute" />{{ launcher.label }}</span>
     </button>
   </div>
 </template>

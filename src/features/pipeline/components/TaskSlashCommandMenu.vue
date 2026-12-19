@@ -78,7 +78,7 @@ defineExpose({ onKeydown, visible, confirm, suggestions, selectedIndex })
       :class="{ 'bg-raised': i === selectedIndex }"
       @mousedown.prevent="confirm(cmd)"
     >
-      <span class="text-blue-600 dark:text-blue-400 font-semibold flex-shrink-0">{{ cmd.name }}</span>
+      <span class="text-info-text font-semibold flex-shrink-0">{{ cmd.name }}</span>
       <span class="text-fg-mute text-xs">{{ cmd.description }}</span>
     </button>
   </div>

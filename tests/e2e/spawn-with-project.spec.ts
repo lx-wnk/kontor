@@ -53,8 +53,8 @@ test('spawn dialog shows project picker and hydrates cwd from default folder', a
     await stubAgents(page)
     await page.goto('/')
 
-    // 4. Open the spawn modal. The header button text is "+ New Agent".
-    await page.getByRole('button', { name: '+ New Agent' }).click()
+    // 4. Open the spawn modal. The topbar primary action reads "New agent".
+    await page.getByRole('button', { name: 'New agent', exact: true }).click()
 
     // 5. Wait for the project select to render.
     await expect(page.locator('#spawn-project')).toBeVisible()
@@ -144,7 +144,7 @@ test('spawn dialog submits payload with project cwd, permission mode, and prompt
     await stubAgents(page)
     await page.goto('/')
 
-    await page.getByRole('button', { name: '+ New Agent' }).click()
+    await page.getByRole('button', { name: 'New agent', exact: true }).click()
     await expect(page.locator('#spawn-project')).toBeVisible()
     await selectListboxOption(page, page.locator('#spawn-project'), `E2E ${slug}`)
     await expect(page.locator('[data-testid="spawn-spawner"]')).toBeVisible()

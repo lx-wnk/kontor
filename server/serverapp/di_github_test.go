@@ -67,6 +67,24 @@ func TestBuildGitHubClient_ExcludeIsApplied(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// github.exclude is ApplyLive: a saved change reaches the client already built.
+func TestBuildGitHubClient_ExcludeChangeAppliesWithoutRebuild(t *testing.T) {
+	svc := newSettingsServiceForTest(t)
+	require.NoError(t, svc.Set(t.Context(), "github.token", "ghp_x"))
+	client, err := buildGitHubClient(t.Context(), svc)
+	require.NoError(t, err)
+	_, err = client.CanonicalRepo("noisy/app")
+	require.NoError(t, err)
+
+	require.NoError(t, svc.Set(t.Context(), "github.exclude", "noisy/*"))
+	_, err = client.CanonicalRepo("noisy/app")
+	require.Error(t, err)
+
+	require.NoError(t, svc.Set(t.Context(), "github.exclude", ""))
+	_, err = client.CanonicalRepo("noisy/app")
+	require.NoError(t, err, "restoring the previous value restores tracking")
+}
+
 // TestBuildGitHubClient_ErrorsNeverCarryTheToken: this function reads the
 // decrypted secret, so it is the one place a boot error could leak it.
 func TestBuildGitHubClient_ErrorsNeverCarryTheToken(t *testing.T) {

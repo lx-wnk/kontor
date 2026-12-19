@@ -1,22 +1,27 @@
 <script setup lang="ts">
 import type { Agent, PipelineTask } from '../types'
-import type { ActiveView } from '@/composables/useViewState'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { toast } from '@/composables/useToast'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { openNote } from '@/composables/crossLinks'
+import { useKontorDock } from '@/composables/kontorDock'
+import { OPEN_SETTINGS } from '@/composables/openTask'
+import { useOnboarding } from '@/composables/useOnboarding'
 import { ACTIVE_VIEWS, pageView, useViewState } from '@/composables/useViewState'
-import { focusInHub, NO_HUB_PAGE_MESSAGE, useObsidianGraph } from '@/features/hub'
-import { useKontorSession } from '@/features/mission/composables/useKontorSession'
-import { SLASH_COMMAND_REFUSAL } from '@/features/mission/composables/useReading'
-import { pageWithWidget, useWorkspace, ZENTRALE_PAGE_ID } from '@/features/workspace'
+import { useObsidianGraph } from '@/features/hub'
+import { useWorkspace } from '@/features/workspace'
+import { viewTitle } from '@/utils/navConfig'
 import AppModal from './ui/AppModal.vue'
 
 const emit = defineEmits<{
   navigateTask: [task: PipelineTask]
   navigateAgent: [agent: Agent]
+  // App.vue owns the spawn dialog.
+  newAgent: []
 }>()
 
 const { activeView } = useViewState()
-const kontor = useKontorSession()
+const dock = useKontorDock()
+const openSettings = inject(OPEN_SETTINGS, undefined)
+const { show: showSetup } = useOnboarding()
 const { layout } = useWorkspace()
 const { status: graphStatus, recentNotes } = useObsidianGraph()
 
@@ -47,34 +52,28 @@ const recentNoteEntries = computed<NoteEntry[]>(() => graphStatus.value === 'rea
 
 // Derived from ACTIVE_VIEWS so a view added there shows up here without a
 // second list to keep in step.
-const commands = computed<Command[]>(() => [
+const pageCommands = computed<Command[]>(() => [
   ...ACTIVE_VIEWS.map(view => ({
     id: `view:${view}`,
-    label: `Go to ${view}`,
+    label: `Go to ${viewTitle(view)}`,
     run: () => { activeView.value = view },
   })),
-  ...layout.value.pages.filter(p => p.id !== ZENTRALE_PAGE_ID).map(p => ({
+  ...layout.value.pages.map(p => ({
     id: `view:${pageView(p.id)}`,
-    label: `Go to ${p.title}`,
+    label: `Go to ${viewTitle(pageView(p.id), layout.value.pages)}`,
     run: () => { activeView.value = pageView(p.id) },
   })),
 ])
 
-const busy = ref(false)
-const problem = ref('')
-
-const KONTOR_NO_TILE = 'Kontor has no tile — add it to a page with Edit layout.'
-
-// The Kontor tile can be removed or swapped off any page, so hand-off has to
-// find where the reply would actually show before it navigates there.
-function kontorTargetView(): ActiveView | null {
-  const page = pageWithWidget(layout.value, 'kontor')
-  return page ? pageView(page.id) : null
-}
+const actionCommands: Command[] = [
+  { id: 'action:new-agent', label: 'New agent', run: () => emit('newAgent') },
+  { id: 'action:kontor', label: 'Open Kontor session', run: () => dock.show() },
+  { id: 'action:settings', label: 'Open settings', run: () => openSettings?.() },
+  { id: 'action:setup', label: 'Run setup again', run: showSetup },
+]
 
 const open = ref(false)
 const query = ref('')
-const inputRef = ref<HTMLInputElement | null>(null)
 const selectedIdx = ref(0)
 
 // Focus management: store the element that triggered the dialog so we can restore focus on close
@@ -96,32 +95,43 @@ type FlatResult
     | { type: 'note', item: NoteEntry }
     | { type: 'command', item: Command }
 
-const matchingCommands = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  if (!q)
-    return []
-  return commands.value.filter(c => c.label.toLowerCase().includes(q))
-})
+const needle = computed(() => query.value.trim().toLowerCase())
+const matches = (label: string) => label.toLowerCase().includes(needle.value)
 
-const matchingNotes = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  if (!q)
-    return []
-  return recentNoteEntries.value.filter(n => n.label.toLowerCase().includes(q))
-})
+const matchingNotes = computed(() => needle.value ? recentNoteEntries.value.filter(n => matches(n.label)) : [])
 
-const flatResults = computed((): FlatResult[] => {
-  return [
-    ...results.value.tasks.map(t => ({ type: 'task' as const, item: t })),
-    ...results.value.agents.map(a => ({ type: 'agent' as const, item: a })),
-    ...matchingNotes.value.map(n => ({ type: 'note' as const, item: n })),
-    ...matchingCommands.value.map(c => ({ type: 'command' as const, item: c })),
-  ]
-})
+interface Group { label: string, kind: string, results: FlatResult[] }
 
-// Text that matches nothing goes to the Kontor session, which creates a task only when asked.
+// Pages and actions are listed before anything is typed; the rest needs a query.
+const groups = computed<Group[]>(() => [
+  { label: 'Tasks', kind: 'Task', results: results.value.tasks.map(t => ({ type: 'task' as const, item: t })) },
+  { label: 'Agents', kind: 'Agent', results: results.value.agents.map(a => ({ type: 'agent' as const, item: a })) },
+  { label: 'Notes', kind: 'Note', results: matchingNotes.value.map(n => ({ type: 'note' as const, item: n })) },
+  { label: 'Pages', kind: 'Page', results: pageCommands.value.filter(c => matches(c.label)).map(c => ({ type: 'command' as const, item: c })) },
+  { label: 'Actions', kind: 'Action', results: actionCommands.filter(c => matches(c.label)).map(c => ({ type: 'command' as const, item: c })) },
+].filter(g => g.results.length > 0))
+
+const flatResults = computed((): FlatResult[] => groups.value.flatMap(g => g.results))
+
+function resultKey(r: FlatResult): string {
+  return r.type === 'task' ? `task-${r.item.id}` : r.type === 'agent' ? `agent-${r.item.sessionId}` : r.item.id
+}
+
+function resultLabel(r: FlatResult): string {
+  return r.type === 'task' ? r.item.title : r.type === 'agent' ? r.item.projectName : r.item.label
+}
+
+function resultHint(r: FlatResult): string {
+  return r.type === 'task' ? r.item.currentStage : r.type === 'agent' ? r.item.status : r.type === 'note' ? r.item.hint : ''
+}
+
+function resultTestId(r: FlatResult): string | undefined {
+  return r.type === 'note' ? `spotlight-${r.item.id}` : r.type === 'command' ? `spotlight-command-${r.item.id}` : undefined
+}
+
+// Text that matches nothing goes to the Kontor session dock, which sends it once open.
 const handingOff = computed(() =>
-  query.value.trim().length > 0 && !loading.value && flatResults.value.length === 0,
+  needle.value.length > 0 && !loading.value && flatResults.value.length === 0,
 )
 
 // Clamp selectedIdx when results shrink to avoid out-of-bounds
@@ -160,58 +170,38 @@ async function search(q: string) {
 }
 
 function activate(result: FlatResult) {
-  if (result.type === 'task') {
-    emit('navigateTask', result.item)
-  }
-  else if (result.type === 'agent') {
-    emit('navigateAgent', result.item)
-  }
-  else if (result.type === 'note') {
-    if (!focusInHub({ kind: 'note', path: result.item.path }))
-      toast.info(NO_HUB_PAGE_MESSAGE)
-  }
-  else {
-    result.item.run()
-  }
   closeDialog()
+  if (result.type === 'task')
+    emit('navigateTask', result.item)
+  else if (result.type === 'agent')
+    emit('navigateAgent', result.item)
+  else if (result.type === 'note')
+    openNote(result.item.path)
+  else
+    result.item.run()
 }
 
-async function handOff() {
+function handOff() {
   const text = query.value.trim()
-  if (!text || busy.value)
+  if (!text)
     return
-  const targetView = kontorTargetView()
-  if (!targetView) {
-    problem.value = KONTOR_NO_TILE
-    return
-  }
-  if (text.startsWith('/') && kontor.pid.value === null) {
-    await kontor.refresh()
-    if (kontor.pid.value === null) {
-      problem.value = SLASH_COMMAND_REFUSAL
-      return
-    }
-  }
-  busy.value = true
-  problem.value = ''
-  activeView.value = targetView
-  if (await kontor.send(text))
-    closeDialog()
-  else
-    problem.value = kontor.error.value
-  busy.value = false
+  closeDialog()
+  dock.queue(text)
+  dock.show()
 }
 
 function openDialog() {
   previouslyFocusedElement = document.activeElement
+  selectedIdx.value = 0
   open.value = true
-  void nextTick(() => inputRef.value?.focus())
 }
+
+// The topbar's Search button opens the same dialog as ⌘K.
+defineExpose({ open: openDialog })
 
 function closeDialog() {
   open.value = false
   query.value = ''
-  problem.value = ''
   results.value = { tasks: [], agents: [] }
   // Restore focus to the element that was focused before the dialog opened
   if (previouslyFocusedElement instanceof HTMLElement) {
@@ -257,7 +247,7 @@ function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter') {
     e.preventDefault()
     if (handingOff.value) {
-      void handOff()
+      handOff()
       return
     }
     const selected = flatResults.value[selectedIdx.value]
@@ -267,175 +257,76 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 
+watch(selectedIdx, async (i) => {
+  await nextTick()
+  document.getElementById(`spotlight-opt-${i}`)?.scrollIntoView?.({ block: 'nearest' })
+})
+
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
   <AppModal :open="open" :z-index="2000" size="auto" labelled-by="spotlight-search-label" @close="closeDialog">
-    <div
-      class="bg-card rounded-xl border border-line shadow-2xl w-full max-w-lg overflow-hidden"
-    >
-      <span id="spotlight-search-label" class="sr-only">Quick search</span>
+    <div class="k-card pal">
+      <span id="spotlight-search-label" class="sr-only">Search pages, actions, tasks, agents and notes</span>
       <!-- Live region for result count -->
       <div aria-live="polite" class="sr-only">
         {{ flatResults.length }} results
       </div>
-      <div class="flex items-center gap-2 px-4 py-3 border-b border-line focus-within:ring-[3px] focus-within:ring-accent">
-        <span class="text-fg-faint text-sm" aria-hidden="true">⌘K</span>
+      <div class="pal__head">
+        <kbd class="k-kbd" aria-hidden="true">⌘K</kbd>
         <input
-          ref="inputRef"
           v-model="query"
+          data-autofocus
           type="text"
           role="combobox"
           :aria-expanded="flatResults.length > 0"
           aria-controls="spotlight-listbox"
           aria-autocomplete="list"
-          :aria-activedescendant="selectedIdx >= 0 && flatResults.length > 0 ? `spotlight-opt-${selectedIdx}` : undefined"
-          placeholder="Search tasks and agents…"
-          class="flex-1 bg-transparent text-sm text-fg focus-visible:outline-none placeholder:text-fg-faint"
+          :aria-activedescendant="flatResults.length > 0 ? `spotlight-opt-${selectedIdx}` : undefined"
+          placeholder="Search pages, actions, tasks and agents…"
+          class="pal__input"
         >
-        <span v-if="loading" class="text-xs text-fg-faint">Searching…</span>
+        <span v-if="loading" class="small text-fg-mute">Searching…</span>
       </div>
       <div
         id="spotlight-listbox"
         role="listbox"
         :aria-busy="loading"
-        class="max-h-80 overflow-y-auto"
+        class="pal__list"
       >
-        <template v-if="flatResults.length === 0 && query">
-          <p class="px-4 py-3 text-sm text-fg-faint">
-            No results for "{{ query }}"
-          </p>
-        </template>
-        <template v-else>
-          <!-- Tasks section -->
-          <template v-if="results.tasks.length > 0">
-            <div class="px-3 pt-2 pb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-fg-faint">
-              Tasks
-            </div>
-            <div
-              v-for="(task, idx) in results.tasks"
-              :id="`spotlight-opt-${idx}`"
-              :key="`task-${task.id}`"
-              role="option"
-              tabindex="-1"
-              :aria-selected="selectedIdx === idx"
-              class="w-full text-left px-4 py-2 text-sm flex items-center gap-3 transition-colors cursor-pointer"
-              :class="selectedIdx === idx
-                ? 'bg-accent-soft text-accent'
-                : 'text-fg-soft hover:bg-raised'"
-              @click="activate({ type: 'task', item: task })"
-              @mouseenter="selectedIdx = idx"
-            >
-              <span class="text-[0.625rem] uppercase tracking-wide text-fg-faint w-10 flex-shrink-0">Task</span>
-              <span class="truncate">{{ task.title }}</span>
-              <span class="ml-auto text-[0.625rem] text-fg-faint">{{ task.currentStage }}</span>
-            </div>
-          </template>
-
-          <!-- Agents section -->
-          <template v-if="results.agents.length > 0">
-            <div
-              class="px-3 pt-2 pb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-fg-faint"
-              :class="{ 'border-t border-line mt-1': results.tasks.length > 0 }"
-            >
-              Agents
-            </div>
-            <div
-              v-for="(agent, idx) in results.agents"
-              :id="`spotlight-opt-${results.tasks.length + idx}`"
-              :key="`agent-${agent.sessionId}`"
-              role="option"
-              tabindex="-1"
-              :aria-selected="selectedIdx === (results.tasks.length + idx)"
-              class="w-full text-left px-4 py-2 text-sm flex items-center gap-3 transition-colors cursor-pointer"
-              :class="selectedIdx === (results.tasks.length + idx)
-                ? 'bg-accent-soft text-accent'
-                : 'text-fg-soft hover:bg-raised'"
-              @click="activate({ type: 'agent', item: agent })"
-              @mouseenter="selectedIdx = results.tasks.length + idx"
-            >
-              <span class="text-[0.625rem] uppercase tracking-wide text-fg-faint w-10 flex-shrink-0">Agent</span>
-              <span class="truncate">{{ agent.projectName }}</span>
-              <span class="ml-auto text-[0.625rem] text-fg-faint">{{ agent.status }}</span>
-            </div>
-          </template>
-
-          <template v-if="matchingNotes.length > 0">
-            <div
-              class="px-3 pt-2 pb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-fg-faint"
-              :class="{ 'border-t border-line mt-1': results.tasks.length + results.agents.length > 0 }"
-            >
-              Notes
-            </div>
-            <div
-              v-for="(note, idx) in matchingNotes"
-              :id="`spotlight-opt-${results.tasks.length + results.agents.length + idx}`"
-              :key="note.id"
-              role="option"
-              tabindex="-1"
-              :aria-selected="selectedIdx === (results.tasks.length + results.agents.length + idx)"
-              :data-testid="`spotlight-${note.id}`"
-              class="w-full text-left px-4 py-2 text-sm flex items-center gap-3 transition-colors cursor-pointer"
-              :class="selectedIdx === (results.tasks.length + results.agents.length + idx)
-                ? 'bg-accent-soft text-accent'
-                : 'text-fg-soft hover:bg-raised'"
-              @click="activate({ type: 'note', item: note })"
-              @mouseenter="selectedIdx = results.tasks.length + results.agents.length + idx"
-            >
-              <span class="text-[0.625rem] uppercase tracking-wide text-fg-faint w-10 flex-shrink-0">Note</span>
-              <span class="truncate">{{ note.label }}</span>
-              <span class="ml-auto text-[0.625rem] text-fg-faint">{{ note.hint }}</span>
-            </div>
-          </template>
-
-          <!-- Commands section -->
-          <template v-if="matchingCommands.length > 0">
-            <div
-              class="px-3 pt-2 pb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-fg-faint"
-              :class="{ 'border-t border-line mt-1': results.tasks.length + results.agents.length + matchingNotes.length > 0 }"
-            >
-              Commands
-            </div>
-            <div
-              v-for="(command, idx) in matchingCommands"
-              :id="`spotlight-opt-${results.tasks.length + results.agents.length + matchingNotes.length + idx}`"
-              :key="command.id"
-              role="option"
-              tabindex="-1"
-              :aria-selected="selectedIdx === (results.tasks.length + results.agents.length + matchingNotes.length + idx)"
-              :data-testid="`spotlight-command-${command.id}`"
-              class="w-full text-left px-4 py-2 text-sm flex items-center gap-3 transition-colors cursor-pointer"
-              :class="selectedIdx === (results.tasks.length + results.agents.length + matchingNotes.length + idx)
-                ? 'bg-accent-soft text-accent'
-                : 'text-fg-soft hover:bg-raised'"
-              @click="activate({ type: 'command', item: command })"
-              @mouseenter="selectedIdx = results.tasks.length + results.agents.length + matchingNotes.length + idx"
-            >
-              <span class="text-[0.625rem] uppercase tracking-wide text-fg-faint w-10 flex-shrink-0">Go</span>
-              <span class="truncate">{{ command.label }}</span>
-            </div>
-          </template>
+        <template v-for="(g, gi) in groups" :key="g.label">
+          <div role="presentation" class="label text-fg-mute pal__group" :class="{ 'pal__group--next': gi > 0 }">
+            {{ g.label }}
+          </div>
+          <div
+            v-for="r in g.results"
+            :id="`spotlight-opt-${flatResults.indexOf(r)}`"
+            :key="resultKey(r)"
+            role="option"
+            tabindex="-1"
+            :aria-selected="selectedIdx === flatResults.indexOf(r)"
+            :data-testid="resultTestId(r)"
+            class="pal__item"
+            @click="activate(r)"
+            @mouseenter="selectedIdx = flatResults.indexOf(r)"
+          >
+            <span class="small text-fg-mute pal__kind">{{ g.kind }}</span>
+            <span class="truncate flex-1">{{ resultLabel(r) }}</span>
+            <span v-if="resultHint(r)" class="small text-fg-mute">{{ resultHint(r) }}</span>
+          </div>
         </template>
 
         <p
-          v-if="problem"
-          data-testid="spotlight-problem"
-          role="alert"
-          class="mx-3 my-2 text-[0.75rem] rounded-md px-2 py-1.5 bg-warning-soft text-warning-text"
-        >
-          {{ problem }}
-        </p>
-        <p
-          v-else-if="handingOff"
+          v-if="handingOff"
           data-testid="spotlight-kontor"
-          class="px-4 py-2 text-[0.75rem] text-fg-faint"
+          class="pal__empty small text-fg-mute"
         >
-          {{ busy ? 'Handing to Kontor…' : 'Nothing matched — ↵ hands this to Kontor.' }}
+          Nothing matched. ↵ asks the Kontor session.
         </p>
       </div>
-      <div class="px-4 py-2 border-t border-line flex gap-3 text-[0.625rem] text-fg-faint">
+      <div class="pal__foot small text-fg-mute">
         <span>↑↓ navigate</span>
         <span>↵ open or ask Kontor</span>
         <span>Esc close</span>
@@ -445,15 +336,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </template>
 
 <style scoped>
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border-width: 0;
-}
+.pal { width: min(560px, calc(100vw - 2 * var(--space-16))); overflow: hidden; box-shadow: var(--shadow-overlay); }
+.pal__head { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--line); }
+.pal__input { flex: 1; min-width: 0; height: var(--size-control); border: 0; background: transparent; color: var(--ink); font: 0.875rem/1.25rem var(--font-sans); }
+.pal__input:focus-visible { outline: none; }
+.pal__head:focus-within { box-shadow: inset 0 -2px 0 var(--focus); }
+.pal__input::placeholder { color: var(--ink-mute); }
+.pal__list { display: flex; flex-direction: column; max-height: min(440px, 60vh); overflow: auto; padding: var(--space-8); }
+.pal__group { padding: var(--space-4) var(--space-8); }
+.pal__group--next { margin-top: var(--space-8); }
+.pal__item { display: flex; align-items: center; gap: var(--space-8); min-height: var(--size-control); padding: 0 var(--space-8); border-radius: var(--radius-md); color: var(--ink); font-weight: 500; cursor: pointer; }
+.pal__item[aria-selected="true"] { background: var(--surface-3); }
+.pal__kind { width: 3.5rem; flex: none; }
+.pal__empty { padding: var(--space-16) var(--space-8); }
+.pal__foot { display: flex; gap: var(--space-16); padding: var(--space-8) var(--space-16); border-top: 1px solid var(--line); }
 </style>

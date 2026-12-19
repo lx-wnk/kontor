@@ -183,7 +183,7 @@ export function validateLayout(value: unknown): string | null {
     }
   }
   if (!seen.has(ZENTRALE_PAGE_ID))
-    return 'The Zentrale page is missing.'
+    return 'The Ops board page is missing.'
   return null
 }
 
@@ -235,7 +235,7 @@ export function renamePage(layout: WorkspaceLayout, id: string, title: string): 
 
 export function removePage(layout: WorkspaceLayout, id: string): OpResult<WorkspaceLayout> {
   if (id === ZENTRALE_PAGE_ID)
-    return fail('The Zentrale cannot be removed.')
+    return fail('The Ops board cannot be removed.')
   return ok({ ...layout, pages: layout.pages.filter(p => p.id !== id) })
 }
 

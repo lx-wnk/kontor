@@ -13,8 +13,17 @@ const focused = ref(false)
 // and anything under those 220px swallows the next click.
 const pointerSuppressed = ref(false)
 const newPageRequests = ref(0)
+// Below 800px the sidebar is always a rail; a stored pin must not widen it.
+const narrow = ref(false)
+if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+  const mq = window.matchMedia('(max-width: 800px)')
+  narrow.value = mq.matches
+  mq.addEventListener('change', (e) => {
+    narrow.value = e.matches
+  })
+}
 const expanded = computed(() =>
-  pinned.value || focused.value || (hovering.value && !pointerSuppressed.value))
+  (pinned.value && !narrow.value) || focused.value || (hovering.value && !pointerSuppressed.value))
 
 watch(pinned, (v) => {
   if (typeof localStorage !== 'undefined')
@@ -22,6 +31,9 @@ watch(pinned, (v) => {
 }, { flush: 'sync' })
 
 function togglePinned() {
+  // A pin has no visible effect on a phone, so it must not flip silently.
+  if (narrow.value)
+    return
   pinned.value = !pinned.value
 }
 
@@ -63,5 +75,5 @@ function requestNewPage() {
 }
 
 export function useSidebar() {
-  return { pinned, hovering, expanded, togglePinned, setHovering, setFocused, collapseAfterSelect, handleShortcut, newPageRequests: readonly(newPageRequests), requestNewPage }
+  return { narrow, pinned, hovering, expanded, togglePinned, setHovering, setFocused, collapseAfterSelect, handleShortcut, newPageRequests: readonly(newPageRequests), requestNewPage }
 }

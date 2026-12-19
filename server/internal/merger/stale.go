@@ -73,7 +73,8 @@ func (t *staleTracker) record(pid int, snap liveSnapshot) {
 // longer live. Tracked pids are forgotten only via dismiss (the DELETE
 // endpoint), not by inspecting the discovery file — the bridge deletes that file
 // on exit, so its absence no longer means "dismissed".
-func (t *staleTracker) buildStale(livePIDs map[int]bool, baselineCost float64, notePath func(string) (string, bool)) []sdk.Agent {
+// notes, when non-nil, receives each emitted session's raw note touches.
+func (t *staleTracker) buildStale(livePIDs map[int]bool, baselineCost float64, notePath func(string) (string, bool), notes map[string][]parser.NoteTouch) []sdk.Agent {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
@@ -90,6 +91,9 @@ func (t *staleTracker) buildStale(livePIDs map[int]bool, baselineCost float64, n
 			continue
 		}
 		out = append(out, buildFinishedAgent(pid, snap, session, baselineCost, notePath))
+		if notes != nil {
+			notes[session.SessionID] = session.Notes
+		}
 	}
 	return out
 }
@@ -131,7 +135,7 @@ func buildFinishedAgent(pid int, snap liveSnapshot, session *parser.SessionData,
 		CurrentAction:             strPtr(session.CurrentAction),
 		LastTools:                 append(make([]sdk.RecentTool, 0), session.LastTools...),
 		SessionTitle:              session.SessionTitle,
-		RecentNotes:               agentNotes(session.RecentNotes, notePath, time.Now()),
+		RecentNotes:               agentNotes(session.Notes, notePath, time.Now()),
 		Tasks:                     append(make([]sdk.TaskInfo, 0), session.Tasks...),
 		Subagents:                 buildSubagents(session),
 		TokenUsage:                session.TokenUsage,

@@ -12,10 +12,10 @@ const emit = defineEmits<{ back: [], edit: [spawner: Spawner], setDefault: [spaw
 
 const ADAPTER_TYPE_BADGE: Record<SpawnerAdapterType, string> = {
   claude: 'bg-raised text-fg-soft',
-  ollama: 'bg-cyan-50 dark:bg-cyan-950/30 text-cyan-600 dark:text-cyan-400',
-  openai: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400',
-  custom: 'bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400',
-  acp: 'bg-violet-50 dark:bg-violet-950/30 text-violet-600 dark:text-violet-400',
+  ollama: 'bg-neutral-soft text-neutral-text',
+  openai: 'bg-neutral-soft text-neutral-text',
+  custom: 'bg-neutral-soft text-neutral-text',
+  acp: 'bg-neutral-soft text-neutral-text',
 }
 
 function adapterTypeOf(spawner: Spawner): SpawnerAdapterType {
@@ -57,11 +57,11 @@ const adapterConfigEntries = computed(() => Object.entries(props.spawner.adapter
             class="text-[0.625rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
             :class="spawner.builtIn
               ? 'bg-raised text-fg-mute'
-              : 'bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400'"
+              : 'bg-info-soft text-info-text'"
           >{{ spawner.builtIn ? 'Built-in' : 'Custom' }}</span>
           <span
             v-if="spawner.isDefault"
-            class="text-[0.625rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400"
+            class="text-[0.625rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded bg-info-soft text-info-text"
             title="Used when a task or its project names no spawner"
           >★ Default</span>
         </div>

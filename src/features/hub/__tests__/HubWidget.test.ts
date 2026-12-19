@@ -284,7 +284,7 @@ async function pressFocused(key: string): Promise<KeyboardEvent> {
   return e
 }
 
-const LIST = '[role="dialog"][aria-label="Zentrale as a list"]'
+const LIST = '[role="dialog"][aria-label="Hub as a list"]'
 
 describe('hubWidget', () => {
   it('draws the stage at the overview level with one button per live agent and the docked queue', async () => {
@@ -895,11 +895,11 @@ describe('hubWidget', () => {
     expect(await breadcrumbAt(work.x * gap, work.y * gap)).toBeNull()
   })
 
-  it('offers every other view and a new page as launchers, and fires the slot a digit names', async () => {
+  it('offers every other view, the Ops board and a new page as launchers, and fires the slot a digit names', async () => {
     const w = await mountHub()
     const ids = w.findAll('[data-testid^="hub-launcher-"]').map(b => b.attributes('data-testid'))
-    expect(ids).toEqual(['dashboard', 'pipeline', 'schedules', 'insights', 'new-page'].map(id => `hub-launcher-${id}`))
-    await press(w, '2')
+    expect(ids).toEqual(['fleet', 'knowhow', 'github', 'pipeline', 'schedules', 'insights', 'page:zentrale', 'new-page'].map(id => `hub-launcher-${id}`))
+    await press(w, '4')
     expect(useViewState().activeView.value).toBe('pipeline')
     w.unmount()
   })
@@ -995,7 +995,7 @@ describe('hubWidget', () => {
     await press(w, 'L')
     const row = w.findAll('[data-testid="hub-list-agent"]').find(r => r.attributes('aria-label') === 'Web App, Quiet')!
     await row.trigger('click')
-    expect(w.find('[aria-label="Zentrale as a list"]').exists()).toBe(false)
+    expect(w.find('[aria-label="Hub as a list"]').exists()).toBe(false)
     expect(w.find('[role="dialog"][aria-label="Web App"]').exists()).toBe(true)
     expect(scale(w)).toBeCloseTo(3)
     w.unmount()
@@ -1135,7 +1135,7 @@ describe('hubWidget', () => {
     useViewState().activeView.value = 'page:p-a'
     const w = await mountHub()
     await w.get('[data-testid="hub-core"]').trigger('click')
-    expect(useViewState().activeView.value).toBe('zentrale')
+    expect(useViewState().activeView.value).toBe('page:zentrale')
     expect(ask).toHaveBeenCalledOnce()
     w.unmount()
   })

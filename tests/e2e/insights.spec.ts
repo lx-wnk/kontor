@@ -63,6 +63,28 @@ test.describe('Insights', () => {
     await expect(page.getByTestId('kpi-sessions')).toHaveText(/^\D*1\D*$/)
   })
 
+  test('overview shows a labelled cost axis and the top tool sequences', async ({ page }) => {
+    await stubJson(page, '/api/analytics/patterns', { patterns: [{ tools: 'Read → Edit → Bash', frequency: 12 }, { tools: 'Grep → Read → Edit', frequency: 30 }] })
+    await stubJson(page, '/api/cost/summary', {
+      byModel: [],
+      byProject: [],
+      byDay: [{ day: '2026-10-28', model: 'm', costUsd: 2 }, { day: '2026-10-29', model: 'm', costUsd: 3.5 }],
+      byWeek: [],
+      totalUsd: 5.5,
+      totalInputTokens: 0,
+      totalOutputTokens: 0,
+      from: '',
+      to: '',
+      updatedAt: new Date().toISOString(),
+    })
+    await page.reload()
+    await expect(page.getByTestId('axis-tick')).toHaveText(['$5', '$4', '$3', '$2', '$1', '$0'])
+    const sequences = page.getByTestId('tool-sequence')
+    await expect(sequences).toHaveCount(2)
+    await expect(sequences.first()).toContainText('Grep')
+    await expect(sequences.first()).toContainText('×30')
+  })
+
   test('quality tab shows the drift alerts', async ({ page }) => {
     await page.getByRole('tab', { name: 'Quality' }).click()
     await expect(page.getByRole('heading', { name: 'Open drift alerts' })).toBeVisible()

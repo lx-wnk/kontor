@@ -72,7 +72,7 @@ Build the SPA **before** the binary — `go:embed` bakes the compiled frontend i
 |---------|-------------|
 | `pnpm build` | Build Vue SPA for production |
 | `pnpm test` | Vitest unit tests |
-| `pnpm test:e2e` | Playwright end-to-end tests (starts its own server on `:13199`, against a scratch DB under `.e2e/`; also runs in CI as **E2E (Playwright)**) |
+| `pnpm test:e2e` | Playwright end-to-end tests (starts its own server on `:13199`, against a scratch DB under `.e2e/`; also runs in CI as **E2E (Playwright)**). `E2E_APP_PORT=<port>` moves the app server elsewhere; the limiter server takes the port one below, so parallel worktrees can each run their own pair |
 | `pnpm icons` | Renders the app, PWA, touch and favicon icons from `public/icon.svg` (the logo); commit the PNGs |
 | `pnpm screenshots` | Regenerates the README images in `docs/assets/` from invented demo data (Vite only, every `/api` request answered by fixtures in `tests/screenshots/`) |
 | `pnpm typecheck` | vue-tsc type checking |
@@ -98,6 +98,10 @@ plugins/anthropic-spawner/        Out-of-process Anthropic Messages API binary (
 The server binds exclusively to `127.0.0.1`. Never change this — the server reads sensitive Claude session data.
 
 Frontend path alias: `@/*` maps to `./src/*`.
+
+### Design system
+
+The UI is built from design tokens in `src/styles/tokens.css` (one `[data-theme="…"]` block per theme) and the `k-*` component classes in `src/styles/components.css`, which sit in `@layer components` so a Tailwind utility on the same element wins. Use tokens or the Tailwind utilities that alias them (`bg-card`, `text-fg-mute`, `bg-danger-soft`, `text-on-danger`, …), never a hard-coded colour. Gold (`--signal*`) means only "needs you"; each page has one primary action (`k-btn--primary`). Theme ids come from `src/utils/themes.ts`: to add a palette, add its dark and light blocks to `tokens.css` and an entry to `PALETTES` there. Icons are named paths in `src/components/ui/icons.ts`, drawn by `AppIcon`. A new page or the dock loads through `defineAsyncComponent`, because the entry chunk has a size budget (`scripts/check-bundle-size.sh`).
 
 ### Plan usage hook
 
@@ -168,7 +172,7 @@ Two single sources feed CI, so neither has to be edited per module:
 1. `task release:prepare -- 0.2.0` turns `[Unreleased]` in `CHANGELOG.md` into
    `[0.2.0] - <today>` and opens a new empty `[Unreleased]`. Read the section: it
    becomes the GitHub release notes and the "What's new" text users see in
-   Settings › Updates. `task release:notes -- 0.2.0` prints it as it will ship;
+   Settings › General › Updates. `task release:notes -- 0.2.0` prints it as it will ship;
    a section over 120000 bytes ships cut at the last whole entry, with a link to
    the full `CHANGELOG.md` (GitHub caps a release body at 125000 characters).
 2. Commit that change on `main`, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.

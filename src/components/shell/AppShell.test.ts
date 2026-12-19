@@ -19,6 +19,13 @@ describe('appShell', () => {
     expect(t).toContain('STATUS')
   })
 
+  it('puts the dock beside the main column, not inside its scrolling pane', () => {
+    const w = mount(AppShell, { slots: { dock: '<aside data-testid="dock">DOCK</aside>' } })
+    const dock = w.get('[data-testid="dock"]')
+    expect(w.get('#main-content').element.contains(dock.element)).toBe(false)
+    expect(dock.element.parentElement?.previousElementSibling?.contains(w.get('#main-content').element)).toBe(true)
+  })
+
   it('has a skip-to-content link targeting #main-content', () => {
     const w = mount(AppShell)
     const link = w.find('a[href="#main-content"]')

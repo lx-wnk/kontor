@@ -14,7 +14,7 @@ import { useSidebar } from '@/composables/useSidebar'
 import { pageView, useViewState } from '@/composables/useViewState'
 import { useAgents } from '@/features/agents'
 import { DOCKED_KINDS, NeedsYouQueue, useKontorAgent, useKontorSession } from '@/features/mission'
-import { failedWidgets, HUB_WIDGET, pageWithWidget, useWorkspace, ZENTRALE_PAGE_ID } from '@/features/workspace'
+import { failedWidgets, HUB_WIDGET, pageWithWidget, useWorkspace } from '@/features/workspace'
 import { attentionFor } from '@/utils/attention'
 import { isTypingTarget } from '@/utils/isTypingTarget'
 import { NAV_ITEMS } from '@/utils/navConfig'
@@ -303,9 +303,9 @@ const breadcrumb = computed(() => {
   return leaf?.label ? `${category.label} › ${leaf.label}` : category.label
 })
 
-const otherPages = computed(() => layout.value.pages.filter(p => p.id !== ZENTRALE_PAGE_ID))
-const launchers = computed(() => launchersFor(NAV_ITEMS, otherPages.value, activeView.value))
-const listLaunchers = computed(() => launchersFor(NAV_ITEMS, otherPages.value, activeView.value, Infinity))
+// Every page, the Ops board included; launchersFor leaves out the one the hub is on.
+const launchers = computed(() => launchersFor(NAV_ITEMS, layout.value.pages, activeView.value))
+const listLaunchers = computed(() => launchersFor(NAV_ITEMS, layout.value.pages, activeView.value, Infinity))
 const dockedQueue = computed(() => needsYou.value.filter(t => DOCKED_KINDS.includes(t.kind)))
 const queueWrapper = ref<HTMLElement | null>(null)
 const { height: queueHeight } = useElementSize(queueWrapper)
@@ -633,7 +633,7 @@ watch(hubFocusRequest, (target) => {
   <section
     ref="hub"
     data-testid="hub"
-    aria-label="Zentrale"
+    aria-label="Hub"
     class="relative h-full min-h-[34rem] overflow-hidden rounded-xl border border-line bg-card md:min-h-0"
     @keydown.escape="onEscape"
   >
@@ -643,7 +643,7 @@ watch(hubFocusRequest, (target) => {
       tabindex="0"
       role="application"
       aria-roledescription="zoomable map"
-      aria-label="Zentrale. Arrow keys pan, plus and minus zoom, 0 shows all, F widens, L lists."
+      aria-label="Hub. Arrow keys pan, plus and minus zoom, 0 shows all, F widens, L lists."
       :data-level="level"
       class="absolute inset-0 touch-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-accent"
       :class="dragging ? 'cursor-grabbing' : 'cursor-grab'"

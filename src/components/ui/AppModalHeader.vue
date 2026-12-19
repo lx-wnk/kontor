@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppIcon from './AppIcon.vue'
+
 withDefaults(defineProps<{
   title: string
   id?: string
@@ -9,10 +11,10 @@ const emit = defineEmits<{ close: [] }>()
 </script>
 
 <template>
-  <header class="flex items-center gap-2.5 px-5 py-4 border-b border-line shrink-0">
+  <header class="k-dialog__head pb-4 border-b border-[var(--line)] shrink-0">
     <h2
       :id="id"
-      class="text-xl font-semibold text-fg m-0 whitespace-nowrap"
+      class="k-dialog__title flex-none whitespace-nowrap"
     >
       {{ title }}
     </h2>
@@ -21,10 +23,10 @@ const emit = defineEmits<{ close: [] }>()
       v-if="showClose"
       type="button"
       aria-label="Close"
-      class="ml-auto bg-transparent border-0 text-fg-mute cursor-pointer text-xl leading-none p-0.5 rounded hover:text-fg transition-colors"
+      class="k-btn k-btn--ghost k-btn--icon ml-auto"
       @click="emit('close')"
     >
-      &#x2715;
+      <AppIcon name="x" />
     </button>
   </header>
 </template>

@@ -193,7 +193,7 @@ onUnmounted(() => {
         <button
           type="button"
           :disabled="isScanning"
-          class="text-xs px-3 py-1.5 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
+          class="text-xs px-3 py-1.5 rounded bg-accent text-accent-contrast hover:bg-accent/90 disabled:opacity-50 transition-colors"
           @click="handleRunScan"
         >
           {{ isScanning ? 'Scanning…' : 'Run scan now' }}
@@ -240,7 +240,7 @@ onUnmounted(() => {
     <section class="bg-card border border-line rounded-md p-4">
       <h3 class="text-sm font-semibold mb-3 text-fg-soft">
         Open drift alerts
-        <span v-if="openAlerts.length > 0" class="ml-1.5 text-xs bg-red-600 text-white rounded-full px-1.5 py-0.5">
+        <span v-if="openAlerts.length > 0" class="ml-1.5 text-xs bg-danger text-on-danger rounded-full px-1.5 py-0.5">
           {{ openAlerts.length }}
         </span>
       </h3>
@@ -264,7 +264,7 @@ onUnmounted(() => {
               class="flex items-center justify-between gap-3 px-3 py-2 bg-raised rounded-md text-xs flex-wrap"
             >
               <span class="font-semibold text-fg">{{ metricLabel(alert.metricKey) }}</span>
-              <span class="font-mono text-red-600 dark:text-red-400">
+              <span class="font-mono text-danger-text">
                 {{ alert.direction === 'up' ? '▲' : '▼' }}
                 {{ alert.baselineValue.toFixed(3) }} → {{ alert.recentValue.toFixed(3) }}
                 (Δ {{ alert.delta >= 0 ? '+' : '' }}{{ alert.delta.toFixed(3) }})

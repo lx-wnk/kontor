@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import type { ScheduleView } from '../composables/useSchedules'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { CloudRoutinesPanel } from '@/features/cloud'
+import { useTasks } from '@/features/pipeline/composables/useTasks'
+import { onPrimary } from '../composables/primaryAction'
 import { deleteSchedule, runScheduleNow, updateSchedule, useSchedules } from '../composables/useSchedules'
 import { toast } from '../composables/useToast'
 import { formatDateTime } from '../utils/format'
+import { scheduleLastResult } from '../utils/scheduleResult'
 import RoutineGrants from './RoutineGrants.vue'
 import RoutineRuns from './RoutineRuns.vue'
 import ScheduleForm from './ScheduleForm.vue'
@@ -11,6 +15,12 @@ import AppButton from './ui/AppButton.vue'
 import AppModal from './ui/AppModal.vue'
 
 const { schedules, isLoading, error } = useSchedules()
+const { tasks } = useTasks({ autoStart: false })
+
+const taskById = computed(() => new Map(tasks.value.map(t => [t.id, t])))
+function lastResult(s: ScheduleView) {
+  return scheduleLastResult(s.lastRunAt, s.lastTaskId ? taskById.value.get(s.lastTaskId) : undefined)
+}
 
 // Surface async load failures as toasts; the view keeps its empty/loading state.
 watch(error, (msg) => {
@@ -20,6 +30,9 @@ watch(error, (msg) => {
 
 const showForm = ref(false)
 const editTarget = ref<ScheduleView | null>(null)
+
+// The topbar's primary button runs this; the page itself has no create button.
+onPrimary('schedules', openCreate)
 
 function openCreate() {
   editTarget.value = null
@@ -84,107 +97,96 @@ function toggleRuns(id: string) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 p-4 max-w-5xl mx-auto">
-    <div class="flex items-center justify-between">
-      <h1 class="text-lg font-semibold text-fg">
-        Schedules
-      </h1>
-      <AppButton variant="primary" @click="openCreate">
-        + New Schedule
-      </AppButton>
-    </div>
-
-    <div v-if="isLoading" class="text-fg-faint text-sm">
+  <div class="flex flex-col gap-6 max-w-[1200px] mx-auto w-full" data-testid="schedules-view">
+    <div v-if="isLoading" class="small muted">
       Loading schedules…
     </div>
 
-    <div v-else-if="schedules.length === 0" class="text-fg-faint text-sm">
-      No schedules yet. Create one to get started.
+    <p v-else-if="schedules.length === 0" class="small muted" data-testid="schedules-empty">
+      No schedules yet. Use “New schedule” to create one.
+    </p>
+
+    <div v-else class="k-card p-2">
+      <ul class="flex flex-col list-none p-0">
+        <li v-for="s in schedules" :key="s.id" class="flex flex-col">
+          <div class="k-row !grid-cols-[minmax(0,1fr)_auto] max-md:!grid-cols-1">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="k-row__title">{{ s.name }}</span>
+                <span v-if="!s.enabled" class="k-pill k-pill--idle shrink-0">Disabled</span>
+                <span :data-testid="`schedule-run-mode-${s.id}`" class="k-pill k-pill--idle shrink-0">
+                  {{ s.runMode === 'pipeline' ? 'Pipeline task' : 'Job' }}
+                </span>
+              </div>
+              <div class="k-row__meta">
+                <span>{{ s.human }}</span>
+                <span class="mono-small" :title="s.timezone">{{ s.cronExpr }}</span>
+                <span v-if="s.skippedCount > 0" :data-testid="`schedule-skipped-${s.id}`" class="text-warning-text">
+                  Skipped {{ s.skippedCount }} times, last {{ formatDateTime(s.lastSkippedAt) }}
+                </span>
+              </div>
+            </div>
+
+            <div class="k-row__aside flex-wrap gap-x-6 max-md:justify-start">
+              <span class="inline-flex items-center gap-2" :data-testid="`schedule-last-${s.id}`">
+                <span class="k-pill" :class="`k-pill--${lastResult(s).tone}`" :title="lastResult(s).title">{{ lastResult(s).label }}</span>
+                <span v-if="s.lastRunAt" class="small muted">{{ formatDateTime(s.lastRunAt) }}</span>
+              </span>
+              <span class="small muted">Next: {{ s.enabled ? formatDateTime(s.nextRunAt) : '—' }}</span>
+              <AppButton variant="secondary" size="sm" :data-testid="`schedule-run-now-${s.id}`" @click="onRunNow(s)">
+                Run now
+              </AppButton>
+              <AppButton
+                variant="ghost"
+                size="sm"
+                :aria-label="s.enabled ? 'Disable schedule' : 'Enable schedule'"
+                @click="onToggleEnabled(s)"
+              >
+                {{ s.enabled ? 'Disable' : 'Enable' }}
+              </AppButton>
+              <AppButton
+                variant="ghost"
+                size="sm"
+                :aria-expanded="expandedRuns.has(s.id)"
+                :aria-controls="`schedule-runs-${s.id}`"
+                @click="toggleRuns(s.id)"
+              >
+                Runs
+              </AppButton>
+              <AppButton variant="ghost" size="sm" @click="openEdit(s)">
+                Edit
+              </AppButton>
+              <AppButton variant="danger" size="sm" @click="onDelete(s)">
+                Delete
+              </AppButton>
+            </div>
+          </div>
+
+          <div v-if="expandedRuns.has(s.id)" :id="`schedule-runs-${s.id}`" class="px-4 pb-3">
+            <RoutineRuns :schedule-id="s.id" />
+            <div class="mt-3 pt-3 border-t border-line">
+              <RoutineGrants :schedule-id="s.id" />
+            </div>
+          </div>
+        </li>
+      </ul>
     </div>
 
-    <div v-else class="flex flex-col gap-2">
-      <div
-        v-for="s in schedules"
-        :key="s.id"
-        class="bg-card border border-line rounded-lg px-4 py-3 flex flex-col gap-3"
-      >
-        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2">
-              <span class="font-semibold text-fg truncate">{{ s.name }}</span>
-              <span
-                class="text-[0.6875rem] px-1.5 py-0.5 rounded-full font-medium shrink-0"
-                :class="s.enabled ? 'bg-green-900/40 text-green-400' : 'bg-raised text-fg-faint'"
-              >
-                {{ s.enabled ? 'enabled' : 'disabled' }}
-              </span>
-              <span
-                :data-testid="`schedule-run-mode-${s.id}`"
-                class="text-[0.6875rem] px-1.5 py-0.5 rounded-full font-medium shrink-0 bg-raised text-fg-mute"
-              >
-                {{ s.runMode === 'pipeline' ? 'Pipeline task' : 'Job' }}
-              </span>
-            </div>
-            <div class="text-fg-mute text-sm mt-0.5">
-              {{ s.human }}
-            </div>
-            <div class="flex gap-4 mt-1 text-xs text-fg-faint flex-wrap">
-              <span class="font-mono">{{ s.cronExpr }}</span>
-              <span>Next: {{ formatDateTime(s.nextRunAt) }}</span>
-              <span v-if="s.lastRunAt">Last: {{ formatDateTime(s.lastRunAt) }}</span>
-              <span v-if="s.skippedCount > 0" :data-testid="`schedule-skipped-${s.id}`" class="text-warning-text">
-                Skipped {{ s.skippedCount }} times, last {{ formatDateTime(s.lastSkippedAt) }}
-              </span>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2 shrink-0 flex-wrap">
-            <button
-              type="button"
-              class="text-xs px-2 py-1 rounded border border-line text-fg-mute hover:text-fg hover:border-fg-mute transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              :aria-label="s.enabled ? 'Disable schedule' : 'Enable schedule'"
-              @click="onToggleEnabled(s)"
-            >
-              {{ s.enabled ? 'Disable' : 'Enable' }}
-            </button>
-            <AppButton variant="secondary" size="sm" @click="onRunNow(s)">
-              Run Now
-            </AppButton>
-            <AppButton
-              variant="ghost"
-              size="sm"
-              :aria-expanded="expandedRuns.has(s.id)"
-              :aria-controls="`schedule-runs-${s.id}`"
-              @click="toggleRuns(s.id)"
-            >
-              Runs
-            </AppButton>
-            <AppButton variant="ghost" size="sm" @click="openEdit(s)">
-              Edit
-            </AppButton>
-            <AppButton variant="danger" size="sm" @click="onDelete(s)">
-              Delete
-            </AppButton>
-          </div>
-        </div>
-
-        <div v-if="expandedRuns.has(s.id)" :id="`schedule-runs-${s.id}`">
-          <RoutineRuns :schedule-id="s.id" />
-          <div class="mt-3 pt-3 border-t border-line">
-            <RoutineGrants :schedule-id="s.id" />
-          </div>
-        </div>
-      </div>
-    </div>
+    <section aria-labelledby="cloud-routines-h" data-testid="schedules-cloud-routines" class="flex flex-col gap-2">
+      <h2 id="cloud-routines-h" class="heading">
+        Cloud routines
+      </h2>
+      <CloudRoutinesPanel />
+    </section>
 
     <AppModal :open="showForm" labelled-by="schedule-form-title" @close="onCancel">
       <div class="bg-raised px-4 py-3 flex items-center justify-between border-b border-line shrink-0">
-        <h2 id="schedule-form-title" class="text-sm font-semibold text-fg">
-          {{ editTarget ? 'Edit Schedule' : 'New Schedule' }}
+        <h2 id="schedule-form-title" class="heading">
+          {{ editTarget ? 'Edit schedule' : 'New schedule' }}
         </h2>
         <button
           type="button"
-          class="text-fg-faint hover:text-fg rounded p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          class="k-btn k-btn--ghost k-btn--icon"
           aria-label="Close"
           @click="onCancel"
         >

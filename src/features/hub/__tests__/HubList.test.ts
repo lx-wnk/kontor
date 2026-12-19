@@ -9,8 +9,8 @@ import HubList from '../components/HubList.vue'
 const a1 = { pid: 1, projectName: 'kontor-hub' } as Agent
 const a2 = { pid: 2, projectName: 'web-app' } as Agent
 const launchers: Launcher[] = [
-  { id: 'pipeline', label: 'Pipeline', icon: '⇶', kind: 'view', view: 'pipeline' },
-  { id: 'new-page', label: 'New page', icon: '+', kind: 'new-page' },
+  { id: 'pipeline', label: 'Pipeline', icon: 'kanban', kind: 'view', view: 'pipeline' },
+  { id: 'new-page', label: 'New page', icon: 'plus', kind: 'new-page' },
 ]
 
 function mountList(openSettings = vi.fn(), graphStatus: GraphStatus = 'ready', graphMessage = '') {
@@ -25,7 +25,7 @@ describe('hubList', () => {
   it('is a labelled dialog that takes focus on its first button', () => {
     const w = mountList()
     const panel = w.get('[role="dialog"]')
-    expect(panel.attributes('aria-label')).toBe('Zentrale as a list')
+    expect(panel.attributes('aria-label')).toBe('Hub as a list')
     expect(panel.attributes('data-hub-layer')).toBeDefined()
     expect(document.activeElement).toBe(w.findAll('button')[0].element)
     w.unmount()

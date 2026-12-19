@@ -14,7 +14,7 @@ beforeEach(() => {
 describe('useHubFocus', () => {
   it('navigates to the page holding the hub and sets the request', () => {
     useWorkspace().layout.value = { version: 1, pages: [{ id: 'zentrale', title: 'Zentrale', tiles: [] }, HUB_PAGE] }
-    useViewState().activeView.value = 'dashboard'
+    useViewState().activeView.value = 'fleet'
     const ok = focusInHub({ kind: 'note', path: 'a.md' })
     expect(ok).toBe(true)
     expect(useViewState().activeView.value).toBe('page:p-hub')
@@ -23,10 +23,10 @@ describe('useHubFocus', () => {
 
   it('returns false, stays put and leaves the request untouched without a hub page', () => {
     useWorkspace().layout.value = { version: 1, pages: [{ id: 'zentrale', title: 'Zentrale', tiles: [] }] }
-    useViewState().activeView.value = 'dashboard'
+    useViewState().activeView.value = 'fleet'
     const ok = focusInHub({ kind: 'agent', pid: 42 })
     expect(ok).toBe(false)
-    expect(useViewState().activeView.value).toBe('dashboard')
+    expect(useViewState().activeView.value).toBe('fleet')
     expect(hubFocusRequest.value).toBeNull()
   })
 })

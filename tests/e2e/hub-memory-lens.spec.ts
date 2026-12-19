@@ -1,6 +1,11 @@
 import type { GraphResponse } from '../../src/features/hub/graphApi'
 import { expect, test } from '@playwright/test'
-import { stubAgents } from './helpers'
+import { landOnOpsBoard, stubAgents } from './helpers'
+
+// The hub lives on the Ops board, not on the Zentrale view.
+test.beforeEach(async ({ page }) => {
+  await landOnOpsBoard(page)
+})
 
 // Regression: the memory-health toggles once rendered under the top-centre
 // NeedsYouQueue notice ("Nothing needs you…"), which sits at the same

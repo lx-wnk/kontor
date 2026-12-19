@@ -14,26 +14,45 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-// NoteWindow is how far back an agent's note touches are kept.
+// NoteWindow is how far back an agent's recent note touches reach (Agent.RecentNotes).
 const NoteWindow = 10 * time.Minute
 
 // maxNoteTouches caps one session's touches.
-const maxNoteTouches = 50
+const maxNoteTouches = 200
 
 // NoteTouch is a vault note an agent's tool call read or wrote. Path is
-// relative to the whole vault, exactly as the call named it.
+// exactly as the call named it: relative to the whole vault for Obsidian MCP
+// and REST calls, absolute on disk for Read/Edit/Write/MultiEdit.
 type NoteTouch struct {
 	Path string
 	Kind sdk.NoteTouchKind
 	At   time.Time
+	// RootRelative marks a path already relative to obsidian.vaultRoot:
+	// Kontor's own obsidian_read/obsidian_write MCP tools take that form.
+	RootRelative bool
 }
 
 const obsidianMCPPrefix = "mcp__obsidian__obsidian_"
+
+// kontorNoteKinds are Kontor's own vault tools (server/internal/mcp/tools/obsidian.go),
+// matched by suffix because the MCP server name is whatever the user registered.
+var kontorNoteKinds = map[string]sdk.NoteTouchKind{
+	"__obsidian_read":  sdk.NoteTouchKindRead,
+	"__obsidian_write": sdk.NoteTouchKindWrite,
+}
 
 var mcpNoteKinds = map[string]sdk.NoteTouchKind{
 	"read_note":   sdk.NoteTouchKindRead,
 	"create_note": sdk.NoteTouchKindWrite,
 	"edit_note":   sdk.NoteTouchKindWrite,
+}
+
+// fileNoteKinds are the file tools whose absolute file_path can name a vault note on disk.
+var fileNoteKinds = map[string]sdk.NoteTouchKind{
+	"Read":      sdk.NoteTouchKindRead,
+	"Edit":      sdk.NoteTouchKindWrite,
+	"Write":     sdk.NoteTouchKindWrite,
+	"MultiEdit": sdk.NoteTouchKindWrite,
 }
 
 var vaultURLRe = regexp.MustCompile("/vault/([^\\s\"'`?#\\\\]+)")
@@ -42,7 +61,8 @@ func noteTouchesOf(m Message) []NoteTouch {
 	if m.Role != "assistant" || len(m.Content) == 0 || m.Content[0] != '[' {
 		return nil
 	}
-	if !bytes.Contains(m.Content, []byte("/vault/")) && !bytes.Contains(m.Content, []byte(obsidianMCPPrefix)) {
+	if !bytes.Contains(m.Content, []byte("/vault/")) && !bytes.Contains(m.Content, []byte(obsidianMCPPrefix)) &&
+		!bytes.Contains(m.Content, []byte(`.md"`)) {
 		return nil
 	}
 	var blocks []toolUseBlock
@@ -63,6 +83,20 @@ func noteTouchesOf(m Message) []NoteTouch {
 }
 
 func toolNoteTouches(name string, input json.RawMessage) []NoteTouch {
+	if strings.HasPrefix(name, "mcp__") {
+		for suffix, kind := range kontorNoteKinds {
+			if !strings.HasSuffix(name, suffix) {
+				continue
+			}
+			var in struct {
+				Path string `json:"path"`
+			}
+			if json.Unmarshal(input, &in) != nil || !isNotePath(in.Path) {
+				return nil
+			}
+			return []NoteTouch{{Path: in.Path, Kind: kind, RootRelative: true}}
+		}
+	}
 	if op, isMCP := strings.CutPrefix(name, obsidianMCPPrefix); isMCP {
 		kind, known := mcpNoteKinds[op]
 		var in struct {
@@ -72,6 +106,15 @@ func toolNoteTouches(name string, input json.RawMessage) []NoteTouch {
 			return nil
 		}
 		return []NoteTouch{{Path: in.Path, Kind: kind}}
+	}
+	if kind, isFile := fileNoteKinds[name]; isFile {
+		var in struct {
+			FilePath string `json:"file_path"`
+		}
+		if json.Unmarshal(input, &in) != nil || !path.IsAbs(in.FilePath) || !isNotePath(in.FilePath) {
+			return nil
+		}
+		return []NoteTouch{{Path: in.FilePath, Kind: kind}}
 	}
 	if name != "Bash" {
 		return nil
@@ -209,28 +252,29 @@ const maxNotePathLen = 512
 func isNotePath(p string) bool { return len(p) <= maxNotePathLen && strings.HasSuffix(p, ".md") }
 
 // mergeNoteTouches folds add into touches: one entry per (path, kind) at its
-// newest time, nothing older than NoteWindow before now, newest first, capped.
-func mergeNoteTouches(touches, add []NoteTouch, now time.Time) []NoteTouch {
+// newest time, over the whole session, newest first, capped. The merger cuts
+// Agent.RecentNotes to NoteWindow; the Know-how references keep the rest.
+func mergeNoteTouches(touches, add []NoteTouch) []NoteTouch {
 	type key struct {
-		path string
-		kind sdk.NoteTouchKind
+		path    string
+		kind    sdk.NoteTouchKind
+		rootRel bool
 	}
 	newest := make(map[key]time.Time, len(touches)+len(add))
 	for _, list := range [][]NoteTouch{touches, add} {
 		for _, t := range list {
-			k := key{t.Path, t.Kind}
+			k := key{t.Path, t.Kind, t.RootRelative}
 			if at, seen := newest[k]; !seen || t.At.After(at) {
 				newest[k] = t.At
 			}
 		}
 	}
-	cutoff := now.Add(-NoteWindow)
 	out := make([]NoteTouch, 0, len(newest))
 	for k, at := range newest {
-		if at.Before(cutoff) {
+		if at.IsZero() {
 			continue
 		}
-		out = append(out, NoteTouch{Path: k.path, Kind: k.kind, At: at})
+		out = append(out, NoteTouch{Path: k.path, Kind: k.kind, At: at, RootRelative: k.rootRel})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if !out[i].At.Equal(out[j].At) {
@@ -239,7 +283,10 @@ func mergeNoteTouches(touches, add []NoteTouch, now time.Time) []NoteTouch {
 		if out[i].Path != out[j].Path {
 			return out[i].Path < out[j].Path
 		}
-		return out[i].Kind < out[j].Kind
+		if out[i].Kind != out[j].Kind {
+			return out[i].Kind < out[j].Kind
+		}
+		return !out[i].RootRelative && out[j].RootRelative
 	})
 	if len(out) > maxNoteTouches {
 		out = out[:maxNoteTouches]

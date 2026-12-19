@@ -26,8 +26,8 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ close: [] }>()
 // Chrome for the standard size. `auto` is a transparent passthrough.
-const STANDARD_CHROME = 'bg-card border border-line rounded-xl shadow-modal overflow-hidden flex flex-col'
-const DRAWER_CHROME = 'modal-drawer bg-card border-l border-line shadow-modal overflow-hidden flex flex-col h-full w-full md:max-w-[var(--drawer-w)]'
+const STANDARD_CHROME = 'k-dialog'
+const DRAWER_CHROME = 'modal-drawer bg-[var(--surface-1)] border-l border-[var(--line)] shadow-[var(--shadow-overlay)] overflow-hidden flex flex-col h-full w-full md:max-w-[var(--drawer-w)]'
 const panelClass = computed(() => ({ standard: STANDARD_CHROME, drawer: DRAWER_CHROME, auto: '' })[props.size])
 const panelStyle = computed(() => {
   if (props.size === 'standard')
@@ -50,10 +50,11 @@ watch(() => props.open, (isOpen) => {
     releaseScroll ??= lockBodyScroll()
     // Capture currently focused element so it can be restored on close
     previouslyFocused.value = document.activeElement as HTMLElement | null
-    // Focus the modal panel so keyboard events are captured immediately
+    // Focus the slot's [data-autofocus] element, else the panel, so keyboard events are captured immediately
     nextTick(() => {
-      if (modalPanelRef.value)
-        modalPanelRef.value.focus()
+      const panel = modalPanelRef.value
+      if (panel)
+        (panel.querySelector<HTMLElement>('[data-autofocus]') ?? panel).focus()
     })
   }
   else {
@@ -116,7 +117,7 @@ function trapFocus(event: KeyboardEvent) {
     <Transition name="dialog">
       <div
         v-if="open"
-        class="fixed inset-0 flex bg-black/55 backdrop-blur-sm"
+        class="fixed inset-0 flex bg-[color-mix(in_srgb,var(--bg)_72%,transparent)] backdrop-blur-sm"
         :class="backdropClass"
         :style="{ zIndex }"
         role="dialog"

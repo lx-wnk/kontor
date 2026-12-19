@@ -150,15 +150,22 @@ type pullRequestView struct {
 	Draft     bool       `json:"draft"`
 	UpdatedAt time.Time  `json:"updatedAt"`
 	Checks    checksView `json:"checks"`
+	// Involvement is why the pull request is listed, in a fixed order; empty
+	// for one found only through github.repos or a comment.
+	Involvement []string `json:"involvement"`
+	// ReviewState is "approved", "changes_requested", "review_required", or
+	// null for a draft or when the reviews lookup failed.
+	ReviewState *string `json:"reviewState"`
 }
 
 // issueView is the camelCase JSON shape of one open issue.
 type issueView struct {
-	Number    int       `json:"number"`
-	Title     string    `json:"title"`
-	Author    string    `json:"author"`
-	URL       string    `json:"url"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Number      int       `json:"number"`
+	Title       string    `json:"title"`
+	Author      string    `json:"author"`
+	URL         string    `json:"url"`
+	UpdatedAt   time.Time `json:"updatedAt"`
+	Involvement []string  `json:"involvement"`
 }
 
 // checksView is the pull request's check-run state, collapsed to what the
@@ -215,8 +222,9 @@ const summaryLookupParallelism = 8
 // list, or found by search. Checks is looked up only after the merge settles,
 // so a PR the cap drops never pays for one.
 type summaryCandidate struct {
-	repo string
-	pr   githubapp.PullRequest
+	repo        string
+	pr          githubapp.PullRequest
+	involvement []string
 }
 
 // summary answers GET /api/github/summary: the cockpit panel's data in one
@@ -238,6 +246,9 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	ctx := r.Context()
+	if r.URL.Query().Get("refresh") == "1" {
+		ctx = githubapp.WithFreshSearch(ctx)
+	}
 	watched := h.client.Watched()
 
 	// One capability check for the whole summary, against "" — the request
@@ -272,13 +283,18 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return githubStatusError(err)
 	}
+	involvement := make(map[string][]string, len(involvedPRs))
 	for _, ip := range involvedPRs {
+		involvement[itemKey(ip.Repo, ip.Number)] = ip.Involvement
 		if key := itemKey(ip.Repo, ip.Number); !seen[key] {
 			seen[key] = true
 			merged = append(merged, summaryCandidate{repo: ip.Repo, pr: githubapp.PullRequest{
 				Number: ip.Number, Title: ip.Title, Author: ip.Author, URL: ip.URL, Draft: ip.Draft, UpdatedAt: ip.UpdatedAt,
 			}})
 		}
+	}
+	for i := range merged {
+		merged[i].involvement = involvement[itemKey(merged[i].repo, merged[i].pr.Number)]
 	}
 	sort.SliceStable(merged, func(i, j int) bool { return merged[i].pr.UpdatedAt.After(merged[j].pr.UpdatedAt) })
 	if len(merged) > summaryPRCap {
@@ -294,11 +310,13 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	checks := make([]checksView, len(merged))
+	reviews := make([]*string, len(merged))
 	var lookups errgroup.Group
 	lookups.SetLimit(summaryLookupParallelism)
 	for i, m := range merged {
 		lookups.Go(func() error {
 			checks[i] = h.checksFor(ctx, m)
+			reviews[i] = h.reviewStateFor(ctx, m)
 			return nil
 		})
 	}
@@ -323,12 +341,12 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 		g.PullRequests = append(g.PullRequests, pullRequestView{
 			Number: m.pr.Number, Title: m.pr.Title, Author: m.pr.Author,
 			URL: m.pr.URL, Draft: m.pr.Draft, UpdatedAt: m.pr.UpdatedAt,
-			Checks: checks[i],
+			Checks: checks[i], Involvement: nonNil(m.involvement), ReviewState: reviews[i],
 		})
 	}
 	for _, it := range issues {
 		g := group(it.Repo)
-		g.Issues = append(g.Issues, issueView{Number: it.Number, Title: it.Title, Author: it.Author, URL: it.URL, UpdatedAt: it.UpdatedAt})
+		g.Issues = append(g.Issues, issueView{Number: it.Number, Title: it.Title, Author: it.Author, URL: it.URL, UpdatedAt: it.UpdatedAt, Involvement: nonNil(it.Involvement)})
 	}
 
 	out := summaryResponse{Repos: make([]repoSummary, 0, len(order))}
@@ -337,6 +355,28 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 	}
 	apierr.WriteJSON(w, http.StatusOK, out)
 	return nil
+}
+
+// nonNil keeps an empty involvement a JSON [] rather than null.
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+// reviewStateFor looks up one pull request's review state. Nil for a draft
+// (nobody is asked yet) and when the lookup fails: like checksFor, it must not
+// drop a pull request the loop already has.
+func (h *Handler) reviewStateFor(ctx context.Context, m summaryCandidate) *string {
+	if m.pr.Draft {
+		return nil
+	}
+	state, err := h.client.ReviewState(ctx, m.repo, m.pr.Number)
+	if err != nil {
+		return nil
+	}
+	return &state
 }
 
 func itemKey(repo string, number int) string {

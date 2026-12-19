@@ -13,8 +13,10 @@ import { resolvePermissionRequest } from '@/features/pipeline'
 import { QuestionGoneError, sendHeldQuestionAnswer, sendQuestionAnswer } from '@/utils/answerQuestion'
 import { capabilityValueLabel, elidedTitle } from '@/utils/capabilityDecision'
 import { errorMessage } from '@/utils/errorMessage'
+import { formatRelativeThenDate } from '@/utils/format'
 
-const props = defineProps<{ next: NextThing | null, position?: number }>()
+// row: one compact line with inline actions, for the Zentrale card and the dock.
+const props = defineProps<{ next: NextThing | null, position?: number, variant?: 'full' | 'row' }>()
 const emit = defineEmits<{ resolved: [], open: [taskId: string], putAway: [] }>()
 
 const busy = ref<PermissionDecision | null>(null)
@@ -23,6 +25,7 @@ const capabilityBusy = ref<'allow' | 'deny' | null>(null)
 // Pinned on click, so the terminal outlives a change of the item shown above it.
 const terminal = ref<{ pid: number, title: string } | null>(null)
 const problem = ref('')
+const answerOpen = ref(false)
 const { resolve: resolveCapability } = useCapabilityDecisions()
 const { agents, selectAgent } = useAgents({ autoStart: false })
 
@@ -41,6 +44,7 @@ let guardTimer: ReturnType<typeof setTimeout> | null = null
 
 watch([() => props.next?.key, () => props.position], () => {
   guarding.value = true
+  answerOpen.value = false
   if (guardTimer)
     clearTimeout(guardTimer)
   guardTimer = setTimeout(() => {
@@ -151,7 +155,82 @@ async function answer(intent: AnswerIntent) {
 </script>
 
 <template>
-  <div v-if="next" data-testid="mission-next" class="flex flex-col gap-4">
+  <div v-if="next && variant === 'row'" data-testid="mission-next" :data-kind="next.kind" class="need">
+    <div class="min-w-0">
+      <div data-testid="mission-row-title" class="body-strong need__title">
+        <template v-if="next.kind === 'permission'">
+          Let this agent run <code class="mono-small need__code">{{ next.title }}</code>?
+        </template>
+        <template v-else-if="next.kind === 'capability' && next.decision">
+          <code class="mono-small need__code">{{ next.decision.capability }}({{ capabilityValueLabel(next.decision) }}{{ next.decision.valueElided ? '…' : '' }})</code>
+        </template>
+        <template v-else>
+          {{ next.title }}
+        </template>
+      </div>
+      <div data-testid="mission-context" class="small text-fg-soft truncate">
+        {{ [next.kind === 'capability' ? next.decision?.context : (next.projectName || next.taskTitle), next.stage, formatRelativeThenDate(next.since)].filter(Boolean).join(' · ') }}
+      </div>
+      <p v-if="next.request?.outsideSafeList" class="small text-warning-text">
+        Outside the server's safe list: allowing it is a deliberate override.
+      </p>
+      <p v-if="next.kind === 'capability' && next.decision?.reason" data-testid="mission-capability-reason" class="small text-fg-soft">
+        {{ next.decision.reason }}
+      </p>
+    </div>
+    <div class="need__act">
+      <template v-if="next.kind === 'permission'">
+        <button type="button" data-testid="mission-open" class="k-btn k-btn--ghost k-btn--sm" @click="emit('open', next.taskId)">
+          Open agent
+        </button>
+        <button type="button" data-testid="mission-decide-deny_once" class="k-btn k-btn--ghost k-btn--sm" :disabled="busy !== null || guarding" @click="decide('deny_once')">
+          {{ busy === 'deny_once' ? 'Working…' : 'Deny' }}
+        </button>
+        <button type="button" data-testid="mission-decide-allow_routine" class="k-btn k-btn--ghost k-btn--sm" :disabled="busy !== null || guarding" @click="decide('allow_routine')">
+          {{ busy === 'allow_routine' ? 'Working…' : 'Allow for this routine' }}
+        </button>
+        <button type="button" data-testid="mission-decide-allow_once" class="k-btn k-btn--secondary k-btn--sm" :disabled="busy !== null || guarding" @click="decide('allow_once')">
+          {{ busy === 'allow_once' ? 'Working…' : 'Allow' }}
+        </button>
+      </template>
+      <template v-else-if="next.kind === 'capability'">
+        <button type="button" data-testid="mission-capability-deny" class="k-btn k-btn--ghost k-btn--sm" :disabled="capabilityBusy !== null || guarding" @click="decideCapability('deny')">
+          {{ capabilityBusy === 'deny' ? 'Working…' : 'Deny' }}
+        </button>
+        <button type="button" data-testid="mission-capability-allow" class="k-btn k-btn--secondary k-btn--sm" :disabled="capabilityBusy !== null || guarding" @click="decideCapability('allow')">
+          {{ capabilityBusy === 'allow' ? 'Working…' : 'Allow' }}
+        </button>
+      </template>
+      <button v-else-if="next.kind === 'question'" type="button" data-testid="mission-answer" class="k-btn k-btn--secondary k-btn--sm" :aria-expanded="answerOpen" @click="answerOpen = !answerOpen">
+        Answer
+      </button>
+      <template v-else-if="next.kind === 'dialog'">
+        <button v-if="next.terminalAttachable" type="button" data-testid="mission-dialog-terminal" class="k-btn k-btn--secondary k-btn--sm" @click="next.pid !== undefined && (terminal = { pid: next.pid, title: next.projectName })">
+          Open terminal
+        </button>
+        <span v-else data-testid="mission-dialog-tmux" class="small text-fg-soft">Answer in its tmux pane</span>
+      </template>
+      <button v-else-if="next.kind === 'failed' || next.kind === 'finished'" type="button" data-testid="mission-open-agent" class="k-btn k-btn--secondary k-btn--sm" @click="openAgent">
+        Open agent
+      </button>
+      <button v-else type="button" data-testid="mission-open" class="k-btn k-btn--secondary k-btn--sm" @click="emit('open', next.taskId)">
+        Review plan
+      </button>
+      <button type="button" data-testid="needs-you-put-away" aria-label="Put away until the agent posts something new" class="k-btn k-btn--ghost k-btn--sm" :disabled="guarding" @click="putAway">
+        Put away
+      </button>
+    </div>
+    <div v-if="next.kind === 'question' && answerOpen" data-testid="mission-question" class="need__answer" :class="(answering || guarding) ? 'opacity-60 pointer-events-none' : ''">
+      <HeldQuestionCard v-if="next.heldQuestion" :question="next.heldQuestion" :disabled="guarding" @answer="answerHeld" />
+      <QuestionCard v-else-if="next.question" :detected-question="next.question" :disabled="guarding" @answer="answer" />
+      <ConfirmCard v-else-if="next.confirm" :detected-confirm="next.confirm" :disabled="guarding" @answer="answer" />
+    </div>
+    <p v-if="problem" data-testid="mission-problem" role="alert" class="need__answer small text-danger-text">
+      {{ problem }}
+    </p>
+  </div>
+
+  <div v-else-if="next" data-testid="mission-next" class="flex flex-col gap-4">
     <p data-testid="mission-why" class="text-[0.8125rem] text-fg-mute">
       {{ next.why }}
     </p>
@@ -295,7 +374,7 @@ async function answer(intent: AnswerIntent) {
     </div>
   </div>
 
-  <p v-else-if="!next" data-testid="mission-calm" class="flex items-center gap-2 text-[0.78125rem] text-fg-faint">
+  <p v-else data-testid="mission-calm" class="flex items-center gap-2 text-[0.78125rem] text-fg-faint">
     <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-success" />
     Nothing needs you — agents interrupt here if they get stuck.
   </p>
@@ -308,3 +387,14 @@ async function answer(intent: AnswerIntent) {
     @close="terminal = null"
   />
 </template>
+
+<style scoped>
+.need { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-8) var(--space-16); align-items: center; }
+.need__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.need__code { padding: 0 var(--space-4); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); }
+.need__act { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-8); }
+.need__answer { grid-column: 1 / -1; }
+@media (max-width: 720px) {
+  .need { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
