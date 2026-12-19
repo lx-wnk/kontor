@@ -63,22 +63,19 @@ async function openSettings(page: Page) {
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 }
 
-/**
- * The dashboard's own left sidebar also has a "Pipeline" nav item, so
- * section buttons must be scoped to the settings modal's own <nav>.
- */
+/** The dashboard's own sidebar has nav items too, so scope to the dialog's own <nav>. */
 function settingsSectionNav(page: Page) {
-  return page.locator('nav').filter({ has: page.getByRole('heading', { name: 'Settings' }) })
+  return page.getByRole('navigation', { name: 'Settings sections' })
 }
 
 async function openMemoryPanel(page: Page) {
   await openSettings(page)
-  await settingsSectionNav(page).getByRole('button', { name: /Memory/ }).click()
+  await settingsSectionNav(page).getByRole('button', { name: 'Integrations' }).click()
 }
 
 async function openRegistryPanel(page: Page) {
   await openSettings(page)
-  await settingsSectionNav(page).getByRole('button', { name: /Registry/ }).click()
+  await settingsSectionNav(page).getByRole('button', { name: 'Integrations' }).click()
 }
 
 test.describe('Settings gated panels', () => {

@@ -55,15 +55,12 @@ async function openSettings(page: import('@playwright/test').Page) {
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 }
 
-/**
- * The dashboard's own left sidebar also has a "Pipeline" nav item, so
- * section buttons must be scoped to the settings modal's own <nav>.
- */
+/** The dashboard's own sidebar has nav items too, so scope to the dialog's own <nav>. */
 function settingsSectionNav(page: import('@playwright/test').Page) {
-  return page.locator('nav').filter({ has: page.getByRole('heading', { name: 'Settings' }) })
+  return page.getByRole('navigation', { name: 'Settings sections' })
 }
 
-test.describe('Settings modal', () => {
+test.describe('Settings dialog', () => {
   test.beforeEach(async ({ page }) => {
     await stubAuthDisabled(page)
     await stubJson(page, '/api/agents', [])
@@ -88,7 +85,7 @@ test.describe('Settings modal', () => {
     })
 
     await openSettings(page)
-    await settingsSectionNav(page).getByRole('button', { name: /API Keys/ }).click()
+    await settingsSectionNav(page).getByRole('button', { name: 'Access' }).click()
     await expect(page.getByText('No API keys yet. Create one to allow MCP clients to connect.')).toBeVisible()
 
     await page.getByRole('button', { name: '+ Add Key' }).click()
@@ -120,7 +117,7 @@ test.describe('Settings modal', () => {
     await stubJson(page, '/api/settings/api-keys', [])
 
     await openSettings(page)
-    await settingsSectionNav(page).getByRole('button', { name: /Spawners/ }).click()
+    await settingsSectionNav(page).getByRole('button', { name: 'Agents' }).click()
 
     await expect(page.getByRole('table').getByText('Claude Code')).toBeVisible()
     await expect(page.getByRole('button', { name: '+ New Spawner' })).toBeVisible()
@@ -131,9 +128,34 @@ test.describe('Settings modal', () => {
     await stubJson(page, '/api/pipeline/config', pipelineConfigFixture())
 
     await openSettings(page)
-    await settingsSectionNav(page).getByRole('button', { name: /Pipeline/ }).click()
+    await settingsSectionNav(page).getByRole('button', { name: 'Agents' }).click()
 
     await expect(page.locator('#pc-parallel')).toHaveValue('4')
     await expect(page.locator('#pc-timeout')).toHaveValue('1800')
+  })
+
+  test('Palette and Mode cards apply immediately and survive a reload', async ({ page }) => {
+    await stubJson(page, '/api/settings/api-keys', [])
+
+    await openSettings(page)
+    await page.getByTestId('settings-mode-dark').click()
+    await page.getByTestId('settings-palette-forest').click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'forest-dark')
+    await expect(page.getByTestId('settings-palette-forest')).toHaveAttribute('aria-checked', 'true')
+
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'forest-dark')
+  })
+
+  test('the jump chips replace the sub-nav on a phone and scroll to the group', async ({ page }) => {
+    await stubJson(page, '/api/settings/api-keys', [])
+    await page.setViewportSize({ width: 390, height: 844 })
+
+    await openSettings(page)
+    await settingsSectionNav(page).getByRole('button', { name: 'Agents' }).click()
+    const jump = page.getByRole('group', { name: 'Jump to group' })
+    await expect(jump).toBeVisible()
+    await jump.getByRole('button', { name: 'Pipeline defaults' }).click()
+    await expect(jump.getByRole('button', { name: 'Pipeline defaults' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

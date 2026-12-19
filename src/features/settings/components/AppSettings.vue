@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SettingView } from '@/features/settings/composables/useSettings'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import { RestartError, useServerReconnect } from '@/composables/useServerReconnect'
 import { toast } from '@/composables/useToast'
@@ -8,7 +8,12 @@ import { useSettings } from '@/features/settings/composables/useSettings'
 import { SETTING_LABELS } from '@/features/settings/settingLabels'
 import { errorMessage } from '@/utils/errorMessage'
 
-const { items, loading, refetch, update } = useSettings()
+// The Advanced section shows the restart controls and the raw keys as separate groups.
+const props = withDefaults(defineProps<{ part?: 'all' | 'server' | 'raw' }>(), { part: 'all' })
+const showServer = computed(() => props.part !== 'raw')
+const showRaw = computed(() => props.part !== 'server')
+
+const { items, loading, refetch, update, savedCount } = useSettings()
 const { triggerRestart } = useServerReconnect()
 const saving = ref<string | null>(null)
 const rebuilding = ref(false)
@@ -99,12 +104,20 @@ async function onRebuildAndRestart() {
   }
 }
 
-onMounted(refetch)
+onMounted(() => {
+  if (showRaw.value)
+    void refetch()
+})
+// A sibling group (Preview features) saves through its own instance; keep the list current.
+watch(savedCount, () => {
+  if (showRaw.value)
+    void refetch()
+})
 </script>
 
 <template>
   <div class="space-y-6">
-    <div>
+    <div v-if="showServer">
       <h3 class="text-sm font-semibold text-fg-soft">
         Server settings
       </h3>
@@ -114,7 +127,7 @@ onMounted(refetch)
       </p>
     </div>
 
-    <div class="flex items-center gap-3">
+    <div v-if="showServer" class="flex items-center gap-3">
       <button
         type="button"
         data-testid="rebuild-restart"
@@ -127,13 +140,13 @@ onMounted(refetch)
     </div>
 
     <pre
-      v-if="rebuildOutput"
+      v-if="showServer && rebuildOutput"
       data-testid="rebuild-output"
       class="text-xs rounded-md px-3 py-2 bg-danger-soft text-danger-text whitespace-pre-wrap"
     >{{ rebuildOutput }}</pre>
 
     <div
-      v-if="notice"
+      v-if="showRaw && notice"
       role="status"
       aria-live="polite"
       class="text-xs rounded-md px-3 py-2"
@@ -142,11 +155,11 @@ onMounted(refetch)
       {{ notice.text }}
     </div>
 
-    <div role="status" aria-live="polite" aria-atomic="true" class="text-xs text-fg-faint" :class="{ 'sr-only': !loading }">
+    <div v-if="showRaw" role="status" aria-live="polite" aria-atomic="true" class="text-xs text-fg-faint" :class="{ 'sr-only': !loading }">
       {{ loading ? 'Loading…' : '' }}
     </div>
 
-    <div v-if="!loading" class="space-y-6">
+    <div v-if="showRaw && !loading" class="space-y-6">
       <div v-for="group in groups" :key="group.category">
         <h4 class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
           {{ group.category }}
