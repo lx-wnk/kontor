@@ -440,10 +440,10 @@ defineExpose({ focus, prefill, trackedMessages })
         type="button"
         :aria-label="isResumeMode ? 'Resume session with prompt (creates a new session)' : 'Send message'"
         :title="isResumeMode ? 'No live channel — resumes this session as a new session' : 'Send'"
-        class="text-white border-none rounded font-bold cursor-pointer flex-shrink-0 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+        class="border-none rounded font-bold cursor-pointer flex-shrink-0 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
         :class="[
           variant === 'full' ? 'px-3.5 py-1.5 text-[0.875rem]' : 'px-2.5 py-1 text-[0.8125rem]',
-          isResumeMode ? 'bg-amber-600' : 'bg-accent',
+          isResumeMode ? 'bg-amber-600 text-white' : 'bg-accent text-accent-contrast',
         ]"
         :disabled="isSending || (promptInput.trim().length === 0 && attachments.length === 0)"
         @click="handleSend"

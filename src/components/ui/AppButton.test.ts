@@ -40,7 +40,7 @@ describe('appButton', () => {
   it('info variant uses bg-info', () => {
     const wrapper = mount(AppButton, { props: { variant: 'info' } })
     expect(wrapper.classes()).toContain('bg-info')
-    expect(wrapper.classes()).toContain('text-white')
+    expect(wrapper.classes()).toContain('text-accent-contrast')
   })
 
   it('secondary variant uses bg-raised', () => {

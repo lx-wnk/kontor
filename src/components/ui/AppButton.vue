@@ -28,7 +28,7 @@ withDefaults(defineProps<{
       variant === 'secondary' && 'bg-raised text-fg-mute hover:brightness-95',
       variant === 'ghost' && 'bg-transparent text-fg-mute hover:text-fg-soft',
       variant === 'danger' && 'bg-danger text-on-danger hover:brightness-110',
-      variant === 'info' && 'bg-info text-white hover:brightness-110',
+      variant === 'info' && 'bg-info text-accent-contrast hover:brightness-110',
       variant === 'success' && 'bg-success text-on-success hover:brightness-110',
       variant === 'outline' && 'border border-line-strong text-fg-soft hover:bg-raised',
     ]"
