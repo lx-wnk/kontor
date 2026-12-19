@@ -14,14 +14,15 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-// NoteWindow is how far back an agent's note touches are kept.
+// NoteWindow is how far back an agent's recent note touches reach (Agent.RecentNotes).
 const NoteWindow = 10 * time.Minute
 
 // maxNoteTouches caps one session's touches.
-const maxNoteTouches = 50
+const maxNoteTouches = 200
 
 // NoteTouch is a vault note an agent's tool call read or wrote. Path is
-// relative to the whole vault, exactly as the call named it.
+// exactly as the call named it: relative to the whole vault for Obsidian MCP
+// and REST calls, absolute on disk for Read/Edit/Write/MultiEdit.
 type NoteTouch struct {
 	Path string
 	Kind sdk.NoteTouchKind
@@ -36,13 +37,22 @@ var mcpNoteKinds = map[string]sdk.NoteTouchKind{
 	"edit_note":   sdk.NoteTouchKindWrite,
 }
 
+// fileNoteKinds are the file tools whose absolute file_path can name a vault note on disk.
+var fileNoteKinds = map[string]sdk.NoteTouchKind{
+	"Read":      sdk.NoteTouchKindRead,
+	"Edit":      sdk.NoteTouchKindWrite,
+	"Write":     sdk.NoteTouchKindWrite,
+	"MultiEdit": sdk.NoteTouchKindWrite,
+}
+
 var vaultURLRe = regexp.MustCompile("/vault/([^\\s\"'`?#\\\\]+)")
 
 func noteTouchesOf(m Message) []NoteTouch {
 	if m.Role != "assistant" || len(m.Content) == 0 || m.Content[0] != '[' {
 		return nil
 	}
-	if !bytes.Contains(m.Content, []byte("/vault/")) && !bytes.Contains(m.Content, []byte(obsidianMCPPrefix)) {
+	if !bytes.Contains(m.Content, []byte("/vault/")) && !bytes.Contains(m.Content, []byte(obsidianMCPPrefix)) &&
+		!bytes.Contains(m.Content, []byte(`.md"`)) {
 		return nil
 	}
 	var blocks []toolUseBlock
@@ -72,6 +82,15 @@ func toolNoteTouches(name string, input json.RawMessage) []NoteTouch {
 			return nil
 		}
 		return []NoteTouch{{Path: in.Path, Kind: kind}}
+	}
+	if kind, isFile := fileNoteKinds[name]; isFile {
+		var in struct {
+			FilePath string `json:"file_path"`
+		}
+		if json.Unmarshal(input, &in) != nil || !path.IsAbs(in.FilePath) || !isNotePath(in.FilePath) {
+			return nil
+		}
+		return []NoteTouch{{Path: in.FilePath, Kind: kind}}
 	}
 	if name != "Bash" {
 		return nil
@@ -209,8 +228,9 @@ const maxNotePathLen = 512
 func isNotePath(p string) bool { return len(p) <= maxNotePathLen && strings.HasSuffix(p, ".md") }
 
 // mergeNoteTouches folds add into touches: one entry per (path, kind) at its
-// newest time, nothing older than NoteWindow before now, newest first, capped.
-func mergeNoteTouches(touches, add []NoteTouch, now time.Time) []NoteTouch {
+// newest time, over the whole session, newest first, capped. The merger cuts
+// Agent.RecentNotes to NoteWindow; the Know-how references keep the rest.
+func mergeNoteTouches(touches, add []NoteTouch) []NoteTouch {
 	type key struct {
 		path string
 		kind sdk.NoteTouchKind
@@ -224,10 +244,9 @@ func mergeNoteTouches(touches, add []NoteTouch, now time.Time) []NoteTouch {
 			}
 		}
 	}
-	cutoff := now.Add(-NoteWindow)
 	out := make([]NoteTouch, 0, len(newest))
 	for k, at := range newest {
-		if at.Before(cutoff) {
+		if at.IsZero() {
 			continue
 		}
 		out = append(out, NoteTouch{Path: k.path, Kind: k.kind, At: at})

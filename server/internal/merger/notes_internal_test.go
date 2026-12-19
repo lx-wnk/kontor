@@ -28,6 +28,16 @@ func TestAgentNotes(t *testing.T) {
 		}, agentNotes(touches, rootRelative, now))
 	})
 
+	t.Run("maps an absolute file path through the vault folder it names", func(t *testing.T) {
+		disk := []parser.NoteTouch{
+			{Path: "/Users/me/Vault/claude-memory/x/a.md", Kind: sdk.NoteTouchKindWrite, At: now},
+			{Path: "/Users/me/repo/docs/a.md", Kind: sdk.NoteTouchKindRead, At: now},
+		}
+		assert.Equal(t, []sdk.NoteTouch{
+			{Path: "x/a.md", Kind: sdk.NoteTouchKindWrite, At: now.Format(time.RFC3339)},
+		}, agentNotes(disk, rootRelative, now))
+	})
+
 	t.Run("no path function means no notes", func(t *testing.T) {
 		assert.Nil(t, agentNotes(touches, nil, now))
 	})
@@ -38,7 +48,7 @@ func TestBuildAgentCarriesRecentNotes(t *testing.T) {
 	session := &parser.SessionData{
 		SessionID:    "s1",
 		LastActivity: time.Now(),
-		RecentNotes:  []parser.NoteTouch{{Path: "claude-memory/a.md", Kind: sdk.NoteTouchKindRead, At: time.Now()}},
+		Notes:        []parser.NoteTouch{{Path: "claude-memory/a.md", Kind: sdk.NoteTouchKindRead, At: time.Now()}},
 	}
 	a := m.buildAgent(scanner.ProcessInfo{PID: 999999, CWD: "/repo/p"}, session, resolveExtra{}, 0)
 	require.Len(t, a.RecentNotes, 1)

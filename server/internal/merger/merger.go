@@ -306,9 +306,15 @@ func New(opts ...Option) *Merger {
 // GetAgents scans running Claude processes and merges them with session data.
 // Processes with no matching active session are silently skipped.
 func (m *Merger) GetAgents(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent, error) {
+	agents, _, err := m.roster(ctx, opts)
+	return agents, err
+}
+
+// roster builds the agents and, per session id, the session's raw note touches.
+func (m *Merger) roster(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent, map[string][]parser.NoteTouch, error) {
 	processes, err := m.scan(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Pre-allocate the result slice so each goroutine writes to its own index,
@@ -318,6 +324,7 @@ func (m *Merger) GetAgents(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent
 	// Resolved session paths, indexed by process index so each goroutine writes
 	// its own disjoint slot (same race-safety as the agents slice).
 	sessionPaths := make([]string, len(processes))
+	sessionNotes := make([][]parser.NoteTouch, len(processes))
 
 	// Group process indices by project directory (encoded cwd + config dir).
 	// Resolution must be sequential WITHIN a group so the shared `claimed` set
@@ -365,6 +372,7 @@ func (m *Merger) GetAgents(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent
 				}
 				agents[i] = m.buildAgent(proc, session, extra, opts.BaselinePerSessionCostUSD)
 				sessionPaths[i] = session.Path
+				sessionNotes[i] = session.Notes
 			}
 		}()
 	}
@@ -374,12 +382,14 @@ func (m *Merger) GetAgents(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent
 	// agents are recorded, so only they can later surface as a finished card.
 	livePIDs := make(map[int]bool, len(processes))
 	liveSessions := make(map[string]bool)
+	notes := make(map[string][]parser.NoteTouch)
 	result := agents[:0]
 	for i, a := range agents {
 		if a.SessionID == "" {
 			continue
 		}
 		result = append(result, a)
+		notes[a.SessionID] = sessionNotes[i]
 		livePIDs[a.PID] = true
 		liveSessions[a.SessionID] = true
 		if a.ChannelAvailable {
@@ -397,7 +407,7 @@ func (m *Merger) GetAgents(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent
 	// Append finished (stale) controllable agents. Dedup guards the PID-reuse
 	// edge: a session re-launched under a new live PID must not also show a
 	// stale card from the old PID's snapshot.
-	for _, s := range m.tracker.buildStale(livePIDs, opts.BaselinePerSessionCostUSD, m.notePath) {
+	for _, s := range m.tracker.buildStale(livePIDs, opts.BaselinePerSessionCostUSD, m.notePath, notes) {
 		if liveSessions[s.SessionID] {
 			continue
 		}
@@ -407,7 +417,7 @@ func (m *Merger) GetAgents(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent
 	if opts.Enricher != nil {
 		opts.Enricher(ctx, result)
 	}
-	return result, nil
+	return result, notes, nil
 }
 
 // DismissAgent removes a finished agent from the in-memory tracker so its card
@@ -495,7 +505,7 @@ func (m *Merger) buildAgent(proc scanner.ProcessInfo, session *parser.SessionDat
 		CurrentAction:             strPtr(session.CurrentAction),
 		LastTools:                 append(make([]sdk.RecentTool, 0), session.LastTools...),
 		SessionTitle:              session.SessionTitle,
-		RecentNotes:               agentNotes(session.RecentNotes, m.notePath, time.Now()),
+		RecentNotes:               agentNotes(session.Notes, m.notePath, time.Now()),
 		Tasks:                     append(make([]sdk.TaskInfo, 0), session.Tasks...),
 		Subagents:                 buildSubagents(session),
 		TokenUsage:                session.TokenUsage,

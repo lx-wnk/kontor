@@ -461,7 +461,7 @@ func scanFullFileTokenUsage(path string) (fullScanUsage, error) {
 	if err != nil {
 		return fullScanUsage{}, fmt.Errorf("scan %s: %w", path, err)
 	}
-	total.notes = mergeNoteTouches(nil, touches, time.Now())
+	total.notes = mergeNoteTouches(nil, touches)
 	return total, nil
 }
 
@@ -540,7 +540,7 @@ func tokenUsageForFile(path string) (fullScanUsage, error) {
 			entry.running.OutputTokens += usage.OutputTokens
 			entry.running.CacheCreationTokens += usage.CacheCreationTokens
 			entry.running.CacheReadTokens += usage.CacheReadTokens
-			entry.notes = mergeNoteTouches(entry.notes, added, time.Now())
+			entry.notes = mergeNoteTouches(entry.notes, added)
 			if newCustomTitle != "" {
 				entry.customTitle = newCustomTitle
 			}
@@ -585,7 +585,7 @@ type SessionData struct {
 	LastActivity         time.Time
 	CurrentAction        string
 	LastTools            []sdk.RecentTool
-	RecentNotes          []NoteTouch
+	Notes                []NoteTouch // the whole session's vault note touches, newest first
 	SessionTitle         string
 	Tasks                []sdk.TaskInfo
 	TokenUsage           sdk.TokenUsage
@@ -1080,7 +1080,7 @@ func ParseSessionFile(path string) (*SessionData, error) {
 				"output", full.OutputTokens)
 		}
 		data.TokenUsage = full.TokenUsage
-		data.RecentNotes = full.notes
+		data.Notes = full.notes
 		data.SessionTitle = full.sessionTitle()
 	}
 

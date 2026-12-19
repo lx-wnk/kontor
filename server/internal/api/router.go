@@ -497,6 +497,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 		}
 
 		if deps.ObsidianHandler != nil {
+			if deps.Merger != nil {
+				deps.ObsidianHandler.SetNoteRefs(deps.Merger.NoteRefs)
+			}
 			deps.ObsidianHandler.Mount(r)
 		}
 

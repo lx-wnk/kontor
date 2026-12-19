@@ -57,6 +57,8 @@ type Handler struct {
 	// still serve the previous vault's graph until graphTTL passed.
 	graphMu     sync.Mutex
 	graphClient *obsidianapp.Client
+
+	noteRefs NoteRefsFn
 }
 
 // NewHandler creates a Handler. clients holds nil while the vault is
@@ -73,6 +75,8 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Get("/api/obsidian/graph", apierr.ErrorMiddleware(h.graph))
 	r.Post("/api/obsidian/open", apierr.ErrorMiddleware(h.open))
 	r.Get("/api/obsidian/status", apierr.ErrorMiddleware(h.status))
+	r.Get("/api/obsidian/note", apierr.ErrorMiddleware(h.note))
+	r.Get("/api/obsidian/references", apierr.ErrorMiddleware(h.references))
 }
 
 // status reports whether a vault client is configured and, if so, whether it

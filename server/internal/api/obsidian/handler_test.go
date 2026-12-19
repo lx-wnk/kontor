@@ -268,6 +268,8 @@ func newGraphVault(t *testing.T, searchStatus int) *graphVault {
 			}
 		case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/open/"):
 			w.WriteHeader(http.StatusOK)
+		case r.Method == http.MethodGet && r.URL.Path == "/vault/root/a.md":
+			_, _ = w.Write([]byte("# A\n\nhello"))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
