@@ -34,6 +34,7 @@ into that section, and the release workflow refuses a tag that has none.
 - **The palette** (`Cmd+K`) lists pages and actions (New agent, Open Kontor session, Open settings, Run setup again) next to tasks, agents and notes. Text that matches nothing goes to the Kontor session dock, and a note opens in Know-how instead of the hub.
 - **Pipeline has five columns:** Backlog, Ready, Plan review, In progress (implementation, self-review, finalization and on-hold) and Done (done and cancelled, the latter with a *Cancelled* pill). A card that needs you carries a gold *Needs you* or *On hold* word.
 - **Schedules** creates a schedule from the top bar's *New schedule* and shows each schedule's last result. Cloud routines (preview) moved here from Cloud sessions; while Preview features is off, a hint points to Settings › Advanced.
+- The needs-you strip (above Know-how, GitHub, Pipeline, Schedules, Insights and History; on Fleet it holds plan reviews) lists one compact row per item with its actions inline, as Zentrale's *Needs you* card does; the hub keeps the full card.
 - **Insights Overview** has a labelled cost axis and *Top tool sequences*, the workflow patterns formerly under Settings › Analytics, with *Refresh* to recompute them.
 - Agent-to-note references, and the hub's agent-to-note edges, also come from Read, Edit, Write and MultiEdit calls on vault files on disk and from Kontor's own `obsidian_read` / `obsidian_write` tools.
 
