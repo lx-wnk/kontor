@@ -1,12 +1,9 @@
 <script setup lang="ts">
-// shortcut: deep import until the insights folder has a barrel (INT request in the S5 report).
-// eslint-disable-next-line boundary/feature-internals
-import type { InsightsSummary } from '@/features/insights/insightsApi'
+import type { InsightsSummary } from '@/features/insights'
 import { useIntervalFn } from '@vueuse/core'
 import { onMounted, ref } from 'vue'
 import { useTodayCost } from '@/composables/useTodayCost'
-// eslint-disable-next-line boundary/feature-internals
-import { fetchSummary } from '@/features/insights/insightsApi'
+import { fetchSummary } from '@/features/insights'
 import { formatCost, formatTokens } from '@/utils/format'
 
 // Matches the server's cost re-scan cadence (useTodayCost).
@@ -21,8 +18,7 @@ async function load() {
   // The server keys days in UTC, as presetRange does.
   const day = new Date().toISOString().slice(0, 10)
   try {
-    // shortcut: fetchSummary ignores preset but its type requires it; drop it once the type allows (INT request in the S5 report).
-    summary.value = await fetchSummary({ preset: '7d', from: day, to: day })
+    summary.value = await fetchSummary({ from: day, to: day })
     failed.value = false
   }
   catch {

@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import { ICONS } from '@/components/ui/icons'
 import { NAV_ITEMS } from '@/utils/navConfig'
 import HubControls from './components/HubControls.vue'
 import { boxesOverlap } from './hubCanvas'
@@ -31,6 +32,16 @@ describe('launchersFor', () => {
   })
   it('leaves out the view the hub is on', () => {
     expect(launchersFor(NAV_ITEMS, [{ id: 'a', title: 'A' }], 'page:a').map(x => x.id)).not.toContain('page:a')
+  })
+  it('offers the Ops board under its UI name, not the stored Zentrale title', () => {
+    const l = launchersFor(NAV_ITEMS, [{ id: 'zentrale', title: 'Zentrale' }], 'zentrale')
+    expect(l.find(x => x.id === 'page:zentrale')).toMatchObject({ label: 'Ops board', view: 'page:zentrale' })
+  })
+  it('names every glyph from the shared icon set', () => {
+    const pages = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, title: id }))
+    const all = [...launchersFor(NAV_ITEMS, pages, 'zentrale'), ...launchersFor(NAV_ITEMS, [], 'zentrale')]
+    for (const l of all)
+      expect(Object.keys(ICONS)).toContain(l.icon)
   })
 })
 

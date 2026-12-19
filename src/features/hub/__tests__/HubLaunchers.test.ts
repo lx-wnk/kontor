@@ -7,8 +7,8 @@ import { launcherSlotDeg } from '../hubLaunchers'
 
 const launchers: Launcher[] = [
   { id: 'fleet', label: 'Fleet', icon: 'fleet', kind: 'view', view: 'fleet' },
-  { id: 'pipeline', label: 'Pipeline', icon: '▤', kind: 'view', view: 'pipeline' },
-  { id: 'new-page', label: 'New page', icon: '+', kind: 'new-page' },
+  { id: 'pipeline', label: 'Pipeline', icon: 'kanban', kind: 'view', view: 'pipeline' },
+  { id: 'new-page', label: 'New page', icon: 'plus', kind: 'new-page' },
 ]
 const cam = { k: 2, tx: 500, ty: 400 }
 const K0 = 1

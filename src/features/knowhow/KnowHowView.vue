@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, inject, onMounted, ref, watch } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { noteFocusPath } from '@/composables/crossLinks'
 import { useKontorDock } from '@/composables/kontorDock'
 import { OPEN_SETTINGS } from '@/composables/openTask'
 import { onPrimary } from '@/composables/primaryAction'
 import { useObsidianGraph } from '@/features/hub'
-import KhIcon from './KhIcon.vue'
 import { agentCount, filterNotes, folderChips } from './knowhow'
 import { useNoteRefs } from './noteRefs'
 
@@ -56,7 +56,7 @@ function agentsLabel(path: string): string {
 <template>
   <section data-testid="knowhow-view" class="kh" aria-label="Know-how">
     <div v-if="status === 'unconfigured'" class="k-notice k-notice--info kh-notice" data-testid="knowhow-unconfigured">
-      <KhIcon name="book" />
+      <AppIcon name="book" />
       <span class="kh-grow">Connect your Obsidian vault to see its notes and which agents read or wrote them.</span>
       <button type="button" class="k-btn k-btn--secondary k-btn--sm" data-testid="knowhow-configure" @click="openSettings('obsidian')">
         Configure Obsidian
@@ -80,7 +80,7 @@ function agentsLabel(path: string): string {
             :aria-pressed="folder === chip.id"
             @click="folder = chip.id"
           >
-            <KhIcon :name="chip.id === null ? 'book' : 'folder'" />{{ chip.label }}<span class="k-count">{{ chip.count }}</span>
+            <AppIcon :name="chip.id === null ? 'book' : 'folder'" />{{ chip.label }}<span class="k-count">{{ chip.count }}</span>
           </button>
         </div>
         <input
@@ -96,7 +96,7 @@ function agentsLabel(path: string): string {
           <div class="k-card kh-pad">
             <ul class="kh-rows" data-testid="knowhow-list">
               <li v-for="n in list" :key="n.path" class="k-row" data-testid="knowhow-row" :class="{ 'kh-current': selected?.path === n.path }">
-                <span class="kh-ic"><KhIcon name="file" /></span>
+                <span class="kh-ic"><AppIcon name="file" /></span>
                 <div class="kh-min0">
                   <div class="k-row__title">
                     <button type="button" class="row-open" :aria-current="selected?.path === n.path || undefined" @click="select(n.path)">

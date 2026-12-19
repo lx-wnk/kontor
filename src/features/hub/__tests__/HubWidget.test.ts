@@ -895,10 +895,10 @@ describe('hubWidget', () => {
     expect(await breadcrumbAt(work.x * gap, work.y * gap)).toBeNull()
   })
 
-  it('offers every other view and a new page as launchers, and fires the slot a digit names', async () => {
+  it('offers every other view, the Ops board and a new page as launchers, and fires the slot a digit names', async () => {
     const w = await mountHub()
     const ids = w.findAll('[data-testid^="hub-launcher-"]').map(b => b.attributes('data-testid'))
-    expect(ids).toEqual(['fleet', 'knowhow', 'github', 'pipeline', 'schedules', 'insights', 'new-page'].map(id => `hub-launcher-${id}`))
+    expect(ids).toEqual(['fleet', 'knowhow', 'github', 'pipeline', 'schedules', 'insights', 'page:zentrale', 'new-page'].map(id => `hub-launcher-${id}`))
     await press(w, '4')
     expect(useViewState().activeView.value).toBe('pipeline')
     w.unmount()
