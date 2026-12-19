@@ -4,10 +4,10 @@ Drop README/documentation images here.
 
 Regenerate all images with `pnpm screenshots` from invented demo data:
 
-- `hero.png` — main dashboard overview (Zentrale view) displayed in the root README hero block
-- `dashboard.png` — agent roster view with SSE stream and metrics
+- `hero.png` — the Ops board (customisable grid with the hub) displayed in the root README hero block
+- `fleet.png` — Fleet: every agent and cloud session in one list, with the triage band
 - `pipeline.png` — task pipeline view with git worktrees and stage bars
 - `cost.png` — cost insights and token usage breakdown
-- `agent-detail.png` — agent transcript, tasks, and permissions detail
+- `agent-detail.png` — Fleet side panel with an agent's transcript
 
 Recommended hero width: ~900px. All images are dark-mode, 1440×900 at 2× scale.

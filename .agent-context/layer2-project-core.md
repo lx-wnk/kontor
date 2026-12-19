@@ -28,10 +28,12 @@
 | Shared model/config lists | `src/utils/models.ts` | `AVAILABLE_MODELS`, `latestModel` |
 | Claude model catalog + default models (Go) | `server/internal/claudemodel/catalog.go` | `IDs`, `IsKnown`, `Latest` — never pin a default model ID |
 | Server defaults (Go) | `server/internal/db/defaults.go` | `DefaultStage`, `DefaultStageTimeoutSeconds` |
-| Server validation (Go) | `server/internal/validation/slug.go` | `SlugPattern`, `SlugPatternMessage` |
+| Server validation (Go) | `server/internal/validation/slug.go` | `SlugRE`, `SlugPatternMessage`, `IsValidSlug` |
 | Isolated application home (Go) | `server/internal/mcpapps/home.go` | `HomeRootUnder`, `IsolatedHomeEnv`, `WithIsolatedHome`, `RemoveIsolatedHome` |
 | Server status thresholds (Go) | `server/internal/merger/merger.go` | `activeThreshold`, `waitingThreshold` |
-| Pipeline stage labels (client) | `src/utils/stageLabels.ts` | `STAGE_LABELS`, `STAGE_DESCRIPTIONS` |
+| Pipeline stage labels + board columns (client) | `src/utils/stageLabels.ts` | `STAGE_LABELS`, `STAGE_DESCRIPTIONS`, `BOARD_COLUMNS`, `boardColumnOf` (stage → column, R13) |
+| Schedule last-run result (client) | `src/utils/scheduleResult.ts` | `scheduleLastResult` |
+| Chart axis ticks and day labels (client) | `src/features/insights/chartAxis.ts` | `axisTicks`, `dayLabels` |
 | Shared task option lists (client) | `src/utils/taskOptions.ts` | `TASK_PRIORITY_OPTIONS`, `TASK_AUTONOMY_OPTIONS`, `TaskPriority`, `TaskAutonomy` |
 | Shared UI component types (client) | `src/components/ui/selectOption.ts` | `SelectOption<T>` |
 | Spawner label for an ID with no loaded spawner (client) | `src/utils/spawnerLabel.ts` | `staleSpawnerLabel` |
@@ -50,7 +52,7 @@
 | Hub launcher cap | `src/features/hub/hubLaunchers.ts` | `MAX_LAUNCHERS` |
 | Hub overlay boxes the launcher ring avoids | `src/features/hub/hubLaunchers.ts` | `QUEUE_*`, `queueWorstCaseBox`, `CONTROLS_*`, `controlsBox`, `cornerBoxes` and its corner constants |
 | Hub sector hierarchy + note kind | `src/features/hub/hubGeometry.ts` | `planSectors`, `Leaf`, `noteKind`, `NOTE_KIND`, `SESSIONS_KIND`, `leafShade`, `shadeMix` |
-| Hub link bundling | `src/features/hub/hubLinks.ts` | `bundlePoints`, `aggregateLinks`, `LINK_BUNDLE_BETA` |
+| Hub link bundling | `src/features/hub/hubLinks.ts` | `bundlePoints`, `traceBundle`, `linksOf`, `isKnowHowLink`, `LINK_BUNDLE_BETA` |
 | Obsidian graph response type (client, hand-kept parity with `server/internal/api/obsidian/handler.go`) | `src/features/hub/graphApi.ts` | `GraphResponse` — tuples `[path, mtimeMs]` or `[path, mtimeMs, type]` when type present |
 | Cloud account identity + login hint (Go) | `server/internal/cloud/account.go` | `AccountDir` (the exact `CLAUDE_CONFIG_DIR` the CLI child gets, never resolved), `LoginHint`, `TrustHint` |
 | Cloud session ID / URL rule (Go) | `server/internal/cloud/sessionref.go` | `sessionIDPattern`, `ParseSessionRef`, `SessionURL` |
@@ -71,13 +73,28 @@
 | Claude.ai session URL test (client) | `src/features/cloud/cloudUrl.ts` | `isCloudUrl` |
 | Shared 429 retry | `src/utils/fetchWithRateLimitRetry.ts` | `fetchWithRateLimitRetry` |
 | "Is the user typing" guard | `src/utils/isTypingTarget.ts` | `isTypingTarget` |
-| Nav item test id | `src/utils/navConfig.ts` | `navItemTestId`, `navItemSelector` |
-| View to page id mapping | `src/composables/useViewState.ts` | `pageIdOf`, `pageView` |
+| Nav items, groups, counts, page titles | `src/utils/navConfig.ts` | `NAV_GROUPS`, `NAV_ITEMS`, `NavCount`, `viewTitle` (the zentrale page id reads *Ops board*), `navItemTestId`, `navItemSelector` |
+| Theme ids, palettes and modes (client) | `src/utils/themes.ts` | `MODES`, `PALETTES`, `THEME_IDS`, `themeId`, `isPaletteId` — each id has a `[data-theme]` block in `src/styles/tokens.css` |
+| Icon set | `src/components/ui/icons.ts` (drawn by `AppIcon.vue`) | `ICONS`, `IconName` — every glyph (nav, hub launchers, settings sections, Know-how) is a name here |
+| Settings sections, groups, old-id aliases | `src/features/settings/sections.ts` | `SECTIONS`, `groupId`, `resolveSection` (old ids → section + group), `groupVisible` |
+| Kontor session dock state | `src/composables/kontorDock.ts` | `useKontorDock`, `DockRef` |
+| Kontor dock message rules | `src/features/dock/dockMessage.ts` | `composeMessage`, `kontorConfirms`, `KS_SUGGEST`, `KS_HELLO`, `dockDraft` |
+| Cross-page links (Fleet agent, Know-how note) | `src/composables/crossLinks.ts` | `openFleetAgent`, `fleetFocusKey` (a plain sessionId or cloud row key), `openNote`, `noteFocusPath` |
+| One primary action per page | `src/composables/primaryAction.ts` | `requestPrimary`, `onPrimary` |
+| Note references + note body (client; hand-kept parity with `server/internal/api/obsidian/note.go` `noteRefView`, `noteView`) | `src/features/knowhow/noteRefs.ts` | `NoteRef`, `VaultNote`, `fetchNoteRefs`, `fetchNote`, `useNoteRefs` |
+| Know-how list helpers | `src/features/knowhow/knowhow.ts` | `folderChips`, `filterNotes`, `usersOf`, `linkedNotes`, `stripFrontmatter` |
+| Note title rule | `src/features/hub/composables/useObsidianGraph.ts` | `titleOf` (exported by the hub barrel) |
+| Kontor session state labels | `src/features/mission/composables/useKontorSession.ts` | `KONTOR_STATE_LABELS` |
+| Zentrale headline and card rules | `src/features/zentrale/zentrale.ts` | `heroHeadline`, `heroSummary`, `githubCounts`, `recentWrites`, `liveAgents`, `liveStatus`, `agentLabel` |
+| Fleet rows and status labels | `src/features/fleet/fleetRows.ts` | `FleetRow`, `agentRow`, `cloudRows`, `FLEET_STATUS_LABEL` |
+| Fleet sidebar count | `src/features/fleet/useFleetCounts.ts` | `useFleetCounts` (`total`; `needsYou` is the chip count, not the nav badge — the badge is App's visible needs-you list) |
+| GitHub fresh items + seen-at | `src/features/github/useGitHubInbox.ts` | `useGitHubFresh`, `SEEN_AT_KEY` (`github-seen-at`) |
+| View to page id mapping | `src/composables/useViewState.ts` | `pageIdOf`, `pageView` (the zentrale page id maps to `page:zentrale`, the Ops board; the `zentrale` view is the fixed Zentrale page) |
 | Needs-you item identity + failed/finished rule | `src/features/mission/composables/useNextThing.ts` | `NextThing.key`, `outcomeKey`, `agentOutcome`, `DOCKED_KINDS` (exported via the mission barrel) |
 | Attention marks (client) | `src/features/mission/composables/useAttentionMarks.ts` | `markSeen`, `markOutcomeSeen`, `isPutAway`, `visibleNextThings` |
 | Needs-you keyboard triage | `src/features/mission/composables/useNeedsYouTriage.ts` | `useNeedsYouTriage` (`focusedKey`, `decide`, `approveAll`) |
 | Attention mark key rule + list shape (Go) | `server/internal/api/attention/handler.go` | `keyPattern` — key builders in `useNextThing.ts` (`outcomeKey`) must stay inside it |
-| Fleet filter partition | `src/utils/agentGroup.ts` | `FLEET_FILTERS`, `fleetBucket`, `fleetCounts` |
+| Fleet filter partition | `src/utils/agentGroup.ts` | `FLEET_FILTERS`, `FleetItem`, `fleetMatches`, `fleetCounts` |
 | Needs-you injection keys | `src/composables/openTask.ts` | `NEEDS_YOU_FOCUS`, `NEEDS_YOU_QUEUES` |
 | Held AskUserQuestion calls (ACP + hook), outcome validation (Go) | `server/internal/heldquestion/broker.go` | `Broker`, `Outcome`, `Answer`, `ActionAnswer`, `ActionSkip` |
 | Held question reply (client; hand-kept parity with Go `heldquestion.Outcome`) | `src/utils/answerQuestion.ts` | `HeldQuestionOutcome`, `sendHeldQuestionAnswer`, `QuestionGoneError` |
@@ -88,7 +105,7 @@
 | Update status (client; hand-kept parity with Go `update.Status`) | `src/features/settings/composables/useUpdate.ts` | `UpdateStatus`, `useUpdate` |
 | Release notes = the version's CHANGELOG.md section | `scripts/release-notes.sh`, `scripts/release-prepare.sh` | `task release:notes`, `task release:prepare` |
 
-**Client and server are different languages — no cross-import.** The Vue client (TypeScript) and the Go server each keep their own copy of a shared rule; Go cannot import TS. Where a rule must agree on both sides (e.g. the task-slug pattern), keep `server/internal/validation/slug.go` and `src/utils/validation.ts` in parity by hand — there is no shared module. The workspace layout rules are the second hand-kept TS↔Go pair, between `src/features/workspace/layout.ts` and `server/internal/settings/workspace_layout.go`. The cloud session view, account and event types are the third and fourth, between `src/features/cloud/composables/useCloudSessions.ts` and `server/internal/api/cloudsessions/` (`SessionView`, `accountView`, and `createBody` against `StartCloudSessionInput`) plus `server/internal/sse/typed_broadcaster.go` (`CloudSessionEvent`). The cloud routine view is the fifth, between `src/features/cloud/composables/useCloudRoutines.ts` (`CloudRoutineView`) and `server/internal/api/cloudroutines/handler.go` (`routineView`). The attention marks view (`{baseline, marks:[{key, seenThrough}]}`) is the sixth, between `src/features/mission/composables/useAttentionMarks.ts` and `server/internal/api/attention/handler.go`. The attention event is the seventh, between `AttentionEvent` (client, `useAttentionMarks.ts`) and `sse.AttentionEvent` (Go, `server/internal/sse/typed_broadcaster.go`). The held question reply is the eighth, between `HeldQuestionOutcome` (client, `src/utils/answerQuestion.ts`) and `heldquestion.Outcome` (Go, `server/internal/heldquestion/broker.go`). The hooks bridge view is the ninth, between `HooksBridge` (client, `useHooksBridge.ts`) and `bridgeView` (Go, `server/internal/api/hooks/install.go`). The update status is the tenth, between `UpdateStatus` (client, `useUpdate.ts`) and `update.Status` (Go, `server/internal/update/update.go`). The Insights API types are the eleventh, between `src/features/insights/insightsApi.ts` and `server/internal/api/insights/handler.go`. The GitHub summary view is the twelfth, between `src/features/cockpit/composables/useGitHubSummary.ts` and `server/internal/api/github/handler.go`.
+**Client and server are different languages — no cross-import.** The Vue client (TypeScript) and the Go server each keep their own copy of a shared rule; Go cannot import TS. Where a rule must agree on both sides (e.g. the task-slug pattern), keep `server/internal/validation/slug.go` and `src/utils/validation.ts` in parity by hand — there is no shared module. The workspace layout rules are the second hand-kept TS↔Go pair, between `src/features/workspace/layout.ts` and `server/internal/settings/workspace_layout.go`. The cloud session view, account and event types are the third and fourth, between `src/features/cloud/composables/useCloudSessions.ts` and `server/internal/api/cloudsessions/` (`SessionView`, `accountView`, and `createBody` against `StartCloudSessionInput`) plus `server/internal/sse/typed_broadcaster.go` (`CloudSessionEvent`). The cloud routine view is the fifth, between `src/features/cloud/composables/useCloudRoutines.ts` (`CloudRoutineView`) and `server/internal/api/cloudroutines/handler.go` (`routineView`). The attention marks view (`{baseline, marks:[{key, seenThrough}]}`) is the sixth, between `src/features/mission/composables/useAttentionMarks.ts` and `server/internal/api/attention/handler.go`. The attention event is the seventh, between `AttentionEvent` (client, `useAttentionMarks.ts`) and `sse.AttentionEvent` (Go, `server/internal/sse/typed_broadcaster.go`). The held question reply is the eighth, between `HeldQuestionOutcome` (client, `src/utils/answerQuestion.ts`) and `heldquestion.Outcome` (Go, `server/internal/heldquestion/broker.go`). The hooks bridge view is the ninth, between `HooksBridge` (client, `useHooksBridge.ts`) and `bridgeView` (Go, `server/internal/api/hooks/install.go`). The update status is the tenth, between `UpdateStatus` (client, `useUpdate.ts`) and `update.Status` (Go, `server/internal/update/update.go`). The Insights API types are the eleventh, between `src/features/insights/insightsApi.ts` and `server/internal/api/insights/handler.go`. The GitHub summary view is the twelfth, between `src/features/cockpit/composables/useGitHubSummary.ts` and `server/internal/api/github/handler.go`. The note references and note body are the thirteenth, between `src/features/knowhow/noteRefs.ts` (`NoteRef`, `VaultNote`) and `server/internal/api/obsidian/note.go` (`noteRefView`, `noteView`).
 
 **How to apply:** Before adding any constant or utility function, grep the codebase for existing implementations. If one already exists, import it — never copy it. If adding a new shared value, put it in the canonical location first, then import everywhere.
 
