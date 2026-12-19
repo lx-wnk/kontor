@@ -65,6 +65,17 @@ test.describe('Pipeline board', () => {
     await expect(page.getByRole('button', { name: 'Open task My Task' })).toBeVisible()
   })
 
+  test('shows the five columns with the task under In progress', async ({ page }) => {
+    await stubPipelineBoard(page)
+    await openPipeline(page)
+
+    const board = page.getByTestId('pipeline-board')
+    for (const label of ['Backlog', 'Ready', 'Plan review', 'In progress', 'Done'])
+      await expect(board.getByRole('region', { name: label })).toBeVisible()
+    await expect(board.getByTestId('board-col-in_progress').getByRole('button', { name: 'Open task My Task' })).toBeVisible()
+    await expect(board.getByTestId('board-col-ready').getByRole('button', { name: 'Open task My Task' })).toHaveCount(0)
+  })
+
   test('opens the task modal, switches tabs, and closes it', async ({ page }) => {
     await stubPipelineBoard(page)
     await openPipeline(page)

@@ -72,28 +72,78 @@ function makeTask(id: string, overrides: Partial<PipelineTask> = {}): PipelineTa
   }
 }
 
-// COLUMNS order (from PipelineBoard.vue):
-// 0 needs-you, 1 backlog, 2 ready, 3 plan_review, 4 implementation,
-// 5 finalization, 6 done, 7 cancelled
-describe('pipelineBoard — sortable prop threading', () => {
-  it('passes sortable=true to needs-you, backlog, and ready SortableTaskLists', () => {
+// Column order (R13): 0 backlog, 1 ready, 2 plan_review, 3 in_progress, 4 done
+describe('pipelineBoard — columns', () => {
+  it('renders the five columns', () => {
     const wrapper = shallowMount(PipelineBoard)
-    const lists = wrapper.findAllComponents(SortableTaskList)
-    expect(lists[0].props('sortable')).toBe(true) // needs-you
-    expect(lists[1].props('sortable')).toBe(true) // backlog
-    expect(lists[2].props('sortable')).toBe(true) // ready
+    expect(wrapper.findAll('[data-testid^="board-col-"]').map(c => c.attributes('data-testid')))
+      .toEqual(['board-col-backlog', 'board-col-ready', 'board-col-plan_review', 'board-col-in_progress', 'board-col-done'])
     wrapper.unmount()
   })
 
-  it('passes sortable=false to plan_review, implementation, finalization, done, cancelled', () => {
+  it('groups implementation, self-review and finalization under In progress', () => {
+    mockStageMap = {
+      implementation: [makeTask('a', { currentStage: 'implementation' })],
+      self_review: [makeTask('b', { currentStage: 'self_review' })],
+      finalization: [makeTask('c', { currentStage: 'finalization' })],
+    }
     const wrapper = shallowMount(PipelineBoard)
-    const lists = wrapper.findAllComponents(SortableTaskList)
-    expect(lists[3].props('sortable')).toBe(false) // plan_review
-    expect(lists[4].props('sortable')).toBe(false) // implementation
-    expect(lists[5].props('sortable')).toBe(false) // finalization
-    expect(lists[6].props('sortable')).toBe(false) // done
-    expect(lists[7].props('sortable')).toBe(false) // cancelled
+    const tasks = wrapper.findAllComponents(SortableTaskList)[3].props('tasks') as PipelineTask[]
+    expect(tasks.map(t => t.id).sort()).toEqual(['a', 'b', 'c'])
     wrapper.unmount()
+  })
+
+  it('puts on_hold tasks under In progress', () => {
+    mockStageMap = { on_hold: [makeTask('h', { currentStage: 'on_hold', needsUser: true })] }
+    const wrapper = shallowMount(PipelineBoard)
+    const tasks = wrapper.findAllComponents(SortableTaskList)[3].props('tasks') as PipelineTask[]
+    expect(tasks.map(t => t.id)).toEqual(['h'])
+    wrapper.unmount()
+  })
+
+  it('puts cancelled tasks in Done', () => {
+    mockStageMap = {
+      done: [makeTask('d', { currentStage: 'done' })],
+      cancelled: [makeTask('x', { currentStage: 'cancelled' })],
+    }
+    const wrapper = shallowMount(PipelineBoard)
+    const tasks = wrapper.findAllComponents(SortableTaskList)[4].props('tasks') as PipelineTask[]
+    expect(tasks.map(t => t.id).sort()).toEqual(['d', 'x'])
+    wrapper.unmount()
+  })
+
+  it('keeps a task that needs the user in its own stage column', () => {
+    mockStageMap = { ready: [makeTask('n', { currentStage: 'ready', needsUser: true })] }
+    const wrapper = shallowMount(PipelineBoard)
+    const tasks = wrapper.findAllComponents(SortableTaskList)[1].props('tasks') as PipelineTask[]
+    expect(tasks.map(t => t.id)).toEqual(['n'])
+    wrapper.unmount()
+  })
+
+  it('paints the gold count only on Plan review when plans wait', () => {
+    mockStageMap = {
+      plan_review: [makeTask('p', { currentStage: 'plan_review' })],
+      ready: [makeTask('r', { currentStage: 'ready', needsUser: true })],
+    }
+    const wrapper = shallowMount(PipelineBoard)
+    expect(wrapper.find('[data-testid="board-col-plan_review"] .k-count--signal').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="board-col-ready"] .k-count--signal').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('pipelineBoard — sortable prop threading', () => {
+  it('passes sortable=true to backlog and ready', () => {
+    const lists = shallowMount(PipelineBoard).findAllComponents(SortableTaskList)
+    expect(lists[0].props('sortable')).toBe(true)
+    expect(lists[1].props('sortable')).toBe(true)
+  })
+
+  it('passes sortable=false to plan_review, in_progress and done', () => {
+    const lists = shallowMount(PipelineBoard).findAllComponents(SortableTaskList)
+    expect(lists[2].props('sortable')).toBe(false)
+    expect(lists[3].props('sortable')).toBe(false)
+    expect(lists[4].props('sortable')).toBe(false)
   })
 })
 
@@ -101,66 +151,22 @@ describe('pipelineBoard — column task ordering', () => {
   it('sorts non-sortable column tasks by updatedAt descending', () => {
     const older = makeTask('older', { currentStage: 'implementation', updatedAt: '2026-01-01T00:00:00Z' })
     const newer = makeTask('newer', { currentStage: 'implementation', updatedAt: '2026-06-01T00:00:00Z' })
-    // tasksByStageMap delivers them in rank order (both rank=null → creation order)
     mockStageMap = { implementation: [older, newer] }
 
     const wrapper = shallowMount(PipelineBoard)
-    // implementation column is at index 4
-    const tasks = wrapper.findAllComponents(SortableTaskList)[4].props('tasks') as PipelineTask[]
-    expect(tasks[0].id).toBe('newer')
-    expect(tasks[1].id).toBe('older')
+    const tasks = wrapper.findAllComponents(SortableTaskList)[3].props('tasks') as PipelineTask[]
+    expect(tasks.map(t => t.id)).toEqual(['newer', 'older'])
     wrapper.unmount()
   })
 
   it('preserves rank order for sortable columns (does not re-sort by activity)', () => {
-    // rank-first has earlier updatedAt but lower rank → should stay first in ready
-    const rankFirst = makeTask('rank-first', {
-      currentStage: 'ready',
-      rank: 100,
-      updatedAt: '2026-01-01T00:00:00Z',
-    })
-    const rankSecond = makeTask('rank-second', {
-      currentStage: 'ready',
-      rank: 200,
-      updatedAt: '2026-06-01T00:00:00Z',
-    })
-    // tasksByStageMap delivers them already rank-sorted
+    const rankFirst = makeTask('rank-first', { currentStage: 'ready', rank: 100, updatedAt: '2026-01-01T00:00:00Z' })
+    const rankSecond = makeTask('rank-second', { currentStage: 'ready', rank: 200, updatedAt: '2026-06-01T00:00:00Z' })
     mockStageMap = { ready: [rankFirst, rankSecond] }
 
     const wrapper = shallowMount(PipelineBoard)
-    // ready column is at index 2
-    const tasks = wrapper.findAllComponents(SortableTaskList)[2].props('tasks') as PipelineTask[]
-    expect(tasks[0].id).toBe('rank-first')
-    expect(tasks[1].id).toBe('rank-second')
-    wrapper.unmount()
-  })
-
-  it('orders needs-you tasks from different stages by rank, not stage grouping', () => {
-    // needsUser tasks aggregated from two stages; ranks interleave the stages
-    const backlogHigh = makeTask('backlog-high', { currentStage: 'backlog', needsUser: true, rank: 300 })
-    const readyLow = makeTask('ready-low', { currentStage: 'ready', needsUser: true, rank: 100 })
-    const backlogLow = makeTask('backlog-low', { currentStage: 'backlog', needsUser: true, rank: 200 })
-    mockStageMap = {
-      backlog: [backlogLow, backlogHigh],
-      ready: [readyLow],
-    }
-
-    const wrapper = shallowMount(PipelineBoard)
-    // needs-you column is at index 0
-    const tasks = wrapper.findAllComponents(SortableTaskList)[0].props('tasks') as PipelineTask[]
-    expect(tasks.map((t: PipelineTask) => t.id)).toEqual(['ready-low', 'backlog-low', 'backlog-high'])
-    wrapper.unmount()
-  })
-
-  it('sorts implementation column tasks with three tasks newest-first', () => {
-    const t1 = makeTask('t1', { currentStage: 'implementation', updatedAt: '2026-03-01T00:00:00Z' })
-    const t2 = makeTask('t2', { currentStage: 'implementation', updatedAt: '2026-06-01T00:00:00Z' })
-    const t3 = makeTask('t3', { currentStage: 'implementation', updatedAt: '2026-01-01T00:00:00Z' })
-    mockStageMap = { implementation: [t1, t2, t3] }
-
-    const wrapper = shallowMount(PipelineBoard)
-    const tasks = wrapper.findAllComponents(SortableTaskList)[4].props('tasks') as PipelineTask[]
-    expect(tasks.map((t: PipelineTask) => t.id)).toEqual(['t2', 't1', 't3'])
+    const tasks = wrapper.findAllComponents(SortableTaskList)[1].props('tasks') as PipelineTask[]
+    expect(tasks.map(t => t.id)).toEqual(['rank-first', 'rank-second'])
     wrapper.unmount()
   })
 })

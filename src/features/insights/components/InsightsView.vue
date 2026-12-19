@@ -152,11 +152,10 @@ function openLiveSession(sessionId: string) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4" data-testid="insights-view">
-    <h2 class="text-xl font-semibold text-fg">
+  <div class="flex flex-col gap-6 max-w-[1200px] mx-auto w-full" data-testid="insights-view">
+    <h2 class="sr-only">
       Insights
     </h2>
-
     <div class="flex flex-wrap items-center gap-3">
       <div role="group" aria-label="Period" class="flex gap-1">
         <AppButton
@@ -176,7 +175,7 @@ function openLiveSession(sessionId: string) {
         <select
           v-model="project"
           data-testid="project-select"
-          class="bg-raised border border-line rounded-md px-2 py-1 text-fg disabled:opacity-50"
+          class="k-input !w-auto disabled:opacity-50"
           :disabled="projectDisabled"
           :aria-describedby="projectDisabled ? 'insights-project-hint' : undefined"
         >
@@ -210,8 +209,8 @@ function openLiveSession(sessionId: string) {
         :aria-selected="tab === t"
         aria-controls="insights-panel"
         :tabindex="tab === t ? 0 : -1"
-        class="px-3 py-2 text-sm border-b-2 -mb-px focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:outline-none"
-        :class="tab === t ? 'border-accent text-fg font-semibold' : 'border-transparent text-fg-mute hover:text-fg'"
+        class="px-3 py-2 body border-b-2 -mb-px focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:outline-none"
+        :class="tab === t ? 'border-accent text-fg font-medium' : 'border-transparent text-fg-mute hover:text-fg'"
         @click="selectTab(t)"
         @keydown="onTabKeydown($event, i)"
       >

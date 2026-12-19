@@ -143,3 +143,49 @@ describe('schedulesView — run mode, skips, and runs', () => {
     w.unmount()
   })
 })
+
+describe('schedulesView — redesign', () => {
+  it('has no create button of its own; the topbar primary action opens the form', async () => {
+    globalThis.fetch = makeFetchMock(makeSchedule()) as any
+    const { requestPrimary } = await import('../../composables/primaryAction')
+    const w = mount(SchedulesView, { attachTo: document.body })
+    await flushPromises()
+    expect(w.text()).not.toContain('New Schedule')
+    expect(w.find('#schedule-form-title').exists()).toBe(false)
+    expect(requestPrimary('schedules')).toBe(true)
+    await flushPromises()
+    expect(document.body.querySelector('#schedule-form-title')?.textContent).toContain('New schedule')
+    w.unmount()
+    expect(requestPrimary('schedules')).toBe(false)
+  })
+
+  it('shows cron in words, the last-result pill and a Run now button per row', async () => {
+    globalThis.fetch = makeFetchMock(makeSchedule()) as any
+    const w = mount(SchedulesView)
+    await flushPromises()
+    expect(w.text()).toContain('At 02:00 every day')
+    expect(w.get(`[data-testid="schedule-last-${SCHEDULE_ID}"]`).text()).toContain('Ran')
+    expect(w.get(`[data-testid="schedule-run-now-${SCHEDULE_ID}"]`).text()).toBe('Run now')
+    w.unmount()
+  })
+
+  it('posts to run-now when Run now is clicked', async () => {
+    const base = makeFetchMock(makeSchedule())
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => base(url))
+    globalThis.fetch = fetchMock as any
+    const w = mount(SchedulesView)
+    await flushPromises()
+    await w.get(`[data-testid="schedule-run-now-${SCHEDULE_ID}"]`).trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes(`/api/schedules/${SCHEDULE_ID}/run`) && init?.method === 'POST')).toBe(true)
+    w.unmount()
+  })
+
+  it('points to Preview features when cloud routines are off', async () => {
+    globalThis.fetch = makeFetchMock(makeSchedule()) as any
+    const w = mount(SchedulesView)
+    await flushPromises()
+    expect(w.find('[data-testid="cloud-routines-hint"]').exists()).toBe(true)
+    w.unmount()
+  })
+})

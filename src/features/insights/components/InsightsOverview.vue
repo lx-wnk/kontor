@@ -6,8 +6,10 @@ import ChartDataTable from '@/components/ui/ChartDataTable.vue'
 import { useCostAnalytics, useEvalMetrics } from '@/features/analytics'
 import { metricLabel } from '@/utils/evalMetrics'
 import { formatCost } from '@/utils/format'
+import { axisTicks, dayLabels } from '../chartAxis'
 import { estimateMark } from '../estimateMark'
 import { fetchSessions } from '../insightsApi'
+import ToolSequences from './ToolSequences.vue'
 
 const props = defineProps<{ filters: InsightsFilters, estimated: boolean }>()
 const emit = defineEmits<{ open: [row: InsightsSessionRow, el: HTMLElement] }>()
@@ -50,16 +52,18 @@ const perDay = computed(() => {
     sums.set(p.day, (sums.get(p.day) ?? 0) + p.costUsd)
   return [...sums].sort(([a], [b]) => a.localeCompare(b)).map(([day, costUsd]) => ({ day, costUsd }))
 })
-const maxDay = computed(() => Math.max(0, ...perDay.value.map(d => d.costUsd)))
+const axis = computed(() => axisTicks(Math.max(0, ...perDay.value.map(d => d.costUsd))))
+const xLabels = computed(() => dayLabels(perDay.value.map(d => d.day)))
+const rangeLabel = computed(() => perDay.value.length ? `${perDay.value[0].day} to ${perDay.value.at(-1)!.day}` : '')
 const tableRows = computed(() => perDay.value.map(d => ({ day: d.day, cost: formatCost(d.costUsd) })))
 </script>
 
 <template>
   <div class="flex flex-col gap-4" data-testid="insights-overview">
-    <AppCard>
-      <h2 class="text-sm font-semibold mb-3 text-fg-soft">
+    <AppCard class="p-4">
+      <h2 class="heading mb-3">
         Open drift alerts
-        <span v-if="openAlerts.length" class="ml-1.5 text-xs bg-red-600 text-white rounded-full px-1.5 py-0.5">{{ openAlerts.length }}</span>
+        <span v-if="openAlerts.length" class="ml-1.5 text-xs bg-danger text-on-danger rounded-full px-1.5 py-0.5">{{ openAlerts.length }}</span>
       </h2>
       <p v-if="evalError" role="alert" class="text-sm text-danger-text">
         {{ evalError }}
@@ -71,13 +75,13 @@ const tableRows = computed(() => perDay.value.map(d => ({ day: d.day, cost: form
         <li v-for="a in openAlerts" :key="a.id" class="flex gap-3 px-3 py-2 bg-raised rounded-md">
           <span class="font-semibold text-fg">{{ metricLabel(a.metricKey) }}</span>
           <span class="font-mono text-fg-mute">{{ a.spawnerId }} / {{ a.model }} / {{ a.stage }}</span>
-          <span class="font-mono text-red-600 dark:text-red-400">{{ a.direction === 'up' ? '▲' : '▼' }} {{ a.baselineValue.toFixed(3) }} → {{ a.recentValue.toFixed(3) }}</span>
+          <span class="font-mono text-danger-text">{{ a.direction === 'up' ? '▲' : '▼' }} {{ a.baselineValue.toFixed(3) }} → {{ a.recentValue.toFixed(3) }}</span>
         </li>
       </ul>
     </AppCard>
 
-    <AppCard>
-      <h2 class="text-sm font-semibold mb-3 text-fg-soft">
+    <AppCard class="p-4">
+      <h2 class="heading mb-3">
         Top 5 sessions by cost
       </h2>
       <p v-if="topError" role="alert" class="text-sm text-danger-text">
@@ -101,8 +105,8 @@ const tableRows = computed(() => perDay.value.map(d => ({ day: d.day, cost: form
       </ol>
     </AppCard>
 
-    <AppCard>
-      <h2 class="text-sm font-semibold mb-3 text-fg-soft">
+    <AppCard class="p-4">
+      <h2 class="heading mb-3">
         <span :title="estimated ? estimateMark('estimate').title : undefined">{{ estimated ? estimateMark('estimate').prefix : '' }}<span v-if="estimated" class="sr-only">{{ estimateMark('estimate').srLabel }}</span>Cost per day</span>
       </h2>
       <p v-if="costError" role="alert" class="text-sm text-danger-text">
@@ -112,15 +116,34 @@ const tableRows = computed(() => perDay.value.map(d => ({ day: d.day, cost: form
         No cost data in this period.
       </p>
       <template v-else>
-        <div class="flex items-end gap-0.5 h-32" aria-hidden="true">
+        <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1" role="group" :aria-label="`Cost per day, ${rangeLabel}`" data-testid="cost-chart">
+          <div class="relative h-48 min-w-12 mono-small text-fg-mute" aria-hidden="true">
+            <span
+              v-for="(tick, i) in axis.ticks"
+              :key="tick"
+              data-testid="axis-tick"
+              class="absolute right-0 -translate-y-1/2"
+              :style="{ top: `${(i / (axis.ticks.length - 1)) * 100}%` }"
+            >${{ tick }}</span>
+          </div>
           <div
-            v-for="d in perDay"
-            :key="d.day"
-            data-testid="day-bar"
-            class="flex-1 bg-accent rounded-t min-h-px"
-            :style="{ height: `${maxDay ? (d.costUsd / maxDay) * 100 : 0}%` }"
-            :title="`${d.day}: ${formatCost(d.costUsd)}`"
-          />
+            class="grid items-end gap-1 h-48 border-b border-line-strong"
+            :style="{ gridTemplateColumns: `repeat(${perDay.length}, minmax(0, 1fr))`, background: `linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% ${100 / (axis.ticks.length - 1)}%` }"
+          >
+            <div
+              v-for="(d, i) in perDay"
+              :key="d.day"
+              data-testid="day-bar"
+              class="min-h-0.5 w-full max-w-12 mx-auto rounded-t-sm"
+              :class="i === perDay.length - 1 ? 'bg-fg' : 'bg-info'"
+              :style="{ height: `${(d.costUsd / axis.top) * 100}%` }"
+              :title="`${d.day}: ${formatCost(d.costUsd)}`"
+            />
+          </div>
+          <div />
+          <div class="grid gap-1 text-center mono-small text-fg-mute" :style="{ gridTemplateColumns: `repeat(${perDay.length}, minmax(0, 1fr))` }" aria-hidden="true">
+            <span v-for="(l, i) in xLabels" :key="perDay[i].day">{{ l }}</span>
+          </div>
         </div>
         <ChartDataTable
           caption="Cost per day"
@@ -129,5 +152,7 @@ const tableRows = computed(() => perDay.value.map(d => ({ day: d.day, cost: form
         />
       </template>
     </AppCard>
+
+    <ToolSequences />
   </div>
 </template>

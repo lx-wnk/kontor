@@ -96,3 +96,31 @@ describe('insightsOverview', () => {
     expect(costs[2].text()).not.toContain('≈')
   })
 })
+
+describe('insightsOverview — cost chart axis', () => {
+  const fetchMock = vi.fn()
+  beforeEach(() => {
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ rows: [], total: 0, limit: 5, offset: 0, patterns: [] }) })
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  it('labels the y axis with round dollar ticks that cover the tallest day', () => {
+    const w = mount(InsightsOverview, { props })
+    // max day = 5 (2 + 3) -> step 1, top 5
+    expect(w.findAll('[data-testid="axis-tick"]').map(t => t.text())).toEqual(['$5', '$4', '$3', '$2', '$1', '$0'])
+  })
+
+  it('scales the tallest bar to the axis top and labels the days', () => {
+    const w = mount(InsightsOverview, { props })
+    const bars = w.findAll('[data-testid="day-bar"]')
+    expect(bars[0].attributes('style')).toContain('height: 100%')
+    expect(w.get('[data-testid="cost-chart"]').text()).toContain('1')
+    expect(w.get('[data-testid="cost-chart"]').attributes('aria-label')).toBe('Cost per day, 2026-10-01 to 2026-10-02')
+  })
+
+  it('renders Top tool sequences on the overview', () => {
+    const w = mount(InsightsOverview, { props })
+    expect(w.find('[data-testid="tool-sequences"]').exists()).toBe(true)
+  })
+})
