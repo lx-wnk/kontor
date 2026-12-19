@@ -181,6 +181,24 @@ Two single sources feed CI, so neither has to be edited per module:
    `checksums.txt` and the Docker image. Running dashboards see
    the release within a day; installer copies can update themselves from it.
 
+### Release candidates
+
+A release candidate is cut straight from `main`, with no CHANGELOG commit:
+
+1. `task release:notes -- 0.4.0-rc.1` prints what will ship: a version with a
+   pre-release suffix and no section of its own ships `[Unreleased]`, and fails
+   when it is empty. `task release:prepare` refuses a release candidate.
+2. Tag and push: `git tag v0.4.0-rc.1 && git push origin v0.4.0-rc.1`. GoReleaser
+   marks the GitHub release as a pre-release, so `releases/latest`, the
+   one-liner and `Kontor.dmg` stay on the last full release, and the Docker
+   image gets only its version tag, not `latest`. Dashboards with
+   **Beta: release candidates** (`updates.prerelease`) on are offered it.
+3. Further candidates are `-rc.2`, `-rc.3`: identifiers compare as numbers, so
+   `-rc.10` follows `-rc.9`.
+4. For the final release, run the steps above: `task release:prepare -- 0.4.0`,
+   commit, then tag `v0.4.0`. Dashboards on a candidate are offered it on either
+   channel.
+
 ## Commit Convention
 
 Follow [Conventional Commits](https://www.conventionalcommits.org/):

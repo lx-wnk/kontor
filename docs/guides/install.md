@@ -110,12 +110,27 @@ how you installed it:
   archive, checks it against the release's `checksums.txt`, replaces the binary
   and restarts. Running the one-liner again does the same.
 - **Docker:** `docker pull ghcr.io/lx-wnk/kontor:latest`, then recreate the container.
+  A release candidate is not tagged `latest`: pull its version tag, e.g.
+  `ghcr.io/lx-wnk/kontor:0.4.0-rc.1`.
 - **Desktop app:** the dashboard links the release page; it does not replace itself. Quit the
   app and run the `--app` one-liner again.
 - **Source build:** no automatic check, since it has no version to compare; pull and rebuild.
 
 The check asks `api.github.com`; turn it off with **Check for updates** under
 Settings › Advanced › Server. See [PRIVACY.md](../../PRIVACY.md).
+
+### Beta: release candidates
+
+A release candidate (`v0.4.0-rc.1`) comes out before a final release so it can be tried first. To be
+offered release candidates, turn on **Beta: release candidates** in Settings › General › Updates
+(`updates.prerelease`, off by default). Kontor then offers the highest release, candidate or full,
+and the badge and Settings mark a candidate as *Release candidate*. Turn it off and only full
+releases are offered again; a candidate you run still gets its final release (`0.4.0` is newer than
+`0.4.0-rc.1`), never an older one. Switching asks GitHub again at once while checks are on.
+
+The one-liner, `Kontor.dmg` and Docker `latest` always stay on the newest full release. To install a
+candidate directly, pin it: `KONTOR_VERSION=v0.4.0-rc.1` for the one-liner or the `--app` one-liner,
+or the image tag `ghcr.io/lx-wnk/kontor:0.4.0-rc.1`.
 
 ---
 

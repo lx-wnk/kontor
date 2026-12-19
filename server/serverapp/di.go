@@ -1255,7 +1255,10 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 			restartCtl.Trigger,
 		),
 		UpdatesHandler: updates.New(
-			update.New(version.Version, func() bool { return settingsSvc.Bool("updates.check") }),
+			update.New(version.Version,
+				func() bool { return settingsSvc.Bool("updates.check") },
+				func() bool { return settingsSvc.Bool("updates.prerelease") },
+			),
 			func(ctx context.Context) error {
 				if err := restartValidator.Validate(ctx); err != nil {
 					return err

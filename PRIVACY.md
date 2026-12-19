@@ -88,7 +88,7 @@ To erase everything at once, stop the dashboard and delete the database file at 
 
 ### Update check (on by default)
 
-Once a day Kontor asks `api.github.com` (US) for the latest release of `lx-wnk/kontor`. The request carries your IP address and a `User-Agent: kontor/<version>` header, nothing else. Turn it off with **Check for updates** under Settings › Advanced › Server (`updates.check`); the **Check now** button in Settings › General › Updates still asks when you press it. A source build never asks on its own. Installing an update downloads the release archive and `checksums.txt` from `github.com`. **Transfer basis:** GitHub Inc. is a US entity covered by the EU–US Data Privacy Framework (DPF).
+Once a day Kontor asks `api.github.com` (US) for the latest release of `lx-wnk/kontor`. The request carries your IP address and a `User-Agent: kontor/<version>` header, nothing else. Turn it off with **Check for updates** under Settings › Advanced › Server (`updates.check`); the **Check now** button in Settings › General › Updates still asks when you press it. A source build never asks on its own. With **Beta: release candidates** on (`updates.prerelease`, off by default) the check asks for the list of recent releases (`/releases`) instead of the latest one (`/releases/latest`); the request carries the same data. Installing an update downloads the release archive and `checksums.txt` from `github.com`. **Transfer basis:** GitHub Inc. is a US entity covered by the EU–US Data Privacy Framework (DPF).
 
 None of the integrations below are active by default. Data only leaves your machine through them when you explicitly configure and enable them.
 

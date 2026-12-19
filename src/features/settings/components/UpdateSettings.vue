@@ -1,12 +1,32 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppChip from '@/components/ui/AppChip.vue'
 import { toast } from '@/composables/useToast'
+import { useSettings } from '@/features/settings/composables/useSettings'
 import { useUpdate } from '@/features/settings/composables/useUpdate'
+import { PRERELEASE_KEY, SETTING_LABELS } from '@/features/settings/settingLabels'
 import { errorMessage } from '@/utils/errorMessage'
+import { parseBool } from '@/utils/parseBool'
 
-const { status, check, apply } = useUpdate()
+const { status, check, apply, refresh } = useUpdate()
 const busy = ref<'check' | 'apply' | null>(null)
+
+const { items, refetch, update } = useSettings()
+const betaLabel = SETTING_LABELS[PRERELEASE_KEY]
+const betaOn = () => parseBool(items.value.find(i => i.key === PRERELEASE_KEY)?.value)
+
+async function toggleBeta() {
+  try {
+    await update(PRERELEASE_KEY, String(!betaOn()))
+    await refresh()
+  }
+  catch (e) {
+    toast.error(errorMessage(e, 'Failed to save setting'))
+  }
+}
+
+onMounted(refetch)
 
 async function run(what: 'check' | 'apply') {
   busy.value = what
@@ -48,6 +68,9 @@ async function run(what: 'check' | 'apply') {
         Running {{ status.current }}.
         <template v-if="status.available && status.latest">
           {{ status.latest.version }} is available.
+          <AppChip v-if="status.latest.prerelease" tone="neutral" data-testid="update-rc">
+            Release candidate
+          </AppChip>
         </template>
         <template v-else-if="status.latest">
           This is the latest release.
@@ -86,6 +109,22 @@ async function run(what: 'check' | 'apply') {
           </summary>
           <pre class="mt-2 whitespace-pre-wrap font-sans text-fg-soft max-h-80 overflow-y-auto">{{ status.latest.notes }}</pre>
         </details>
+      </div>
+
+      <div class="set-row">
+        <div class="set-row__text">
+          <span id="set-prerelease-l" class="k-field__label">{{ betaLabel.label }}</span>
+          <span class="k-field__hint">{{ betaLabel.help }}</span>
+        </div>
+        <button
+          type="button"
+          class="k-toggle"
+          role="switch"
+          :aria-checked="betaOn()"
+          aria-labelledby="set-prerelease-l"
+          data-testid="update-prerelease-toggle"
+          @click="toggleBeta"
+        />
       </div>
 
       <AppButton variant="secondary" size="sm" class="self-start" data-testid="update-check" :disabled="busy !== null" @click="run('check')">

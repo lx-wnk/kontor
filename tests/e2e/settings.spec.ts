@@ -167,4 +167,25 @@ test.describe('Settings dialog', () => {
     await expect(page.locator('#s-github')).toBeVisible()
     await expect(page.locator('#s-github').getByRole('heading', { name: 'GitHub', exact: true })).toHaveCount(1)
   })
+
+  test('Updates offers the beta channel, saves it on the server, and labels a release candidate', async ({ page }) => {
+    await stubJson(page, '/api/settings/api-keys', [])
+    const rc = { version: '0.4.0-rc.1', prerelease: true, notes: '', url: 'https://example.invalid/r', publishedAt: '' }
+    await stubJson(page, '/api/update', { current: '0.3.0', enabled: true, available: true, method: 'self', latest: rc })
+
+    await openSettings(page)
+    await expect(page.getByTestId('update-rc')).toHaveText('Release candidate')
+    await expect(page.getByTestId('update-badge-rc')).toHaveText('Release candidate')
+    const toggle = page.getByRole('switch', { name: 'Beta: release candidates' })
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', 'true')
+
+    // The real settings API kept it: a reload reads it back.
+    await page.reload()
+    await page.getByTestId('footer-settings').click()
+    await expect(page.getByRole('switch', { name: 'Beta: release candidates' })).toHaveAttribute('aria-checked', 'true')
+    await page.getByRole('switch', { name: 'Beta: release candidates' }).click()
+    await expect(page.getByRole('switch', { name: 'Beta: release candidates' })).toHaveAttribute('aria-checked', 'false')
+  })
 })

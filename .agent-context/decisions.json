@@ -145,5 +145,14 @@
     "context": "Cloud sessions showed only sessions Kontor started or imported. The owner wants every session on claude.ai, Remote Control sessions on any computer included. There is no documented list API; the alternatives were a model turn with the ListAgents tool (costs tokens, prose output) or calling api.anthropic.com/v1/code/sessions with the OAuth token from the keychain, which Anthropic's terms forbid third parties to intermediate.",
     "decision": "Kontor runs the user's claude CLI as a stream-json host (claude -p --input-format stream-json --output-format stream-json --verbose --strict-mcp-config --no-session-persistence --setting-sources \"\") under each signed-in account, sends initialize and list_cloud_sessions (limit 1000, cursor for later pages, at most 10 pages) and never a prompt. Rows are decoded loosely and sanitised; only status words matching a token pattern are kept. The list is cached 30 s per account behind a singleflight. Tracking a listed session reuses the import route.",
     "consequences": "No token passes through Kontor and no model turn runs. The control request is undocumented: a CLI update can change or drop it, and an older CLI shows its error per account. The CLI refuses to list from a program started inside a Claude Code session, so an agent-launched Kontor cannot list. Remote Control sessions come from claude.ai's own list (environment_kind bridge), not from the process scanner."
+  },
+  {
+    "id": "ADR-0022",
+    "title": "Release candidates and an opt-in beta update channel",
+    "status": "accepted",
+    "date": "2026-12-19",
+    "context": "The next release is a release candidate (v0.4.0-rc.1) and the owner wants users to choose whether they are beta testers. The update check rejected any pre-release suffix and read only releases/latest, Docker latest moved on every tag, and the release scripts required a CHANGELOG section per version.",
+    "decision": "Versions follow SemVer 2.0 precedence including pre-releases; build metadata stays unversioned. updates.prerelease (bool, default false, live) switches the check from releases/latest to releases?per_page=20, taking the highest non-draft version, candidate or full. The cache remembers its channel and is dropped on a switch. A candidate tag with no CHANGELOG section ships [Unreleased]; release-prepare refuses candidates. GoReleaser pushes Docker latest only for full releases; the one-liner and Kontor.dmg stay on releases/latest. Homebrew is untouched.",
+    "consequences": "Beta testers also get a full release newer than the newest candidate; turning beta off never offers an older release. A Docker copy on a candidate is told to pull its version tag. A candidate needs no CHANGELOG commit, so its notes are whatever [Unreleased] holds at tag time."
   }
 ]

@@ -2,6 +2,7 @@
 # Turns the [Unreleased] section of CHANGELOG.md into the VERSION section,
 # dated today, and opens a new empty [Unreleased] above it. Commit the result,
 # then tag vVERSION; the release workflow refuses a tag without its section.
+# Only for a final version: a release candidate ships [Unreleased] as it is.
 #
 # Usage: release-prepare.sh VERSION [FILE]
 
@@ -10,6 +11,10 @@ set -e
 version="${1#v}"
 file="${2:-CHANGELOG.md}"
 case "$version" in
+  *-*)
+    echo "error: $version is a release candidate. Release candidates take their notes from [Unreleased];" >&2
+    echo "tag v$version directly. release-prepare runs only for the final version." >&2
+    exit 2 ;;
   [0-9]*.[0-9]*.[0-9]*) ;;
   *) echo "usage: $0 MAJOR.MINOR.PATCH [FILE]" >&2; exit 2 ;;
 esac
