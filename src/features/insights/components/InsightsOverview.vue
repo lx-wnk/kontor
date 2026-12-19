@@ -59,7 +59,7 @@ const tableRows = computed(() => perDay.value.map(d => ({ day: d.day, cost: form
     <AppCard>
       <h2 class="text-sm font-semibold mb-3 text-fg-soft">
         Open drift alerts
-        <span v-if="openAlerts.length" class="ml-1.5 text-xs bg-red-600 text-white rounded-full px-1.5 py-0.5">{{ openAlerts.length }}</span>
+        <span v-if="openAlerts.length" class="ml-1.5 text-xs bg-danger text-on-danger rounded-full px-1.5 py-0.5">{{ openAlerts.length }}</span>
       </h2>
       <p v-if="evalError" role="alert" class="text-sm text-danger-text">
         {{ evalError }}
@@ -71,7 +71,7 @@ const tableRows = computed(() => perDay.value.map(d => ({ day: d.day, cost: form
         <li v-for="a in openAlerts" :key="a.id" class="flex gap-3 px-3 py-2 bg-raised rounded-md">
           <span class="font-semibold text-fg">{{ metricLabel(a.metricKey) }}</span>
           <span class="font-mono text-fg-mute">{{ a.spawnerId }} / {{ a.model }} / {{ a.stage }}</span>
-          <span class="font-mono text-red-600 dark:text-red-400">{{ a.direction === 'up' ? '▲' : '▼' }} {{ a.baselineValue.toFixed(3) }} → {{ a.recentValue.toFixed(3) }}</span>
+          <span class="font-mono text-danger-text">{{ a.direction === 'up' ? '▲' : '▼' }} {{ a.baselineValue.toFixed(3) }} → {{ a.recentValue.toFixed(3) }}</span>
         </li>
       </ul>
     </AppCard>

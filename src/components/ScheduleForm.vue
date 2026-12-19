@@ -265,7 +265,7 @@ async function onSubmit() {
           v-model.number="maxIterations"
           type="number"
           min="1"
-          class="bg-app border border-line rounded-md px-3 py-1.5 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500"
+          class="bg-app border border-line rounded-md px-3 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
         >
       </div>
     </div>
