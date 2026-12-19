@@ -94,8 +94,8 @@ function agentsLabel(path: string): string {
         >
         <div class="kh__scroll">
           <div class="k-card kh-pad">
-            <ul class="kh-rows" data-testid="knowhow-list" aria-live="polite">
-              <li v-for="n in list" :key="n.path" class="k-row" data-testid="knowhow-row" :aria-selected="selected?.path === n.path">
+            <ul class="kh-rows" data-testid="knowhow-list">
+              <li v-for="n in list" :key="n.path" class="k-row" data-testid="knowhow-row" :class="{ 'kh-current': selected?.path === n.path }">
                 <span class="kh-ic"><KhIcon name="file" /></span>
                 <div class="kh-min0">
                   <div class="k-row__title">
@@ -140,6 +140,7 @@ function agentsLabel(path: string): string {
 .kh .kh-chips { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .kh .kh-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .kh .kh-rows .k-row { position: relative; }
+.kh .kh-rows .k-row.kh-current { background: var(--surface-3); }
 .kh .kh-rows .k-row__aside { position: relative; z-index: 1; justify-content: flex-end; }
 .kh .kh-rows .k-row__meta { flex-wrap: nowrap; min-width: 0; }
 .kh .kh-ic { display: grid; place-items: center; height: 20px; align-self: start; color: var(--ink-mute); }

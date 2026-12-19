@@ -38,6 +38,17 @@ func TestAgentNotes(t *testing.T) {
 		}, agentNotes(disk, rootRelative, now))
 	})
 
+	t.Run("takes a root-relative touch as it is, cleaned, and refuses one that escapes", func(t *testing.T) {
+		rootRel := []parser.NoteTouch{
+			{Path: "x/../b.md", Kind: sdk.NoteTouchKindWrite, At: now, RootRelative: true},
+			{Path: "../outside.md", Kind: sdk.NoteTouchKindRead, At: now, RootRelative: true},
+			{Path: "/abs.md", Kind: sdk.NoteTouchKindRead, At: now, RootRelative: true},
+		}
+		assert.Equal(t, []sdk.NoteTouch{
+			{Path: "b.md", Kind: sdk.NoteTouchKindWrite, At: now.Format(time.RFC3339)},
+		}, agentNotes(rootRel, rootRelative, now))
+	})
+
 	t.Run("no path function means no notes", func(t *testing.T) {
 		assert.Nil(t, agentNotes(touches, nil, now))
 	})

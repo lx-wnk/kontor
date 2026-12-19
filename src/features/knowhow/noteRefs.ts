@@ -22,7 +22,10 @@ export interface VaultNote {
   mtimeMs: number
 }
 
-const POLL_MS = 60_000
+// Every request books a memory.read rate-limit use (like the vault graph), so
+// there is no timer: mount, window focus and a tab turning visible refetch, at
+// most once per minute.
+const MIN_REFETCH_MS = 60_000
 
 /** A server without the route (404) or without a vault reads as unconfigured, not as a failure. */
 export async function fetchNoteRefs(): Promise<NoteRefsResponse> {
@@ -42,14 +45,15 @@ export async function fetchNote(path: string): Promise<VaultNote> {
   return await res.json() as VaultNote
 }
 
-// One poll shared by every consumer; it runs while at least one is mounted.
+// One shared state for every consumer; the refetch triggers live while at least one is mounted.
 const refs = shallowRef<NoteRef[]>([])
 const configured = ref(false)
 const error = ref<string | null>(null)
 let users = 0
-let timer: ReturnType<typeof setInterval> | null = null
+let lastFetchMs = Number.NEGATIVE_INFINITY
 
 async function refresh(): Promise<void> {
+  lastFetchMs = Date.now()
   try {
     const r = await fetchNoteRefs()
     configured.value = r.configured
@@ -59,6 +63,16 @@ async function refresh(): Promise<void> {
   catch (err) {
     error.value = errorMessage(err)
   }
+}
+
+function refreshIfStale(): void {
+  if (Date.now() - lastFetchMs >= MIN_REFETCH_MS)
+    void refresh()
+}
+
+function onVisibility(): void {
+  if (document.visibilityState === 'visible')
+    refreshIfStale()
 }
 
 function groupBy(key: 'path' | 'sessionId') {
@@ -81,13 +95,14 @@ const bySession = groupBy('sessionId')
 export function useNoteRefs() {
   if (getCurrentScope()) {
     if (users++ === 0) {
-      void refresh()
-      timer = setInterval(() => void refresh(), POLL_MS)
+      refreshIfStale()
+      window.addEventListener('focus', refreshIfStale)
+      document.addEventListener('visibilitychange', onVisibility)
     }
     onScopeDispose(() => {
-      if (--users === 0 && timer) {
-        clearInterval(timer)
-        timer = null
+      if (--users === 0) {
+        window.removeEventListener('focus', refreshIfStale)
+        document.removeEventListener('visibilitychange', onVisibility)
       }
     })
   }

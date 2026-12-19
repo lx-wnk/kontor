@@ -91,6 +91,20 @@ func TestNote_RefusesTraversalAndAbsolutePaths(t *testing.T) {
 	assert.Empty(t, vault.requests(), "a refused path must not reach the vault at all")
 }
 
+// Encoded traversal, a backslash path and a case variant of a graph path never reach a read.
+func TestNote_RefusesEncodedTraversalBackslashesAndCaseVariants(t *testing.T) {
+	h, vault := grantedGraphHandler(t)
+
+	// The query decodes once: %2e%2e%2F arrives as "../", %252e as a literal "%2e".
+	assert.Equal(t, http.StatusBadRequest, serve(h, http.MethodGet, "/api/obsidian/note?path=%2e%2e%2Froot%2Fa.md", "").Code)
+	assert.Empty(t, vault.requests(), "a decoded traversal is refused before the gate, the graph or the vault")
+
+	for _, p := range []string{"%2e%2e/a.md", "%2e%2e%2fa.md", `..\a.md`, `..\root\a.md`, "A.md", "a.MD"} {
+		assert.Equal(t, http.StatusNotFound, serve(h, http.MethodGet, noteURL(p), "").Code, "%q", p)
+	}
+	assert.Empty(t, vaultReads(vault.requests()), "only the graph search reaches the vault; no note is read")
+}
+
 func TestNote_ANoteGoneFromTheVaultIsNotFound(t *testing.T) {
 	h, _ := grantedGraphHandler(t)
 	assert.Equal(t, http.StatusNotFound, serve(h, http.MethodGet, noteURL("b.md"), "").Code)

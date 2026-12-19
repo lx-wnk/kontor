@@ -17,12 +17,22 @@ func WithNotePathFn(fn func(vaultPath string) (string, bool)) Option {
 	return func(m *Merger) { m.notePath = fn }
 }
 
-// notePathOf maps a touch onto the graph's form. An absolute path (Read/Edit/
+// notePathOf maps a touch onto the graph's form. A root-relative touch is
+// already in it. An absolute path (Read/Edit/
 // Write) is on disk, where the vault's own location is unknown: the vault
 // folder it names is found by trying its suffixes, leftmost first.
 // shortcut: a non-vault folder named like the vault root also matches; the
 // references route keeps only notes the vault graph lists.
-func notePathOf(notePath func(string) (string, bool), p string) (string, bool) {
+func notePathOf(notePath func(string) (string, bool), t parser.NoteTouch) (string, bool) {
+	p := t.Path
+	if t.RootRelative {
+		// Already in graph form; cleaned so "x/../a.md" names a.md, and anything escaping the root is dropped.
+		rel := path.Clean(p)
+		if path.IsAbs(rel) || rel == "." || rel == ".." || strings.HasPrefix(rel, "../") {
+			return "", false
+		}
+		return rel, true
+	}
 	if !path.IsAbs(p) {
 		return notePath(p)
 	}
@@ -49,7 +59,7 @@ func agentNotes(touches []parser.NoteTouch, notePath func(string) (string, bool)
 		if t.At.Before(cutoff) {
 			continue
 		}
-		rel, ok := notePathOf(notePath, t.Path)
+		rel, ok := notePathOf(notePath, t)
 		if !ok {
 			continue
 		}
@@ -80,7 +90,7 @@ func (m *Merger) NoteRefs(ctx context.Context) ([]NoteRef, error) {
 	newest := make(map[NoteRef]time.Time)
 	for sessionID, touches := range notes {
 		for _, t := range touches {
-			rel, ok := notePathOf(m.notePath, t.Path)
+			rel, ok := notePathOf(m.notePath, t)
 			if !ok {
 				continue
 			}

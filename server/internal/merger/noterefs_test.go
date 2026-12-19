@@ -49,7 +49,8 @@ func TestNoteRefs_ListsTheVaultNotesOfEveryTrackedSession(t *testing.T) {
 	lines := toolLine(t, sessionID, hourAgo, "Read", map[string]string{"file_path": "/Users/me/Vault/claude-memory/a.md"}) +
 		toolLine(t, sessionID, now, "mcp__obsidian__obsidian_edit_note", map[string]string{"path": "claude-memory/b.md"}) +
 		toolLine(t, sessionID, now, "mcp__obsidian__obsidian_read_note", map[string]string{"path": "other/c.md"}) +
-		toolLine(t, sessionID, now, "Read", map[string]string{"file_path": "/Users/me/repo/README.md"})
+		toolLine(t, sessionID, now, "Read", map[string]string{"file_path": "/Users/me/repo/README.md"}) +
+		toolLine(t, sessionID, hourAgo.Add(time.Minute), "mcp__kontor__obsidian_write", map[string]string{"path": "c.md", "content": "x"})
 	require.NoError(t, os.WriteFile(filepath.Join(projectDir, sessionID+".jsonl"), []byte(lines), 0o644))
 	discDir := filepath.Join(home, ".claude", "dashboard-channel")
 	require.NoError(t, os.MkdirAll(discDir, 0o755))
@@ -62,6 +63,7 @@ func TestNoteRefs_ListsTheVaultNotesOfEveryTrackedSession(t *testing.T) {
 	)
 	want := []merger.NoteRef{
 		{SessionID: sessionID, Path: "b.md", Kind: sdk.NoteTouchKindWrite},
+		{SessionID: sessionID, Path: "c.md", Kind: sdk.NoteTouchKindWrite},
 		{SessionID: sessionID, Path: "a.md", Kind: sdk.NoteTouchKindRead},
 	}
 	strip := func(refs []merger.NoteRef) []merger.NoteRef {

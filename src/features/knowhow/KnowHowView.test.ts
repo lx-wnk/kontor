@@ -100,7 +100,7 @@ describe('knowHowView', () => {
     await w.findAll('[data-testid="knowhow-row"] .row-open')[2]!.trigger('click')
     await flushPromises()
     expect(fetchNote).toHaveBeenLastCalledWith('Inbox.md')
-    expect(w.findAll('[data-testid="knowhow-row"]')[2]!.attributes('aria-selected')).toBe('true')
+    expect(w.findAll('[data-testid="knowhow-row"] .row-open')[2]!.attributes('aria-current')).toBe('true')
     w.unmount()
   })
 

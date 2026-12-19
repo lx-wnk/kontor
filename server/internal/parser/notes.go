@@ -27,9 +27,19 @@ type NoteTouch struct {
 	Path string
 	Kind sdk.NoteTouchKind
 	At   time.Time
+	// RootRelative marks a path already relative to obsidian.vaultRoot:
+	// Kontor's own obsidian_read/obsidian_write MCP tools take that form.
+	RootRelative bool
 }
 
 const obsidianMCPPrefix = "mcp__obsidian__obsidian_"
+
+// kontorNoteKinds are Kontor's own vault tools (server/internal/mcp/tools/obsidian.go),
+// matched by suffix because the MCP server name is whatever the user registered.
+var kontorNoteKinds = map[string]sdk.NoteTouchKind{
+	"__obsidian_read":  sdk.NoteTouchKindRead,
+	"__obsidian_write": sdk.NoteTouchKindWrite,
+}
 
 var mcpNoteKinds = map[string]sdk.NoteTouchKind{
 	"read_note":   sdk.NoteTouchKindRead,
@@ -73,6 +83,20 @@ func noteTouchesOf(m Message) []NoteTouch {
 }
 
 func toolNoteTouches(name string, input json.RawMessage) []NoteTouch {
+	if strings.HasPrefix(name, "mcp__") {
+		for suffix, kind := range kontorNoteKinds {
+			if !strings.HasSuffix(name, suffix) {
+				continue
+			}
+			var in struct {
+				Path string `json:"path"`
+			}
+			if json.Unmarshal(input, &in) != nil || !isNotePath(in.Path) {
+				return nil
+			}
+			return []NoteTouch{{Path: in.Path, Kind: kind, RootRelative: true}}
+		}
+	}
 	if op, isMCP := strings.CutPrefix(name, obsidianMCPPrefix); isMCP {
 		kind, known := mcpNoteKinds[op]
 		var in struct {
@@ -232,13 +256,14 @@ func isNotePath(p string) bool { return len(p) <= maxNotePathLen && strings.HasS
 // Agent.RecentNotes to NoteWindow; the Know-how references keep the rest.
 func mergeNoteTouches(touches, add []NoteTouch) []NoteTouch {
 	type key struct {
-		path string
-		kind sdk.NoteTouchKind
+		path    string
+		kind    sdk.NoteTouchKind
+		rootRel bool
 	}
 	newest := make(map[key]time.Time, len(touches)+len(add))
 	for _, list := range [][]NoteTouch{touches, add} {
 		for _, t := range list {
-			k := key{t.Path, t.Kind}
+			k := key{t.Path, t.Kind, t.RootRelative}
 			if at, seen := newest[k]; !seen || t.At.After(at) {
 				newest[k] = t.At
 			}
@@ -249,7 +274,7 @@ func mergeNoteTouches(touches, add []NoteTouch) []NoteTouch {
 		if at.IsZero() {
 			continue
 		}
-		out = append(out, NoteTouch{Path: k.path, Kind: k.kind, At: at})
+		out = append(out, NoteTouch{Path: k.path, Kind: k.kind, At: at, RootRelative: k.rootRel})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if !out[i].At.Equal(out[j].At) {
@@ -258,7 +283,10 @@ func mergeNoteTouches(touches, add []NoteTouch) []NoteTouch {
 		if out[i].Path != out[j].Path {
 			return out[i].Path < out[j].Path
 		}
-		return out[i].Kind < out[j].Kind
+		if out[i].Kind != out[j].Kind {
+			return out[i].Kind < out[j].Kind
+		}
+		return !out[i].RootRelative && out[j].RootRelative
 	})
 	if len(out) > maxNoteTouches {
 		out = out[:maxNoteTouches]

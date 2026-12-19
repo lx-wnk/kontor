@@ -153,6 +153,11 @@ func TestNoteTouchesOf(t *testing.T) {
 			[]NoteTouch{touch("/v/claude-memory/a.md", write, at)}},
 		{"MultiEdit is a write", toolMessage(t, at, "MultiEdit", map[string]string{"file_path": "/v/claude-memory/a.md"}),
 			[]NoteTouch{touch("/v/claude-memory/a.md", write, at)}},
+		{"Kontor's own obsidian_read is root-relative", toolMessage(t, at, "mcp__kontor__obsidian_read", map[string]string{"path": "x/a.md"}),
+			[]NoteTouch{{Path: "x/a.md", Kind: read, At: at, RootRelative: true}}},
+		{"Kontor's own obsidian_write is a root-relative write", toolMessage(t, at, "mcp__obsidian__obsidian_write", map[string]string{"path": "a.md", "content": "x"}),
+			[]NoteTouch{{Path: "a.md", Kind: write, At: at, RootRelative: true}}},
+		{"Kontor's own obsidian_search is ignored", toolMessage(t, at, "mcp__kontor__obsidian_search", map[string]string{"query": "a.md"}), nil},
 		{"Read of a relative path is ignored", toolMessage(t, at, "Read", map[string]string{"file_path": "claude-memory/a.md"}), nil},
 		{"Read of a non-note file is ignored", toolMessage(t, at, "Read", map[string]string{"file_path": "/v/claude-memory/a.go"}), nil},
 		{"a path over the length cap is dropped", toolMessage(t, at, "mcp__obsidian__obsidian_read_note", map[string]string{"path": strings.Repeat("a", 600) + ".md"}), nil},
@@ -178,6 +183,12 @@ func TestMergeNoteTouches(t *testing.T) {
 			[]NoteTouch{touch("a.md", read, now.Add(-time.Minute)), touch("a.md", write, now.Add(-2*time.Minute))},
 		)
 		assert.Equal(t, []NoteTouch{touch("a.md", read, now.Add(-time.Minute)), touch("a.md", write, now.Add(-2*time.Minute))}, got)
+	})
+
+	t.Run("keeps a root-relative touch apart from a vault-relative one of the same path", func(t *testing.T) {
+		rootRel := NoteTouch{Path: "a.md", Kind: read, At: now, RootRelative: true}
+		got := mergeNoteTouches(nil, []NoteTouch{touch("a.md", read, now), rootRel})
+		assert.ElementsMatch(t, []NoteTouch{touch("a.md", read, now), rootRel}, got)
 	})
 
 	t.Run("keeps the whole session's touches and drops untimed ones", func(t *testing.T) {

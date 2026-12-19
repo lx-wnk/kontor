@@ -59,6 +59,22 @@ describe('knowHowNote', () => {
     expect(body.text()).not.toContain('type: project')
   })
 
+  it('keeps the body of the newest read when an older read answers last', async () => {
+    let answerOld!: (v: unknown) => void
+    fetchNote.mockReset()
+    fetchNote.mockImplementationOnce(() => new Promise((resolve) => {
+      answerOld = resolve
+    }))
+    fetchNote.mockResolvedValueOnce({ path: 'Projects/Overview.md', body: 'newer body', mtimeMs: 2 })
+    const w = await mountNote()
+    await w.setProps({ note: { ...graph[0]!, mtimeMs: graph[0]!.mtimeMs + 1000 } })
+    await flushPromises()
+    answerOld({ path: 'Projects/Overview.md', body: 'older body', mtimeMs: 1 })
+    await flushPromises()
+    expect(w.get('[data-testid="knowhow-note-body"]').text()).toContain('newer body')
+    expect(w.get('[data-testid="knowhow-note-body"]').text()).not.toContain('older body')
+  })
+
   it('says why the body is missing when it cannot be read', async () => {
     fetchNote.mockRejectedValue(new Error('note is not in the vault graph'))
     const w = await mountNote()

@@ -27,18 +27,25 @@ const loading = ref(true)
 const actionError = ref('')
 
 // The parent keys this component by path; a re-render with a newer mtime re-reads the body.
+// Only the latest read may write: an older one that answers last is dropped.
+let latestRead = 0
 watch(() => props.note.mtimeMs, async () => {
+  const read = ++latestRead
   loading.value = true
   try {
     const n = await fetchNote(props.note.path)
+    if (read !== latestRead)
+      return
     html.value = renderMarkdown(stripFrontmatter(n.body))
     loadError.value = null
   }
   catch (err) {
-    loadError.value = errorMessage(err)
+    if (read === latestRead)
+      loadError.value = errorMessage(err)
   }
   finally {
-    loading.value = false
+    if (read === latestRead)
+      loading.value = false
   }
 }, { immediate: true })
 
@@ -88,7 +95,7 @@ async function openObsidian(): Promise<void> {
     <p role="status" class="small kh-note__status">
       {{ actionError }}
     </p>
-    <div class="kh-note__body markdown-body body" data-testid="knowhow-note-body" aria-live="polite">
+    <div class="kh-note__body markdown-body body" data-testid="knowhow-note-body">
       <p v-if="loadError" class="kh-note__error">
         The note could not be read: {{ loadError }}
       </p>
