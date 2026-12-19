@@ -1,7 +1,9 @@
 /* Kontor components. Every value is a token from tokens.css. */
 
 @layer base { *, *::before, *::after { box-sizing: border-box; } }
-@layer base { html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.25rem; -webkit-font-smoothing: antialiased; } }
+@layer base { html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); line-height: 1.25rem; -webkit-font-smoothing: antialiased; } }
+/* body only: on html it would shrink the rem every size is measured in to 14px. */
+@layer base { body { font-size: 0.875rem; } }
 
 /* Unlayered on purpose: no utility (outline-none) may hide the focus ring. */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

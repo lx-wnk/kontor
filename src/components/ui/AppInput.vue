@@ -62,7 +62,7 @@ const resizeClass: Record<ResizeProp, string> = {
       :rows="rows"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="describedBy"
-      class="k-input !h-auto py-1.5 disabled:opacity-50"
+      class="k-input h-auto py-1.5 disabled:opacity-50"
       :class="resizeClass[resize]"
       @input="$emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
     />
