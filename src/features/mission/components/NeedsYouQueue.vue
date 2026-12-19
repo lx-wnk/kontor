@@ -5,7 +5,7 @@ import { NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_QUEUES, OPEN_TASK, PENDING_PERMIS
 import { markSeen } from '../composables/useAttentionMarks'
 import NextThing from './NextThing.vue'
 
-const props = defineProps<{ variant: 'docked' | 'strip', kinds?: readonly NextKind[] }>()
+const props = defineProps<{ variant: 'docked' | 'strip' | 'card', kinds?: readonly NextKind[] }>()
 
 // App.vue ranks once per tick, owns navigation, and provides both to every queue via inject.
 const needsYou = inject(NEEDS_YOU)
@@ -39,8 +39,32 @@ watch(focusedKey, async (key) => {
 </script>
 
 <template>
+  <!-- card: the Zentrale's compact list, one row per item with its actions inline. -->
   <section
-    v-if="variant === 'docked' || ranked.length > 0"
+    v-if="variant === 'card'"
+    ref="root"
+    data-testid="needs-you"
+    data-variant="card"
+    aria-labelledby="needs-you-title"
+    class="k-card k-card--signal"
+  >
+    <div class="k-card__head">
+      <h3 id="needs-you-title" class="k-card__title">
+        Needs you
+      </h3>
+      <span v-if="ranked.length" data-testid="needs-you-count" class="k-count k-count--signal">{{ ranked.length }}</span>
+    </div>
+    <ul v-if="ranked.length" class="needs">
+      <li v-for="(t, i) in ranked" :key="t.key" :data-key="t.key" :aria-current="t.key === focusedKey ? 'true' : undefined" class="needs__item" :class="{ 'needs__item--focus': t.key === focusedKey }">
+        <NextThing :next="t" :position="i" variant="row" @resolved="refresh" @open="openTask" @put-away="markSeen(t.key, t.since)" />
+      </li>
+    </ul>
+    <p v-else data-testid="needs-you-empty" class="k-card__body body text-fg-soft">
+      Nothing is waiting for you. Start an agent with New agent or in any terminal.
+    </p>
+  </section>
+  <section
+    v-else-if="variant === 'docked' || ranked.length > 0"
     ref="root"
     data-testid="needs-you"
     :data-variant="variant"
@@ -62,3 +86,10 @@ watch(focusedKey, async (key) => {
     <NextThing v-else :next="null" />
   </section>
 </template>
+
+<style scoped>
+.needs { list-style: none; margin: 0; padding: var(--space-8) var(--space-16); }
+.needs__item { padding: var(--space-16) 0; border-top: 1px solid var(--line); border-radius: var(--radius-md); }
+.needs__item:first-child { border-top: 0; }
+.needs__item--focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>

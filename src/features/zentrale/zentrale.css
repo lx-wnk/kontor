@@ -1,0 +1,7 @@
+/* Shared by the Zentrale cards; class names are z- prefixed because this sheet is global. */
+.z-links { padding: var(--space-8); display: flex; flex-direction: column; gap: var(--space-4); }
+.z-link-row { display: flex; align-items: center; gap: var(--space-8); width: 100%; padding: var(--space-8); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.z-link-row:hover { background: var(--surface-2); }
+.z-chevron { color: var(--ink-mute); }
+.z-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-empty { padding: var(--space-16); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-8); }

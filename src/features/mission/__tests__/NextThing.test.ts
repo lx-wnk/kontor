@@ -290,3 +290,60 @@ describe('nextThing decision guard', () => {
     expect(w.find('[data-testid="stub-terminal"]').exists()).toBe(true)
   })
 })
+
+// Zentrale and the dock list needs-you items as compact rows; the row must act through the same calls.
+describe('nextThing row variant', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function mountRow(next: NextThingItem) {
+    return mount(NextThing, { props: { next, variant: 'row' }, global: { stubs } })
+  }
+
+  it('offers every permission decision the full card offers, and resolves through the same call', async () => {
+    vi.useFakeTimers()
+    vi.mocked(resolvePermissionRequest).mockClear()
+    vi.mocked(resolvePermissionRequest).mockResolvedValue(undefined as never)
+    const w = mountRow(permission)
+    expect(w.get('[data-testid="mission-row-title"]').text()).toBe('Let this agent run Bash(task lint)?')
+    expect(w.get('[data-testid="mission-decide-allow_routine"]').text()).toBe('Allow for this routine')
+    await vi.advanceTimersByTimeAsync(500)
+    await w.get('[data-testid="mission-decide-allow_once"]').trigger('click')
+    expect(resolvePermissionRequest).toHaveBeenCalledWith('t1', 'r1', 'allow_once')
+    await w.get('[data-testid="mission-decide-allow_routine"]').trigger('click')
+    expect(vi.mocked(resolvePermissionRequest).mock.calls.at(-1)).toEqual(['t1', 'r1', 'allow_routine'])
+    await w.get('[data-testid="mission-decide-deny_once"]').trigger('click')
+    expect(vi.mocked(resolvePermissionRequest).mock.calls.at(-1)).toEqual(['t1', 'r1', 'deny_once'])
+  })
+
+  it('opens the agent behind a permission', async () => {
+    const w = mountRow(permission)
+    const open = w.get('[data-testid="mission-open"]')
+    expect(open.text()).toBe('Open agent')
+    await open.trigger('click')
+    expect(w.emitted('open')).toEqual([['t1']])
+  })
+
+  it('shows why a capability was asked for', () => {
+    const w = mountRow(capability)
+    expect(w.get('[data-testid="mission-capability-reason"]').text()).toBe('not granted')
+  })
+
+  it('keeps the question card behind Answer', async () => {
+    const w = mountRow(question)
+    const answer = w.get('[data-testid="mission-answer"]')
+    expect(answer.attributes('aria-expanded')).toBe('false')
+    expect(w.find('[data-testid="stub-question"]').exists()).toBe(false)
+    await answer.trigger('click')
+    expect(answer.attributes('aria-expanded')).toBe('true')
+    expect(w.find('[data-testid="stub-question"]').exists()).toBe(true)
+  })
+
+  it('opens a plan for review through the open event', async () => {
+    const w = mountRow({ ...permission, kind: 'plan', key: 'plan:t1', request: undefined, title: 'Ship it' })
+    await w.get('[data-testid="mission-open"]').trigger('click')
+    expect(w.emitted('open')).toEqual([['t1']])
+    expect(w.get('[data-testid="mission-open"]').text()).toBe('Review plan')
+  })
+})

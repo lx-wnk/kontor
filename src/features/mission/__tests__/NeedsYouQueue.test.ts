@@ -32,7 +32,7 @@ const { default: NeedsYouQueue } = await import('../components/NeedsYouQueue.vue
 // App.vue is the one owner of usePendingPermissions(tasks) (SSOT) — every
 // mount here provides a fresh stand-in instead of letting the component reach
 // for a second, out-of-sync cache.
-function mountQueue(variant: 'docked' | 'strip', overrides: { queues?: Ref<number>, openTask?: (taskId: string) => void, refresh?: () => void, kinds?: NextThing['kind'][], focused?: string | null } = {}) {
+function mountQueue(variant: 'docked' | 'strip' | 'card', overrides: { queues?: Ref<number>, openTask?: (taskId: string) => void, refresh?: () => void, kinds?: NextThing['kind'][], focused?: string | null } = {}) {
   return mount(NeedsYouQueue, {
     props: { variant, kinds: overrides.kinds },
     global: {
@@ -160,5 +160,19 @@ describe('needsYouQueue', () => {
     expect(queues.value).toBe(1)
     w.unmount()
     expect(queues.value).toBe(0)
+  })
+})
+
+describe('needsYouQueue card variant', () => {
+  it('is a signal card with a count, one row per item, and a calm line when empty', async () => {
+    items.value = [perm('t1'), plan]
+    const w = mountQueue('card')
+    expect(w.get('[data-testid="needs-you"]').classes()).toContain('k-card--signal')
+    expect(w.get('[data-testid="needs-you-count"]').text()).toBe('2')
+    expect(w.findAll('li')).toHaveLength(2)
+    items.value = []
+    await nextTick()
+    expect(w.find('li').exists()).toBe(false)
+    expect(w.get('[data-testid="needs-you-empty"]').text()).toContain('Nothing is waiting for you')
   })
 })

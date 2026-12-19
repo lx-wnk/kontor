@@ -22,6 +22,7 @@ const agents = ref<Array<{ pid: number, errorState?: string, terminalAttachable?
 const paneprefillMock = vi.fn()
 
 vi.mock('../composables/useKontorSession', () => ({
+  KONTOR_STATE_LABELS: { idle: 'No session', starting: 'Starting…', running: 'Running', error: 'Failed' },
   useKontorSession: () => session,
   useKontorAgent: () => computed(() => agents.value.find(a => a.pid === session.pid.value) ?? null),
 }))
