@@ -101,7 +101,7 @@ describe('appSelect', () => {
     const w = mountSelect({ 'modelValue': 'a', options, 'class': 'w-full', 'data-testid': 'my-select' })
     const button = w.get('button')
     expect(button.classes()).toContain('w-full')
-    expect(button.classes()).toContain('bg-card')
+    expect(button.classes()).toContain('bg-[var(--surface-2)]')
     expect(button.attributes('data-testid')).toBe('my-select')
   })
 
@@ -137,6 +137,13 @@ describe('appSelect', () => {
     await openByKey(w) // active = selected ('a', index 0)
     await press('ArrowDown') // skips disabled 'b' (index 1) -> 'c' (index 2)
     expect(input().getAttribute('aria-activedescendant')).toBe(optionEls()[2].id)
+  })
+
+  it('the active row is an ink fill, not a surface step the panel cannot distinguish', async () => {
+    const w = mountSelect({ modelValue: 'a', options })
+    await openByKey(w)
+    expect(optionEls()[0].classList.contains('bg-[var(--ink)]')).toBe(true)
+    expect(optionEls()[1].classList.contains('bg-[var(--ink)]')).toBe(false)
   })
 
   it('arrowDown opens the panel', async () => {

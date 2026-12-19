@@ -41,6 +41,6 @@ describe('navItem', () => {
   it('renders no positioned label box when collapsed, only the native title', () => {
     const w = mount(NavItem, { props: { icon: '▦', label: 'Dashboard', active: false, expanded: false } })
     expect(w.get('button').attributes('title')).toBe('Dashboard')
-    expect(w.findAll('span').some(s => s.classes().includes('absolute'))).toBe(false)
+    expect(w.findAll('span').some(s => s.text() === 'Dashboard' && s.classes().includes('absolute'))).toBe(false)
   })
 })

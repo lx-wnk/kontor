@@ -13,42 +13,30 @@ describe('appCard', () => {
     expect(wrapper.element.tagName).toBe('DIV')
   })
 
-  it('defaults to bg-card surface', () => {
+  it('defaults to the k-card surface and radius, with no overrides', () => {
     const wrapper = mount(AppCard)
-    expect(wrapper.classes()).toContain('bg-card')
+    expect(wrapper.classes()).toContain('k-card')
+    expect(wrapper.classes().filter(c => c.startsWith('!'))).toEqual([])
   })
 
   it('app surface applies bg-app', () => {
     const wrapper = mount(AppCard, { props: { surface: 'app' } })
-    expect(wrapper.classes()).toContain('bg-app')
-    expect(wrapper.classes()).not.toContain('bg-card')
-  })
-
-  it('defaults to rounded-lg radius', () => {
-    const wrapper = mount(AppCard)
-    expect(wrapper.classes()).toContain('rounded-lg')
+    expect(wrapper.classes()).toContain('!bg-[var(--bg)]')
   })
 
   it('md radius applies rounded-md', () => {
     const wrapper = mount(AppCard, { props: { radius: 'md' } })
-    expect(wrapper.classes()).toContain('rounded-md')
-    expect(wrapper.classes()).not.toContain('rounded-lg')
-  })
-
-  it('always has border and border-line', () => {
-    const wrapper = mount(AppCard)
-    expect(wrapper.classes()).toContain('border')
-    expect(wrapper.classes()).toContain('border-line')
+    expect(wrapper.classes()).toContain('!rounded-md')
   })
 
   it('non-interactive has no hover-border class', () => {
     const wrapper = mount(AppCard)
-    expect(wrapper.classes()).not.toContain('hover:border-line-strong')
+    expect(wrapper.classes()).not.toContain('hover:border-[var(--line-strong)]')
   })
 
   it('interactive adds hover:border-line-strong', () => {
     const wrapper = mount(AppCard, { props: { interactive: true } })
-    expect(wrapper.classes()).toContain('hover:border-line-strong')
+    expect(wrapper.classes()).toContain('hover:border-[var(--line-strong)]')
   })
 
   it('interactive without lift adds hover:shadow-card-hover', () => {
