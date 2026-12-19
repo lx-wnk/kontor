@@ -19,17 +19,17 @@ describe('needsYouPlacement', () => {
     expect(needsYouPlacement({ view: 'zentrale', pageHasHub: false, error: false })).toEqual({ strip: true })
   })
 
-  it('on the dashboard is a strip of only the plan reviews its triage band lacks', () => {
-    expect(needsYouPlacement({ view: 'dashboard', pageHasHub: false, error: false })).toEqual({ strip: true, kinds: ['plan'] })
+  it('on the fleet is a strip of only the plan reviews its triage band lacks', () => {
+    expect(needsYouPlacement({ view: 'fleet', pageHasHub: false, error: false })).toEqual({ strip: true, kinds: ['plan'] })
   })
 
   it('is a full strip when the error line replaces the page, hub or triage band alike', () => {
     expect(needsYouPlacement({ view: 'zentrale', pageHasHub: true, error: true })).toEqual({ strip: true })
-    expect(needsYouPlacement({ view: 'dashboard', pageHasHub: false, error: true })).toEqual({ strip: true })
+    expect(needsYouPlacement({ view: 'fleet', pageHasHub: false, error: true })).toEqual({ strip: true })
   })
 
   it('is a strip on every other core view', () => {
-    for (const view of ['cloud', 'insights', 'pipeline', 'schedules'] as const)
+    for (const view of ['knowhow', 'github', 'history', 'insights', 'pipeline', 'schedules'] as const)
       expect(needsYouPlacement({ view, pageHasHub: false, error: false })).toEqual({ strip: true })
   })
 })
@@ -41,8 +41,8 @@ describe('triageListFor', () => {
     expect(triageListFor(things, needsYouPlacement({ view: 'zentrale', pageHasHub: true, error: false })).map(t => t.kind)).toEqual(['permission', 'plan', 'failed'])
   })
 
-  it('keeps only plan reviews under the dashboard placement', () => {
-    expect(triageListFor(things, needsYouPlacement({ view: 'dashboard', pageHasHub: false, error: false })).map(t => t.kind)).toEqual(['plan'])
+  it('keeps only plan reviews under the fleet placement', () => {
+    expect(triageListFor(things, needsYouPlacement({ view: 'fleet', pageHasHub: false, error: false })).map(t => t.kind)).toEqual(['plan'])
   })
 
   it('keeps every item under the error placement', () => {

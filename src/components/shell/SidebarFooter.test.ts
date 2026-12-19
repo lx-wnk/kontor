@@ -6,15 +6,26 @@ const base = {
   expanded: true,
   theme: 'dark' as const,
   canInstall: false,
+  historyActive: false,
 }
 
 describe('sidebarFooter', () => {
-  it('emits open-sessions / toggle-theme', async () => {
+  it('emits open-history / toggle-theme', async () => {
     const w = mount(SidebarFooter, { props: base })
     await w.get('[data-testid="footer-sessions"]').trigger('click')
     await w.get('[data-testid="footer-theme"]').trigger('click')
-    expect(w.emitted('openSessions')).toHaveLength(1)
+    expect(w.emitted('openHistory')).toHaveLength(1)
     expect(w.emitted('toggleTheme')).toHaveLength(1)
+  })
+
+  // The old Sessions dialog is the History page now; the entry keeps its test id.
+  it('offers History as a nav item that marks itself current', async () => {
+    const w = mount(SidebarFooter, { props: base })
+    const history = w.get('[data-testid="footer-sessions"]')
+    expect(history.text()).toContain('History')
+    expect(history.attributes('aria-current')).toBeUndefined()
+    await w.setProps({ historyActive: true })
+    expect(history.attributes('aria-current')).toBe('page')
   })
 
   it('has no quota bar (that one lives in the status bar)', () => {

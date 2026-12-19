@@ -898,8 +898,8 @@ describe('hubWidget', () => {
   it('offers every other view and a new page as launchers, and fires the slot a digit names', async () => {
     const w = await mountHub()
     const ids = w.findAll('[data-testid^="hub-launcher-"]').map(b => b.attributes('data-testid'))
-    expect(ids).toEqual(['dashboard', 'pipeline', 'schedules', 'insights', 'new-page'].map(id => `hub-launcher-${id}`))
-    await press(w, '2')
+    expect(ids).toEqual(['fleet', 'knowhow', 'github', 'pipeline', 'schedules', 'insights', 'new-page'].map(id => `hub-launcher-${id}`))
+    await press(w, '4')
     expect(useViewState().activeView.value).toBe('pipeline')
     w.unmount()
   })
@@ -1135,7 +1135,7 @@ describe('hubWidget', () => {
     useViewState().activeView.value = 'page:p-a'
     const w = await mountHub()
     await w.get('[data-testid="hub-core"]').trigger('click')
-    expect(useViewState().activeView.value).toBe('zentrale')
+    expect(useViewState().activeView.value).toBe('page:zentrale')
     expect(ask).toHaveBeenCalledOnce()
     w.unmount()
   })

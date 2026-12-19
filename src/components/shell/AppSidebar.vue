@@ -1,24 +1,22 @@
 <script setup lang="ts">
 import type { ActiveView, CoreView } from '../../composables/useViewState'
+import type { NavCount } from '../../utils/navConfig'
 import { computed, nextTick, ref, watch } from 'vue'
-import { addPage, useWorkspace, ZENTRALE_PAGE_ID } from '@/features/workspace'
+import { addPage, useWorkspace } from '@/features/workspace'
 import { useSidebar } from '../../composables/useSidebar'
 import { pageView, useViewState } from '../../composables/useViewState'
-import { NAV_GROUPS, NAV_ITEMS, navItemSelector, navItemTestId } from '../../utils/navConfig'
+import { NAV_GROUPS, NAV_ITEMS, navItemSelector, navItemTestId, viewTitle } from '../../utils/navConfig'
 import NavGroupCaption from './NavGroupCaption.vue'
 import NavItem from './NavItem.vue'
 import SidebarFooter from './SidebarFooter.vue'
 
-const props = defineProps<{
-  agentCount: number
-  attentionCount: number
-  taskCount: number
+defineProps<{
+  navCounts: Partial<Record<CoreView, NavCount>>
   live: boolean
   theme: 'dark' | 'light'
   canInstall: boolean
 }>()
 const emit = defineEmits<{
-  openSessions: []
   toggleTheme: []
   install: []
   openSettings: []
@@ -31,22 +29,11 @@ const grouped = computed(() =>
   NAV_GROUPS.map(group => ({ group, items: NAV_ITEMS.filter(i => i.group === group) })))
 
 const workspace = useWorkspace()
-const ownPages = computed(() => workspace.layout.value.pages.filter(p => p.id !== ZENTRALE_PAGE_ID))
+// Every stored page, the Ops board (stored under the zentrale id) included.
+const pages = computed(() => workspace.layout.value.pages)
 const creatingPage = ref(false)
 const newPageSlot = ref<HTMLElement | null>(null)
 const newPageDisabled = computed(() => !workspace.loaded.value || !!workspace.locked.value)
-
-function badgeFor(view: CoreView): number | null {
-  if (view === 'dashboard')
-    return props.attentionCount > 0 ? props.attentionCount : props.agentCount
-  if (view === 'pipeline')
-    return props.taskCount
-  return null
-}
-
-function badgeDanger(view: CoreView): boolean {
-  return view === 'dashboard' && props.attentionCount > 0
-}
 
 // Unpinned expansion floats above the content instead of widening the rail, so
 // hovering the nav never reflows the page behind it.
@@ -176,13 +163,12 @@ async function createPage(event: KeyboardEvent): Promise<void> {
             :expanded="expanded"
             @select="selectView(item.view)"
           >
-            <template v-if="badgeFor(item.view) !== null" #badge>
+            <template v-if="navCounts[item.view]" #badge>
               <span
-                class="text-[0.5625rem] rounded-full px-1.5 py-0.5"
-                :class="badgeDanger(item.view)
-                  ? 'bg-red-500 text-white font-bold'
-                  : 'bg-raised text-fg-mute'"
-              >{{ badgeFor(item.view) }}</span>
+                :data-testid="`nav-count-${item.view}`"
+                class="k-count"
+                :class="{ 'k-count--signal': navCounts[item.view]!.tone === 'signal' }"
+              >{{ navCounts[item.view]!.n }}</span>
             </template>
           </NavItem>
         </div>
@@ -190,11 +176,11 @@ async function createPage(event: KeyboardEvent): Promise<void> {
         <div class="flex flex-col gap-0.5" data-testid="nav-pages">
           <NavGroupCaption label="Pages" :show-divider="true" :expanded="expanded" />
           <NavItem
-            v-for="p in ownPages"
+            v-for="p in pages"
             :key="p.id"
             :data-testid="navItemTestId(pageView(p.id))"
-            icon="▢"
-            :label="p.title"
+            icon="layout"
+            :label="viewTitle(pageView(p.id), pages)"
             :active="activeView === pageView(p.id)"
             :expanded="expanded"
             @select="selectView(pageView(p.id))"
@@ -236,7 +222,8 @@ async function createPage(event: KeyboardEvent): Promise<void> {
         :expanded="expanded"
         :theme="theme"
         :can-install="canInstall"
-        @open-sessions="emit('openSessions')"
+        :history-active="activeView === 'history'"
+        @open-history="selectView('history')"
         @toggle-theme="emit('toggleTheme')"
         @install="emit('install')"
         @open-settings="emit('openSettings')"

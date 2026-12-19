@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import type { SessionInfo } from '../composables/useSessions'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useSessions } from '../composables/useSessions'
-import { formatCost, formatRelativeThenDate, shortModel } from '../utils/format'
-import SessionDetailModal from './SessionDetailModal.vue'
-import AppModal from './ui/AppModal.vue'
-import AppModalHeader from './ui/AppModalHeader.vue'
+import type { SessionInfo } from '@/composables/useSessions'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import SessionDetailModal from '@/components/SessionDetailModal.vue'
+import { useServerConfig } from '@/composables/useServerConfig'
+import { useSessions } from '@/composables/useSessions'
+import { formatCost, formatRelativeThenDate, shortModel } from '@/utils/format'
 
-const props = defineProps<{ open: boolean, homeDir: string }>()
-const emit = defineEmits<{ close: [] }>()
-
+// Stub of the History page: today's past-sessions list (search + resume) as a
+// page instead of a dialog, until the History stream replaces it.
+const { homedir: homeDir } = useServerConfig()
 const { sessions, loading: isLoading, refetch: loadSessions } = useSessions()
 
 const search = ref('')
@@ -29,48 +28,30 @@ const filtered = computed(() => {
 })
 
 function shortenPath(path: string): string {
-  if (props.homeDir && path.startsWith(props.homeDir)) {
-    return `~${path.slice(props.homeDir.length)}`
+  if (homeDir.value && path.startsWith(homeDir.value)) {
+    return `~${path.slice(homeDir.value.length)}`
   }
   return path
 }
 
 let refreshInterval: ReturnType<typeof setInterval> | null = null
-
-watch(() => props.open, (isOpen) => {
-  if (isOpen) {
-    loadSessions()
-    refreshInterval = setInterval(loadSessions, 15_000)
-  }
-  else {
-    if (refreshInterval) {
-      clearInterval(refreshInterval)
-      refreshInterval = null
-    }
-  }
+onMounted(() => {
+  loadSessions()
+  refreshInterval = setInterval(loadSessions, 15_000)
 })
-
 onUnmounted(() => {
   if (refreshInterval)
     clearInterval(refreshInterval)
 })
-
-function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape' && props.open)
-    emit('close')
-}
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <AppModal :open="open" width="600px" @close="emit('close')">
-    <AppModalHeader title="Past Sessions" @close="emit('close')" />
-
-    <div class="flex-1 min-h-0 overflow-y-auto p-5">
+  <section data-testid="history-view" aria-label="Past sessions" class="max-w-3xl">
+    <div>
       <div class="mb-3">
         <input
           v-model="search"
+          aria-label="Filter past sessions"
           class="w-full bg-app border border-line rounded text-fg text-[0.8125rem] px-2.5 py-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent placeholder:text-fg-faint"
           type="text"
           placeholder="Filter by project or prompt..."
@@ -109,7 +90,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         </div>
       </div>
     </div>
-  </AppModal>
+  </section>
 
   <SessionDetailModal
     :open="selectedSession !== null"
