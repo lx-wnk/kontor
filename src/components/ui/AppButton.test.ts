@@ -28,13 +28,13 @@ describe('appButton', () => {
   it('success variant uses bg-success', () => {
     const wrapper = mount(AppButton, { props: { variant: 'success' } })
     expect(wrapper.classes()).toContain('bg-success')
-    expect(wrapper.classes()).toContain('text-white')
+    expect(wrapper.classes()).toContain('text-on-success')
   })
 
   it('danger variant uses bg-danger', () => {
     const wrapper = mount(AppButton, { props: { variant: 'danger' } })
     expect(wrapper.classes()).toContain('bg-danger')
-    expect(wrapper.classes()).toContain('text-white')
+    expect(wrapper.classes()).toContain('text-on-danger')
   })
 
   it('info variant uses bg-info', () => {

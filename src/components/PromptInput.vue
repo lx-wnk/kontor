@@ -430,7 +430,7 @@ defineExpose({ focus, prefill, trackedMessages })
         type="button"
         title="Approve pending permission"
         aria-label="Approve pending permission"
-        class="w-8 h-8 flex-shrink-0 rounded-full border-none bg-success text-white text-sm font-bold cursor-pointer flex items-center justify-center hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+        class="w-8 h-8 flex-shrink-0 rounded-full border-none bg-success text-on-success text-sm font-bold cursor-pointer flex items-center justify-center hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
         :disabled="isSending"
         @click="approveHandler?.()"
       >

@@ -11,8 +11,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  /* --font-sans / --font-mono come from tokens.css (unlayered, so they beat the Tailwind defaults) */
   --shadow-card-hover: var(--card-hover-shadow);
   --shadow-modal: var(--modal-shadow);
 }
@@ -38,6 +37,9 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-contrast: var(--accent-contrast);
   --color-ring: var(--ring);
+  --color-on-success: var(--on-success);
+  --color-on-danger: var(--on-danger);
+  --color-on-warning: var(--on-warning);
   /* Status families: success / warning / danger / info / neutral */
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
@@ -83,6 +85,8 @@
   --accent-soft: var(--info-soft);
   --accent-contrast: var(--on-ink);
   --ring: var(--focus);
+  --on-success: var(--on-ink);
+  --on-warning: var(--on-signal);
   --success: var(--patina);
   --success-soft: var(--patina-soft);
   --success-text: var(--patina);

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { MODES, PALETTES, THEME_IDS, themeId } from '../themes'
 
@@ -14,5 +16,13 @@ describe('themes', () => {
     expect(ids.sort()).toEqual([...THEME_IDS].sort())
     expect(themeId('plum', 'light')).toBe('plum-light')
     expect(themeId('graphite', 'dark')).toBe('graphite-dark')
+  })
+})
+
+describe('tokens.css', () => {
+  it('has a [data-theme] block for every theme id', () => {
+    const css = readFileSync(resolve(__dirname, '../../styles/tokens.css'), 'utf8')
+    for (const id of THEME_IDS)
+      expect(css, id).toContain(`[data-theme="${id}"]`)
   })
 })

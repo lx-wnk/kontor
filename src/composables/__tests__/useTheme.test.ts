@@ -69,4 +69,14 @@ describe('useTheme', () => {
     await nextTick()
     expect(t.theme.value).toBe('light')
   })
+
+  it('toggleTheme keeps the chosen palette', async () => {
+    localStorage.setItem('agent-theme', 'dark')
+    localStorage.setItem('agent-palette', 'plum')
+    const t = await load()
+    t.toggleTheme()
+    await nextTick()
+    expect(document.documentElement.dataset.theme).toBe('plum-light')
+    expect(t.palette.value).toBe('plum')
+  })
 })

@@ -1,7 +1,7 @@
 /* Kontor components. Every value is a token from tokens.css. */
 
-*, *::before, *::after { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.25rem; -webkit-font-smoothing: antialiased; }
+@layer base { *, *::before, *::after { box-sizing: border-box; } }
+@layer base { html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.25rem; -webkit-font-smoothing: antialiased; } }
 .k-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .k-icon { width: var(--size-icon); height: var(--size-icon); flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 :where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
