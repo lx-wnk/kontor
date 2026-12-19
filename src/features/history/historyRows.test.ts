@@ -30,19 +30,22 @@ describe('filterSessions', () => {
     expect(filterSessions(all, '').map(s => s.sessionId)).toEqual(['a', 'b'])
   })
 
-  it('matches project, path, prompt, where and outcome, ignoring case and padding', () => {
+  it('matches project, path and prompt, ignoring case and padding', () => {
     expect(filterSessions(all, ' HOMEPAGE ').map(s => s.sessionId)).toEqual(['b'])
     expect(filterSessions(all, 'flaky').map(s => s.sessionId)).toEqual(['a'])
     expect(filterSessions(all, '/work/homepage').map(s => s.sessionId)).toEqual(['b'])
-    expect(filterSessions(all, 'this mac')).toHaveLength(2)
-    expect(filterSessions(all, 'finished')).toHaveLength(2)
-    expect(filterSessions(all, 'failed')).toHaveLength(0)
+  })
+
+  it('does not search the where-label or the outcome', () => {
+    expect(filterSessions(all, 'this mac')).toHaveLength(0)
+    expect(filterSessions(all, 'unknown')).toHaveLength(0)
+    expect(filterSessions(all, 'finished')).toHaveLength(0)
   })
 })
 
 describe('where and outcome', () => {
-  it('reads past sessions as local and finished', () => {
+  it('reads past sessions as local with an unknown outcome', () => {
     expect(sessionWhere(session())).toBe('This Mac')
-    expect(sessionOutcome(session())).toEqual({ tone: 'working', label: 'Finished' })
+    expect(sessionOutcome(session())).toEqual({ tone: 'idle', label: 'Unknown' })
   })
 })

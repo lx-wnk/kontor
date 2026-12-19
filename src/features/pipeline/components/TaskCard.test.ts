@@ -286,3 +286,25 @@ describe('taskCard — status pills (R13)', () => {
     expect(wrapper.find('[data-testid="task-cancelled"]').exists()).toBe(false)
   })
 })
+
+describe('taskCard — hold and needs-you pills', () => {
+  it('shows a gold "On hold" word pill on on_hold tasks', () => {
+    const wrapper = mount(TaskCard, { props: { task: { ...baseTask, currentStage: 'on_hold', needsUser: true } }, global: { stubs } })
+    const pill = wrapper.get('[data-testid="task-on-hold"]')
+    expect(pill.text()).toBe('On hold')
+    expect(pill.classes()).toContain('k-pill--waiting')
+    expect(wrapper.find('[data-testid="task-needs-you"]').exists()).toBe(false)
+  })
+
+  it('shows a gold "Needs you" pill on any card flagged needsUser', () => {
+    const wrapper = mount(TaskCard, { props: { task: { ...baseTask, currentStage: 'ready', needsUser: true } }, global: { stubs } })
+    const pill = wrapper.get('[data-testid="task-needs-you"]')
+    expect(pill.text()).toBe('Needs you')
+    expect(pill.classes()).toContain('k-pill--waiting')
+  })
+
+  it('shows no Needs you pill when the task does not need the user', () => {
+    const wrapper = mount(TaskCard, { props: { task: baseTask }, global: { stubs } })
+    expect(wrapper.find('[data-testid="task-needs-you"]').exists()).toBe(false)
+  })
+})

@@ -15,14 +15,15 @@ describe('board columns (R13)', () => {
     ['implementation', 'in_progress'],
     ['self_review', 'in_progress'],
     ['finalization', 'in_progress'],
+    ['on_hold', 'in_progress'],
     ['done', 'done'],
     ['cancelled', 'done'],
   ])('maps %s to %s', (stage, col) => {
     expect(boardColumnOf(stage)).toBe(col)
   })
 
-  it('leaves on_hold off the board', () => {
-    expect(boardColumnOf('on_hold')).toBeNull()
+  it('keeps on_hold on the board, under In progress', () => {
+    expect(boardColumnOf('on_hold')).toBe('in_progress')
   })
 
   it('lists every mapped stage under exactly one column', () => {

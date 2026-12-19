@@ -93,6 +93,14 @@ describe('pipelineBoard — columns', () => {
     wrapper.unmount()
   })
 
+  it('puts on_hold tasks under In progress', () => {
+    mockStageMap = { on_hold: [makeTask('h', { currentStage: 'on_hold', needsUser: true })] }
+    const wrapper = shallowMount(PipelineBoard)
+    const tasks = wrapper.findAllComponents(SortableTaskList)[3].props('tasks') as PipelineTask[]
+    expect(tasks.map(t => t.id)).toEqual(['h'])
+    wrapper.unmount()
+  })
+
   it('puts cancelled tasks in Done', () => {
     mockStageMap = {
       done: [makeTask('d', { currentStage: 'done' })],

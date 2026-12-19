@@ -10,8 +10,8 @@ export function axisTicks(max: number): { step: number, top: number, ticks: numb
     step = [...STEPS, 10].map(s => s * mag).find(s => s * TICKS >= max) ?? mag * 10
   }
   const top = step * TICKS
-  const decimals = step < 1 ? 2 : 0
-  const ticks = Array.from({ length: TICKS + 1 }, (_, i) => Number((top - i * step).toFixed(decimals)))
+  // Ten significant digits only strip float noise; the step's own precision (2.5, 0.125) stays.
+  const ticks = Array.from({ length: TICKS + 1 }, (_, i) => Number((top - i * step).toPrecision(10)))
   return { step, top, ticks }
 }
 

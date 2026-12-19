@@ -123,12 +123,12 @@ const tableRows = computed(() => perDay.value.map(d => ({ day: d.day, cost: form
               :key="tick"
               data-testid="axis-tick"
               class="absolute right-0 -translate-y-1/2"
-              :style="{ top: `${i * 20}%` }"
+              :style="{ top: `${(i / (axis.ticks.length - 1)) * 100}%` }"
             >${{ tick }}</span>
           </div>
           <div
             class="grid items-end gap-1 h-48 border-b border-line-strong"
-            :style="{ gridTemplateColumns: `repeat(${perDay.length}, minmax(0, 1fr))`, background: 'linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 20%' }"
+            :style="{ gridTemplateColumns: `repeat(${perDay.length}, minmax(0, 1fr))`, background: `linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% ${100 / (axis.ticks.length - 1)}%` }"
           >
             <div
               v-for="(d, i) in perDay"

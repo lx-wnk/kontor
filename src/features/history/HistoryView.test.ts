@@ -27,7 +27,8 @@ describe('historyView', () => {
     expect(body).toHaveLength(2)
     expect(body[0].text()).toContain('Fix flaky stream test')
     expect(body[0].find('.k-where').text()).toContain('This Mac')
-    expect(body[0].find('.k-pill').text()).toBe('Finished')
+    expect(body[0].find('.k-pill').text()).toBe('Unknown')
+    expect(body[0].find('.k-pill').classes()).toContain('k-pill--idle')
     // no prompt: falls back to the project name
     expect(body[1].find('[data-testid="history-open"]').text()).toBe('homepage')
   })

@@ -136,7 +136,7 @@ function toggleRuns(id: string) {
 
             <div class="k-row__aside flex-wrap gap-x-6 max-md:justify-start">
               <span class="inline-flex items-center gap-2" :data-testid="`schedule-last-${s.id}`">
-                <span class="k-pill" :class="`k-pill--${lastResult(s).tone}`">{{ lastResult(s).label }}</span>
+                <span class="k-pill" :class="`k-pill--${lastResult(s).tone}`" :title="lastResult(s).title">{{ lastResult(s).label }}</span>
                 <span v-if="s.lastRunAt" class="small muted">{{ formatDateTime(s.lastRunAt) }}</span>
               </span>
               <span class="small muted">Next: {{ s.enabled ? formatDateTime(s.nextRunAt) : '—' }}</span>

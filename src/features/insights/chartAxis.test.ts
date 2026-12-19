@@ -7,6 +7,11 @@ describe('axisTicks', () => {
     expect(axisTicks(212.4).top).toBe(250)
   })
 
+  it('keeps the step\'s own precision instead of rounding labels', () => {
+    expect(axisTicks(11).ticks).toEqual([12.5, 10, 7.5, 5, 2.5, 0])
+    expect(axisTicks(0.11).ticks).toEqual([0.125, 0.1, 0.075, 0.05, 0.025, 0])
+  })
+
   it('scales to fractions of a dollar', () => {
     expect(axisTicks(0.31).top).toBeCloseTo(0.5)
   })

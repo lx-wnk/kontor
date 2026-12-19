@@ -33,12 +33,12 @@ export interface BoardColumn {
 }
 
 // R13: the five pipeline board columns and the stages each one holds.
-// Done also holds cancelled rows; on_hold stays off the board.
+// Done also holds cancelled rows; on_hold sits in In progress (the server flags it needsUser).
 export const BOARD_COLUMNS: BoardColumn[] = [
   { id: 'backlog', label: 'Backlog', stages: ['backlog'] },
   { id: 'ready', label: 'Ready', stages: ['ready'] },
   { id: 'plan_review', label: 'Plan review', stages: ['plan_review'] },
-  { id: 'in_progress', label: 'In progress', stages: ['implementation', 'self_review', 'finalization'] },
+  { id: 'in_progress', label: 'In progress', stages: ['implementation', 'self_review', 'finalization', 'on_hold'] },
   { id: 'done', label: 'Done', stages: ['done', 'cancelled'] },
 ]
 

@@ -5,24 +5,24 @@ export interface SessionOutcome {
   label: string
 }
 
-// /api/sessions lists the transcripts under ~/.claude/projects, so every row ran on this machine
-// and carries no failure marker; shortcut: derive both from richer data once the server records them.
+// /api/sessions is built from the local transcripts under ~/.claude/projects, so every row ran on this machine.
 export function sessionWhere(_s: SessionInfo): string {
   return 'This Mac'
 }
 
+// The server records no outcome yet; shortcut: show it as unknown until it does.
 export function sessionOutcome(_s: SessionInfo): SessionOutcome {
-  return { tone: 'working', label: 'Finished' }
+  return { tone: 'idle', label: 'Unknown' }
 }
 
-/** Past sessions matching `query` on title, project, path, where or outcome; running ones are left out. */
+/** Past sessions matching `query` on title, project or path; running ones are left out. */
 export function filterSessions(sessions: SessionInfo[], query: string): SessionInfo[] {
   const q = query.trim().toLowerCase()
   const past = sessions.filter(s => !s.isRunning)
   if (!q)
     return past
   return past.filter(s =>
-    [s.firstPrompt ?? '', s.projectName, s.projectPath, sessionWhere(s), sessionOutcome(s).label]
+    [s.firstPrompt ?? '', s.projectName, s.projectPath]
       .some(field => field.toLowerCase().includes(q)),
   )
 }

@@ -2,7 +2,9 @@ import type { PipelineStage, StageRunStatus } from '@/types'
 import { describe, expect, it } from 'vitest'
 import { scheduleLastResult } from './scheduleResult'
 
-const task = (currentStage: PipelineStage, latestStageRunStatus: StageRunStatus | null = null) => ({ currentStage, latestStageRunStatus })
+const task = (currentStage: PipelineStage, latestStageRunStatus: StageRunStatus | null = null, needsUser = false) => ({ currentStage, latestStageRunStatus, needsUser })
+
+const RAN = '2026-01-01T00:00:00Z'
 
 describe('scheduleLastResult', () => {
   it('says Never run when the schedule has not fired', () => {
@@ -26,6 +28,22 @@ describe('scheduleLastResult', () => {
   })
 
   it('shows Ran when the task is no longer known', () => {
-    expect(scheduleLastResult('2026-01-01T00:00:00Z', undefined)).toEqual({ tone: 'idle', label: 'Ran' })
+    expect(scheduleLastResult('2026-01-01T00:00:00Z', undefined)).toEqual({ tone: 'idle', label: 'Ran', title: 'Result unknown' })
+  })
+
+  it.each<PipelineStage>(['backlog', 'ready', 'plan_review'])('reads %s as Waiting, not Running', (stage) => {
+    expect(scheduleLastResult(RAN, task(stage))).toEqual({ tone: 'idle', label: 'Waiting' })
+  })
+
+  it.each<PipelineStage>(['implementation', 'self_review', 'finalization'])('reads %s as Running', (stage) => {
+    expect(scheduleLastResult(RAN, task(stage))).toEqual({ tone: 'working', label: 'Running' })
+  })
+
+  it('reads on_hold as a gold Needs you', () => {
+    expect(scheduleLastResult(RAN, task('on_hold'))).toEqual({ tone: 'waiting', label: 'Needs you' })
+  })
+
+  it('reads a task flagged needsUser as Needs you', () => {
+    expect(scheduleLastResult(RAN, task('plan_review', null, true))).toEqual({ tone: 'waiting', label: 'Needs you' })
   })
 })

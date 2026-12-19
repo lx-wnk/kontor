@@ -34,7 +34,7 @@ onUnmounted(() => {
         v-model="search"
         class="k-input"
         type="search"
-        placeholder="Title, project, where or outcome"
+        placeholder="Title or project"
         autocomplete="off"
       >
     </label>
