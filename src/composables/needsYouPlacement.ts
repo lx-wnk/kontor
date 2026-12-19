@@ -9,12 +9,15 @@ export interface NeedsYouPlacement {
 
 // error: the error line replaces the page, and with it the hub or the triage band.
 // fleet: its triage band shows permissions and questions, not plan reviews.
+// zentrale: its own Needs you card lists every kind.
 // pageHasHub: the hub docks the queue itself
 export function needsYouPlacement({ view, pageHasHub, error }: { view: ActiveView, pageHasHub: boolean, error: boolean }): NeedsYouPlacement {
   if (error)
     return { strip: true }
   if (view === 'fleet')
     return { strip: true, kinds: ['plan'] }
+  if (view === 'zentrale')
+    return { strip: false }
   return pageHasHub ? { strip: false, kinds: DOCKED_KINDS } : { strip: true }
 }
 

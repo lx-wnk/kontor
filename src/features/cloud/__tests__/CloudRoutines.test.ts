@@ -441,7 +441,7 @@ describe('cloud routines section', () => {
 })
 
 describe('cloud routines preview switch', () => {
-  const HINT = 'Routines are a preview feature: Settings › Server › Preview features.'
+  const HINT = 'Cloud routines are a preview feature. Turn on Preview features in Settings › Advanced to use them.'
 
   it('points to the preview switch with one muted line while preview is off', async () => {
     preview = false
@@ -450,7 +450,7 @@ describe('cloud routines preview switch', () => {
 
     const hint = wrapper.get('[data-testid="routines-preview-hint"]')
     expect(hint.text()).toBe(HINT)
-    expect(hint.classes()).toContain('text-fg-faint')
+    expect(hint.classes()).toContain('muted')
     wrapper.unmount()
   })
 

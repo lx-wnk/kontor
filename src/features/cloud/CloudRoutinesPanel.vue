@@ -15,7 +15,7 @@ watch(savedCount, () => void refetchSettings())
 
 <template>
   <CloudRoutinesSection v-if="previewEnabled" />
-  <p v-else-if="showPreviewHint" class="text-fg-faint text-sm" data-testid="routines-preview-hint">
-    Routines are a preview feature: Settings › Server › Preview features.
+  <p v-else-if="showPreviewHint" class="small muted" data-testid="routines-preview-hint">
+    Cloud routines are a preview feature. Turn on Preview features in Settings › Advanced to use them.
   </p>
 </template>

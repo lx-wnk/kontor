@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import type { ComputedRef } from 'vue'
 import type { Agent, PipelineTask } from './types'
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, ref, watch, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, watch, watchEffect } from 'vue'
 import { useAgents } from '@/features/agents/composables/useAgents'
 import BacklogForm from '@/features/pipeline/components/BacklogForm.vue'
 import { findOrFetchTask, useTasks } from '@/features/pipeline/composables/useTasks'
@@ -34,6 +35,8 @@ import { useTodayCost } from './composables/useTodayCost'
 import { useUsage } from './composables/useUsage'
 import { useUser } from './composables/useUser'
 import { pageIdOf, resolveView, useViewState } from './composables/useViewState'
+import { useFleetCounts } from './features/fleet'
+import { useGitHubFresh } from './features/github'
 import { agentOutcome, markOutcomeSeen, NeedsYouQueue, rankNextThings, useAttentionMarks, useNeedsYouTriage, visibleNextThings } from './features/mission'
 import { failedWidgets, HUB_WIDGET, useWorkspace, watchExternalChanges, ZENTRALE_PAGE_ID } from './features/workspace'
 import { formatCost } from './utils/format'
@@ -86,7 +89,7 @@ watch(showLogin, (visible) => {
 const { canInstall, promptInstall } = useInstallPrompt()
 const { theme, toggleTheme } = useTheme()
 
-const { activeView, focusAfterNavigation, editAfterNavigation, dashboardLayout } = useViewState()
+const { activeView, focusAfterNavigation, editAfterNavigation } = useViewState()
 const workspace = useWorkspace()
 let stopWatching: (() => void) | undefined
 onMounted(() => {
@@ -101,14 +104,13 @@ onMounted(() => {
   void loadServerConfig()
 })
 
-const { agents, costTrend, filteredAgents, attentionAgents, attentionCount, pendingCapabilityDecisions, selectedAgent, isLoading, error, selectAgent, selectAgentWhenAvailable, startStream: startAgents } = useAgents({ autoStart: false })
+const { agents, costTrend, attentionAgents, pendingCapabilityDecisions, selectedAgent, isLoading, error, selectAgent, selectAgentWhenAvailable, startStream: startAgents } = useAgents({ autoStart: false })
 const { tasks, selectedTask, selectTask, startStream: startTasks } = useTasks({ autoStart: false })
 // The one usePendingPermissions(tasks) instance — provided below so every
 // consumer (the needs-you queue, the title count) reads the same cache.
 const pendingPermissions = usePendingPermissions(tasks, agents)
 provide(PENDING_PERMISSIONS, pendingPermissions)
 const { items: permissionItems, approve: approvePermission, deny: denyPermission, decide: decidePermission } = pendingPermissions
-const combinedAttentionCount = computed(() => attentionCount.value + permissionItems.value.length + pendingCapabilityDecisions.value.length)
 // Today's persisted spend — reuses the shared cost-summary logic so the footer
 // and Cost view agree. Distinct from totalCost (cost of agents running now).
 const { todayUsd, start: startTodayCost } = useTodayCost()
@@ -126,6 +128,9 @@ watch(
 )
 provide(NEEDS_YOU, needsYou)
 const needsYouCount = computed(() => needsYou.value.length)
+const fleetCounts = useFleetCounts()
+// Set after auth (below): the first call fetches the GitHub summary.
+const githubFresh = shallowRef<ComputedRef<number>>()
 const BASE_TITLE = document.title
 watchEffect(() => {
   document.title = needsYouCount.value ? `(${needsYouCount.value}) ${BASE_TITLE}` : BASE_TITLE
@@ -140,6 +145,7 @@ watch(loaded, (isLoaded) => {
     startMarks()
     startTasks()
     startTodayCost()
+    githubFresh.value = useGitHubFresh().fresh
     // Here, not only when a workspace page mounts: page titles and palette entries are needed on every view.
     void useWorkspace().load()
     fetchOnboardingStatus().then(() => {
@@ -225,12 +231,13 @@ const primary = computed(() => {
   }
 })
 
-// Today's numbers until the Fleet stream's useFleetCounts takes over: what needs
-// you when anything does, else how many agents run.
+// Fleet: what needs you (the visible needs-you list) when anything does, else how
+// many agents and cloud sessions Fleet lists. The sidebar hides zero counts.
 const navCounts = computed(() => ({
-  fleet: combinedAttentionCount.value > 0
-    ? { n: combinedAttentionCount.value, tone: 'signal' as const }
-    : { n: filteredAgents.value.length, tone: 'neutral' as const },
+  fleet: needsYouCount.value > 0
+    ? { n: needsYouCount.value, tone: 'signal' as const }
+    : { n: fleetCounts.total.value, tone: 'neutral' as const },
+  github: { n: githubFresh.value?.value ?? 0, tone: 'signal' as const },
   pipeline: { n: tasks.value.length, tone: 'neutral' as const },
 }))
 
@@ -300,15 +307,19 @@ function handleTriageKey(e: KeyboardEvent, key: string) {
   })
 }
 
-// Global shortcuts first, then n/a/d/⇧A on the triage band or needs-you list; c is fleet-only.
+// Global shortcuts first, then n/a/d/⇧A on the Fleet triage band or the needs-you list.
 function handleKeydown(e: KeyboardEvent) {
   handleSidebarShortcut(e)
 
   const isTyping = isTypingTarget(e.target)
   // key normalised so CapsLock doesn't break the lower-case shortcuts
   const key = e.key.toLowerCase()
+  // Any open modal/dialog (incl. Spotlight) suppresses the dock toggle and the single-key shortcuts.
+  const overlayOpen = selectedAgent.value || showSettings.value || showSpawnDialog.value
+    || showBacklogForm.value || showRefinementChat.value || activeConceptTask.value || showPlanReview.value || activePlanTask.value
+    || document.querySelector('[role="dialog"], [aria-modal="true"]') !== null
 
-  if (key === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping) {
+  if (key === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping && !overlayOpen) {
     e.preventDefault()
     dock.toggle()
     return
@@ -319,10 +330,6 @@ function handleKeydown(e: KeyboardEvent) {
     return
   }
 
-  // Any open modal/dialog (incl. Spotlight) suppresses the single-key shortcuts.
-  const overlayOpen = selectedAgent.value || showSettings.value || showSpawnDialog.value
-    || showBacklogForm.value || showRefinementChat.value || activeConceptTask.value || showPlanReview.value || activePlanTask.value
-    || document.querySelector('[role="dialog"], [aria-modal="true"]') !== null
   if (overlayOpen || isTyping || e.ctrlKey || e.metaKey || e.altKey)
     return
 
@@ -352,10 +359,6 @@ function handleKeydown(e: KeyboardEvent) {
   else if (key === 'd') {
     e.preventDefault()
     resolveFocused('denied')
-  }
-  else if (key === 'c') {
-    e.preventDefault()
-    dashboardLayout.value = dashboardLayout.value === 'cards' ? 'list' : 'cards'
   }
 }
 
@@ -497,6 +500,7 @@ onMounted(() => usageComposable.start())
           @approve="(taskId, ids, remember) => approvePermission(taskId, ids, remember)"
           @deny="(taskId, ids) => denyPermission(taskId, ids)"
           @decide="(taskId, ids, decision) => decidePermission(taskId, ids, decision)"
+          @navigate="(taskId: string) => navigateTo({ taskId })"
         />
 
         <PipelineBoard
@@ -571,6 +575,7 @@ onMounted(() => usageComposable.start())
       ref="spotlight"
       @navigate-task="task => openTask(task)"
       @navigate-agent="agent => selectAgent(agent)"
+      @new-agent="openSpawnDialog"
     />
   </div>
   <div v-else class="min-h-dvh bg-app" />

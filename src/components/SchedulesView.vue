@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import type { ScheduleView } from '../composables/useSchedules'
-import { computed, onMounted, ref, watch } from 'vue'
-import { CloudRoutinesSection } from '@/features/cloud'
+import { computed, ref, watch } from 'vue'
+import { CloudRoutinesPanel } from '@/features/cloud'
 import { useTasks } from '@/features/pipeline/composables/useTasks'
-import { useSettings } from '@/features/settings/composables/useSettings'
-import { PREVIEW_FEATURES_KEY } from '@/features/settings/settingLabels'
-import { parseBool } from '@/utils/parseBool'
 import { onPrimary } from '../composables/primaryAction'
 import { deleteSchedule, runScheduleNow, updateSchedule, useSchedules } from '../composables/useSchedules'
 import { toast } from '../composables/useToast'
@@ -19,10 +16,6 @@ import AppModal from './ui/AppModal.vue'
 
 const { schedules, isLoading, error } = useSchedules()
 const { tasks } = useTasks({ autoStart: false })
-
-const { items: settingItems, loading: settingsLoading, refetch: refetchSettings } = useSettings()
-onMounted(refetchSettings)
-const previewEnabled = computed(() => parseBool(settingItems.value.find(i => i.key === PREVIEW_FEATURES_KEY)?.value))
 
 const taskById = computed(() => new Map(tasks.value.map(t => [t.id, t])))
 function lastResult(s: ScheduleView) {
@@ -183,10 +176,7 @@ function toggleRuns(id: string) {
       <h2 id="cloud-routines-h" class="heading">
         Cloud routines
       </h2>
-      <CloudRoutinesSection v-if="previewEnabled" />
-      <p v-else-if="!settingsLoading" class="small muted" data-testid="cloud-routines-hint">
-        Cloud routines are a preview feature. Turn on Preview features in Settings › Advanced to use them.
-      </p>
+      <CloudRoutinesPanel />
     </section>
 
     <AppModal :open="showForm" labelled-by="schedule-form-title" @close="onCancel">
