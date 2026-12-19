@@ -234,7 +234,8 @@ const navCounts = computed(() => ({
   fleet: needsYouCount.value > 0
     ? { n: needsYouCount.value, tone: 'signal' as const }
     : { n: sourceCounts.value.fleetTotal, tone: 'neutral' as const },
-  github: { n: sourceCounts.value.githubFresh, tone: 'signal' as const },
+  // Fresh = updated since your last visit, not "needs you": neutral (spec principle 2).
+  github: { n: sourceCounts.value.githubFresh, tone: 'neutral' as const },
   pipeline: { n: openTaskCount(tasks.value), tone: 'neutral' as const },
 }))
 
