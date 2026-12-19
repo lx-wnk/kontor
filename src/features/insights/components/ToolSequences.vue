@@ -5,7 +5,7 @@ import { usePatterns } from '@/composables/usePatterns'
 const TOP = 5
 const SEPARATOR = ' → '
 
-const { patterns, isLoading, error } = usePatterns()
+const { patterns, isLoading, error, refresh } = usePatterns()
 
 const top = computed(() => [...patterns.value].sort((a, b) => b.frequency - a.frequency).slice(0, TOP))
 const max = computed(() => top.value[0]?.frequency ?? 0)
@@ -18,6 +18,15 @@ const max = computed(() => top.value[0]?.frequency ?? 0)
         Top tool sequences
       </h3>
       <span class="small muted">Three-tool runs across all sessions</span>
+      <button
+        type="button"
+        class="k-btn k-btn--ghost k-btn--sm ml-auto"
+        data-testid="tool-sequences-refresh"
+        :disabled="isLoading"
+        @click="refresh"
+      >
+        Refresh
+      </button>
     </div>
     <div class="p-2">
       <p v-if="error" role="alert" class="small text-danger-text px-4 py-2">

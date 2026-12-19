@@ -40,4 +40,13 @@ describe('toolSequences', () => {
     await flushPromises()
     expect(failed.find('[role="alert"]').text()).toContain('HTTP 500')
   })
+
+  it('asks the server to recompute the sequences from Refresh', async () => {
+    stubPatterns({ patterns: [] })
+    const w = mount(ToolSequences)
+    await flushPromises()
+    await w.get('[data-testid="tool-sequences-refresh"]').trigger('click')
+    await flushPromises()
+    expect(vi.mocked(fetch).mock.calls.some(([url, init]) => url === '/api/analytics/patterns/refresh' && init?.method === 'POST')).toBe(true)
+  })
 })

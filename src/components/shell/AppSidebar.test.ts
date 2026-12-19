@@ -125,8 +125,10 @@ describe('appSidebar', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: (_: string, fn: (e: { matches: boolean }) => void) => listeners.push(fn) }))
     try {
       const { AppSidebar, useSidebar } = await load()
-      useSidebar().togglePinned()
+      // A pin stored on a wide screen; togglePinned itself is a no-op while narrow.
+      useSidebar().pinned.value = true
       const w = mount(AppSidebar, { props })
+      expect(useSidebar().pinned.value).toBe(true)
       expect(w.get('[data-testid="sidebar-rail"]').classes()).toContain('w-[56px]')
       expect(w.get('nav').classes()).toContain('w-[56px]')
       expect(w.get('nav').classes()).not.toContain('w-[232px]')

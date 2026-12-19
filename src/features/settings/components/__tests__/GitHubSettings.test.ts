@@ -18,7 +18,7 @@ function fixture(tokenSource: string, token: string, repos: string, exclude = ''
     { key: 'github.tokenSource', type: 'enum', value: tokenSource, default: 'setting', apply: 'restart', category: 'github' },
     { key: 'github.token', type: 'string', value: token, default: '', apply: 'restart', category: 'github' },
     { key: 'github.repos', type: 'string', value: repos, default: '', apply: 'restart', category: 'github' },
-    { key: 'github.exclude', type: 'string', value: exclude, default: '', apply: 'restart', category: 'github' },
+    { key: 'github.exclude', type: 'string', value: exclude, default: '', apply: 'live', category: 'github' },
     { key: 'github.baseURL', type: 'string', value: 'https://api.github.com', default: 'https://api.github.com', apply: 'restart', category: 'github' },
   ] as SettingView[]
 }

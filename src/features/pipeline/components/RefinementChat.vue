@@ -304,7 +304,7 @@ function handleOptionClick(option: string) {
             <button
               v-for="chip in EXAMPLE_CHIPS"
               :key="chip"
-              class="px-4 py-2 rounded-full border border-line bg-raised cursor-pointer text-sm font-medium text-fg-mute transition-all hover:border-blue-400 dark:hover:border-blue-500 hover:bg-raised hover:-translate-y-px active:translate-y-0"
+              class="px-4 py-2 rounded-full border border-line bg-raised cursor-pointer text-sm font-medium text-fg-mute transition-all hover:border-accent hover:bg-raised hover:-translate-y-px active:translate-y-0"
               @click="inputText = chip"
             >
               {{ chip }}
@@ -357,7 +357,7 @@ function handleOptionClick(option: string) {
             v-for="(option, i) in lastAssistantOptions"
             :key="i"
             data-testid="prepared-answer"
-            class="px-4 py-2 rounded-full border border-line bg-raised cursor-pointer text-sm font-medium text-fg-mute transition-all hover:border-blue-400 dark:hover:border-blue-500 hover:bg-raised hover:-translate-y-px active:translate-y-0"
+            class="px-4 py-2 rounded-full border border-line bg-raised cursor-pointer text-sm font-medium text-fg-mute transition-all hover:border-accent hover:bg-raised hover:-translate-y-px active:translate-y-0"
             @click="handleOptionClick(option)"
           >
             {{ option }}
@@ -386,7 +386,7 @@ function handleOptionClick(option: string) {
             alt="attachment"
           >
           <button
-            class="absolute -top-1.5 -right-1.5 w-[18px] h-[18px] rounded-full bg-raised border border-line-strong text-fg-mute text-[0.625rem] cursor-pointer flex items-center justify-center leading-none p-0 hover:bg-red-500 hover:text-white hover:border-red-500"
+            class="absolute -top-1.5 -right-1.5 w-[18px] h-[18px] rounded-full bg-raised border border-line-strong text-fg-mute text-[0.625rem] cursor-pointer flex items-center justify-center leading-none p-0 hover:bg-danger hover:text-on-danger hover:border-danger-line"
             @click="removeImage(idx)"
           >
             ✕
@@ -397,7 +397,7 @@ function handleOptionClick(option: string) {
       <!-- Input bar -->
       <div class="flex gap-2 px-5 py-2.5 pb-3.5 border-t border-line shrink-0 items-end">
         <button
-          class="w-9 h-9 rounded-xl shrink-0 bg-raised border border-line text-slate-400 text-lg cursor-pointer flex items-center justify-center transition-colors hover:enabled:border-blue-400 hover:enabled:text-blue-400 disabled:opacity-35 disabled:cursor-default"
+          class="w-9 h-9 rounded-xl shrink-0 bg-raised border border-line text-slate-400 text-lg cursor-pointer flex items-center justify-center transition-colors hover:enabled:border-accent hover:enabled:text-accent disabled:opacity-35 disabled:cursor-default"
           title="Attach image"
           :disabled="isStreaming"
           @click="fileInputEl?.click()"
@@ -437,7 +437,10 @@ function handleOptionClick(option: string) {
           ✓
         </button>
         <button
-          class="w-10 h-10 rounded-xl bg-blue-500 text-white border-none cursor-pointer text-base flex items-center justify-center transition-all hover:enabled:opacity-85 hover:enabled:-translate-y-px disabled:opacity-35 disabled:cursor-default shrink-0"
+          type="button"
+          aria-label="Send"
+          data-testid="refinement-send"
+          class="w-10 h-10 rounded-xl bg-accent text-accent-contrast border-none cursor-pointer text-base flex items-center justify-center transition-all hover:enabled:opacity-85 hover:enabled:-translate-y-px disabled:opacity-35 disabled:cursor-default shrink-0"
           :disabled="isStreaming || slotBusy || (!inputText.trim() && !pendingImages.length)"
           @click="handleSend"
         >
