@@ -64,6 +64,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - The hub and the Ops board are called *Hub* and *Ops board* in their labels, tile title and messages, including to screen readers, instead of *Zentrale*, which is the landing page.
 - PRIVACY.md lists every route that reads the Obsidian vault, including the Know-how note route that sends note bodies to the browser.
 - Settings › General › Updates, PRIVACY.md and the install guide say **Check for updates** is under Settings › Advanced › Raw keys, where it is, instead of *Server*.
+- **The macOS app finds the CLIs you installed.** Opened from Finder it inherited launchd's minimal `PATH`, so `claude` (and `gh`, `npx`) were not found and Fleet listed no claude.ai session for any account. At startup the app now reads your login shell's `PATH` and puts it first; if the shell gives none, it adds `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin` where they exist.
 
 ## [0.3.0] - 2026-12-18
 

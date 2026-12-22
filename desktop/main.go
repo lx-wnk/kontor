@@ -52,6 +52,9 @@ func main() {
 		return
 	}
 
+	// Before the server starts, so every child it runs (claude, gh, git, npx) inherits it.
+	importLoginShellPath()
+
 	// Binding comes first and the address is held from here on. A probe that
 	// released it would leave the whole config/plugin/database startup window
 	// open, so two launches could both pass it and the loser would then adopt
