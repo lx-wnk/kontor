@@ -23,9 +23,13 @@ config directory (applies after a restart).
 
 Finder also starts the app with launchd's minimal `PATH` (`/usr/bin:/bin:/usr/sbin:/sbin`), which
 would hide `claude`, `gh`, `npx` and other CLIs you installed elsewhere. At startup the app runs your
-login shell (`$SHELL`, else `/bin/zsh`) once as `-l -i -c` with a 5 s timeout and puts that shell's
-`PATH` in front of its own, so every CLI the server starts is found as in a terminal. If the shell
-fails, times out or prints no `PATH`, the app instead appends whichever of `~/.local/bin`,
+login shell (`$SHELL` if it is an absolute path, else `/bin/zsh`) once as `-l -i -c` and puts that
+shell's `PATH` in front of its own, so every CLI the server starts is found as in a terminal. Your
+login and rc files (`~/.zprofile`, `~/.zshrc`, …) therefore run once at each launch, before the window
+opens: usually well under a second, at most 5 s, after which the shell and everything it started are
+stopped. Whatever they do runs as Kontor, so a macOS permission prompt (for example access to
+Documents) or a password-manager dialog can appear at launch. If the shell
+fails, times out or prints no absolute `PATH`, the app instead appends whichever of `~/.local/bin`,
 `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin` exist, and logs one line. `kontor serve`
 started from a terminal is unchanged. See [Troubleshooting](troubleshooting.md#the-claude-cli-is-not-found).
 

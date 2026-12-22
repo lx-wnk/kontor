@@ -17,20 +17,28 @@ const pathMarker = "__KONTOR_LOGIN_PATH__"
 // pathCommand is constant: no user input reaches the shell.
 const pathCommand = `printf '` + pathMarker + `%s` + pathMarker + `' "$PATH"`
 
-// loginShellTimeout bounds the login shell; a slow rc file must not hold up startup.
-const loginShellTimeout = 5 * time.Second
+// loginShellTimeout plus loginShellWaitDelay bound the login shell at 5 s in all;
+// a slow rc file must not hold up startup.
+const (
+	loginShellTimeout   = 4 * time.Second
+	loginShellWaitDelay = time.Second
+)
 
 // importLoginShellPath gives this process, and every child the server starts,
 // the PATH the user's login shell has. An app opened from Finder inherits
 // launchd's minimal PATH, so claude, gh, npx and friends would not be found.
 // It never fails: without the shell's PATH it appends the well-known bin dirs.
 func importLoginShellPath() {
-	shell := os.Getenv("SHELL")
-	if shell == "" {
-		shell = "/bin/zsh"
-	}
 	home, _ := os.UserHomeDir()
-	_ = os.Setenv("PATH", resolvePath(shell, os.Getenv("PATH"), home, loginShellTimeout))
+	_ = os.Setenv("PATH", resolvePath(loginShell(), os.Getenv("PATH"), home, loginShellTimeout))
+}
+
+// loginShell is $SHELL, or /bin/zsh when it is unset or not an absolute path.
+func loginShell() string {
+	if shell := os.Getenv("SHELL"); filepath.IsAbs(shell) {
+		return shell
+	}
+	return "/bin/zsh"
 }
 
 // resolvePath is the shell's PATH followed by current, or current plus the
@@ -66,13 +74,17 @@ func loginShellPath(shell string, timeout time.Duration) (string, error) {
 	// #nosec G204 -- shell is the user's own $SHELL and the command is constant.
 	cmd := exec.CommandContext(ctx, shell, "-l", "-i", "-c", pathCommand)
 	cmd.Env = append(os.Environ(), "TERM=dumb")
-	// A child the rc files left running may hold stdout open; don't wait on it.
-	cmd.WaitDelay = time.Second
+	// The timeout kills the whole group, so nothing the rc files started outlives it.
+	killGroupOnCancel(cmd)
+	// A job the rc files left running may hold stdout open; don't wait on it.
+	cmd.WaitDelay = loginShellWaitDelay
 	out, err := cmd.Output() // stdin is nil, so the shell reads /dev/null
-	if err != nil {
+	// The markers prove the command ran, even when a lingering job made Output fail.
+	path, perr := parseMarkedPath(string(out))
+	if perr != nil && err != nil {
 		return "", err
 	}
-	return parseMarkedPath(string(out))
+	return path, perr
 }
 
 // parseMarkedPath returns the text between the first two markers.
@@ -82,8 +94,12 @@ func parseMarkedPath(out string) (string, error) {
 		return "", errors.New("no PATH marker in the login shell's output")
 	}
 	path, _, ok := strings.Cut(rest, pathMarker)
-	if !ok || path == "" {
+	if !ok {
 		return "", errors.New("no PATH between the markers in the login shell's output")
+	}
+	// A shell without POSIX "$PATH" expansion (nushell) prints the literal; nothing absolute is usable.
+	if mergePath(path) == "" {
+		return "", errors.New("the login shell's PATH holds no absolute directory")
 	}
 	return path, nil
 }
