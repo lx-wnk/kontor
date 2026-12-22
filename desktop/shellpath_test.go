@@ -87,7 +87,8 @@ func TestResolvePathFallsBackToExistingWellKnownDirs(t *testing.T) {
 		"timeout":           fakeShell(t, "sleep 30 &\necho $! > '"+pidFile+"'\nwait\n"),
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := resolvePath(shell, "/usr/bin:/bin", home, 200*time.Millisecond)
+			// 1 s, so even a loaded machine writes the pidfile before the timeout fires.
+			got := resolvePath(shell, "/usr/bin:/bin", home, time.Second)
 			if !strings.HasPrefix(got, "/usr/bin:/bin:"+local) {
 				t.Fatalf("resolvePath = %q, want the current PATH then %s", got, local)
 			}
