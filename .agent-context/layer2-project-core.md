@@ -23,7 +23,7 @@
 |---|---|---|
 | Shared validation (client + server) | `src/utils/validation.ts` | `SLUG_RE`, `SLUG_PATTERN_MESSAGE`, `slugify()` |
 | Shared type constants | `src/types.ts` | `AGENT_STATUSES`, `AgentStatus` |
-| Shared UI utilities | `src/utils/format.ts`, `src/utils/sse.ts` | `formatCost`, `SSE_RETRY_DELAY_MS` |
+| Shared UI utilities | `src/utils/format.ts`, `src/utils/sse.ts` | `formatCost`, `homeRelative` (home dir as `~`), `SSE_RETRY_DELAY_MS` |
 | Shared form helper text (client) | `src/utils/slugHint.ts` | `SLUG_FORMAT_HINT`, `derivedSlugHint` |
 | Shared model/config lists | `src/utils/models.ts` | `AVAILABLE_MODELS`, `latestModel` |
 | Claude model catalog + default models (Go) | `server/internal/claudemodel/catalog.go` | `IDs`, `IsKnown`, `Latest` — never pin a default model ID |
@@ -61,7 +61,7 @@
 | Cloud CLI child env allow-list + timeouts (Go) | `server/internal/cloud/runner.go` | `childEnvKeys`, `childEnvLocalePrefix`, `DefaultSendTimeout`, `DefaultAuthTimeout`, `DefaultStartTimeout` |
 | Cloud session start rules (Go) | `server/internal/api/cloudsessions/handler.go` | `validateDescription`, `startTitle`, `maxDescriptionBytes`, `maxStartTitleRunes` |
 | Typed SSE broadcaster + cloud event types (Go) | `server/internal/sse/typed_broadcaster.go` | `TypedBroadcaster[E]`, `CloudSessionEvent`, `CloudSessionCreated/Updated/Deleted` |
-| Cloud session API types (client; hand-kept parity with `server/internal/api/cloudsessions/handler.go` `SessionView`, `accounts.go` `accountView` and `remoteAccountView`, and `server/internal/cloud/list.go` `RemoteSession`) | `src/features/cloud/composables/useCloudSessions.ts` | `CloudSessionView`, `CloudAccount`, `CloudSessionEvent`, `StartCloudSessionInput`, `StartUnconfirmedError` (Go side: `createBody`), `RemoteCloudSession`, `RemoteCloudAccount` |
+| Cloud session API types (client; hand-kept parity with `server/internal/api/cloudsessions/handler.go` `SessionView`, `accounts.go` `accountView` and `remoteAccountView`, and `server/internal/cloud/list.go` `RemoteSession`) | `src/features/cloud/composables/useCloudSessions.ts` | `CloudSessionView`, `CloudAccount`, `CloudAccountErrorCode` (Go `errorCodeClaudeNotFound` in `accounts.go`), `CloudSessionEvent`, `StartCloudSessionInput`, `StartUnconfirmedError` (Go side: `createBody`), `RemoteCloudSession`, `RemoteCloudAccount` |
 | Cloud routine API types (client; hand-kept parity with `server/internal/api/cloudroutines/handler.go` `routineView`) | `src/features/cloud/composables/useCloudRoutines.ts` | `CloudRoutineView`, `FireFailedError`, `FireUnconfirmedError` |
 | Insights API types (client; hand-kept parity with `server/internal/api/insights/handler.go` `totals`, `summaryResponse`, `sessionRow`, `sessionsResponse`, `projectRow`) | `src/features/insights/insightsApi.ts` | `InsightsSummary`, `InsightsSessionRow`, `InsightsSessionsPage`, `InsightsProject`, `presetRange` |
 | GitHub summary API types (client; hand-kept parity with `server/internal/api/github/handler.go` `pullRequestView`, `issueView`, `checksView`, `repoSummary`) | `src/features/cockpit/composables/useGitHubSummary.ts` | `GitHubPullRequest`, `GitHubIssue`, `GitHubChecks`, `GitHubRepoSummary` |
@@ -86,7 +86,7 @@
 | Note title rule | `src/features/hub/composables/useObsidianGraph.ts` | `titleOf` (exported by the hub barrel) |
 | Kontor session state labels | `src/features/mission/composables/useKontorSession.ts` | `KONTOR_STATE_LABELS` |
 | Zentrale headline and card rules | `src/features/zentrale/zentrale.ts` | `heroHeadline`, `heroSummary`, `githubCounts`, `recentWrites`, `liveAgents`, `liveStatus`, `agentLabel` |
-| Fleet rows and status labels | `src/features/fleet/fleetRows.ts` | `FleetRow`, `agentRow`, `cloudRows`, `FLEET_STATUS_LABEL` |
+| Fleet rows and status labels | `src/features/fleet/fleetRows.ts` | `FleetRow`, `agentRow`, `cloudRows`, `FLEET_STATUS_LABEL`, `accountLabel` (an account dir as a notice reads it) |
 | Fleet sidebar count | `src/features/fleet/useFleetCounts.ts` | `useFleetCounts` (`total`; `needsYou` is the chip count, not the nav badge — the badge is App's visible needs-you list) |
 | GitHub fresh items + seen-at | `src/features/github/useGitHubInbox.ts` | `useGitHubFresh`, `SEEN_AT_KEY` (`github-seen-at`) |
 | View to page id mapping | `src/composables/useViewState.ts` | `pageIdOf`, `pageView` (the zentrale page id maps to `page:zentrale`, the Ops board; the `zentrale` view is the fixed Zentrale page) |

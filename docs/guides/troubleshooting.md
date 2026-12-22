@@ -20,6 +20,15 @@ The status bar warns when the running build is older than the source it was buil
 | launchd | `KeepAlive` in the plist |
 | Wrapper loop | `while true; do ./bin/kontor serve; done` |
 
+## The claude CLI is not found
+
+Fleet then says *Kontor can't find the claude CLI* for each account and lists none of its claude.ai
+sessions. Kontor looks `claude` up on the server's own `PATH`. The macOS app reads your login shell's
+`PATH` at startup and, failing that, adds `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin` and
+`/usr/local/bin` ([Desktop app](desktop.md)). If `claude` lives somewhere else, add that directory to
+`PATH` in your shell's login or rc file (for zsh, `~/.zprofile` or `~/.zshrc`) and restart Kontor, or
+start Kontor once from a terminal where `which claude` works.
+
 ## Locked out?
 
 A bad `auth.mode` or a broken `auth_provider` plugin can lock you out of the UI. The CLI edits the SQLite database directly, so it works even while the server is down:

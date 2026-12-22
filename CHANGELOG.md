@@ -64,6 +64,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - The hub and the Ops board are called *Hub* and *Ops board* in their labels, tile title and messages, including to screen readers, instead of *Zentrale*, which is the landing page.
 - PRIVACY.md lists every route that reads the Obsidian vault, including the Know-how note route that sends note bodies to the browser.
 - Settings › General › Updates, PRIVACY.md and the install guide say **Check for updates** is under Settings › Advanced › Raw keys, where it is, instead of *Server*.
+- **The macOS app finds the CLIs you installed.** Opened from Finder it inherited launchd's minimal `PATH`, so `claude` (and `gh`, `npx`) were not found and Fleet listed no claude.ai session for any account. At startup the app now runs your login shell once (its rc files included, at most 5 s), reads its `PATH` and puts it first; if the shell gives none, it adds `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin` where they exist.
+- **Fleet shows each account's error once.** The account notice and the session-list notice repeated the same failure; they are now one notice per account, labelled *Default account*, `~/…` or the directory's name (the full path on hover). A missing claude CLI says what to do, keyed on the new `errorCode` (`claude_not_found`) in `/api/cloud-accounts` and `/api/cloud-accounts/sessions`.
 
 ## [0.3.0] - 2026-12-18
 

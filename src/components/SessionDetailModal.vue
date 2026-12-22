@@ -3,7 +3,7 @@ import type { OutputMessage } from '../types'
 import { nextTick, onUnmounted, ref, watch } from 'vue'
 import { toast } from '../composables/useToast'
 import { errorMessage } from '../utils/errorMessage'
-import { formatCost, formatRelativeThenDate, shortModel } from '../utils/format'
+import { formatCost, formatRelativeThenDate, homeRelative, shortModel } from '../utils/format'
 import AppModal from './ui/AppModal.vue'
 
 interface SessionInfo {
@@ -42,9 +42,7 @@ onUnmounted(() => {
 })
 
 function shortenPath(path: string): string {
-  if (props.homeDir && path.startsWith(props.homeDir))
-    return `~${path.slice(props.homeDir.length)}`
-  return path
+  return homeRelative(path, props.homeDir)
 }
 
 async function fetchMessages(sessionId: string) {

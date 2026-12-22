@@ -3,6 +3,7 @@ package cloudsessions
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,6 +25,7 @@ type accountRow struct {
 	Ready     bool              `json:"ready"`
 	LoginHint string            `json:"loginHint"`
 	Error     string            `json:"error"`
+	ErrorCode string            `json:"errorCode"`
 }
 
 func (f *fixture) accounts(t *testing.T, query string) []accountRow {
@@ -122,6 +124,25 @@ func TestCloudAccounts_FailingLookupGivesNullAuthAndStill200(t *testing.T) {
 	require.Equal(t, "claude auth status exploded", raw[0]["error"])
 	require.Equal(t, false, raw[0]["ready"])
 	require.NotEmpty(t, raw[0]["loginHint"])
+	require.NotContains(t, raw[0], "errorCode", "only a known error carries a code")
+}
+
+func TestCloudAccounts_MissingClaudeCarriesAnErrorCodeOnBothRoutes(t *testing.T) {
+	f := newFixture(t)
+	f.cli.authErr = fmt.Errorf("auth: %w", cloud.ErrClaudeNotFound)
+
+	rows := f.accounts(t, "")
+	require.Len(t, rows, 1)
+	require.Equal(t, "claude_not_found", rows[0].ErrorCode)
+	remote := f.remoteSessions(t, "")
+	require.Len(t, remote, 1)
+	require.Equal(t, "claude_not_found", remote[0].ErrorCode)
+
+	f.cli.authErr = nil
+	f.cli.auth = cloud.AuthStatus{LoggedIn: true, AuthMethod: "claude.ai"}
+	f.cli.listErr = cloud.ErrClaudeNotFound
+	remote = f.remoteSessions(t, "")
+	require.Equal(t, "claude_not_found", remote[0].ErrorCode)
 }
 
 func TestCloudAccounts_ReusesReadyResultWithoutRefresh(t *testing.T) {
@@ -179,6 +200,7 @@ type remoteRow struct {
 	Sessions  []cloud.RemoteSession `json:"sessions"`
 	More      bool                  `json:"more"`
 	Error     string                `json:"error"`
+	ErrorCode string                `json:"errorCode"`
 }
 
 func (f *fixture) remoteSessions(t *testing.T, query string) []remoteRow {

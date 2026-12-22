@@ -4,7 +4,7 @@ import type { FleetItem } from '@/utils/agentGroup'
 import { SPAWNER_SOURCE_ENV } from '@/types'
 import { agentProjectKey, isNeedsYou } from '@/utils/agentGroup'
 import { attentionFor } from '@/utils/attention'
-import { secondsSince, shortModel } from '@/utils/format'
+import { homeRelative, secondsSince, shortModel } from '@/utils/format'
 import { friendlyProjectName } from '@/utils/friendlyProjectName'
 import { agentDisplayStatus } from '@/utils/statusColors'
 
@@ -86,6 +86,14 @@ export function agentRow(agent: Agent, secs: number | null): FleetRow {
 }
 
 const accountName = (configDir: string) => configDir.split('/').filter(Boolean).at(-1) ?? 'default'
+
+/** How an account reads in a notice: "Default account", `~/…` under home, else its last path segment. */
+export function accountLabel(configDir: string, home: string): string {
+  if (!configDir)
+    return 'Default account'
+  const short = homeRelative(configDir, home)
+  return short === configDir ? accountName(configDir) : short
+}
 const isRunning = (s: RemoteCloudSession) => s.status === 'running' || s.workerStatus === 'running'
 const repoName = (repository: string) => repository.split('/').at(-1) ?? repository
 

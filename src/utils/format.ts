@@ -149,3 +149,10 @@ export function formatRelativeThenDate(iso: string | null | undefined, nowMs: nu
     return `${Math.round(diffH / 24)}d ago`
   return new Date(t).toLocaleDateString()
 }
+
+/** path with the home directory shown as `~`; path itself when home is unknown or not its parent. */
+export function homeRelative(path: string, home: string): string {
+  if (home && (path === home || path.startsWith(`${home}/`)))
+    return `~${path.slice(home.length)}`
+  return path
+}

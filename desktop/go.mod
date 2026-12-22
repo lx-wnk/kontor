@@ -3,6 +3,7 @@ module github.com/lx-wnk/kontor/desktop
 go 1.26.0
 
 require (
+	github.com/creack/pty v1.1.24
 	github.com/lx-wnk/kontor/server v0.0.0
 	github.com/wailsapp/wails/v2 v2.17.2
 )
@@ -18,7 +19,6 @@ require (
 	github.com/bmatcuk/doublestar v1.3.4 // indirect
 	github.com/coder/acp-go-sdk v0.13.5 // indirect
 	github.com/coder/websocket v1.8.16 // indirect
-	github.com/creack/pty v1.1.24 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
