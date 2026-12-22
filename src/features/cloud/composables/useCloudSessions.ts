@@ -34,7 +34,12 @@ export interface CloudAccount {
   ready: boolean
   loginHint: string
   error?: string
+  /** Set when error is a known one; Go `errorCode` in accounts.go. */
+  errorCode?: CloudAccountErrorCode
 }
+
+/** Go `errorCodeClaudeNotFound`: the server could not find the claude CLI. */
+export type CloudAccountErrorCode = 'claude_not_found'
 
 export interface CloudSessionEvent {
   type: 'cloud_session_created' | 'cloud_session_updated' | 'cloud_session_deleted'
@@ -251,6 +256,7 @@ export interface RemoteCloudAccount {
   sessions: RemoteCloudSession[]
   more: boolean
   error?: string
+  errorCode?: CloudAccountErrorCode
 }
 
 const remoteAccounts = shallowRef<RemoteCloudAccount[]>([])

@@ -428,8 +428,36 @@ describe('fleetView cloud controls', () => {
     const wrapper = mountView()
     const notices = wrapper.findAll('[data-testid="fleet-account-notice"]')
     expect(notices[0]!.text()).toContain('claude auth login')
-    expect(notices[1]!.text()).toContain('lookup failed')
+    expect(notices[1]!.text()).toBe('.claude: lookup failed')
     expect(notices[1]!.attributes('role')).toBe('alert')
+    expect(notices[1]!.get('[title]').attributes('title')).toBe('/home/b/.claude')
+    wrapper.unmount()
+  })
+
+  it('shows an account error once, even when the session list reports it too', () => {
+    const missing = 'the claude CLI is not on PATH'
+    accounts.value = [
+      { ...account, configDir: '', ready: false, error: missing, errorCode: 'claude_not_found' },
+      { ...account, configDir: '/home/a/.claude-work', ready: false, error: missing, errorCode: 'claude_not_found' },
+    ]
+    remoteAccounts.value = [
+      { configDir: '', more: false, sessions: [], error: missing, errorCode: 'claude_not_found' },
+      { configDir: '/home/a/.claude-work', more: false, sessions: [], error: missing, errorCode: 'claude_not_found' },
+    ]
+    const wrapper = mountView()
+    const text = wrapper.findAll('[data-testid="fleet-account-notice"]').map(n => n.text())
+    const hint = 'Kontor can\'t find the claude CLI. Install Claude Code, or start Kontor once from a terminal.'
+    expect(text).toEqual([`Default account: ${hint}`, `.claude-work: ${hint}`])
+    wrapper.unmount()
+  })
+
+  it('does not repeat the remote "not signed in" error under the sign-in notice', () => {
+    accounts.value = [{ ...account, ready: false }]
+    remoteAccounts.value = [{ configDir: account.configDir, more: false, sessions: [], error: 'not signed in with claude.ai' }]
+    const wrapper = mountView()
+    const notices = wrapper.findAll('[data-testid="fleet-account-notice"]')
+    expect(notices).toHaveLength(1)
+    expect(notices[0]!.text()).toContain('claude auth login')
     wrapper.unmount()
   })
 
@@ -439,8 +467,9 @@ describe('fleetView cloud controls', () => {
       { configDir: '/b', more: false, sessions: [], error: 'started inside a Claude Code session' },
     ]
     const wrapper = mountView()
-    const text = wrapper.findAll('[data-testid="remote-account-notice"]').map(n => n.text())
-    expect(text).toEqual(['claude.ai holds more sessions than Kontor read.', 'started inside a Claude Code session'])
+    const notices = wrapper.findAll('[data-testid="fleet-account-notice"]')
+    expect(notices.map(n => n.text())).toEqual(['a: claude.ai holds more sessions than Kontor read.', 'b: started inside a Claude Code session'])
+    expect(notices.map(n => n.attributes('role'))).toEqual([undefined, 'alert'])
     wrapper.unmount()
   })
 })

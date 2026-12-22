@@ -1,7 +1,7 @@
 import type { CloudAccount, CloudSessionView, RemoteCloudAccount, RemoteCloudSession } from '@/features/cloud/composables/useCloudSessions'
 import type { Agent } from '@/types'
 import { describe, expect, it } from 'vitest'
-import { agentRow, cloudRows } from '../fleetRows'
+import { accountLabel, agentRow, cloudRows } from '../fleetRows'
 
 function makeAgent(overrides: Partial<Agent> = {}): Agent {
   return {
@@ -159,6 +159,11 @@ describe('cloudRows', () => {
     expect(row).toMatchObject({ kind: 'remote', where: 'Remote control · offline', cost: null })
   })
 
+  it('a session of an unknown environment or origin, a Cowork one say, is still a Cloud row', () => {
+    const rows = cloudRows([], [account], [remoteAccount([makeRemote('cw', { environmentKind: 'cowork', origin: 'claude_desktop' }), makeRemote('bare', { environmentKind: '' })])])
+    expect(rows.map(r => [r.key, r.kind])).toEqual([['cw', 'cloud'], ['bare', 'cloud']])
+  })
+
   it('a running claude.ai session is working and an archived one says so', () => {
     const rows = cloudRows([], [account], [remoteAccount([makeRemote('r1', { workerStatus: 'running' }), makeRemote('r2', { lifecycleStatus: 'archived' })])])
     expect(rows.map(r => [r.status, r.doing])).toEqual([['working', 'lx-wnk/kontor · main'], ['idle', 'Archived']])
@@ -167,5 +172,14 @@ describe('cloudRows', () => {
   it('a remote session carries the account spawner for tracking', () => {
     const [row] = cloudRows([], [account], [remoteAccount([makeRemote('r1')])])
     expect(row).toMatchObject({ spawnerId: 'sp1', spawnerName: 'Claude Code · work', remote: { id: 'r1' } })
+  })
+})
+
+describe('accountLabel', () => {
+  it('reads the default account, a dir under home as ~/…, and any other dir by its last segment', () => {
+    expect(accountLabel('', '/home/me')).toBe('Default account')
+    expect(accountLabel('/home/me/.claude-work', '/home/me')).toBe('~/.claude-work')
+    expect(accountLabel('/home/meg/.claude', '/home/me')).toBe('.claude')
+    expect(accountLabel('/home/me/.claude-work', '')).toBe('.claude-work')
   })
 })

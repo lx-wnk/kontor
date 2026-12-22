@@ -3,6 +3,7 @@ package cloudsessions
 import (
 	"cmp"
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 
@@ -23,6 +24,18 @@ type accountView struct {
 	Ready     bool              `json:"ready"`
 	LoginHint string            `json:"loginHint"`
 	Error     string            `json:"error,omitempty"`
+	ErrorCode string            `json:"errorCode,omitempty"`
+}
+
+// errorCodeClaudeNotFound marks an account error that is cloud.ErrClaudeNotFound,
+// so the client can say what to do without matching the message.
+const errorCodeClaudeNotFound = "claude_not_found"
+
+func errorCode(err error) string {
+	if errors.Is(err, cloud.ErrClaudeNotFound) {
+		return errorCodeClaudeNotFound
+	}
+	return ""
 }
 
 // claudeAccount is one CLAUDE_CONFIG_DIR value and the claude spawners that use it.
@@ -89,7 +102,7 @@ func (h *Handler) Accounts(w http.ResponseWriter, r *http.Request) error {
 			row.Spawners = append(row.Spawners, accountSpawner{ID: sp.ID, Name: sp.Name})
 		}
 		if st, err := h.auth.Get(r.Context(), first, refresh); err != nil {
-			row.Error = err.Error()
+			row.Error, row.ErrorCode = err.Error(), errorCode(err)
 		} else {
 			row.Auth = &st
 			row.Ready = st.CloudReady()
@@ -105,6 +118,7 @@ type remoteAccountView struct {
 	Sessions  []cloud.RemoteSession `json:"sessions"`
 	More      bool                  `json:"more"`
 	Error     string                `json:"error,omitempty"`
+	ErrorCode string                `json:"errorCode,omitempty"`
 }
 
 const archivedLifecycle = "archived"
@@ -132,7 +146,7 @@ func (h *Handler) RemoteSessions(w http.ResponseWriter, r *http.Request) error {
 		rows[i] = row
 		st, err := h.auth.Get(r.Context(), first, false)
 		if err != nil {
-			rows[i].Error = err.Error()
+			rows[i].Error, rows[i].ErrorCode = err.Error(), errorCode(err)
 			continue
 		}
 		if !st.CloudReady() {
@@ -141,7 +155,7 @@ func (h *Handler) RemoteSessions(w http.ResponseWriter, r *http.Request) error {
 		}
 		list, err := h.lists.Get(r.Context(), first, refresh)
 		if err != nil {
-			rows[i].Error = err.Error()
+			rows[i].Error, rows[i].ErrorCode = err.Error(), errorCode(err)
 			continue
 		}
 		rows[i].More = list.More

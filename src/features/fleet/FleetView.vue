@@ -9,6 +9,7 @@ import AutoApprovingStrip from '@/components/AutoApprovingStrip.vue'
 import ChannelScriptCallout from '@/components/shell/ChannelScriptCallout.vue'
 import { fleetFocusKey } from '@/composables/crossLinks'
 import { useNow } from '@/composables/useNow'
+import { useServerConfig } from '@/composables/useServerConfig'
 import { useSpawners } from '@/composables/useSpawners'
 import { useViewState } from '@/composables/useViewState'
 import { AgentTriageBand, useAgents } from '@/features/agents'
@@ -20,7 +21,7 @@ import FleetChips from './FleetChips.vue'
 import FleetDetail from './FleetDetail.vue'
 import FleetImportForm from './FleetImportForm.vue'
 import FleetListRow from './FleetListRow.vue'
-import { agentRow, cloudRows } from './fleetRows'
+import { accountLabel, agentRow, cloudRows } from './fleetRows'
 import FleetToolbar from './FleetToolbar.vue'
 import './fleet.css'
 
@@ -212,10 +213,26 @@ async function refetchForUnknownSpawners() {
 }
 watch([sessions, accounts, accountsLoading], refetchForUnknownSpawners, { immediate: true })
 
-const accountNotices = computed(() => accounts.value
-  .filter(a => !a.ready)
-  .map(a => ({ key: a.configDir, error: a.error ?? '', hint: a.loginHint, label: a.configDir || 'default account' })))
-const remoteNotices = computed(() => remoteAccounts.value.filter(a => a.error || a.more))
+const { homedir } = useServerConfig()
+const CLAUDE_NOT_FOUND = 'Kontor can\'t find the claude CLI. Install Claude Code, or start Kontor once from a terminal.'
+// One notice per account: both lists report the same lookup failure, so an error shows once.
+const accountNotices = computed(() => {
+  const dirs = new Set([...accounts.value.map(a => a.configDir), ...remoteAccounts.value.map(a => a.configDir)])
+  return [...dirs].flatMap((dir) => {
+    const account = accounts.value.find(a => a.configDir === dir)
+    const remote = remoteAccounts.value.find(a => a.configDir === dir)
+    const head = { key: dir, label: accountLabel(dir, homedir.value), title: dir || undefined, hint: '', message: '', alert: false }
+    // Not signed in: the remote list's own "not signed in" error would only repeat it.
+    if (account && !account.ready && !account.error)
+      return [{ ...head, hint: account.loginHint }]
+    const failed = account?.error ? account : remote?.error ? remote : undefined
+    if (failed)
+      return [{ ...head, alert: true, message: failed.errorCode === 'claude_not_found' ? CLAUDE_NOT_FOUND : failed.error! }]
+    if (remote?.more)
+      return [{ ...head, message: 'claude.ai holds more sessions than Kontor read.' }]
+    return []
+  })
+})
 </script>
 
 <template>
@@ -269,10 +286,11 @@ const remoteNotices = computed(() => remoteAccounts.value.filter(a => a.error ||
       <CloudStartForm v-if="formsOpen === 'start'" :spawners="spawners" />
       <FleetImportForm v-else-if="formsOpen === 'import'" :spawners="spawners" />
 
-      <div v-for="n in accountNotices" :key="n.key" class="k-notice k-notice--info" :role="n.error ? 'alert' : undefined" data-testid="fleet-account-notice">
+      <div v-for="n in accountNotices" :key="n.key" class="k-notice k-notice--info" :role="n.alert ? 'alert' : undefined" data-testid="fleet-account-notice">
         <span class="flex-1">
-          <template v-if="n.error">{{ n.label }}: {{ n.error }}</template>
-          <template v-else>Not signed in with claude.ai ({{ n.label }}). Run: <code class="mono-small">{{ n.hint }}</code></template>
+          <span :title="n.title">{{ n.label }}</span>:
+          <template v-if="n.hint">not signed in with claude.ai. Run: <code class="mono-small">{{ n.hint }}</code></template>
+          <template v-else>{{ n.message }}</template>
         </span>
       </div>
       <div v-if="filter === 'cloud'" class="k-notice k-notice--info" data-testid="fleet-cloud-notice">
@@ -281,14 +299,6 @@ const remoteNotices = computed(() => remoteAccounts.value.filter(a => a.error ||
           Import session
         </button>
       </div>
-      <p v-for="a in remoteNotices" :key="a.configDir" class="small text-fg-mute" :role="a.error ? 'alert' : undefined" data-testid="remote-account-notice">
-        <template v-if="a.error">
-          {{ a.error }}
-        </template>
-        <template v-else>
-          claude.ai holds more sessions than Kontor read.
-        </template>
-      </p>
 
       <div ref="listEl" class="fleet__scroll" tabindex="-1" data-testid="fleet-list">
         <div v-if="chipEmptied" role="status" class="fleet-empty">
