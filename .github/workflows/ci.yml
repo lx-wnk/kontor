@@ -395,7 +395,10 @@ jobs:
 
   desktop-build:
     name: Desktop Shell Build (macOS)
-    runs-on: macos-latest
+    # Not macos-latest: Apple-silicon runners sometimes have no capacity, and the
+    # job is cancelled after 15 minutes in the queue. The app is universal, and
+    # release.yml still builds it on Apple silicon first.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
