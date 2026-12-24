@@ -36,7 +36,7 @@ var onboardingScopes = []string{"tasks:read", "tasks:write", "pipeline:control"}
 type CmdRunner func(ctx context.Context, name string, args ...string) error
 
 func runClaudeCmd(ctx context.Context, name string, args ...string) error {
-	return exec.CommandContext(ctx, name, args...).Run()
+	return exec.CommandContext(ctx, name, args...).Run() // #nosec G702 -- callers pass the constant "claude"; argv goes in without a shell
 }
 
 // Handler serves the onboarding routes.

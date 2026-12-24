@@ -23,7 +23,7 @@ const (
 )
 
 // sortExprs maps the `sort` param to a fixed SQL expression; the param never reaches SQL text.
-var sortExprs = map[string]string{
+var sortExprs = map[string]string{ // #nosec G101 -- SQL column names, no credentials
 	"cost":        "cost_usd",
 	"agent_ms":    "agent_ms",
 	"tokens":      "(input_tokens + output_tokens + cache_read_tokens + cache_creation_tokens)",
@@ -251,7 +251,7 @@ FROM agent_cost_trends
 WHERE ` + where + `
 ORDER BY ` + sortExpr + ` ` + order + `, session_id ASC
 LIMIT ? OFFSET ?`
-	rs, err := h.db.QueryContext(ctx, q, append(args, limit, offset)...)
+	rs, err := h.db.QueryContext(ctx, q, append(args, limit, offset)...) // #nosec G701 -- where is a fixed clause; sortExpr and order come from allow-lists
 	if err != nil {
 		return nil, 0, err
 	}

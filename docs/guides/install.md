@@ -1,7 +1,7 @@
 # Installing Kontor
 
 Kontor is a single self-contained binary that embeds its own web UI. No Go, Node.js, or
-build tools are needed at runtime. macOS and Linux only.
+build tools are needed at runtime. It runs on macOS 13 (Ventura) or later and on Linux.
 
 **Prerequisite for all methods:** [Claude Code](https://claude.ai/code) must be installed and have
 been run at least once — the dashboard reads the session data Claude Code writes to `~/.claude`.

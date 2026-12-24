@@ -345,7 +345,7 @@ func expandHome(p, home string) string {
 }
 
 func isDir(p string) bool {
-	info, err := os.Stat(p)
+	info, err := os.Stat(p) // #nosec G703 -- a stat of a provider dir from the user's own config
 	return err == nil && info.IsDir()
 }
 

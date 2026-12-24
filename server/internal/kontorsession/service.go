@@ -256,7 +256,7 @@ func (s *Service) writeConfig(token string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(s.ConfigPath), 0o700); err != nil {
 		return "", fmt.Errorf("kontorsession: config dir: %w", err)
 	}
-	if err := os.WriteFile(s.ConfigPath, data, 0o600); err != nil {
+	if err := os.WriteFile(s.ConfigPath, data, 0o600); err != nil { // #nosec G703 -- ConfigPath is the server's own setting
 		return "", fmt.Errorf("kontorsession: write config: %w", err)
 	}
 	return s.ConfigPath, nil

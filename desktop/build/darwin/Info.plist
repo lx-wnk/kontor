@@ -14,6 +14,9 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>{{.Info.ProductVersion}}</string>
+	<!-- Go 1.27 binaries need macOS 13; without this an older macOS starts the app and it crashes. -->
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>LSApplicationCategoryType</key>

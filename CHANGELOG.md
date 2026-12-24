@@ -40,6 +40,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - The needs-you strip (above Know-how, GitHub, Pipeline, Schedules, Insights and History; on Fleet it holds plan reviews) lists one compact row per item with its actions inline, as Zentrale's *Needs you* card does; the hub keeps the full card.
 - **Insights Overview** has a labelled cost axis and *Top tool sequences*, the workflow patterns formerly under Settings › Analytics, with *Refresh* to recompute them.
 - Agent-to-note references, and the hub's agent-to-note edges, also come from Read, Edit, Write and MultiEdit calls on vault files on disk and from Kontor's own `obsidian_read` / `obsidian_write` tools. NotebookEdit calls are not counted: a notebook is not a vault note.
+- **Kontor needs macOS 13 (Ventura) or later.** It is now built with Go 1.27, which dropped macOS 12. The app tells an older macOS so instead of crashing. Building from source, and the Go SDK, need Go 1.27.
 
 ### Removed
 

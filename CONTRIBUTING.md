@@ -1,12 +1,12 @@
 # Contributing to kontor
 
-Real-time monitoring dashboard for locally running Claude Code agents. Go 1.26 backend, Vue 3 + TypeScript frontend.
+Real-time monitoring dashboard for locally running Claude Code agents. Go 1.27 backend, Vue 3 + TypeScript frontend.
 
 ## Prerequisites
 
 | Tool | Install |
 |------|---------|
-| Go 1.26+ | `brew install go` |
+| Go 1.27+ | `brew install go` |
 | Task runner | `brew install go-task/tap/go-task` |
 | air (hot-reload) | `go install github.com/air-verse/air@latest` |
 | Node.js 22+ + pnpm | [pnpm.io/installation](https://pnpm.io/installation) |
@@ -123,7 +123,7 @@ IDE-embedded tools (Cursor, Copilot-in-VSCode, Windsurf) don't write file-per-se
 
 ### Desktop shell (macOS)
 
-`desktop/` is its own Go module (wails v2) that wraps the dashboard server in a native WKWebView window. It is `//go:build darwin`-gated — the module does not build on other platforms; a `main_other.go` stub keeps `go build ./...` and CI green off macOS. Build and run it for a dev smoke (requires Go 1.26 + Xcode command-line tools, no `wails` CLI needed):
+`desktop/` is its own Go module (wails v2) that wraps the dashboard server in a native WKWebView window. It is `//go:build darwin`-gated — the module does not build on other platforms; a `main_other.go` stub keeps `go build ./...` and CI green off macOS. Build and run it for a dev smoke (requires Go 1.27 + Xcode command-line tools, no `wails` CLI needed):
 
 ```bash
 task desktop:run        # or: task build:desktop  (writes bin/kontor-desktop)
@@ -143,7 +143,7 @@ Two single sources feed CI, so neither has to be edited per module:
 
 - **`.go-version`** pins the toolchain for every `setup-go` step in `ci.yml` and `release.yml`. A Go patch bump is a one-line change here, and nothing else moves. `.go-version` is also read by `goenv`/`asdf` if you use one locally.
 
-  The `go` directives in `go.work` and the individual `go.mod` files stay at `go 1.26.0` (the minor release with a `.0`, never a later patch): they are *minimum language requirements*, not the build pin. Go orders the bare `go 1.26` *before* `go 1.26.0`, so as soon as one dependency declares `go 1.26.0`, `go mod tidy` rewrites a bare `go 1.26` — which is why the `.0` form is the one CI checks for. Raise one only when a module genuinely starts requiring a newer language version — never for a security patch. `govulncheck` evaluates the standard library of the toolchain in use, not the directive, so `.go-version` is what governs stdlib CVEs.
+  The `go` directives in `go.work` and the individual `go.mod` files stay at `go 1.27.0` (the minor release with a `.0`, never a later patch): they are *minimum language requirements*, not the build pin. Go orders the bare `go 1.27` *before* `go 1.27.0`, so as soon as one dependency declares `go 1.27.0`, `go mod tidy` rewrites a bare `go 1.27` — which is why the `.0` form is the one CI checks for. Raise one only when a module genuinely starts requiring a newer language version — never for a security patch. `govulncheck` evaluates the standard library of the toolchain in use, not the directive, so `.go-version` is what governs stdlib CVEs.
 
   Do not delete a `go` directive to "clean up": without one the language level falls back to 1.16, the stricter `go.sum` rules no longer apply and the build breaks — and the next `go mod tidy` writes the directive back with the full patch version of whatever toolchain you happen to run.
 

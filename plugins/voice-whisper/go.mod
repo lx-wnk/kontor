@@ -1,3 +1,3 @@
 module github.com/lx-wnk/kontor-plugin-voice-whisper
 
-go 1.26.0
+go 1.27.0

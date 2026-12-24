@@ -52,6 +52,11 @@ linters:
           - errcheck
           - gosec
         path: _test.go
+      # A bare receive (`<-exited`) waits; it drops the error on purpose, and
+      # staticcheck S1005 forbids spelling that as `_ = <-exited`.
+      - linters:
+          - errcheck
+        source: '<-'
       - linters:
           - all
         path: wire_gen.go
