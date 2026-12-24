@@ -56,7 +56,7 @@ linters:
       # staticcheck S1005 forbids spelling that as `_ = <-exited`.
       - linters:
           - errcheck
-        source: '<-'
+        source: <-
       - linters:
           - all
         path: wire_gen.go
