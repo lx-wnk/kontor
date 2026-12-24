@@ -14,7 +14,7 @@ task fmt           # format all Go code (same formatter task lint checks)
 task vuln          # govulncheck
 ```
 
-**Prerequisites:** Go 1.26+, `task` (`brew install go-task/tap/go-task`), `air` (`go install github.com/air-verse/air@latest`), `golangci-lint` (`brew install golangci-lint`).
+**Prerequisites:** Go 1.27+, `task` (`brew install go-task/tap/go-task`), `air` (`go install github.com/air-verse/air@latest`), `golangci-lint` (`brew install golangci-lint`).
 
 > **PATH:** `go install` puts binaries in `$(go env GOPATH)/bin`. Add to shell: `export PATH="$PATH:$(go env GOPATH)/bin"`
 

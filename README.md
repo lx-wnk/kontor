@@ -9,7 +9,7 @@
 [![CI](https://github.com/lx-wnk/kontor/actions/workflows/ci.yml/badge.svg)](https://github.com/lx-wnk/kontor/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/lx-wnk/kontor)](https://github.com/lx-wnk/kontor/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Go 1.26](https://img.shields.io/badge/go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+[![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 [![Vue 3](https://img.shields.io/badge/vue-3-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-10-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
 
@@ -33,7 +33,7 @@ Most agent monitors require hooks or wrappers in every project. This one doesn't
 
 ## Quickstart
 
-**Prerequisite:** [Claude Code](https://claude.ai/code) installed and run at least once. macOS and Linux only.
+**Prerequisite:** [Claude Code](https://claude.ai/code) installed and run at least once. macOS 13 or later, or Linux.
 
 ### Install
 
@@ -59,7 +59,7 @@ For Docker, manual binary download, and all options, see [Install guide](docs/gu
 
 ### Develop from source
 
-Requires Go 1.26+, [Task](https://taskfile.dev), [air](https://github.com/air-verse/air), Node.js 22+, and [pnpm](https://pnpm.io/).
+Requires Go 1.27+, [Task](https://taskfile.dev), [air](https://github.com/air-verse/air), Node.js 22+, and [pnpm](https://pnpm.io/).
 
 ```bash
 git clone https://github.com/lx-wnk/kontor.git

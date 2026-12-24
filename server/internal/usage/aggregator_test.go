@@ -74,7 +74,7 @@ func TestAggregate_Windows(t *testing.T) {
 		assistantLine(inside5h, "claude-sonnet-4-6", 1000, 500),                                     // 1500 tokens, inside 5h
 		assistantLine(outside5h, "claude-sonnet-4-6", 2000, 100),                                    // 2100 tokens, 7d only
 		`{"timestamp":"` + inside5h.UTC().Format(time.RFC3339Nano) + `","message":{"role":"user"}}`, // user msg: skip
-		`{this is not valid json}`, // malformed: skip
+		`{this is not valid json}`,                                                                  // malformed: skip
 	})
 
 	agg := usage.NewAggregator(usage.Options{

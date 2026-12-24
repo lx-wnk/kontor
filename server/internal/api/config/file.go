@@ -51,7 +51,7 @@ func (h *Handler) File(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	info, err := os.Stat(canon)
+	info, err := os.Stat(canon) // #nosec G703 -- canon passed resolveEditable, the allow-list of editable files
 	if err != nil {
 		http.Error(w, "file not found", http.StatusNotFound)
 		return
@@ -60,7 +60,7 @@ func (h *Handler) File(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "file exceeds 1 MB limit", http.StatusRequestEntityTooLarge)
 		return
 	}
-	data, err := os.ReadFile(canon)
+	data, err := os.ReadFile(canon) // #nosec G703 -- canon passed resolveEditable, the allow-list of editable files
 	if err != nil {
 		http.Error(w, "read failed", http.StatusInternalServerError)
 		return

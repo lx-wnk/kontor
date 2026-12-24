@@ -114,7 +114,7 @@ func LoadOrGenerateMasterKey(existing string) ([]byte, error) {
 	}
 	path := filepath.Join(baseDir, secretKeyFileName)
 
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G703 -- a fixed name under the user's own config dir
 	if err == nil {
 		trimmed := strings.TrimSpace(string(data))
 		if trimmed != "" {
@@ -136,7 +136,7 @@ func LoadOrGenerateMasterKey(existing string) ([]byte, error) {
 	} else if found {
 		// The key exists under the pre-rename name. Copy it to the new name so
 		// the next boot needs no fallback, and keep the original as a backup.
-		if err := os.WriteFile(path, []byte(hex.EncodeToString(renamedKey)+"\n"), 0o600); err != nil {
+		if err := os.WriteFile(path, []byte(hex.EncodeToString(renamedKey)+"\n"), 0o600); err != nil { // #nosec G703 -- a fixed name under the user's own config dir
 			return nil, fmt.Errorf("secretbox: copy key to %s: %w", path, err)
 		}
 		slog.Info("plugin secret master key migrated to its new name; the previous file is kept as a backup",
@@ -152,10 +152,10 @@ func LoadOrGenerateMasterKey(existing string) ([]byte, error) {
 	if _, err := rand.Read(key); err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil { // #nosec G703 -- a fixed name under the user's own config dir
 		return nil, err
 	}
-	if err := os.WriteFile(path, []byte(hex.EncodeToString(key)+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(hex.EncodeToString(key)+"\n"), 0o600); err != nil { // #nosec G703 -- a fixed name under the user's own config dir
 		return nil, err
 	}
 	slog.Info("Generated plugin secret master key — set KONTOR_SECRET_KEY to use across machines", "path", path)
@@ -166,7 +166,7 @@ func LoadOrGenerateMasterKey(existing string) ([]byte, error) {
 // same directory, if it is present and valid.
 func readRenamedKey(baseDir string) ([]byte, bool, error) {
 	path := filepath.Join(baseDir, renamedKeyFileName)
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(path) // #nosec G703 -- a fixed name under the user's own config dir
 	if err != nil {
 		return nil, false, nil
 	}

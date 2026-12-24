@@ -4,7 +4,7 @@ A real-time monitoring and control dashboard for locally running Claude Code age
 
 ## Stack
 
-- **Backend:** Go 1.26 — chi router, [ent](https://entgo.io/) ORM, `modernc.org/sqlite` (pure-Go, no cgo), cobra CLI. Dependency injection is hand-written in `server/serverapp/di.go`.
+- **Backend:** Go 1.27 — chi router, [ent](https://entgo.io/) ORM, `modernc.org/sqlite` (pure-Go, no cgo), cobra CLI. Dependency injection is hand-written in `server/serverapp/di.go`.
 - **Frontend:** Vue 3 + TypeScript SPA — Vite, Tailwind CSS, pnpm.
 - **Workspace:** a Go workspace (`go.work`) with two modules — `./sdk` and `./server`. Build is driven by [Task](https://taskfile.dev) (`Taskfile.yml`); hot-reload by [air](https://github.com/air-verse/air).
 

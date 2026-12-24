@@ -29,7 +29,7 @@ check() {
 echo "Kontor — toolchain check"
 echo
 echo "Required:"
-check go            1 "https://go.dev/  (need 1.26+)"
+check go            1 "https://go.dev/  (need 1.27+)"
 check task          1 "brew install go-task/tap/go-task"
 check air           1 "task setup  (or: go install github.com/air-verse/air@latest)"
 check golangci-lint 1 "task setup"

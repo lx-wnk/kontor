@@ -50,7 +50,7 @@ func (h *Handler) exportTasks(w http.ResponseWriter, r *http.Request) error {
 		w.WriteHeader(http.StatusOK)
 		fmt.Fprintln(w, header)
 		for _, row := range rows {
-			fmt.Fprintln(w, row)
+			fmt.Fprintln(w, row) // #nosec G705 -- served as a text/csv attachment, never as HTML
 		}
 		return nil
 	}

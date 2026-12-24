@@ -47,7 +47,7 @@ func (OSRestarter) Reexec() error {
 	if err != nil {
 		return err
 	}
-	return syscall.Exec(exe, os.Args, os.Environ())
+	return syscall.Exec(exe, os.Args, os.Environ()) // #nosec G702 -- re-runs this binary with its own argv
 }
 
 // Exit terminates the process cleanly so a supervisor restarts it.

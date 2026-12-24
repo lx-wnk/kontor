@@ -173,7 +173,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 // Logout clears the auth cookie.
 // POST /api/auth/logout
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) error {
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- Secure is off only on loopback, which has no TLS
 		Name:     "auth_token",
 		Value:    "",
 		MaxAge:   -1,
@@ -266,7 +266,7 @@ func (h *Handler) DeleteMe(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("auth: user repo not configured")
 	}
 	// Clear cookie first so the deleted session cannot be replayed.
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- Secure is off only on loopback, which has no TLS
 		Name:     "auth_token",
 		Value:    "",
 		MaxAge:   -1,

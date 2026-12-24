@@ -45,7 +45,8 @@ OUTPUT="${OUTPUT:-${DEFAULT_OUTPUT}}"
 # ... does not have module info. Non go modules projects are no longer
 # supported"), which collect_go() tolerated via `|| true` — silently emptying
 # the Go section. Bumped 2026-07-14 to go-licenses/v2@v2.0.1, which runs cleanly
-# under Go 1.26 but fails under Go 1.27 — run with GOTOOLCHAIN=go<.go-version>.
+# when it is built with the Go it runs under: a binary built by an older Go fails
+# under a newer one. After a .go-version bump, reinstall it with that toolchain.
 # The v2 bump corrected one long-standing misclassification:
 # modernc.org/libc was reported MIT by v1.6.0 (it had classified the bundled
 # LICENSE-3RD-PARTY.md), but the module's own LICENSE is 3-clause BSD — v2
@@ -477,9 +478,9 @@ if (( GO_COUNT < MIN_GO_DEP_ROWS )); then
   echo "" >&2
   echo "ERROR: only ${GO_COUNT} Go dependency rows collected (expected >= ${MIN_GO_DEP_ROWS})." >&2
   echo "This almost always means go-licenses ${GO_LICENSES_VERSION} is failing under the" >&2
-  echo "current Go toolchain (known incompatible with Go 1.27, and with Go 1.26 for v1.6.0:" >&2
+  echo "current Go toolchain (it was built by an older Go, or is v1.6.0:" >&2
   echo "'Package ... does not have module info. Non go modules projects are no longer" >&2
-  echo "supported'). Run with GOTOOLCHAIN=go<version in .go-version>." >&2
+  echo "supported'). Reinstall it with GOTOOLCHAIN=go<version in .go-version>." >&2
   echo "Refusing to emit a notices file with a wiped Go section." >&2
   exit 1
 fi
