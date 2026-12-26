@@ -6,8 +6,9 @@ import "regexp"
 // content before it is surfaced in API responses.
 var secretPatterns = []*regexp.Regexp{
 	// Common key/token/secret/password assignment patterns (case-insensitive). No dot
-	// before the sign, or "token.go:42:" in a compiler message would count as one.
-	regexp.MustCompile(`(?i)(api[_-]?key|token|secret|password|passwd|bearer|authorization)[^\n.]{0,12}[=:][ \t]*["']?(?:bearer[ \t]+|basic[ \t]+)?\S+`),
+	// before a colon, or "token.go:42:" in a compiler message would count as one;
+	// "secret.key:" does.
+	regexp.MustCompile(`(?i)(api[_-]?key|token|secret|password|passwd|bearer|authorization)(?:[^\n.]{0,12}[=:]|[^\n]{0,5}=|\.key:)[ \t]*["']?(?:bearer[ \t]+|basic[ \t]+)?\S+`),
 	// OpenAI-style secret keys (sk-…).
 	regexp.MustCompile(`sk-[a-zA-Z0-9]{32,}`),
 	// Anthropic API keys (sk-ant-…).

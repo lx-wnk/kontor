@@ -54,6 +54,8 @@ func TestScrubKnownSecrets_Assignments(t *testing.T) {
 		`{"Authorization": "Bearer abc"}`:             `{"[REDACTED]`,
 		"DB_PASSWORD=hunter2 next":                    "DB_[REDACTED] next",
 		"clone with " + pat + " now":                  "clone with [REDACTED] now",
+		"jwt.secret.key=abc123":                       "jwt.[REDACTED]",
+		"jwt.secret.key: abc123":                      "jwt.[REDACTED]",
 
 		"server/internal/token.go:42:5: undefined: Foo": "server/internal/token.go:42:5: undefined: Foo",
 		"src/password.ts:7:1 error":                     "src/password.ts:7:1 error",
