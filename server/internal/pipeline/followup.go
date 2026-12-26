@@ -30,6 +30,9 @@ const (
 	maxCommentChars         = 2000
 	maxQuoteChars           = 300
 	maxFollowUpPromptBytes  = 60 << 10
+	// What one run may be given, unread text included. The rest is for a line such
+	// as the answer to a permission request behind the largest follow-up.
+	maxPendingPromptBytes = maxFollowUpPromptBytes + 4<<10
 )
 
 // followUpFetchTimeout bounds the fetch and fast-forward before a follow-up.
@@ -87,9 +90,13 @@ func (o *PipelineOrchestrator) FollowUp(ctx context.Context, taskID, prompt stri
 		if err != nil {
 			return err
 		}
-		iteration := 0
-		if last := lastRunOf(runs, "implementation"); last != nil {
+		iteration, last := 0, lastRunOf(runs, "implementation")
+		if last != nil {
 			iteration = last.Iteration + 1
+		}
+		prompt, err := withUnheard(last, prompt)
+		if err != nil {
+			return err
 		}
 		created, err = stageRuns.Create(ctx, repo.CreateStageRunInput{
 			TaskID: taskID, Stage: task.CurrentStage, Iteration: iteration,

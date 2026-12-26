@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/lx-wnk/kontor/server/internal/apierr"
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
@@ -545,25 +546,81 @@ func TestFollowUp_TakesOverWhatWasPushedToThePullRequest(t *testing.T) {
 	}
 }
 
-// A run that failed before its agent started leaves the request unread, and the
-// user's text exists nowhere else.
+// A run whose agent never got to work leaves the request unread, and the user's
+// text exists nowhere else. The session ID is there before the agent is.
 func TestRetry_BringsARequestNoAgentHasSeen(t *testing.T) {
 	ctx := context.Background()
 	f := newFollowUpFixture(t, nil)
 	task := f.finishedTask(t, "unheard", nil)
 	run, err := f.orch.FollowUp(ctx, task.ID, "rename the button")
 	require.NoError(t, err)
-	setRunStatus(t, f.runs, run.ID, "failed")
+	_, err = f.runs.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: ptr("failed"), SessionID: &run.ID})
+	require.NoError(t, err)
 
 	retried, err := f.orch.RequeueForUser(ctx, task.ID, "and hurry")
 	require.NoError(t, err)
 	require.Equal(t, "rename the button\n\nand hurry", *retried.PendingUserPrompt)
 
-	_, err = f.runs.Update(ctx, retried.ID, repo.UpdateStageRunInput{Status: ptr("failed"), SessionID: ptr("s")})
+	_, err = f.runs.Update(ctx, retried.ID, repo.UpdateStageRunInput{Status: ptr("failed"), SessionID: &run.ID, TokensUsed: ptr(1200)})
 	require.NoError(t, err)
 	again, err := f.orch.RequeueForUser(ctx, task.ID, "")
 	require.NoError(t, err)
 	require.Nil(t, again.PendingUserPrompt, "the session has it already")
+}
+
+func TestFollowUp_KeepsTheOneBeforeThatNoAgentHasRead(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status string
+		tokens int
+		want   string
+	}{
+		"not started":        {"rate_limited", 0, "rename the button\n\nand the menu"},
+		"read by its agent":  {"failed", 1200, "and the menu"},
+		"done without usage": {"done", 0, "and the menu"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			f := newFollowUpFixture(t, nil)
+			task := f.finishedTask(t, "twice", nil)
+			run, err := f.orch.FollowUp(ctx, task.ID, "rename the button")
+			require.NoError(t, err)
+			_, err = f.runs.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: &tc.status, SessionID: &run.ID, TokensUsed: &tc.tokens})
+			require.NoError(t, err)
+			if tc.status == "done" {
+				setStage(t, f.tasks, task.ID, "done")
+			}
+
+			second, err := f.orch.FollowUp(ctx, task.ID, "and the menu")
+			require.NoError(t, err)
+			require.Equal(t, tc.want, *second.PendingUserPrompt)
+		})
+	}
+}
+
+func TestUnreadRequestAndNewTextThatAreTooLongTogetherAreRefused(t *testing.T) {
+	ctx := context.Background()
+	f := newFollowUpFixture(t, nil)
+	task := f.finishedTask(t, "toolong", nil)
+	largest := strings.Repeat("x", 60<<10)
+	run, err := f.orch.FollowUp(ctx, task.ID, largest)
+	require.NoError(t, err)
+	setRunStatus(t, f.runs, run.ID, "rate_limited")
+
+	_, err = f.orch.FollowUp(ctx, task.ID, largest)
+	var refusal *taskwork.Refusal
+	require.ErrorAs(t, err, &refusal)
+	require.Contains(t, refusal.Message, "at most 64 KB")
+
+	_, err = f.orch.RequeueForUser(ctx, task.ID, largest)
+	var answer *apierr.AppError
+	require.ErrorAs(t, err, &answer)
+	require.Equal(t, 409, answer.Status)
+	require.Contains(t, answer.Message, "at most 64 KB")
+	require.Equal(t, "rate_limited", mustRun(t, f.runs, run.ID).Status, "a refusal changes nothing")
+
+	retried, err := f.orch.RequeueForUser(ctx, task.ID, "The user allowed Bash.")
+	require.NoError(t, err, "a short line still fits behind the largest request")
+	require.True(t, strings.HasPrefix(*retried.PendingUserPrompt, largest))
 }
 
 func TestFollowUp_TheLargestRequestFitsIntoOneArgument(t *testing.T) {

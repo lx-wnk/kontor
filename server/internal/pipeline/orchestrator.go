@@ -14,11 +14,13 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/lx-wnk/kontor/server/internal/apierr"
 	"github.com/lx-wnk/kontor/server/internal/claudeconfig"
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
@@ -462,7 +464,7 @@ func (o *PipelineOrchestrator) ensureStageRun(ctx context.Context, task *ent.Tas
 	if existing != nil {
 		iteration = existing.Iteration + 1
 	}
-	return o.createNextPendingRun(ctx, task, iteration, "")
+	return o.createNextPendingRun(ctx, task, iteration, unheardPrompt(existing))
 }
 
 // createNextPendingRun creates a new pending stage_run at the given iteration.
@@ -1209,6 +1211,10 @@ func (o *PipelineOrchestrator) RequeueForUser(ctx context.Context, taskID, userP
 		return nil, nil
 	}
 
+	prompt, err := withUnheard(latest, userPrompt)
+	if err != nil {
+		return nil, apierr.NewAppError(http.StatusConflict, err.Error())
+	}
 	iteration := latest.Iteration + 1
 	// A cooling-down latest still has its promotion pending. Mark it failed
 	// before creating the new run, else sweepRequeueableRuns later promotes it
@@ -1219,16 +1225,28 @@ func (o *PipelineOrchestrator) RequeueForUser(ctx context.Context, taskID, userP
 			return nil, err
 		}
 	}
-	return o.createNextPendingRun(ctx, task, iteration, strings.TrimSpace(unheardPrompt(latest)+"\n\n"+userPrompt))
+	return o.createNextPendingRun(ctx, task, iteration, prompt)
 }
 
-// unheardPrompt returns the user's prompt of a run that no session holds, because
-// its agent never started or runs without one. The next run has to bring it again.
+// unheardPrompt returns the user's prompt of a run that no agent has read; run may
+// be nil. The next run has to bring it again. The session ID says nothing about
+// that: it is recorded when the agent is started, not when it answers.
 func unheardPrompt(run *ent.StageRun) string {
-	if run.SessionID != nil || run.PendingUserPrompt == nil {
+	if run == nil || run.PendingUserPrompt == nil || run.Status == "done" || (run.SessionID != nil && run.TokensUsed > 0) {
 		return ""
 	}
 	return *run.PendingUserPrompt
+}
+
+// withUnheard puts what no agent has read of the run before in front of text.
+func withUnheard(last *ent.StageRun, text string) (string, error) {
+	prompt := strings.TrimSpace(unheardPrompt(last) + "\n\n" + text)
+	if text != "" && len(prompt) > maxPendingPromptBytes {
+		return "", &taskwork.Refusal{Code: taskwork.CodeUnavailable, Message: fmt.Sprintf(
+			"This is too much for one request (%d KB, at most %d KB), counting what no agent has read yet. Send a shorter text.",
+			(len(prompt)+1023)/1024, maxPendingPromptBytes/1024)}
+	}
+	return prompt, nil
 }
 
 // reapAwaitingUserAgent kills the task's current awaiting_user stage-run agent
