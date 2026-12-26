@@ -23,24 +23,23 @@ export const TASK_SLASH_COMMANDS: SlashCommand[] = [
 ]
 
 // Irreversible actions run on the second click; the armed state lapses after 5 seconds.
-export function useTwoStepConfirm(run: () => void) {
+function useTwoStepConfirm(run: () => void) {
   const armed = ref(false)
   let timer: ReturnType<typeof setTimeout> | undefined
-  function disarm(): void {
-    clearTimeout(timer)
-    armed.value = false
-  }
   function click(): void {
     if (!armed.value) {
       armed.value = true
-      timer = setTimeout(disarm, 5000)
+      timer = setTimeout(() => {
+        armed.value = false
+      }, 5000)
       return
     }
-    disarm()
+    clearTimeout(timer)
+    armed.value = false
     run()
   }
   onUnmounted(() => clearTimeout(timer))
-  return { armed, click, disarm }
+  return { armed, click }
 }
 
 export function useTaskActions(task: Ref<PipelineTask | null>, details: UseTaskDetails) {

@@ -383,7 +383,7 @@ describe('outcome bar', () => {
     expect(w.get('[role="status"]').text()).toBe('Merging…')
     expect(w.findAll('[data-testid="task-outcome-bar"] button').every(b => b.attributes('disabled') !== undefined)).toBe(true)
 
-    const outcome = { kind: 'merged' as const, branch: 'feat/my-task', target: 'main', at: '2026-12-26T12:00:00Z', recoveryRef: null }
+    const outcome = { kind: 'merged' as const, branch: 'feat/my-task', target: 'main', at: '2026-12-26T12:00:00Z', recoveryRef: null, restoreCommand: null }
     changes = makeChanges({ outcome, actions: { ...makeChanges().actions, merge: off('already merged') } })
     finish(Response.json({ outcome, kept: ['The worktree /wt/my-task could not be removed.'] }))
     await flushPromises()
@@ -393,12 +393,12 @@ describe('outcome bar', () => {
     expect(w.findAll('[data-testid="task-outcome-bar"] button').map(b => b.text())).toEqual(['Request changes'])
   })
 
-  it('discards only after its panel was confirmed twice', async () => {
+  it('says what a discard takes before it runs, with the focus on the way out', async () => {
     changes = makeChanges({ dirty: ['notes.txt'], dirtyCount: 1, branchIsKontors: false })
     task = makeTask({ draftPrUrl: 'https://github.com/o/r/pull/7', draftPrNumber: 7 })
     posts.discard = () => {
-      const gone = off('This work was discarded. To get it back, run: git branch feat/my-task-restored refs/kontor/discarded/my-task-1')
-      changes = makeChanges({ actions: { followUp: gone, merge: gone, pullRequest: gone, discard: gone }, outcome: { kind: 'discarded', branch: 'feat/my-task', target: 'main', at: '2026-12-26T12:00:00Z', recoveryRef: 'refs/kontor/discarded/my-task-1' } })
+      const gone = off('This work was discarded.')
+      changes = makeChanges({ actions: { followUp: gone, merge: gone, pullRequest: gone, discard: gone }, outcome: { kind: 'discarded', branch: 'feat/my-task', target: 'main', at: '2026-12-26T12:00:00Z', recoveryRef: 'refs/kontor/discarded/my-task-1', restoreCommand: 'git branch feat/my-task-restored refs/kontor/discarded/my-task-1' } })
       return Response.json({ kept: [] })
     }
     const w = await open()
@@ -406,23 +406,24 @@ describe('outcome bar', () => {
     const panel = w.get('[data-testid="discard-panel"]').text()
     for (const part of ['existed before the task, so it stays', '1 uncommitted file', 'notes.txt', '.env', 'Pull request #7'])
       expect(panel).toContain(part)
-    await click(w, 'Discard')
+    expect(document.activeElement?.textContent?.trim()).toBe('Keep it')
+    await click(w, 'Keep it')
+    expect(w.find('[data-testid="discard-panel"]').exists()).toBe(false)
+    expect(document.activeElement?.textContent?.trim()).toBe('Discard…')
     expect(sent).toEqual([])
-    await click(w, 'Click again to discard')
+
+    await click(w, 'Discard…')
+    await click(w, 'Discard this work')
     expect(sent).toEqual([{ url: '/api/tasks/t1/discard', body: { expectedHead: 'bb', expectedRevision: 'cc' } }])
     expect(w.get('[data-testid="restore-command"]').text()).toBe('git branch feat/my-task-restored refs/kontor/discarded/my-task-1')
     expect(w.findAll('[data-testid="task-outcome-bar"] button').map(b => b.text())).toEqual(['Copy'])
   })
 
-  it('asks again when what would be discarded changed after the first click', async () => {
+  it('shows no restore command when there is none', async () => {
+    changes = makeChanges({ outcome: { kind: 'discarded', branch: 'feat/my-task', target: 'main', at: '2026-12-26T12:00:00Z', recoveryRef: null, restoreCommand: null } })
     const w = await open()
-    await openChanges(w)
-    await click(w, 'Discard…')
-    await click(w, 'Discard')
-    changes = makeChanges({ revision: 'dd', dirtyCount: 1, dirty: ['new.txt'] })
-    await click(w, 'Refresh')
-    expect(button(w, 'Click again to discard')).toBeUndefined()
-    expect(button(w, 'Discard')).toBeDefined()
+    expect(w.get('[data-testid="task-outcome"]').text()).toContain('Discarded on')
+    expect(w.findAll('[data-testid="task-outcome-bar"] button')).toHaveLength(0)
   })
 
   it.each(['busy', 'dirty_checkout', 'wrong_branch', 'nested_repo', 'unavailable', 'dirty_worktree', 'conflict'])('passes on a refusal: %s', async (code) => {
@@ -500,6 +501,25 @@ describe('pull request in the header', () => {
     expect(sent).toEqual([])
     await w.get('[data-testid="request-changes"]').trigger('submit')
     expect(sent[0].body).toEqual({ message: '', comments: [], includeChecks: true })
+  })
+
+  it('keeps asking after a push until GitHub has started the checks', async () => {
+    pr = { number: 7, url: '', state: 'draft', headSha: 'old', checks: { state: 'success', total: 1, failed: [] } }
+    posts['pull-request'] = () => Response.json(task)
+    vi.useFakeTimers()
+    try {
+      const w = await open()
+      await click(w, 'Push update')
+      pr = { ...pr, headSha: 'bb', checks: { state: 'none', total: 0, failed: [] } }
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(w.find('[data-testid="task-checks-chip"]').exists()).toBe(false)
+      pr = { ...pr, checks: { state: 'pending', total: 1, failed: [] } }
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(w.get('[data-testid="task-checks-chip"]').text()).toBe('Checks running')
+    }
+    finally {
+      vi.useRealTimers()
+    }
   })
 
   it('keeps the link when the state cannot be read', async () => {

@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import type { FollowUpRequest, LandingReply, TaskWorkAction, TaskWorkRefusal } from '@/features/pipeline/taskWork'
 import type { PipelineTask } from '@/types'
-import { computed, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, useId, useTemplateRef } from 'vue'
 import PairingHint from '@/components/PairingHint.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { useClipboardCopy } from '@/composables/useCopyId'
 import { postDecision, usePairing } from '@/composables/usePairing'
 import { toast } from '@/composables/useToast'
 import { useInjectedTask, useInjectedTaskDetails, useInjectedTaskWork } from '@/features/pipeline/composables/taskModalContext'
-import { useTwoStepConfirm } from '@/features/pipeline/composables/useTaskActions'
 import { refreshTask } from '@/features/pipeline/composables/useTasks'
 import { errorMessage } from '@/utils/errorMessage'
 import { formatDateTime } from '@/utils/format'
@@ -21,7 +20,6 @@ type Answer = Partial<TaskWorkRefusal & LandingReply & Pick<PipelineTask, 'prErr
 const MAX_COMMENTS = 50
 const COMMIT_REQUEST = 'Commit the remaining changes in the worktree.'
 const HTTP_URL = /^https?:\/\//i
-const RESTORE_COMMAND = /git branch .+$/
 const PROGRESS: Record<TaskWorkAction, string> = {
   followUp: 'Sending…',
   merge: 'Merging…',
@@ -33,7 +31,7 @@ const task = useInjectedTask()
 // The bar belongs to one task (keyed by its id); a request keeps it after the dialog moved on.
 const taskId = task.value!.id
 const { isTerminal } = useInjectedTaskDetails()
-const { changes: { changes, error: loadError, load }, comments, pullRequest: { pullRequest, load: loadPullRequest } } = useInjectedTaskWork()
+const { changes: { changes, error: loadError, load }, comments, pullRequest: { pullRequest, awaitChecks } } = useInjectedTaskWork()
 const { paired } = usePairing()
 const { copy, copied } = useClipboardCopy()
 
@@ -52,12 +50,8 @@ const landingOpen = computed(() => isTerminal.value && !outcome.value)
 // Pairing helps only where something is possible at all; otherwise the reasons say more.
 const unpaired = computed(() => landingOpen.value && paired.value === false
   && (['merge', 'pullRequest', 'discard'] as const).some(name => actions.value?.[name].enabled))
-// The server's reason names the command, because only it knows whether the branch name is taken.
-const restoreCommand = computed(() => outcome.value?.kind === 'discarded'
-  ? actions.value?.followUp.reason.match(RESTORE_COMMAND)?.[0]
-  : undefined)
 const offered = computed<TaskWorkAction[]>(() => {
-  if (restoreCommand.value)
+  if (outcome.value?.kind === 'discarded')
     return []
   return landingOpen.value && !unpaired.value ? ['followUp', 'merge', 'pullRequest', 'discard'] : ['followUp']
 })
@@ -80,6 +74,11 @@ const running = ref<TaskWorkAction | null>(null)
 const panel = ref<'followUp' | 'discard' | null>(comments.drafts.value.message ? 'followUp' : null)
 const failure = ref<{ code: string, message: string, files: string[] } | null>(null)
 const kept = ref<string[]>([])
+
+const bar = useTemplateRef<HTMLElement>('bar')
+const messageField = useTemplateRef<HTMLTextAreaElement>('messageField')
+const keepButton = useTemplateRef<InstanceType<typeof AppButton>>('keepButton')
+const discardButton = useTemplateRef<InstanceType<typeof AppButton>>('discardButton')
 
 let gone = false
 onUnmounted(() => gone = true)
@@ -143,6 +142,7 @@ function openRequest(text = ''): void {
   panel.value = 'followUp'
   if (text && !message.value.includes(text))
     message.value = [message.value.trim(), text].filter(Boolean).join('\n\n')
+  void nextTick(() => messageField.value?.focus())
 }
 
 async function sendRequest(): Promise<void> {
@@ -184,19 +184,26 @@ const needsCommit = computed(() => landingOpen.value && !!changes.value?.dirtyCo
 
 // --- Merge, pull request, discard ---
 
+/** The button that was used is gone; the focus stays in the dialog. */
+async function landed(answer: Answer, done: string): Promise<void> {
+  kept.value = answer.kept ?? []
+  panel.value = null
+  toast.success(done)
+  await nextTick()
+  bar.value?.focus()
+}
+
 async function merge(): Promise<void> {
   const into = target.value
   const answer = await run('merge', () => postDecision(`/api/tasks/${taskId}/merge`, { expectedHead: changes.value!.head }))
-  if (!answer)
-    return
-  kept.value = answer.kept ?? []
-  panel.value = null
-  toast.success(`Merged into ${into}`)
+  if (answer)
+    await landed(answer, `Merged into ${into}`)
 }
 
 async function openPullRequest(): Promise<void> {
   const isUpdate = !!task.value?.draftPrUrl
-  const answer = await run('pullRequest', () => postDecision(`/api/tasks/${taskId}/pull-request`, { expectedHead: changes.value!.head }))
+  const head = changes.value!.head
+  const answer = await run('pullRequest', () => postDecision(`/api/tasks/${taskId}/pull-request`, { expectedHead: head }))
   if (!answer)
     return
   if (answer.prError) {
@@ -204,23 +211,27 @@ async function openPullRequest(): Promise<void> {
     return
   }
   toast.success(isUpdate ? 'Pull request updated' : 'Draft pull request opened')
-  void loadPullRequest()
+  void awaitChecks(taskId, head)
 }
 
-const { armed: discardArmed, click: onDiscard, disarm } = useTwoStepConfirm(async () => {
+// Enter must not discard by accident, so the focus goes to the way out.
+function openDiscard(): void {
+  panel.value = 'discard'
+  void nextTick(() => keepButton.value?.$el.focus())
+}
+function closeDiscard(): void {
+  panel.value = null
+  void nextTick(() => discardButton.value?.$el.focus())
+}
+
+async function discard(): Promise<void> {
   const answer = await run('discard', () => postDecision(`/api/tasks/${taskId}/discard`, {
     expectedHead: changes.value!.head,
     expectedRevision: changes.value!.revision,
   }))
-  if (!answer)
-    return
-  kept.value = answer.kept ?? []
-  panel.value = null
-  toast.success('Discarded')
-})
-
-// The second click confirms exactly what the first one was made on.
-watch([panel, changes], disarm)
+  if (answer)
+    await landed(answer, 'Discarded')
+}
 
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 const commitCount = computed(() => {
@@ -231,6 +242,8 @@ const commitCount = computed(() => {
 
 <template>
   <section
+    ref="bar"
+    tabindex="-1"
     aria-label="What to do with the work"
     class="flex max-h-[45dvh] shrink-0 flex-col gap-2.5 overflow-y-auto border-t border-line px-5 py-3 text-xs"
     data-testid="task-outcome-bar"
@@ -239,13 +252,13 @@ const commitCount = computed(() => {
       <p class="text-fg">
         {{ outcome.kind === 'merged' ? `Merged into ${outcome.target} on ${formatDateTime(outcome.at)}` : `Discarded on ${formatDateTime(outcome.at)}` }}
       </p>
-      <template v-if="restoreCommand">
+      <template v-if="outcome.restoreCommand">
         <p class="text-fg-mute">
           To bring the work back, run this in <span class="break-all font-mono">{{ task?.cwd }}</span>:
         </p>
         <div class="flex flex-wrap items-center gap-2">
-          <code class="break-all rounded border border-line bg-app px-2 py-1 font-mono text-fg" data-testid="restore-command">{{ restoreCommand }}</code>
-          <AppButton size="sm" variant="outline" aria-label="Copy the restore command" @click="copy(restoreCommand)">
+          <code class="break-all rounded border border-line bg-app px-2 py-1 font-mono text-fg" data-testid="restore-command">{{ outcome.restoreCommand }}</code>
+          <AppButton size="sm" variant="outline" aria-label="Copy the restore command" @click="copy(outcome.restoreCommand)">
             {{ copied ? 'Copied' : 'Copy' }}
           </AppButton>
         </div>
@@ -297,6 +310,7 @@ const commitCount = computed(() => {
       <label :for="`${uid}-message`" class="text-fg">What should the agent change?</label>
       <textarea
         :id="`${uid}-message`"
+        ref="messageField"
         v-model="message"
         rows="3"
         maxlength="8000"
@@ -355,10 +369,10 @@ const commitCount = computed(() => {
         </li>
       </ul>
       <div class="flex gap-2">
-        <AppButton size="sm" variant="danger" :disabled="!!running || !actions?.discard.enabled" @click="onDiscard">
-          {{ discardArmed ? 'Click again to discard' : 'Discard' }}
+        <AppButton size="sm" variant="danger" :disabled="!!running || !actions?.discard.enabled" @click="discard">
+          Discard this work
         </AppButton>
-        <AppButton size="sm" variant="ghost" :disabled="!!running" @click="panel = null">
+        <AppButton ref="keepButton" size="sm" variant="secondary" :disabled="!!running" @click="closeDiscard">
           Keep it
         </AppButton>
       </div>
@@ -378,16 +392,18 @@ const commitCount = computed(() => {
       Checking what can be done with this work…
     </p>
 
-    <template v-if="actions">
+    <!-- A narrow dialog has no room for both, so an open panel stands in for the actions. -->
+    <div v-if="actions" class="flex flex-col gap-2.5" :class="panel && 'max-sm:hidden'">
       <PairingHint v-if="unpaired" neutral instead="Only a paired browser may merge, open a pull request or discard." />
       <div v-if="offered.length" class="flex flex-wrap justify-end gap-2">
         <AppButton
           v-if="offered.includes('discard')"
+          ref="discardButton"
           variant="outline"
           :disabled="!!running || !actions.discard.enabled"
           :aria-describedby="describedBy('discard')"
           :aria-expanded="panel === 'discard'"
-          @click="panel = panel === 'discard' ? null : 'discard'"
+          @click="panel === 'discard' ? closeDiscard() : openDiscard()"
         >
           {{ LABELS.discard }}
         </AppButton>
@@ -427,6 +443,6 @@ const commitCount = computed(() => {
       <p v-for="r in reasons" :id="r.id" :key="r.id" class="text-right text-fg-mute" data-testid="action-reason">
         {{ r.names.map(name => LABELS[name].replace('…', '')).join(', ') }}: {{ r.reason }}
       </p>
-    </template>
+    </div>
   </section>
 </template>

@@ -58,7 +58,7 @@ const PATCH = `diff --git a/src/export.ts b/src/export.ts
  }
 `
 
-async function openTask(page: Page, paired = true): Promise<void> {
+async function openTask(page: Page, paired = true, changes = CHANGES): Promise<void> {
   await stubAuthDisabled(page)
   await stubAgents(page)
   await stubJson(page, '/api/projects', [])
@@ -67,7 +67,7 @@ async function openTask(page: Page, paired = true): Promise<void> {
   await stubJson(page, '/api/tasks/t1', TASK)
   for (const list of ['stage-runs', 'permissions', 'permission-requests', 'feedback', 'checkpoints'])
     await stubJson(page, `/api/tasks/t1/${list}`, [])
-  await stubJson(page, '/api/tasks/t1/changes', CHANGES)
+  await stubJson(page, '/api/tasks/t1/changes', changes)
   await stubJson(page, '/api/tasks/t1/changes/file', { patch: PATCH, tooLarge: false })
   await page.goto('/')
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Pipeline' }).click()
@@ -122,7 +122,7 @@ test.describe('After a task\'s run', () => {
     await expect(page.getByRole('tab', { name: 'Overview' })).toBeFocused()
   })
 
-  test('discards only after two clicks in the panel that says what goes', async ({ page }) => {
+  test('discards on the second click, after the panel said what goes', async ({ page }) => {
     await openTask(page)
     const discards: unknown[] = []
     await page.route('/api/tasks/t1/discard', (route) => {
@@ -132,12 +132,20 @@ test.describe('After a task\'s run', () => {
     await page.getByRole('button', { name: 'Discard…' }).click()
     const panel = page.getByTestId('discard-panel')
     await expect(panel).toContainText('notes.txt')
-    await panel.getByRole('button', { name: 'Discard' }).click()
-    await expect(panel.getByRole('button', { name: 'Click again to discard' })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Keep it' })).toBeFocused()
     expect(discards).toEqual([])
-    await panel.getByRole('button', { name: 'Click again to discard' }).click()
+    await panel.getByRole('button', { name: 'Discard this work' }).click()
     await expect(panel).toBeHidden()
     expect(discards).toEqual([{ expectedHead: 'bbbb', expectedRevision: 'cccc' }])
+  })
+
+  test('keeps every line of the bar within reach on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 667 })
+    const reason = 'The worktree has 1 uncommitted file. Commit or remove it first.'
+    await openTask(page, true, { ...CHANGES, actions: { ...CHANGES.actions, merge: { enabled: false, reason }, pullRequest: { enabled: false, reason } } })
+    await expect(page.getByTestId('action-reason')).toBeInViewport({ ratio: 1 })
+    await page.getByRole('button', { name: 'Request changes' }).click()
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeInViewport({ ratio: 1 })
   })
 
   test('tells an unpaired browser how to pair and still takes a change request', async ({ page }) => {

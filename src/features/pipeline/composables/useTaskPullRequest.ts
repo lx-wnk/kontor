@@ -7,12 +7,15 @@ import { errorMessage, readErrorMessage } from '@/utils/errorMessage'
 import { fetchWithRateLimitRetry } from '@/utils/fetchWithRateLimitRetry'
 
 const POLL_MS = 30_000
+/** How long GitHub is given to start the checks of a push. */
+const CHECKS_START_MS = 3 * 60_000
 
-/** State and checks of a finished task's pull request, read again only while checks are running. */
+/** State and checks of a finished task's pull request, read again only while checks are running or about to start. */
 export function useTaskPullRequest(task: Ref<PipelineTask | null>) {
   const pullRequest = shallowRef<TaskPullRequest | null>(null)
   const error = ref('')
   let latest = 0
+  let pushed: { head: string, until: number } | null = null
 
   async function load(): Promise<void> {
     if (task.value?.currentStage !== 'done' || !task.value.draftPrUrl)
@@ -34,7 +37,24 @@ export function useTaskPullRequest(task: Ref<PipelineTask | null>) {
     }
   }
 
-  watch(() => [task.value?.id, task.value?.currentStage, task.value?.draftPrUrl], () => {
+  /** After a push GitHub first has no checks, or still answers for the commit before. */
+  async function awaitChecks(taskId: string, head: string): Promise<void> {
+    if (task.value?.id !== taskId)
+      return
+    pushed = { head, until: Date.now() + CHECKS_START_MS }
+    await load()
+  }
+
+  function checksMayChange(): boolean {
+    const pr = pullRequest.value
+    if (pr?.checks.state === 'pending')
+      return true
+    return !!pushed && Date.now() <= pushed.until && (!pr || pr.headSha !== pushed.head || pr.checks.state === 'none')
+  }
+
+  watch(() => [task.value?.id, task.value?.currentStage, task.value?.draftPrUrl], ([id], prev) => {
+    if (id !== prev?.[0])
+      pushed = null
     latest++
     pullRequest.value = null
     error.value = ''
@@ -42,11 +62,11 @@ export function useTaskPullRequest(task: Ref<PipelineTask | null>) {
   }, { immediate: true })
 
   useVisibilityPolling(() => {
-    if (pullRequest.value?.checks.state === 'pending')
+    if (checksMayChange())
       return load()
   }, POLL_MS)
 
-  return { pullRequest, error, load }
+  return { pullRequest, error, awaitChecks }
 }
 
 export type UseTaskPullRequest = ReturnType<typeof useTaskPullRequest>

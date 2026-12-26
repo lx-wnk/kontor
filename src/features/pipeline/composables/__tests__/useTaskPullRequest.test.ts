@@ -51,6 +51,27 @@ describe('useTaskPullRequest', () => {
     wrapper.unmount()
   })
 
+  it('waits three minutes for the checks of a push, and not for another task', async () => {
+    answer('none')
+    const { api, task, wrapper } = start()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    await api.awaitChecks('t1', 'a')
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(fetchMock).toHaveBeenCalledTimes(2 + 6)
+
+    await api.awaitChecks('t1', 'a')
+    task.value = { ...task.value, id: 't2' }
+    await flushPromises()
+    const before = fetchMock.mock.calls.length
+    await api.awaitChecks('t1', 'a')
+    await vi.advanceTimersByTimeAsync(180_000)
+    expect(fetchMock).toHaveBeenCalledTimes(before)
+    wrapper.unmount()
+  })
+
   it('does not read while the page is hidden', async () => {
     answer('pending')
     const { wrapper } = start()
