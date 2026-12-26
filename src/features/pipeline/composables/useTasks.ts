@@ -1,7 +1,5 @@
-import type { Checkpoint } from '@/composables/useCheckpoints'
 import type { PermissionRequest, PipelineStage, PipelineTask, StageRun, TaskDependency, TaskFeedback, TaskPermission } from '@/types'
 import { computed, onUnmounted, ref, shallowRef } from 'vue'
-import { emitCheckpointAdded } from '@/composables/useCheckpoints'
 import { runAction } from '@/composables/useRunAction'
 import { createSseResource } from '@/composables/useSseResource'
 import { errorMessage } from '@/utils/errorMessage'
@@ -161,10 +159,25 @@ function handleSseMessage(data: string) {
   }
 }
 
+// Initial load, and the catch-up after missed events. The list omits metadata,
+// so an open task is read on its own.
+async function syncTasks(): Promise<void> {
+  await fetchTasks()
+  const open = selectedTask.value
+  if (!open || error.value)
+    return
+  if (tasks.value.some(t => t.id === open.id))
+    await refreshTask(open.id)
+  else
+    selectedTask.value = null
+}
+
+// The needs-you count in the tab title comes from the tasks, so a hidden tab keeps polling them.
 const sse = createSseResource({
-  streamUrl: '/api/tasks/stream',
-  fetchInitial: fetchTasks,
+  topic: 'tasks',
+  fetchInitial: syncTasks,
   onMessage: handleSseMessage,
+  pollWhenHidden: true,
 })
 
 export function applyEvent(event: TaskEvent) {
@@ -207,11 +220,8 @@ export function applyEvent(event: TaskEvent) {
       }
       break
     }
-    case 'checkpoint_added': {
-      emitCheckpointAdded(event.payload as Checkpoint)
-      break
-    }
-    // Shared stream: useSchedules, useApplications and useEvalMetrics own these.
+    // Shared topic: useCheckpoints, useSchedules, useApplications and useEvalMetrics own these.
+    case 'checkpoint_added':
     case 'schedule_changed':
     case 'applications_changed':
     case 'eval_drift':

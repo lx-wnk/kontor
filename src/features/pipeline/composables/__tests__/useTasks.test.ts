@@ -1,22 +1,7 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
-
-// Minimal EventSource stub to prevent actual network calls.
-class MockEventSource {
-  static instances: MockEventSource[] = []
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 0
-
-  constructor(public url: string) {
-    MockEventSource.instances.push(this)
-  }
-
-  close() {
-    this.readyState = 2
-  }
-}
+import { MockEventSource } from '@/test/mockEventSource'
 
 // Provide a minimal localStorage stub (the composable reads/writes to it at module load).
 const store: Record<string, string> = {}
@@ -84,6 +69,31 @@ describe('useTasks', () => {
 
     expect(es.readyState).not.toBe(2)
     owner.wrapper.unmount()
+  })
+
+  // Events are lost while a tab is hidden or the server restarts; the list omits metadata.
+  it('after a reconnect reloads the open task in full, and closes it when it is gone', async () => {
+    const listed = { id: 't1', title: 'new title' }
+    const full = { ...listed, metadata: '{"spec":"s"}' }
+    let list = [listed]
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: async () => url === '/api/tasks/t1' ? full : list })))
+    const { result, wrapper } = withSetup(() => useTasks())
+    await flushPromises()
+    result.selectTask({ id: 't1', title: 'old title' } as any)
+
+    const es = MockEventSource.instances[0]
+    es.connect()
+    es.fail(MockEventSource.CONNECTING)
+    es.connect()
+    await flushPromises()
+    expect(result.selectedTask.value).toEqual(full)
+
+    list = []
+    es.fail(MockEventSource.CONNECTING)
+    es.connect()
+    await flushPromises()
+    expect(result.selectedTask.value).toBeNull()
+    wrapper.unmount()
   })
 
   it('initialises with empty task list', () => {

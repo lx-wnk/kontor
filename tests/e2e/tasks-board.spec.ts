@@ -1,6 +1,6 @@
 import type { PipelineTask } from '../../src/types'
 import { expect, test } from '@playwright/test'
-import { stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { stubAuthDisabled, stubJson, stubStream } from './helpers'
 
 const TASK: PipelineTask = {
   id: 't1',
@@ -31,12 +31,10 @@ async function stubPipelineBoard(page: import('@playwright/test').Page) {
   await stubAuthDisabled(page)
 
   await stubJson(page, '/api/agents', [])
-  await stubEmptyStream(page, '/api/agents/stream')
+  await stubStream(page)
   await stubJson(page, '/api/projects', [])
-  await stubEmptyStream(page, '/api/projects/stream')
 
   await stubJson(page, '/api/tasks', [TASK])
-  await stubEmptyStream(page, '/api/tasks/stream')
 
   // The task-detail composables (useTaskDetails, useCheckpoints) fire eagerly
   // once the modal opens — stub each so no request is left pending.

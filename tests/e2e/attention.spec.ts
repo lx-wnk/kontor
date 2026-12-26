@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { landOnOpsBoard, parkPointerOffNav, stubAgents, stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { landOnOpsBoard, parkPointerOffNav, stubAgents, stubAuthDisabled, stubJson, stubStream } from './helpers'
 
 const NOW = new Date().toISOString()
 const TASK = {
@@ -34,9 +34,7 @@ async function stubPermissions(page: Page, ids: string[]): Promise<{ resolved: (
   await stubAuthDisabled(page)
   await stubAgents(page)
   await stubJson(page, '/api/projects', [])
-  await stubEmptyStream(page, '/api/projects/stream')
   await stubJson(page, '/api/tasks', [TASK])
-  await stubEmptyStream(page, '/api/tasks/stream')
   await stubJson(page, '/api/tasks/t1/permission-requests', ids.map(request))
   const resolved: Array<{ id: string, decision: unknown }> = []
   await page.route(/\/api\/tasks\/t1\/permission-requests\/([^/]+)\/resolve$/, async (route) => {
@@ -224,15 +222,9 @@ test.describe('put away persists', () => {
   async function stubLive(page: Page, current: () => unknown[]): Promise<void> {
     await stubAuthDisabled(page)
     await page.route('/api/agents', route => route.fulfill({ json: current() }))
-    await page.route('/api/agents/stream', route => route.fulfill({
-      status: 200,
-      contentType: 'text/event-stream',
-      body: `data: ${JSON.stringify({ agents: current() })}\n\n`,
-    }))
+    await stubStream(page, current)
     await stubJson(page, '/api/projects', [])
-    await stubEmptyStream(page, '/api/projects/stream')
     await stubJson(page, '/api/tasks', [])
-    await stubEmptyStream(page, '/api/tasks/stream')
   }
 
   test('a put-away finished agent stays gone across reload and contexts until it posts again', async ({ page, browser, baseURL }) => {

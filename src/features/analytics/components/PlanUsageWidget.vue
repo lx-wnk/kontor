@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PanelState } from '@/features/cockpit'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { createSseResource } from '@/composables/useSseResource'
 import { CockpitPanel } from '@/features/cockpit'
 import { formatRelativeActivity, formatUptime, secondsSince } from '@/utils/format'
 
@@ -49,37 +50,39 @@ const state = computed<PanelState>(() => {
 })
 
 async function fetchSummary() {
-  if (summary.value)
-    return
   try {
     const res = await fetch('/api/plan-usage')
     if (!res.ok)
       throw new Error(`HTTP ${res.status}`)
     summary.value = await res.json()
+    failed.value = false
   }
   catch {
     failed.value = true
   }
 }
 
-let source: EventSource | null = null
-let timer: ReturnType<typeof setInterval> | undefined
-
-onMounted(() => {
-  source = new EventSource('/api/plan-usage/stream')
-  source.onmessage = (e: MessageEvent<string>) => {
-    const msg = JSON.parse(e.data)
+const sse = createSseResource({
+  topic: 'plan-usage',
+  fetchInitial: fetchSummary,
+  onMessage(data) {
+    const msg = JSON.parse(data)
     if (msg.type === 'plan_usage_updated') {
       summary.value = msg.payload
       failed.value = false
     }
-  }
-  source.onerror = fetchSummary
+  },
+  snapshotOnConnect: true,
+})
+let timer: ReturnType<typeof setInterval> | undefined
+
+onMounted(() => {
+  sse.startStream()
   timer = setInterval(() => (now.value = Date.now()), TICK_MS)
 })
 
 onBeforeUnmount(() => {
-  source?.close()
+  sse.stopStream()
   clearInterval(timer)
 })
 </script>

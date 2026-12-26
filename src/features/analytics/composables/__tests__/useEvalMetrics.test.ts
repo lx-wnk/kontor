@@ -1,18 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
-
-class MockEventSource {
-  static instances: MockEventSource[] = []
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 0
-  static CONNECTING = 0
-  static OPEN = 1
-  static CLOSED = 2
-  constructor(public url: string) { MockEventSource.instances.push(this) }
-  close() { this.readyState = 2 }
-}
+import { MockEventSource } from '@/test/mockEventSource'
 
 // Minimal localStorage stub
 const store: Record<string, string> = {}
@@ -195,11 +184,9 @@ describe('useEvalMetrics', () => {
 
     const callsBefore = fetchMock.mock.calls.length
 
-    // Simulate server pushing eval_drift over /api/tasks/stream.
+    // Simulate server pushing eval_drift on the tasks topic.
     const es = MockEventSource.instances[0]
-    es.onmessage?.(new MessageEvent('message', {
-      data: JSON.stringify({ type: 'eval_drift', payload: 1 }),
-    }))
+    es.emit('tasks', { type: 'eval_drift', payload: 1 })
     await flushPromises()
 
     const driftCallsAfter = (fetchMock.mock.calls as [string][])

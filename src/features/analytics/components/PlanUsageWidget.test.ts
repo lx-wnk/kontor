@@ -1,26 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { MockEventSource } from '@/test/mockEventSource'
 import PlanUsageWidget from './PlanUsageWidget.vue'
-
-class MockEventSource {
-  static instances: MockEventSource[] = []
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: (() => void) | null = null
-  closed = false
-
-  constructor(public url: string) {
-    MockEventSource.instances.push(this)
-  }
-
-  close() {
-    this.closed = true
-  }
-
-  emit(payload: unknown) {
-    this.onmessage?.({ data: JSON.stringify({ type: 'plan_usage_updated', payload }) } as MessageEvent)
-  }
-}
 
 const NOW = Date.parse('2026-10-01T12:00:00Z')
 const minutes = (n: number) => new Date(NOW + n * 60_000).toISOString()
@@ -57,15 +39,15 @@ afterEach(() => {
 })
 
 describe('planUsageWidget', () => {
-  it('subscribes to the plan-usage stream', () => {
+  it('opens the shared stream', () => {
     const { wrapper, es } = mountWidget()
-    expect(es.url).toBe('/api/plan-usage/stream')
+    expect(es.url).toBe('/api/stream')
     wrapper.unmount()
   })
 
   it('renders the account name and both percentages', async () => {
     const { wrapper, es } = mountWidget()
-    es.emit(summary({ '/home/me/.claude-personal': fresh }))
+    es.emit('plan-usage', { type: 'plan_usage_updated', payload: summary({ '/home/me/.claude-personal': fresh }) })
     await nextTick()
 
     expect(wrapper.get('[data-testid="plan-usage-row"]').text()).toContain('.claude-personal')
@@ -77,7 +59,7 @@ describe('planUsageWidget', () => {
 
   it('renders the reset countdown and ticks it every minute', async () => {
     const { wrapper, es } = mountWidget()
-    es.emit(summary({ '/home/me/.claude': fresh }))
+    es.emit('plan-usage', { type: 'plan_usage_updated', payload: summary({ '/home/me/.claude': fresh }) })
     await nextTick()
 
     const countdown = (key: string) => wrapper.get(`[data-testid="plan-usage-${key}"] [data-testid="plan-usage-countdown"]`).text()
@@ -92,7 +74,7 @@ describe('planUsageWidget', () => {
 
   it('shows how old the sample is', async () => {
     const { wrapper, es } = mountWidget()
-    es.emit(summary({ '/home/me/.claude': fresh }))
+    es.emit('plan-usage', { type: 'plan_usage_updated', payload: summary({ '/home/me/.claude': fresh }) })
     await nextTick()
 
     expect(wrapper.get('[data-testid="plan-usage-asof"]').text()).toBe('as of 5m ago')
@@ -101,10 +83,10 @@ describe('planUsageWidget', () => {
 
   it('marks only rows older than staleMinutes as stale', async () => {
     const { wrapper, es } = mountWidget()
-    es.emit(summary({
+    es.emit('plan-usage', { type: 'plan_usage_updated', payload: summary({
       '/home/me/.claude-fresh': { ...fresh, sampledAt: minutes(-14) },
       '/home/me/.claude-old': { ...fresh, sampledAt: minutes(-16) },
-    }))
+    }) })
     await nextTick()
 
     const [freshRow, oldRow] = wrapper.findAll('[data-testid="plan-usage-row"]')
@@ -115,7 +97,7 @@ describe('planUsageWidget', () => {
 
   it('shows the empty state when there are no accounts', async () => {
     const { wrapper, es } = mountWidget()
-    es.emit(summary({}))
+    es.emit('plan-usage', { type: 'plan_usage_updated', payload: summary({}) })
     await nextTick()
 
     expect(wrapper.text()).toContain('No plan usage data. Wire the statusline hook to see rate limits.')
@@ -125,7 +107,7 @@ describe('planUsageWidget', () => {
 
   it('shows an em dash for an absent window, whether null or omitted', async () => {
     const { wrapper, es } = mountWidget()
-    es.emit(summary({ '/home/me/.claude': { fiveHour: null, sampledAt: minutes(-1) } }))
+    es.emit('plan-usage', { type: 'plan_usage_updated', payload: summary({ '/home/me/.claude': { fiveHour: null, sampledAt: minutes(-1) } }) })
     await nextTick()
 
     for (const key of ['fiveHour', 'sevenDay']) {
@@ -136,9 +118,8 @@ describe('planUsageWidget', () => {
     wrapper.unmount()
   })
 
-  it('falls back to GET /api/plan-usage when the stream errors before any data', async () => {
-    const { wrapper, es } = mountWidget()
-    es.onerror?.()
+  it('loads GET /api/plan-usage on mount, so it does not depend on a new connection', async () => {
+    const { wrapper } = mountWidget()
     await vi.advanceTimersByTimeAsync(0)
 
     expect(fetch).toHaveBeenCalledWith('/api/plan-usage')
@@ -146,21 +127,11 @@ describe('planUsageWidget', () => {
     wrapper.unmount()
   })
 
-  it('does not refetch on a stream error once the stream has delivered data', async () => {
-    const { wrapper, es } = mountWidget()
-    es.emit(summary({ '/home/me/.claude': fresh }))
-    es.onerror?.()
-    await vi.advanceTimersByTimeAsync(0)
-
-    expect(fetch).not.toHaveBeenCalled()
-    wrapper.unmount()
-  })
-
   it('closes the stream and stops ticking on unmount', () => {
     const { wrapper, es } = mountWidget()
     wrapper.unmount()
 
-    expect(es.closed).toBe(true)
+    expect(es.readyState).toBe(MockEventSource.CLOSED)
     expect(vi.getTimerCount()).toBe(0)
   })
 })

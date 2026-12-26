@@ -331,7 +331,7 @@ test('a page whose code fails to load says so and keeps what needs you on screen
 
 test('the layout cannot be edited while the error line replaces the page', async ({ page }) => {
   await page.route('/api/agents', route => route.fulfill({ status: 500 }))
-  await page.route('/api/agents/stream', route => route.abort())
+  await page.route('/api/stream', route => route.abort())
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   await expect(page.getByText('Error: HTTP 500')).toBeVisible()
   await expect(page.getByTestId('nav-new-page')).toBeVisible()

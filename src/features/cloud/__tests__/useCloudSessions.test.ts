@@ -2,24 +2,7 @@ import type { CloudSessionView } from '../composables/useCloudSessions'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
-
-class MockEventSource {
-  static instances: MockEventSource[] = []
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 0
-  static CONNECTING = 0
-  static OPEN = 1
-  static CLOSED = 2
-
-  constructor(public url: string) {
-    MockEventSource.instances.push(this)
-  }
-
-  close() {
-    this.readyState = 2
-  }
-}
+import { MockEventSource } from '@/test/mockEventSource'
 
 let mod: typeof import('../composables/useCloudSessions')
 
@@ -58,7 +41,7 @@ function withSetup<T>(composable: () => T) {
 }
 
 function emit(frame: unknown) {
-  MockEventSource.instances[0].onmessage?.(new MessageEvent('message', { data: JSON.stringify(frame) }))
+  MockEventSource.instances[0].emit('cloud-sessions', frame)
 }
 
 beforeEach(async () => {
@@ -74,7 +57,7 @@ afterEach(() => {
 })
 
 describe('useCloudSessions', () => {
-  it('loads /api/cloud-sessions and opens /api/cloud-sessions/stream', async () => {
+  it('loads /api/cloud-sessions and opens the shared stream', async () => {
     const { result, wrapper } = withSetup(() => mod.useCloudSessions())
     await Promise.resolve()
     await Promise.resolve()
@@ -82,7 +65,7 @@ describe('useCloudSessions', () => {
 
     expect(fetch).toHaveBeenCalledWith('/api/cloud-sessions')
     expect(result.sessions.value.map(s => s.id)).toEqual(['c1'])
-    expect(MockEventSource.instances[0].url).toBe('/api/cloud-sessions/stream')
+    expect(MockEventSource.instances[0].url).toBe('/api/stream')
     wrapper.unmount()
   })
 
@@ -295,13 +278,14 @@ describe('applying action results to the shared list', () => {
 })
 
 describe('reconnect', () => {
-  it('refetches the list on the first frame of a (re)connected stream', async () => {
+  it('refetches the list when the stream reconnects', async () => {
     const mounted = withSetup(() => mod.useCloudSessions())
     await vi.waitFor(() => expect(mounted.result.sessions.value).toHaveLength(1))
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, [makeSession('c1'), makeSession('c3')]))
     vi.stubGlobal('fetch', fetchMock)
 
-    emit({ type: 'cloud_session_updated', cloudSessionId: 'unknown', payload: makeSession('unknown') })
+    MockEventSource.instances[0].fail(MockEventSource.CONNECTING)
+    MockEventSource.instances[0].connect()
 
     await vi.waitFor(() => expect(mounted.result.sessions.value.map(s => s.id)).toEqual(['c1', 'c3']))
     expect(fetchMock).toHaveBeenCalledWith('/api/cloud-sessions')

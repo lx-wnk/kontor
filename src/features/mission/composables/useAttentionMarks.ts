@@ -60,10 +60,13 @@ function handleMessage(data: string): void {
   catch {}
 }
 
+// Marks lower the needs-you count in the tab title, so a hidden tab keeps polling them.
 const sse = createSseResource({
-  streamUrl: '/api/attention/stream',
+  topic: 'attention',
   fetchInitial: fetchMarks,
   onMessage: handleMessage,
+  pollWhenHidden: true,
+  snapshotOnConnect: true,
 })
 
 export async function markSeen(key: string, since: string): Promise<void> {
