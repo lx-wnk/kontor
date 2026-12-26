@@ -3,6 +3,7 @@ package pipeline_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -901,15 +902,83 @@ func TestFollowUp_CheckingOutThePushedCommits(t *testing.T) {
 		require.Equal(t, pushed, gitOutput(t, *task.WorktreePath, "rev-parse", "HEAD"))
 		require.Empty(t, gitOutput(t, *task.WorktreePath, "status", "--porcelain"))
 	})
-	t.Run("stops halfway", func(t *testing.T) {
-		f, task, _ := arrange(t, "false")
+	stopHalfway := func(t *testing.T, stage, status string) (*followUpFixture, *ent.Task, string) {
+		f, task, pushed := arrange(t, "false")
+		if stage != "done" {
+			run, err := f.runs.Create(context.Background(), repo.CreateStageRunInput{TaskID: task.ID, Stage: stage, Iteration: 1})
+			require.NoError(t, err)
+			setRunStatus(t, f.runs, run.ID, status)
+			_, err = f.tasks.Update(context.Background(), task.ID, repo.UpdateTaskInput{CurrentStage: &stage})
+			require.NoError(t, err)
+		}
 		_, err := f.orch.FollowUp(context.Background(), task.ID, "more")
 		require.NotEmpty(t, gitOutput(t, *task.WorktreePath, "status", "--porcelain"), "the case under test")
+		requireCleanUpRefusal(t, err, *task.WorktreePath)
+		require.Equal(t, stage, f.task(t, task.ID).CurrentStage)
+		return f, task, pushed
+	}
+	t.Run("stops halfway, and the user only tries again", func(t *testing.T) {
+		f, task, pushed := stopHalfway(t, "done", "")
+		dir := *task.WorktreePath
+		_, err := f.orch.FollowUp(context.Background(), task.ID, "more")
+		requireCleanUpRefusal(t, err, dir)
+
+		runGit(t, f.repoDir, "config", "filter.test.smudge", "cat")
+		runGit(t, dir, "reset", "--hard")
+		runGit(t, dir, "clean", "-fd")
+		_, err = f.orch.FollowUp(context.Background(), task.ID, "more")
+		require.NoError(t, err)
+		require.Equal(t, pushed, gitOutput(t, dir, "rev-parse", "HEAD"))
+
+		// Files the next agent leaves are its own.
+		setRunStatus(t, f.runs, f.runsOf(t, task.ID, "implementation")[1].ID, "failed")
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "agents.txt"), nil, 0o600))
+		_, err = f.orch.FollowUp(context.Background(), task.ID, "more")
+		require.NoError(t, err)
+	})
+	t.Run("stops halfway, and the user retries the failed run", func(t *testing.T) {
+		f, task, _ := stopHalfway(t, "implementation", "failed")
+		_, err := f.orch.RequeueForUser(context.Background(), task.ID, "")
+		requireCleanUpRefusal(t, err, *task.WorktreePath)
+
+		runGit(t, *task.WorktreePath, "reset", "--hard")
+		runGit(t, *task.WorktreePath, "clean", "-fd")
+		run, err := f.orch.RequeueForUser(context.Background(), task.ID, "")
+		require.NoError(t, err)
+		require.NotNil(t, run)
+	})
+	t.Run("git is killed before it wrote a file", func(t *testing.T) {
+		f := newFollowUpFixture(t, nil)
+		task := f.finishedTask(t, "killed", map[string]any{"pr_number": 7})
+		f.pushToOrigin(t, "feat/killed", func(dir string) { commitFile(t, dir, "only.txt") })
+		require.NoError(t, os.MkdirAll(filepath.Join(f.repoDir, ".git", "info"), 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(f.repoDir, ".git", "info", "attributes"), []byte("only.txt filter=killer\n"), 0o600))
+		runGit(t, f.repoDir, "config", "filter.killer.smudge", "kill -9 $PPID")
+
+		_, err := f.orch.FollowUp(context.Background(), task.ID, "more")
+		require.Empty(t, gitOutput(t, *task.WorktreePath, "status", "--porcelain"), "the case under test")
+		requireCleanUpRefusal(t, err, *task.WorktreePath)
+		require.ErrorContains(t, err, "index.lock")
+	})
+	t.Run("another git command holds the worktree", func(t *testing.T) {
+		f := newFollowUpFixture(t, nil)
+		task := f.finishedTask(t, "locked", nil)
+		lock := filepath.Join(gitOutput(t, *task.WorktreePath, "rev-parse", "--absolute-git-dir"), "index.lock")
+		require.NoError(t, os.WriteFile(lock, nil, 0o600))
+		_, err := f.orch.FollowUp(context.Background(), task.ID, "more")
 		var refusal *taskwork.Refusal
 		require.ErrorAs(t, err, &refusal)
-		require.Contains(t, refusal.Message, *task.WorktreePath)
-		require.Equal(t, "done", f.task(t, task.ID).CurrentStage)
+		require.Contains(t, refusal.Message, lock)
+		require.NoError(t, os.Remove(lock))
+		_, err = f.orch.FollowUp(context.Background(), task.ID, "more")
+		require.NoError(t, err)
 	})
+}
+
+func requireCleanUpRefusal(t *testing.T, err error, dir string) {
+	t.Helper()
+	require.ErrorContains(t, err, fmt.Sprintf("git -C %q reset --hard", dir))
+	require.ErrorContains(t, err, fmt.Sprintf("git -C %q clean -fd", dir))
 }
 
 // Every follow-up gets the automatic second try after a malformed answer, not only the task's first run.

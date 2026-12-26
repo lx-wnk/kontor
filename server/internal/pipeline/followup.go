@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -200,13 +201,26 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 		}
 	}
 	branch := worktree.CreateBranch(task.SourceBranch, task.Slug)
-	if task.Metadata["pr_number"] != nil {
-		if dir != "" {
-			removeOldSettings(ctx, dir) // would count as an uncommitted file
+	if dir != "" {
+		removeOldSettings(ctx, dir) // would count as an uncommitted file
+		if err := o.refuseHalfCheckout(ctx, task); err != nil {
+			return err
 		}
+		if lock := indexLock(ctx, dir); lock != "" {
+			return &taskwork.Refusal{Code: taskwork.CodeUnavailable, Message: fmt.Sprintf(
+				"A git command is running in the worktree, or one was stopped there. Wait for it. If none is running, delete %s, then try again.", lock)}
+		}
+	}
+	if task.Metadata["pr_number"] != nil {
 		err := fastForwardFromOrigin(ctx, task.Cwd, dir, branch)
-		if refusal := (*taskwork.Refusal)(nil); errors.As(err, &refusal) {
-			return refusal
+		if errors.Is(err, errHalfCheckout) {
+			slog.Error("follow-up: checking out the new commits stopped halfway", "taskID", task.ID, "worktree", dir, "err", err)
+			metadata := maps.Clone(task.Metadata)
+			metadata[halfCheckoutKey] = true
+			if _, err := o.opts.TaskRepo.Update(ctx, task.ID, repo.UpdateTaskInput{Metadata: metadata}); err != nil {
+				return fmt.Errorf("record the half checkout: %w", err)
+			}
+			return halfCheckoutRefusal(ctx, dir)
 		}
 		if err != nil {
 			slog.Warn("follow-up: the branch was not updated from origin", "taskID", task.ID, "err", err)
@@ -235,9 +249,68 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 	return nil
 }
 
+// halfCheckoutKey in a task's metadata says that its worktree was left half updated.
+// Only the record tells those files from ones an agent has not committed, with which
+// a follow-up may start.
+const halfCheckoutKey = "half_checkout"
+
+var errHalfCheckout = errors.New("the checkout stopped halfway")
+
+// refuseHalfCheckout refuses to start an agent in a worktree that was left half
+// updated, until the user has cleaned it: the agent would commit the pushed files on
+// the old base. Kontor doesn't clean it itself, the user may have put something there.
+func (o *PipelineOrchestrator) refuseHalfCheckout(ctx context.Context, task *ent.Task) error {
+	dir := strOrEmpty(task.WorktreePath)
+	if task.Metadata[halfCheckoutKey] == nil {
+		return nil
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		if status, err := worktreeStatus(ctx, dir); err != nil || status != "" || indexLock(ctx, dir) != "" {
+			return halfCheckoutRefusal(ctx, dir)
+		}
+	}
+	task.Metadata = maps.Clone(task.Metadata)
+	delete(task.Metadata, halfCheckoutKey)
+	_, err := o.opts.TaskRepo.Update(ctx, task.ID, repo.UpdateTaskInput{Metadata: task.Metadata, MetadataClear: len(task.Metadata) == 0})
+	if err != nil {
+		return fmt.Errorf("forget the half checkout: %w", err)
+	}
+	return nil
+}
+
+func halfCheckoutRefusal(ctx context.Context, dir string) *taskwork.Refusal {
+	first := ""
+	if lock := indexLock(ctx, dir); lock != "" {
+		first = fmt.Sprintf("delete %s, ", lock)
+	}
+	return &taskwork.Refusal{Code: taskwork.CodeUnavailable, Message: fmt.Sprintf(
+		"Checking out the new commits of the pull request stopped halfway; the server log says why. Fix the cause and move anything of your own out of the worktree. Then %[2]srun git -C %[1]q reset --hard and git -C %[1]q clean -fd, and try again.", dir, first)}
+}
+
+// indexLock returns the path of the lock that keeps git from writing in dir, or "".
+func indexLock(ctx context.Context, dir string) string {
+	out, err := gitRunner.Output(ctx, dir, "rev-parse", "--git-path", "index.lock")
+	if err != nil {
+		return ""
+	}
+	path := strings.TrimSpace(out)
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
+	}
+	if _, err := os.Lstat(path); err != nil {
+		return ""
+	}
+	return path
+}
+
+// worktreeStatus lists untracked files even if the user's git settings hide them.
+func worktreeStatus(ctx context.Context, dir string) (string, error) {
+	return gitRunner.Output(ctx, dir, "status", "--porcelain", "--untracked-files=normal")
+}
+
 // fastForwardFromOrigin moves branch to where origin has it, unless that needs a
-// merge. worktreeDir is "" when the branch has no worktree. A *taskwork.Refusal says
-// that the worktree was left half updated.
+// merge. worktreeDir is "" when the branch has no worktree. errHalfCheckout says that
+// the worktree was, or may have been, left half updated.
 func fastForwardFromOrigin(ctx context.Context, repoDir, worktreeDir, branch string) error {
 	local, remote := "refs/heads/"+branch, "refs/remotes/origin/"+branch
 	if worktreeDir == "" {
@@ -248,7 +321,7 @@ func fastForwardFromOrigin(ctx context.Context, repoDir, worktreeDir, branch str
 	if err != nil || strings.TrimSpace(head) != local {
 		return fmt.Errorf("the worktree is not on %s", branch)
 	}
-	status, err := gitRunner.Output(ctx, worktreeDir, "status", "--porcelain")
+	status, err := worktreeStatus(ctx, worktreeDir)
 	if err != nil {
 		return fmt.Errorf("git status: %w", err)
 	}
@@ -259,10 +332,10 @@ func fastForwardFromOrigin(ctx context.Context, repoDir, worktreeDir, branch str
 		return err
 	}
 	if out, err := gitRunner.Combined(ctx, worktreeDir, "merge", "--ff-only", remote); err != nil {
-		if status, statusErr := gitRunner.Output(ctx, worktreeDir, "status", "--porcelain"); statusErr != nil || status != "" {
-			slog.Error("follow-up: git merge --ff-only stopped halfway", "worktree", worktreeDir, "err", err, "output", out)
-			return &taskwork.Refusal{Code: taskwork.CodeUnavailable, Message: fmt.Sprintf(
-				"Checking out the new commits of %s stopped halfway. Clean up the worktree %s with git, then try again.", branch, worktreeDir)}
+		var exit *exec.ExitError
+		killed := errors.As(err, &exit) && !exit.Exited()
+		if status, statusErr := worktreeStatus(ctx, worktreeDir); killed || statusErr != nil || status != "" {
+			return fmt.Errorf("%w: git merge --ff-only: %s: %w", errHalfCheckout, strings.TrimSpace(out), err)
 		}
 		return fmt.Errorf("git merge --ff-only: %s: %w", strings.TrimSpace(out), err)
 	}

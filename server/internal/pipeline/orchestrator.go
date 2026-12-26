@@ -11,6 +11,7 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -1214,6 +1215,12 @@ func (o *PipelineOrchestrator) RequeueForUser(ctx context.Context, taskID, userP
 		return nil, nil
 	}
 
+	if err := o.refuseHalfCheckout(ctx, task); err != nil {
+		if refusal := (*taskwork.Refusal)(nil); errors.As(err, &refusal) {
+			return nil, apierr.NewAppError(http.StatusConflict, refusal.Message)
+		}
+		return nil, err
+	}
 	prompt, err := withUnheard(latest, userPrompt)
 	if err != nil {
 		return nil, apierr.NewAppError(http.StatusConflict, err.Error())
