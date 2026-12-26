@@ -1,9 +1,11 @@
 import type { PermissionItem } from '@/composables/usePendingPermissions'
-import type { HeldQuestion, PendingCapabilityDecision } from '@/sdk.generated'
+import type { HeldQuestion, PendingCapabilityDecision, PendingPermission } from '@/sdk.generated'
 import type { Agent, PermissionRequest, PipelineTask } from '@/types'
 import type { DetectedConfirm, DetectedQuestion } from '@/utils/askQuestionScreen'
+import { permissionLabel } from '@/composables/heldPermission'
 import { projectNameFromTask } from '@/composables/usePendingPermissions'
 import { attentionFor } from '@/utils/attention'
+import { elidedTitle } from '@/utils/capabilityDecision'
 import { formatErrorState } from '@/utils/format'
 import { boardColumnOf, STAGE_LABELS } from '@/utils/stageLabels'
 import { taskAttentionCause } from '@/utils/taskAttentionCause'
@@ -17,7 +19,7 @@ import { taskAttentionCause } from '@/utils/taskAttentionCause'
  * blocked-ness is what makes the answer explainable in one sentence, and an
  * order nobody can explain is one people stop trusting.
  */
-export type NextKind = 'permission' | 'question' | 'dialog' | 'capability' | 'task_waiting' | 'plan' | 'task_failed' | 'failed' | 'finished'
+export type NextKind = 'permission' | 'blocked' | 'question' | 'dialog' | 'capability' | 'task_waiting' | 'plan' | 'task_failed' | 'failed' | 'finished'
 
 export interface NextThing {
   kind: NextKind
@@ -45,7 +47,9 @@ export interface NextThing {
   decision?: PendingCapabilityDecision
   /** What the centre puts in its headline. */
   title?: string
-  /** Why a pipeline task stopped, in words. */
+  /** For the blocked kind: the call the bridge holds open; without one the prompt is in the session's terminal. */
+  held?: PendingPermission
+  /** Why it stopped, or what the title leaves out, in words. */
   detail?: string
   /** What the server offers to do about that task; undefined leaves only opening it. */
   action?: 'resume' | 'retry'
@@ -54,7 +58,7 @@ export interface NextThing {
 }
 
 /** Lower sorts first. Exported so a new kind has to state its place. */
-export const KIND_RANK: Record<NextKind, number> = { permission: 0, question: 1, dialog: 2, capability: 3, task_waiting: 4, plan: 5, task_failed: 6, failed: 7, finished: 8 }
+export const KIND_RANK: Record<NextKind, number> = { permission: 0, blocked: 1, question: 2, dialog: 3, capability: 4, task_waiting: 5, plan: 6, task_failed: 7, failed: 8, finished: 9 }
 
 export const DOCKED_KINDS: readonly NextKind[] = (Object.keys(KIND_RANK) as NextKind[]).filter(k => k !== 'finished')
 
@@ -64,6 +68,7 @@ export function outcomeKey(outcome: 'failed' | 'finished', sessionId: string): s
 
 export const WHY: Record<NextKind, string> = {
   permission: 'First because an agent is stopped until you answer.',
+  blocked: 'An agent is stopped at a permission prompt until it is answered.',
   question: 'An agent asked you something and cannot go on until you reply.',
   dialog: 'A session holds a picker open in its terminal and waits until you answer it there.',
   capability: 'A run is paused until you allow or deny this capability.',
@@ -99,6 +104,51 @@ function taskDetail(task: PipelineTask): string {
   return cause.title ? `${cause.label}: ${cause.title}` : cause.label
 }
 
+// A silent session with an open tool call is not listed: nothing says that a prompt is on its screen.
+function blockedItem(agent: Agent): NextThing | null {
+  const waiting = agent.heldPermissions ?? []
+  if (attentionFor(agent, null)?.kind !== 'permission' || (!waiting.length && !agent.awaitingTerminalPermission))
+    return null
+  const base = {
+    kind: 'blocked' as const,
+    key: `blocked:${agent.sessionId}`,
+    taskId: agent.pipelineTaskId ?? '',
+    taskTitle: agent.pipelineTaskTitle || agent.projectName,
+    projectName: agent.projectName,
+    stage: '',
+    pid: agent.pid,
+    sessionId: agent.sessionId,
+    why: WHY.blocked,
+  }
+  const held = waiting[0]
+  if (held) {
+    const more = waiting.length - 1
+    return {
+      ...base,
+      since: waiting.reduce((latest, p) => later(latest, p.requestedAt), held.requestedAt),
+      held,
+      title: permissionLabel(held.patternElided ? { ...held, pattern: `${held.pattern}…` } : held),
+      detail: [
+        elidedTitle(held.patternElided),
+        held.deniedBy && `Denied by your rule ${held.deniedBy}${held.deniedByElided ? '…' : ''}`,
+        more > 0 && `${more} more ${more === 1 ? 'call waits' : 'calls wait'} after this one`,
+      ].filter(Boolean).map(part => `${part}.`).join(' ') || undefined,
+    }
+  }
+  // The open tool call comes from the transcript and may be another one than the prompt's.
+  const call = agent.pendingToolUse?.id === agent.terminalPermissionToolUseId ? agent.pendingToolUse : undefined
+  return {
+    ...base,
+    since: agent.terminalPermissionAt ?? agent.lastActivity,
+    title: call ? (call.patternDisplay ? `${call.tool}(${call.patternDisplay})` : call.tool) : 'Permission prompt in its terminal',
+    detail: call && 'Answer the permission prompt in its terminal.',
+  }
+}
+
+function later(a: string, b: string | null | undefined): string {
+  return b && Date.parse(b) > Date.parse(a) ? b : a
+}
+
 /** Creation time of the newest ended run per routine: an older failed run of the same job is history. */
 function newestEndedJobs(tasks: readonly PipelineTask[]): Map<string, number> {
   const newest = new Map<string, number>()
@@ -116,14 +166,17 @@ function newestEndedJobs(tasks: readonly PipelineTask[]): Map<string, number> {
  */
 export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], agents: Agent[] = [], decisions: PendingCapabilityDecision[] = []): NextThing[] {
   const out: NextThing[] = []
+  const blocked = agents.map(blockedItem).filter(b => b !== null)
 
   for (const item of items) {
     const task = tasks.find(t => t.id === item.taskId)
+    // The request stands for its task, so a put-away one comes back when the run fails or its agent stops at a prompt.
+    const stoppedAgain = task?.latestStageRunStatus === 'failed' ? task.needsUserSince : blocked.find(b => b.taskId === item.taskId)?.since
     for (const request of item.requests) {
       out.push({
         kind: 'permission',
         key: `permission:${request.id}`,
-        since: request.requestedAt,
+        since: later(request.requestedAt, stoppedAgain),
         taskId: item.taskId,
         taskTitle: item.title,
         projectName: item.projectName,
@@ -134,6 +187,8 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
       })
     }
   }
+
+  out.push(...blocked.filter(b => !b.taskId || !items.some(i => i.taskId === b.taskId && i.requests.length)))
 
   // An agent holding a question on its terminal is as stopped as one holding a
   // permission — it ranks below only because a permission blocks a tool call
@@ -180,7 +235,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
   }
 
   for (const agent of agents) {
-    if (!agent.awaitingTerminalDialog)
+    if (!agent.awaitingTerminalDialog || blocked.some(b => b.sessionId === agent.sessionId))
       continue
     out.push({
       kind: 'dialog',
@@ -277,7 +332,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
   })
 }
 
-const TIMED_KINDS: ReadonlySet<NextKind> = new Set(['task_waiting', 'task_failed', 'failed', 'finished'])
+const TIMED_KINDS: ReadonlySet<NextKind> = new Set(['blocked', 'task_waiting', 'task_failed', 'failed', 'finished'])
 
 function waitedSince(n: NextThing): number {
   const at = n.request?.requestedAt ?? n.decision?.requestedAt ?? (TIMED_KINDS.has(n.kind) ? n.since : undefined)

@@ -3,6 +3,7 @@ package agentbroadcast_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	sdk "github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/agentbroadcast"
@@ -10,17 +11,19 @@ import (
 
 type fakeBridge struct {
 	pending      map[string][]sdk.PendingPermission
-	atTerminal   map[string]bool
+	atTerminal   map[string]time.Time
 	terminalTool map[string]string
 	armed        map[string]bool
 	swept        int
 }
 
-func (f *fakeBridge) StateForSession(sessionID string) ([]sdk.PendingPermission, bool, string, bool) {
+func (f *fakeBridge) StateForSession(sessionID string) ([]sdk.PendingPermission, time.Time, string, bool) {
 	return f.pending[sessionID], f.atTerminal[sessionID], f.terminalTool[sessionID], f.armed[sessionID]
 }
 
 func (f *fakeBridge) SweepExpired() { f.swept++ }
+
+var promptedAt = time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)
 
 func strPtr(s string) *string { return &s }
 
@@ -97,13 +100,16 @@ func TestPermissionBridgeEnricherReportsArmedState(t *testing.T) {
 }
 
 func TestPermissionBridgeEnricherFlagsTheTerminalPrompt(t *testing.T) {
-	bridge := &fakeBridge{atTerminal: map[string]bool{"s1": true}}
+	bridge := &fakeBridge{atTerminal: map[string]time.Time{"s1": promptedAt}}
 	agents := []sdk.Agent{{SessionID: "s1"}, {SessionID: "s2"}}
 
 	agentbroadcast.NewPermissionBridgeEnricher(bridge)(context.Background(), agents)
 
 	if !agents[0].AwaitingTerminalPermission {
 		t.Fatal("s1 is waiting at its terminal but was not flagged")
+	}
+	if got := agents[0].TerminalPermissionAt; got != "2026-12-26T09:00:00Z" {
+		t.Fatalf("terminalPermissionAt = %q, want the time of the notice", got)
 	}
 	if agents[1].AwaitingTerminalPermission {
 		t.Fatal("s2 was flagged without a notice of its own")
@@ -121,7 +127,7 @@ func TestPermissionBridgeEnricherIsNilWithoutABridge(t *testing.T) {
 func TestPermissionBridgeEnricherSkipsSessionlessAgents(t *testing.T) {
 	bridge := &fakeBridge{
 		pending:    map[string][]sdk.PendingPermission{"": {{ID: "r1"}}},
-		atTerminal: map[string]bool{"": true},
+		atTerminal: map[string]time.Time{"": promptedAt},
 	}
 	agents := []sdk.Agent{{SessionID: ""}}
 
@@ -136,7 +142,7 @@ func TestPermissionBridgeEnricherSkipsSessionlessAgents(t *testing.T) {
 // so the tool id the bridge correlated has to reach the agent.
 func TestPermissionBridgeEnricherCarriesTheTerminalToolUse(t *testing.T) {
 	bridge := &fakeBridge{
-		atTerminal:   map[string]bool{"s1": true},
+		atTerminal:   map[string]time.Time{"s1": promptedAt},
 		terminalTool: map[string]string{"s1": "toolu_9"},
 	}
 	agents := []sdk.Agent{{SessionID: "s1"}, {SessionID: "s2"}}

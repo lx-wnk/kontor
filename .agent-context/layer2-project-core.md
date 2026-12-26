@@ -41,7 +41,7 @@
 | Workspace layout rules (server, hand-kept parity with the client) | `server/internal/settings/workspace_layout.go` | `workspaceColumns`, `workspacePageID`, `workspaceWidgetID`, caps |
 | Widget catalogue (titles, spans, minimums) | `src/features/workspace/widgetSpecs.ts` | `WIDGET_SPECS`, `HUB_WIDGET` |
 | Widget components | `src/features/workspace/widgetRegistry.ts` | `WIDGETS`, `widgetIds()` |
-| Needs-you placement rule + triage list/gate | `src/composables/needsYouPlacement.ts` | `needsYouPlacement`, `triageListFor`, `triageKeysActive`, `bandAgents` (Fleet band without agents whose task is listed) |
+| Needs-you placement rule + triage list/gate | `src/composables/needsYouPlacement.ts` | `needsYouPlacement`, `triageListFor`, `triageKeysActive`, `FLEET_KINDS`, `bandAgents` (Fleet band without agents whose task is listed) |
 | Hub geometry constants | `src/features/hub/hubGeometry.ts` | `R0`, `R_MAX`, `RINGS`, `agentRingPx`, `planSectors`, `DAY_MS`, `SECTOR_PALETTE_SIZE`, `sectorColour` |
 | Hub note layout by containment (category › project circles) | `src/features/hub/hubPack.ts` | `packHub`, `Circle`, `AGENT_WEIGHT`, `CATEGORY_GAP`, `MAP_RADIUS` — category circles never exceed `MAP_RADIUS`, derived from the camera's `FIT_RADIUS` |
 | Hub camera fit radius | `src/features/hub/hubCamera.ts` | `FIT_RADIUS` |
@@ -90,13 +90,14 @@
 | Fleet sidebar count | `src/features/fleet/useFleetCounts.ts` | `useFleetCounts` (`total`; `needsYou` is the chip count, not the nav badge — the badge is App's visible needs-you list) |
 | GitHub fresh items + seen-at | `src/features/github/useGitHubInbox.ts` | `useGitHubFresh`, `SEEN_AT_KEY` (`github-seen-at`) |
 | View to page id mapping | `src/composables/useViewState.ts` | `pageIdOf`, `pageView` (the zentrale page id maps to `page:zentrale`, the Ops board; the `zentrale` view is the fixed Zentrale page) |
-| Needs-you items: which tasks and agents, identity, failed/finished rule | `src/features/mission/composables/useNextThing.ts` | `rankNextThings` (task rows from the server's `needsUser` + `taskAttentionCause`, `task:<id>` keys, one row per task), `NextThing.key`, `outcomeKey`, `agentOutcome`, `DOCKED_KINDS` (exported via the mission barrel) |
+| Needs-you items: which tasks and agents, identity, failed/finished rule | `src/features/mission/composables/useNextThing.ts` | `rankNextThings` (task rows from the server's `needsUser` + `taskAttentionCause`, `task:<id>` keys, one row per task; `blocked:<sessionId>` for a session at a known permission prompt), `NextThing.key`, `outcomeKey`, `agentOutcome`, `DOCKED_KINDS` (exported via the mission barrel) |
 | Attention marks (client) | `src/features/mission/composables/useAttentionMarks.ts` | `markSeen`, `markOutcomeSeen`, `isPutAway`, `visibleNextThings` |
 | Needs-you keyboard triage | `src/features/mission/composables/useNeedsYouTriage.ts` | `useNeedsYouTriage` (`focusedKey`, `decide`, `approveAll`) |
 | Attention mark key rule + list shape (Go) | `server/internal/api/attention/handler.go` | `keyPattern` — key builders in `useNextThing.ts` (`outcomeKey`) must stay inside it |
 | Fleet filter partition | `src/utils/agentGroup.ts` | `FLEET_FILTERS`, `FleetItem`, `fleetMatches`, `fleetCounts` |
 | Needs-you injection keys, load state + its words | `src/composables/openTask.ts` | `NEEDS_YOU_FOCUS`, `NEEDS_YOU_QUEUES`, `NEEDS_YOU_LOAD` (an empty list is "all clear" only when `ready`), `NEEDS_YOU_UNKNOWN` |
 | Held AskUserQuestion calls (ACP + hook), outcome validation (Go) | `server/internal/heldquestion/broker.go` | `Broker`, `Outcome`, `Answer`, `ActionAnswer`, `ActionSkip` |
+| Held permission reply + permission label (client) | `src/composables/heldPermission.ts` | `answerHeldPermission`, `permissionLabel` |
 | Held question reply (client; hand-kept parity with Go `heldquestion.Outcome`) | `src/utils/answerQuestion.ts` | `HeldQuestionOutcome`, `sendHeldQuestionAnswer`, `QuestionGoneError` |
 | Default ACP agent version, archives + sha256 (Go) | `server/internal/acpagent/install.go` | `Version`, `NpxPackage`, `archives`, `EnsureDefault` |
 | Claude Code hook install/check, shared by CLI and API (Go) | `server/internal/hookinstall/hookinstall.go` | `NewCommand`, `Install`, `Check`, `State` |

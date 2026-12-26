@@ -217,3 +217,11 @@ describe('needsYouQueue without a complete list', () => {
     w.unmount()
   })
 })
+
+it('does not claim calm in the dock while a finished agent is on the list', () => {
+  items.value = [{ ...base, kind: 'finished', key: 'finished:s1', taskId: '', title: 'Done' }]
+  const w = mountQueue('docked', { kinds: ['permission'] })
+  expect(w.find('[data-testid="stub-next"]').exists()).toBe(false)
+  expect(w.get('[data-testid="needs-you-elsewhere"]').text()).toBe('Only finished agents wait. The Zentrale lists them.')
+  w.unmount()
+})

@@ -5,6 +5,7 @@ import type { NextKind, NextThing } from '@/features/mission'
 import type { Agent } from '@/types'
 import { NEEDS_YOU_UNKNOWN } from '@/composables/openTask'
 import { KIND_RANK } from '@/features/mission'
+import { attentionFor } from '@/utils/attention'
 import { agentDisplayStatus } from '@/utils/statusColors'
 
 const HEADLINE_NONE: Record<NeedsYouState, string> = {
@@ -19,6 +20,7 @@ export function heroHeadline(n: number, state: NeedsYouState): string {
 
 const KIND_NOUN: Record<NextKind, [string, string]> = {
   permission: ['permission', 'permissions'],
+  blocked: ['blocked agent', 'blocked agents'],
   question: ['question', 'questions'],
   dialog: ['terminal dialog', 'terminal dialogs'],
   capability: ['capability request', 'capability requests'],
@@ -75,6 +77,9 @@ export type LiveTone = 'working' | 'waiting' | 'idle' | 'error'
 export function liveStatus(agent: Agent): { tone: LiveTone, label: string } {
   if (agent.errorState)
     return { tone: 'error', label: 'Error' }
+  const attention = attentionFor(agent, null)
+  if (attention && attention.kind !== 'yourTurn')
+    return { tone: 'waiting', label: 'Waiting' }
   switch (agentDisplayStatus(agent)) {
     case 'working': return { tone: 'working', label: 'Working' }
     case 'waiting': return { tone: 'waiting', label: 'Waiting' }

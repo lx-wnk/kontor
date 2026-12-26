@@ -42,7 +42,8 @@ describe('kontorConfirms', () => {
     const dialog = thing({ kind: 'dialog', key: 'dialog:s7', pid: 7, sessionId: 's7' })
     const other = thing({ key: 'question:s8', pid: 8, sessionId: 's8' })
     const finished = thing({ kind: 'finished', key: 'finished:s7', pid: 7, sessionId: 's7' })
-    expect(kontorConfirms([own, other, dialog, finished], agent)).toEqual([own, dialog])
+    const blocked = thing({ kind: 'blocked', key: 'blocked:s7', pid: 7 })
+    expect(kontorConfirms([own, other, dialog, finished, blocked], agent)).toEqual([own, dialog, blocked])
   })
 
   it('takes permissions of the task the session works on', () => {

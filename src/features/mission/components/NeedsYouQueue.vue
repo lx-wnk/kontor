@@ -103,6 +103,10 @@ watch(focusedKey, async (key) => {
         Try again
       </button>
     </div>
+    <!-- The dock leaves out finished agents, so an empty dock alone is no all clear. -->
+    <p v-else-if="!ranked.length && needsYou.length" data-testid="needs-you-elsewhere" class="text-[0.78125rem] text-fg-mute">
+      Only finished agents wait. The Zentrale lists them.
+    </p>
     <NextThing v-else-if="!ranked.length" :next="null" />
   </section>
 </template>

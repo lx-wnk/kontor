@@ -7,6 +7,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import ConfirmCard from '@/components/ConfirmCard.vue'
 import HeldQuestionCard from '@/components/HeldQuestionCard.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
+import { answerHeldPermission } from '@/composables/heldPermission'
 import { runAction } from '@/composables/useRunAction'
 import { toast } from '@/composables/useToast'
 import { AgentTerminalModal, useAgents, useCapabilityDecisions } from '@/features/agents'
@@ -23,6 +24,7 @@ const emit = defineEmits<{ resolved: [], open: [taskId: string], putAway: [] }>(
 const busy = ref<PermissionDecision | null>(null)
 const answering = ref(false)
 const acting = ref(false)
+const heldBusy = ref<'allow' | 'deny' | null>(null)
 const capabilityBusy = ref<'allow' | 'deny' | null>(null)
 // Pinned on click, so the terminal outlives a change of the item shown above it.
 const terminal = ref<{ pid: number, title: string } | null>(null)
@@ -44,7 +46,7 @@ const DECISION_GUARD_MS = 500
 const guarding = ref(true)
 let guardTimer: ReturnType<typeof setTimeout> | null = null
 
-watch([() => props.next?.key, () => props.position], () => {
+watch([() => props.next?.key, () => props.next?.held?.id, () => props.position], () => {
   guarding.value = true
   answerOpen.value = false
   if (guardTimer)
@@ -114,6 +116,15 @@ async function runTaskAction() {
   finally {
     acting.value = false
   }
+}
+
+async function decideHeld(choice: 'allow' | 'deny') {
+  const held = props.next?.held
+  if (!held || heldBusy.value || guarding.value)
+    return
+  heldBusy.value = choice
+  await answerHeldPermission(held, choice)
+  heldBusy.value = null
 }
 
 // Mirrors AgentTriageBand's handleCapabilityDecision: same three outcomes, read the same way.
@@ -187,6 +198,9 @@ async function answer(intent: AnswerIntent) {
         <template v-if="next.kind === 'permission'">
           Let this agent run <code class="mono-small need__code">{{ next.title }}</code>?
         </template>
+        <template v-else-if="next.held">
+          Let this agent run <code class="mono-small need__code">{{ next.title }}</code>?
+        </template>
         <template v-else-if="next.kind === 'capability' && next.decision">
           <code class="mono-small need__code">{{ next.decision.capability }}({{ capabilityValueLabel(next.decision) }}{{ next.decision.valueElided ? '…' : '' }})</code>
         </template>
@@ -230,6 +244,18 @@ async function answer(intent: AnswerIntent) {
           {{ capabilityBusy === 'allow' ? 'Working…' : 'Allow' }}
         </button>
       </template>
+      <template v-else-if="next.held">
+        <button type="button" data-testid="mission-open-agent" class="k-btn k-btn--ghost k-btn--sm" @click="openAgent">
+          Open agent
+        </button>
+        <button type="button" data-testid="mission-held-deny" class="k-btn k-btn--ghost k-btn--sm" :disabled="heldBusy !== null || guarding" @click="decideHeld('deny')">
+          {{ heldBusy === 'deny' ? 'Working…' : 'Deny' }}
+        </button>
+        <!-- No Allow against the user's own permissions.deny: a hook "allow" would override that rule. -->
+        <button v-if="!next.held.deniedBy" type="button" data-testid="mission-held-allow" class="k-btn k-btn--secondary k-btn--sm" :disabled="heldBusy !== null || guarding" @click="decideHeld('allow')">
+          {{ heldBusy === 'allow' ? 'Working…' : 'Allow' }}
+        </button>
+      </template>
       <button v-else-if="next.kind === 'question'" type="button" data-testid="mission-answer" class="k-btn k-btn--secondary k-btn--sm" :aria-expanded="answerOpen" @click="answerOpen = !answerOpen">
         Answer
       </button>
@@ -239,7 +265,7 @@ async function answer(intent: AnswerIntent) {
         </button>
         <span v-else data-testid="mission-dialog-tmux" class="small text-fg-soft">Answer in its tmux pane</span>
       </template>
-      <button v-else-if="next.kind === 'failed' || next.kind === 'finished'" type="button" data-testid="mission-open-agent" class="k-btn k-btn--secondary k-btn--sm" @click="openAgent">
+      <button v-else-if="next.kind === 'blocked' || next.kind === 'failed' || next.kind === 'finished'" type="button" data-testid="mission-open-agent" class="k-btn k-btn--secondary k-btn--sm" @click="openAgent">
         Open agent
       </button>
       <template v-else-if="isTask">
@@ -289,6 +315,9 @@ async function answer(intent: AnswerIntent) {
 
       <h3 v-if="next.kind !== 'question'" class="text-[1.4375rem] font-medium leading-snug text-fg" :class="next.kind === 'finished' ? 'truncate' : ''">
         <template v-if="next.kind === 'permission'">
+          Let this agent run <span class="font-mono text-[1.25rem] text-accent">{{ next.title }}</span>?
+        </template>
+        <template v-else-if="next.held">
           Let this agent run <span class="font-mono text-[1.25rem] text-accent">{{ next.title }}</span>?
         </template>
         <template v-else-if="next.kind === 'capability' && next.decision">
@@ -348,6 +377,35 @@ async function answer(intent: AnswerIntent) {
           Open agent
         </button>
       </div>
+      <div v-else-if="next.held" class="flex flex-wrap gap-2 pt-1">
+        <button
+          v-if="!next.held.deniedBy"
+          type="button"
+          data-testid="mission-held-allow"
+          :disabled="heldBusy !== null || guarding"
+          class="h-9 rounded-lg bg-accent px-4 text-[0.84375rem] font-semibold text-accent-contrast disabled:opacity-60"
+          @click="decideHeld('allow')"
+        >
+          {{ heldBusy === 'allow' ? 'Working…' : 'Allow' }}
+        </button>
+        <button
+          type="button"
+          data-testid="mission-held-deny"
+          :disabled="heldBusy !== null || guarding"
+          class="h-9 rounded-lg border border-line-strong px-4 text-[0.84375rem] text-fg-soft disabled:opacity-60"
+          @click="decideHeld('deny')"
+        >
+          {{ heldBusy === 'deny' ? 'Working…' : 'Deny' }}
+        </button>
+        <button
+          type="button"
+          data-testid="mission-open-agent"
+          class="h-9 rounded-lg border border-line-strong px-4 text-[0.84375rem] text-fg-soft"
+          @click="openAgent"
+        >
+          Open agent
+        </button>
+      </div>
       <div v-else-if="next.kind === 'capability'" class="flex flex-wrap gap-2 pt-1">
         <button
           type="button"
@@ -382,7 +440,7 @@ async function answer(intent: AnswerIntent) {
           This session runs in a tmux pane. Attach to the pane to answer it.
         </p>
       </div>
-      <div v-else-if="next.kind === 'failed' || next.kind === 'finished'" class="flex gap-2 pt-1">
+      <div v-else-if="next.kind === 'blocked' || next.kind === 'failed' || next.kind === 'finished'" class="flex gap-2 pt-1">
         <button
           type="button"
           data-testid="mission-open-agent"

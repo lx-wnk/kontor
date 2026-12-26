@@ -8,7 +8,7 @@ import GitHubCard from './GitHubCard.vue'
 import KnowHowCard from './KnowHowCard.vue'
 import LiveWorkCard from './LiveWorkCard.vue'
 import TodayCard from './TodayCard.vue'
-import { heroHeadline, heroSummary } from './zentrale'
+import { heroHeadline, heroSummary, liveStatus } from './zentrale'
 import ZentraleComposer from './ZentraleComposer.vue'
 import './zentrale.css'
 
@@ -18,7 +18,7 @@ const state = computed(() => load?.state.value ?? 'loading')
 const { agents } = useAgents({ autoStart: false })
 const dock = useKontorDock()
 
-const working = computed(() => agents.value.filter(a => a.working).length)
+const working = computed(() => agents.value.filter(a => liveStatus(a).tone === 'working').length)
 </script>
 
 <template>
