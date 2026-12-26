@@ -62,7 +62,7 @@ async function load(): Promise<void> {
   }
 }
 
-watch(() => [open.value, props.changes.revision, props.changes.base], () => {
+watch([open, () => props.changes.revision, () => props.changes.base], () => {
   if (open.value && !props.file.binary)
     void load()
 }, { immediate: true })

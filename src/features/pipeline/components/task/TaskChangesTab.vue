@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DraftComment } from '@/features/pipeline/composables/useLineComments'
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import DiffComment from '@/features/pipeline/components/task/DiffComment.vue'
 import DiffFile from '@/features/pipeline/components/task/DiffFile.vue'
@@ -8,7 +8,9 @@ import { useInjectedTaskWork } from '@/features/pipeline/composables/taskModalCo
 
 const props = defineProps<{ taskId: string }>()
 
-const { changes: { changes, loading, error, load }, comments } = useInjectedTaskWork()
+const { changes: { changes, loading, error, refresh, markSeen }, comments } = useInjectedTaskWork()
+
+onMounted(markSeen)
 
 const commitCount = computed(() => {
   const n = changes.value?.commits.length ?? 0
@@ -29,14 +31,14 @@ const orphanLabel = (c: DraftComment) => `${c.path}, ${c.side === 'old' ? 'remov
         <span class="text-fg-mute">{{ commitCount }}</span>
         <span :class="changes.dirtyCount ? 'text-warning-text' : 'text-fg-mute'">{{ changes.dirtyCount }} uncommitted file{{ changes.dirtyCount === 1 ? '' : 's' }}</span>
       </template>
-      <AppButton size="sm" variant="outline" class="ml-auto" :disabled="loading" @click="load">
+      <AppButton size="sm" variant="outline" class="ml-auto" :disabled="loading" @click="refresh">
         {{ loading ? 'Loading…' : 'Refresh' }}
       </AppButton>
     </div>
 
     <div v-if="error" role="alert" class="flex flex-wrap items-center gap-2 text-danger-text">
       Could not load the changes: {{ error }}
-      <AppButton size="sm" variant="outline" @click="load">
+      <AppButton size="sm" variant="outline" @click="refresh">
         Try again
       </AppButton>
     </div>

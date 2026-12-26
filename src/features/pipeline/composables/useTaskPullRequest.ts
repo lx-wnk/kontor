@@ -52,7 +52,7 @@ export function useTaskPullRequest(task: Ref<PipelineTask | null>) {
     return !!pushed && Date.now() <= pushed.until && (!pr || pr.headSha !== pushed.head || pr.checks.state === 'none')
   }
 
-  watch(() => [task.value?.id, task.value?.currentStage, task.value?.draftPrUrl], ([id], prev) => {
+  watch([() => task.value?.id, () => task.value?.currentStage, () => task.value?.draftPrUrl], ([id], prev) => {
     if (id !== prev?.[0])
       pushed = null
     latest++

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { FollowUpRequest, LandingReply, TaskWorkAction, TaskWorkRefusal } from '@/features/pipeline/taskWork'
+import type { FollowUpRequest, LandingReply, TaskChanges, TaskWorkAction, TaskWorkRefusal } from '@/features/pipeline/taskWork'
 import type { PipelineTask } from '@/types'
-import { computed, nextTick, onUnmounted, ref, useId, useTemplateRef } from 'vue'
+import { computed, nextTick, onUnmounted, ref, shallowRef, useId, useTemplateRef } from 'vue'
 import PairingHint from '@/components/PairingHint.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { useClipboardCopy } from '@/composables/useCopyId'
@@ -31,7 +31,7 @@ const task = useInjectedTask()
 // The bar belongs to one task (keyed by its id); a request keeps it after the dialog moved on.
 const taskId = task.value!.id
 const { isTerminal } = useInjectedTaskDetails()
-const { changes: { changes, error: loadError, load }, comments, pullRequest: { pullRequest, awaitChecks } } = useInjectedTaskWork()
+const { changes: { changes, error: loadError, seenHead, load, refresh, markSeen }, comments, pullRequest: { pullRequest, awaitChecks } } = useInjectedTaskWork()
 const { paired } = usePairing()
 const { copy, copied } = useClipboardCopy()
 
@@ -104,10 +104,13 @@ async function run(name: TaskWorkAction, send: () => Promise<Response>): Promise
         await Promise.all([refreshTask(taskId).catch(() => {}), load()])
       return body
     }
-    if (body.code === 'stale')
+    if (body.code === 'stale') {
       fail(body.code, 'The work changed since you looked, so nothing was done. This is the current state: check it, then try again.')
-    else
-      fail(body.code ?? '', body.error || `HTTP ${res.status}`, body.files ?? [])
+      // Unless the dialog moved on, and with it the user.
+      await (gone ? load() : refresh())
+      return null
+    }
+    fail(body.code ?? '', body.error || `HTTP ${res.status}`, body.files ?? [])
   }
   catch (e) {
     fail('', `No answer from Kontor: ${errorMessage(e)}`)
@@ -193,7 +196,18 @@ async function landed(answer: Answer, done: string): Promise<void> {
   bar.value?.focus()
 }
 
+/** A reload may have brought commits the user has not seen; the first click only says so. */
+function hasSeenHead(): boolean {
+  if (changes.value!.head === seenHead.value)
+    return true
+  markSeen()
+  fail('', 'The branch has new commits since you looked, so nothing was done. Check the Changes tab, or click again to go on with them.')
+  return false
+}
+
 async function merge(): Promise<void> {
+  if (!hasSeenHead())
+    return
   const into = target.value
   const answer = await run('merge', () => postDecision(`/api/tasks/${taskId}/merge`, { expectedHead: changes.value!.head }))
   if (answer)
@@ -201,6 +215,8 @@ async function merge(): Promise<void> {
 }
 
 async function openPullRequest(): Promise<void> {
+  if (!hasSeenHead())
+    return
   const isUpdate = !!task.value?.draftPrUrl
   const head = changes.value!.head
   const answer = await run('pullRequest', () => postDecision(`/api/tasks/${taskId}/pull-request`, { expectedHead: head }))
@@ -214,8 +230,12 @@ async function openPullRequest(): Promise<void> {
   void awaitChecks(taskId, head)
 }
 
+/** What the panel says goes, and exactly what is sent; a reload does not touch it. */
+const discarding = shallowRef<TaskChanges | null>(null)
+
 // Enter must not discard by accident, so the focus goes to the way out.
 function openDiscard(): void {
+  discarding.value = changes.value
   panel.value = 'discard'
   void nextTick(() => keepButton.value?.$el.focus())
 }
@@ -225,17 +245,17 @@ function closeDiscard(): void {
 }
 
 async function discard(): Promise<void> {
-  const answer = await run('discard', () => postDecision(`/api/tasks/${taskId}/discard`, {
-    expectedHead: changes.value!.head,
-    expectedRevision: changes.value!.revision,
-  }))
+  const { head, revision } = discarding.value!
+  const answer = await run('discard', () => postDecision(`/api/tasks/${taskId}/discard`, { expectedHead: head, expectedRevision: revision }))
   if (answer)
     await landed(answer, 'Discarded')
+  else if (failure.value?.code === 'stale')
+    discarding.value = changes.value
 }
 
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 const commitCount = computed(() => {
-  const n = changes.value?.commits.length ?? 0
+  const n = discarding.value?.commits.length ?? 0
   return n === 100 ? '100 or more commits' : plural(n, 'commit')
 })
 </script>
@@ -338,30 +358,30 @@ const commitCount = computed(() => {
       </div>
     </form>
 
-    <div v-else-if="panel === 'discard' && changes" class="flex flex-col gap-1.5 rounded-md border border-line bg-app px-3 py-2" data-testid="discard-panel">
+    <div v-else-if="panel === 'discard' && discarding" class="flex flex-col gap-1.5 rounded-md border border-line bg-app px-3 py-2" data-testid="discard-panel">
       <p class="text-fg">
         Discard this work?
       </p>
       <ul class="flex list-disc flex-col gap-1 pl-4 text-fg-soft">
-        <li v-if="changes.branchIsKontors">
-          The branch <code class="break-all font-mono">{{ changes.branch }}</code> goes, with {{ commitCount }}.
+        <li v-if="discarding.branchIsKontors">
+          The branch <code class="break-all font-mono">{{ discarding.branch }}</code> goes, with {{ commitCount }}.
         </li>
         <li v-else>
-          The branch <code class="break-all font-mono">{{ changes.branch }}</code> existed before the task, so it stays, with {{ commitCount }}.
+          The branch <code class="break-all font-mono">{{ discarding.branch }}</code> existed before the task, so it stays, with {{ commitCount }}.
         </li>
-        <li v-if="changes.hasWorktree">
-          The worktree goes, with {{ plural(changes.dirtyCount, 'uncommitted file') + (changes.dirtyCount ? ':' : '') }}
-          <ul v-if="changes.dirtyCount" class="max-h-24 overflow-y-auto font-mono text-fg-mute">
-            <li v-for="path in changes.dirty" :key="path" class="break-all">
+        <li v-if="discarding.hasWorktree">
+          The worktree goes, with {{ plural(discarding.dirtyCount, 'uncommitted file') + (discarding.dirtyCount ? ':' : '') }}
+          <ul v-if="discarding.dirtyCount" class="max-h-24 overflow-y-auto font-mono text-fg-mute">
+            <li v-for="path in discarding.dirty" :key="path" class="break-all">
               {{ path }}
             </li>
-            <li v-if="changes.dirtyCount > changes.dirty.length">
-              and {{ changes.dirtyCount - changes.dirty.length }} more
+            <li v-if="discarding.dirtyCount > discarding.dirty.length">
+              and {{ discarding.dirtyCount - discarding.dirty.length }} more
             </li>
           </ul>
         </li>
         <li>Kontor keeps a recovery copy of the commits and the uncommitted files.</li>
-        <li v-if="changes.hasWorktree" class="text-warning-text">
+        <li v-if="discarding.hasWorktree" class="text-warning-text">
           Not in the copy: ignored files such as .env or build output. They are lost.
         </li>
         <li v-if="task?.draftPrUrl">
@@ -369,7 +389,7 @@ const commitCount = computed(() => {
         </li>
       </ul>
       <div class="flex gap-2">
-        <AppButton size="sm" variant="danger" :disabled="!!running || !actions?.discard.enabled" @click="discard">
+        <AppButton size="sm" variant="danger" :disabled="!!running || !discarding.actions.discard.enabled" @click="discard">
           Discard this work
         </AppButton>
         <AppButton ref="keepButton" size="sm" variant="secondary" :disabled="!!running" @click="closeDiscard">
@@ -384,7 +404,7 @@ const commitCount = computed(() => {
 
     <div v-if="loadError" role="alert" class="flex flex-wrap items-center gap-2 text-danger-text">
       Could not check what can be done with this work: {{ loadError }}
-      <AppButton size="sm" variant="outline" @click="load">
+      <AppButton size="sm" variant="outline" @click="refresh">
         Try again
       </AppButton>
     </div>

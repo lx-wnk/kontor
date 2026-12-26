@@ -52,8 +52,15 @@ export function useTaskChanges(task: Ref<PipelineTask | null>, needed: () => boo
   const changes = shallowRef<TaskChanges | null>(null)
   const loading = ref(false)
   const error = ref('')
+  /** The head the user last looked at; a merge or push of another one has to be announced first. */
+  const seenHead = ref<string | null>(null)
   let latest = 0
 
+  function markSeen(): void {
+    seenHead.value = changes.value?.head ?? null
+  }
+
+  /** Reads the state without the user having asked for it. */
   async function load(): Promise<void> {
     const id = task.value?.id
     if (!id)
@@ -66,8 +73,12 @@ export function useTaskChanges(task: Ref<PipelineTask | null>, needed: () => boo
       if (!res.ok)
         throw new Error(await readErrorMessage(res, `HTTP ${res.status}`))
       const body = await res.json() as TaskChanges
-      if (call === latest)
-        changes.value = body
+      if (call !== latest)
+        return
+      const isFirst = !changes.value
+      changes.value = body
+      if (isFirst)
+        markSeen()
     }
     catch (e) {
       if (call === latest)
@@ -79,8 +90,15 @@ export function useTaskChanges(task: Ref<PipelineTask | null>, needed: () => boo
     }
   }
 
+  /** Reads the state for a user who is looking at it. */
+  async function refresh(): Promise<void> {
+    await load()
+    markSeen()
+  }
+
+  // One getter each: a single one returning an array would fire on every task event.
   watch(
-    () => [task.value?.id, needed(), task.value?.currentStage, task.value?.latestStageRunStatus, task.value?.outcome] as const,
+    [() => task.value?.id, needed, () => task.value?.currentStage, () => task.value?.latestStageRunStatus, () => task.value?.outcome],
     ([id, isNeeded], prev) => {
       if (id !== prev?.[0]) {
         latest++
@@ -94,7 +112,7 @@ export function useTaskChanges(task: Ref<PipelineTask | null>, needed: () => boo
     { immediate: true },
   )
 
-  return { changes, loading, error, load }
+  return { changes, loading, error, seenHead, load, refresh, markSeen }
 }
 
 export type UseTaskChanges = ReturnType<typeof useTaskChanges>

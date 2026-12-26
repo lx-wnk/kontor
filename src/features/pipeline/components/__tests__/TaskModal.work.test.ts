@@ -534,3 +534,80 @@ describe('pull request in the header', () => {
     expect((await open()).get('[data-testid="task-outcome-chip"]').text()).toBe('Merged')
   })
 })
+
+describe('the state the user looked at', () => {
+  const reads = () => fetchMock.mock.calls.filter(([url]) => /\/(?:changes|changes\/file|pull-request)(?:\?|$)/.test(url)).length
+  /** A new state of the work arrives without the user asking for it. */
+  async function reloadBehind(w: Modal): Promise<void> {
+    await w.setProps({ task: { ...task, latestStageRunStatus: 'failed' } })
+    await flushPromises()
+  }
+
+  it('is read again neither on a tab switch nor on a task event that changes nothing here', async () => {
+    task = makeTask({ draftPrUrl: 'https://github.com/o/r/pull/7', draftPrNumber: 7 })
+    pr = { number: 7, url: '', state: 'draft', headSha: 'bb', checks: { state: 'failure', total: 1, failed: [{ name: 'lint', url: null }] } }
+    const w = await open()
+    await openFile(w)
+    await click(w, 'Send failing checks to the agent')
+    const before = reads()
+    await w.setProps({ task: { ...task, title: 'Renamed' } })
+    await tab(w, 'Overview')!.trigger('click')
+    await w.setProps({ task: { ...task } })
+    await flushPromises()
+    expect(reads()).toBe(before)
+    expect(w.get('[data-testid="task-checks-chip"]').text()).toBe('1 of 1 checks failed')
+    expect(w.get<HTMLInputElement>('[data-testid="request-changes"] input[type="checkbox"]').element.checked).toBe(true)
+  })
+
+  it.each([['Merge into main', 'merge'], ['Open pull request', 'pull-request']])('is what "%s" acts on; new commits are named first', async (label, action) => {
+    posts[action] = () => Response.json({})
+    const w = await open()
+    changes = makeChanges({ head: 'b2' })
+    await reloadBehind(w)
+    await click(w, label)
+    expect(sent).toEqual([])
+    expect(w.get('[data-testid="outcome-failure"]').text()).toContain('The branch has new commits since you looked')
+    await click(w, label)
+    expect(sent.map(s => s.body)).toEqual([{ expectedHead: 'b2' }])
+  })
+
+  it('is the new one once the Changes tab was opened', async () => {
+    posts.merge = () => Response.json({})
+    const w = await open()
+    changes = makeChanges({ head: 'b2' })
+    await reloadBehind(w)
+    await openChanges(w)
+    await click(w, 'Merge into main')
+    expect(sent.map(s => s.body)).toEqual([{ expectedHead: 'b2' }])
+  })
+
+  it('stays in the open discard panel until the server says it is outdated', async () => {
+    const w = await open()
+    await click(w, 'Discard…')
+    changes = makeChanges({ head: 'b2', revision: 'dd', commits: [{ sha: 'b2', subject: 'more' }, { sha: 'bb', subject: 'work' }] })
+    await reloadBehind(w)
+    expect(w.get('[data-testid="discard-panel"]').text()).toContain('with 1 commit.')
+    posts.discard = () => Response.json({ error: 'stale', code: 'stale' }, { status: 409 })
+    await click(w, 'Discard this work')
+    expect(sent.map(s => s.body)).toEqual([{ expectedHead: 'bb', expectedRevision: 'cc' }])
+    expect(w.get('[data-testid="discard-panel"]').text()).toContain('with 2 commits.')
+    await click(w, 'Discard this work')
+    expect(sent[1].body).toEqual({ expectedHead: 'b2', expectedRevision: 'dd' })
+  })
+
+  it('leaves an open comment field alone when a task event arrives', async () => {
+    task = makeTask({ currentStage: 'implementation', latestStageRunStatus: 'running' })
+    const w = await open()
+    await openFile(w)
+    await w.get('[data-line="new:3"]').trigger('click')
+    await flushPromises()
+    await w.get('textarea[aria-label="Comment on line 3"]').setValue('half a thou')
+    changes = makeChanges({ revision: 'dd' })
+    patch.patch = PATCH.replace(' one\n', '+zero\n one\n').replace('+1,3', '+1,4')
+    await w.setProps({ task: { ...task } })
+    await flushPromises()
+    const field = w.get<HTMLTextAreaElement>('textarea[aria-label="Comment on line 3"]').element
+    expect(field.value).toBe('half a thou')
+    expect(document.activeElement).toBe(field)
+  })
+})
