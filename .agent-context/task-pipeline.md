@@ -48,6 +48,18 @@ Extracted as separate components to satisfy [ADR-0001](../docs/architecture/adr/
 
 A native Claude run names its session up front: `--session-id <stage_run id>`, recorded as `session_id` together with the PID. A respawn of the same row that finds no session to resume gets a new ID (`newSessionID`, UUID version 5), because claude refuses one already in use. Never look for "the newest session in the folder": a job runs in the project folder itself, so that file may be the user's own conversation. A later run of the same stage continues the newest session on disk with `--resume <id>` and records that ID, but only when Kontor named it: the ID of one of the task's runs, or a version 5 one (`resolveResumeSessionID`); several runs can therefore share one `session_id`, the newest one owns it (`GetBySessionID`), and `updateTokenUsage` charges each for what followed the run's creation (`parser.SessionUsage(path, run.CreatedAt)`), on every tick and at exit. HTTP/ACP/custom adapters get no such flag.
 
+A resumed `self_review` or `finalization` would judge the work it already saw, so these two resume only a run that did not finish and has no run of another stage after it. A resumed implementation gets `PromptBundle.ResumeNote` (the review findings) besides the instruction to go on.
+
+## Follow-up
+
+`FollowUp` (`server/internal/pipeline/followup.go`) reopens a `done` task, or one whose latest run failed, cools down or waits for the user: back to `implementation` with a new pending run that carries the request.
+
+- Stage, metadata, run and audit event are one transaction, which checks the preconditions again. Otherwise a tick in between starts a run without the request or cancels the run of a task that still reads as done.
+- The cleanup of the finished run may come late. `cancelOpenStageRuns` and `cleanupTerminalWorktree` read the task again and leave a reopened one alone; `lockWorktree` keeps cleanup and follow-up apart. Lock order: task mutex, then worktree lock.
+- With a pull request on record the branch is fast-forwarded from origin first, in a worktree only when it is clean. A failure is logged and stops nothing.
+- A request on a run that never got a session was read by nobody; the next run takes it over (`unheardPrompt`).
+- `pr_checks.go` asks GitHub through `gh` for the pull request in `metadata.pr_url` and for the logs of failed checks. A client can write that URL, so `pullRequestURLRE` decides what reaches `gh`. Check output goes to the agent between markers with a random value.
+
 ## Pluggable LLM Adapters (ADR-0005)
 
 `server/internal/llmadapter/` — leaf package holding `LLMSpawner` and concrete adapters (Claude/Ollama/OpenAI/custom command). Extracted from `pipeline/` to break upward edges (`refine/ → pipeline`, `api/adapters → pipeline`). `stage_handlers.go::Execute` dispatches via `llmadapter.NewLLMSpawnerFromSpawner()` when `spawner.AdapterType` is non-empty. See [ADR-0005](../docs/architecture/adr/0005-llmadapter-leaf.md).
@@ -238,7 +250,7 @@ Two rules follow, and both have been violated before:
 - `ensureTaskWorktree()` creates a worktree at `<worktreeRoot>/<slug>`, idempotent. When `task.SourceBranch` is nil, falls back to `feat/<slug>` as the branch name. Returns the worktree path and the branch name used.
 - A new branch records the branch it was forked from in git's own `branch.<name>.gh-merge-base` config (`worktree.Runner.AddWithNewBranch`, also used by the manual create in `services/worktree_manager.go`), and `branch.<name>.kontor-created`. Only a branch with the second record may be deleted by Kontor (`Runner.CreatedBranch`): `gh` and the user set the first one too.
 - `removeTaskWorktree()` runs `git worktree remove --force` and prunes stale metadata. Non-fatal by design — called after terminal transitions.
-- `cleanupTerminalWorktree()` keeps a worktree with uncommitted changes or unpushed commits, on cancel, complete and delete alike (delete also removes without `--force`). After a delete no task points at it any more; the user removes it with `git worktree remove`.
+- `cleanupTerminalWorktree()` keeps a worktree with uncommitted changes or unpushed commits, on cancel, complete and delete alike (delete also removes without `--force`), and the worktree of a task that a follow-up reopened. After a delete no task points at it any more; the user removes it with `git worktree remove`.
 
 Finalization opens the draft pull request against `task.TargetBranch`, else origin's default branch, else that recorded fork branch, never the task's own branch (`resolveBase` in `push_pr.go`; empty lets `gh` choose). A failed creation does not block `done`: the reason lands in `metadata.pr_error` and reaches the client as `prError` (card chip and task dialog).
 
