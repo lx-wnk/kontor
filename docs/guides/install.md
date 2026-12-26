@@ -72,8 +72,8 @@ docker run --rm \
   -e KONTOR_HOST=0.0.0.0 \
   -e KONTOR_REMOTES_ENABLED=true \
   --user "$(id -u):$(id -g)" -w / \
-  -e HOME=/home/kontor \
-  -v ~/.claude:/home/kontor/.claude \
+  -e HOME="$HOME" \
+  -v ~/.claude:"$HOME/.claude" \
   ghcr.io/lx-wnk/kontor:latest
 ```
 
@@ -95,10 +95,13 @@ Then open **http://localhost:13120**.
 - `--user` runs the container as you, because only you can read `~/.claude`; without it the image runs
   as its own user `nonroot` and stops with "permission denied". `HOME` and `-w /` go with it: the
   image's own home and working directory, `/home/nonroot`, are closed to every other user.
+- `~/.claude` has the same path inside and outside. Keep it that way: Settings › Claude Code hooks
+  writes absolute paths into `~/.claude/settings.json`, which Claude Code on your machine reads too.
 - `~/.claude` must exist before the first start, otherwise Docker creates it owned by root.
 - The container uses the same database as a `kontor` installed on the machine. Run one of the two, not both.
 - If your Claude config dir differs from `~/.claude` (e.g. you have `CLAUDE_CONFIG_DIR=~/.claude-work`),
-  mount that path instead: `-v ~/.claude-work:/home/kontor/.claude`.
+  add `-e CLAUDE_CONFIG_DIR="$HOME/.claude-work" -v ~/.claude-work:"$HOME/.claude-work"`. Keep the
+  `~/.claude` mount as well: the database and the hooks secret stay there.
 
 **No running agents:** the image has no `ps` and a container has its own process namespace, so Fleet
 stays empty in Docker; `--pid=host` does not change that. Agents cannot be started from it either: the
