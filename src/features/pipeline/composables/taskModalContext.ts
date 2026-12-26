@@ -1,12 +1,19 @@
 import type { InjectionKey, Ref } from 'vue'
+import type { UseLineComments } from '@/features/pipeline/composables/useLineComments'
 import type { UseTaskActions } from '@/features/pipeline/composables/useTaskActions'
+import type { UseTaskChanges } from '@/features/pipeline/composables/useTaskChanges'
 import type { UseTaskDetails } from '@/features/pipeline/composables/useTaskDetails'
+import type { UseTaskPullRequest } from '@/features/pipeline/composables/useTaskPullRequest'
 import type { PipelineTask } from '@/types'
 import { inject } from 'vue'
 
 export const TaskRefKey: InjectionKey<Ref<PipelineTask | null>> = Symbol('taskRef')
 export const TaskDetailsKey: InjectionKey<UseTaskDetails> = Symbol('taskDetails')
 export const TaskActionsKey: InjectionKey<UseTaskActions> = Symbol('taskActions')
+
+/** What the task changed, the change request being written, and its pull request. */
+export interface TaskWork { changes: UseTaskChanges, comments: UseLineComments, pullRequest: UseTaskPullRequest }
+export const TaskWorkKey: InjectionKey<TaskWork> = Symbol('taskWork')
 
 export function useInjectedTask(): Ref<PipelineTask | null> {
   const task = inject(TaskRefKey)
@@ -27,4 +34,11 @@ export function useInjectedTaskActions(): UseTaskActions {
   if (!actions)
     throw new Error('useInjectedTaskActions must be used within a TaskModal')
   return actions
+}
+
+export function useInjectedTaskWork(): TaskWork {
+  const work = inject(TaskWorkKey)
+  if (!work)
+    throw new Error('useInjectedTaskWork must be used within a TaskModal')
+  return work
 }

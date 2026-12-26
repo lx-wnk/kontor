@@ -237,6 +237,8 @@ export interface PipelineTask {
   draftPrNumber?: number | null
   draftPrUrl?: string | null
   prError?: string | null
+  // What the user did with the finished work; see TaskOutcome in features/pipeline/taskWork.ts.
+  outcome?: 'merged' | 'discarded' | null
 }
 
 export interface AvailableAction {
