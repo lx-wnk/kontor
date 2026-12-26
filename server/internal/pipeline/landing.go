@@ -362,7 +362,10 @@ func staleWork() *taskwork.Refusal {
 
 // landingGit runs a git query in dir. The error carries what git said.
 func landingGit(ctx context.Context, dir string, args ...string) (string, error) {
-	out, err := gitRunner.Output(ctx, dir, args...)
+	return gitOutput(gitRunner.Output(ctx, dir, args...))
+}
+
+func gitOutput(out string, err error) (string, error) {
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && len(exit.Stderr) > 0 {
 		err = fmt.Errorf("%s: %w", gitSaid(string(exit.Stderr)), err)

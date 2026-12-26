@@ -223,7 +223,8 @@ func planMerge(ctx context.Context, dir, head string, work *taskwork.Work) (*mer
 	}
 	plan := &mergePlan{}
 	from, to := head, work.HeadSHA
-	out, err := landingGit(ctx, dir, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", head, work.HeadSHA)
+	// It merges the content of every file both sides changed.
+	out, err := gitOutput(gitRunner.SlowOutput(ctx, dir, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", head, work.HeadSHA))
 	result := nulFields(out)
 	var exit *exec.ExitError
 	errors.As(err, &exit)

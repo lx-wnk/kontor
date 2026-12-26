@@ -2,10 +2,12 @@ package worktree
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDefaultRoot(t *testing.T) {
@@ -64,6 +66,20 @@ func TestRunnerOutput(t *testing.T) {
 	}
 	if strings.TrimSpace(out) != "true" {
 		t.Fatalf("expected true, got %q", out)
+	}
+}
+
+func TestRunnerSlowOutputOutlastsTheReadLimit(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "git")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho noise >&2; sleep 1; echo done\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := &Runner{bin: bin, readTimeout: 100 * time.Millisecond, mutationTimeout: time.Minute}
+	if _, err := r.Output(t.Context(), t.TempDir()); err == nil {
+		t.Error("Output ignored its limit")
+	}
+	if out, err := r.SlowOutput(t.Context(), t.TempDir()); err != nil || out != "done\n" {
+		t.Errorf("SlowOutput = %q, %v", out, err)
 	}
 }
 
