@@ -850,6 +850,20 @@ func TestFollowUp_RefusedWhenTheBranchIsGone(t *testing.T) {
 			require.Equal(t, "done", f.task(t, task.ID).CurrentStage)
 		})
 	}
+	t.Run("an adapter without sessions did the work", func(t *testing.T) {
+		ctx := context.Background()
+		f := newFollowUpFixture(t, nil)
+		task, err := f.tasks.Create(ctx, repo.CreateTaskInput{Slug: "adapter", Title: "adapter", Cwd: f.repoDir, CurrentStage: "done", SourceBranch: ptr("feat/adapter")})
+		require.NoError(t, err)
+		run, err := f.runs.Create(ctx, repo.CreateStageRunInput{TaskID: task.ID, Stage: "implementation"})
+		require.NoError(t, err)
+		setRunStatus(t, f.runs, run.ID, "done")
+
+		_, err = f.orch.FollowUp(ctx, task.ID, "more")
+		var refusal *taskwork.Refusal
+		require.ErrorAs(t, err, &refusal)
+		require.Contains(t, refusal.Message, "feat/adapter")
+	})
 	t.Run("no agent has worked on it yet", func(t *testing.T) {
 		ctx := context.Background()
 		f := newFollowUpFixture(t, nil)

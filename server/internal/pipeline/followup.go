@@ -215,10 +215,12 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 
 	// The next worktree would get a new branch of this name, without the earlier work.
 	// That is right only after a local merge, or when no agent has started yet: a
-	// follow-up after a merge that still waits for one has dropped the record.
+	// follow-up after a merge that still waits for one has dropped the record. Only
+	// Claude's runs have a session; those of other adapters show by being done.
 	landing := taskwork.LandingOf(task)
 	last := lastRunOf(runs, "implementation")
-	if dir != "" || strOrEmpty(task.SourceBranch) == "" || last == nil || last.SessionID == nil || (landing != nil && landing.Kind == taskwork.KindMerged) {
+	if dir != "" || strOrEmpty(task.SourceBranch) == "" || last == nil ||
+		(last.SessionID == nil && last.Status != "done") || (landing != nil && landing.Kind == taskwork.KindMerged) {
 		return nil
 	}
 	ref := "refs/heads/" + branch
