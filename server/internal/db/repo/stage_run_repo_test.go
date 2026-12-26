@@ -90,7 +90,7 @@ func TestStageRunRepo_Update_Status(t *testing.T) {
 	require.Equal(t, "running", updated.Status)
 }
 
-func TestStageRunRepo_SumCompletedCostCents(t *testing.T) {
+func TestStageRunRepo_SumCostCents(t *testing.T) {
 	client := openDB(t)
 	ctx := context.Background()
 	tr := repo.NewTaskRepo(client)
@@ -113,13 +113,13 @@ func TestStageRunRepo_SumCompletedCostCents(t *testing.T) {
 	failStatus := "failed"
 	_, err = sr.Update(ctx, run2.ID, repo.UpdateStageRunInput{Status: &failStatus, CostCents: &failCost})
 	require.NoError(t, err)
-	pendingCost := 50
-	_, err = sr.Update(ctx, run3.ID, repo.UpdateStageRunInput{CostCents: &pendingCost})
+	runningCost, running := 50, "running"
+	_, err = sr.Update(ctx, run3.ID, repo.UpdateStageRunInput{Status: &running, CostCents: &runningCost})
 	require.NoError(t, err)
 
-	sum, err := sr.SumCompletedCostCents(ctx, taskID)
+	sum, err := sr.SumCostCents(ctx, taskID)
 	require.NoError(t, err)
-	require.Equal(t, int64(200), sum)
+	require.Equal(t, int64(250), sum)
 }
 
 func TestStageRunRepo_GetLatestForTasks(t *testing.T) {
@@ -291,7 +291,7 @@ func TestStageRunRepo_ListBySessionIDs(t *testing.T) {
 	}
 }
 
-func TestStageRunRepo_SumCompletedTokens(t *testing.T) {
+func TestStageRunRepo_SumTokens(t *testing.T) {
 	client := openDB(t)
 	ctx := context.Background()
 	tr := repo.NewTaskRepo(client)
@@ -314,13 +314,13 @@ func TestStageRunRepo_SumCompletedTokens(t *testing.T) {
 	failStatus := "failed"
 	_, err = sr.Update(ctx, run2.ID, repo.UpdateStageRunInput{Status: &failStatus, TokensUsed: &failTok})
 	require.NoError(t, err)
-	pendingTok := 500
-	_, err = sr.Update(ctx, run3.ID, repo.UpdateStageRunInput{TokensUsed: &pendingTok})
+	cancelledTok, cancelled := 500, "cancelled"
+	_, err = sr.Update(ctx, run3.ID, repo.UpdateStageRunInput{Status: &cancelled, TokensUsed: &cancelledTok})
 	require.NoError(t, err)
 
-	sum, err := sr.SumCompletedTokens(ctx, taskID)
+	sum, err := sr.SumTokens(ctx, taskID)
 	require.NoError(t, err)
-	require.Equal(t, int64(2000), sum)
+	require.Equal(t, int64(2500), sum)
 }
 
 func TestStageRunRepo_Update_WaitReasonFollowsStatusWrites(t *testing.T) {

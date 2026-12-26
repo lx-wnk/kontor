@@ -86,7 +86,7 @@ func TestFinalizeCompletedAsyncRuns_CostBudgetExceeded_KillsAndFails(t *testing.
 
 	task, run := makeRunningStageRunAtStage(t, ctx, taskRepo, srRepo, "cost-budget-test", "implementation")
 
-	// Prior completed run whose CostCents counts toward SumCompletedCostCents.
+	// Prior completed run whose CostCents counts toward SumCostCents.
 	prior, err := srRepo.Create(ctx, repo.CreateStageRunInput{
 		TaskID:      task.ID,
 		Stage:       "implementation",

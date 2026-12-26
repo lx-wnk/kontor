@@ -13,18 +13,18 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"slices"
 	"sync"
 	"syscall"
 	"time"
 
-	sdk "github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/claudeconfig"
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
-	"github.com/lx-wnk/kontor/server/internal/pricing"
+	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/proc"
 )
 
@@ -593,12 +593,15 @@ func (o *PipelineOrchestrator) enforceBudgetsAndTimeout(ctx context.Context, tas
 			}(run.ID, task.ID, cwd, *run.StartedAt)
 		}
 	}
+	if run.Pid != nil {
+		o.updateTokenUsage(ctx, run, cwd)
+	}
 	// Cost budget enforcement (subprocess runs only — HTTP runs finalize atomically)
-	if o.enforceBudget(ctx, task, run, task.CostBudgetCents, o.stageRuns.SumCompletedCostCents, "cost", "cents spent", "cents") {
+	if o.enforceBudget(ctx, task, run, task.CostBudgetCents, o.stageRuns.SumCostCents, "cost", "cents spent", "cents") {
 		return
 	}
 	// Token budget enforcement (subprocess runs only — HTTP runs finalize atomically)
-	if o.enforceBudget(ctx, task, run, task.TokenBudget, o.stageRuns.SumCompletedTokens, "token", "tokens used", "tokens") {
+	if o.enforceBudget(ctx, task, run, task.TokenBudget, o.stageRuns.SumTokens, "token", "tokens used", "tokens") {
 		return
 	}
 	// Stage timeout enforcement (subprocess runs only).
@@ -791,8 +794,8 @@ func (o *PipelineOrchestrator) finalizeCompletedAsyncRuns(ctx context.Context, a
 		}
 
 		// Process exited (or HTTP adapter finished) — persist token usage for subprocess runs.
-		if run.Pid != nil && run.SessionID != nil {
-			go o.updateTokenUsage(ctx, run.ID, cwd, *run.SessionID)
+		if run.Pid != nil {
+			o.updateTokenUsage(ctx, run, cwd)
 		}
 
 		fresh, _ := o.stageRuns.GetByID(ctx, run.ID)
@@ -931,26 +934,56 @@ func (o *PipelineOrchestrator) tryAttachSessionID(ctx context.Context, stageRunI
 	}
 }
 
-func (o *PipelineOrchestrator) updateTokenUsage(ctx context.Context, stageRunID, cwd, sessionID string) {
-	summary, err := ReadSessionTokenSummary(cwd, sessionID)
+// updateTokenUsage records what run has used so far, its subagents included.
+func (o *PipelineOrchestrator) updateTokenUsage(ctx context.Context, run *ent.StageRun, cwd string) {
+	sessionID := o.usageSessionID(ctx, run, cwd)
+	if sessionID == "" {
+		return
+	}
+	path := findSessionFilePath(cwd, sessionID)
+	if path == "" {
+		return
+	}
+	// Several runs can share one session through --resume. A run is created after
+	// the one before it ended, so its own part is what followed its creation.
+	usage, cost, err := parser.SessionUsage(path, run.CreatedAt)
 	if err != nil {
+		slog.Warn("orchestrator: reading a run's usage failed", "runID", run.ID, "err", err)
 		return
 	}
-	total := summary.InputTokens + summary.OutputTokens + summary.CacheCreationTokens + summary.CacheReadTokens
-	if total == 0 {
+	tokens := usage.InputTokens + usage.OutputTokens + usage.CacheCreationTokens + usage.CacheReadTokens
+	cents := int(math.Round(cost.Total * 100))
+	if tokens == 0 || (tokens == run.TokensUsed && cents == run.CostCents) {
 		return
 	}
-	costUsd := pricing.EstimateCost(sdk.TokenUsage{
-		InputTokens:         summary.InputTokens,
-		OutputTokens:        summary.OutputTokens,
-		CacheCreationTokens: summary.CacheCreationTokens,
-		CacheReadTokens:     summary.CacheReadTokens,
-	}, summary.Model)
-	costCents := int(costUsd * 100)
-	_, _ = o.stageRuns.Update(ctx, stageRunID, repo.UpdateStageRunInput{
-		TokensUsed: &total,
-		CostCents:  &costCents,
-	})
+	if cost.Unknown && run.TokensUsed == 0 {
+		slog.Warn("orchestrator: a run uses a model without a known price — its cost does not count toward the cost budget",
+			"runID", run.ID, "taskID", run.TaskID)
+	}
+	if _, err := o.stageRuns.Update(ctx, run.ID, repo.UpdateStageRunInput{TokensUsed: &tokens, CostCents: &cents}); err != nil {
+		slog.Warn("orchestrator: recording a run's usage failed", "runID", run.ID, "err", err)
+	}
+}
+
+// usageSessionID returns the session run writes to. A resumed session stays
+// attached to the run that started it (see AttachSessionID), so for a later run
+// it is the newest one in cwd, if that belongs to the same task.
+func (o *PipelineOrchestrator) usageSessionID(ctx context.Context, run *ent.StageRun, cwd string) string {
+	if run.SessionID != nil {
+		return *run.SessionID
+	}
+	if run.StartedAt == nil {
+		return ""
+	}
+	sid, err := FindNewestSessionID(cwd, run.StartedAt.Format("2006-01-02T15:04:05Z"))
+	if err != nil || sid == "" {
+		return ""
+	}
+	owner, err := o.opts.StageRunRepo.GetBySessionID(ctx, sid)
+	if err != nil || owner == nil || owner.TaskID != run.TaskID {
+		return ""
+	}
+	return sid
 }
 
 // NotifyTaskTerminated is called by cancel routes to cascade terminal state to dependents.

@@ -98,12 +98,12 @@ func (s *stageRunService) GetByTaskStageIteration(ctx context.Context, taskID, s
 	return s.repo.GetByTaskStageIteration(ctx, taskID, stage, iteration)
 }
 
-func (s *stageRunService) SumCompletedCostCents(ctx context.Context, taskID string) (int64, error) {
-	return s.repo.SumCompletedCostCents(ctx, taskID)
+func (s *stageRunService) SumCostCents(ctx context.Context, taskID string) (int64, error) {
+	return s.repo.SumCostCents(ctx, taskID)
 }
 
-func (s *stageRunService) SumCompletedTokens(ctx context.Context, taskID string) (int64, error) {
-	return s.repo.SumCompletedTokens(ctx, taskID)
+func (s *stageRunService) SumTokens(ctx context.Context, taskID string) (int64, error) {
+	return s.repo.SumTokens(ctx, taskID)
 }
 
 // MarkPending resets a recovered stage_run to pending with its PID cleared,

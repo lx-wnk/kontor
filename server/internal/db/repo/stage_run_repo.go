@@ -30,8 +30,8 @@ type StageRunRepo interface {
 	ListByStatus(ctx context.Context, statuses ...string) ([]*ent.StageRun, error)
 	ListPending(ctx context.Context) ([]*ent.StageRun, error)
 	Update(ctx context.Context, id string, input UpdateStageRunInput) (*ent.StageRun, error)
-	SumCompletedCostCents(ctx context.Context, taskID string) (int64, error)
-	SumCompletedTokens(ctx context.Context, taskID string) (int64, error)
+	SumCostCents(ctx context.Context, taskID string) (int64, error)
+	SumTokens(ctx context.Context, taskID string) (int64, error)
 	// GetLatestForTasks returns the most-recent stage_run per task using a
 	// ROW_NUMBER() window function — correctness is exact regardless of iteration
 	// count, unlike the former Go-side heuristic limit of len(ids)*20+20.
@@ -253,17 +253,19 @@ func (r *entStageRunRepo) Update(ctx context.Context, id string, in UpdateStageR
 	return sr, nil
 }
 
-func (r *entStageRunRepo) SumCompletedCostCents(ctx context.Context, taskID string) (int64, error) {
+// SumCostCents sums the cost of all runs of a task, whatever their status: a
+// running or cancelled run has spent its share of the budget too.
+func (r *entStageRunRepo) SumCostCents(ctx context.Context, taskID string) (int64, error) {
 	type aggResult struct {
 		Sum int `json:"sum"`
 	}
 	var result []aggResult
 	err := r.client.StageRun.Query().
-		Where(stagerun.TaskID(taskID), stagerun.StatusIn("done", "failed")).
+		Where(stagerun.TaskID(taskID)).
 		Aggregate(ent.Sum(stagerun.FieldCostCents)).
 		Scan(ctx, &result)
 	if err != nil {
-		return 0, fmt.Errorf("stagerun.SumCompletedCostCents: %w", err)
+		return 0, fmt.Errorf("stagerun.SumCostCents: %w", err)
 	}
 	if len(result) == 0 {
 		return 0, nil
@@ -271,17 +273,18 @@ func (r *entStageRunRepo) SumCompletedCostCents(ctx context.Context, taskID stri
 	return int64(result[0].Sum), nil
 }
 
-func (r *entStageRunRepo) SumCompletedTokens(ctx context.Context, taskID string) (int64, error) {
+// SumTokens is SumCostCents for tokens.
+func (r *entStageRunRepo) SumTokens(ctx context.Context, taskID string) (int64, error) {
 	type aggResult struct {
 		Sum int `json:"sum"`
 	}
 	var result []aggResult
 	err := r.client.StageRun.Query().
-		Where(stagerun.TaskID(taskID), stagerun.StatusIn("done", "failed")).
+		Where(stagerun.TaskID(taskID)).
 		Aggregate(ent.Sum(stagerun.FieldTokensUsed)).
 		Scan(ctx, &result)
 	if err != nil {
-		return 0, fmt.Errorf("stagerun.SumCompletedTokens: %w", err)
+		return 0, fmt.Errorf("stagerun.SumTokens: %w", err)
 	}
 	if len(result) == 0 {
 		return 0, nil
