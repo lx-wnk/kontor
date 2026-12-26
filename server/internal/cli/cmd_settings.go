@@ -48,7 +48,7 @@ func withStore(cmd *cobra.Command, fn func(ctx context.Context, s *dbStore) erro
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(path); path != ":memory:" && errors.Is(err, os.ErrNotExist) {
 		fmt.Fprintf(cmd.ErrOrStderr(), "note: creating a new database at %s — if your server uses another file, pass it with --db\n", path)
 	}
 	store, err := openDBStore(path)
