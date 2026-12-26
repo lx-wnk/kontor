@@ -115,9 +115,9 @@ async function run(name: TaskWorkAction, send: () => Promise<Response>): Promise
       return body
     }
     if (body.code === 'stale') {
-      fail(body.code, 'The work changed since you looked, so nothing was done. This is the current state: check it, then try again.')
       // Unless the dialog moved on, and with it the user.
       await (gone ? load() : refresh())
+      fail(body.code, `The work changed since you looked, so nothing was done. ${gone || loadError.value ? 'Check its current state before you try again.' : 'This is the current state: check it, then try again.'}`)
       return null
     }
     fail(body.code ?? '', body.error || `HTTP ${res.status}`, body.files ?? [])

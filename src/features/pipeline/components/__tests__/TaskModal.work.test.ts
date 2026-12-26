@@ -59,7 +59,7 @@ let task: PipelineTask
 let posts: Record<string, () => Response | Promise<Response>>
 const sent: { url: string, body: any }[] = []
 
-const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+async function server(input: string, init?: RequestInit): Promise<Response> {
   const url = new URL(input, 'http://x')
   if (init?.method === 'POST') {
     sent.push({ url: url.pathname, body: JSON.parse(init.body as string) })
@@ -72,7 +72,8 @@ const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     case `/api/tasks/${task.id}/pull-request`: return pr ? Response.json(pr) : Response.json({ error: 'gh: not logged in' }, { status: 502 })
     default: return Response.json(url.pathname.startsWith('/api/tasks/') ? [] : {})
   }
-})
+}
+const fetchMock = vi.fn(server)
 
 async function open() {
   const w = mount(TaskModal, {
@@ -751,5 +752,30 @@ describe('comments of a file that is not shown in full', () => {
     fetchMock.mockImplementation(usual)
     expect(w.get('[data-testid="diff-file"]').text()).toContain('git: bad object')
     expect(w.get('[data-testid="diff-file"]').text()).toContain('Why?')
+  })
+})
+
+describe('a refusal because the work changed', () => {
+  it('speaks of the current state only once it is on screen', async () => {
+    let finish!: (r: Response) => void
+    posts.merge = () => Response.json({ error: 'stale', code: 'stale' }, { status: 409 })
+    const w = await open()
+    fetchMock.mockImplementation(async (input, init) => {
+      if (init?.method === 'POST')
+        return posts.merge()
+      return input.endsWith('/changes') ? new Promise<Response>(resolve => finish = resolve) : Response.json(task)
+    })
+    try {
+      await click(w, 'Merge into main')
+      expect(w.find('[data-testid="outcome-failure"]').exists()).toBe(false)
+      expect(button(w, 'Merge into main')!.attributes('disabled')).toBeDefined()
+      finish(Response.json({ error: 'git: locked' }, { status: 500 }))
+      await flushPromises()
+      expect(w.get('[data-testid="outcome-failure"]').text()).toContain('changed since you looked')
+      expect(w.get('[data-testid="outcome-failure"]').text()).not.toContain('This is the current state')
+    }
+    finally {
+      fetchMock.mockImplementation(server)
+    }
   })
 })
