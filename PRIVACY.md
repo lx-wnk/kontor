@@ -159,7 +159,7 @@ The notification-config API accepts and persists `webhook_url` (with HMAC authen
 - Tokens are stored encrypted at rest (AES-GCM secretbox) in the SQLite database and masked in the settings UI (**Settings → Integrations → Tracker**).
 - **Transfer basis:** GitHub Inc. is a US entity covered by the EU–US Data Privacy Framework (DPF). Jira Cloud's transfer basis depends on your Atlassian tenant's data-residency region — you are responsible for confirming it meets your compliance requirements.
 
-### Remote dashboard proxy (`KONTOR_REMOTES`)
+### Remote dashboard proxy
 
 - If you configure remote instances, the local dashboard acts as a proxy and aggregates session data from those instances over your network.
 - No data flows to a third-party service — only between self-hosted instances you control.
@@ -194,7 +194,7 @@ If you run this dashboard on a shared machine (e.g. a shared CI runner or team s
 
 ### Multi-machine mode
 
-When using `KONTOR_REMOTES` to aggregate agents across machines:
+When you add remote instances to aggregate agents across machines:
 
 - Session data (transcripts, tokens, costs) from remote instances is fetched and displayed locally.
 - Remote instances must only be reachable via a VPN or SSH tunnel — never via a public IP or by binding to `0.0.0.0`.
