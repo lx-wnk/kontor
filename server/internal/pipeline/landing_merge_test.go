@@ -306,28 +306,30 @@ func TestMergeTask_KeepsEditsInASubmoduleWithRecurse(t *testing.T) {
 
 // Git undoes no merge while one of its files has changes that are not staged.
 func TestMergeTask_NamesFilesToRestoreBeforeUndoing(t *testing.T) {
+	const odd = "it's; touch pwned.txt"
 	for name, tc := range map[string]struct {
 		during string
 		files  []string
 	}{
-		"edited":                 {"echo edit > work-task.txt", []string{"work-task.txt"}},
-		"edited, another staged": {"echo edit > work-task.txt; echo mine > mine.txt; git add mine.txt", []string{"mine.txt", "work-task.txt"}},
+		"edited":                 {"", []string{odd, "work-task.txt"}},
+		"edited, another staged": {"echo mine > mine.txt; git add mine.txt; ", []string{odd, "mine.txt", "work-task.txt"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := newLandingLab(t)
 			task := l.task("task")
-			l.hook("pre-merge-commit", tc.during+"; exit 1")
+			l.commit(*task.WorktreePath, odd, "task")
+			l.hook("pre-merge-commit", tc.during+`for f in it* work-task.txt; do echo edit > "$f"; done; exit 1`)
 			before := l.state(task)
 
 			_, err := l.merge(task)
-			refusal := requireRefusal(t, err, "dirty_checkout", "run git restore on work-task.txt, then git -c submodule.recurse=false merge --abort there")
+			refusal := requireRefusal(t, err, "dirty_checkout", "is not as it was before")
 			require.Equal(t, tc.files, refusal.Files)
 			require.Equal(t, "edit\n", l.read(l.repoDir, "work-task.txt"))
 			l.requireNotLanded(task)
 
-			l.git(l.repoDir, "restore", "work-task.txt")
-			l.git(l.repoDir, "merge", "--abort")
+			l.runNamed(refusal, "elsewhere, run ")
 			require.Equal(t, before, l.state(task), "the named commands must undo it")
+			require.NoFileExists(t, filepath.Join(l.repoDir, "pwned.txt"))
 		})
 	}
 }

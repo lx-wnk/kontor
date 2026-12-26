@@ -178,7 +178,7 @@ func undoMerge(ctx context.Context, dir, top string, work *taskwork.Work, plan *
 			switched = fmt.Sprintf("It is on %s now. ", strings.TrimPrefix(left.branch, "refs/heads/"))
 		}
 	}
-	refusal.Message = fmt.Sprintf("The merge failed, and %s is not as it was before. %s%s Git said: %s", dir, switched, nextStep(left, work, open, len(others) > 0, edited), said)
+	refusal.Message = fmt.Sprintf("The merge failed, and %s is not as it was before. %s%s Git said: %s", top, switched, nextStep(left, work, open, len(others) > 0, edited), said)
 	return refusal
 }
 
@@ -198,7 +198,11 @@ func nextStep(left *checkout, work *taskwork.Work, open, others bool, edited []s
 	}
 	switch {
 	case len(edited) > 0:
-		return fmt.Sprintf("Undoing it would also undo changes that are not part of it. Copy these files elsewhere, run git restore on %s, then %s there.", nameList(edited), command)
+		names := make([]string, len(edited))
+		for i, path := range edited {
+			names[i] = taskwork.ShellWord(path)
+		}
+		return fmt.Sprintf("Undoing it would also undo changes that are not part of it. Copy these files elsewhere, run git -c %s restore -- %s, then %s there.", notInSubmodules, strings.Join(names, " "), command)
 	case others:
 		return fmt.Sprintf("Kontor did not undo it, because that would also undo changes that are not part of it. Copy these files elsewhere, then run %s there.", command)
 	default:

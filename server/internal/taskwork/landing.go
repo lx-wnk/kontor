@@ -68,12 +68,13 @@ func (l *Landing) restoreCommand(ctx context.Context, dir string) string {
 	if sha, err := commitSHA(ctx, dir, "refs/heads/"+name); err == nil && sha != "" {
 		name += "-restored"
 	}
-	return "git branch " + shellWord(name) + " " + l.RecoveryRef
+	return "git branch " + ShellWord(name) + " " + l.RecoveryRef
 }
 
 var plainWordRE = regexp.MustCompile(`^[A-Za-z0-9._/@+-]+$`)
 
-func shellWord(s string) string {
+// ShellWord quotes s, where needed, for a command the user is told to paste.
+func ShellWord(s string) string {
 	if plainWordRE.MatchString(s) {
 		return s
 	}

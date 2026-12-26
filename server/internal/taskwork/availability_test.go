@@ -86,6 +86,12 @@ func TestAvailability(t *testing.T) {
 		{name: "unknown target", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			git(t, task.Cwd, "config", "--unset", "branch.feat/task.gh-merge-base")
 		}, enabled: followUp | discard, merge: "git config branch.feat/task.gh-merge-base <branch>", pullRequest: "git remote set-head origin --auto"},
+		{name: "unknown target of a branch the shell would run", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			odd := "x;touch${IFS}pwned"
+			task.SourceBranch = &odd
+			git(t, *task.WorktreePath, "branch", "-m", odd)
+			git(t, task.Cwd, "config", "--unset", "branch."+odd+".gh-merge-base")
+		}, enabled: followUp | discard, merge: "run git config 'branch.x;touch${IFS}pwned.gh-merge-base' <branch>", pullRequest: "no other branch"},
 		{name: "on the default branch", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			git(t, task.Cwd, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/feat/task")
 		}, enabled: followUp | merge | discard, pullRequest: "feat/task is the default branch of origin"},

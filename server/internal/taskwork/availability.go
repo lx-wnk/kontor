@@ -174,7 +174,7 @@ func mergeBlocker(ctx context.Context, t *ent.Task, w *Work, state *Refusal) *Re
 		return state
 	}
 	if w.Target == "" {
-		return unavailable("Kontor does not know which branch this work should go into. To name it, run git config branch.%s.gh-merge-base <branch> in %s.", w.Branch, t.Cwd)
+		return unavailable("Kontor does not know which branch this work should go into. To name it, run git config %s <branch> in %s.", ShellWord("branch."+w.Branch+".gh-merge-base"), t.Cwd)
 	}
 	reason, err := w.NoBaseReason(ctx)
 	if err != nil {
