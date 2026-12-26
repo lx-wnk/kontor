@@ -113,6 +113,12 @@ to any local process, and defining a spawner command is a way to run code outsid
 agent's own restrictions, and so to read the secret. If you rely on an agent being
 contained, keep it from reaching Kontor's port, or turn on a login.
 
+**Hidden characters are written out.** A prompt shows every control, format and
+other invisible character of the call as `\u{…}`, in the tool name, the folder and
+each argument, and says that there were some. Dropping them would show a command
+other than the one that runs. A call whose folder or tool name is too long to show
+whole is left to the terminal.
+
 The capability gate's human-in-the-loop asker follows the same rule: without a
 login an `ask` is refused at once until a paired browser has contacted this Kontor
 since it started, and is held for an answer after that.

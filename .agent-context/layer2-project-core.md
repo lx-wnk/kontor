@@ -110,6 +110,8 @@
 | Who may answer a permission prompt without a login (Go) | `server/internal/pairing/pairing.go` | `NewCode`, `SignDecision`, `FragmentKey`, `TokenHeader`; `Handler.Require` in `http.go` is the only gate |
 | How long a permission prompt is held, and when it is gone (Go) | `server/internal/api/hooks/hold.go` | `openHold`, `watch`, `shortHold`, `longHold` (stays under the script's curl limit, which stays under the hook timeout in `hookinstall.go`) |
 | Pairing of this browser (client; hand-kept parity with Go `pairing.FragmentKey`, `pairing.TokenHeader`) | `src/composables/usePairing.ts` | `usePairing`, `postDecision` — every answer to a permission prompt or capability ask goes through it |
+| Hidden characters written out for a decision (Go) | `server/internal/sanitize/sanitize.go` | `Reveal` — never drop one from what a user approves; `ForStorage` and `ForDisplay` are for other text |
+| Reading a listed or allow-listed file without following a symlink (Go) | `server/internal/cmdscope/enumerate.go` | `OpenRegular` |
 | Held permission prompt with Allow and Deny (client) | `src/components/HeldPermission.vue` | `HeldPermission`, `PairingHint` |
 | Held AskUserQuestion calls (ACP + hook), outcome validation (Go) | `server/internal/heldquestion/broker.go` | `Broker`, `Outcome`, `Answer`, `ActionAnswer`, `ActionSkip` |
 | Held permission reply + permission label (client) | `src/composables/heldPermission.ts` | `answerHeldPermission`, `permissionLabel` |

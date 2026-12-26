@@ -51,6 +51,30 @@ describe('heldPermission', () => {
     expect(w.get('[data-testid="held-elided"]').text()).toContain('12 characters cut off')
   })
 
+  it('says that the call contains hidden characters', () => {
+    expect(has(mountIt(), 'held-hidden')).toBe(false)
+    const w = mountIt({ hidden: true })
+    expect(w.get('[data-testid="held-hidden"]').text()).toContain('contains hidden characters')
+  })
+
+  it('says so while a part of the call is out of sight below', async () => {
+    const heights = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(500)
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(200)
+    const w = mountIt()
+    await w.vm.$nextTick()
+    expect(w.get('[data-testid="held-more"]').text()).toContain('More below')
+    const box = w.get('dl')
+    box.element.scrollTop = 300
+    await box.trigger('scroll')
+    expect(has(w, 'held-more')).toBe(false)
+
+    heights.mockReturnValue(900)
+    await w.setProps({ request: request({ id: 'h2' }) })
+    await w.vm.$nextTick()
+    expect(has(w, 'held-more')).toBe(true)
+    vi.restoreAllMocks()
+  })
+
   it('takes no click before the call has been on screen for a moment', async () => {
     const w = mountIt()
     await w.get('[data-testid="held-allow"]').trigger('click')

@@ -263,6 +263,11 @@ export interface PendingPermission {
    */
   input?: ToolInputField[]
   cwd?: string
+  /**
+   * Hidden is true when Tool, CWD or Input held characters that do not show, now
+   * written as \u{…}. They can change what a command does.
+   */
+  hidden?: boolean
 }
 /**
  * ToolInputField is one argument of a tool call, in the order Claude Code sent

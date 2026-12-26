@@ -365,8 +365,9 @@ func TestTheCompleteCallIsShown(t *testing.T) {
 	h := newBridgeHandler(t)
 	h.permissions.shortHold = 3 * time.Second
 	command := "cat <<'E'\n" + strings.Repeat("line ä\n", 100) + "E\u202e"
+	zeta, _ := json.Marshal(command)
 	body := promptBody("s1", "mcp__files__write", "")
-	body["tool_input"] = json.RawMessage(fmt.Sprintf(`{"zeta":%q,"alpha":{"mode":[1,2]},"big":%q}`, command, strings.Repeat("ß", maxInputRunes+7)))
+	body["tool_input"] = json.RawMessage(fmt.Sprintf(`{"zeta":%s,"alpha":{"mode":[1,2]},"big":%q}`, zeta, strings.Repeat("ß", maxInputRunes+7)))
 	ask(t, h, body)
 	waitForHeld(t, h, "s1", 1)
 	held, _ := pendingOf(t, h, "s1")
@@ -374,7 +375,7 @@ func TestTheCompleteCallIsShown(t *testing.T) {
 	if len(in) != 3 || in[0].Name != "zeta" || in[1].Name != "alpha" || in[2].Name != "big" {
 		t.Fatalf("input = %+v, want the fields in their own order", in)
 	}
-	if in[0].Value != strings.TrimSuffix(command, "\u202e") || in[0].Elided != 0 {
+	if in[0].Value != strings.Replace(command, "\u202e", `\u{202e}`, 1) || in[0].Elided != 0 {
 		t.Fatalf("command = %q (%d elided)", in[0].Value, in[0].Elided)
 	}
 	if want := "{\n  \"mode\": [\n    1,\n    2\n  ]\n}"; in[1].Value != want {
@@ -385,5 +386,56 @@ func TestTheCompleteCallIsShown(t *testing.T) {
 	}
 	if held[0].CWD != testCWD {
 		t.Fatalf("cwd = %q", held[0].CWD)
+	}
+}
+
+// An invisible character changes which half of a command runs, so whoever decides
+// has to see it, in every part of the card.
+func TestHiddenCharactersAreShown(t *testing.T) {
+	for name, tc := range map[string]struct{ sent, shown string }{
+		"zero-width joiner":  {"tru\u200de || x", `tru\u{200d}e || x`},
+		"variation selector": {"true\ufe0f || x", `true\u{fe0f} || x`},
+		"bidi override":      {"a\u202eb", `a\u{202e}b`},
+		"zero-width space":   {"a\u200bb", `a\u{200b}b`},
+		"tag character":      {"a\U000e0041b", `a\u{e0041}b`},
+		"control character":  {"a\x08b\rc", `a\u{8}b\u{d}c`},
+		"no-break space":     {"true\u00a0|| x", `true\u{a0}|| x`},
+		"filler":             {"true\u3164|| x", `true\u{3164}|| x`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newBridgeHandler(t)
+			h.permissions.shortHold = 3 * time.Second
+			body := promptBody("s1", "mcp__x__"+tc.sent, "")
+			body["cwd"] = "/work/" + tc.sent
+			input, _ := json.Marshal(map[string]any{"key" + tc.sent: tc.sent})
+			body["tool_input"] = json.RawMessage(input)
+			ask(t, h, body)
+			waitForHeld(t, h, "s1", 1)
+			held, _ := pendingOf(t, h, "s1")
+			got := held[0]
+			if got.Tool != "mcp__x__"+tc.shown || got.CWD != "/work/"+tc.shown ||
+				got.Input[0].Name != "key"+tc.shown || got.Input[0].Value != tc.shown {
+				t.Fatalf("tool %q, folder %q, field %q = %q; want %q in each", got.Tool, got.CWD, got.Input[0].Name, got.Input[0].Value, tc.shown)
+			}
+			if !got.Hidden {
+				t.Fatal("the card is not told that the call contains hidden characters")
+			}
+		})
+	}
+}
+
+// What cannot be shown whole is not offered.
+func TestAnOversizedFolderOrToolNameIsLeftToTheTerminal(t *testing.T) {
+	h := newBridgeHandler(t)
+	h.permissions.shortHold = 3 * time.Second
+	long := promptBody("s1", "Bash", "ls")
+	long["cwd"] = "/" + strings.Repeat("d", maxNameRunes)
+	tool := promptBody("s1", strings.Repeat("t", maxNameRunes+1), "ls")
+	for _, body := range []map[string]any{long, tool} {
+		select {
+		case <-ask(t, h, body):
+		case <-time.After(time.Second):
+			t.Fatal("held")
+		}
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/lx-wnk/kontor/sdk"
@@ -50,8 +51,13 @@ const (
 	// maxInputRunes bounds each argument of the complete call shown in the
 	// browser. What is cut is counted and said.
 	maxInputRunes = 20_000
+	// maxNameRunes bounds the folder and the tool name. No real one is longer, and
+	// a prompt that cannot be shown whole is left to the terminal.
+	maxNameRunes = 4096
 	// maxInputFields is how many arguments are shown one by one.
 	maxInputFields = 32
+	// maxFieldNameRunes is how long the name of such an argument may be.
+	maxFieldNameRunes = 100
 )
 
 // heldPermission is the metadata askgate.Store carries for one permission
@@ -234,7 +240,8 @@ func (h *Handler) PermissionRequest(w http.ResponseWriter, r *http.Request) {
 	// A script from before 0.4.0-rc.4 sends no nonce and could not print a
 	// decision; a session that still runs it as a PreToolUse hook is not asking.
 	if json.Unmarshal(raw, &body) != nil || body.Event != permissionRequestEvent || nonce == "" ||
-		body.SessionID == "" || body.ToolName == "" || body.ToolName == exitPlanModeTool {
+		body.SessionID == "" || body.ToolName == "" || body.ToolName == exitPlanModeTool ||
+		utf8.RuneCountInString(body.ToolName) > maxNameRunes || utf8.RuneCountInString(body.CWD) > maxNameRunes {
 		writeNoDecision(w)
 		return
 	}
@@ -312,19 +319,22 @@ func (b *HookEnforcer) hold(ctx context.Context, p permissionPayload) (map[strin
 	raw := argumentOf(p)
 	pattern, patternElided := displayPattern(raw)
 	deniedBy, deniedByElided := b.deniedBy(p, raw)
-	cwd, _ := sanitize.ForDisplayCapped(p.CWD, maxPatternRunes)
+	tool, hiddenTool := sanitize.Reveal(p.ToolName, false)
+	cwd, hiddenCWD := sanitize.Reveal(p.CWD, false)
+	input, hiddenInput := inputFields(p.ToolInput)
 	id := uuid.New().String()
 	meta := heldPermission{
 		perm: sdk.PendingPermission{
 			ID:             id,
-			Tool:           p.ToolName,
+			Tool:           tool,
 			Pattern:        pattern,
 			PatternElided:  patternElided,
 			DeniedBy:       deniedBy,
 			DeniedByElided: deniedByElided,
 			RequestedAt:    b.nowFn().UTC().Format(time.RFC3339),
-			Input:          inputFields(p.ToolInput),
+			Input:          input,
 			CWD:            cwd,
+			Hidden:         hiddenTool || hiddenCWD || hiddenInput,
 		},
 		sessionID: p.SessionID,
 		seq:       b.seq.Add(1),
@@ -514,6 +524,7 @@ func displayPattern(raw string) (*string, int) {
 	}
 	// Rune-capped by the sanitizer, not sliced by bytes: a cut through a
 	// multi-byte character yields U+FFFD on the wire.
+	raw, _ = sanitize.Reveal(raw, true)
 	display, elided := sanitize.ForDisplayCapped(raw, maxPatternRunes)
 	if display == "" {
 		return nil, 0
@@ -522,27 +533,38 @@ func displayPattern(raw string) (*string, int) {
 }
 
 // inputFields lists a tool call's arguments in the order Claude Code sent them,
-// each with its line breaks and with characters that could disguise it removed.
-func inputFields(input json.RawMessage) []sdk.ToolInputField {
+// each with its line breaks and with hidden characters written out. The bool
+// reports whether there were any.
+func inputFields(input json.RawMessage) ([]sdk.ToolInputField, bool) {
+	whole := func() ([]sdk.ToolInputField, bool) {
+		f, hidden := inputField("input", input)
+		return []sdk.ToolInputField{f}, hidden
+	}
 	dec := json.NewDecoder(bytes.NewReader(input))
 	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
-		return []sdk.ToolInputField{inputField("input", input)}
+		return whole()
 	}
 	var out []sdk.ToolInputField
+	anyHidden := false
 	for dec.More() {
 		name, err := dec.Token()
 		var value json.RawMessage
 		if err != nil || dec.Decode(&value) != nil || len(out) == maxInputFields {
 			// Too many to list, or not what a tool call looks like: show it as it is.
-			return []sdk.ToolInputField{inputField("input", input)}
+			return whole()
 		}
 		key, _ := name.(string)
-		out = append(out, inputField(key, value))
+		if utf8.RuneCountInString(key) > maxFieldNameRunes {
+			return whole()
+		}
+		f, hidden := inputField(key, value)
+		out = append(out, f)
+		anyHidden = anyHidden || hidden
 	}
-	return out
+	return out, anyHidden
 }
 
-func inputField(name string, value json.RawMessage) sdk.ToolInputField {
+func inputField(name string, value json.RawMessage) (sdk.ToolInputField, bool) {
 	var text string
 	if json.Unmarshal(value, &text) != nil {
 		var indented bytes.Buffer
@@ -552,14 +574,16 @@ func inputField(name string, value json.RawMessage) sdk.ToolInputField {
 		}
 		text = indented.String()
 	}
-	name, _ = sanitize.ForDisplayCapped(name, 100)
+	name, hiddenName := sanitize.Reveal(name, false)
 	f := sdk.ToolInputField{Name: name}
-	// Cut before the runes are stripped, so that the count covers all of it.
+	// Cut before anything is written out, so that the count is in the call's own
+	// characters.
 	if runes := []rune(text); len(runes) > maxInputRunes {
 		text, f.Elided = string(runes[:maxInputRunes]), len(runes)-maxInputRunes
 	}
-	f.Value = sanitize.ForStorage(text)
-	return f
+	var hiddenValue bool
+	f.Value, hiddenValue = sanitize.Reveal(text, true)
+	return f, hiddenName || hiddenValue
 }
 
 func writeNoDecision(w http.ResponseWriter) {

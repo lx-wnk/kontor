@@ -144,6 +144,8 @@ With both in place:
 - A background subagent's terminal prompt waits for the hook, so it is offered
   here for 25 seconds only and then opens in the terminal. The same limit applies
   to a Claude Code too old to write its status to disk.
+- A call that contains invisible characters shows them as `\u{…}` and says so, and
+  a call too long for its box says that there is more below.
 - Several prompts of one session are answered one by one, at most 8 per session
   and 64 in total; any more stay in their terminals.
 - **Allow** covers this one call. There is no "always allow" here, and no way to

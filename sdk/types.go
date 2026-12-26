@@ -242,6 +242,9 @@ type PendingPermission struct {
 	// held prompt only: whoever answers it here does not see the terminal.
 	Input []ToolInputField `json:"input,omitempty"`
 	CWD   string           `json:"cwd,omitempty"`
+	// Hidden is true when Tool, CWD or Input held characters that do not show, now
+	// written as \u{…}. They can change what a command does.
+	Hidden bool `json:"hidden,omitempty"`
 }
 
 // ToolInputField is one argument of a tool call, in the order Claude Code sent
