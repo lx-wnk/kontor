@@ -128,6 +128,20 @@ describe('taskCard', () => {
   })
 })
 
+describe('taskCard — not merged', () => {
+  const done = { ...baseTask, currentStage: 'done' as const, worktreePath: '/wt/my-task' }
+  it.each([
+    ['finished work in its worktree', done, true],
+    ['still running', { ...done, currentStage: 'implementation' as const }, false],
+    ['worktree gone', { ...done, worktreePath: null }, false],
+    ['merged', { ...done, outcome: 'merged' as const }, false],
+    ['with a pull request', { ...done, draftPrUrl: 'https://github.com/o/r/pull/7' }, false],
+  ])('%s', (_, task, shown) => {
+    const wrapper = mount(TaskCard, { props: { task }, global: { stubs } })
+    expect(wrapper.find('[data-testid="task-not-merged"]').exists()).toBe(shown)
+  })
+})
+
 describe('taskCard — PR error chip', () => {
   it('shows the chip with the error as tooltip from prError', () => {
     const task = { ...baseTask, prError: 'gh: not logged in' }
