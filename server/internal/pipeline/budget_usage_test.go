@@ -229,8 +229,7 @@ func TestTokenUsage_IsBookedWhenAnAgentIsStopped(t *testing.T) {
 		stop   func(context.Context, *pipeline.PipelineOrchestrator, *ent.StageRun) error
 	}{
 		"cancel": {"running", func(ctx context.Context, o *pipeline.PipelineOrchestrator, run *ent.StageRun) error {
-			o.NotifyTaskTerminated(ctx, run.TaskID, "cancelled")
-			return nil
+			return o.StopTask(ctx, run.TaskID)
 		}},
 		"grant": {"awaiting_user", func(ctx context.Context, o *pipeline.PipelineOrchestrator, run *ent.StageRun) error {
 			_, err := o.RequeueForUser(ctx, run.TaskID, "")

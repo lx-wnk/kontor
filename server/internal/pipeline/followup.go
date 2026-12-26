@@ -3,11 +3,336 @@ package pipeline
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"os"
+	"os/exec"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/taskwork"
+	"github.com/lx-wnk/kontor/server/internal/worktree"
 )
 
-// FollowUp reopens a finished task: it goes back to implementation with prompt.
-func (o *PipelineOrchestrator) FollowUp(_ context.Context, _, _ string) (*ent.StageRun, error) {
-	return nil, errors.ErrUnsupported
+// Limits of a follow-up. The prompt becomes one command-line argument, and Linux
+// ends at 128 KB per argument; the rest is for the stage prompt around it.
+const (
+	maxFollowUpMessageChars = 8000
+	maxFollowUpComments     = 50
+	maxCommentChars         = 2000
+	maxQuoteChars           = 300
+	maxFollowUpPromptBytes  = 60 << 10
+)
+
+// followUpFetchTimeout bounds the fetch and fast-forward before a follow-up.
+const followUpFetchTimeout = 30 * time.Second
+
+const followUpOpening = "The earlier run of this task has ended. What follows is a new request on the same branch, not another try at the old one; the earlier work is already in this folder. Do what is asked here, commit it, and submit a new result."
+
+// FollowUp reopens a task whose agent has finished or stopped: it goes back to
+// implementation with prompt. A *taskwork.Refusal says why that is not possible.
+func (o *PipelineOrchestrator) FollowUp(ctx context.Context, taskID, prompt string) (*ent.StageRun, error) {
+	ctx = context.WithoutCancel(ctx)
+	mu := o.getTaskMutex(taskID)
+	mu.Lock()
+	defer mu.Unlock()
+	defer o.lockWorktree(taskID)()
+
+	task, runs, err := o.reopenable(ctx, taskID, o.opts.TaskRepo, o.opts.StageRunRepo)
+	if err != nil {
+		return nil, err
+	}
+	// An agent waiting for the user, or one that a cancelled run left dying.
+	for _, run := range runs {
+		o.stopRun(ctx, run)
+	}
+	o.prepareFollowUpBranch(ctx, task)
+
+	var created, replaced *ent.StageRun
+	// One transaction: a tick between two writes would start a run without the
+	// prompt, or cancel the new run of a task that still reads as done.
+	err = repo.WithWriteTx(ctx, o.opts.Client, func(tx *ent.Tx) error {
+		tasks, stageRuns := repo.NewTaskRepo(tx.Client()), repo.NewStageRunRepo(tx.Client())
+		task, runs, err := o.reopenable(ctx, taskID, tasks, stageRuns)
+		if err != nil {
+			return err
+		}
+		if last := lastRunOf(runs, task.CurrentStage); last != nil && !terminalStageRunStatuses[last.Status] {
+			now := time.Now()
+			if _, err := stageRuns.Update(ctx, last.ID, repo.UpdateStageRunInput{Status: strPtr("failed"), EndedAt: &now}); err != nil {
+				return err
+			}
+			if _, err := repo.NewPermissionRepo(tx.Client()).ExpirePendingForStageRun(ctx, last.ID); err != nil {
+				return err
+			}
+			replaced = last
+		}
+
+		metadata := maps.Clone(task.Metadata)
+		for _, key := range []string{"pr_error", "review_feedback", "review_cycles", taskwork.LandingKey} {
+			delete(metadata, key)
+		}
+		fromStage := task.CurrentStage
+		task, err = tasks.Update(ctx, taskID, repo.UpdateTaskInput{
+			CurrentStage: strPtr("implementation"), Metadata: metadata, MetadataClear: len(metadata) == 0,
+		})
+		if err != nil {
+			return err
+		}
+		iteration := 0
+		if last := lastRunOf(runs, "implementation"); last != nil {
+			iteration = last.Iteration + 1
+		}
+		created, err = stageRuns.Create(ctx, repo.CreateStageRunInput{
+			TaskID: taskID, Stage: task.CurrentStage, Iteration: iteration,
+			SessionName:       BuildSessionName(task.Slug, task.CurrentStage, iteration),
+			PendingUserPrompt: prompt,
+		})
+		if err != nil {
+			return err
+		}
+		return repo.NewAuditEventRepo(tx.Client()).RecordTaskAudit(ctx, taskID, nil, "follow_up_requested", "task:"+taskID,
+			map[string]any{"actor": "user", "fromStage": fromStage, "iteration": iteration})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("orchestrator.FollowUp: %w", err)
+	}
+	if replaced != nil {
+		o.stageRuns.releaseStageRun(ctx, replaced.ID)
+	}
+	// Dependents that have not started wait again; their cards have to say so.
+	o.handleDependentTasks(ctx, taskID, created.Stage)
+	return created, nil
+}
+
+// reopenable loads a task with its runs and refuses if it can't take a follow-up now.
+func (o *PipelineOrchestrator) reopenable(ctx context.Context, taskID string, tasks repo.TaskRepo, stageRuns repo.StageRunRepo) (*ent.Task, []*ent.StageRun, error) {
+	task, err := tasks.GetByID(ctx, taskID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if refusal := taskwork.Check(ctx, task, nil, false).FollowUp; refusal != nil {
+		return nil, nil, refusal
+	}
+	runs, err := stageRuns.ListForTask(ctx, taskID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if o.stillWorking(task, runs) {
+		return nil, nil, taskwork.Check(ctx, task, nil, true).FollowUp
+	}
+	branch := worktree.CreateBranch(task.SourceBranch, task.Slug)
+	others, err := tasks.CountActiveBySourceBranch(ctx, branch, taskID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if others > 0 {
+		return nil, nil, &taskwork.Refusal{Code: taskwork.CodeUnavailable,
+			Message: fmt.Sprintf("Another active task uses the branch %s. Wait until it has finished.", branch)}
+	}
+	return task, runs, nil
+}
+
+// stillWorking reports whether an agent works on task, is about to, or its final push is under way.
+func (o *PipelineOrchestrator) stillWorking(task *ent.Task, runs []*ent.StageRun) bool {
+	if _, pushing := o.finalizationInFlight.Load(task.ID); pushing {
+		return true
+	}
+	if IsTerminalStage(task.CurrentStage) {
+		// The task was completed by hand and its agent is being stopped.
+		return slices.ContainsFunc(runs, func(run *ent.StageRun) bool { return !terminalStageRunStatuses[run.Status] })
+	}
+	last := lastRunOf(runs, task.CurrentStage)
+	return last == nil || (last.Status != "failed" && last.Status != "awaiting_user" && !slices.Contains(cooldownStageRunStatuses, last.Status))
+}
+
+// lastRunOf returns the run of stage with the highest iteration, or nil.
+func lastRunOf(runs []*ent.StageRun, stage string) *ent.StageRun {
+	var last *ent.StageRun
+	for _, run := range runs {
+		if run.Stage == stage && (last == nil || run.Iteration > last.Iteration) {
+			last = run
+		}
+	}
+	return last
+}
+
+// lockWorktree keeps the cleanup of a finished run and a follow-up apart. Take it
+// after the task mutex: the cleanup may run with that one held.
+func (o *PipelineOrchestrator) lockWorktree(taskID string) (unlock func()) {
+	stored, _ := o.worktreeLocks.LoadOrStore(taskID, &sync.Mutex{})
+	mu := stored.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
+// prepareFollowUpBranch forgets a worktree whose folder is gone, so that the next
+// run gets a new one, and takes over what was pushed to the pull request since.
+// Nothing here stops the follow-up.
+func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *ent.Task) {
+	dir := ""
+	if task.WorktreePath != nil && *task.WorktreePath != "" {
+		dir = *task.WorktreePath
+		if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+			if err := o.opts.RemoveWorktreeFn(ctx, task, true); err != nil {
+				slog.Warn("follow-up: forgetting the missing worktree failed", "taskID", task.ID, "path", dir, "err", err)
+			}
+			dir = ""
+		}
+	}
+	if task.Metadata["pr_number"] == nil {
+		return
+	}
+	if err := fastForwardFromOrigin(ctx, task.Cwd, dir, worktree.CreateBranch(task.SourceBranch, task.Slug)); err != nil {
+		slog.Warn("follow-up: the branch was not updated from origin", "taskID", task.ID, "err", err)
+	}
+}
+
+// fastForwardFromOrigin moves branch to where origin has it, unless that needs a
+// merge. worktreeDir is "" when the branch has no worktree.
+func fastForwardFromOrigin(ctx context.Context, repoDir, worktreeDir, branch string) error {
+	ctx, cancel := context.WithTimeout(ctx, followUpFetchTimeout)
+	defer cancel()
+	local, remote := "refs/heads/"+branch, "refs/remotes/origin/"+branch
+	if worktreeDir == "" {
+		// Git itself refuses anything but a fast-forward here.
+		return fetchFromOrigin(ctx, repoDir, local+":"+local)
+	}
+	head, err := gitRunner.Output(ctx, worktreeDir, "symbolic-ref", "--quiet", "HEAD")
+	if err != nil || strings.TrimSpace(head) != local {
+		return fmt.Errorf("the worktree is not on %s", branch)
+	}
+	status, err := gitRunner.Output(ctx, worktreeDir, "status", "--porcelain")
+	if err != nil {
+		return fmt.Errorf("git status: %w", err)
+	}
+	if status != "" {
+		return errors.New("the worktree has uncommitted files")
+	}
+	if err := fetchFromOrigin(ctx, worktreeDir, "+"+local+":"+remote); err != nil {
+		return err
+	}
+	if out, err := gitRunner.Combined(ctx, worktreeDir, "merge", "--ff-only", remote); err != nil {
+		return fmt.Errorf("git merge --ff-only: %s: %w", strings.TrimSpace(out), err)
+	}
+	return nil
+}
+
+func fetchFromOrigin(ctx context.Context, dir, refspec string) error {
+	// #nosec G204 -- refspec holds the task's branch below refs/, and reaches argv only.
+	cmd := exec.CommandContext(ctx, "git", "fetch", "origin", refspec)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.WaitDelay = time.Second // an ssh that hangs keeps the pipe open after git was killed
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("git fetch: %s: %w", strings.TrimSpace(string(out)), err)
+	}
+	return nil
+}
+
+// LineComment is a user's comment on one line of a task's diff; hand-kept parity
+// with LineComment in src/features/pipeline/taskWork.ts.
+type LineComment struct {
+	Path  string `json:"path"`
+	Line  int    `json:"line"`
+	Side  string `json:"side"` // old | new
+	Quote string `json:"quote"`
+	Text  string `json:"text"`
+}
+
+// FollowUpRequest is what a user asks for after the run.
+type FollowUpRequest struct {
+	Message       string        `json:"message"`
+	Comments      []LineComment `json:"comments"`
+	IncludeChecks bool          `json:"includeChecks"`
+}
+
+// Validate returns what is wrong with r, as a sentence for the user.
+func (r FollowUpRequest) Validate() error {
+	if strings.TrimSpace(r.Message) == "" && len(r.Comments) == 0 && !r.IncludeChecks {
+		return errors.New("write a message or a comment first")
+	}
+	if utf8.RuneCountInString(r.Message) > maxFollowUpMessageChars {
+		return fmt.Errorf("the message must be at most %d characters", maxFollowUpMessageChars)
+	}
+	if len(r.Comments) > maxFollowUpComments {
+		return fmt.Errorf("at most %d comments can be sent at once", maxFollowUpComments)
+	}
+	for i, c := range r.Comments {
+		switch {
+		case c.Path == "" || c.Line < 1 || (c.Side != "old" && c.Side != "new"):
+			return fmt.Errorf("comment %d needs a path, a line and a side (old or new)", i+1)
+		case strings.TrimSpace(c.Text) == "":
+			return fmt.Errorf("comment %d has no text", i+1)
+		case utf8.RuneCountInString(c.Text) > maxCommentChars:
+			return fmt.Errorf("comment %d must be at most %d characters", i+1, maxCommentChars)
+		case utf8.RuneCountInString(c.Quote) > maxQuoteChars:
+			return fmt.Errorf("the quoted line of comment %d must be at most %d characters", i+1, maxQuoteChars)
+		}
+	}
+	return nil
+}
+
+// Prompt puts r into words for the agent. checks is the block from FailingChecks, or "".
+func (r FollowUpRequest) Prompt(checks string) (string, error) {
+	parts := []string{followUpOpening}
+	if message := strings.TrimSpace(r.Message); message != "" {
+		parts = append(parts, message)
+	}
+	if len(r.Comments) > 0 {
+		parts = append(parts, `Comments on single lines of the changes ("old" is a line before the change, "new" one after it):`)
+	}
+	var files []string
+	byFile := map[string][]string{}
+	for _, c := range r.Comments {
+		if byFile[c.Path] == nil {
+			files = append(files, c.Path)
+		}
+		fence := fenceFor(c.Quote)
+		byFile[c.Path] = append(byFile[c.Path], fmt.Sprintf("%s:%d (%s)\n%s\n%s\n%s\n%s",
+			oneLine(c.Path), c.Line, c.Side, fence, c.Quote, fence, strings.TrimSpace(c.Text)))
+	}
+	for _, file := range files {
+		parts = append(parts, byFile[file]...)
+	}
+	if checks != "" {
+		parts = append(parts, checks)
+	}
+	// A NUL can't be part of a command-line argument.
+	prompt := strings.ReplaceAll(strings.Join(parts, "\n\n"), "\x00", "")
+	if len(prompt) > maxFollowUpPromptBytes {
+		return "", fmt.Errorf("this is too much for one request (%d KB, at most %d KB): send fewer or shorter comments",
+			(len(prompt)+1023)/1024, maxFollowUpPromptBytes/1024)
+	}
+	return prompt, nil
+}
+
+// fenceFor returns a code fence that text can't close.
+func fenceFor(text string) string {
+	longest, run := 2, 0
+	for _, r := range text {
+		if r != '`' {
+			run = 0
+			continue
+		}
+		run++
+		longest = max(longest, run)
+	}
+	return strings.Repeat("`", longest+1)
+}
+
+// oneLine keeps a file name with a line break in it from starting a line of its own.
+func oneLine(path string) string {
+	if strings.ContainsFunc(path, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return strconv.Quote(path)
+	}
+	return path
 }

@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"math"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -141,6 +142,8 @@ type PipelineOrchestrator struct {
 
 	// finalizationInFlight maps taskID to the context.CancelFunc of its running finalization push.
 	finalizationInFlight sync.Map
+
+	worktreeLocks sync.Map // map[taskID string]*sync.Mutex, see lockWorktree
 
 	// startedAt is when this orchestrator was constructed. Used by sweepOrphanRuns
 	// to distinguish a "running" run left behind by a crashed/killed prior process
@@ -1047,6 +1050,10 @@ func (o *PipelineOrchestrator) cancelOpenStageRuns(ctx context.Context, taskID s
 			"taskID", taskID, "err", err)
 		return
 	}
+	// Read after the runs: a follow-up may have reopened the task, and its run stays.
+	if task, err := o.opts.TaskRepo.GetByID(ctx, taskID); err == nil && !IsTerminalStage(task.CurrentStage) {
+		return
+	}
 	now := time.Now()
 	for _, run := range runs {
 		if terminalStageRunStatuses[run.Status] {
@@ -1091,12 +1098,19 @@ func (o *PipelineOrchestrator) afterCommitTerminalCleanup(ctx context.Context, t
 // a "worktree_removed" audit event (force=true discards uncommitted work).
 // When HasUnpushedWorkFn reports unpushed work it instead retains the worktree and
 // records a "worktree_retained_unpushed" audit event rather than removing it.
+// A task reopened by a follow-up in the meantime keeps its worktree as well.
 func (o *PipelineOrchestrator) cleanupTerminalWorktree(ctx context.Context, task *ent.Task, force bool) {
-	if task == nil || task.WorktreePath == nil || *task.WorktreePath == "" {
+	if task == nil || task.WorktreePath == nil || *task.WorktreePath == "" || o.opts.RemoveWorktreeFn == nil {
 		return
 	}
-	if o.opts.RemoveWorktreeFn == nil {
+	defer o.lockWorktree(task.ID)()
+	task, err := o.opts.TaskRepo.GetByID(ctx, task.ID)
+	if err != nil {
+		slog.Warn("orchestrator: terminal worktree cleanup skipped", "err", err)
 		return
+	}
+	if !IsTerminalStage(task.CurrentStage) || task.WorktreePath == nil || *task.WorktreePath == "" {
+		return // a follow-up goes on in it, or it is gone already
 	}
 	path := *task.WorktreePath
 	// Retain (do not remove) a terminal task's worktree when it still holds
@@ -1201,7 +1215,16 @@ func (o *PipelineOrchestrator) RequeueForUser(ctx context.Context, taskID, userP
 			return nil, err
 		}
 	}
-	return o.createNextPendingRun(ctx, task, iteration, userPrompt)
+	return o.createNextPendingRun(ctx, task, iteration, strings.TrimSpace(unheardPrompt(latest)+"\n\n"+userPrompt))
+}
+
+// unheardPrompt returns the user's prompt of a run that no session holds, because
+// its agent never started or runs without one. The next run has to bring it again.
+func unheardPrompt(run *ent.StageRun) string {
+	if run.SessionID != nil || run.PendingUserPrompt == nil {
+		return ""
+	}
+	return *run.PendingUserPrompt
 }
 
 // reapAwaitingUserAgent kills the task's current awaiting_user stage-run agent
