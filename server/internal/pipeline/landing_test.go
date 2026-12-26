@@ -235,7 +235,7 @@ func TestLanding_RefusalsChangeNothing(t *testing.T) {
 			l.nestedRepo(filepath.Join(*task.WorktreePath, "nested"))
 			l.git(*task.WorktreePath, "add", "-A")
 			l.git(*task.WorktreePath, "commit", "-q", "-m", "pointer")
-		}, "", "", "nested_repo", "nested", []string{"nested"}},
+		}, "nested_repo", "nested_repo", "nested_repo", "another git repository in nested", []string{"nested"}},
 		{"project folder on another branch", func(l *landingLab, _ *ent.Task) { l.git(l.repoDir, "checkout", "-q", "-b", "mine") },
 			"wrong_branch", "", "", "to main first", nil},
 		{"project folder detached", func(l *landingLab, _ *ent.Task) { l.git(l.repoDir, "checkout", "-q", "--detach") },
@@ -266,6 +266,12 @@ func TestLanding_RefusalsChangeNothing(t *testing.T) {
 			l.write(*task.WorktreePath, "shared.txt", "edited")
 			l.write(*task.WorktreePath, "work-task.txt", "edited")
 		}, "unavailable", "unavailable", "unavailable", "would be lost unseen", []string{"shared.txt", "work-task.txt"}},
+		{"conflict", func(l *landingLab, task *ent.Task) {
+			l.commit(*task.WorktreePath, "shared.txt", "task\n")
+			l.commit(l.repoDir, "shared.txt", "main\n")
+		}, "conflict", "", "", "feat/task and main conflict. Kontor did not start the merge.", []string{"shared.txt"}},
+		{"untracked file in the way", func(l *landingLab, _ *ent.Task) { l.write(l.repoDir, "work-task.txt", "the user's own") },
+			"dirty_checkout", "", "", "that git does not track", []string{"work-task.txt"}},
 		{"worktree on another branch", func(l *landingLab, task *ent.Task) {
 			l.git(*task.WorktreePath, "checkout", "-q", "-b", "other")
 		}, "wrong_branch", "wrong_branch", "wrong_branch", "on other, not on the task's branch feat/task", nil},
@@ -397,18 +403,12 @@ func TestMergeTask_GitFailureIsUndone(t *testing.T) {
 		code, message string
 		files         []string
 	}{
-		{"conflict", func(l *landingLab, task *ent.Task) {
-			l.commit(*task.WorktreePath, "shared.txt", "task\n")
-			l.commit(l.repoDir, "shared.txt", "main\n")
-		}, "conflict", "feat/task and main conflict", []string{"shared.txt"}},
 		{"failing hook", func(l *landingLab, _ *ent.Task) { l.hook("pre-merge-commit", "echo tests are red >&2; exit 1") },
 			"unavailable", "tests are red", nil},
 		{"failing signature", func(l *landingLab, _ *ent.Task) {
 			l.git(l.repoDir, "config", "commit.gpgsign", "true")
 			l.git(l.repoDir, "config", "gpg.program", "false")
 		}, "unavailable", "gpg failed to sign", nil},
-		{"untracked file in the way", func(l *landingLab, _ *ent.Task) { l.write(l.repoDir, "work-task.txt", "the user's own") },
-			"unavailable", "work-task.txt", nil},
 		{"the user's config stops before the commit", func(l *landingLab, _ *ent.Task) {
 			l.git(l.repoDir, "config", "branch.main.mergeOptions", "--no-commit")
 		}, "unavailable", "Git did not merge feat/task into main", nil},
@@ -519,21 +519,16 @@ func TestLanding_KeepsABranchKontorDidNotCreate(t *testing.T) {
 	})
 }
 
-// Merged, but the worktree holds a repository git keeps only a pointer to.
+// Installed packages do not keep the work from being merged, but nobody agreed to lose them.
 func TestMergeTask_NamesWhatStayed(t *testing.T) {
 	l := newLandingLab(t)
 	task := l.task("task")
-	nested := filepath.Join(*task.WorktreePath, "nested")
-	l.nestedRepo(nested)
-	l.git(*task.WorktreePath, "add", "-A")
-	l.git(*task.WorktreePath, "commit", "-q", "-m", "pointer")
+	l.write(*task.WorktreePath, "node_modules/pkg/index.js", "patched")
 
 	result, err := l.merge(task)
 	require.NoError(t, err)
-	require.Len(t, result.Kept, 1)
-	require.Contains(t, result.Kept[0], *task.WorktreePath)
-	require.Contains(t, result.Kept[0], "submodules")
-	require.FileExists(t, filepath.Join(nested, "inner.txt"))
+	require.Equal(t, []string{fmt.Sprintf("The worktree %s and the branch feat/task are still there, because it has files that are not in git: node_modules/", *task.WorktreePath)}, result.Kept)
+	require.FileExists(t, filepath.Join(*task.WorktreePath, "node_modules/pkg/index.js"))
 	require.True(t, l.hasBranch("feat/task"))
 	require.Equal(t, "merged", taskwork.LandingOf(l.reload(task)).Kind)
 }

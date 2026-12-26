@@ -176,17 +176,13 @@ func TestOpenPullRequest_RejectedPushIsNotForced(t *testing.T) {
 	require.NoFileExists(t, log, "no pull request without the push")
 }
 
-// git keeps only a pointer to the inner repository, so its files are pushed nowhere.
-func TestOpenPullRequest_KeepsAWorktreeWithANestedRepository(t *testing.T) {
+func TestOpenPullRequest_KeepsAWorktreeWithInstalledPackages(t *testing.T) {
 	l := newLandingLab(t)
 	stubGH(t, ghCreates)
 	task := l.task("task")
-	nested := filepath.Join(*task.WorktreePath, "nested")
-	l.nestedRepo(nested)
-	l.git(*task.WorktreePath, "add", "-A")
-	l.git(*task.WorktreePath, "commit", "-q", "-m", "pointer")
+	l.write(*task.WorktreePath, "node_modules/pkg/index.js", "patched")
 
 	require.NoError(t, l.orch.OpenPullRequest(context.Background(), task.ID, l.work(task).HeadSHA))
-	require.FileExists(t, filepath.Join(nested, "inner.txt"))
+	require.FileExists(t, filepath.Join(*task.WorktreePath, "node_modules/pkg/index.js"))
 	require.NotNil(t, l.reload(task).WorktreePath)
 }

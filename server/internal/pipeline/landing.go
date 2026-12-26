@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -285,7 +286,17 @@ func (o *PipelineOrchestrator) removeWork(ctx context.Context, task *ent.Task, w
 			o.opts.CheckpointerStopFn(task.ID)
 		}
 		if err := o.opts.RemoveWorktreeFn(ctx, task, force); err != nil {
-			return []string{fmt.Sprintf("The worktree %s and the branch %s are still there: %s", *task.WorktreePath, work.Branch, err)}
+			still := fmt.Sprintf("The worktree %s and the branch %s are still there", *task.WorktreePath, work.Branch)
+			// The checks let installed packages pass, but git and Kontor keep a folder that holds them.
+			if _, files, stateErr := checkoutState(ctx, *task.WorktreePath); !force && stateErr == nil && len(files) > 0 {
+				names := slices.Sorted(maps.Keys(files))
+				list := strings.Join(names[:min(len(names), 5)], ", ")
+				if len(names) > 5 {
+					list += ", …"
+				}
+				return []string{fmt.Sprintf("%s, because it has files that are not in git: %s", still, list)}
+			}
+			return []string{fmt.Sprintf("%s: %s", still, err)}
 		}
 	}
 	if !work.CreatedByKontor {
