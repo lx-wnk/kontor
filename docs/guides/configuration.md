@@ -62,7 +62,7 @@ A few operational env vars are read directly by their subsystems and are **not**
 | `KONTOR_CLAUDE_CONFIG_DIRS` | — | Comma-separated extra Claude config dirs to scan for sessions, e.g. `~/.claude-personal,~/.claude-work` |
 | `KONTOR_INJECT_TOKEN_ROTATE_MS` | `300000` | Discovery bearer-token rotation interval (ms); `<= 0` disables. Previous token honored one extra interval (grace). Read by the `channel`/`live`/`pty-host` child processes (which have no DB access), so it stays a child-process env var rather than a runtime setting |
 | `KONTOR_ANTHROPIC_SPAWNER_CMD` | — | Absolute path of the `anthropic-spawner` binary when it is not on `PATH`, see [`anthropic` adapter](#anthropic-adapter) |
-| `KONTOR_SPAWN_COMMAND` | — | Deprecated. If set, the first start imports it as the spawner *Custom (imported)*; afterwards it has no effect. Create a spawner with adapter `custom` instead |
+| `KONTOR_SPAWN_COMMAND` | — | Deprecated. While set, each start imports it as the spawner *Custom (imported)* unless that spawner exists, so remove the variable after the import. Create a spawner with adapter `custom` instead |
 
 ### Injected automatically (do not set by hand)
 

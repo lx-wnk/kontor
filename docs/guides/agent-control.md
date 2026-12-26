@@ -152,7 +152,7 @@ such a call regardless of what the client sends. A rule shape the bridge cannot
 parse is treated as a match: it declines to offer rather than release something
 it did not understand.
 
-**Under `DASHBOARD_AUTH=none` the bridge answers questions only.** That mode
+**Under `auth.mode=none` the bridge answers questions only.** That mode
 drops JWT, leaving loopback and an `Origin` header any non-browser process sets
 for itself — so "a human decided" would reduce to "any local process decided",
 while a hook allow short-circuits Claude Code's own evaluation. The respond
