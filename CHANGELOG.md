@@ -29,6 +29,9 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - `GET /api/stream` delivers all live topics (agents, attention, tasks, projects, spawners, cloud sessions, plan usage) on one connection, with the topic as the event name. The single-topic streams stay.
 - Prices and model choices for Opus 5.6 and 5.5, Sonnet 5.6 and 5.5, Haiku 5.5 and Fable 5.2, including Haiku's higher price for prompts over 100K tokens and the 1-hour cache write.
 - The task page shows a task's cost budget next to its token budget.
+- **Interrupt and Stop for running sessions.** The agent panel in Fleet and the agent dialog can end the current turn (like `Esc` in the terminal) or stop a local Claude session, also one you started by hand. Stop asks once; the conversation is kept and can be resumed from History. The agent of a pipeline task offers *Cancel task* instead.
+- **Notifications when you are away:** on the computer Kontor runs on (macOS and Linux), in the browser and to a webhook, for *Something needs you*, *A task failed* and *A task finished*. They also arrive while no Kontor tab is open. Each place has *Send a test* and shows its last result. Everything is off by default. See [Notifications](docs/guides/notifications.md).
+- Fleet, the agent detail and the needs-you list say what a Claude session waits for: a permission, an answer, or something in its terminal.
 
 ### Changed
 
@@ -57,11 +60,15 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Budgets now hold. A task's cost or token budget counts the full usage of every run, subagents, running and cancelled runs included, and stops the agent once it is exceeded. A cost budget also stops a run whose model has no known price, because it could not be checked; use a token budget for such models. Budgets apply to runs whose session log Kontor reads, so not to runs of ACP and other adapter spawners.
 - Tasks without a budget have no limit besides iterations and stage time. Kontor used to give every task a budget of $5 and 15M tokens without showing the cost one. New tasks no longer get them, and the update removes budgets of exactly these amounts from open tasks once. If you set one of these amounts yourself, set it again.
 - For maintainers: merging a new version in `package.json` to `main` tags and releases it. `task release:prepare` sets the version and accepts release candidates.
+- The status of a Claude session comes from Claude Code itself. A long tool call stays *Working*, and a permission prompt shows up within one scan, also without the hooks.
+- Zentrale says *Your turn* instead of *Waiting* for a session whose turn has just ended.
+- Settings › General › Notifications asks *Tell me when* and *Where* instead of showing a table of events and channels. If you had browser push on for approvals, *Something needs you* is on and also covers questions, plans to review and tasks on hold. A saved webhook URL is kept, but the webhook stays off until you switch it on.
 
 ### Removed
 
 - The Dashboard and Cloud sessions views; Fleet replaces both, and a stored `dashboard` or `cloud` view opens it. Its cards layout and the `c` key that toggled it are gone, as are the card badges for internal, stalled and your-turn agents, the health score, tokens, burn rate, the cloud origin and *New* chips, and the per-account spawner names and *Ready* badge.
 - The *Sessions* dialog (now the History page), the Settings › Analytics section (now Insights › Overview › Top tool sequences) and the Pipeline's needs-you column (now a *Needs you* word on the card and the gold Plan review count).
+- The e-mail notification channel and the iteration warning, which never sent anything, and the routes `/api/notifications/preferences`, `/api/notifications/config` and `/api/settings/webhook-hmac`.
 
 ### Fixed
 
@@ -121,6 +128,13 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A task created over MCP without `maxIterations` gets the same limit as one created in the dashboard; it used to fail at its first repeated stage.
 - A run that waits for a permission counts toward its budgets and is stopped by them, and what an agent used right before it was stopped is no longer lost.
 - *Needs you* no longer says that nothing waits before capability requests have loaded, or while the live stream is down. *Try again* reconnects the stream at once.
+- A permission prompt leaves the needs-you list once it is answered, not after 15 minutes.
+- A session no longer appears under another conversation's ID when a second `claude` process runs in the same folder, when it was forked, or when a killed session left its record behind. A session open in two terminals has one row, which shows the terminal that waits for you. `claude mcp serve` is no longer listed as a session.
+- A session no longer stays on *Working* after its turn was interrupted.
+- A question or dialog that follows a prompt you put away is listed again.
+- A task whose dependency was cancelled is reported as unable to start at once.
+- The webhook signing secret is stored encrypted and no longer returned by the API.
+- Browser push reports a delivery the push service refused, and a message waits up to an hour for a sleeping device instead of 30 seconds.
 
 ## [0.3.0] - 2026-12-18
 
