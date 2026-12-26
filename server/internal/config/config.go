@@ -172,8 +172,12 @@ func Read(cfgFile string) (Config, error) {
 	// see, and dropping it would change an existing installation's configuration
 	// without anyone touching it.
 	for _, prefix := range []string{legacyEnvPrefix, EnvPrefix} {
-		if err := k.Load(env.Provider(prefix, ".", func(s string) string {
-			return strings.ToLower(strings.TrimPrefix(s, prefix))
+		if err := k.Load(env.ProviderWithValue(prefix, ".", func(name, value string) (string, any) {
+			key := strings.ToLower(strings.TrimPrefix(name, prefix))
+			if key == "db_path" && value == "" {
+				return "", nil // unset: must not hide the config file or the old prefix
+			}
+			return key, value
 		}), nil); err != nil {
 			return Config{}, fmt.Errorf("config env %s: %w", prefix, err)
 		}

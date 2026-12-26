@@ -23,8 +23,8 @@
 
 | Var                              | Purpose                                                                                                       |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `DASHBOARD_DB_PATH`              | SQLite path                                                                                                   |
-| `DASHBOARD_WORKTREE_ROOT`        | Per-task git worktree root, default `~/.claude/dashboard-worktrees`                                           |
+| `KONTOR_DB_PATH`                 | SQLite path, default `~/.claude/kontor-tasks.db`; an existing `dashboard-tasks.db` stays in use               |
+| `KONTOR_WORKTREE_ROOT`           | Per-task git worktree root, default `~/kontor-worktrees`; an existing `~/dashboard-worktrees` stays in use    |
 | `DASHBOARD_STAGE_RUN_ID`         | Injected into spawned stage agents for the channel bridge                                                     |
 | `DASHBOARD_TASK_ID`              | Injected into spawned stage agents for the channel bridge                                                     |
 | `DASHBOARD_MCP_TOKEN`            | Injected for MCP callback access                                                                              |

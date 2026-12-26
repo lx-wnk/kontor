@@ -334,6 +334,23 @@ func TestLoad_EmptyDBPathMeansDefault(t *testing.T) {
 	assert.Equal(t, filepath.Join(home, ".claude", "kontor-tasks.db"), cfg.DBPath)
 }
 
+// An empty KONTOR_DB_PATH is "not set": the next source decides.
+func TestLoad_EmptyDBPathDoesNotHideOtherSources(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	t.Setenv("KONTOR_DB_PATH", "")
+	require.NoError(t, os.WriteFile("c.json", []byte(`{"db_path":"/from/file.db"}`), 0o600))
+
+	cfg, err := Load("c.json")
+	require.NoError(t, err)
+	assert.Equal(t, "/from/file.db", cfg.DBPath)
+
+	t.Setenv("DASHBOARD_DB_PATH", "/from/old-prefix.db")
+	cfg, err = Load("")
+	require.NoError(t, err)
+	assert.Equal(t, "/from/old-prefix.db", cfg.DBPath)
+}
+
 // Earlier versions created ./~/.claude/dashboard-tasks.db from the old
 // .env.dist. The database there must be reported and left alone.
 func TestLoad_WarnsAboutDatabaseInLiteralTildeFolder(t *testing.T) {
