@@ -199,7 +199,11 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 	}
 	branch := worktree.CreateBranch(task.SourceBranch, task.Slug)
 	if task.Metadata["pr_number"] != nil {
-		if err := fastForwardFromOrigin(ctx, task.Cwd, dir, branch); err != nil {
+		err := fastForwardFromOrigin(ctx, task.Cwd, dir, branch)
+		if refusal := (*taskwork.Refusal)(nil); errors.As(err, &refusal) {
+			return refusal
+		}
+		if err != nil {
 			slog.Warn("follow-up: the branch was not updated from origin", "taskID", task.ID, "err", err)
 		}
 	}
@@ -225,10 +229,9 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 }
 
 // fastForwardFromOrigin moves branch to where origin has it, unless that needs a
-// merge. worktreeDir is "" when the branch has no worktree.
+// merge. worktreeDir is "" when the branch has no worktree. A *taskwork.Refusal says
+// that the worktree was left half updated.
 func fastForwardFromOrigin(ctx context.Context, repoDir, worktreeDir, branch string) error {
-	ctx, cancel := context.WithTimeout(ctx, followUpFetchTimeout)
-	defer cancel()
 	local, remote := "refs/heads/"+branch, "refs/remotes/origin/"+branch
 	if worktreeDir == "" {
 		// Git itself refuses anything but a fast-forward here.
@@ -249,12 +252,19 @@ func fastForwardFromOrigin(ctx context.Context, repoDir, worktreeDir, branch str
 		return err
 	}
 	if out, err := gitRunner.Combined(ctx, worktreeDir, "merge", "--ff-only", remote); err != nil {
+		if status, statusErr := gitRunner.Output(ctx, worktreeDir, "status", "--porcelain"); statusErr != nil || status != "" {
+			slog.Error("follow-up: git merge --ff-only stopped halfway", "worktree", worktreeDir, "err", err, "output", out)
+			return &taskwork.Refusal{Code: taskwork.CodeUnavailable, Message: fmt.Sprintf(
+				"Checking out the new commits of %s stopped halfway. Clean up the worktree %s with git, then try again.", branch, worktreeDir)}
+		}
 		return fmt.Errorf("git merge --ff-only: %s: %w", strings.TrimSpace(out), err)
 	}
 	return nil
 }
 
 func fetchFromOrigin(ctx context.Context, dir, refspec string) error {
+	ctx, cancel := context.WithTimeout(ctx, followUpFetchTimeout)
+	defer cancel()
 	// #nosec G204 -- refspec holds the task's branch below refs/, and reaches argv only.
 	cmd := exec.CommandContext(ctx, "git", "fetch", "origin", refspec)
 	cmd.Dir = dir

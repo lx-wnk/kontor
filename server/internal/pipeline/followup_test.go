@@ -855,3 +855,38 @@ func TestFollowUp_RefusedWhenTheBranchIsGone(t *testing.T) {
 		require.NoError(t, err)
 	})
 }
+
+// Checking out what was pushed can take long (git-lfs) or fail halfway.
+func TestFollowUp_CheckingOutThePushedCommits(t *testing.T) {
+	arrange := func(t *testing.T, smudge string) (f *followUpFixture, task *ent.Task, pushed string) {
+		f = newFollowUpFixture(t, nil)
+		task = f.finishedTask(t, "checkout", map[string]any{"pr_number": 7})
+		pushed = f.pushToOrigin(t, "feat/checkout", func(dir string) {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, ".gitattributes"), []byte("z.txt filter=test\n"), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o600))
+			runGit(t, dir, "add", ".")
+			commitFile(t, dir, "z.txt")
+		})
+		runGit(t, f.repoDir, "config", "filter.test.smudge", smudge)
+		runGit(t, f.repoDir, "config", "filter.test.clean", "cat")
+		runGit(t, f.repoDir, "config", "filter.test.required", "true")
+		return f, task, pushed
+	}
+	t.Run("slower than the fetch may be", func(t *testing.T) {
+		pipeline.SetFollowUpFetchTimeoutForTest(t, 2*time.Second)
+		f, task, pushed := arrange(t, "sleep 3; cat")
+		_, err := f.orch.FollowUp(context.Background(), task.ID, "more")
+		require.NoError(t, err)
+		require.Equal(t, pushed, gitOutput(t, *task.WorktreePath, "rev-parse", "HEAD"))
+		require.Empty(t, gitOutput(t, *task.WorktreePath, "status", "--porcelain"))
+	})
+	t.Run("stops halfway", func(t *testing.T) {
+		f, task, _ := arrange(t, "false")
+		_, err := f.orch.FollowUp(context.Background(), task.ID, "more")
+		require.NotEmpty(t, gitOutput(t, *task.WorktreePath, "status", "--porcelain"), "the case under test")
+		var refusal *taskwork.Refusal
+		require.ErrorAs(t, err, &refusal)
+		require.Contains(t, refusal.Message, *task.WorktreePath)
+		require.Equal(t, "done", f.task(t, task.ID).CurrentStage)
+	})
+}
