@@ -167,7 +167,7 @@ The lapse is the important property: the hook answers "no decision", never
 machine without `curl` — every one of those paths degrades to the behaviour you
 have today. Nothing is approved because something failed.
 
-The hook authenticates with the secret in `~/.claude/dashboard-hooks-secret`
+The hook authenticates with the secret in `~/.claude/kontor-hooks-secret`
 (mode `0600`, generated on first boot). It is deliberately not written into
 `settings.json`, which is a file people share and check in.
 

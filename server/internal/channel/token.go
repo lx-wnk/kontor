@@ -5,15 +5,16 @@ import (
 	"crypto/subtle"
 	"log/slog"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/lx-wnk/kontor/server/internal/config"
 )
 
 // defaultInjectTokenRotateMs is the discovery-token rotation interval used when
-// DASHBOARD_INJECT_TOKEN_ROTATE_MS is unset. Explicitly setting the env var to a
+// KONTOR_INJECT_TOKEN_ROTATE_MS is unset. Explicitly setting the env var to a
 // non-positive value disables rotation.
 const defaultInjectTokenRotateMs = 300_000
 
@@ -67,10 +68,10 @@ func (t *rotatingToken) authorize(r *http.Request) bool {
 }
 
 // injectTokenRotateInterval resolves the rotation interval from
-// DASHBOARD_INJECT_TOKEN_ROTATE_MS. Unset → defaultInjectTokenRotateMs.
+// KONTOR_INJECT_TOKEN_ROTATE_MS. Unset → defaultInjectTokenRotateMs.
 // A set, non-positive, or unparseable value → 0 (rotation disabled).
 func injectTokenRotateInterval() time.Duration {
-	raw, ok := os.LookupEnv("DASHBOARD_INJECT_TOKEN_ROTATE_MS")
+	raw, ok := config.LookupEnv("INJECT_TOKEN_ROTATE_MS")
 	if !ok {
 		return defaultInjectTokenRotateMs * time.Millisecond
 	}

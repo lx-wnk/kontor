@@ -274,6 +274,18 @@ func TestParseSessionFile_LargeFile(t *testing.T) {
 	require.Positive(t, data.ConversationTurns)
 }
 
+// The documented name and value of KONTOR_CLAUDE_CONFIG_DIRS: a .env file is not
+// a shell, so "~" arrives unexpanded.
+func TestAllClaudeConfigDirs_KontorEnvExpandsTilde(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("KONTOR_CLAUDE_CONFIG_DIRS", "~/.claude-a, ~/.claude-b")
+
+	require.Equal(t, []string{filepath.Join(home, ".claude-a"), filepath.Join(home, ".claude-b")},
+		parser.AllClaudeConfigDirs()[:2])
+}
+
 // TestAllClaudeConfigDirs_DashboardEnvOverride verifies that DASHBOARD_CLAUDE_CONFIG_DIRS
 // is listed first when set, with no duplicate entries.
 func TestAllClaudeConfigDirs_DashboardEnvOverride(t *testing.T) {

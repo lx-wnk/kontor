@@ -29,7 +29,7 @@ func provideRouterConfig(cfg config.Config, settingsSvc *settings.Service, oauth
 	if bypassAuth {
 		slog.Info("auth bypass active — auth.mode=none; all API requests allowed without login")
 	} else if oauthProvider == nil && pluginLoginURL == "" {
-		slog.Warn("auth.mode=plugin but no auth provider configured — login will fail; configure DASHBOARD_PLUGIN_DIR with an auth plugin")
+		slog.Warn("auth.mode=plugin but no auth provider configured — login will fail; configure KONTOR_PLUGIN_DIR with an auth plugin")
 	}
 	return api.RouterConfig{
 		JWTSecret:          cfg.JWTSecret,

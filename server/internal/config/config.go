@@ -17,13 +17,14 @@ import (
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
 
+	"github.com/lx-wnk/kontor/server/internal/pathutil"
 	"github.com/lx-wnk/kontor/server/internal/worktree"
 )
 
 // Config holds bootstrap and secret configuration. Operational config now lives
 // in the DB-backed settings registry; these keys are the only ones still read
 // from the environment. Keys match environment variable names after stripping
-// the DASHBOARD_ prefix and lowercasing.
+// EnvPrefix and lowercasing.
 type Config struct {
 	Host      string `koanf:"host"`
 	Port      int    `koanf:"port"`
@@ -31,16 +32,16 @@ type Config struct {
 	DBPath    string `koanf:"db_path"`
 	PluginDir string `koanf:"plugin_dir"`
 	// ProviderDir is an optional directory of user provider descriptors merged
-	// over the built-ins. Set via DASHBOARD_PROVIDER_DIR.
+	// over the built-ins. Set via KONTOR_PROVIDER_DIR.
 	ProviderDir  string `koanf:"provider_dir"`
 	WorktreeRoot string `koanf:"worktree_root"`
 	HooksSecret  string `koanf:"hooks_secret"`
 	MCPToken     string `koanf:"mcp_token"`
-	// RemotesEnabled allows binding to a non-loopback address. Set via DASHBOARD_REMOTES_ENABLED=true.
+	// RemotesEnabled allows binding to a non-loopback address. Set via KONTOR_REMOTES_ENABLED=true.
 	// Must be explicitly opted in because the dashboard exposes sensitive Claude session data.
 	RemotesEnabled bool `koanf:"remotes_enabled"`
 	// AuthPluginSecret is the shared secret between core and auth plugins.
-	// Set via DASHBOARD_AUTH_PLUGIN_SECRET. When set, enables POST /api/auth/session
+	// Set via KONTOR_AUTH_PLUGIN_SECRET. When set, enables POST /api/auth/session
 	// so an external auth plugin can establish sessions after completing OAuth.
 	AuthPluginSecret string        `koanf:"auth_plugin_secret"`
 	Adapters         AdapterConfig `koanf:"adapters"`
@@ -112,23 +113,38 @@ func warnIfOnlyLegacyEnvPrefix() {
 	}
 }
 
-// Load returns a Config merged from defaults → optional JSON file → env vars.
-// Env vars carry EnvPrefix and are case-insensitive; legacyEnvPrefix is still
-// accepted, see the loop below.
-func Load(cfgFile string) (Config, error) {
-	// Load a .env file from the working directory into the process environment
-	// so both `task dev` (air) and `./bin/agent-dashboard serve` pick it up — the
-	// .env uses the same DASHBOARD_ keys, so the env provider below reads them
-	// through the identical prefix transform. Non-overriding: an explicit shell
-	// export always wins over the file. Absence is fine — the file is optional.
+// LookupEnv reads a variable the server consumes outside Config, such as
+// CLAUDE_CONFIG_DIRS: under EnvPrefix first, then under the old prefix.
+func LookupEnv(name string) (string, bool) {
+	if v, ok := os.LookupEnv(EnvPrefix + name); ok {
+		return v, true
+	}
+	return os.LookupEnv(legacyEnvPrefix + name)
+}
+
+// LoadDotEnv loads a .env file from the working directory into the process
+// environment, so `task dev` (air), `kontor serve` and the direct-DB commands
+// all see it. Non-overriding: an explicit shell export always wins over the
+// file. Absence is fine — the file is optional.
+func LoadDotEnv() {
 	if err := godotenv.Load(); err == nil {
 		slog.Info("loaded configuration from .env file")
 	} else if !os.IsNotExist(err) {
 		slog.Warn("failed to parse .env file — its values were ignored", "err", err)
 	}
+}
+
+// Read returns a Config merged from defaults → optional JSON file → env vars.
+// It validates nothing and writes nothing, so a CLI command can resolve the
+// same paths as the server. Env vars carry EnvPrefix and are case-insensitive;
+// legacyEnvPrefix is still accepted, see the loop below.
+func Read(cfgFile string) (Config, error) {
+	LoadDotEnv()
 
 	k := koanf.New(".")
 	cfg := Defaults()
+
+	defaultDBPath := cfg.DBPath
 
 	// Load defaults as base
 	defaults := map[string]any{
@@ -162,17 +178,52 @@ func Load(cfgFile string) (Config, error) {
 			return Config{}, fmt.Errorf("config env %s: %w", prefix, err)
 		}
 	}
-	warnIfOnlyLegacyEnvPrefix()
-
 	if err := k.Unmarshal("", &cfg); err != nil {
 		return Config{}, fmt.Errorf("config unmarshal: %w", err)
 	}
 
+	if cfg.DBPath == "" {
+		// SQLite reads an empty name as a throwaway temporary database.
+		cfg.DBPath = defaultDBPath
+	}
+	warnOnUnexpandedDB(cfg.DBPath)
+	for _, p := range []*string{&cfg.DBPath, &cfg.PluginDir, &cfg.ProviderDir, &cfg.WorktreeRoot} {
+		*p = pathutil.ExpandLeadingTilde(*p)
+	}
+	return cfg, nil
+}
+
+// warnOnUnexpandedDB points at the database an earlier version left in a folder
+// literally named "~" when db_path came from a .env file. It is only reported:
+// which of the two databases holds the user's tasks is theirs to decide.
+func warnOnUnexpandedDB(path string) {
+	if !strings.HasPrefix(path, "~/") {
+		return
+	}
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	stray, err := filepath.Abs(path)
+	if err != nil {
+		stray = path
+	}
+	slog.Warn(`config: found a database in a folder literally named "~" — an earlier version did not expand "~" in the database path. It is not used; stop Kontor and move it if it holds your tasks`,
+		"found", stray, "using", pathutil.ExpandLeadingTilde(path))
+}
+
+// Load returns the server's configuration: Read, then validation and the
+// secrets the server generates when none are set.
+func Load(cfgFile string) (Config, error) {
+	cfg, err := Read(cfgFile)
+	if err != nil {
+		return Config{}, err
+	}
+	warnIfOnlyLegacyEnvPrefix()
 	warnOnMovedEnvKeys()
 
 	if cfg.RestartMode != "reexec" && cfg.RestartMode != "exit" {
 		if cfg.RestartMode != "" {
-			slog.Warn("invalid DASHBOARD_RESTART_MODE — falling back to reexec", "value", cfg.RestartMode)
+			slog.Warn("invalid KONTOR_RESTART_MODE — falling back to reexec", "value", cfg.RestartMode)
 		}
 		cfg.RestartMode = "reexec"
 	}
@@ -180,12 +231,12 @@ func Load(cfgFile string) (Config, error) {
 	// Reject operator-set JWT secrets that are too short (< 32 chars).
 	// The auto-generated secret is always 64 hex chars so this only fires for short manually-set values.
 	if cfg.JWTSecret != "" && len(cfg.JWTSecret) < 32 {
-		return Config{}, fmt.Errorf("config: DASHBOARD_JWT_SECRET must be at least 32 characters, got %d", len(cfg.JWTSecret))
+		return Config{}, fmt.Errorf("config: KONTOR_JWT_SECRET must be at least 32 characters, got %d", len(cfg.JWTSecret))
 	}
 
 	// Reject auth plugin secrets that are too short — a short shared secret offers trivial brute-force surface.
 	if cfg.AuthPluginSecret != "" && len(cfg.AuthPluginSecret) < 32 {
-		return Config{}, fmt.Errorf("config: DASHBOARD_AUTH_PLUGIN_SECRET must be at least 32 characters, got %d", len(cfg.AuthPluginSecret))
+		return Config{}, fmt.Errorf("config: KONTOR_AUTH_PLUGIN_SECRET must be at least 32 characters, got %d", len(cfg.AuthPluginSecret))
 	}
 
 	if cfg.JWTSecret == "" {
@@ -194,26 +245,26 @@ func Load(cfgFile string) (Config, error) {
 			return Config{}, fmt.Errorf("config: generate jwt secret: %w", err)
 		}
 		cfg.JWTSecret = secret
-		slog.Warn("DASHBOARD_JWT_SECRET not set — generated ephemeral secret; sessions will invalidate on restart")
+		slog.Warn("KONTOR_JWT_SECRET not set — generated ephemeral secret; sessions will invalidate on restart")
 	}
 
 	// Refuse boot when binding to a non-loopback address unless the operator has
-	// explicitly opted in via DASHBOARD_REMOTES_ENABLED=true. The dashboard reads
+	// explicitly opted in via KONTOR_REMOTES_ENABLED=true. The dashboard reads
 	// sensitive Claude session data; accidental public exposure is a high-impact mistake.
 	loopback := map[string]bool{"127.0.0.1": true, "::1": true, "localhost": true}
 	if !loopback[cfg.Host] {
 		if !cfg.RemotesEnabled {
 			return Config{}, fmt.Errorf(
-				"config: DASHBOARD_HOST=%q is a non-loopback address and would expose sensitive Claude session data to the network. "+
-					"Set DASHBOARD_REMOTES_ENABLED=true to confirm this is intentional (use a VPN or SSH tunnel), "+
-					"or set DASHBOARD_HOST=127.0.0.1 to bind to loopback only",
+				"config: KONTOR_HOST=%q is a non-loopback address and would expose sensitive Claude session data to the network. "+
+					"Set KONTOR_REMOTES_ENABLED=true to confirm this is intentional (use a VPN or SSH tunnel), "+
+					"or set KONTOR_HOST=127.0.0.1 to bind to loopback only",
 				cfg.Host,
 			)
 		}
-		slog.Warn("DASHBOARD_HOST is non-loopback — server will expose sensitive Claude session data to the network. Use VPN/SSH tunnel only.", "host", cfg.Host)
+		slog.Warn("KONTOR_HOST is non-loopback — server will expose sensitive Claude session data to the network. Use VPN/SSH tunnel only.", "host", cfg.Host)
 	}
 
-	// Auto-generate and persist hooks secret when DASHBOARD_HOOKS_SECRET is not set.
+	// Auto-generate and persist hooks secret when KONTOR_HOOKS_SECRET is not set.
 	// This ensures /api/hooks/event is always protected, even on first boot.
 	hooksSecret, err := loadOrGenerateHooksSecret(cfg.HooksSecret)
 	if err != nil {
@@ -244,23 +295,25 @@ func (c Config) CallbackURL() string {
 	return fmt.Sprintf("%s://%s/api/auth/callback", scheme, c.Addr())
 }
 
-// warnOnMovedEnvKeys logs a warning for any DASHBOARD_ env var whose value moved
+// warnOnMovedEnvKeys logs a warning for any env var whose value moved
 // to the DB-backed settings registry and is therefore no longer read here.
 func warnOnMovedEnvKeys() {
 	movedKeys := []string{
-		"DASHBOARD_AUTH", "DASHBOARD_PROVIDERS_ENABLED", "DASHBOARD_ALLOW_GIT_PUSH",
-		"DASHBOARD_ALLOW_GIT_PULL", "DASHBOARD_SPAWNER_ALLOWED_COMMANDS",
-		"DASHBOARD_FORCE_WORKTREES", "DASHBOARD_SSE_INTERVAL_MS", "DASHBOARD_SHUTDOWN_TIMEOUT_SECONDS",
-		"DASHBOARD_HOOKS_DEBOUNCE_MS", "DASHBOARD_HOOK_EVENTS_PER_SESSION",
-		"DASHBOARD_SPAWN_RATE_LIMIT", "DASHBOARD_SPAWN_RATE_WINDOW_MS",
-		"DASHBOARD_INJECT_RATE_LIMIT", "DASHBOARD_INJECT_RATE_WINDOW_MS",
-		"DASHBOARD_COST_SCAN_INTERVAL_MS", "DASHBOARD_EVAL_SCAN_INTERVAL_MS",
-		"DASHBOARD_EVAL_WINDOW_HOURS", "DASHBOARD_EVAL_MIN_SAMPLES",
-		"DASHBOARD_EVAL_RATE_DROP_PP", "DASHBOARD_EVAL_STDDEV_K",
+		"AUTH", "PROVIDERS_ENABLED", "ALLOW_GIT_PUSH",
+		"ALLOW_GIT_PULL", "SPAWNER_ALLOWED_COMMANDS",
+		"FORCE_WORKTREES", "SSE_INTERVAL_MS", "SHUTDOWN_TIMEOUT_SECONDS",
+		"HOOKS_DEBOUNCE_MS", "HOOK_EVENTS_PER_SESSION",
+		"SPAWN_RATE_LIMIT", "SPAWN_RATE_WINDOW_MS",
+		"INJECT_RATE_LIMIT", "INJECT_RATE_WINDOW_MS",
+		"COST_SCAN_INTERVAL_MS", "EVAL_SCAN_INTERVAL_MS",
+		"EVAL_WINDOW_HOURS", "EVAL_MIN_SAMPLES",
+		"EVAL_RATE_DROP_PP", "EVAL_STDDEV_K",
 	}
-	for _, key := range movedKeys {
-		if _, ok := os.LookupEnv(key); ok {
-			slog.Warn("config: env var is no longer read — manage it via the Settings UI or 'agent-dashboard settings set'", "key", key)
+	for _, name := range movedKeys {
+		for _, prefix := range []string{legacyEnvPrefix, EnvPrefix} {
+			if _, ok := os.LookupEnv(prefix + name); ok {
+				slog.Warn("config: env var is no longer read — manage it via the Settings UI or 'kontor settings set'", "key", prefix+name)
+			}
 		}
 	}
 }
