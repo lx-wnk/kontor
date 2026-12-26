@@ -116,8 +116,7 @@ func TestEnrichOne_NeedsUserSinceMovesWithEveryStop(t *testing.T) {
 	require.Equal(t, at(4), second.NeedsUserSince)
 	require.Len(t, []rune(second.FailReason), maxFailReasonRunes+1, "cut, with an ellipsis")
 
-	// Parked again on the same run after the user answered it.
-	parked := enrich("implementation", &ent.StageRun{Stage: "implementation", Status: "awaiting_user", CreatedAt: *at(1), StartedAt: at(2), LastGrantAt: at(5)})
+	parked := enrich("implementation", &ent.StageRun{Stage: "implementation", Status: "awaiting_user", CreatedAt: *at(1), StartedAt: at(2), EndedAt: at(5)})
 	require.Equal(t, at(5), parked.NeedsUserSince)
 	require.Empty(t, parked.FailReason)
 

@@ -160,11 +160,11 @@ func failReason(run *ent.StageRun) string {
 	return reason
 }
 
-// stoppedAt is the latest time recorded on the run. A parked run has no end time,
-// and one the user answered goes on in place, so its last grant counts too.
+// stoppedAt is the latest time recorded on the run. A run parked with its agent
+// still alive has no end time and falls back to its start.
 func stoppedAt(run *ent.StageRun) time.Time {
 	latest := run.CreatedAt
-	for _, t := range []*time.Time{run.StartedAt, run.LastGrantAt, run.EndedAt} {
+	for _, t := range []*time.Time{run.StartedAt, run.EndedAt} {
 		if t != nil && t.After(latest) {
 			latest = *t
 		}
