@@ -203,9 +203,11 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 	branch := worktree.CreateBranch(task.SourceBranch, task.Slug)
 	if dir != "" {
 		removeOldSettings(ctx, dir) // would count as an uncommitted file
-		if err := o.refuseHalfCheckout(ctx, task); err != nil {
-			return err
-		}
+	}
+	if err := o.refuseHalfCheckout(ctx, task); err != nil {
+		return err
+	}
+	if dir != "" {
 		if lock := indexLock(ctx, dir); lock != "" {
 			return &taskwork.Refusal{Code: taskwork.CodeUnavailable, Message: fmt.Sprintf(
 				"A git command is running in the worktree, or one was stopped there. Wait for it. If none is running, delete %s, then try again.", lock)}
@@ -216,7 +218,7 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 		if errors.Is(err, errHalfCheckout) {
 			slog.Error("follow-up: checking out the new commits stopped halfway", "taskID", task.ID, "worktree", dir, "err", err)
 			metadata := maps.Clone(task.Metadata)
-			metadata[halfCheckoutKey] = true
+			metadata[halfCheckoutKey] = worktreeStamp(dir)
 			if _, err := o.opts.TaskRepo.Update(ctx, task.ID, repo.UpdateTaskInput{Metadata: metadata}); err != nil {
 				return fmt.Errorf("record the half checkout: %w", err)
 			}
@@ -251,7 +253,7 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 
 // halfCheckoutKey in a task's metadata says that its worktree was left half updated.
 // Only the record tells those files from ones an agent has not committed, with which
-// a follow-up may start.
+// a follow-up may start. The value is the stamp of that worktree.
 const halfCheckoutKey = "half_checkout"
 
 var errHalfCheckout = errors.New("the checkout stopped halfway")
@@ -264,7 +266,7 @@ func (o *PipelineOrchestrator) refuseHalfCheckout(ctx context.Context, task *ent
 	if task.Metadata[halfCheckoutKey] == nil {
 		return nil
 	}
-	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+	if stamp := worktreeStamp(dir); stamp == "unknown" || stamp == task.Metadata[halfCheckoutKey] {
 		if status, err := worktreeStatus(ctx, dir); err != nil || status != "" || indexLock(ctx, dir) != "" {
 			return halfCheckoutRefusal(ctx, dir)
 		}
@@ -276,6 +278,19 @@ func (o *PipelineOrchestrator) refuseHalfCheckout(ctx context.Context, task *ent
 		return fmt.Errorf("forget the half checkout: %w", err)
 	}
 	return nil
+}
+
+// worktreeStamp tells a worktree from a later one at the same path: git writes its
+// .git file once, when it adds the worktree.
+func worktreeStamp(dir string) string {
+	info, err := os.Lstat(filepath.Join(dir, ".git"))
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return "gone"
+	case err != nil || info.IsDir(): // a main checkout, whose folder changes all the time
+		return "unknown"
+	}
+	return info.ModTime().UTC().Format(time.RFC3339Nano)
 }
 
 func halfCheckoutRefusal(ctx context.Context, dir string) *taskwork.Refusal {

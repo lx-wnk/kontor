@@ -962,6 +962,29 @@ func TestFollowUp_CheckingOutThePushedCommits(t *testing.T) {
 		require.Equal(t, "failed", parked.Status)
 		require.Contains(t, fmt.Sprint(parked.Output), "reset --hard")
 	})
+	for name, replace := range map[string]func(t *testing.T, f *followUpFixture, task *ent.Task){
+		"removed by hand": func(*testing.T, *followUpFixture, *ent.Task) {},
+		"removed in the panel": func(t *testing.T, f *followUpFixture, task *ent.Task) {
+			_, err := f.tasks.Update(context.Background(), task.ID, repo.UpdateTaskInput{ClearWorktreePath: true})
+			require.NoError(t, err)
+		},
+		"replaced, with files of the user": func(t *testing.T, f *followUpFixture, task *ent.Task) {
+			runGit(t, f.repoDir, "worktree", "add", *task.WorktreePath, *task.SourceBranch)
+			require.NoError(t, os.WriteFile(filepath.Join(*task.WorktreePath, "users.txt"), nil, 0o600))
+		},
+	} {
+		t.Run("stops halfway, and the worktree is "+name, func(t *testing.T) {
+			f, task, _ := stopHalfway(t, "done", "")
+			require.NotEmpty(t, f.task(t, task.ID).Metadata["half_checkout"])
+			runGit(t, f.repoDir, "config", "filter.test.smudge", "cat")
+			runGit(t, f.repoDir, "worktree", "remove", "--force", *task.WorktreePath)
+			replace(t, f, task)
+
+			_, err := f.orch.FollowUp(context.Background(), task.ID, "more")
+			require.NoError(t, err)
+			require.NotContains(t, f.task(t, task.ID).Metadata, "half_checkout")
+		})
+	}
 	t.Run("git is killed before it wrote a file", func(t *testing.T) {
 		f := newFollowUpFixture(t, nil)
 		task := f.finishedTask(t, "killed", map[string]any{"pr_number": 7})
