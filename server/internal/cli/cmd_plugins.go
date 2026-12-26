@@ -14,8 +14,7 @@ import (
 // that prevents boot can be disabled while the server is down. Lifecycle hooks
 // are NOT run (they need a live server); the change applies on next boot.
 func newPluginsCmd() *cobra.Command {
-	cmd := &cobra.Command{Use: "plugins", Short: "Enable/disable plugins directly in the DB (offline lockout hatch)"}
-	cmd.PersistentFlags().String("db", "", "Path to the dashboard SQLite DB (default: $DASHBOARD_DB_PATH or ~/.claude/dashboard-tasks.db)")
+	cmd := newDBCmd("plugins", "Enable/disable plugins directly in the DB (offline lockout hatch)")
 
 	list := &cobra.Command{Use: "list", Short: "List plugins with their active state", RunE: func(cmd *cobra.Command, _ []string) error {
 		return withPluginRepo(cmd, func(ctx context.Context, pr repo.PluginRepo) error {
@@ -66,17 +65,9 @@ func setPluginActive(cmd *cobra.Command, id string, active bool) error {
 	})
 }
 
-// withPluginRepo opens the DB (reusing the settings hatch's opener), builds a
-// PluginRepo, runs fn, and closes.
+// withPluginRepo runs fn on a PluginRepo over the store withStore opens.
 func withPluginRepo(cmd *cobra.Command, fn func(ctx context.Context, pr repo.PluginRepo) error) error {
-	path, err := resolveDBPath(cmd)
-	if err != nil {
-		return err
-	}
-	store, err := openDBStore(path)
-	if err != nil {
-		return fmt.Errorf("open db %s: %w", path, err)
-	}
-	defer func() { _ = store.Close() }()
-	return fn(cmd.Context(), repo.NewPluginRepo(store.client))
+	return withStore(cmd, func(ctx context.Context, s *dbStore) error {
+		return fn(ctx, repo.NewPluginRepo(s.client))
+	})
 }

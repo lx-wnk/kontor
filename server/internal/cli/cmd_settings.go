@@ -2,34 +2,54 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 
 	"github.com/spf13/cobra"
 
+	"github.com/lx-wnk/kontor/server/internal/config"
+	"github.com/lx-wnk/kontor/server/internal/pathutil"
 	"github.com/lx-wnk/kontor/server/internal/secretbox"
 	"github.com/lx-wnk/kontor/server/internal/settings"
 )
 
-// resolveDBPath: --db flag > DASHBOARD_DB_PATH > default ~/.claude/dashboard-tasks.db
+// logToStderr keeps stdout for the command's result: resolving the
+// configuration logs, and the process default logger writes to stdout.
+func logToStderr(cmd *cobra.Command, _ []string) {
+	slog.SetDefault(slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil)))
+}
+
+// newDBCmd builds the root of a direct-DB command group with its --db flag.
+func newDBCmd(use, short string) *cobra.Command {
+	cmd := &cobra.Command{Use: use, Short: short, PersistentPreRun: logToStderr}
+	cmd.PersistentFlags().String("db", "", "Path to the Kontor SQLite DB (default: the one the server uses — $KONTOR_DB_PATH, else ~/.claude/kontor-tasks.db)")
+	return cmd
+}
+
+// resolveDBPath: --db flag, else the path the server resolves (config.Read).
 func resolveDBPath(cmd *cobra.Command) (string, error) {
 	if p, _ := cmd.Flags().GetString("db"); p != "" {
-		return p, nil
+		// Not config.Read: --db must work with a broken configuration. The .env
+		// file is still needed, it may hold KONTOR_SECRET_KEY.
+		config.LoadDotEnv()
+		return pathutil.ExpandLeadingTilde(p), nil
 	}
-	if p := os.Getenv("DASHBOARD_DB_PATH"); p != "" {
-		return p, nil
-	}
-	home, err := os.UserHomeDir()
+	cfg, err := config.Read("")
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("resolve the database path (or pass --db): %w", err)
 	}
-	return home + "/.claude/dashboard-tasks.db", nil
+	return cfg.DBPath, nil
 }
 
 func withStore(cmd *cobra.Command, fn func(ctx context.Context, s *dbStore) error) error {
 	path, err := resolveDBPath(cmd)
 	if err != nil {
 		return err
+	}
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintf(cmd.ErrOrStderr(), "note: creating a new database at %s — if your server uses another file, pass it with --db\n", path)
 	}
 	store, err := openDBStore(path)
 	if err != nil {
@@ -40,8 +60,7 @@ func withStore(cmd *cobra.Command, fn func(ctx context.Context, s *dbStore) erro
 }
 
 func newSettingsCmd() *cobra.Command {
-	cmd := &cobra.Command{Use: "settings", Short: "Read/write DB-backed server settings (direct DB access)"}
-	cmd.PersistentFlags().String("db", "", "Path to the dashboard SQLite DB (default: $DASHBOARD_DB_PATH or ~/.claude/dashboard-tasks.db)")
+	cmd := newDBCmd("settings", "Read/write DB-backed server settings (direct DB access)")
 
 	list := &cobra.Command{Use: "list", Short: "List all settings (effective values)", RunE: func(cmd *cobra.Command, _ []string) error {
 		return withStore(cmd, func(ctx context.Context, s *dbStore) error {

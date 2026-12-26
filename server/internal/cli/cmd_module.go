@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/lx-wnk/kontor/server/internal/config"
 	"github.com/lx-wnk/kontor/server/internal/plugin"
 )
 
@@ -20,7 +21,7 @@ import (
 // its next boot — installing does not reach into a running server, so nothing
 // here can disturb one.
 func newModuleCmd() *cobra.Command {
-	cmd := &cobra.Command{Use: "module", Short: "Install and update modules from a git repository"}
+	cmd := &cobra.Command{Use: "module", Short: "Install and update modules from a git repository", PersistentPreRun: logToStderr}
 	cmd.PersistentFlags().String("dir", "", "Module root (default: $KONTOR_PLUGIN_DIR)")
 
 	add := &cobra.Command{
@@ -88,11 +89,12 @@ func moduleRoot(cmd *cobra.Command) (string, error) {
 	if dir, _ := cmd.Flags().GetString("dir"); dir != "" {
 		return dir, nil
 	}
-	if dir := os.Getenv("KONTOR_PLUGIN_DIR"); dir != "" {
-		return dir, nil
+	cfg, err := config.Read("")
+	if err != nil {
+		return "", fmt.Errorf("resolve the module root (or pass --dir): %w", err)
 	}
-	if dir := os.Getenv("DASHBOARD_PLUGIN_DIR"); dir != "" {
-		return dir, nil
+	if cfg.PluginDir != "" {
+		return cfg.PluginDir, nil
 	}
 	return "", fmt.Errorf("no module root: set KONTOR_PLUGIN_DIR or pass --dir")
 }
