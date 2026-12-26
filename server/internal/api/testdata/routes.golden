@@ -52,6 +52,7 @@ GET /api/github/search
 GET /api/github/summary
 GET /api/grants
 GET /api/history/import/status
+GET /api/history/sessions
 GET /api/hooks/bridge
 GET /api/hooks/pending
 GET /api/insights/projects

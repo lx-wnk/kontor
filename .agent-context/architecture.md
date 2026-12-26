@@ -29,6 +29,7 @@ Go modules. Entrypoint: `server/cmd/serve/main.go` (cobra CLI, delegates composi
 | `api/system/` | Health check, CPU/memory metrics |
 | `api/wphandler/` | Web Push subscription + send |
 | `api/history/` | Historical session cost import SSE |
+| `api/insights/` | Per-session analytics over `agent_cost_trends`, plus the History page's list (`GET /api/history/sessions`: imported rows merged with transcripts the importer has not read) |
 | `api/config/` | Config explorer — scope-resolved enumeration of skills/commands/memory + single-file read/write (`GET`/`PUT /api/config/file`). Writes are authorized only against the scope's enumerated editable (user/project) allow-list; path canonicalized via `Abs`+`EvalSymlinks` |
 | `cmdscope/` | Resolves a Claude config scope (spawner/session/default) and enumerates its skills + slash commands; each entry carries `Path`+`Editable` (`IsEditableSource`) feeding the config-explorer allow-list |
 | `pipeline/` | State machine, orchestrator, stage handlers, completion detector, agent spawner |

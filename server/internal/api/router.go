@@ -349,7 +349,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 		r.Get("/api/agents/stream", agentHandler.Stream)
 		r.Get("/api/agents/{sessionId}/output", sessions.Output)
 
-		r.Get("/api/sessions", sessions.List)
+		r.Get("/api/sessions", sessions.List(deps.Merger.RunningSessionIDs))
 		commandsHandler := sessions.NewCommandsHandler(deps.SpawnerRepo, getAgents)
 		r.Get("/api/slash-commands", commandsHandler.SlashCommands)
 
@@ -536,6 +536,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 		}
 		if deps.InsightsHandler != nil {
 			deps.InsightsHandler.Mount(r)
+			deps.InsightsHandler.MountHistory(r, deps.Merger.RunningSessionIDs)
 		}
 
 		// Eval metrics and drift alerts.

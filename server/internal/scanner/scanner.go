@@ -318,7 +318,7 @@ func ScanProcessesWithDetector(ctx context.Context, detector ProviderDetector) (
 }
 
 // ScanProcesses scans with Claude-only detection (no registry). Used by callers
-// that cannot depend on the provider registry (e.g. the parser running-CWD set).
+// that cannot depend on the provider registry.
 func ScanProcesses(ctx context.Context) ([]ProcessInfo, error) {
 	return ScanProcessesWithDetector(ctx, nil)
 }
