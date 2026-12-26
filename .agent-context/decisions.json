@@ -224,7 +224,7 @@
     "status": "accepted",
     "date": "2026-12-26",
     "context": "Kontor guessed a session's ID from the newest file in its folder and its status from the age of the last log line. Stop could have hit another session, and a long tool call looked idle.",
-    "decision": "Claude Code's sessions/<pid>.json gives session ID and status, checked against the process start (ticks, else start time). Interrupt and Stop act only on what the process itself says. Without a record Kontor guesses the status as before and refuses to stop. One server-side notifier uses the same items as the needs-you list, and keeps the scan at 10 s while no browser is open.",
+    "decision": "Claude Code's sessions/<pid>.json gives session ID and status, checked against the process start (ticks, else start time). Interrupt and Stop act only on what the process itself says. Without a record Kontor guesses the status as before and stops a session only if its command line names it. One server-side notifier uses the same items as the needs-you list, and keeps the scan at 10 s while no browser is open.",
     "consequences": "The file is undocumented: if Claude Code changes it, Kontor silently falls back to guessing. claude agents --json was rejected because each call costs about 60 ms and 89 MB per account and may contact Anthropic."
   }
 ]
