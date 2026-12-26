@@ -76,7 +76,8 @@ func (r *Runner) run(ctx context.Context, cwd string, combined bool, args ...str
 	cmd := exec.CommandContext(ctx, r.bin, args...)
 	cmd.Dir = cwd
 	// No terminal: a credential prompt would otherwise hang until the timeout.
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	// English, whatever the user's language: callers look for git's messages.
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "LANGUAGE=en")
 	if combined {
 		out, err := cmd.CombinedOutput()
 		return string(out), err
