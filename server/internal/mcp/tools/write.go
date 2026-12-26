@@ -13,6 +13,9 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/validation"
 )
 
+// autonomyDescription states what taskcontrol.IsAllowAll does with each value.
+const autonomyDescription = "Who answers the agent's tool requests: manual=the user allows them one by one; spec_gated and full=every built-in tool is allowed without asking (both behave the same). Application tools always need their own grant, and git push stays off unless the user allows it. No value pauses the task between stages."
+
 // WriteDeps holds the repositories required by the write tools.
 type WriteDeps struct {
 	TaskRepo    repo.TaskRepo
@@ -182,7 +185,7 @@ func registerCreateTask(registry mcp.ToolRegistry, d WriteDeps) {
 				"template":           map[string]any{"type": "string", "description": "Predefined permission template name"},
 				"permissions":        map[string]any{"type": "array"},
 				"inheritPermissions": map[string]any{"type": "boolean"},
-				"autonomy":           map[string]any{"type": "string", "enum": []string{"manual", "spec_gated", "full"}, "description": "Permission gate level: manual=human-gated, spec_gated=auto-approve all requests (human gates the spec), full=allow-all"},
+				"autonomy":           map[string]any{"type": "string", "enum": []string{"manual", "spec_gated", "full"}, "description": autonomyDescription},
 				"projectId":          map[string]any{"type": "string", "description": "Optional project ID to associate the task with. Mutually exclusive with projectSlug."},
 				"projectSlug":        map[string]any{"type": "string", "description": "Optional project slug, resolved to its ID. Mutually exclusive with projectId; the project must already exist — create one with create_project."},
 				"spawnerId":          map[string]any{"type": "string", "description": "Optional spawner ID overriding the project default"},
@@ -391,7 +394,7 @@ func registerUpdateTask(registry mcp.ToolRegistry, d WriteDeps) {
 				"tokenBudget":     map[string]any{"type": "integer"},
 				"costBudgetCents": map[string]any{"type": "integer"},
 				"metadata":        map[string]any{"type": "object"},
-				"autonomy":        map[string]any{"type": "string", "enum": []string{"manual", "spec_gated", "full"}, "description": "Permission gate level: manual=human-gated, spec_gated=auto-approve all requests (human gates the spec), full=allow-all"},
+				"autonomy":        map[string]any{"type": "string", "enum": []string{"manual", "spec_gated", "full"}, "description": autonomyDescription},
 			},
 			"required": []string{"id"},
 		},

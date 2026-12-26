@@ -58,7 +58,7 @@ test.describe('fleet view', () => {
   // -------------------------------------------------------------------------
   test('the chips filter the one list by where a session runs', async ({ page }) => {
     const chips = page.getByRole('group', { name: 'Filter sessions' })
-    for (const label of ['All', 'Needs you', 'This Mac', 'Remote control', 'Cloud'])
+    for (const label of ['All', 'Waiting', 'This Mac', 'Remote control', 'Cloud'])
       await expect(chips.getByRole('button', { name: new RegExp(`^${label}`) })).toBeVisible()
     await expect(chips.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
     await chips.getByRole('button', { name: /^Cloud/ }).click()

@@ -199,6 +199,9 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 			Output:   tr.Output,
 			PIDClear: tr.AgentDone, // clear dead PID so the awaiting_user reaper does not immediately re-fail
 		}
+		if tr.AgentDone {
+			update.EndedAt = &now
+		}
 		if tr.Reason != "" {
 			update.WaitReason = &tr.Reason
 		}

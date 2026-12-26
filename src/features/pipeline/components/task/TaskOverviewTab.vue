@@ -21,7 +21,7 @@ import { formatDateTime } from '@/utils/format'
 import { STAGE_LABELS } from '@/utils/stageLabels'
 import { runStatusLabel, runStatusTone } from '@/utils/statusColors'
 import { activeRuntime, formatCents, taskRuntime } from '@/utils/taskFormat'
-import { TASK_AUTONOMY_OPTIONS } from '@/utils/taskOptions'
+import { shownAutonomy, TASK_AUTONOMY_OPTIONS } from '@/utils/taskOptions'
 
 const emit = defineEmits<{ openChat: [task: PipelineTask] }>()
 
@@ -318,7 +318,7 @@ watch(
       </label>
       <AppSelect
         :id="`task-modal-autonomy-${task.id}`"
-        :model-value="task.autonomy ?? 'spec_gated'"
+        :model-value="shownAutonomy(task.autonomy)"
         :options="TASK_AUTONOMY_OPTIONS"
         data-testid="task-autonomy-select"
         size="compact"

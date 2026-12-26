@@ -1,32 +1,34 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { useKontorDock } from '@/composables/kontorDock'
-import { NEEDS_YOU } from '@/composables/openTask'
+import { NEEDS_YOU, NEEDS_YOU_LOAD } from '@/composables/openTask'
 import { useAgents } from '@/features/agents'
 import { NeedsYouQueue } from '@/features/mission'
 import GitHubCard from './GitHubCard.vue'
 import KnowHowCard from './KnowHowCard.vue'
 import LiveWorkCard from './LiveWorkCard.vue'
 import TodayCard from './TodayCard.vue'
-import { heroHeadline, heroSummary } from './zentrale'
+import { heroHeadline, heroSummary, liveStatus } from './zentrale'
 import ZentraleComposer from './ZentraleComposer.vue'
 import './zentrale.css'
 
 const needsYou = inject(NEEDS_YOU, computed(() => []))
+const load = inject(NEEDS_YOU_LOAD)
+const state = computed(() => load?.state.value ?? 'loading')
 const { agents } = useAgents({ autoStart: false })
 const dock = useKontorDock()
 
-const working = computed(() => agents.value.filter(a => a.working).length)
+const working = computed(() => agents.value.filter(a => liveStatus(a).tone === 'working').length)
 </script>
 
 <template>
   <section data-testid="zentrale-view" class="zentrale" :class="{ 'zentrale--dock': dock.open.value }" aria-labelledby="zentrale-view-title">
     <div class="zentrale__hero">
       <h2 id="zentrale-view-title" data-testid="zentrale-hero" class="display">
-        {{ heroHeadline(needsYou.length) }}
+        {{ heroHeadline(needsYou.length, state) }}
       </h2>
       <p data-testid="zentrale-summary" class="body text-fg-soft">
-        {{ heroSummary(needsYou, working) }}
+        {{ heroSummary(needsYou, working, state) }}
       </p>
     </div>
     <ZentraleComposer />

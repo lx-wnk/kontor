@@ -183,9 +183,15 @@ describe('backlogForm single-screen', () => {
     expect(wrapper.findComponent({ name: 'QuickCreateProjectPanel' }).exists()).toBe(true)
   })
 
-  it('renders the autonomy selector with spec_gated as default', () => {
-    const wrapper = mount(BacklogForm)
-    expect(wrapper.get('[data-testid="details-autonomy"]').text()).toContain('Spec-gated')
+  it('offers one manual and one automatic autonomy, automatic by default', async () => {
+    const wrapper = mount(BacklogForm, { attachTo: document.body })
+    const trigger = wrapper.get('[data-testid="details-autonomy"]')
+    expect(trigger.text()).toContain('Automatic')
+    const panel = await openListbox(trigger)
+    expect([...panel.querySelectorAll('[role="option"]')].map(o => o.textContent?.replace('✓', '').trim())).toEqual([
+      'Manual — you allow tools one by one',
+      'Automatic — every built-in tool is allowed',
+    ])
   })
 
   it('includes the selected autonomy in the create payload', async () => {
@@ -196,11 +202,11 @@ describe('backlogForm single-screen', () => {
     await flushPromises()
     await wrapper.get('[data-testid="details-title"]').setValue('Demo task')
     panel = await openListbox(wrapper.get('[data-testid="details-autonomy"]'))
-    optionByLabel(panel, 'Full — fully autonomous').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    optionByLabel(panel, 'Manual — you allow tools one by one').dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flushPromises()
     await wrapper.get('[data-testid="details-submit-refine"]').trigger('click')
     await flushPromises()
-    expect(createTaskMock).toHaveBeenCalledWith(expect.objectContaining({ autonomy: 'full' }))
+    expect(createTaskMock).toHaveBeenCalledWith(expect.objectContaining({ autonomy: 'manual' }))
   })
 
   it('emits createdAndRefine with the new task via Create & Refine', async () => {

@@ -2,6 +2,7 @@ package agentbroadcast
 
 import (
 	"context"
+	"time"
 
 	sdk "github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/merger"
@@ -9,7 +10,7 @@ import (
 
 // PermissionBridgeReader is the read side of the hook permission bridge.
 type PermissionBridgeReader interface {
-	StateForSession(sessionID string) (held []sdk.PendingPermission, atTerminal bool, terminalToolUseID string, armed bool)
+	StateForSession(sessionID string) (held []sdk.PendingPermission, atTerminal time.Time, terminalToolUseID string, armed bool)
 	// SweepExpired drops armed marks and notices that have aged out. Expiry is
 	// driven from this tick rather than from the read, so it does not depend on
 	// someone happening to look at a session.
@@ -44,7 +45,11 @@ func NewPermissionBridgeEnricher(bridge PermissionBridgeReader) merger.Enricher 
 			// endpoint. Sharing the slice let a hook UUID ride along in the
 			// pipeline's bulk-resolve payload.
 			agents[i].HeldPermissions = held
-			agents[i].AwaitingTerminalPermission = atTerminal
+			agents[i].AwaitingTerminalPermission = !atTerminal.IsZero()
+			agents[i].TerminalPermissionAt = ""
+			if !atTerminal.IsZero() {
+				agents[i].TerminalPermissionAt = atTerminal.UTC().Format(time.RFC3339)
+			}
 			agents[i].TerminalPermissionToolUseID = terminalToolUseID
 			agents[i].PermissionBridgeArmed = armed
 		}

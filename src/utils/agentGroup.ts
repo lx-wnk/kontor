@@ -3,7 +3,8 @@ import { attentionFor } from './attention'
 
 export const FLEET_FILTERS = [
   { value: 'all', label: 'All' },
-  { value: 'needsYou', label: 'Needs you' },
+  // Not "Needs you": that name belongs to the list, which also holds pipeline tasks.
+  { value: 'needsYou', label: 'Waiting' },
   { value: 'mac', label: 'This Mac' },
   { value: 'remote', label: 'Remote control' },
   { value: 'cloud', label: 'Cloud' },

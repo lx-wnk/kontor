@@ -140,7 +140,7 @@ describe('fleet filters', () => {
   it('chips carry the spec labels in order', () => {
     expect(FLEET_FILTERS.map(f => [f.value, f.label])).toEqual([
       ['all', 'All'],
-      ['needsYou', 'Needs you'],
+      ['needsYou', 'Waiting'],
       ['mac', 'This Mac'],
       ['remote', 'Remote control'],
       ['cloud', 'Cloud'],

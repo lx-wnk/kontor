@@ -546,9 +546,9 @@ func (b *HookEnforcer) noteTerminalPrompt(sessionID string) {
 // by SweepExpired, called from the same tick that scans agents -- driving it
 // from a getter made it observation-driven, so a session that raised a prompt
 // and then exited kept its notice for the life of the process.
-// Returns the requests answerable right now in arrival order, whether the
-// session is showing its own prompt instead, and whether it is armed.
-func (b *HookEnforcer) StateForSession(sessionID string) (held []sdk.PendingPermission, atTerminal bool, terminalToolUseID string, armed bool) {
+// Returns the requests answerable right now in arrival order, when the session
+// opened its own prompt instead (zero: none is known), and whether it is armed.
+func (b *HookEnforcer) StateForSession(sessionID string) (held []sdk.PendingPermission, atTerminal time.Time, terminalToolUseID string, armed bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
@@ -574,9 +574,9 @@ func (b *HookEnforcer) StateForSession(sessionID string) (held []sdk.PendingPerm
 	notice, hasNotice := b.notices[sessionID]
 	fresh := hasNotice && b.nowFn().Sub(notice.at) <= permissionNoticeTTL
 	if !fresh {
-		return out, false, "", b.isArmedReadLocked(sessionID)
+		return out, time.Time{}, "", b.isArmedReadLocked(sessionID)
 	}
-	return out, true, notice.toolUseID, b.isArmedReadLocked(sessionID)
+	return out, notice.at, notice.toolUseID, b.isArmedReadLocked(sessionID)
 }
 
 // SweepExpired drops armed marks and terminal notices that have aged out. It is

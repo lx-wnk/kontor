@@ -19,8 +19,8 @@ import ToastHost from './components/ToastHost.vue'
 import AppModal from './components/ui/AppModal.vue'
 import AppModalHeader from './components/ui/AppModalHeader.vue'
 import { useKontorDock } from './composables/kontorDock'
-import { needsYouPlacement, triageKeysActive, triageListFor } from './composables/needsYouPlacement'
-import { AGENT_INJECTED, NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_QUEUES, OPEN_SETTINGS, OPEN_TASK, PENDING_PERMISSIONS } from './composables/openTask'
+import { bandAgents, needsYouPlacement, triageKeysActive, triageListFor } from './composables/needsYouPlacement'
+import { AGENT_INJECTED, NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_LOAD, NEEDS_YOU_QUEUES, OPEN_SETTINGS, OPEN_TASK, PENDING_PERMISSIONS } from './composables/openTask'
 import { requestPrimary } from './composables/primaryAction'
 import { useInstallPrompt } from './composables/useInstallPrompt'
 import { useOnboarding } from './composables/useOnboarding'
@@ -103,8 +103,8 @@ onMounted(() => {
   void loadServerConfig()
 })
 
-const { agents, costTrend, attentionAgents, pendingCapabilityDecisions, selectedAgent, isLoading, error, selectAgent, selectAgentWhenAvailable, startStream: startAgents } = useAgents({ autoStart: false })
-const { tasks, selectedTask, selectTask, startStream: startTasks } = useTasks({ autoStart: false })
+const { agents, costTrend, attentionAgents, pendingCapabilityDecisions, selectedAgent, isLoading, error, refetch: refetchAgents, selectAgent, selectAgentWhenAvailable, startStream: startAgents } = useAgents({ autoStart: false })
+const { tasks, selectedTask, selectTask, isLoading: tasksLoading, error: tasksError, refetch: refetchTasks, startStream: startTasks } = useTasks({ autoStart: false })
 // The one usePendingPermissions(tasks) instance — provided below so every
 // consumer (the needs-you queue, the title count) reads the same cache.
 const pendingPermissions = usePendingPermissions(tasks, agents)
@@ -114,9 +114,11 @@ const { items: permissionItems, approve: approvePermission, deny: denyPermission
 // and Cost view agree. Distinct from totalCost (cost of agents running now).
 const { todayUsd, start: startTodayCost } = useTodayCost()
 
-const { marks, baseline, start: startMarks } = useAttentionMarks()
+const { marks, baseline, failed: marksFailed, refetch: refetchMarks, start: startMarks } = useAttentionMarks()
 // Ranked once per tick and provided, so every queue and the hub core share one ranking instead of re-ranking per SSE tick.
-const needsYou = computed(() => visibleNextThings(rankNextThings(permissionItems.value, tasks.value, agents.value, pendingCapabilityDecisions.value), marks.value, baseline.value))
+const ranked = computed(() => rankNextThings(permissionItems.value, tasks.value, agents.value, pendingCapabilityDecisions.value))
+const needsYou = computed(() => visibleNextThings(ranked.value, marks.value, baseline.value))
+const fleetBand = computed(() => bandAgents(attentionAgents.value, ranked.value))
 watch(
   () => selectedAgent.value && `${selectedAgent.value.sessionId}|${selectedAgent.value.lastActivity}|${agentOutcome(selectedAgent.value)}`,
   () => {
@@ -126,6 +128,18 @@ watch(
   },
 )
 provide(NEEDS_YOU, needsYou)
+provide(NEEDS_YOU_LOAD, {
+  state: computed(() => {
+    if (error.value || tasksError.value || marksFailed.value)
+      return 'failed'
+    return isLoading.value || tasksLoading.value || baseline.value === null ? 'loading' : 'ready'
+  }),
+  retry: () => {
+    void refetchAgents()
+    void refetchTasks()
+    void refetchMarks()
+  },
+})
 const needsYouCount = computed(() => needsYou.value.length)
 // Reported by NavCountsSource, which mounts with the authenticated shell.
 const sourceCounts = ref({ fleetTotal: 0, githubFresh: 0 })
@@ -261,12 +275,16 @@ const focusedSessionId = ref<string | null>(null)
 // Guards the keyboard resolve shortcuts (a/d/⇧A) against rapid double-fire.
 const kbResolving = ref(false)
 
+// Fleet: through the triage band's agents, then the task rows above it.
 function focusNextAttention() {
-  const list = attentionAgents.value
-  if (!list.length)
+  const band = fleetBand.value.map(a => a.sessionId)
+  const stops = [...band, ...triageList.value.map(t => t.key)]
+  if (!stops.length)
     return
-  const idx = list.findIndex(a => a.sessionId === focusedSessionId.value)
-  focusedSessionId.value = list[(idx + 1) % list.length].sessionId
+  const at = stops.indexOf(triage.focusedKey.value ?? focusedSessionId.value ?? '')
+  const next = stops[(at + 1) % stops.length]
+  focusedSessionId.value = band.includes(next) ? next : null
+  triage.focusedKey.value = band.includes(next) ? null : next
 }
 
 function resolveFocused(outcome: 'granted' | 'denied') {
@@ -496,6 +514,7 @@ onMounted(() => usageComposable.start())
         <ZentraleView v-else-if="activeView === 'zentrale'" />
         <FleetView
           v-else-if="activeView === 'fleet'"
+          :band-agents="fleetBand"
           :permission-items="permissionItems"
           :focused-session-id="focusedSessionId"
           @approve="(taskId, ids, remember) => approvePermission(taskId, ids, remember)"

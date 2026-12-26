@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PipelineTask, Project, ProjectFolder } from '@/types'
+import type { PipelineTask, Project, ProjectFolder, TaskAutonomy } from '@/types'
 import { computed, ref, watch } from 'vue'
 import PermissionTemplatePicker from '@/components/PermissionTemplatePicker.vue'
 import QuickCreateProjectPanel from '@/components/QuickCreateProjectPanel.vue'
@@ -37,7 +37,7 @@ const cwd = ref('')
 const priority = ref<'high' | 'medium' | 'low'>('medium')
 const selectedTemplate = ref<PermissionTemplateId | null>('feature_implementation')
 const selectedSpawnerId = ref<string>('')
-const autonomy = ref<'manual' | 'spec_gated' | 'full'>('spec_gated')
+const autonomy = ref<TaskAutonomy>('spec_gated')
 const folderSuggestions = ref<ProjectFolder[]>([])
 const isSubmitting = ref(false)
 const importRef = ref('')

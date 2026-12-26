@@ -3,7 +3,9 @@ package tasks
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/stretchr/testify/require"
@@ -90,4 +92,38 @@ func TestEnrichOne_PendingIsFlaggedBeforeTheAgentDies(t *testing.T) {
 	gone, err := enrichOne(context.Background(), cancelled, parked, 1, alive, nil, nil, nil)
 	require.NoError(t, err)
 	require.False(t, gone.HasPendingPermissions)
+}
+
+// TestEnrichOne_NeedsUserSinceMovesWithEveryStop: the needs-you marks hide an item
+// until its "since" moves, so a second failure must carry a later time than the first.
+func TestEnrichOne_NeedsUserSinceMovesWithEveryStop(t *testing.T) {
+	at := func(min int) *time.Time {
+		v := time.Date(2026, 12, 26, 9, min, 0, 0, time.UTC)
+		return &v
+	}
+	enrich := func(stage string, run *ent.StageRun) *EnrichedTask {
+		e, err := enrichOne(context.Background(), &ent.Task{CurrentStage: stage, UpdatedAt: *at(59)}, run, 0, memoizeProbe(func(int) bool { return true }), nil, nil, nil)
+		require.NoError(t, err)
+		return e
+	}
+	longError := strings.Repeat("ä", maxFailReasonRunes+1)
+
+	first := enrich("implementation", &ent.StageRun{Stage: "implementation", Status: "failed", CreatedAt: *at(1), StartedAt: at(2), EndedAt: at(3), Output: map[string]any{"error": "git push failed"}})
+	require.Equal(t, at(3), first.NeedsUserSince)
+	require.Equal(t, "git push failed", first.FailReason)
+
+	second := enrich("implementation", &ent.StageRun{Stage: "implementation", Status: "failed", CreatedAt: *at(4), Output: map[string]any{"error": longError}})
+	require.Equal(t, at(4), second.NeedsUserSince)
+	require.Len(t, []rune(second.FailReason), maxFailReasonRunes+1, "cut, with an ellipsis")
+
+	parked := enrich("implementation", &ent.StageRun{Stage: "implementation", Status: "awaiting_user", CreatedAt: *at(1), StartedAt: at(2), EndedAt: at(5)})
+	require.Equal(t, at(5), parked.NeedsUserSince)
+	require.Empty(t, parked.FailReason)
+
+	// Held by hand: no run on that stage, so the task's own change time counts.
+	held := enrich("on_hold", &ent.StageRun{Stage: "implementation", Status: "failed", EndedAt: at(3)})
+	require.Equal(t, at(59), held.NeedsUserSince)
+
+	running := enrich("implementation", &ent.StageRun{Stage: "implementation", Status: "running", StartedAt: at(2)})
+	require.Nil(t, running.NeedsUserSince)
 }

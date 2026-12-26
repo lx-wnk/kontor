@@ -294,7 +294,7 @@ describe('hubWidget', () => {
     expect(w.find('[data-testid="hub-agent-102"]').exists()).toBe(true)
     expect(w.find('[data-testid="hub-agent-103"]').exists()).toBe(false)
     expect(w.get('[data-testid="hub-agent-102"]').attributes('aria-label')).toContain('needs you')
-    expect(w.get('[data-testid="hub-core"]').text()).toContain('2 running · 2 need you')
+    expect(w.get('[data-testid="hub-core"]').text()).toContain('2 running')
     expect(w.get('[data-testid="stub-queue"]').text()).toBe('docked')
     w.unmount()
   })

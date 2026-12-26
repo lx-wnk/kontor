@@ -19,6 +19,7 @@ type AttentionEvent = { type: 'attention_marked', mark: AttentionMark } | { type
 
 const marks = shallowRef<ReadonlyMap<string, string>>(new Map())
 const baseline = ref<string | null>(null)
+const failed = ref(false)
 
 function covers(stored: string | undefined, since: string): boolean {
   return stored !== undefined && Date.parse(stored) >= Date.parse(since)
@@ -34,7 +35,7 @@ async function fetchMarks(): Promise<void> {
   try {
     const res = await fetch('/api/attention/marks')
     if (!res.ok)
-      return
+      throw new Error(`HTTP ${res.status}`)
     const body = await res.json() as AttentionMarksResponse
     baseline.value = body.baseline
     const next = new Map(marks.value)
@@ -43,9 +44,11 @@ async function fetchMarks(): Promise<void> {
         next.set(m.key, m.seenThrough)
     }
     marks.value = next
+    failed.value = false
   }
   catch {
     // the next attention_ready refetches
+    failed.value = true
   }
 }
 
@@ -115,5 +118,5 @@ export function visibleNextThings(list: NextThing[], marked: ReadonlyMap<string,
 }
 
 export function useAttentionMarks() {
-  return { marks, baseline, start: sse.startStream }
+  return { marks, baseline, failed, refetch: fetchMarks, start: sse.startStream }
 }

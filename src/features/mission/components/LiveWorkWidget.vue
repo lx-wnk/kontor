@@ -16,12 +16,13 @@ const { agents } = useAgents({ autoStart: false })
 // grow a hole when a stage is added; a list of what does not, can.
 const RUNNING_STAGES = new Set(['plan_review', 'implementation', 'self_review', 'finalization'])
 
-// Dependency-blocked and unsatisfiable tasks are not doing work.
+// Dependency-blocked and unsatisfiable tasks are not doing work, nor is one that waits for you or failed.
 const running = computed(() =>
   tasks.value.filter(t =>
     RUNNING_STAGES.has(t.currentStage)
     && !t.isBlocked
-    && !t.isUnsatisfiable,
+    && !t.isUnsatisfiable
+    && !t.needsUser,
   ),
 )
 

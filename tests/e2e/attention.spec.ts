@@ -180,7 +180,7 @@ test.describe('fleet filter chips', () => {
     },
   })
 
-  test('Needs you leaves only the asking agent on the roster', async ({ page }) => {
+  test('Waiting leaves only the asking agent on the roster', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('agent-active-view', 'fleet'))
     await stubAuthDisabled(page)
     await stubAgents(page, [asking, agent(2, {})])
@@ -191,9 +191,9 @@ test.describe('fleet filter chips', () => {
     await expect(page.getByTestId('fleet-row')).toHaveCount(2)
 
     await parkPointerOffNav(page)
-    await chips.getByRole('button', { name: 'Needs you 1' }).click()
+    await chips.getByRole('button', { name: 'Waiting 1' }).click()
 
-    await expect(chips.getByRole('button', { name: 'Needs you 1' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(chips.getByRole('button', { name: 'Waiting 1' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('fleet-row')).toHaveCount(1)
     await expect(page.getByTestId('fleet-row')).toContainText(/proj.1/i)
   })
@@ -342,4 +342,49 @@ test('the docked hub queue leaves out finished agents but keeps permissions', as
   await expect(card(page)).toBeVisible()
   await expect(page).toHaveTitle(/^\(2\)/)
   await expect(page.locator('[data-testid="needs-you"] li[data-key^="finished:"]')).toHaveCount(0)
+})
+
+test.describe('pipeline tasks that wait or failed', () => {
+  const FAILED = {
+    ...TASK,
+    hasPendingPermissions: false,
+    needsUser: true,
+    latestStageRunStatus: 'failed',
+    failReason: 'git push failed',
+    needsUserSince: NOW,
+    availableActions: [{ action: 'retry', enabled: true, primary: true }],
+  }
+  const row = (page: Page) => page.locator('[data-testid="needs-you"] li[data-key="task:t1"]')
+
+  test('show on the Zentrale and on Fleet, once, with the reason and Retry', async ({ page }) => {
+    await stubPermissions(page, [])
+    await stubJson(page, '/api/tasks', [FAILED])
+    const retried: string[] = []
+    await page.route(/\/api\/tasks\/t1\/retry$/, async (route) => {
+      retried.push(route.request().method())
+      await route.fulfill({ status: 202, contentType: 'application/json', body: '{}' })
+    })
+    await page.goto('/')
+    await expect(page.getByTestId('zentrale-hero')).toHaveText('1 needs you')
+    await expect(row(page)).toHaveCount(1)
+    await expect(row(page)).toContainText('Failed: git push failed')
+
+    await page.getByTestId('nav-item-fleet').click()
+    await expect(page.locator('[data-testid="needs-you"][data-variant="strip"] li')).toHaveCount(1)
+    await expect(page.getByTestId('triage-all-clear')).toHaveCount(0)
+    await row(page).getByTestId('mission-task-action').click()
+    await expect.poll(() => retried).toEqual(['POST'])
+  })
+
+  test('a failed task request never reads as all clear', async ({ page }) => {
+    await stubPermissions(page, [])
+    await stubJson(page, '/api/tasks', { error: 'down' }, 500)
+    await page.goto('/')
+    await expect(page.getByTestId('zentrale-hero')).toHaveText('Could not check what needs you')
+    await expect(page.getByTestId('needs-you-unknown')).toBeVisible()
+    await expect(page.getByTestId('needs-you-empty')).toHaveCount(0)
+    await page.getByTestId('nav-item-fleet').click()
+    await expect(page.getByTestId('triage-not-clear')).toBeVisible()
+    await expect(page.getByTestId('triage-all-clear')).toHaveCount(0)
+  })
 })

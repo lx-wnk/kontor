@@ -203,6 +203,7 @@ export function useAgents(options?: { autoStart?: boolean }) {
     selectedAgent,
     isLoading,
     error,
+    refetch: fetchAgents,
     searchQuery,
     selectAgent,
     dismissAgent,
