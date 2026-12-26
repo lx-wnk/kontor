@@ -122,6 +122,25 @@ test.describe('After a task\'s run', () => {
     await expect(page.getByRole('tab', { name: 'Overview' })).toBeFocused()
   })
 
+  test('keeps a comment that is still being typed through a reload, and sends it', async ({ page }) => {
+    await openTask(page)
+    await page.route('/api/tasks/t1/follow-up', route => route.fulfill({ status: 202, json: {} }))
+    await page.getByRole('tab', { name: 'Changes' }).click()
+    await page.getByRole('button', { name: /src\/export\.ts/ }).click()
+    await page.getByRole('button', { name: 'Comment on line 11', exact: true }).click()
+    await page.keyboard.type('Name it escape')
+    await page.reload()
+
+    await page.getByRole('button', { name: `Open task ${TASK.title}` }).click()
+    await page.getByRole('tab', { name: 'Changes (1)' }).click()
+    await expect(page.getByRole('textbox', { name: 'Comment on line 11', exact: true })).toHaveValue('Name it escape')
+    await page.getByRole('button', { name: 'Request changes' }).click()
+    await expect(page.getByText('1 line comment will be sent')).toBeVisible()
+    const request = page.waitForRequest('/api/tasks/t1/follow-up')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    expect((await request).postDataJSON().comments).toMatchObject([{ line: 11, side: 'new', text: 'Name it escape' }])
+  })
+
   test('discards on the second click, after the panel said what goes', async ({ page }) => {
     await openTask(page)
     const discards: unknown[] = []
