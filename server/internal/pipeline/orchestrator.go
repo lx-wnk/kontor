@@ -486,6 +486,9 @@ func workDir(task *ent.Task) string {
 // task's current stage, walking stage_runs newest-first. Returns "" when none is found.
 // Only sessions Kontor named itself count (see newSessionID): an older row may hold
 // a guess, which can be the user's own session.
+//
+// self_review and finalization judge what the stages before them produced, so
+// they go on only in a run that did not finish and has seen the latest work.
 func (o *PipelineOrchestrator) resolveResumeSessionID(ctx context.Context, task *ent.Task) string {
 	cwd := workDir(task)
 	runs, err := o.stageRuns.ListForTask(ctx, task.ID)
@@ -496,8 +499,12 @@ func (o *PipelineOrchestrator) resolveResumeSessionID(ctx context.Context, task 
 	for _, run := range runs {
 		own[run.ID] = true
 	}
-	for i := len(runs) - 1; i >= 0; i-- {
-		run := runs[i]
+	slices.SortStableFunc(runs, func(a, b *ent.StageRun) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	judges := task.CurrentStage == "self_review" || task.CurrentStage == "finalization"
+	for _, run := range slices.Backward(runs) {
+		if judges && (run.Stage != task.CurrentStage || run.Status == "done") {
+			return ""
+		}
 		if run.Stage != task.CurrentStage || run.SessionID == nil || (!own[*run.SessionID] && !isRespawnSessionID(*run.SessionID)) {
 			continue
 		}

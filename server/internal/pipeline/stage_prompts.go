@@ -60,7 +60,7 @@ If `+"`set_stage_output`"+` is unavailable, instead emit the same object as a `+
 		string(conceptJSON),
 		feedbackBlock,
 	)
-	return PromptBundle{SystemPrompt: systemPrompt, UserPrompt: userPrompt}
+	return PromptBundle{SystemPrompt: systemPrompt, UserPrompt: userPrompt, ResumeNote: feedbackBlock}
 }
 
 // SelfReviewPrompt builds the prompt for the self_review stage.

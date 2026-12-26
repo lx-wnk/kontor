@@ -231,6 +231,8 @@ type StageHandler interface {
 type PromptBundle struct {
 	SystemPrompt string
 	UserPrompt   string
+	// ResumeNote is the part of UserPrompt a resumed session has not seen yet.
+	ResumeNote string
 }
 
 // StageOrder defines canonical stage progression.
