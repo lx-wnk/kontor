@@ -94,9 +94,9 @@ function makeDetails() {
   }
 }
 
-function mountTab(taskOverrides: Record<string, unknown> = {}) {
+function mountTab(taskOverrides: Record<string, unknown> = {}, detailOverrides: Record<string, unknown> = {}) {
   const task = ref(makeTask(taskOverrides))
-  const details = makeDetails()
+  const details = { ...makeDetails(), ...detailOverrides }
   return mount(TaskOverviewTab, {
     global: {
       provide: {
@@ -106,6 +106,14 @@ function mountTab(taskOverrides: Record<string, unknown> = {}) {
     },
   })
 }
+
+describe('taskOverviewTab — cost', () => {
+  it('says when a part of the cost is unknown', () => {
+    const text = (cents: number) => mountTab({}, { totalTokensUsed: ref(10), totalCostCents: ref(cents), totalCostUnknown: ref(true) }).text()
+    expect(text(0)).toMatch(/Cost\s*\?/)
+    expect(text(150)).toContain('≥ $1.50')
+  })
+})
 
 describe('taskOverviewTab — autonomy selector', () => {
   // AppSelect is a custom listbox (button trigger + teleported panel), not a

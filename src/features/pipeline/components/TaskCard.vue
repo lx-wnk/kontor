@@ -15,6 +15,7 @@ import { secondsUntil } from '@/utils/retryCountdown'
 import { STAGE_LABELS } from '@/utils/stageLabels'
 import { agentStatusTone, runStatusLabel, runStatusTone, stageTone } from '@/utils/statusColors'
 import { taskAttentionCause } from '@/utils/taskAttentionCause'
+import { runCostUnknown } from '@/utils/taskFormat'
 
 const props = withDefaults(defineProps<{
   task: PipelineTask
@@ -193,7 +194,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
           {{ task.activeChildCount ?? 0 }}/{{ task.childCount }} active subtask{{ (task.childCount ?? 0) !== 1 ? 's' : '' }}
         </span>
         <span class="text-[0.625rem] font-mono text-fg-mute whitespace-nowrap">
-          {{ formatDuration(task.activeChild.durationSeconds) }} · {{ Math.round(task.activeChild.tokensUsed / 1000) }}k tok · {{ formatCost(task.activeChild.costCents / 100) }}
+          {{ formatDuration(task.activeChild.durationSeconds) }} · {{ Math.round(task.activeChild.tokensUsed / 1000) }}k tok · {{ formatCost(task.activeChild.costCents / 100, runCostUnknown(task.activeChild)) }}
         </span>
       </div>
       <div class="flex items-center gap-1.5 flex-wrap">

@@ -17,7 +17,7 @@ import { useInjectedTask, useInjectedTaskDetails } from '@/features/pipeline/com
 import { completedPhasesFromTurns, fetchRefineTurns, lastAssistantContent } from '@/features/pipeline/composables/useRefinementChat'
 import { useTaskAssignment } from '@/features/pipeline/composables/useTaskAssignment'
 import { refreshTask } from '@/features/pipeline/composables/useTasks'
-import { formatDateTime } from '@/utils/format'
+import { COST_UNKNOWN_TITLE, formatCost, formatDateTime } from '@/utils/format'
 import { STAGE_LABELS } from '@/utils/stageLabels'
 import { runStatusLabel, runStatusTone } from '@/utils/statusColors'
 import { activeRuntime, formatCents, taskRuntime } from '@/utils/taskFormat'
@@ -45,6 +45,7 @@ const {
   pipelineAgent,
   totalTokensUsed,
   totalCostCents,
+  totalCostUnknown,
 } = useInjectedTaskDetails()
 const {
   projects,
@@ -276,11 +277,11 @@ watch(
           {{ totalTokensUsed.toLocaleString() }}
         </dd>
       </div>
-      <div v-if="totalCostCents > 0" class="contents">
+      <div v-if="totalCostCents > 0 || totalCostUnknown" class="contents">
         <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Cost
-        </dt><dd class="text-fg font-mono text-xs">
-          {{ formatCents(totalCostCents) }}
+        </dt><dd class="text-fg font-mono text-xs" :title="totalCostUnknown ? COST_UNKNOWN_TITLE : undefined">
+          {{ totalCostUnknown ? formatCost(totalCostCents / 100, true) : formatCents(totalCostCents) }}
         </dd>
       </div>
       <div v-if="task.tokenBudget" class="contents">

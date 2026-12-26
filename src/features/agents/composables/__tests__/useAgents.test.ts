@@ -118,6 +118,20 @@ describe('useAgents', () => {
   })
 })
 
+describe('useAgents costTrend', () => {
+  it('keeps the last known cost of an agent that switches to a model without a price', async () => {
+    const { result, wrapper } = withSetup(() => useAgents.useAgents({ autoStart: true }))
+    await flushPromises()
+    const es = MockEventSource.instances[0]
+    const frame = (...agents: object[]) => es.onmessage?.({ data: JSON.stringify({ agents: agents.map(a => ({ tokenUsage: {}, ...a })) }) } as MessageEvent)
+    frame({ sessionId: 'a', costEstimate: 5 }, { sessionId: 'b', costEstimate: 1 })
+    frame({ sessionId: 'a', costEstimate: 0, costUnknown: true }, { sessionId: 'b', costEstimate: 2 })
+    frame({ sessionId: 'a', costEstimate: 0, costUnknown: true }, { sessionId: 'b', costEstimate: 2 })
+    expect(result.costTrend.value.slice(-3).map(p => p.cost)).toEqual([6, 7, 7])
+    wrapper.unmount()
+  })
+})
+
 describe('useAgents pendingCapabilityDecisions', () => {
   it('a poll response (no decisions field) leaves the pending list untouched', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({

@@ -9,6 +9,7 @@ import {
   fetchTaskFeedback,
   fetchTaskPermissions,
 } from '@/features/pipeline/composables/useTasks'
+import { runCostUnknown } from '@/utils/taskFormat'
 
 export interface PendingGroup { stageRunId: string, requests: PermissionRequest[] }
 
@@ -86,6 +87,8 @@ export function useTaskDetails(task: Ref<PipelineTask | null>) {
   const totalCostCents = computed(() =>
     stageRuns.value.reduce((sum, r) => sum + (r.costCents ?? 0), 0),
   )
+
+  const totalCostUnknown = computed(() => stageRuns.value.some(runCostUnknown))
 
   function stopRunningPoll(): void {
     if (runningOutputPoll) {
@@ -190,6 +193,7 @@ export function useTaskDetails(task: Ref<PipelineTask | null>) {
     pendingByStageRun,
     totalTokensUsed,
     totalCostCents,
+    totalCostUnknown,
     loadDetails,
     handleAction,
   }

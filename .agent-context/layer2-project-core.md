@@ -23,11 +23,11 @@
 |---|---|---|
 | Shared validation (client + server) | `src/utils/validation.ts` | `SLUG_RE`, `SLUG_PATTERN_MESSAGE`, `slugify()` |
 | Shared type constants | `src/types.ts` | `AGENT_STATUSES`, `AgentStatus` |
-| Shared UI utilities | `src/utils/format.ts`, `src/utils/sse.ts` | `formatCost` (also marks an incomplete cost), `COST_UNKNOWN_TITLE`, `homeRelative` (home dir as `~`), `SSE_RETRY_DELAY_MS` |
+| Shared UI utilities | `src/utils/format.ts`, `src/utils/sse.ts` | `formatCost` (also marks an incomplete cost), `COST_UNKNOWN_TITLE`; a pipeline run: `runCostUnknown` in `src/utils/taskFormat.ts`; `homeRelative` (home dir as `~`), `SSE_RETRY_DELAY_MS` |
 | Shared form helper text (client) | `src/utils/slugHint.ts` | `SLUG_FORMAT_HINT`, `derivedSlugHint` |
 | Shared model/config lists | `src/utils/models.ts` | `AVAILABLE_MODELS`, `latestModel` |
 | Claude model catalog + default models (Go) | `server/internal/claudemodel/catalog.go` | `IDs`, `IsKnown`, `Latest` — never pin a default model ID |
-| Counting responses and their usage from a JSONL log (Go) | `server/internal/parser/responses.go` | `Responses` (one count per `message.id`), `MessageUsage`; a session with its subagents: `SessionUsage` in `parser.go` |
+| Counting responses and their usage from a JSONL log (Go) | `server/internal/parser/responses.go` | `Responses` (one count per `message.id`; `Merge` adds a subagent file), `MessageUsage`; a session with its subagents: `SessionUsage` in `parser.go` |
 | Model prices (Go) | `server/internal/pricing/pricing.go` | `ResponseCost` (one response), `EstimateCost` (a total), `HasPricing` — no price means unknown cost, never another model's |
 | Usage per session and local day (Go) | `server/internal/history/days.go`, `server/internal/api/cost/handler.go` | `costDays` (split), `FromDays` + `RangeWhere` (every query over a date range) |
 | Local day, "last n days", days without usage (client) | `src/utils/localDay.ts` | `localDay`, `lastDays`, `summaryDays`, `ALL_TIME_FROM` |

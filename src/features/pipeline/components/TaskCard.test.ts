@@ -218,6 +218,12 @@ describe('taskCard — active child block', () => {
     expect(wrapper.find('[data-testid="active-child-block"]').exists()).toBe(false)
   })
 
+  it('shows an unknown cost as ?', () => {
+    const task = { ...baseTask, childCount: 1, activeChildCount: 1, activeChild: { ...activeChild, costCents: 0 } }
+    const wrapper = mount(TaskCard, { props: { task }, global: { stubs } })
+    expect(wrapper.get('[data-testid="active-child-block"]').text()).toContain('12k tok · ?')
+  })
+
   it('shows the block with stage, token count, cost, and output snippet', () => {
     const task = { ...baseTask, childCount: 3, activeChildCount: 2, activeChild }
     const wrapper = mount(TaskCard, {

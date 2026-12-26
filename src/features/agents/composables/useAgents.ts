@@ -22,6 +22,7 @@ const TREND_RETENTION_MS = 10 * 60 * 1000
 const agents = shallowRef<Agent[]>([])
 const pendingCapabilityDecisions = shallowRef<PendingCapabilityDecision[]>([])
 const costTrend = ref<TrendPoint[]>([])
+let knownCosts = new Map<string, number>() // sessionId → last known cost
 const selectedAgent = ref<Agent | null>(null)
 const isLoading = ref(true)
 const error = ref<string | null>(null)
@@ -50,8 +51,10 @@ function handleAgentData(data: Agent[], _trend: TrendPoint[] | undefined, decisi
   const now = Date.now()
   let cost = 0
   let tokens = 0
+  // An unknown cost arrives as 0, which would look as if the money came back.
+  knownCosts = new Map(data.map(a => [a.sessionId, a.costUnknown ? knownCosts.get(a.sessionId) ?? 0 : a.costEstimate]))
   for (const a of data) {
-    cost += a.costEstimate
+    cost += knownCosts.get(a.sessionId)!
     tokens += totalTokenCount(a.tokenUsage)
   }
   const cutoff = now - TREND_RETENTION_MS

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { PipelineStage } from '@/types'
 import { computed } from 'vue'
-import { formatCost, formatTokens } from '@/utils/format'
+import { COST_UNKNOWN_TITLE, formatCost, formatTokens } from '@/utils/format'
 import { STAGE_LABELS } from '@/utils/stageLabels'
+import { runCostUnknown } from '@/utils/taskFormat'
 
 export interface StageCostRow {
   stage: PipelineStage
@@ -22,6 +23,8 @@ function centsToUsd(cents: number): number {
 const totalCostUsd = computed(() =>
   props.rows.reduce((sum, r) => sum + centsToUsd(r.costCents), 0),
 )
+
+const totalUnknown = computed(() => props.rows.some(runCostUnknown))
 
 const totalTokens = computed(() =>
   props.rows.reduce((sum, r) => sum + r.tokensUsed, 0),
@@ -82,8 +85,8 @@ function formatDuration(ms: number | null): string {
         <td class="py-1 text-right font-mono text-fg-soft">
           {{ formatTokens(row.tokensUsed) }}
         </td>
-        <td class="py-1 text-right font-mono text-fg-soft">
-          {{ formatCost(centsToUsd(row.costCents)) }}
+        <td class="py-1 text-right font-mono text-fg-soft" :title="runCostUnknown(row) ? COST_UNKNOWN_TITLE : undefined">
+          {{ formatCost(centsToUsd(row.costCents), runCostUnknown(row)) }}
         </td>
         <td class="py-1 text-right font-mono text-fg-mute">
           {{ formatDuration(stageDurationMs(row)) }}
@@ -99,8 +102,8 @@ function formatDuration(ms: number | null): string {
         <td class="pt-1 text-right font-mono text-fg">
           {{ formatTokens(totalTokens) }}
         </td>
-        <td class="pt-1 text-right font-mono text-fg">
-          {{ formatCost(totalCostUsd) }}
+        <td class="pt-1 text-right font-mono text-fg" :title="totalUnknown ? COST_UNKNOWN_TITLE : undefined">
+          {{ formatCost(totalCostUsd, totalUnknown) }}
         </td>
         <td />
       </tr>

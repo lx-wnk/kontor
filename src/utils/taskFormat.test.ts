@@ -1,10 +1,18 @@
 import type { StageRun } from '../types'
 import { describe, expect, it } from 'vitest'
-import { activeRuntime, formatDuration } from './taskFormat'
+import { activeRuntime, formatDuration, runCostUnknown } from './taskFormat'
 
 function run(startedAt: string | null, endedAt: string | null): StageRun {
   return { startedAt, endedAt } as StageRun
 }
+
+describe('runCostUnknown', () => {
+  it('is a run with tokens but no cost', () => {
+    expect(runCostUnknown({ tokensUsed: 5, costCents: 0 })).toBe(true)
+    expect(runCostUnknown({ tokensUsed: 5, costCents: 1 })).toBe(false)
+    expect(runCostUnknown({ tokensUsed: 0, costCents: 0 })).toBe(false)
+  })
+})
 
 describe('formatDuration', () => {
   it('formats hours and minutes', () => {

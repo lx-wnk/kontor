@@ -8,6 +8,15 @@ export function formatCents(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`
 }
 
+/**
+ * Whether a run's cost is unknown because its model has no price.
+ * shortcut: a run that used priced and unpriced models shows only the priced part;
+ * store the flag on the run when that matters.
+ */
+export function runCostUnknown(r: { tokensUsed: number, costCents: number }): boolean {
+  return r.tokensUsed > 0 && r.costCents === 0
+}
+
 export function formatDuration(ms: number): string {
   const h = Math.floor(ms / 3_600_000)
   const m = Math.floor((ms % 3_600_000) / 60_000)
