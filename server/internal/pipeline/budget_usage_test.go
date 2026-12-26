@@ -184,6 +184,9 @@ func TestBudget_HoldsWhileARunWaitsForTheUser(t *testing.T) {
 			recordPID(t, srRepo, run.ID, pid, ptr(proc.StartToken(pid)), time.Now())
 			run, err := srRepo.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: strPtr("awaiting_user")})
 			require.NoError(t, err)
+			permRepo := orch.PermissionRepoForTest()
+			_, err = permRepo.CreatePermissionRequest(ctx, repo.CreatePermissionRequestInput{StageRunID: run.ID, Tool: "Bash"})
+			require.NoError(t, err)
 
 			require.NoError(t, orch.SweepAwaitingUserRunsForTest(ctx, []*ent.StageRun{run}))
 
@@ -191,12 +194,32 @@ func TestBudget_HoldsWhileARunWaitsForTheUser(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, tc.status, got.Status)
 			require.Equal(t, 2000, got.CostCents)
+			// An answer to a request left open would start the agent again, past the budget.
+			open, err := permRepo.ListPendingForTask(ctx, run.TaskID, []string{run.ID})
+			require.NoError(t, err)
+			require.Equal(t, strings.HasPrefix(tc.reason, "cost budget"), len(open) == 0)
 			if tc.reason != "" {
 				require.Contains(t, got.Output["error"], tc.reason)
 			}
 			require.Equal(t, tc.status == "awaiting_user", proc.IsPidAlive(pid))
 		})
 	}
+}
+
+// The user's answer can end the run after the tick listed it; its successor goes on in the same session.
+func TestBudget_LeavesARunAloneThatEndedAfterTheTickListedIt(t *testing.T) {
+	ctx, orch, srRepo, run := setupBudgetRun(t, "stale", 1999)
+	recordPID(t, srRepo, run.ID, 999999999, nil, time.Now())
+	listed, err := srRepo.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: strPtr("awaiting_user")})
+	require.NoError(t, err)
+	_, err = srRepo.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: strPtr("failed"), CostCents: ptr(1500)})
+	require.NoError(t, err)
+
+	require.NoError(t, orch.SweepAwaitingUserRunsForTest(ctx, []*ent.StageRun{listed}))
+
+	got, err := srRepo.GetByID(ctx, run.ID)
+	require.NoError(t, err)
+	require.Equal(t, 1500, got.CostCents)
 }
 
 // What an agent used since the last tick is not lost when it is stopped.

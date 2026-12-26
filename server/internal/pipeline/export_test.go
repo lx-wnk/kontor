@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/repo"
 )
 
 // ExportedWriteSettingsFile exposes writeSettingsFile for spawner tests.
@@ -191,4 +192,9 @@ var DeriveConventionalTitleForTest = deriveConventionalTitle
 
 func (o *PipelineOrchestrator) RegisterSpawnCleanupForTest(stageRunID string, cleanup func()) {
 	o.spawnCleanups.register(stageRunID, cleanup)
+}
+
+// PermissionRepoForTest exposes the permission repository the orchestrator was built with.
+func (o *PipelineOrchestrator) PermissionRepoForTest() repo.PermissionRepo {
+	return o.opts.PermissionRepo
 }
