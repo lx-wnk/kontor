@@ -132,7 +132,7 @@ None of the integrations below are active by default. Data only leaves your mach
 
 ### Webhook notifications
 
-Off by default. When you switch on *Webhook* under Settings › General › Notifications, Kontor sends one `POST` request to the URL you saved for each new item of the events you picked (several items at once become one summary), and one when you press *Send a test*.
+Off by default. When you switch on *Webhook* under Settings › General › Notifications, Kontor sends one `POST` request to the URL you saved for each new item of the events you picked (several items at once become one summary), and one when you press *Send a test*. If the endpoint does not answer in time or reports an error on its side, Kontor sends the request once more, so it can arrive twice.
 
 - **What is sent:** the event (`needs_you`, `task_failed`, `task_finished`, `summary` or `test`), a fixed title such as "Permission needed", the title of the task, the name of the project folder or the capability asked for, at most one tool name such as `Bash`, and the address of your local dashboard (`http://127.0.0.1:<port>/`). You write task titles yourself, and agents that create tasks write them too, so a title can hold whatever was put into it.
 - **What is not sent:** prompts, questions, command lines, file contents, file paths.

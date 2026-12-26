@@ -108,10 +108,14 @@ func (s *Service) RemoveSubscription(ctx context.Context, endpoint string) error
 	return nil
 }
 
-// HasSubscriptions reports whether any browser is registered.
-func (s *Service) HasSubscriptions(ctx context.Context) (bool, error) {
+// HasSubscriptions reports whether any browser is registered, true when that
+// cannot be read: the delivery then fails visibly instead of never being tried.
+func (s *Service) HasSubscriptions(ctx context.Context) bool {
 	subs, err := s.subRepo.ListAll(ctx)
-	return len(subs) > 0, err
+	if err != nil {
+		slog.Warn("webpush: reading the subscriptions failed", "err", err)
+	}
+	return err != nil || len(subs) > 0
 }
 
 func (s *Service) changed() {

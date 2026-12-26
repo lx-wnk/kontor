@@ -11,7 +11,7 @@ Everything is off by default. Switch it on under Settings › General › Notifi
 | A task failed | a pipeline task whose stage failed, also when a budget or time limit stopped it |
 | A task finished | a pipeline task that is done, also one a schedule started |
 
-Each item is sent once. Kontor waits five seconds first, so what you answer at once sends nothing. More than three items at
+Each item is sent once, and a session's prompt counts as one item whether you can answer it in Kontor, in the terminal or in both. Kontor waits five seconds first, so what you answer at once sends nothing. More than three items at
 the same time become one summary. What was already there when Kontor started, or when you switched the event on, is not sent.
 
 While *Something needs you* is on and no browser is open, Kontor looks for agents every ten seconds instead of not at all.
@@ -44,8 +44,9 @@ it until Kontor restarts.
 `>` escaped, as Slack incoming webhooks expect. `url` is the start page of your dashboard and opens only on the computer
 Kontor runs on.
 
-The URL must be reachable at a public address. Private and local addresses are refused on every delivery, and redirects are
-not followed. Kontor waits ten seconds for an answer and tries once more after a network error, HTTP 429 or 5xx.
+The URL must be reachable at a public address. Private, local and reserved addresses are refused on every delivery, and redirects are
+not followed. Kontor waits ten seconds for an answer and tries once more after a network error, HTTP 429 or 5xx. After a
+timeout the first request may have arrived too, so expect an occasional duplicate.
 
 With a signing secret, each request carries `X-Kontor-Signature: sha256=<hex>`, the HMAC-SHA256 of the raw body. To check it:
 

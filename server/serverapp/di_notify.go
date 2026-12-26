@@ -55,15 +55,9 @@ func provideNotifySender(ctx context.Context, cfg config.Config, svc *settings.S
 				Send:        notify.SendDesktop,
 			},
 			{
-				Name: "browser",
-				Enabled: func(ctx context.Context) bool {
-					has, err := push.HasSubscriptions(ctx)
-					if err != nil {
-						slog.Warn("notify: reading push subscriptions failed", "err", err)
-					}
-					return has
-				},
-				Send: func(ctx context.Context, m notify.Message) error { return sendBrowserPush(ctx, push, m) },
+				Name:    "browser",
+				Enabled: push.HasSubscriptions,
+				Send:    func(ctx context.Context, m notify.Message) error { return sendBrowserPush(ctx, push, m) },
 			},
 			{
 				Name: "webhook",

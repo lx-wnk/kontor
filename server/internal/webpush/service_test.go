@@ -128,3 +128,26 @@ func TestSendToAll_ReportsWhatDidNotArrive(t *testing.T) {
 		t.Errorf("OnChange ran %d times, want 2 (added, pruned)", changes)
 	}
 }
+
+// A read that fails says nothing about the browsers; taking it for "none" would
+// switch the notifications off until the next start.
+func TestHasSubscriptions(t *testing.T) {
+	bundle, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	svc := NewService(rawrepo.NewNotificationConfigRepo(bundle.DB), rawrepo.NewPushSubscriptionRepo(bundle.DB))
+	if svc.HasSubscriptions(context.Background()) {
+		t.Error("no browser is registered")
+	}
+	if err := svc.RegisterSubscription(context.Background(), rawrepo.PushSubscription{Endpoint: "https://push.example/1", P256dh: "k", Auth: "a"}); err != nil {
+		t.Fatalf("RegisterSubscription: %v", err)
+	}
+	if !svc.HasSubscriptions(context.Background()) {
+		t.Error("a browser is registered")
+	}
+	_ = bundle.Close()
+	if !svc.HasSubscriptions(context.Background()) {
+		t.Error("a failed read counted as no browser")
+	}
+}

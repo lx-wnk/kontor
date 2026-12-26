@@ -123,7 +123,7 @@ const places = computed(() => [
         Notifications
       </h3>
       <p class="text-xs text-fg-mute">
-        Kontor tells you about new things while no tab is open. Pick at least one event and one place. A notification holds a title,
+        Kontor tells you about new things, also while no tab is open. Pick at least one event and one place. A notification holds a title,
         the project or task name and at most a tool name.
       </p>
     </div>
