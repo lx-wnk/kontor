@@ -11,19 +11,24 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
+	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/lx-wnk/kontor/server/internal/apierr"
 	"github.com/lx-wnk/kontor/server/internal/claudeconfig"
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/proc"
+	"github.com/lx-wnk/kontor/server/internal/taskwork"
 )
 
 const (
@@ -141,6 +146,8 @@ type PipelineOrchestrator struct {
 
 	// finalizationInFlight maps taskID to the context.CancelFunc of its running finalization push.
 	finalizationInFlight sync.Map
+
+	worktreeLocks sync.Map // map[taskID string]*sync.Mutex, see lockWorktree
 
 	// startedAt is when this orchestrator was constructed. Used by sweepOrphanRuns
 	// to distinguish a "running" run left behind by a crashed/killed prior process
@@ -458,7 +465,7 @@ func (o *PipelineOrchestrator) ensureStageRun(ctx context.Context, task *ent.Tas
 	if existing != nil {
 		iteration = existing.Iteration + 1
 	}
-	return o.createNextPendingRun(ctx, task, iteration, "")
+	return o.createNextPendingRun(ctx, task, iteration, unheardPrompt(existing))
 }
 
 // createNextPendingRun creates a new pending stage_run at the given iteration.
@@ -486,6 +493,9 @@ func workDir(task *ent.Task) string {
 // task's current stage, walking stage_runs newest-first. Returns "" when none is found.
 // Only sessions Kontor named itself count (see newSessionID): an older row may hold
 // a guess, which can be the user's own session.
+//
+// self_review and finalization judge what the stages before them produced, so
+// they go on only in a run that did not finish and has seen the latest work.
 func (o *PipelineOrchestrator) resolveResumeSessionID(ctx context.Context, task *ent.Task) string {
 	cwd := workDir(task)
 	runs, err := o.stageRuns.ListForTask(ctx, task.ID)
@@ -496,8 +506,12 @@ func (o *PipelineOrchestrator) resolveResumeSessionID(ctx context.Context, task 
 	for _, run := range runs {
 		own[run.ID] = true
 	}
-	for i := len(runs) - 1; i >= 0; i-- {
-		run := runs[i]
+	slices.SortStableFunc(runs, func(a, b *ent.StageRun) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	judges := task.CurrentStage == "self_review" || task.CurrentStage == "finalization"
+	for _, run := range slices.Backward(runs) {
+		if judges && (run.Stage != task.CurrentStage || run.Status == "done") {
+			return ""
+		}
 		if run.Stage != task.CurrentStage || run.SessionID == nil || (!own[*run.SessionID] && !isRespawnSessionID(*run.SessionID)) {
 			continue
 		}
@@ -734,8 +748,11 @@ func (o *PipelineOrchestrator) handleFailedResult(ctx context.Context, task *ent
 	}
 
 	if result.Retryable {
-		// Schema rejection retry logic: iter 0 → iterate; iter >= 1 → wait_user
-		if fresh.Iteration == 0 {
+		// One automatic second try, then the user. It is the second one when the run
+		// before ended "done" with a validation_error; a run the user started after
+		// two of them follows a "failed" one and counts anew.
+		prior, _ := o.stageRuns.GetByTaskStageIteration(ctx, task.ID, fresh.Stage, fresh.Iteration-1)
+		if prior == nil || prior.Status != "done" || prior.Output["validation_error"] == nil {
 			if _, err := o.applyTransition(ctx, task, fresh, IterateTransition{Output: map[string]any{
 				"validation_error": result.Error,
 				"rejected_output":  result.Output,
@@ -997,7 +1014,7 @@ func (o *PipelineOrchestrator) NotifyTaskTerminated(ctx context.Context, taskID,
 	o.cancelFinalizationPush(taskID)
 	o.cancelOpenStageRuns(ctx, taskID)
 	if task, err := o.opts.TaskRepo.GetByID(ctx, taskID); err == nil {
-		o.cleanupTerminalWorktree(ctx, task, true)
+		o.cleanupTerminalWorktree(ctx, task)
 	}
 	o.handleDependentTasks(ctx, taskID, stage)
 }
@@ -1021,7 +1038,7 @@ func (o *PipelineOrchestrator) StopTask(ctx context.Context, taskID string) erro
 	o.taskLocks.Delete(taskID)
 	o.cancelFinalizationPush(taskID)
 	o.cancelOpenStageRuns(ctx, taskID)
-	o.cleanupTerminalWorktree(ctx, task, false)
+	o.cleanupTerminalWorktree(ctx, task)
 	return nil
 }
 
@@ -1032,13 +1049,17 @@ func (o *PipelineOrchestrator) StopTask(ctx context.Context, taskID string) erro
 //
 // The write comes first. A tick that sees the agent exit then finds the run
 // cancelled and leaves it alone; the other way round it would record a failed
-// stage or queue a retry.
-func (o *PipelineOrchestrator) cancelOpenStageRuns(ctx context.Context, taskID string) {
+// stage or queue a retry. It returns false when a follow-up has reopened the task.
+func (o *PipelineOrchestrator) cancelOpenStageRuns(ctx context.Context, taskID string) (ended bool) {
 	runs, err := o.stageRuns.ListForTask(ctx, taskID)
 	if err != nil {
 		slog.Warn("orchestrator: listing stage runs of a cancelled task failed — its agent keeps running and credentials stay valid until expiry",
 			"taskID", taskID, "err", err)
-		return
+		return true
+	}
+	// Read after the runs: a follow-up may have reopened the task, and its run stays.
+	if task, err := o.opts.TaskRepo.GetByID(ctx, taskID); err == nil && !IsTerminalStage(task.CurrentStage) {
+		return false
 	}
 	now := time.Now()
 	for _, run := range runs {
@@ -1057,14 +1078,14 @@ func (o *PipelineOrchestrator) cancelOpenStageRuns(ctx context.Context, taskID s
 	for _, run := range runs {
 		o.stopRun(ctx, run)
 	}
+	return true
 }
 
 // reapTerminatedTask is the tick's side of the same step, for a task whose
 // terminal stage is written but whose run is still open: the route is about to
 // call NotifyTaskTerminated, or the server stopped before it could.
 func (o *PipelineOrchestrator) reapTerminatedTask(ctx context.Context, taskID string) {
-	o.cancelOpenStageRuns(ctx, taskID)
-	if o.opts.OnTaskChanged != nil {
+	if o.cancelOpenStageRuns(ctx, taskID) && o.opts.OnTaskChanged != nil {
 		o.opts.OnTaskChanged(taskID, "cancelled", nil)
 	}
 }
@@ -1073,7 +1094,7 @@ func (o *PipelineOrchestrator) reapTerminatedTask(ctx context.Context, taskID st
 // has been committed. Cancellation is handled separately via NotifyTaskTerminated.
 func (o *PipelineOrchestrator) afterCommitTerminalCleanup(ctx context.Context, task *ent.Task, t StageTransition) {
 	if _, ok := t.(DoneTransition); ok {
-		o.cleanupTerminalWorktree(ctx, task, true)
+		o.cleanupTerminalWorktree(ctx, task)
 	}
 }
 
@@ -1081,22 +1102,32 @@ func (o *PipelineOrchestrator) afterCommitTerminalCleanup(ctx context.Context, t
 // RemoveWorktreeFn seam, freeing its source branch and reclaiming disk. It is
 // best-effort: a missing worktree is a no-op and any removal error is logged and
 // swallowed so terminal-state handling never fails on git. On success it records
-// a "worktree_removed" audit event (force=true discards uncommitted work).
-// When HasUnpushedWorkFn reports unpushed work it instead retains the worktree and
-// records a "worktree_retained_unpushed" audit event rather than removing it.
-func (o *PipelineOrchestrator) cleanupTerminalWorktree(ctx context.Context, task *ent.Task, force bool) {
-	if task == nil || task.WorktreePath == nil || *task.WorktreePath == "" {
+// a "worktree_removed" audit event.
+// A worktree with unpushed commits, or with files that are in no commit, is kept
+// with a "worktree_retained_unpushed" audit event: nobody has reviewed it yet.
+// A task reopened by a follow-up in the meantime keeps its worktree as well.
+func (o *PipelineOrchestrator) cleanupTerminalWorktree(ctx context.Context, task *ent.Task) {
+	if task == nil || task.WorktreePath == nil || *task.WorktreePath == "" || o.opts.RemoveWorktreeFn == nil {
 		return
 	}
-	if o.opts.RemoveWorktreeFn == nil {
+	defer o.lockWorktree(task.ID)()
+	task, err := o.opts.TaskRepo.GetByID(ctx, task.ID)
+	if err != nil {
+		slog.Warn("orchestrator: terminal worktree cleanup skipped", "err", err)
 		return
+	}
+	if !IsTerminalStage(task.CurrentStage) || task.WorktreePath == nil || *task.WorktreePath == "" {
+		return // a follow-up goes on in it, or it is gone already
 	}
 	path := *task.WorktreePath
 	// Retain (do not remove) a terminal task's worktree when it still holds
 	// unpushed commits or uncommitted changes, so the work is not orphaned.
 	// Keep the checkpoint refs too — they are part of the retained work.
-	if o.opts.HasUnpushedWorkFn != nil && o.opts.HasUnpushedWorkFn(ctx, task) {
-		slog.Warn("orchestrator: retaining terminal worktree with unpushed work", "taskID", task.ID, "path", path)
+	// taskwork.Unsaved is separate because finalization asks HasUnpushedWorkFn too,
+	// and a project with submodules checked out has to get through there.
+	unsaved, err := taskwork.Unsaved(ctx, path)
+	if err != nil || len(unsaved) > 0 || (o.opts.HasUnpushedWorkFn != nil && o.opts.HasUnpushedWorkFn(ctx, task)) {
+		slog.Warn("orchestrator: retaining terminal worktree with unpushed work", "taskID", task.ID, "path", path, "err", err)
 		_ = o.opts.AuditRepo.RecordTaskAudit(ctx, task.ID, nil, "worktree_retained_unpushed", "task:"+task.ID,
 			map[string]any{"path": path})
 		return
@@ -1106,12 +1137,12 @@ func (o *PipelineOrchestrator) cleanupTerminalWorktree(ctx context.Context, task
 	if o.opts.CheckpointerStopFn != nil {
 		o.opts.CheckpointerStopFn(task.ID)
 	}
-	if err := o.opts.RemoveWorktreeFn(ctx, task, force); err != nil {
+	if err := o.opts.RemoveWorktreeFn(ctx, task, false); err != nil {
 		slog.Warn("orchestrator: terminal worktree cleanup failed", "taskID", task.ID, "path", path, "err", err)
 		return
 	}
 	_ = o.opts.AuditRepo.RecordTaskAudit(ctx, task.ID, nil, "worktree_removed", "task:"+task.ID,
-		map[string]any{"path": path, "force": force})
+		map[string]any{"path": path})
 	slog.Info("orchestrator: removed terminal worktree", "taskID", task.ID, "path", path)
 }
 
@@ -1184,6 +1215,16 @@ func (o *PipelineOrchestrator) RequeueForUser(ctx context.Context, taskID, userP
 		return nil, nil
 	}
 
+	if err := o.refuseHalfCheckout(ctx, task); err != nil {
+		if refusal := (*taskwork.Refusal)(nil); errors.As(err, &refusal) {
+			return nil, apierr.NewAppError(http.StatusConflict, refusal.Message)
+		}
+		return nil, err
+	}
+	prompt, err := withUnheard(latest, userPrompt)
+	if err != nil {
+		return nil, apierr.NewAppError(http.StatusConflict, err.Error())
+	}
 	iteration := latest.Iteration + 1
 	// A cooling-down latest still has its promotion pending. Mark it failed
 	// before creating the new run, else sweepRequeueableRuns later promotes it
@@ -1194,7 +1235,28 @@ func (o *PipelineOrchestrator) RequeueForUser(ctx context.Context, taskID, userP
 			return nil, err
 		}
 	}
-	return o.createNextPendingRun(ctx, task, iteration, userPrompt)
+	return o.createNextPendingRun(ctx, task, iteration, prompt)
+}
+
+// unheardPrompt returns the user's prompt of a run that no agent has read; run may
+// be nil. The next run has to bring it again. The session ID says nothing about
+// that: it is recorded when the agent is started, not when it answers.
+func unheardPrompt(run *ent.StageRun) string {
+	if run == nil || run.PendingUserPrompt == nil || run.Status == "done" || (run.SessionID != nil && run.TokensUsed > 0) {
+		return ""
+	}
+	return *run.PendingUserPrompt
+}
+
+// withUnheard puts what no agent has read of the run before in front of text.
+func withUnheard(last *ent.StageRun, text string) (string, error) {
+	prompt := strings.TrimSpace(unheardPrompt(last) + "\n\n" + text)
+	if text != "" && len(prompt) > maxPendingPromptBytes {
+		return "", &taskwork.Refusal{Code: taskwork.CodeUnavailable, Message: fmt.Sprintf(
+			"This is too much for one request (%d KB, at most %d KB), counting what no agent has read yet. Send a shorter text.",
+			(len(prompt)+1023)/1024, maxPendingPromptBytes/1024)}
+	}
+	return prompt, nil
 }
 
 // reapAwaitingUserAgent kills the task's current awaiting_user stage-run agent

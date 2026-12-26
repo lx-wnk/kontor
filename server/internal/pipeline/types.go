@@ -231,6 +231,8 @@ type StageHandler interface {
 type PromptBundle struct {
 	SystemPrompt string
 	UserPrompt   string
+	// ResumeNote is the part of UserPrompt a resumed session has not seen yet.
+	ResumeNote string
 }
 
 // StageOrder defines canonical stage progression.
@@ -324,7 +326,7 @@ type OrchestratorOptions struct {
 	// When nil the orchestrator defaults to ensureTaskWorktree.
 	EnsureWorktreeFn func(ctx context.Context, task *ent.Task, worktreeRoot string) (path, branch string, err error)
 
-	// RemoveWorktreeFn force-removes a task's git worktree and clears its
+	// RemoveWorktreeFn removes a task's git worktree and clears its
 	// WorktreePath, freeing the source branch when the task reaches a terminal
 	// stage. Production wires services.WorktreeManager.RemoveWorktree; tests
 	// inject a stub to avoid real git. When nil the orchestrator defaults to a
@@ -349,7 +351,7 @@ type OrchestratorOptions struct {
 
 	// HasUnpushedWorkFn reports whether a task's worktree still holds unpushed
 	// commits or uncommitted changes. When it returns true, terminal cleanup
-	// retains the worktree instead of force-removing it, so the work is not
+	// retains the worktree instead of removing it, so the work is not
 	// orphaned. Nil disables both this check and finalization's unpushed-work check.
 	HasUnpushedWorkFn func(ctx context.Context, task *ent.Task) bool
 

@@ -282,7 +282,7 @@ func (p *mergePlan) check(ctx context.Context, dir string) error {
 		return &taskwork.Refusal{Code: taskwork.CodeDirtyCheckout, Files: inTheWay, Message: fmt.Sprintf(
 			"The merge would replace %d file(s) or folder(s) in %s that git does not track. Move them elsewhere first.", len(inTheWay), dir)}
 	}
-	hidden, err := hiddenFiles(ctx, dir)
+	hidden, err := taskwork.HiddenFiles(ctx, dir)
 	if err != nil {
 		return refuseLanding("Kontor could not check %s: %s", dir, err)
 	}

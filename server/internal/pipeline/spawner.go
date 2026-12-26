@@ -1,12 +1,11 @@
 package pipeline
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -96,10 +95,9 @@ type SpawnAgentOptions struct {
 }
 
 type SpawnResult struct {
-	PID          int
-	Cwd          string
-	SettingsPath string
-	Cleanup      func()
+	PID     int
+	Cwd     string
+	Cleanup func()
 }
 
 // channelAllow is prepended to every permission allow-list for a channel-enabled
@@ -107,17 +105,10 @@ type SpawnResult struct {
 // a tool the bridge registers but this list omits is not permitted, and nothing
 // reports it — the agent sees it as unavailable and takes whatever fallback the
 // prompt offers. set_stage_output was missing exactly that way.
-//
-// The list does NOT reach the agent as --allowedTools, despite what an earlier
-// version of this comment claimed. writeSettingsFile renders it into
-// .claude/settings.json under permissions.allow; the spawn command line carries
-// only --mcp-config and --strict-mcp-config. Verified 2026-09-05 by reading the
-// command line of a running stage agent.
 var channelAllow = channelconfig.AllowListEntries()
 
-// BuildDenyList returns the settings deny entries that must be written
-// alongside the allow list. On the allow-all path, a deny for "Bash(git push:*)"
-// is injected when allowGitPush is false so Claude refuses git-push even though
+// BuildDenyList returns the deny entries that go with the allow list. On the
+// allow-all path, a deny for "Bash(git push:*)" is injected when allowGitPush is false so Claude refuses git-push even though
 // blanket Bash is allowed. Returns nil when no deny entries are needed.
 func BuildDenyList(autonomy string, allowGitPush bool) []string {
 	if taskcontrol.IsAllowAll(autonomy) && !allowGitPush {
@@ -169,9 +160,7 @@ func capabilityViewFor(tool string) capability.CapabilityView {
 // request on which context it applies to, not with any real entity.
 const permissionGrantContextRef = "task-permission"
 
-// BuildAllowList assembles the permission allow-list for a spawn. It is
-// rendered into .claude/settings.json by writeSettingsFile, not passed as
-// --allowedTools — the spawn command line carries neither.
+// BuildAllowList assembles the permission allow-list for a spawn.
 // When autonomy is an allow-all level (spec_gated or full), the restrictive
 // per-permission loop is skipped and the permissive list is returned instead.
 // Otherwise each granted TaskPermission is translated into a capability grant
@@ -264,8 +253,7 @@ func resolvePermissionDecisions(perms []*ent.TaskPermission, allowGitPush bool, 
 	return decisions, entries
 }
 
-// spawnToolLists renders one spawn's tool decisions in one place, so the
-// settings file and the spawn's command-line flags always agree: permission
+// spawnToolLists renders one spawn's tool decisions in one place: permission
 // grants and channel tools, plus whatever the run's attached MCP applications
 // allow or deny on top. Applications.ArgDeny is the one exception and is added
 // by buildSpawnArgsWithChannelConfig alone.
@@ -391,21 +379,17 @@ func isLegacyClaudeSpawner(sp *ent.Spawner) bool {
 }
 
 // buildSpawnArgsWithChannelConfig assembles the final argv, including the
-// permission flags. allow and deny are passed as --allowedTools and
-// --disallowedTools because the settings file is not a reliable carrier: Claude
-// Code applies permissions.allow from .claude/settings.json only in a workspace
-// that has been trusted, and a stage worktree is created fresh, so it never has
-// been. The CLI is explicit about it — "Ignoring N permissions.allow entries
-// from .claude/settings.json: this workspace has not been trusted" — and
-// discards every entry. Command-line flags carry no such condition.
+// permission flags. The flags are the only carrier of allow and deny. A
+// .claude/settings.json in the working folder would be a poor one: an agent can
+// commit it, and Claude Code ignores its permissions.allow in a folder nobody has
+// trusted, such as a fresh worktree.
 //
-// Verified 2026-09-05 in an untrusted directory: a settings file allowing Write
-// leaves Write blocked ("Permission not granted, session non-interactive"),
-// while --allowedTools Write lets the same call through.
+// Verified 2026-12-26 with Claude Code 2.1.358 in an untrusted folder:
+// --disallowedTools alone blocks a plain tool, a Bash(prefix:*) rule and an mcp__
+// tool, also against --allowedTools, in a subagent, and when a hook allows the call.
 //
-// Applications.ArgDeny joins the deny flag here and nowhere else: Claude Code
-// skips parenthesised mcp__ rules in settings.json, and `claude doctor` reports
-// them as invalid.
+// Applications.ArgDeny joins the deny flag here: Claude Code honours
+// parenthesised mcp__ rules on the flag only.
 func buildSpawnArgsWithChannelConfig(opts SpawnAgentOptions, channelCfgPath string, allow, deny []string) []string {
 	deny = slices.Concat(deny, opts.Applications.ArgDeny)
 	args := BuildSpawnArgs(opts)
@@ -555,112 +539,6 @@ func BuildSpawnEnv(opts SpawnAgentOptions) []string {
 	return env
 }
 
-func writeSettingsFile(cwd string, allow, deny []string) (string, bool, bool, error) {
-	if len(allow) == 0 && len(deny) == 0 {
-		return "", false, false, nil
-	}
-	claudeDir := filepath.Join(cwd, ".claude")
-	settingsPath := filepath.Join(claudeDir, "settings.json")
-	if _, err := os.Stat(settingsPath); os.IsNotExist(err) {
-		if err := os.MkdirAll(claudeDir, 0o700); err != nil {
-			return "", false, false, fmt.Errorf("writeSettingsFile: mkdir .claude: %w", err)
-		}
-		permsMap := map[string]any{"allow": allow}
-		if len(deny) > 0 {
-			permsMap["deny"] = deny
-		}
-		settings := map[string]any{
-			"permissions":       permsMap,
-			"_dashboardManaged": true,
-		}
-		data, _ := json.MarshalIndent(settings, "", "  ")
-		if err := os.WriteFile(settingsPath, data, 0o600); err != nil {
-			return "", false, false, fmt.Errorf("writeSettingsFile: write: %w", err)
-		}
-		return settingsPath, true, false, nil
-	}
-	slog.Warn("settings.json is not dashboard-managed — merging into settings.local.json", "path", settingsPath)
-	localPath := filepath.Join(claudeDir, "settings.local.json")
-	var existing map[string]any
-	if data, err := os.ReadFile(localPath); err == nil {
-		_ = json.Unmarshal(data, &existing)
-	}
-	if existing == nil {
-		existing = map[string]any{}
-	}
-	existingPerms, _ := existing["permissions"].(map[string]any)
-	if existingPerms == nil {
-		existingPerms = map[string]any{}
-	}
-	existingAllow, _ := existingPerms["allow"].([]any)
-	existingSet := make(map[string]bool, len(existingAllow))
-	for _, e := range existingAllow {
-		if s, ok := e.(string); ok {
-			existingSet[s] = true
-		}
-	}
-	var newEntries []string
-	for _, entry := range allow {
-		if !existingSet[entry] {
-			newEntries = append(newEntries, entry)
-		}
-	}
-	// Union deny entries the same way allow entries are unioned.
-	existingDeny, _ := existingPerms["deny"].([]any)
-	existingDenySet := make(map[string]bool, len(existingDeny))
-	for _, e := range existingDeny {
-		if s, ok := e.(string); ok {
-			existingDenySet[s] = true
-		}
-	}
-	var newDenyEntries []string
-	for _, entry := range deny {
-		if !existingDenySet[entry] {
-			newDenyEntries = append(newDenyEntries, entry)
-		}
-	}
-	if len(newEntries) == 0 && len(newDenyEntries) == 0 {
-		return localPath, false, true, nil
-	}
-	merged := make([]any, 0, len(existingAllow)+len(newEntries))
-	merged = append(merged, existingAllow...)
-	for _, e := range newEntries {
-		merged = append(merged, e)
-	}
-	existingPerms["allow"] = merged
-	if len(newDenyEntries) > 0 {
-		mergedDeny := make([]any, 0, len(existingDeny)+len(newDenyEntries))
-		mergedDeny = append(mergedDeny, existingDeny...)
-		for _, e := range newDenyEntries {
-			mergedDeny = append(mergedDeny, e)
-		}
-		existingPerms["deny"] = mergedDeny
-	}
-	existing["permissions"] = existingPerms
-	existing["_dashboardManagedAllows"] = newEntries
-	if err := os.MkdirAll(claudeDir, 0o700); err != nil {
-		return "", false, false, fmt.Errorf("writeSettingsFile: mkdir .claude (local): %w", err)
-	}
-	data, _ := json.MarshalIndent(existing, "", "  ")
-	if err := os.WriteFile(localPath, data, 0o600); err != nil {
-		return "", false, false, fmt.Errorf("writeSettingsFile: write local: %w", err)
-	}
-	return localPath, true, true, nil
-}
-
-func ShouldCleanSettingsFile(path string) bool {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
-	var parsed map[string]any
-	if err := json.Unmarshal(data, &parsed); err != nil {
-		return false
-	}
-	managed, _ := parsed["_dashboardManaged"].(bool)
-	return managed
-}
-
 // stderrLogger forwards lines written to stderr of a spawned agent to slog.Warn.
 type stderrLogger struct{ prefix string }
 
@@ -682,7 +560,7 @@ func buildTaskAPI(opts SpawnAgentOptions) *channelconfig.TaskAPI {
 	return &channelconfig.TaskAPI{URL: opts.MCPUrl + mcp.EndpointPath, Token: opts.TaskAPIToken}
 }
 
-// taskAPIAllow returns the settings allow entries for the dashboard-tasks MCP
+// taskAPIAllow returns the allow entries for the dashboard-tasks MCP
 // server, or nil when this spawn reaches no such server — the gate is
 // buildTaskAPI, so the entries appear exactly when the config entry does.
 func taskAPIAllow(opts SpawnAgentOptions) []string {
@@ -710,18 +588,8 @@ func SpawnStageAgent(opts SpawnAgentOptions) (SpawnResult, error) {
 		cwd = *opts.Task.WorktreePath
 	}
 	allowGitPush := IsGitPushAllowed(opts.Task, opts.AllowGitPush)
-	// Resolved once and used twice: as the spawn's permission flags, which are
-	// what actually binds, and as the settings file, which still helps in a
-	// workspace the user has trusted and is harmless where it is ignored.
 	spawnAllow, spawnDeny := spawnToolLists(opts, allowGitPush)
-	settingsPath, wrote, isLocal, err := writeSettingsFile(cwd, spawnAllow, spawnDeny)
-	if err != nil {
-		if !taskcontrol.IsAllowAll(opts.Task.Autonomy) {
-			return SpawnResult{}, fmt.Errorf("writeSettingsFile: %w", err)
-		}
-		// Allow-all autonomy needs no allow-list file — a write failure here is harmless.
-		slog.Warn("writeSettingsFile failed — continuing without pre-approved allow-list", "err", err)
-	}
+	removeOldSettings(context.Background(), cwd)
 
 	// Write a temp MCP config file so the spawned agent gets the dashboard-channel MCP server.
 	// Failures are non-fatal: the agent runs without the channel bridge rather than refusing to spawn.
@@ -762,60 +630,6 @@ func SpawnStageAgent(opts SpawnAgentOptions) (SpawnResult, error) {
 		if channelCfgPath != "" {
 			_ = os.Remove(channelCfgPath)
 		}
-		if !wrote || settingsPath == "" {
-			return
-		}
-		if isLocal {
-			cleanupLocalSettingsEntries(settingsPath)
-		} else if ShouldCleanSettingsFile(settingsPath) {
-			_ = os.Remove(settingsPath)
-		}
 	}
-	return SpawnResult{PID: cmd.Process.Pid, Cwd: cwd, SettingsPath: settingsPath, Cleanup: cleanup}, nil
-}
-
-func cleanupLocalSettingsEntries(localPath string) {
-	data, err := os.ReadFile(localPath)
-	if err != nil {
-		return
-	}
-	var parsed map[string]any
-	if err := json.Unmarshal(data, &parsed); err != nil {
-		return
-	}
-	managed, _ := parsed["_dashboardManagedAllows"].([]any)
-	if len(managed) == 0 {
-		return
-	}
-	managedSet := make(map[string]bool, len(managed))
-	for _, e := range managed {
-		if s, ok := e.(string); ok {
-			managedSet[s] = true
-		}
-	}
-	delete(parsed, "_dashboardManagedAllows")
-	if perms, ok := parsed["permissions"].(map[string]any); ok {
-		if allow, ok := perms["allow"].([]any); ok {
-			var filtered []any
-			for _, e := range allow {
-				if s, ok := e.(string); !ok || !managedSet[s] {
-					filtered = append(filtered, e)
-				}
-			}
-			if len(filtered) == 0 {
-				delete(perms, "allow")
-			} else {
-				perms["allow"] = filtered
-			}
-			if len(perms) == 0 {
-				delete(parsed, "permissions")
-			}
-		}
-	}
-	if len(parsed) == 0 {
-		_ = os.Remove(localPath)
-		return
-	}
-	out, _ := json.MarshalIndent(parsed, "", "  ")
-	_ = os.WriteFile(localPath, out, 0o600)
+	return SpawnResult{PID: cmd.Process.Pid, Cwd: cwd, Cleanup: cleanup}, nil
 }

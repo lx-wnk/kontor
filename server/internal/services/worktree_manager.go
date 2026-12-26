@@ -228,6 +228,10 @@ func (m *WorktreeManager) RemoveWorktree(ctx context.Context, taskID string, for
 	}
 
 	if out, err := m.runner.Remove(ctx, task.Cwd, path, force); err != nil {
+		// Git refuses these without --force, however clean they are.
+		if !force && strings.Contains(strings.ToLower(out), "containing submodules") {
+			return ErrWorktreeDirty
+		}
 		return fmt.Errorf("remove_worktree: git worktree remove: %s: %w", strings.TrimSpace(out), err)
 	}
 

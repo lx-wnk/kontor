@@ -11,12 +11,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/lx-wnk/kontor/server/internal/apierr"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
-	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/taskwork"
 )
-
-// agentSettingsPath is the file Kontor puts into a worktree for the length of a run.
-const agentSettingsPath = ".claude/settings.json"
 
 // taskChanges is hand-kept in parity with TaskChanges in
 // src/features/pipeline/taskWork.ts.
@@ -112,15 +108,6 @@ func (h *Handler) getChanges(w http.ResponseWriter, r *http.Request) error {
 	}
 	if res.Reason != "" {
 		res.Reason += " Only uncommitted changes are shown."
-	}
-
-	if (busy || hasRunIn(runs, "awaiting_user")) && work.HasWorktree &&
-		pipeline.ShouldCleanSettingsFile(filepath.Join(work.Dir, agentSettingsPath)) {
-		res.Files = slices.DeleteFunc(res.Files, func(f taskwork.ChangedFile) bool { return f.Path == agentSettingsPath })
-		if i := slices.Index(res.Dirty, agentSettingsPath); i >= 0 {
-			res.Dirty = slices.Delete(res.Dirty, i, i+1)
-			res.DirtyCount--
-		}
 	}
 	return jsonReply(w, http.StatusOK, res)
 }

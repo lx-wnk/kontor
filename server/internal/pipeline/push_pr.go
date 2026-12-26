@@ -28,7 +28,7 @@ func (o *PipelineOrchestrator) decideFinalizationTransition(ctx context.Context,
 	if !o.finalizationPushes(task) {
 		return DoneTransition{Output: output}
 	}
-	// The agent has exited; its spawn artefacts (.claude/settings.json) would otherwise read as uncommitted work below.
+	// The agent has exited; what its start left in the worktree would otherwise read as uncommitted work below.
 	o.spawnCleanups.release(run.ID)
 
 	if o.opts.PushFn != nil {

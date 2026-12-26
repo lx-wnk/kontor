@@ -592,6 +592,16 @@ describe('the state the user looked at', () => {
     expect(sent.map(s => s.body)).toEqual([{ expectedHead: 'b2' }])
   })
 
+  it('says that a missing worktree folder is not in the recovery copy', async () => {
+    task = makeTask({ worktreePath: '/wt/my-task' })
+    changes = makeChanges({ hasWorktree: false })
+    const w = await open()
+    await click(w, 'Discard…')
+    const panel = w.get('[data-testid="discard-panel"]').text()
+    expect(panel).toContain('The worktree folder is missing')
+    expect(panel).not.toContain('and the uncommitted files')
+  })
+
   it('stays in the open discard panel until the server says it is outdated', async () => {
     const w = await open()
     await click(w, 'Discard…')

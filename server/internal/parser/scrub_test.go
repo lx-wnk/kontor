@@ -44,3 +44,21 @@ func TestScrubSecrets_MultiplePatterns(t *testing.T) {
 	require.NotContains(t, out, "mykey123")
 	require.NotContains(t, out, strings.Repeat("x", 32))
 }
+
+func TestScrubKnownSecrets_Assignments(t *testing.T) {
+	const pat = "github_pat_" + "11ABCDEFG0abcdefghijkl_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	for in, want := range map[string]string{
+		"AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG": "AWS_[REDACTED]",
+		"Authorization: Bearer abc.def":               "[REDACTED]",
+		"authorization: basic dXNlcjpwYXNz":           "[REDACTED]",
+		`{"Authorization": "Bearer abc"}`:             `{"[REDACTED]`,
+		"DB_PASSWORD=hunter2 next":                    "DB_[REDACTED] next",
+		"clone with " + pat + " now":                  "clone with [REDACTED] now",
+
+		"server/internal/token.go:42:5: undefined: Foo": "server/internal/token.go:42:5: undefined: Foo",
+		"src/password.ts:7:1 error":                     "src/password.ts:7:1 error",
+		"expected token:\n  func main()":                "expected token:\n  func main()",
+	} {
+		require.Equal(t, want, ScrubKnownSecrets(in))
+	}
+}

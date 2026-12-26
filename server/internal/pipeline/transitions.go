@@ -250,6 +250,8 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 				Stage:       sr.Stage,
 				Iteration:   sr.Iteration + 1,
 				SessionName: BuildSessionName(task.Slug, sr.Stage, sr.Iteration+1),
+
+				PendingUserPrompt: unheardPrompt(sr),
 			})
 			if err != nil {
 				return nil, nil, nil, fmt.Errorf("applyTransition.iterate.createRun: %w", err)

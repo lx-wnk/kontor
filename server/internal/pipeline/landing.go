@@ -7,7 +7,6 @@ import (
 	"maps"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -85,7 +84,7 @@ func (o *PipelineOrchestrator) OpenPullRequest(ctx context.Context, taskID, expe
 				return nil, refuseLanding("The pull request %s is open, but Kontor could not record it: %s", url, err)
 			}
 			// Without force: git then refuses a worktree that holds a repository of its own.
-			o.cleanupTerminalWorktree(ctx, task, false)
+			o.cleanupTerminalWorktree(ctx, task)
 			return map[string]any{"branch": work.Branch, "head": work.HeadSHA, "url": url}, nil
 		})
 }
@@ -167,7 +166,7 @@ func (o *PipelineOrchestrator) checkAndDo(ctx context.Context, task *ent.Task, e
 		return nil, staleWork()
 	}
 	if work.HasWorktree {
-		hidden, err := hiddenFiles(ctx, work.Dir)
+		hidden, err := taskwork.HiddenFiles(ctx, work.Dir)
 		if err != nil {
 			return nil, refuseLanding("Kontor could not read this task's work: %s", err)
 		}
@@ -178,27 +177,6 @@ func (o *PipelineOrchestrator) checkAndDo(ctx context.Context, task *ent.Task, e
 		}
 	}
 	return do(ctx, task, work)
-}
-
-// hiddenFiles lists the files in dir marked assume-unchanged or skip-worktree.
-// git status, git add and git worktree remove all pass over changes to them.
-func hiddenFiles(ctx context.Context, dir string) ([]string, error) {
-	out, err := landingGit(ctx, dir, "ls-files", "-v", "-z")
-	if err != nil {
-		return nil, err
-	}
-	var files []string
-	for _, entry := range nulFields(out) {
-		tag, name, _ := strings.Cut(entry, " ")
-		if tag != "S" && tag == strings.ToUpper(tag) {
-			continue
-		}
-		// A sparse checkout marks the files it leaves out.
-		if _, err := os.Lstat(filepath.Join(dir, name)); !errors.Is(err, os.ErrNotExist) {
-			files = append(files, name)
-		}
-	}
-	return files, nil
 }
 
 // hasWriter reports whether an agent or the final push may still write to the
@@ -295,6 +273,11 @@ func newGitlinks(ctx context.Context, dir, head, tree string) ([]string, error) 
 // removeWork removes the task's worktree and, if Kontor created it, the branch.
 // It returns a sentence for what is still there.
 func (o *PipelineOrchestrator) removeWork(ctx context.Context, task *ent.Task, work *taskwork.Work, force bool) []string {
+	defer o.lockWorktree(task.ID)()
+	// The cleanup of the finished run may just have removed the worktree.
+	if fresh, err := o.opts.TaskRepo.GetByID(ctx, task.ID); err == nil {
+		task = fresh
+	}
 	// Also when the folder is gone: git still counts the branch as checked out there.
 	if task.WorktreePath != nil && *task.WorktreePath != "" {
 		if o.opts.CheckpointerStopFn != nil {

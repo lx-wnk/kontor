@@ -64,7 +64,7 @@ func TestCheckpointerStopFn_FiresBeforeWorktreeRemoval(t *testing.T) {
 		func(string, string) {},
 		func(string) { stops.Add(1) })
 
-	task := seedTaskWithWorktree(t, ctx, taskRepo, "cp-stop", "implementation")
+	task := seedTaskWithWorktree(t, ctx, taskRepo, "cp-stop", "cancelled")
 	orch.NotifyTaskTerminated(ctx, task.ID, "cancelled")
 
 	require.Equal(t, int32(1), stops.Load(), "CheckpointerStopFn must fire on terminal cleanup")

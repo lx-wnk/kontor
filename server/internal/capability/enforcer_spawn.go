@@ -11,10 +11,10 @@ type AllowEntry struct {
 	Pattern string
 }
 
-// SpawnEnforcer turns decisions into the allow list written into a spawned
-// agent's settings file.
+// SpawnEnforcer turns decisions into the allow list a spawned agent gets as
+// --allowedTools.
 //
-// It is the one enforcement point that cannot ask: the file is written before
+// It is the one enforcement point that cannot ask: the list is fixed before
 // the process starts, so EffectAsk resolves to omission and the agent falls
 // back to its own permission prompt.
 type SpawnEnforcer struct{}

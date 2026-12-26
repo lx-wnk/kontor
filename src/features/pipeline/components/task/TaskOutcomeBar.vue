@@ -388,7 +388,10 @@ const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
             </li>
           </ul>
         </li>
-        <li>Kontor keeps a recovery copy of the commits and the uncommitted files.</li>
+        <li>Kontor keeps a recovery copy of the commits{{ discarding.hasWorktree ? ' and the uncommitted files' : '' }}.</li>
+        <li v-if="!discarding.hasWorktree && task?.worktreePath" class="text-warning-text">
+          The worktree folder is missing, so uncommitted files in it are not in the copy.
+        </li>
         <li v-if="discarding.hasWorktree" class="text-warning-text">
           Not in the copy: ignored files such as .env or build output. They are lost.
         </li>

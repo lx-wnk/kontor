@@ -114,6 +114,19 @@ describe('worktreePanel', () => {
     })
   })
 
+  it('asks about submodules when git refuses to remove a clean worktree', async () => {
+    setStatus({ branch: 'feat/foo', dirty: false, fileCount: 0, ahead: 0, behind: 0 })
+    removeMock.mockResolvedValueOnce(409)
+    const wrapper = mount(WorktreePanel, {
+      props: { taskId: 't1', worktreePath: '/home/user/worktrees/task1', active: true },
+    })
+    await flushPromises()
+    await wrapper.find('[data-testid="worktree-remove-btn"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('commits made only there')
+    expect(wrapper.text()).not.toContain('Discard 0')
+  })
+
   describe('create-when-absent', () => {
     it('shows Create worktree button when worktreePath is null', () => {
       const wrapper = mount(WorktreePanel, {

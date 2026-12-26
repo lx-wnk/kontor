@@ -68,7 +68,7 @@ func seedTaskWithWorktree(t *testing.T, ctx context.Context, taskRepo repo.TaskR
 	return task
 }
 
-// TestTerminalCleanup_DoneRemovesWorktree proves that completing a task force-
+// TestTerminalCleanup_DoneRemovesWorktree proves that completing a task
 // removes its worktree, clears WorktreePath, and records a worktree_removed audit
 // event — freeing the source branch for reuse.
 func TestTerminalCleanup_DoneRemovesWorktree(t *testing.T) {
@@ -87,7 +87,7 @@ func TestTerminalCleanup_DoneRemovesWorktree(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, int32(1), spy.calls.Load(), "RemoveWorktreeFn must fire once on done")
-	require.True(t, spy.force.Load(), "terminal cleanup must force-remove")
+	require.False(t, spy.force.Load(), "git must be able to refuse")
 
 	updated, err := taskRepo.GetByID(ctx, task.ID)
 	require.NoError(t, err)
@@ -106,19 +106,19 @@ func TestTerminalCleanup_DoneRemovesWorktree(t *testing.T) {
 }
 
 // TestTerminalCleanup_CancelRemovesWorktree proves NotifyTaskTerminated (the
-// shared cancel path for REST + MCP) force-removes the worktree.
+// shared cancel path for REST + MCP) removes the worktree.
 func TestTerminalCleanup_CancelRemovesWorktree(t *testing.T) {
 	ctx := context.Background()
 	bundle := openSharedBundle(t)
 	spy := &removeWorktreeSpy{}
 	orch, taskRepo := orchWithRemoveFn(t, bundle, spy)
 
-	task := seedTaskWithWorktree(t, ctx, taskRepo, "cancel-cleanup", "implementation")
+	task := seedTaskWithWorktree(t, ctx, taskRepo, "cancel-cleanup", "cancelled")
 
 	orch.NotifyTaskTerminated(ctx, task.ID, "cancelled")
 
 	require.Equal(t, int32(1), spy.calls.Load(), "RemoveWorktreeFn must fire on cancel")
-	require.True(t, spy.force.Load(), "cancel cleanup must force-remove")
+	require.False(t, spy.force.Load(), "git must be able to refuse")
 
 	updated, err := taskRepo.GetByID(ctx, task.ID)
 	require.NoError(t, err)
@@ -210,7 +210,7 @@ func TestTerminalCleanup_RetainsWorktreeWhenUnpushed(t *testing.T) {
 		func(_ context.Context, _ *ent.Task) bool { return true },
 	)
 
-	task := seedTaskWithWorktree(t, ctx, taskRepo, "retain-unpushed", "implementation")
+	task := seedTaskWithWorktree(t, ctx, taskRepo, "retain-unpushed", "cancelled")
 	orch.NotifyTaskTerminated(ctx, task.ID, "cancelled")
 
 	require.Equal(t, int32(0), spy.calls.Load(), "RemoveWorktreeFn must NOT fire when HasUnpushedWorkFn returns true")
@@ -232,7 +232,7 @@ func TestTerminalCleanup_RemovesWorktreeWhenNoPendingWork(t *testing.T) {
 		func(_ context.Context, _ *ent.Task) bool { return false },
 	)
 
-	task := seedTaskWithWorktree(t, ctx, taskRepo, "remove-clean", "implementation")
+	task := seedTaskWithWorktree(t, ctx, taskRepo, "remove-clean", "cancelled")
 	orch.NotifyTaskTerminated(ctx, task.ID, "cancelled")
 
 	require.Equal(t, int32(1), spy.calls.Load(), "RemoveWorktreeFn must fire when HasUnpushedWorkFn returns false")
@@ -262,7 +262,7 @@ func TestTerminalCleanup_VanishedWorktreeClearsPath(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	task := seedTaskWithWorktree(t, ctx, taskRepo, "vanished-cleanup", "implementation")
+	task := seedTaskWithWorktree(t, ctx, taskRepo, "vanished-cleanup", "cancelled")
 	// Overwrite WorktreePath with a path that does not exist on disk.
 	nonExistentPath := filepath.Join(t.TempDir(), "does-not-exist")
 	_, err = taskRepo.Update(ctx, task.ID, repo.UpdateTaskInput{WorktreePath: &nonExistentPath})
