@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -48,8 +50,9 @@ func TestLandingRoutes(t *testing.T) {
 	bundle, err := db.Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = bundle.Close() })
+	t.Setenv("HOME", t.TempDir())
 	taskRepo := repo.NewTaskRepo(bundle.Client)
-	task, err := taskRepo.Create(t.Context(), repo.CreateTaskInput{Slug: "a", Title: "A", Cwd: t.TempDir(), CurrentStage: "done", Priority: "medium"})
+	task, err := taskRepo.Create(t.Context(), repo.CreateTaskInput{Slug: "a", Title: "A", Cwd: filepath.Join(os.Getenv("HOME"), "repo"), CurrentStage: "done", Priority: "medium"})
 	require.NoError(t, err)
 	orch := &landingOrchestrator{}
 	h := tasks.NewHandler(tasks.Deps{Client: bundle.Client, TaskRepo: taskRepo, SRRepo: repo.NewStageRunRepo(bundle.Client),
@@ -108,13 +111,17 @@ func TestLandingRoutes(t *testing.T) {
 			}
 		})
 	}
-	t.Run("bad request and unknown task", func(t *testing.T) {
+	t.Run("bad request, unknown task, folder outside the home", func(t *testing.T) {
 		orch.got = nil
+		outside, err := taskRepo.Create(t.Context(), repo.CreateTaskInput{Slug: "b", Title: "B", Cwd: t.TempDir(), CurrentStage: "done", Priority: "medium"})
+		require.NoError(t, err)
 		for _, action := range actions {
 			code, _ := post(task.ID, action, "{")
 			require.Equal(t, http.StatusBadRequest, code, action)
 			code, _ = post("none", action, body)
 			require.Equal(t, http.StatusNotFound, code, action)
+			code, _ = post(outside.ID, action, body)
+			require.Equal(t, http.StatusForbidden, code, action)
 		}
 		require.Nil(t, orch.got)
 	})
