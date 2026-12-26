@@ -2,8 +2,9 @@ import type { CloudAccount, CloudSessionView, RemoteCloudAccount, RemoteCloudSes
 import type { Agent, Spawner } from '@/types'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import { fleetFocusKey } from '@/composables/crossLinks'
+import { NEEDS_YOU, NEEDS_YOU_LOAD } from '@/composables/openTask'
 import { useViewState } from '@/composables/useViewState'
 import FleetView from '../FleetView.vue'
 
@@ -30,7 +31,7 @@ const remoteLoaded = ref(true)
 
 vi.mock('@/features/agents', () => ({
   useAgents: () => ({ agents, attentionAgents: ref([]), pendingCapabilityDecisions: ref([]), isLoading: agentsLoading, dismissAgent: vi.fn() }),
-  AgentTriageBand: { name: 'AgentTriageBand', template: '<div data-testid="triage-band" />' },
+  AgentTriageBand: { name: 'AgentTriageBand', props: ['agents', 'notClear'], template: '<div data-testid="triage-band" />' },
 }))
 vi.mock('@/features/cloud', async () => ({
   useCloudSessions: () => ({ sessions, error: sessionsError, refetch: state.refetch }),
@@ -496,5 +497,24 @@ describe('fleetView account lookups', () => {
     await flushPromises()
     expect(state.refetchAccounts).not.toHaveBeenCalled()
     wrapper.unmount()
+  })
+})
+
+describe('the all-clear claim', () => {
+  const claim = (things: object[], state: string) => {
+    const w = mount(FleetView, {
+      props: { permissionItems: [], focusedSessionId: null },
+      global: { stubs, provide: { [NEEDS_YOU as symbol]: computed(() => things), [NEEDS_YOU_LOAD as symbol]: { state: ref(state), retry: vi.fn() } } },
+    })
+    const notClear = w.getComponent({ name: 'AgentTriageBand' }).props('notClear')
+    w.unmount()
+    return notClear
+  }
+
+  it('is left to the band only when the whole needs-you list is loaded and empty', () => {
+    expect(claim([], 'ready')).toBeUndefined()
+    expect(claim([{ kind: 'task_failed', key: 'task:t1', taskId: 't1' }], 'ready')).toBe('')
+    expect(claim([], 'loading')).toBe('Checking what needs you…')
+    expect(claim([], 'failed')).toBe('Could not load everything that may need you.')
   })
 })

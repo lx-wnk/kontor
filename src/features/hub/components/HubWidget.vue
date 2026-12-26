@@ -448,7 +448,6 @@ const labels = computed(() => {
 })
 
 const running = computed(() => placed.value.filter(p => p.state === 'working' || p.state === 'replied').length)
-const waiting = computed(() => placed.value.filter(p => p.needsOperator).length)
 const kontorState = computed(() => kontorAgent.value ? agentDisplayStatus(kontorAgent.value) : 'off')
 const kontorPage = computed(() => pageWithWidget(layout.value, KONTOR_WIDGET))
 // Why Kontor cannot be reached, or null when it can. A 404'd chunk (the server was rebuilt under an
@@ -707,7 +706,6 @@ watch(hubFocusRequest, (target) => {
         :agents="placed"
         :level="level"
         :running="running"
-        :waiting="waiting"
         :needs-you="dockedQueue.length"
         :core-title="coreTitle"
         :core-disabled="!!kontorBlock"

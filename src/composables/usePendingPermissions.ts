@@ -27,7 +27,7 @@ export function folderName(cwd: string): string {
 
 // The agent working the task carries the resolved Kontor project name, so the
 // item matches the agent card; without one, the task folder is all there is.
-function projectNameFromTask(task: PipelineTask, agents: readonly Agent[]): string {
+export function projectNameFromTask(task: PipelineTask, agents: readonly Agent[]): string {
   const agent = agents.find(a => a.pipelineTaskId === task.id)
   return friendlyProjectName(agent?.projectName ?? folderName(task.cwd))
 }

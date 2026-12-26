@@ -1,9 +1,10 @@
 import type { Ref } from 'vue'
 import type { NextThing } from '../composables/useNextThing'
+import type { NeedsYouState } from '@/composables/openTask'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
-import { NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_QUEUES, OPEN_TASK, PENDING_PERMISSIONS } from '@/composables/openTask'
+import { NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_LOAD, NEEDS_YOU_QUEUES, OPEN_TASK, PENDING_PERMISSIONS } from '@/composables/openTask'
 
 const items = ref<NextThing[]>([
   { kind: 'permission', key: 'permission:t1', since: '2026-11-19T10:00:00Z', taskId: 't1', taskTitle: 'First', projectName: 'Dashboard', stage: 'implementation', title: 'First', why: 'w' },
@@ -32,7 +33,7 @@ const { default: NeedsYouQueue } = await import('../components/NeedsYouQueue.vue
 // App.vue is the one owner of usePendingPermissions(tasks) (SSOT) — every
 // mount here provides a fresh stand-in instead of letting the component reach
 // for a second, out-of-sync cache.
-function mountQueue(variant: 'docked' | 'strip' | 'card', overrides: { queues?: Ref<number>, openTask?: (taskId: string) => void, refresh?: () => void, kinds?: NextThing['kind'][], focused?: string | null } = {}) {
+function mountQueue(variant: 'docked' | 'strip' | 'card', overrides: { queues?: Ref<number>, openTask?: (taskId: string) => void, refresh?: () => void, kinds?: NextThing['kind'][], focused?: string | null, state?: NeedsYouState, retry?: () => void } = {}) {
   return mount(NeedsYouQueue, {
     props: { variant, kinds: overrides.kinds },
     global: {
@@ -42,6 +43,7 @@ function mountQueue(variant: 'docked' | 'strip' | 'card', overrides: { queues?: 
         [OPEN_TASK]: overrides.openTask ?? vi.fn(),
         [NEEDS_YOU_FOCUS]: ref(overrides.focused ?? null),
         [NEEDS_YOU_QUEUES]: overrides.queues ?? ref(0),
+        [NEEDS_YOU_LOAD]: { state: ref(overrides.state ?? 'ready'), retry: overrides.retry ?? vi.fn() },
       },
     },
   })
@@ -155,7 +157,7 @@ describe('needsYouQueue', () => {
     const w = mount(NeedsYouQueue, {
       props: { variant: 'docked' },
       attachTo: document.body,
-      global: { provide: { [NEEDS_YOU]: computed(() => items.value), [PENDING_PERMISSIONS]: { items: ref([]), refresh: vi.fn() }, [OPEN_TASK]: vi.fn(), [NEEDS_YOU_FOCUS]: focused, [NEEDS_YOU_QUEUES]: ref(0) } },
+      global: { provide: { [NEEDS_YOU]: computed(() => items.value), [PENDING_PERMISSIONS]: { items: ref([]), refresh: vi.fn() }, [OPEN_TASK]: vi.fn(), [NEEDS_YOU_FOCUS]: focused, [NEEDS_YOU_QUEUES]: ref(0), [NEEDS_YOU_LOAD]: { state: ref('ready'), retry: vi.fn() } } },
     })
     focused.value = 'permission:p2'
     await nextTick()
@@ -186,5 +188,32 @@ describe('needsYouQueue card variant', () => {
     await nextTick()
     expect(w.find('li').exists()).toBe(false)
     expect(w.get('[data-testid="needs-you-empty"]').text()).toContain('Nothing is waiting for you')
+  })
+})
+
+describe('needsYouQueue without a complete list', () => {
+  it('claims nothing while the data loads', () => {
+    items.value = []
+    for (const variant of ['card', 'docked'] as const) {
+      const w = mountQueue(variant, { state: 'loading' })
+      expect(w.get('[data-testid="needs-you-unknown"]').text()).toBe('Checking what needs you…')
+      expect(w.find('[data-testid="needs-you-empty"]').exists()).toBe(false)
+      expect(w.find('[data-testid="stub-next"]').exists()).toBe(false)
+      w.unmount()
+    }
+  })
+
+  it('says a load failed, also next to a list, and offers to try again', async () => {
+    const retry = vi.fn()
+    items.value = [perm('t1')]
+    const w = mountQueue('card', { state: 'failed', retry })
+    expect(w.findAll('li')).toHaveLength(1)
+    expect(w.get('[data-testid="needs-you-unknown"]').text()).toContain('Could not load everything that may need you.')
+    items.value = []
+    await nextTick()
+    expect(w.find('[data-testid="needs-you-empty"]').exists()).toBe(false)
+    await w.get('[data-testid="needs-you-retry"]').trigger('click')
+    expect(retry).toHaveBeenCalledOnce()
+    w.unmount()
   })
 })

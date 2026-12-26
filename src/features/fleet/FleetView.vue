@@ -4,10 +4,12 @@ import type { PermissionDecision } from '@/features/pipeline'
 import type { Agent } from '@/types'
 import type { FleetFilter } from '@/utils/agentGroup'
 import { useMediaQuery } from '@vueuse/core'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import AutoApprovingStrip from '@/components/AutoApprovingStrip.vue'
 import ChannelScriptCallout from '@/components/shell/ChannelScriptCallout.vue'
 import { fleetFocusKey } from '@/composables/crossLinks'
+import { bandAgents } from '@/composables/needsYouPlacement'
+import { NEEDS_YOU, NEEDS_YOU_LOAD, NEEDS_YOU_UNKNOWN } from '@/composables/openTask'
 import { useNow } from '@/composables/useNow'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useSpawners } from '@/composables/useSpawners'
@@ -39,6 +41,16 @@ const emit = defineEmits<{
 // autoStart: false, exactly as App.vue calls it: useAgents holds module-level
 // state, so this is the same stream App.vue already started, not a second one.
 const { agents, attentionAgents, pendingCapabilityDecisions, isLoading: agentsLoading } = useAgents({ autoStart: false })
+const needsYou = inject(NEEDS_YOU, computed(() => []))
+const load = inject(NEEDS_YOU_LOAD)
+const band = computed(() => bandAgents(attentionAgents.value, needsYou.value))
+// All clear is a claim about the whole needs-you list, not only about the agents in this band.
+const notClear = computed(() => {
+  if (needsYou.value.length)
+    return ''
+  const state = load?.state.value ?? 'loading'
+  return state === 'ready' ? undefined : NEEDS_YOU_UNKNOWN[state]
+})
 const { sessions, error: sessionsError, refetch: refetchSessions } = useCloudSessions()
 const { accounts, isLoading: accountsLoading, error: accountsError, refetch: refetchAccounts, refresh: refreshAccounts } = useCloudAccounts()
 const { accounts: remoteAccounts, loaded: remoteLoaded, error: remoteError, showArchived, refetch: refetchRemote, refresh: refreshRemote } = useRemoteCloudSessions()
@@ -239,7 +251,8 @@ const accountNotices = computed(() => {
   <div class="fleet" :class="{ 'has-detail': selected }" data-testid="fleet-view" @keydown.esc="onEscape">
     <div class="fleet__main" :inert="!!selected && overlay">
       <AgentTriageBand
-        :agents="attentionAgents"
+        :agents="band"
+        :not-clear="notClear"
         :permission-items="permissionItems"
         :capability-decisions="pendingCapabilityDecisions"
         :focused-session-id="focusedSessionId"

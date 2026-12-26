@@ -28,6 +28,8 @@ const props = defineProps<{
   permissionItems: PermissionItem[]
   capabilityDecisions?: PendingCapabilityDecision[]
   focusedSessionId?: string | null
+  /** Replaces the all-clear line when something else waits or is not loaded; '' leaves it out. */
+  notClear?: string
 }>()
 const emit = defineEmits<{
   select: [agent: Agent]
@@ -615,13 +617,18 @@ watch(() => props.focusedSessionId, (id) => {
     <!-- Empty state. Nothing to do is the normal case, so it stays a quiet line:
          a filled banner here competed with the roster it sits above, and made
          the band look equally loud whether or not anything needed attention. -->
-    <p
-      v-if="isClear"
-      data-testid="triage-all-clear"
-      class="flex items-center gap-1.5 px-0.5 py-1 text-[0.6875rem] text-fg-faint"
-    >
-      <span aria-hidden="true">✓</span>All clear — no agent is waiting on you.
-    </p>
+    <template v-if="isClear">
+      <p
+        v-if="notClear === undefined"
+        data-testid="triage-all-clear"
+        class="flex items-center gap-1.5 px-0.5 py-1 text-[0.6875rem] text-fg-faint"
+      >
+        <span aria-hidden="true">✓</span>All clear — nothing is waiting on you.
+      </p>
+      <p v-else-if="notClear" data-testid="triage-not-clear" class="px-0.5 py-1 text-[0.6875rem] text-fg-mute">
+        {{ notClear }}
+      </p>
+    </template>
 
     <template v-else>
       <!-- Header row -->

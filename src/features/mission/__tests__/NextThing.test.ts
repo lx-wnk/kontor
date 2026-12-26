@@ -2,11 +2,13 @@ import type { NextThing as NextThingItem } from '../composables/useNextThing'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { runAction } from '@/composables/useRunAction'
 import { useAgents, useCapabilityDecisions } from '@/features/agents'
 import { resolvePermissionRequest } from '@/features/pipeline'
 import { sendQuestionAnswer } from '@/utils/answerQuestion'
 import NextThing from '../components/NextThing.vue'
 
+vi.mock('@/composables/useRunAction', () => ({ runAction: vi.fn() }))
 vi.mock('@/features/pipeline', () => ({ resolvePermissionRequest: vi.fn() }))
 vi.mock('@/utils/answerQuestion', () => ({ sendQuestionAnswer: vi.fn() }))
 vi.mock('@/features/agents', () => ({
@@ -355,5 +357,55 @@ describe('nextThing row variant', () => {
     await w.get('[data-testid="mission-open"]').trigger('click')
     expect(w.emitted('open')).toEqual([['t1']])
     expect(w.get('[data-testid="mission-open"]').text()).toBe('Review plan')
+  })
+})
+
+describe('a pipeline task that stopped', () => {
+  const failed: NextThingItem = {
+    kind: 'task_failed',
+    key: 'task:t1',
+    since: '2026-12-26T09:00:00Z',
+    taskId: 't1',
+    taskTitle: 'Ship it',
+    projectName: 'Repo',
+    stage: 'Finalization',
+    title: 'Ship it',
+    detail: 'Failed: git push failed',
+    action: 'retry',
+    why: 'w',
+  }
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  for (const variant of ['row', undefined] as const) {
+    it(`shows the reason and retries through the existing action (${variant ?? 'full'})`, async () => {
+      vi.mocked(runAction).mockReset().mockResolvedValue()
+      const w = mount(NextThing, { props: { next: failed, variant }, global: { stubs } })
+      expect(w.get('[data-testid="mission-detail"]').text()).toBe('Failed: git push failed')
+      expect(w.get('[data-testid="needs-you-put-away"]').attributes('aria-label')).toBe('Put away until the task stops again')
+      await w.get('[data-testid="mission-task-action"]').trigger('click')
+      expect(runAction).not.toHaveBeenCalled() // still guarded
+      await vi.advanceTimersByTimeAsync(500)
+      await w.get('[data-testid="mission-task-action"]').trigger('click')
+      expect(runAction).toHaveBeenCalledWith('t1', 'retry')
+      expect(w.emitted('resolved')).toHaveLength(1)
+      await w.get('[data-testid="mission-open"]').trigger('click')
+      expect(w.emitted('open')).toEqual([['t1']])
+      w.unmount()
+    })
+  }
+
+  it('says why when the server refuses, and offers only Open task without an action', async () => {
+    vi.mocked(runAction).mockReset().mockRejectedValue(new Error('task could not progress'))
+    const w = mount(NextThing, { props: { next: failed, variant: 'row' }, global: { stubs } })
+    await vi.advanceTimersByTimeAsync(500)
+    await w.get('[data-testid="mission-task-action"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(w.get('[data-testid="mission-problem"]').text()).toBe('task could not progress')
+    expect(w.emitted('resolved')).toBeUndefined()
+    await w.setProps({ next: { ...failed, action: undefined } })
+    expect(w.find('[data-testid="mission-task-action"]').exists()).toBe(false)
+    expect(w.get('[data-testid="mission-open"]').text()).toBe('Open task')
+    w.unmount()
   })
 })

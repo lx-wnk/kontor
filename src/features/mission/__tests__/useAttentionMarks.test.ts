@@ -76,6 +76,13 @@ describe('isPutAway', () => {
 })
 
 describe('visibleNextThings', () => {
+  it('brings a task that was put away back when it stops again, whatever the baseline', () => {
+    const marks = new Map([['task:t1', T]])
+    expect(visibleNextThings([item('task_failed', 'task:t1', T)], marks, T)).toEqual([])
+    const again = item('task_failed', 'task:t1', '2026-11-19T10:05:00Z')
+    expect(visibleNextThings([again], marks, '2026-12-01T00:00:00Z')).toEqual([again])
+  })
+
   it('drops only the marked item', () => {
     const list = [item('permission', 'permission:a', T), item('plan', 'plan:b', T), item('question', 'question:c', T)]
     const out = visibleNextThings(list, new Map([['plan:b', T]]), null)
@@ -124,6 +131,20 @@ describe('markSeen', () => {
     await markSeen('failed:s3', T)
     expect(marks.value.has('failed:s3')).toBe(false)
     expect(toastError).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a failed marks load', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is reported until a load works', async () => {
+    const { failed, refetch } = (await freshMarks()).useAttentionMarks()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }))
+    await refetch()
+    expect(failed.value).toBe(true)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ baseline: T, marks: [] }) }))
+    await refetch()
+    expect(failed.value).toBe(false)
   })
 })
 

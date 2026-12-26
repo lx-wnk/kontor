@@ -2,8 +2,10 @@ import type { PermissionItem } from '@/composables/usePendingPermissions'
 import type { HeldQuestion, PendingCapabilityDecision } from '@/sdk.generated'
 import type { Agent, PermissionRequest, PipelineTask } from '@/types'
 import type { DetectedConfirm, DetectedQuestion } from '@/utils/askQuestionScreen'
+import { projectNameFromTask } from '@/composables/usePendingPermissions'
 import { attentionFor } from '@/utils/attention'
 import { formatErrorState } from '@/utils/format'
+import { boardColumnOf, STAGE_LABELS } from '@/utils/stageLabels'
 import { taskAttentionCause } from '@/utils/taskAttentionCause'
 
 /**
@@ -15,7 +17,7 @@ import { taskAttentionCause } from '@/utils/taskAttentionCause'
  * blocked-ness is what makes the answer explainable in one sentence, and an
  * order nobody can explain is one people stop trusting.
  */
-export type NextKind = 'permission' | 'question' | 'dialog' | 'capability' | 'plan' | 'failed' | 'finished'
+export type NextKind = 'permission' | 'question' | 'dialog' | 'capability' | 'task_waiting' | 'plan' | 'task_failed' | 'failed' | 'finished'
 
 export interface NextThing {
   kind: NextKind
@@ -43,12 +45,16 @@ export interface NextThing {
   decision?: PendingCapabilityDecision
   /** What the centre puts in its headline. */
   title?: string
+  /** Why a pipeline task stopped, in words. */
+  detail?: string
+  /** What the server offers to do about that task; undefined leaves only opening it. */
+  action?: 'resume' | 'retry'
   /** Why this one is first, shown verbatim — never a rank number. */
   why: string
 }
 
 /** Lower sorts first. Exported so a new kind has to state its place. */
-export const KIND_RANK: Record<NextKind, number> = { permission: 0, question: 1, dialog: 2, capability: 3, plan: 4, failed: 5, finished: 6 }
+export const KIND_RANK: Record<NextKind, number> = { permission: 0, question: 1, dialog: 2, capability: 3, task_waiting: 4, plan: 5, task_failed: 6, failed: 7, finished: 8 }
 
 export const DOCKED_KINDS: readonly NextKind[] = (Object.keys(KIND_RANK) as NextKind[]).filter(k => k !== 'finished')
 
@@ -61,7 +67,9 @@ export const WHY: Record<NextKind, string> = {
   question: 'An agent asked you something and cannot go on until you reply.',
   dialog: 'A session holds a picker open in its terminal and waits until you answer it there.',
   capability: 'A run is paused until you allow or deny this capability.',
+  task_waiting: 'This task stopped and goes on only after you act.',
   plan: 'Waiting on your approval — nothing is running while it waits.',
+  task_failed: 'This task stopped with an error. Retry it, or open it to see what went wrong.',
   failed: 'The run stopped with an error. Look at it or send the agent a new instruction.',
   finished: 'The agent finished its turn and waits for your next instruction.',
 }
@@ -73,6 +81,32 @@ export function agentOutcome(agent: Agent): 'failed' | 'finished' | null {
   if (kind === 'error')
     return 'failed'
   return kind === 'yourTurn' ? 'finished' : null
+}
+
+function taskAction(task: PipelineTask): NextThing['action'] {
+  const offers = (name: string) => task.availableActions?.some(a => a.action === name && a.enabled)
+  if (offers('resume'))
+    return 'resume'
+  return offers('retry') ? 'retry' : undefined
+}
+
+function taskDetail(task: PipelineTask): string {
+  if (task.latestStageRunStatus === 'failed')
+    return task.failReason ? `Failed: ${task.failReason}` : 'Failed'
+  const cause = taskAttentionCause(task)
+  if (!cause || cause.kind === 'blocked')
+    return 'Paused until you resume it'
+  return cause.title ? `${cause.label}: ${cause.title}` : cause.label
+}
+
+/** Creation time of the newest ended run per routine: an older failed run of the same job is history. */
+function newestEndedJobs(tasks: readonly PipelineTask[]): Map<string, number> {
+  const newest = new Map<string, number>()
+  for (const t of tasks) {
+    if (t.kind === 'job' && t.routineId && (t.currentStage === 'done' || t.latestStageRunStatus === 'failed'))
+      newest.set(t.routineId, Math.max(newest.get(t.routineId) ?? 0, Date.parse(t.createdAt)))
+  }
+  return newest
 }
 
 /**
@@ -178,25 +212,40 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
     })
   }
 
+  // One stop of a task is one item: what is listed above already stands for its task.
+  const listed = new Set(out.map(t => t.taskId).filter(Boolean))
+  const newestJob = newestEndedJobs(tasks)
   for (const task of tasks) {
-    if (taskAttentionCause(task)?.kind !== 'plan_approval')
+    if (listed.has(task.id) || boardColumnOf(task.currentStage) === 'done')
       continue
+    const cause = taskAttentionCause(task)?.kind
+    const plan = cause === 'plan_approval'
+    // Blocked and rate-limited tasks go on by themselves; one with an unsatisfiable dependency never does.
+    if (!plan && !task.needsUser && cause !== 'unsatisfiable')
+      continue
+    const failed = task.latestStageRunStatus === 'failed'
+    if (failed && task.kind === 'job' && task.routineId && Date.parse(task.createdAt) < (newestJob.get(task.routineId) ?? 0))
+      continue
+    listed.add(task.id)
+    const kind = plan ? 'plan' : failed ? 'task_failed' : 'task_waiting'
     out.push({
-      kind: 'plan',
-      key: `plan:${task.id}`,
-      since: task.updatedAt,
+      kind,
+      key: `${plan ? 'plan' : 'task'}:${task.id}`,
+      since: task.needsUserSince ?? task.updatedAt,
       taskId: task.id,
       taskTitle: task.title,
-      projectName: '',
-      stage: task.currentStage,
+      projectName: projectNameFromTask(task, agents),
+      stage: task.kind === 'job' ? 'Scheduled run' : STAGE_LABELS[task.currentStage],
       title: task.title,
-      why: WHY.plan,
+      detail: taskDetail(task),
+      action: plan ? undefined : taskAction(task),
+      why: WHY[kind],
     })
   }
 
   for (const agent of agents) {
     const outcome = agentOutcome(agent)
-    if (!outcome)
+    if (!outcome || (agent.pipelineTaskId && listed.has(agent.pipelineTaskId)))
       continue
     out.push({
       kind: outcome,
@@ -228,8 +277,10 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
   })
 }
 
+const TIMED_KINDS: ReadonlySet<NextKind> = new Set(['task_waiting', 'task_failed', 'failed', 'finished'])
+
 function waitedSince(n: NextThing): number {
-  const at = n.request?.requestedAt ?? n.decision?.requestedAt ?? (n.kind === 'failed' || n.kind === 'finished' ? n.since : undefined)
+  const at = n.request?.requestedAt ?? n.decision?.requestedAt ?? (TIMED_KINDS.has(n.kind) ? n.since : undefined)
   if (!at)
     return Number.MAX_SAFE_INTEGER
   const t = Date.parse(at)

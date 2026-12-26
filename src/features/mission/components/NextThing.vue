@@ -3,10 +3,11 @@ import type { NextThing } from '../composables/useNextThing'
 import type { PermissionDecision } from '@/features/pipeline'
 import type { AnswerIntent } from '@/utils/answerKeys'
 import type { HeldQuestionOutcome } from '@/utils/answerQuestion'
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import ConfirmCard from '@/components/ConfirmCard.vue'
 import HeldQuestionCard from '@/components/HeldQuestionCard.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
+import { runAction } from '@/composables/useRunAction'
 import { toast } from '@/composables/useToast'
 import { AgentTerminalModal, useAgents, useCapabilityDecisions } from '@/features/agents'
 import { resolvePermissionRequest } from '@/features/pipeline'
@@ -21,6 +22,7 @@ const emit = defineEmits<{ resolved: [], open: [taskId: string], putAway: [] }>(
 
 const busy = ref<PermissionDecision | null>(null)
 const answering = ref(false)
+const acting = ref(false)
 const capabilityBusy = ref<'allow' | 'deny' | null>(null)
 // Pinned on click, so the terminal outlives a change of the item shown above it.
 const terminal = ref<{ pid: number, title: string } | null>(null)
@@ -65,6 +67,11 @@ const DECISIONS: Array<{ value: PermissionDecision, label: string, primary?: boo
   { value: 'deny_once', label: 'Deny once' },
 ]
 
+const ACTION_LABELS = { resume: 'Resume', retry: 'Retry' }
+
+const isTask = computed(() => props.next?.kind === 'task_waiting' || props.next?.kind === 'task_failed')
+const putAwayLabel = computed(() => `Put away until ${isTask.value ? 'the task stops again' : 'the agent posts something new'}`)
+
 function putAway() {
   if (guarding.value)
     return
@@ -87,6 +94,25 @@ async function decide(decision: PermissionDecision) {
   }
   finally {
     busy.value = null
+  }
+}
+
+async function runTaskAction() {
+  const n = props.next
+  if (!n?.action || acting.value || guarding.value)
+    return
+  acting.value = true
+  problem.value = ''
+  try {
+    await runAction(n.taskId, n.action)
+    emit('resolved')
+  }
+  catch (e) {
+    problem.value = errorMessage(e, `Could not ${n.action} that task`)
+    toast.error(problem.value)
+  }
+  finally {
+    acting.value = false
   }
 }
 
@@ -171,6 +197,9 @@ async function answer(intent: AnswerIntent) {
       <div data-testid="mission-context" class="small text-fg-soft truncate">
         {{ [next.kind === 'capability' ? next.decision?.context : (next.projectName || next.taskTitle), next.stage, formatRelativeThenDate(next.since)].filter(Boolean).join(' · ') }}
       </div>
+      <p v-if="next.detail" data-testid="mission-detail" class="small need__detail" :class="next.kind === 'task_failed' ? 'text-danger-text' : 'text-fg-soft'" :title="next.detail">
+        {{ next.detail }}
+      </p>
       <p v-if="next.request?.outsideSafeList" class="small text-warning-text">
         Outside the server's safe list: allowing it is a deliberate override.
       </p>
@@ -213,10 +242,18 @@ async function answer(intent: AnswerIntent) {
       <button v-else-if="next.kind === 'failed' || next.kind === 'finished'" type="button" data-testid="mission-open-agent" class="k-btn k-btn--secondary k-btn--sm" @click="openAgent">
         Open agent
       </button>
+      <template v-else-if="isTask">
+        <button type="button" data-testid="mission-open" class="k-btn k-btn--ghost k-btn--sm" @click="emit('open', next.taskId)">
+          Open task
+        </button>
+        <button v-if="next.action" type="button" data-testid="mission-task-action" class="k-btn k-btn--secondary k-btn--sm" :disabled="acting || guarding" @click="runTaskAction">
+          {{ acting ? 'Working…' : ACTION_LABELS[next.action] }}
+        </button>
+      </template>
       <button v-else type="button" data-testid="mission-open" class="k-btn k-btn--secondary k-btn--sm" @click="emit('open', next.taskId)">
         Review plan
       </button>
-      <button type="button" data-testid="needs-you-put-away" aria-label="Put away until the agent posts something new" class="k-btn k-btn--ghost k-btn--sm" :disabled="guarding" @click="putAway">
+      <button type="button" data-testid="needs-you-put-away" :aria-label="putAwayLabel" class="k-btn k-btn--ghost k-btn--sm" :disabled="guarding" @click="putAway">
         Put away
       </button>
     </div>
@@ -238,7 +275,7 @@ async function answer(intent: AnswerIntent) {
     <div :key="next.key" class="rounded-2xl border border-line-strong bg-card p-7 flex flex-col gap-4">
       <div class="flex items-center gap-2.5">
         <span class="font-mono text-[0.625rem] uppercase rounded px-1.5 py-0.5 border border-warning-line text-warning-text">
-          {{ next.kind }}
+          {{ next.kind.replace('_', ' ') }}
         </span>
         <span data-testid="mission-context" class="text-[0.78125rem] text-fg-mute">
           <template v-if="next.kind === 'capability'">{{ next.decision?.context ?? '' }}<span
@@ -265,6 +302,10 @@ async function answer(intent: AnswerIntent) {
           {{ next.title }}
         </template>
       </h3>
+
+      <p v-if="next.detail" data-testid="mission-detail" class="text-[0.8125rem] leading-relaxed break-words" :class="next.kind === 'task_failed' ? 'text-danger-text' : 'text-fg-mute'">
+        {{ next.detail }}
+      </p>
 
       <p v-if="next.request?.outsideSafeList" class="text-[0.8125rem] text-warning-text leading-relaxed">
         This command is outside the server's safe list — allowing it is a deliberate override, not a formality.
@@ -351,6 +392,26 @@ async function answer(intent: AnswerIntent) {
           Open agent
         </button>
       </div>
+      <div v-else-if="isTask" class="flex flex-wrap gap-2 pt-1">
+        <button
+          v-if="next.action"
+          type="button"
+          data-testid="mission-task-action"
+          :disabled="acting || guarding"
+          class="h-9 rounded-lg bg-accent px-4 text-[0.84375rem] font-semibold text-accent-contrast disabled:opacity-60"
+          @click="runTaskAction"
+        >
+          {{ acting ? 'Working…' : ACTION_LABELS[next.action] }}
+        </button>
+        <button
+          type="button"
+          data-testid="mission-open"
+          class="h-9 rounded-lg border border-line-strong px-4 text-[0.84375rem] text-fg-soft"
+          @click="emit('open', next.taskId)"
+        >
+          Open task
+        </button>
+      </div>
       <div v-else class="flex gap-2 pt-1">
         <button
           type="button"
@@ -364,7 +425,7 @@ async function answer(intent: AnswerIntent) {
       <button
         type="button"
         data-testid="needs-you-put-away"
-        aria-label="Put away until the agent posts something new"
+        :aria-label="putAwayLabel"
         :disabled="guarding"
         class="self-end rounded border border-line-strong px-2 py-1 text-[0.75rem] text-fg-mute disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-accent"
         @click="putAway"
@@ -391,6 +452,7 @@ async function answer(intent: AnswerIntent) {
 <style scoped>
 .need { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-8) var(--space-16); align-items: center; }
 .need__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.need__detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .need__code { padding: 0 var(--space-4); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); }
 .need__act { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-8); }
 .need__answer { grid-column: 1 / -1; }

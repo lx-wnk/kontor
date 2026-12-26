@@ -269,6 +269,86 @@ describe('rankNextThings', () => {
     })
   })
 
+  describe('pipeline tasks that wait or failed', () => {
+    const at = '2026-12-26T09:00:00Z'
+    const kinds = (tasks: PipelineTask[], agents: Agent[] = [], items: PermissionItem[] = []) => rankNextThings(items, tasks, agents).map(n => n.key)
+
+    it('lists a failed task with its reason, the time it failed and the retry the server offers', () => {
+      const out = rankNextThings([], [task('t1', {
+        needsUser: true,
+        latestStageRunStatus: 'failed',
+        failReason: 'finalization: git push failed',
+        needsUserSince: at,
+        updatedAt: '2026-12-26T08:00:00Z',
+        availableActions: [{ action: 'retry', enabled: true, primary: true }],
+      })])
+      expect(out).toHaveLength(1)
+      expect(out[0]).toMatchObject({ kind: 'task_failed', key: 'task:t1', since: at, taskId: 't1', title: 'task t1', detail: 'Failed: finalization: git push failed', action: 'retry', stage: 'Implementation', projectName: 'Repo' })
+    })
+
+    it('lists a task that waits for input with the reason in words and resume', () => {
+      const out = rankNextThings([], [task('t1', {
+        needsUser: true,
+        latestStageRunStatus: 'awaiting_user',
+        waitReason: 'review cycle limit (3) reached',
+        availableActions: [{ action: 'resume', enabled: true, primary: true }, { action: 'retry', enabled: false, primary: false }],
+      })])
+      expect(out[0]).toMatchObject({ kind: 'task_waiting', detail: 'Needs input: review cycle limit (3) reached', action: 'resume' })
+    })
+
+    it('lists a held task and one whose dependency can never be met', () => {
+      const out = rankNextThings([], [
+        task('held', { needsUser: true, currentStage: 'on_hold' }),
+        task('stuck', { currentStage: 'ready', isUnsatisfiable: true, blockingUpstreams: [{ slug: 'up', stage: 'cancelled', unsatisfiable: true }] }),
+      ])
+      expect(out.map(n => [n.key, n.detail, n.action])).toEqual([['task:held', 'Paused until you resume it', undefined], ['task:stuck', 'Unsatisfiable: up (cancelled)', undefined]])
+    })
+
+    it('leaves out tasks that go on by themselves and closed ones', () => {
+      expect(kinds([
+        task('run', { latestStageRunStatus: 'running' }),
+        task('limit', { latestStageRunStatus: 'rate_limited' }),
+        task('blocked', { isBlocked: true }),
+        task('done', { currentStage: 'done', isUnsatisfiable: true }),
+        task('cancelled', { currentStage: 'cancelled', needsUser: true }),
+      ])).toEqual([])
+    })
+
+    it('lists a task once: a listed permission, plan or question stands for it', () => {
+      const waiting = { needsUser: true, latestStageRunStatus: 'awaiting_user' } as const
+      expect(kinds([task('p', { ...waiting, hasPendingPermissions: true })], [], [item('p', [req('r1', at)])])).toEqual(['permission:r1'])
+      expect(kinds([task('plan', { ...waiting, currentStage: 'plan_review' })])).toEqual(['plan:plan'])
+      expect(kinds([task('q', waiting)], [agent(1, { pipelineTaskId: 'q', pendingQuestion: colourQuestion } as Partial<Agent>)])).toEqual(['question:s-1'])
+    })
+
+    it('lists a task and its agent once, but keeps an agent whose task needs nothing', () => {
+      const failed = task('t1', { needsUser: true, latestStageRunStatus: 'failed' })
+      const own = agent(1, { pipelineTaskId: 't1', status: 'finished' } as Partial<Agent>)
+      const other = agent(2, { pipelineTaskId: 't2', status: 'finished' } as Partial<Agent>)
+      expect(kinds([failed, task('t2')], [own, other])).toEqual(['task:t1', 'finished:s-2'])
+    })
+
+    // The requests are fetched per task; until they are here, the task itself says that it waits.
+    it('lists a task whose permission requests are not loaded', () => {
+      const out = rankNextThings([], [task('p', { needsUser: true, hasPendingPermissions: true, latestStageRunStatus: 'awaiting_user' })])
+      expect(out[0]).toMatchObject({ kind: 'task_waiting', key: 'task:p', detail: 'Needs permission' })
+    })
+
+    it('lists a failed scheduled job, but only its newest ended run', () => {
+      const job = (id: string, createdAt: string, over: Partial<PipelineTask>) => task(id, { kind: 'job', routineId: 'r', currentStage: 'job' as never, createdAt, ...over })
+      const failed = { needsUser: true, latestStageRunStatus: 'failed' } as const
+      expect(rankNextThings([], [job('a', at, failed)])[0]).toMatchObject({ kind: 'task_failed', stage: 'Scheduled run' })
+      expect(kinds([job('a', at, failed), job('b', '2026-12-26T10:00:00Z', failed)])).toEqual(['task:b'])
+      expect(kinds([job('a', at, failed), job('b', '2026-12-26T10:00:00Z', { currentStage: 'done' })])).toEqual([])
+      expect(kinds([job('a', at, failed), job('b', '2026-12-26T10:00:00Z', { latestStageRunStatus: 'running' })])).toEqual(['task:a'])
+    })
+
+    it('uses keys the server accepts', () => {
+      const out = rankNextThings([], [task('0b9f3f0e-6a51-4b0e-9d5e-2f1f5a7c0d11', { needsUser: true, latestStageRunStatus: 'failed' })])
+      expect(out[0]!.key).toMatch(/^[a-z]{1,31}:[\w.-]{1,128}$/)
+    })
+  })
+
   it('docks every kind but finished', () => {
     expect(DOCKED_KINDS).not.toContain('finished')
     expect([...DOCKED_KINDS].sort()).toEqual(Object.keys(KIND_RANK).filter(k => k !== 'finished').sort())

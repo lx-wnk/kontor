@@ -20,7 +20,6 @@ const props = defineProps<{
   agents: ReadonlyArray<{ agent: Agent, x: number, y: number, state: AgentDisplayStatus, needsOperator: boolean }>
   level: HubLevel
   running: number
-  waiting: number
   needsYou: number
   coreTitle: string
   coreDisabled: boolean
@@ -146,7 +145,7 @@ function labelStyle(pid: number, x: number, y: number, key: string) {
       @click="$emit('core')"
     >
       <b class="text-[0.8125rem] text-fg">Kontor</b>
-      <span class="text-[0.625rem] text-fg-mute">{{ running }} running · {{ waiting }} need you</span>
+      <span class="text-[0.625rem] text-fg-mute">{{ running }} running</span>
       <span
         v-if="needsYou > 0"
         data-testid="hub-core-needs-you"
