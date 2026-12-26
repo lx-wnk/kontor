@@ -268,12 +268,17 @@ func tempIndexFile() (string, error) {
 	return path, nil
 }
 
+// runGit returns git's stdout, or all it printed when it failed.
 func runGit(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	cmd.Env = env
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+	var stdout, stderr strings.Builder
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return stderr.String() + stdout.String(), err
+	}
+	return stdout.String(), nil
 }
 
 func splitLines(s string) []string {

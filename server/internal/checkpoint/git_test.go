@@ -256,3 +256,24 @@ func TestRestore_LeavesFilesBehindASymlinkAlone(t *testing.T) {
 		t.Errorf("data/x.txt = %q, %v", got, err)
 	}
 }
+
+// Git writes warnings and traces to stderr while it succeeds.
+func TestSnapshotAndRestore_IgnoreWhatGitSaysOnStderr(t *testing.T) {
+	dir := initRepo(t)
+	writeFile(t, dir, "kept.txt", "1")
+	t.Setenv("GIT_TRACE", "1")
+	snap, err := checkpoint.Snapshot(context.Background(), dir, "task-err", 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dir, "a-later.txt", "1")
+	if err := checkpoint.Restore(context.Background(), dir, dir, snap.TreeSHA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a-later.txt")); !os.IsNotExist(err) {
+		t.Errorf("a-later.txt is still there: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "kept.txt")); err != nil {
+		t.Error(err)
+	}
+}
