@@ -11,6 +11,7 @@ import (
 
 	"github.com/lx-wnk/kontor/server/internal/api/tasks"
 	"github.com/lx-wnk/kontor/server/internal/config"
+	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/heldquestion"
@@ -103,6 +104,7 @@ func provideOrchestrator(
 	cfg config.Config,
 	settingsSvc *settings.Service,
 	client *ent.Client,
+	writeClient db.WriteClient,
 	tb *sse.TaskBroadcaster,
 	systemPromptRepo repo.SystemPromptRepo,
 	spawnerResolver services.SpawnerResolver,
@@ -116,6 +118,7 @@ func provideOrchestrator(
 	usageGateFiveHourPct func() int,
 	usageGateSevenDayPct func() int,
 	questions *heldquestion.Broker,
+	onPermissionRequest func(taskID string, req *ent.PermissionRequest),
 ) (*pipeline.PipelineOrchestrator, error) {
 	if client == nil {
 		return nil, nil
@@ -151,7 +154,7 @@ func provideOrchestrator(
 
 	orch, err := pipeline.NewOrchestrator(pipeline.OrchestratorOptions{
 		Questions:        questions,
-		Client:           client,
+		Client:           writeClient,
 		TaskRepo:         taskRepo,
 		StageRunRepo:     srRepo,
 		PermissionRepo:   permRepo,
@@ -221,6 +224,7 @@ func provideOrchestrator(
 			}
 			return planusage.RetryResetAfter429(&sample, time.Now(), float64(usageGateFiveHourPct()), float64(usageGateSevenDayPct()))
 		},
+		OnPermissionRequest: onPermissionRequest,
 		// BuildTaskPayload is called inside applyTransitionWrites, bound to the
 		// active transaction, so the returned snapshot reflects the just-applied
 		// writes before tx.Commit(). The result is forwarded to OnTaskChanged

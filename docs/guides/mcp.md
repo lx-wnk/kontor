@@ -56,6 +56,11 @@ Scopes are hierarchical — a higher scope implies all lower ones.
 
 **`keys:manage`** — `list_api_keys`, `create_api_key`, `revoke_api_key`
 
+`cancel_task` and `delete_task` stop the task's running agent. The task's worktree stays on disk when it
+has uncommitted changes or unpushed commits, and is removed otherwise. `delete_task` leaves dependent
+tasks alone. `cancel_task` also cancels those set to follow and stops their agents, but always keeps
+their worktrees.
+
 The four `obsidian_*` tools reach the vault configured under **Settings → Integrations → Obsidian**
 (`server/internal/apps/obsidian`); when that vault is not fully configured (`obsidian.baseURL`,
 `obsidian.vaultRoot`, and `obsidian.apiKey` are a required trio), none of the four are listed in
@@ -101,8 +106,8 @@ on which door the caller used. Set it in the UI under **Settings → Agents → 
 itself: the text is deliberately never put on the wire, because those strings routinely carry
 registry tokens and `tasks:read` is enough to call `list_projects`.
 
-A successful `create_project` publishes a `project_created` event on `/api/projects/stream`, the
-same channel `POST /api/projects` uses, so the dashboard picks the new project up without a reload.
+A successful `create_project` publishes a `project_created` event on the `projects` topic of
+`/api/stream` (and on `/api/projects/stream`), the same channel `POST /api/projects` uses, so the dashboard picks the new project up without a reload.
 
 It is also attributed: an audit event (`project_created`, target `project:<id>`, metadata
 `{slug, source: "mcp_create_project"}`) is written, and a `mcp: project created` line is logged with

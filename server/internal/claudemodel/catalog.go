@@ -22,7 +22,13 @@ const (
 // ids is the server-side mirror of AVAILABLE_MODELS in src/utils/models.ts.
 // Go cannot import TypeScript; catalog_test.go fails when the two drift.
 var ids = map[string]bool{
+	"claude-fable-5-2":  true,
+	"claude-opus-5-6":   true,
+	"claude-sonnet-5-6": true,
+	"claude-haiku-5-5":  true,
 	"claude-fable-5-1":  true,
+	"claude-opus-5-5":   true,
+	"claude-sonnet-5-5": true,
 	"claude-opus-5":     true,
 	"claude-sonnet-5":   true,
 	"claude-opus-4-8":   true,

@@ -1,5 +1,6 @@
 import { onUnmounted, ref, shallowRef } from 'vue'
 import { errorMessage } from '@/utils/errorMessage'
+import { lastDays } from '@/utils/localDay'
 
 const POLL_INTERVAL_MS = 60_000
 
@@ -9,6 +10,8 @@ export interface ModelBreakdown {
   inputTokens: number
   outputTokens: number
   sessions: number
+  /** costUsd leaves out usage of a model without a price. */
+  costUnknown: boolean
 }
 
 export interface ProjectBreakdown {
@@ -18,6 +21,8 @@ export interface ProjectBreakdown {
   inputTokens: number
   outputTokens: number
   sessions: number
+  /** costUsd leaves out usage of a model without a price. */
+  costUnknown: boolean
 }
 
 export interface DayPoint {
@@ -37,6 +42,8 @@ export interface CostSummary {
   byDay: DayPoint[]
   byWeek: WeekPoint[]
   totalUsd: number
+  /** totalUsd leaves out usage of a model without a price. */
+  costUnknown: boolean
   totalInputTokens: number
   totalOutputTokens: number
   from: string
@@ -51,16 +58,13 @@ function emptySummary(): CostSummary {
     byDay: [],
     byWeek: [],
     totalUsd: 0,
+    costUnknown: false,
     totalInputTokens: 0,
     totalOutputTokens: 0,
     from: '',
     to: '',
     updatedAt: 0,
   }
-}
-
-function toDateString(d: Date): string {
-  return d.toISOString().slice(0, 10)
 }
 
 /**
@@ -125,11 +129,7 @@ export function useCostAnalytics() {
     active = true
     // Default range: last 30 days, computed lazily inside start() to avoid module-load date issues
     if (!from.value && !to.value) {
-      const now = new Date()
-      const past = new Date(now)
-      past.setDate(past.getDate() - 30)
-      to.value = toDateString(now)
-      from.value = toDateString(past)
+      ({ from: from.value, to: to.value } = lastDays(30))
     }
     void fetchOnce()
     intervalId = setInterval(fetchOnce, POLL_INTERVAL_MS)

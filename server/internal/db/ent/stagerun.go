@@ -29,6 +29,8 @@ type StageRun struct {
 	SessionName *string `json:"session_name,omitempty"`
 	// Pid holds the value of the "pid" field.
 	Pid *int `json:"pid,omitempty"`
+	// PidStart holds the value of the "pid_start" field.
+	PidStart *string `json:"pid_start,omitempty"`
 	// Status holds the value of the "status" field.
 	Status string `json:"status,omitempty"`
 	// Iteration holds the value of the "iteration" field.
@@ -103,7 +105,7 @@ func (*StageRun) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case stagerun.FieldPid, stagerun.FieldIteration, stagerun.FieldTokensUsed, stagerun.FieldCostCents, stagerun.FieldRetryCount, stagerun.FieldRateLimitRetryCount:
 			values[i] = new(sql.NullInt64)
-		case stagerun.FieldID, stagerun.FieldTaskID, stagerun.FieldStage, stagerun.FieldSessionID, stagerun.FieldSessionName, stagerun.FieldStatus, stagerun.FieldPendingUserPrompt, stagerun.FieldWaitReason:
+		case stagerun.FieldID, stagerun.FieldTaskID, stagerun.FieldStage, stagerun.FieldSessionID, stagerun.FieldSessionName, stagerun.FieldPidStart, stagerun.FieldStatus, stagerun.FieldPendingUserPrompt, stagerun.FieldWaitReason:
 			values[i] = new(sql.NullString)
 		case stagerun.FieldStartedAt, stagerun.FieldEndedAt, stagerun.FieldLastGrantAt, stagerun.FieldNextRetryAt, stagerun.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -160,6 +162,13 @@ func (_m *StageRun) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Pid = new(int)
 				*_m.Pid = int(value.Int64)
+			}
+		case stagerun.FieldPidStart:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field pid_start", values[i])
+			} else if value.Valid {
+				_m.PidStart = new(string)
+				*_m.PidStart = value.String
 			}
 		case stagerun.FieldStatus:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -318,6 +327,11 @@ func (_m *StageRun) String() string {
 	if v := _m.Pid; v != nil {
 		builder.WriteString("pid=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.PidStart; v != nil {
+		builder.WriteString("pid_start=")
+		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")
 	builder.WriteString("status=")

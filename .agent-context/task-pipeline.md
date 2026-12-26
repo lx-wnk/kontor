@@ -9,7 +9,7 @@ The Task Pipeline subsystem (`server/internal/pipeline/`, `server/internal/api/t
 - `stage_prompts.go` — per-stage prompt builders. Each `PromptBundle` consists of `SystemPrompt` and `UserPrompt` strings. User prompts end with a `` ```json `` block defining the output schema contract.
 - `spawner.go` — spawns the stage agent via `SpawnAgentOptions`, writes agent settings, injects dashboard-channel MCP. Supports both native Claude spawns and adapter-based spawns (Ollama, OpenAI, custom). See [ADR-0003](../docs/architecture/adr/0003-pluggable-spawners.md) for the spawner dispatch model.
 - `completion_detector.go` — converts a dead PID + session JSONL into a next/retry/fail decision. Strict per-stage schema validators (`ValidateStageOutput`) with injectable dependencies for tests.
-- `session_reader.go` — reads the last assistant turn from a session JSONL, extracts the `` ```json `` block, falls back to newest-by-mtime session discovery when the stage_run has no `session_id` yet. Scans all known `CLAUDE_CONFIG_DIR` directories.
+- `session_reader.go` — reads the last assistant turn from a session JSONL, extracts the `` ```json `` block, falls back to newest-by-mtime session discovery only for a run spawned before runs named their own session (see *Run Sessions*). Scans all known `CLAUDE_CONFIG_DIR` directories.
 - `session_manager.go` — lightweight wrapper for stage_run mutations; the core `IsPidAlive` check has been extracted to `proc.IsPidAlive` (see [ADR-0009](../docs/architecture/adr/0009-proc-leaf.md)).
 - `types.go` — `StageTransition` sealed interface (concrete types: `NextTransition`, `DoneTransition`, `FailTransition`, `WaitUserTransition`, `IterateTransition`, `OnHoldTransition`, `AsyncRunningTransition`, `RequeueTransition`, `RateLimitedTransition`), `StageContext` with injected side-effect callbacks.
 
@@ -32,6 +32,22 @@ Extracted as separate components to satisfy [ADR-0001](../docs/architecture/adr/
 
 `server/internal/proc/` — leaf package holding `IsPidAlive(pid)`, extracted from the orchestration core because `db/rawrepo` and `api/tasks/{enrich,analyze}_routes.go` needed it without importing the full pipeline. The leaf depends only on stdlib and `platform/` constants. See [ADR-0009](../docs/architecture/adr/0009-proc-leaf.md).
 
+## Stopping an Agent
+
+`server/internal/pipeline/stop_agent.go` is the only place that signals an agent; the time limit, the budgets, the sweeps, the checkpoint revert, cancel, complete, delete and the dependent cascade all go through `stopAgent`/`stopRun`:
+
+- Whatever the agent used since the last tick is booked on the run once it is gone (`bookStoppedRun`), but never on a run that had ended before: a later one may share its session.
+- It signals the process group (SIGTERM, then SIGKILL for whatever is left once the agent has exited or after 3 s) and returns when the agent is gone. An HTTP/ACP adapter call has no recorded PID; it is stopped through its spawn context.
+- `ownsProcess` guards every signal: a PID is reused by the system, so `stage_runs.pid_start` (`proc.StartToken`, written with the PID) must still match. A run without it (from before that column, or unreadable at the spawn) is matched by process group and start time, and only while it has not ended. Liveness for *status* still goes by PID alone (`proc.IsPidAlive`).
+- `cancelOpenStageRuns` writes `cancelled` on the runs **before** it stops the agents, so a tick that sees the exit leaves the run alone. `applyTransitionWrites` refuses to overwrite a `cancelled` run and to record a started agent on a terminal or deleted task; `abandonSpawn` then stops that agent. Every other status promotion that works from a snapshot is conditional (`UpdateStageRunInput.IfStatus`).
+- `recoverRunningStageRuns` stops an own agent that is still alive on a `cancelled` run: the server went down between the write and the stop.
+- `applyTransition` reads before it writes, so `OrchestratorOptions.Client` is the write client (BEGIN IMMEDIATE). On the ordinary one any concurrent commit fails the transaction (SQLITE_BUSY_SNAPSHOT), and a failed "running" transition costs a healthy agent.
+- Cancel and complete go through `NotifyTaskTerminated`; delete through `StopTask`, which cancels the task first but does not cascade to dependents.
+
+## Run Sessions
+
+A native Claude run names its session up front: `--session-id <stage_run id>`, recorded as `session_id` together with the PID. A respawn of the same row that finds no session to resume gets a new ID (`newSessionID`, UUID version 5), because claude refuses one already in use. Never look for "the newest session in the folder": a job runs in the project folder itself, so that file may be the user's own conversation. A later run of the same stage continues the newest session on disk with `--resume <id>` and records that ID, but only when Kontor named it: the ID of one of the task's runs, or a version 5 one (`resolveResumeSessionID`); several runs can therefore share one `session_id`, the newest one owns it (`GetBySessionID`), and `updateTokenUsage` charges each for what followed the run's creation (`parser.SessionUsage(path, run.CreatedAt)`), on every tick and at exit. HTTP/ACP/custom adapters get no such flag.
+
 ## Pluggable LLM Adapters (ADR-0005)
 
 `server/internal/llmadapter/` — leaf package holding `LLMSpawner` and concrete adapters (Claude/Ollama/OpenAI/custom command). Extracted from `pipeline/` to break upward edges (`refine/ → pipeline`, `api/adapters → pipeline`). `stage_handlers.go::Execute` dispatches via `llmadapter.NewLLMSpawnerFromSpawner()` when `spawner.AdapterType` is non-empty. See [ADR-0005](../docs/architecture/adr/0005-llmadapter-leaf.md).
@@ -42,7 +58,7 @@ Extracted as separate components to satisfy [ADR-0001](../docs/architecture/adr/
 
 ## Stage Timeout
 
-`stageTimeoutSeconds` (pipeline_config key, default 1800) is enforced by the orchestrator's tick loop in `progress_guards.go`. If a stage agent's PID is still alive after this many seconds, the orchestrator sends SIGTERM and applies a `fail` transition, freeing its runner slot. Set to `0` to disable. Written via `UPDATE pipeline_config SET value='3600' WHERE key='stageTimeoutSeconds'` (or INSERT if absent).
+`stageTimeoutSeconds` (pipeline_config key, default 1800) is enforced by the orchestrator's tick loop in `progress_guards.go`. If a stage agent's PID is still alive after this many seconds, the orchestrator stops the agent (see *Stopping an Agent*) and applies a `fail` transition, freeing its runner slot. Set to `0` to disable. Written via `UPDATE pipeline_config SET value='3600' WHERE key='stageTimeoutSeconds'` (or INSERT if absent).
 
 ## Auto-Requeue (Self-Healing)
 
@@ -110,11 +126,11 @@ See [ADR-0003](../docs/architecture/adr/0003-pluggable-spawners.md) for full rat
 
 `sweepAwaitingUserRuns()` in `server/internal/pipeline/sweeps.go` reaps `awaiting_user` stage_runs whose agent process has died or whose wallclock time has exceeded the configured limit.
 
-`awaitingUserTimeoutSeconds` (pipeline_config key, default 14400 = 4h) governs the sweep. Two zombie modes are reaped: (1) any `awaiting_user` stage_run whose PID is gone is immediately marked `failed` (stage timeout itself only inspects status='running' runs, so without this sweep dead-PID awaits would stay zombie forever); (2) any `awaiting_user` run whose PID is still alive but whose `started_at` is older than this limit is SIGTERMed and failed — defends against agents that busy-wait via shell polling loops (`until [ -e /tmp/x ]; do sleep N; done`) instead of yielding to the `request_permission` MCP gate. Set to `0` to disable the wallclock branch (the dead-PID branch always runs).
+`awaitingUserTimeoutSeconds` (pipeline_config key, default 14400 = 4h) governs the sweep. Two zombie modes are reaped: (1) any `awaiting_user` stage_run whose PID is gone is immediately marked `failed` (stage timeout itself only inspects status='running' runs, so without this sweep dead-PID awaits would stay zombie forever); (2) any `awaiting_user` run whose PID is still alive but whose `started_at` is older than this limit is stopped and failed — defends against agents that busy-wait via shell polling loops (`until [ -e /tmp/x ]; do sleep N; done`) instead of yielding to the `request_permission` MCP gate. Set to `0` to disable the wallclock branch (the dead-PID branch always runs).
 
 ## Orphan Sweep
 
-`sweepOrphanRuns()` in `server/internal/pipeline/sweeps.go` runs every tick after the awaiting-user sweep and reaps four zombie modes that the status-specific sweepers leave behind: (1) any non-terminal stage_run (any of `pending`/`running`/`awaiting_user`/`on_hold`) whose parent task is parked at `done`/`cancelled`/`on_hold` — covers cancel-cascade and on_hold-cascade leaks where the dependency cascade flips `task.currentStage` without touching the in-flight stage_run; SIGTERMs any live PID and marks failed; (2) any `on_hold` stage_run with a dead PID; (3) any `pending` stage_run that has not been promoted to `running` within 5 minutes (orchestrator-crash escape hatch — healthy pendings transition within milliseconds); (4) any `running` stage_run whose `started_at` predates this orchestrator process — recovers a run left behind by a crashed orchestrator. The verdict comes from `DecideRecovery`, the same authority `recoverRunningStageRuns` uses at startup: a live PID is left alone, a run with a `session_id` is re-queued to `pending` so it can be respawned with `--resume`, and only a run with nothing to resume from is failed. The sweep covers what the startup pass structurally cannot — a run whose process was still alive during recovery and died afterwards. The process-lifetime guard is load-bearing: an HTTP-adapter stage legitimately runs with no local PID (`AsyncRunningTransition{PID: 0}`), so a nil PID alone must never be treated as evidence of a zombie. Combined with the awaiting-user sweep, every non-terminal stage_run status across every agent-driven stage now has a watchdog branch — the sweep is stage-agnostic by construction (filters on stage_run.status, not stage value).
+`sweepOrphanRuns()` in `server/internal/pipeline/sweeps.go` runs every tick after the awaiting-user sweep and reaps four zombie modes that the status-specific sweepers leave behind: (1) any non-terminal stage_run (any of `pending`/`running`/`awaiting_user`/`on_hold`) whose parent task is parked at `done`/`cancelled`/`on_hold` — covers cancel-cascade and on_hold-cascade leaks where the dependency cascade flips `task.currentStage` without touching the in-flight stage_run; stops any live agent and marks the run `cancelled` (`failed` for `on_hold`); (2) any `on_hold` stage_run with a dead PID; (3) any `pending` stage_run that has not been promoted to `running` within 5 minutes (orchestrator-crash escape hatch — healthy pendings transition within milliseconds); (4) any `running` stage_run whose `started_at` predates this orchestrator process — recovers a run left behind by a crashed orchestrator. The verdict comes from `DecideRecovery`, the same authority `recoverRunningStageRuns` uses at startup: a live PID is left alone, a run with a `session_id` is re-queued to `pending` so it can be respawned with `--resume`, and only a run without one (an HTTP/ACP adapter) is failed; if the session file was never written, the respawn starts fresh. The sweep covers what the startup pass structurally cannot — a run whose process was still alive during recovery and died afterwards. The process-lifetime guard is load-bearing: an HTTP-adapter stage legitimately runs with no local PID (`AsyncRunningTransition{PID: 0}`), so a nil PID alone must never be treated as evidence of a zombie. Combined with the awaiting-user sweep, every non-terminal stage_run status across every agent-driven stage now has a watchdog branch — the sweep is stage-agnostic by construction (filters on stage_run.status, not stage value).
 
 ## Multi-Spawn Re-entry Guard
 
@@ -161,7 +177,6 @@ The following `pipeline/` symbols may be imported at runtime from `api/*` and `m
 |---|---|---|
 | `ProgressOpts` | `types.go` | `api/tasks/handler.go`, `mcp/tools/control.go` |
 | `ResolvedProjectDir` | `session_reader.go` | `api/tasks/analyze_routes.go` |
-| `FindNewestSessionID` | `session_reader.go` | `api/tasks/cost_stage_routes.go` |
 | `ReadLastStageJsonOutput` | `session_reader.go` | `api/tasks/cost_stage_routes.go` |
 | `SessionFileExists` | `session_reader.go` | `api/tasks/handler.go` |
 | `ValidateStageOutput` | `completion_detector.go` | `api/agents/channel_stage_output.go` |
@@ -198,8 +213,8 @@ Two rules follow, and both have been violated before:
    repo on purpose (they set non-terminal statuses); anything ending a run must not.
 2. **Ending an agent without ending its run leaks a live key until `expires_at`.** Task cancellation
    used to write the terminal stage only on the task row; `NotifyTaskTerminated` now calls
-   `cancelOpenStageRuns` so both cancel routes (HTTP handler and the `task_cancel` MCP tool) end the
-   run too.
+   `cancelOpenStageRuns` so both cancel routes (HTTP handler and the `cancel_task` MCP tool) end the
+   run and its agent too.
 
 `OnHoldTransition` has no producer anywhere in the tree — its `applyTransitionWrites` arm and the
 `on_hold` stage-run status are unreachable. Do not add credential handling there expecting it to run.
@@ -221,6 +236,10 @@ Two rules follow, and both have been violated before:
 `server/internal/pipeline/worktree.go` manages git worktrees for tasks:
 
 - `ensureTaskWorktree()` creates a worktree at `<worktreeRoot>/<slug>`, idempotent. When `task.SourceBranch` is nil, falls back to `feat/<slug>` as the branch name. Returns the worktree path and the branch name used.
+- A new branch records the branch it was forked from in git's own `branch.<name>.gh-merge-base` config (`worktree.Runner.AddWithNewBranch`, also used by the manual create in `services/worktree_manager.go`).
 - `removeTaskWorktree()` runs `git worktree remove --force` and prunes stale metadata. Non-fatal by design — called after terminal transitions.
+- `cleanupTerminalWorktree()` keeps a worktree with uncommitted changes or unpushed commits, on cancel, complete and delete alike (delete also removes without `--force`). After a delete no task points at it any more; the user removes it with `git worktree remove`.
+
+Finalization opens the draft pull request against `task.TargetBranch`, else origin's default branch, else that recorded fork branch, never the task's own branch (`resolveBase` in `push_pr.go`; empty lets `gh` choose). A failed creation does not block `done`: the reason lands in `metadata.pr_error` and reaches the client as `prError` (card chip and task dialog).
 
 Worktree paths are stored on `task.WorktreePath`. When set, the path overrides `task.Cwd` as the working directory for agent spawns, ensuring stages run within the isolated worktree context.

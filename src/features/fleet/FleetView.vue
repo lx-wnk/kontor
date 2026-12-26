@@ -4,10 +4,12 @@ import type { PermissionDecision } from '@/features/pipeline'
 import type { Agent } from '@/types'
 import type { FleetFilter } from '@/utils/agentGroup'
 import { useMediaQuery } from '@vueuse/core'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import AutoApprovingStrip from '@/components/AutoApprovingStrip.vue'
 import ChannelScriptCallout from '@/components/shell/ChannelScriptCallout.vue'
 import { fleetFocusKey } from '@/composables/crossLinks'
+import { FLEET_KINDS } from '@/composables/needsYouPlacement'
+import { NEEDS_YOU, NEEDS_YOU_LOAD, NEEDS_YOU_UNKNOWN } from '@/composables/openTask'
 import { useNow } from '@/composables/useNow'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useSpawners } from '@/composables/useSpawners'
@@ -26,6 +28,7 @@ import FleetToolbar from './FleetToolbar.vue'
 import './fleet.css'
 
 defineProps<{
+  bandAgents: Agent[]
   permissionItems: PermissionItem[]
   focusedSessionId: string | null
 }>()
@@ -38,7 +41,16 @@ const emit = defineEmits<{
 
 // autoStart: false, exactly as App.vue calls it: useAgents holds module-level
 // state, so this is the same stream App.vue already started, not a second one.
-const { agents, attentionAgents, pendingCapabilityDecisions, isLoading: agentsLoading } = useAgents({ autoStart: false })
+const { agents, pendingCapabilityDecisions, isLoading: agentsLoading } = useAgents({ autoStart: false })
+const needsYou = inject(NEEDS_YOU, computed(() => []))
+const load = inject(NEEDS_YOU_LOAD)
+const loadState = computed(() => load?.state.value ?? 'loading')
+// The strip above reports a failed load itself when it lists something.
+const unknown = computed(() => {
+  if (loadState.value === 'failed')
+    return needsYou.value.some(t => FLEET_KINDS.includes(t.kind)) ? null : NEEDS_YOU_UNKNOWN.failed
+  return loadState.value === 'loading' && !needsYou.value.length ? NEEDS_YOU_UNKNOWN.loading : null
+})
 const { sessions, error: sessionsError, refetch: refetchSessions } = useCloudSessions()
 const { accounts, isLoading: accountsLoading, error: accountsError, refetch: refetchAccounts, refresh: refreshAccounts } = useCloudAccounts()
 const { accounts: remoteAccounts, loaded: remoteLoaded, error: remoteError, showArchived, refetch: refetchRemote, refresh: refreshRemote } = useRemoteCloudSessions()
@@ -238,8 +250,15 @@ const accountNotices = computed(() => {
 <template>
   <div class="fleet" :class="{ 'has-detail': selected }" data-testid="fleet-view" @keydown.esc="onEscape">
     <div class="fleet__main" :inert="!!selected && overlay">
+      <p v-if="unknown" data-testid="triage-not-clear" class="small text-fg-soft flex flex-wrap items-center gap-3">
+        {{ unknown }}
+        <button v-if="loadState === 'failed'" type="button" data-testid="triage-retry" class="k-btn k-btn--secondary k-btn--sm" @click="load?.retry()">
+          Try again
+        </button>
+      </p>
       <AgentTriageBand
-        :agents="attentionAgents"
+        :agents="bandAgents"
+        :hide-all-clear="needsYou.length > 0 || loadState !== 'ready'"
         :permission-items="permissionItems"
         :capability-decisions="pendingCapabilityDecisions"
         :focused-session-id="focusedSessionId"

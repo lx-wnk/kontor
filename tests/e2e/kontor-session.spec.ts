@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { stubAuthDisabled, stubJson, stubStream } from './helpers'
 
 const PID = 4242
 
@@ -7,8 +7,7 @@ test('Mission input starts a Kontor session instead of creating a task', async (
   await page.addInitScript(() => localStorage.setItem('agent-active-view', 'page:zentrale'))
   await stubAuthDisabled(page)
   await stubJson(page, '/api/agents', [])
-  await stubEmptyStream(page, '/api/agents/stream')
-  await stubEmptyStream(page, '/api/tasks/stream')
+  await stubStream(page)
   await stubJson(page, '/api/tasks', [])
   await stubJson(page, '/api/config', { mcpServerName: 'agent-dashboard', mcpEndpoint: '/api/mcp' })
   await stubJson(page, '/api/spawners', [])
@@ -55,8 +54,7 @@ const onZentrale = (text: string) => `Context:\n- page: Zentrale\n\n${text}`
 async function stubKontorShell(page: import('@playwright/test').Page, prompts: unknown[], messages: unknown[]) {
   await stubAuthDisabled(page)
   await stubJson(page, '/api/agents', [])
-  await stubEmptyStream(page, '/api/agents/stream')
-  await stubEmptyStream(page, '/api/tasks/stream')
+  await stubStream(page)
   await stubJson(page, '/api/tasks', [])
   await stubJson(page, '/api/spawners', [])
   await stubJson(page, '/api/github/summary', { error: 'github is not configured' }, 503)

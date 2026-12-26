@@ -199,8 +199,10 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		return nil, err
 	}
 	var entClient *ent.Client
+	var writeClient db.WriteClient
 	if bundle != nil {
 		entClient = bundle.Client
+		writeClient = bundle.WriteClient
 	}
 
 	var webPushHandler *apiwp.Handler
@@ -724,11 +726,17 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// enricher and the router read and answer them.
 	questions := heldquestion.New(nil)
 
-	orch, err = provideOrchestrator(cfg, settingsSvc, entClient, taskBroadcaster, systemPromptRepo, spawnerResolver, cpStart, cpStop, memRepo, memRetriever, grantUsageRepo, repo.NewApplicationSecretRepo(entClient, box),
+	// Built after the orchestrator, which needs it only once a stage runs.
+	var taskHandler *tasks.Handler
+
+	orch, err = provideOrchestrator(cfg, settingsSvc, entClient, writeClient, taskBroadcaster, systemPromptRepo, spawnerResolver, cpStart, cpStop, memRepo, memRetriever, grantUsageRepo, repo.NewApplicationSecretRepo(entClient, box),
 		planUsageStore,
 		func() int { return settingsSvc.Int("usageGate.fiveHourPct") },
 		func() int { return settingsSvc.Int("usageGate.sevenDayPct") },
 		questions,
+		func(taskID string, _ *ent.PermissionRequest) {
+			taskHandler.BroadcastEnrichedEvent(context.Background(), "permission_request", taskID)
+		},
 	)
 	if err != nil {
 		return &ServerComponents{Cleanup: cleanup}, err
@@ -755,7 +763,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	if bundle != nil {
 		rawDB = bundle.DB
 	}
-	taskHandler := provideTaskHandler(entClient, rawDB, orch, taskBroadcaster, refineReaderArg, settingsSvc.Bool("git.allowPull"), routerConfig.BypassAuth, checkpointSvc, newPushPermissionNotifier(wpSvc))
+	taskHandler = provideTaskHandler(entClient, rawDB, orch, taskBroadcaster, refineReaderArg, settingsSvc.Bool("git.allowPull"), routerConfig.BypassAuth, checkpointSvc, newPushPermissionNotifier(wpSvc))
 
 	// Scheduler: recurring task firing engine + its REST handler. Reuses the task
 	// handler's create core, so it must be built after taskHandler. nil when no DB.
@@ -1065,7 +1073,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	var insightsHandler *apiinsights.Handler
 	if bundle != nil {
 		costHandler = apicost.NewHandler(bundle.DB)
-		insightsHandler = apiinsights.NewHandler(bundle.DB)
+		insightsHandler = apiinsights.NewHandler(bundle.DB).WithPreview(histImporter.Preview)
 	}
 
 	// Build optional handlers that previously lived inside provideRouterDeps.

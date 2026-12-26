@@ -2,12 +2,17 @@ package services
 
 import (
 	"context"
+	"errors"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/repo"
 )
 
 func TestProjectFolderIndex_Match(t *testing.T) {
@@ -93,4 +98,51 @@ func TestCostProjectResolver_CachesResult(t *testing.T) {
 	_, cached := r.cache[dir]
 	r.mu.Unlock()
 	assert.True(t, cached, "result should be cached after first Resolve")
+}
+
+// folderRepo answers ListAll the way a database does: not on a cancelled context.
+type folderRepo struct {
+	repo.ProjectFolderRepo
+	fail error
+	rows []*ent.ProjectFolder
+}
+
+func (r *folderRepo) ListAll(ctx context.Context) ([]*ent.ProjectFolder, error) {
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return r.rows, r.fail
+}
+
+// The History page resolves with its request's context. An aborted request must
+// not leave a fallback in the cache, which the importer would store for good.
+func TestCostProjectResolver_CancelledCallerDoesNotPoisonTheCache(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, exec.Command("git", "init", "-q", root).Run())
+	sub := filepath.Join(root, "frontend")
+	require.NoError(t, os.Mkdir(sub, 0o755))
+	r := NewCostProjectResolver(&folderRepo{rows: []*ent.ProjectFolder{
+		{Path: "/code/acme", Edges: ent.ProjectFolderEdges{Project: &ent.Project{ID: "p", Name: "Acme"}}},
+	}})
+
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	r.Resolve(cancelled, sub)
+
+	path, _ := r.Resolve(t.Context(), sub)
+	assert.Equal(t, root, path, "git repo root")
+	_, name := r.Resolve(t.Context(), "/code/acme/web")
+	assert.Equal(t, "Acme", name, "project folders still load")
+}
+
+func TestCostProjectResolver_RetriesAFailedFolderLoad(t *testing.T) {
+	folders := &folderRepo{fail: errors.New("database is locked"), rows: []*ent.ProjectFolder{
+		{Path: "/code/acme", Edges: ent.ProjectFolderEdges{Project: &ent.Project{ID: "p", Name: "Acme"}}},
+	}}
+	r := NewCostProjectResolver(folders)
+	r.Resolve(t.Context(), "/code/acme/web")
+	folders.fail = nil
+	_, name := r.Resolve(t.Context(), "/code/acme/web")
+	assert.Equal(t, "Acme", name)
 }

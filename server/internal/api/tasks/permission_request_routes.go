@@ -146,8 +146,8 @@ func (h *Handler) createPermissionRequest(w http.ResponseWriter, r *http.Request
 			if _, err2 := h.srRepo.Update(r.Context(), body.StageRunID, repo.UpdateStageRunInput{Status: &awaitingUser}); err2 != nil {
 				slog.Warn("createPermissionRequest: flip to awaiting_user failed", "stageRunID", body.StageRunID, "err", err2)
 			}
-			h.BroadcastEnrichedEvent(r.Context(), "permission_request", sr.TaskID)
 		}
+		h.BroadcastEnrichedEvent(r.Context(), "permission_request", sr.TaskID)
 		if req.Outcome == nil && h.notifier != nil && h.approvalPushWanted(r.Context()) {
 			title := ""
 			if taskErr == nil {

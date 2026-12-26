@@ -5,6 +5,7 @@ package ent
 import (
 	"time"
 
+	"github.com/lx-wnk/kontor/server/internal/db/ent/agentcostday"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/agentcosttrend"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/apikey"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/applicationsecret"
@@ -53,6 +54,36 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	agentcostdayFields := schema.AgentCostDay{}.Fields()
+	_ = agentcostdayFields
+	// agentcostdayDescInputTokens is the schema descriptor for input_tokens field.
+	agentcostdayDescInputTokens := agentcostdayFields[3].Descriptor()
+	// agentcostday.DefaultInputTokens holds the default value on creation for the input_tokens field.
+	agentcostday.DefaultInputTokens = agentcostdayDescInputTokens.Default.(int)
+	// agentcostdayDescOutputTokens is the schema descriptor for output_tokens field.
+	agentcostdayDescOutputTokens := agentcostdayFields[4].Descriptor()
+	// agentcostday.DefaultOutputTokens holds the default value on creation for the output_tokens field.
+	agentcostday.DefaultOutputTokens = agentcostdayDescOutputTokens.Default.(int)
+	// agentcostdayDescCacheReadTokens is the schema descriptor for cache_read_tokens field.
+	agentcostdayDescCacheReadTokens := agentcostdayFields[5].Descriptor()
+	// agentcostday.DefaultCacheReadTokens holds the default value on creation for the cache_read_tokens field.
+	agentcostday.DefaultCacheReadTokens = agentcostdayDescCacheReadTokens.Default.(int)
+	// agentcostdayDescCacheCreationTokens is the schema descriptor for cache_creation_tokens field.
+	agentcostdayDescCacheCreationTokens := agentcostdayFields[6].Descriptor()
+	// agentcostday.DefaultCacheCreationTokens holds the default value on creation for the cache_creation_tokens field.
+	agentcostday.DefaultCacheCreationTokens = agentcostdayDescCacheCreationTokens.Default.(int)
+	// agentcostdayDescCostUsd is the schema descriptor for cost_usd field.
+	agentcostdayDescCostUsd := agentcostdayFields[7].Descriptor()
+	// agentcostday.DefaultCostUsd holds the default value on creation for the cost_usd field.
+	agentcostday.DefaultCostUsd = agentcostdayDescCostUsd.Default.(float64)
+	// agentcostdayDescAgentMs is the schema descriptor for agent_ms field.
+	agentcostdayDescAgentMs := agentcostdayFields[8].Descriptor()
+	// agentcostday.DefaultAgentMs holds the default value on creation for the agent_ms field.
+	agentcostday.DefaultAgentMs = agentcostdayDescAgentMs.Default.(int64)
+	// agentcostdayDescCostUnknownModel is the schema descriptor for cost_unknown_model field.
+	agentcostdayDescCostUnknownModel := agentcostdayFields[9].Descriptor()
+	// agentcostday.DefaultCostUnknownModel holds the default value on creation for the cost_unknown_model field.
+	agentcostday.DefaultCostUnknownModel = agentcostdayDescCostUnknownModel.Default.(bool)
 	agentcosttrendFields := schema.AgentCostTrend{}.Fields()
 	_ = agentcosttrendFields
 	// agentcosttrendDescRecordedAt is the schema descriptor for recorded_at field.
@@ -756,31 +787,31 @@ func init() {
 	stagerunFields := schema.StageRun{}.Fields()
 	_ = stagerunFields
 	// stagerunDescStatus is the schema descriptor for status field.
-	stagerunDescStatus := stagerunFields[6].Descriptor()
+	stagerunDescStatus := stagerunFields[7].Descriptor()
 	// stagerun.DefaultStatus holds the default value on creation for the status field.
 	stagerun.DefaultStatus = stagerunDescStatus.Default.(string)
 	// stagerunDescIteration is the schema descriptor for iteration field.
-	stagerunDescIteration := stagerunFields[7].Descriptor()
+	stagerunDescIteration := stagerunFields[8].Descriptor()
 	// stagerun.DefaultIteration holds the default value on creation for the iteration field.
 	stagerun.DefaultIteration = stagerunDescIteration.Default.(int)
 	// stagerunDescTokensUsed is the schema descriptor for tokens_used field.
-	stagerunDescTokensUsed := stagerunFields[9].Descriptor()
+	stagerunDescTokensUsed := stagerunFields[10].Descriptor()
 	// stagerun.DefaultTokensUsed holds the default value on creation for the tokens_used field.
 	stagerun.DefaultTokensUsed = stagerunDescTokensUsed.Default.(int)
 	// stagerunDescCostCents is the schema descriptor for cost_cents field.
-	stagerunDescCostCents := stagerunFields[10].Descriptor()
+	stagerunDescCostCents := stagerunFields[11].Descriptor()
 	// stagerun.DefaultCostCents holds the default value on creation for the cost_cents field.
 	stagerun.DefaultCostCents = stagerunDescCostCents.Default.(int)
 	// stagerunDescRetryCount is the schema descriptor for retry_count field.
-	stagerunDescRetryCount := stagerunFields[14].Descriptor()
+	stagerunDescRetryCount := stagerunFields[15].Descriptor()
 	// stagerun.DefaultRetryCount holds the default value on creation for the retry_count field.
 	stagerun.DefaultRetryCount = stagerunDescRetryCount.Default.(int)
 	// stagerunDescRateLimitRetryCount is the schema descriptor for rate_limit_retry_count field.
-	stagerunDescRateLimitRetryCount := stagerunFields[15].Descriptor()
+	stagerunDescRateLimitRetryCount := stagerunFields[16].Descriptor()
 	// stagerun.DefaultRateLimitRetryCount holds the default value on creation for the rate_limit_retry_count field.
 	stagerun.DefaultRateLimitRetryCount = stagerunDescRateLimitRetryCount.Default.(int)
 	// stagerunDescCreatedAt is the schema descriptor for created_at field.
-	stagerunDescCreatedAt := stagerunFields[19].Descriptor()
+	stagerunDescCreatedAt := stagerunFields[20].Descriptor()
 	// stagerun.DefaultCreatedAt holds the default value on creation for the created_at field.
 	stagerun.DefaultCreatedAt = stagerunDescCreatedAt.Default.(func() time.Time)
 	systempromptFields := schema.SystemPrompt{}.Fields()

@@ -2,10 +2,14 @@ package apikeys_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
@@ -93,4 +97,45 @@ func TestApiKeyHandler_Create_EmptyName(t *testing.T) {
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/settings/api-keys", bytes.NewReader(body)))
 	require.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+// localTimeKeys returns times in the host zone, as a key created in this
+// process carries them.
+type localTimeKeys struct{ repo.ApiKeyRepo }
+
+func localTimeKey() *ent.ApiKey {
+	at := time.Date(2026, 12, 26, 10, 47, 0, 0, time.FixedZone("CET", 3600))
+	used := at.Add(time.Hour)
+	return &ent.ApiKey{ID: "k", CreatedAt: at, LastUsedAt: &used}
+}
+
+func (localTimeKeys) List(context.Context) ([]*ent.ApiKey, error) {
+	return []*ent.ApiKey{localTimeKey()}, nil
+}
+
+func (localTimeKeys) Create(context.Context, repo.CreateApiKeyInput) (*ent.ApiKey, error) {
+	return localTimeKey(), nil
+}
+
+func (localTimeKeys) Rotate(context.Context, string, string) (*ent.ApiKey, error) {
+	return localTimeKey(), nil
+}
+
+func TestApiKeyHandler_TimesAreUTC(t *testing.T) {
+	h := apikeys.NewHandler(localTimeKeys{})
+	mux := chi.NewRouter()
+	mux.Get("/keys", apikeys.Wrap(h.List))
+	mux.Post("/keys", apikeys.Wrap(h.Create))
+	mux.Post("/keys/{id}/regenerate", apikeys.Wrap(h.Regenerate))
+
+	get := func(method, path string) string {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(`{"name":"k"}`)))
+		return w.Body.String()
+	}
+	list := get(http.MethodGet, "/keys")
+	require.Contains(t, list, `"createdAt":"2026-12-26T09:47:00Z"`)
+	require.Contains(t, list, `"lastUsedAt":"2026-12-26T10:47:00Z"`)
+	require.Contains(t, get(http.MethodPost, "/keys"), `"createdAt":"2026-12-26T09:47:00Z"`)
+	require.Contains(t, get(http.MethodPost, "/keys/k/regenerate"), `"createdAt":"2026-12-26T09:47:00Z"`)
 }

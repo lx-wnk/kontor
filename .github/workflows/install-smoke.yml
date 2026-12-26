@@ -35,6 +35,7 @@ jobs:
           sparse-checkout: |
             install.sh
             scripts/smoke-health.sh
+            docs/guides/install.md
           sparse-checkout-cone-mode: false
 
       - name: install.sh (CLI)
@@ -44,13 +45,18 @@ jobs:
         run: |
           "$RUNNER_TEMP/bin/kontor" serve > "$RUNNER_TEMP/serve.log" 2>&1 &
           sh scripts/smoke-health.sh http://127.0.0.1:13120 "$TAG" || { cat "$RUNNER_TEMP/serve.log"; exit 1; }
+          # Gone before the next step asks the same port.
+          kill $!; wait $! || true
 
-      - name: Docker image answers
+      # The command from the install guide itself, with only the image tag pinned.
+      # ~/.claude is what `kontor serve` above left there, owned by the runner user.
+      - name: Documented docker command answers
         run: |
-          docker run -d --name kontor -p 127.0.0.1:13121:13120 \
-            -e KONTOR_HOST=0.0.0.0 -e KONTOR_REMOTES_ENABLED=true \
-            "ghcr.io/lx-wnk/kontor:${TAG#v}"
-          sh scripts/smoke-health.sh http://127.0.0.1:13121 "$TAG" || { docker logs kontor; exit 1; }
+          sed -n '/^docker run/,/^```$/p' docs/guides/install.md | sed "/^\`\`\`$/d; s/:latest$/:${TAG#v}/" > "$RUNNER_TEMP/docker.sh"
+          cat "$RUNNER_TEMP/docker.sh"
+          grep -q ":${TAG#v}$" "$RUNNER_TEMP/docker.sh"
+          sh "$RUNNER_TEMP/docker.sh" > "$RUNNER_TEMP/docker.log" 2>&1 &
+          sh scripts/smoke-health.sh http://127.0.0.1:13120 "$TAG" || { cat "$RUNNER_TEMP/docker.log"; exit 1; }
 
   macos:
     name: macOS (app, DMG, CLI)

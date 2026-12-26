@@ -52,6 +52,7 @@ GET /api/github/search
 GET /api/github/summary
 GET /api/grants
 GET /api/history/import/status
+GET /api/history/sessions
 GET /api/hooks/bridge
 GET /api/hooks/pending
 GET /api/insights/projects
@@ -94,6 +95,7 @@ GET /api/slash-commands
 GET /api/spawners
 GET /api/spawners/stream
 GET /api/spawners/{id}
+GET /api/stream
 GET /api/system
 GET /api/system/config
 GET /api/system/health

@@ -197,7 +197,7 @@ func (m *WorktreeManager) CreateWorktree(ctx context.Context, taskID string) (st
 		return "", fmt.Errorf("create_worktree: mkdir root: %w", err)
 	}
 
-	_, gitErr := m.runner.Combined(ctx, task.Cwd, "worktree", "add", "-b", branch, worktreePath)
+	_, gitErr := m.runner.AddWithNewBranch(ctx, task.Cwd, branch, worktreePath)
 	if gitErr != nil {
 		// Fallback: branch may already exist — try without -b.
 		if _, err2 := m.runner.Combined(ctx, task.Cwd, "worktree", "add", worktreePath, branch); err2 != nil {

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	sdk "github.com/lx-wnk/kontor/sdk"
+	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/heldquestion"
@@ -53,6 +54,7 @@ type OnHoldTransition struct {
 
 type AsyncRunningTransition struct {
 	PID         int
+	PIDStart    *string // see startToken; set by the orchestrator, not by handlers
 	SessionID   string
 	SessionFile string // path to synthetic JSONL; empty for Claude (discovered normally)
 	Output      map[string]any
@@ -280,7 +282,7 @@ func StageKindViolation(kind, stage string) string {
 // OrchestratorOptions configures the PipelineOrchestrator.
 type OrchestratorOptions struct {
 	PollInterval     time.Duration
-	Client           *ent.Client
+	Client           db.WriteClient // see applyTransition
 	TaskRepo         repo.TaskRepo
 	StageRunRepo     repo.StageRunRepo
 	PermissionRepo   repo.PermissionRepo
@@ -374,6 +376,8 @@ type OrchestratorOptions struct {
 	// be logged and treated as an empty result — never block the spawn.
 	ResolveAdditionalDirs func(ctx context.Context, task *ent.Task) []string
 
+	// OnPermissionRequest is called after an ACP agent's request was written, on
+	// the agent's goroutine and outside any transaction.
 	OnPermissionRequest func(taskID string, req *ent.PermissionRequest)
 
 	// Questions holds an ACP stage's AskUserQuestion calls for an answer from

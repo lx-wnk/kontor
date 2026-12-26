@@ -73,18 +73,29 @@ func SessionFileExists(cwd, sessionID string) bool {
 // session JSONL, plus clock granularity.
 const findCutoffToleranceMs = 5_000
 
+// sessionUntouchedSince reports whether the session file exists but was last
+// written before start.
+func sessionUntouchedSince(cwd, sessionID string, start time.Time) bool {
+	path := findSessionFilePath(cwd, sessionID)
+	if path == "" {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.ModTime().UnixMilli() < start.UnixMilli()-findCutoffToleranceMs
+}
+
 // FindNewestSessionID returns the newest session JSONL under cwd's project dir.
+// Any session in the folder qualifies, the user's own included, so it serves only
+// runs spawned before runs named their own session.
 // When afterISO is non-empty it excludes sessions last modified before that
 // cutoff (minus a small tolerance) — without this, a re-iterated stage whose
 // freshly-spawned agent dies before writing its own session would resurrect the
-// PRIOR iteration's session and mis-validate stale output. afterISO is parsed in
-// the local zone because callers format it with a literal "Z" over local clock
-// values (StartedAt.Format("2006-01-02T15:04:05Z")), not as a real UTC offset.
+// PRIOR iteration's session and mis-validate stale output. afterISO is RFC 3339.
 func FindNewestSessionID(cwd, afterISO string) (string, error) {
 	hasCutoff := false
 	var cutoffMs int64
 	if afterISO != "" {
-		if t, perr := time.ParseInLocation("2006-01-02T15:04:05Z", afterISO, time.Local); perr == nil {
+		if t, perr := time.Parse(time.RFC3339, afterISO); perr == nil {
 			cutoffMs = t.UnixMilli() - findCutoffToleranceMs
 			hasCutoff = true
 		}
@@ -153,12 +164,6 @@ type JsonlEntry struct {
 		Role    string          `json:"role"`
 		Model   string          `json:"model"`
 		Content json.RawMessage `json:"content"`
-		Usage   *struct {
-			InputTokens              int `json:"input_tokens"`
-			OutputTokens             int `json:"output_tokens"`
-			CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
-			CacheReadInputTokens     int `json:"cache_read_input_tokens"`
-		} `json:"usage"`
 	} `json:"message"`
 }
 
@@ -232,42 +237,6 @@ func ReadLastStageJsonOutputFromFile(filePath string) (StageOutputRead, error) {
 		return StageOutputRead{}, nil
 	}
 	return StageOutputRead{Output: ExtractJsonBlock(text), RawText: text, APIError: apiErr}, nil
-}
-
-type SessionTokenSummary struct {
-	InputTokens         int
-	OutputTokens        int
-	CacheCreationTokens int
-	CacheReadTokens     int
-	Model               string
-}
-
-func ReadSessionTokenSummary(cwd, sessionID string) (SessionTokenSummary, error) {
-	filePath := findSessionFilePath(cwd, sessionID)
-	if filePath == "" {
-		return SessionTokenSummary{}, nil
-	}
-	raw, err := parser.TailRead(filePath)
-	if err != nil {
-		return SessionTokenSummary{}, nil
-	}
-	entries := parseJsonlLines(raw)
-	var summary SessionTokenSummary
-	for _, e := range entries {
-		if e.Type != "assistant" || e.Message == nil {
-			continue
-		}
-		if e.Message.Model != "" && summary.Model == "" {
-			summary.Model = e.Message.Model
-		}
-		if u := e.Message.Usage; u != nil {
-			summary.InputTokens += u.InputTokens
-			summary.OutputTokens += u.OutputTokens
-			summary.CacheCreationTokens += u.CacheCreationInputTokens
-			summary.CacheReadTokens += u.CacheReadInputTokens
-		}
-	}
-	return summary, nil
 }
 
 func parseJsonlLines(raw string) []JsonlEntry {

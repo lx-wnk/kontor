@@ -19,6 +19,7 @@ type ControlOrchestrator interface {
 	ResumeFromUser(ctx context.Context, taskID, userPrompt string) (*ent.StageRun, error)
 	RequeueForUser(ctx context.Context, taskID, userPrompt string) (*ent.StageRun, error)
 	NotifyTaskTerminated(ctx context.Context, taskID, stage string)
+	StopTask(ctx context.Context, taskID string) error
 	InvalidateConfigCache()
 	ClearStalePendingPermissions(ctx context.Context, taskID string)
 	EffectiveStageModel(ctx context.Context, stage string) string
@@ -212,7 +213,7 @@ func registerProgressTask(registry mcp.ToolRegistry, d ControlDeps) {
 func registerCancelTask(registry mcp.ToolRegistry, d ControlDeps) {
 	registry.Register(&mcp.ToolDef{
 		Name:        "cancel_task",
-		Description: "Cancel a task, preventing further stage progression.",
+		Description: "Cancel a task: stops its running agent and prevents further stage progression. A worktree with uncommitted or unpushed work stays on disk; one without is removed.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

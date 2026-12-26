@@ -9,8 +9,6 @@ import (
 	"io"
 	"os"
 	"time"
-
-	"github.com/lx-wnk/kontor/sdk"
 )
 
 // Message is the decoded shape of one entry line from a Claude session JSONL file.
@@ -20,9 +18,10 @@ type Message struct {
 	Type        string
 	Subtype     string
 	Timestamp   time.Time
+	ID          string // message.id; the lines of one response share it
 	Role        string
 	Model       string
-	Usage       *sdk.TokenUsage
+	Usage       *MessageUsage
 	Content     json.RawMessage
 	CustomTitle string
 	AiTitle     string
@@ -45,9 +44,10 @@ func decodeMessageLine(line []byte) (Message, bool) {
 		return Message{}, false
 	}
 	var inner struct {
+		ID      string          `json:"id"`
 		Role    string          `json:"role"`
 		Model   string          `json:"model"`
-		Usage   *usageCounters  `json:"usage"`
+		Usage   *MessageUsage   `json:"usage"`
 		Content json.RawMessage `json:"content"`
 	}
 	// inner decode failure is non-fatal: some line types have no message field
@@ -60,23 +60,14 @@ func decodeMessageLine(line []byte) (Message, bool) {
 		}
 	}
 
-	var usage *sdk.TokenUsage
-	if inner.Usage != nil {
-		usage = &sdk.TokenUsage{
-			InputTokens:         inner.Usage.InputTokens,
-			OutputTokens:        inner.Usage.OutputTokens,
-			CacheCreationTokens: inner.Usage.CacheCreationTokens,
-			CacheReadTokens:     inner.Usage.CacheReadTokens,
-		}
-	}
-
 	return Message{
 		Type:        outer.Type,
 		Subtype:     outer.Subtype,
 		Timestamp:   ts,
+		ID:          inner.ID,
 		Role:        inner.Role,
 		Model:       inner.Model,
-		Usage:       usage,
+		Usage:       inner.Usage,
 		Content:     inner.Content,
 		CustomTitle: outer.CustomTitle,
 		AiTitle:     outer.AiTitle,
@@ -107,8 +98,9 @@ func ScanMessages(path string, maxBytes int64, fn func(m Message) error) error {
 // ScanMessagesFrom scans path starting at byte offset and calls fn for every
 // message decoded in the appended region, reusing decodeMessageLine so this can
 // never diverge from ScanMessages. It returns newOffset — offset plus bytes
-// through the last complete line's trailing '\n'; a trailing partial line (a
-// write still in progress) is left unconsumed for the next call. size <= offset
+// through the last complete line; a trailing partial line (a write still in
+// progress) is left unconsumed for the next call. A last line that is valid JSON
+// is complete even without its newline. size <= offset
 // (nothing appended) returns the offset unchanged without calling fn.
 func ScanMessagesFrom(path string, offset int64, fn func(m Message)) (int64, error) {
 	f, err := os.Open(path)
@@ -132,7 +124,7 @@ func ScanMessagesFrom(path string, offset int64, fn func(m Message)) (int64, err
 	reader := bufio.NewReaderSize(f, 256*1024)
 	for {
 		line, readErr := reader.ReadBytes('\n')
-		if len(line) > 0 && line[len(line)-1] == '\n' {
+		if len(line) > 0 && (line[len(line)-1] == '\n' || json.Valid(line)) {
 			newOffset += int64(len(line))
 			if trimmed := bytes.TrimSpace(line); len(trimmed) > 0 {
 				if m, ok := decodeMessageLine(trimmed); ok {

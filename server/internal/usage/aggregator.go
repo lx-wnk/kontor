@@ -12,7 +12,6 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/lx-wnk/kontor/server/internal/parser"
-	"github.com/lx-wnk/kontor/server/internal/pricing"
 )
 
 const (
@@ -26,8 +25,18 @@ var sessionFileRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 
 // WindowUsage is the token and cost aggregate for one rolling window.
 type WindowUsage struct {
-	Tokens    int64
-	CostCents int64 // USD cost rounded to cents
+	Tokens      int64
+	CostCents   int64 // USD cost rounded to cents
+	CostUnknown bool  // CostCents leaves out usage of a model without a price
+
+	usd float64 // unrounded; most single responses cost less than a cent
+}
+
+func (w *WindowUsage) add(tokens int64, usd float64, unknown bool) {
+	w.Tokens += tokens
+	w.usd += usd
+	w.CostCents = int64(math.Round(w.usd * 100))
+	w.CostUnknown = w.CostUnknown || unknown
 }
 
 // Account is one config-dir's usage (one Claude account/identity).
@@ -137,10 +146,8 @@ func (a *Aggregator) scan(now time.Time) (*Result, error) {
 			continue
 		}
 		total.Accounts = append(total.Accounts, acc)
-		total.W5h.Tokens += acc.W5h.Tokens
-		total.W5h.CostCents += acc.W5h.CostCents
-		total.W7d.Tokens += acc.W7d.Tokens
-		total.W7d.CostCents += acc.W7d.CostCents
+		total.W5h.add(acc.W5h.Tokens, acc.W5h.usd, acc.W5h.CostUnknown)
+		total.W7d.add(acc.W7d.Tokens, acc.W7d.usd, acc.W7d.CostUnknown)
 	}
 	return &total, nil
 }
@@ -183,25 +190,27 @@ func scanConfigDir(configDir string, now, cutoff7d, cutoff5h time.Time, w5h, w7d
 }
 
 func scanJSONLFile(path string, now, cutoff7d, cutoff5h time.Time, w5h, w7d *WindowUsage) error {
-	return parser.ScanMessages(path, 0, func(m parser.Message) error {
-		if m.Role != "assistant" || m.Usage == nil {
-			return nil
-		}
-		if m.Timestamp.IsZero() || m.Timestamp.After(now) {
-			return nil
-		}
-		tokens := int64(m.Usage.InputTokens + m.Usage.OutputTokens +
-			m.Usage.CacheCreationTokens + m.Usage.CacheReadTokens)
-		costUSD := pricing.EstimateCost(*m.Usage, m.Model)
-		costCents := int64(math.Round(costUSD * 100))
-		if !m.Timestamp.Before(cutoff7d) {
-			w7d.Tokens += tokens
-			w7d.CostCents += costCents
-		}
-		if !m.Timestamp.Before(cutoff5h) {
-			w5h.Tokens += tokens
-			w5h.CostCents += costCents
+	var responses parser.Responses
+	if err := parser.ScanMessages(path, 0, func(m parser.Message) error {
+		if m.Role == "assistant" {
+			responses.Add(m.ID, m.Timestamp, m.Model, m.Usage)
 		}
 		return nil
-	})
+	}); err != nil {
+		return err
+	}
+	for _, r := range responses.All() {
+		if r.At.IsZero() || r.At.After(now) {
+			continue
+		}
+		tokens := int64(r.Usage.InputTokens + r.Usage.OutputTokens +
+			r.Usage.CacheCreationTokens + r.Usage.CacheReadTokens)
+		if !r.At.Before(cutoff7d) {
+			w7d.add(tokens, r.Cost.Total, r.Cost.Unknown)
+		}
+		if !r.At.Before(cutoff5h) {
+			w5h.add(tokens, r.Cost.Total, r.Cost.Unknown)
+		}
+	}
+	return nil
 }

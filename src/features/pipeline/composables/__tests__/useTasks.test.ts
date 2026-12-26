@@ -1,22 +1,7 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
-
-// Minimal EventSource stub to prevent actual network calls.
-class MockEventSource {
-  static instances: MockEventSource[] = []
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 0
-
-  constructor(public url: string) {
-    MockEventSource.instances.push(this)
-  }
-
-  close() {
-    this.readyState = 2
-  }
-}
+import { MockEventSource } from '@/test/mockEventSource'
 
 // Provide a minimal localStorage stub (the composable reads/writes to it at module load).
 const store: Record<string, string> = {}
@@ -84,6 +69,88 @@ describe('useTasks', () => {
 
     expect(es.readyState).not.toBe(2)
     owner.wrapper.unmount()
+  })
+
+  // Events are lost while a tab is hidden or the server restarts; the list omits metadata.
+  // With a login, the list also omits tasks the user does not own (MCP-created ones).
+  it('after a reconnect reloads the open task in full, and closes it only when the server says it is gone', async () => {
+    const full = { id: 't1', title: 'new title', metadata: '{"spec":"s"}' }
+    let list = [{ id: 't1', title: 'new title' }]
+    let status = 200
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/tasks/t1'
+      ? { ok: status === 200, status, json: async () => full }
+      : { ok: true, status: 200, json: async () => list }))
+    const { result, wrapper } = withSetup(() => useTasks())
+    await flushPromises()
+    result.selectTask({ id: 't1', title: 'old title' } as any)
+
+    const es = MockEventSource.instances[0]
+    const reconnect = async () => {
+      es.fail(MockEventSource.CONNECTING)
+      es.connect()
+      await flushPromises()
+    }
+    await reconnect()
+    expect(result.selectedTask.value).toEqual(full)
+
+    list = []
+    await reconnect()
+    expect(result.selectedTask.value).toEqual(full)
+
+    status = 500
+    await reconnect()
+    expect(result.selectedTask.value).toEqual(full)
+
+    status = 404
+    await reconnect()
+    expect(result.selectedTask.value).toBeNull()
+    expect(result.tasks.value).toEqual([])
+    wrapper.unmount()
+  })
+
+  // Hidden tab: request A is answered and B asked, so the task awaits a decision before and after.
+  it('after a request event and after missed events, needs-you and the open task show what is pending now', async () => {
+    const { usePendingPermissions } = await import('@/composables/usePendingPermissions')
+    const { useTaskDetails } = await import('@/features/pipeline/composables/useTaskDetails')
+    const task = { id: 't1', title: 'T', cwd: '/repo', currentStage: 'implementation', hasPendingPermissions: true }
+    let pending = 'A'
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        if (url === '/api/tasks/t1')
+          return task
+        if (url === '/api/tasks/t1/permission-requests')
+          return [{ id: pending, stageRunId: 'r1', outcome: null }]
+        return url.startsWith('/api/tasks?') ? [task] : []
+      },
+    })))
+    const { result, wrapper } = withSetup(() => {
+      const { tasks, selectedTask, selectTask } = useTasks()
+      selectTask(task as any)
+      return { queue: usePendingPermissions(tasks), modal: useTaskDetails(selectedTask) }
+    })
+    const shown = () => ({
+      queue: result.queue.items.value.flatMap(i => i.requests.map(r => r.id)),
+      modal: result.modal.pendingRequests.value.map(r => r.id),
+    })
+    const es = MockEventSource.instances[0]
+    es.connect()
+    await flushPromises()
+    expect(shown()).toEqual({ queue: ['A'], modal: ['A'] })
+
+    // Connected: the event of a request leaves the set of waiting tasks as it was.
+    pending = 'A2'
+    es.emit('tasks', { type: 'permission_request', taskId: 't1', payload: task })
+    await flushPromises()
+    expect(shown()).toEqual({ queue: ['A2'], modal: ['A2'] })
+
+    pending = 'B'
+    es.fail(MockEventSource.CONNECTING)
+    es.connect()
+    await flushPromises()
+    expect(shown()).toEqual({ queue: ['B'], modal: ['B'] })
+    wrapper.unmount()
   })
 
   it('initialises with empty task list', () => {

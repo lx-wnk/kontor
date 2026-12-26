@@ -11,7 +11,8 @@ import { useTheme } from '@/composables/useTheme'
 import { toast } from '@/composables/useToast'
 import { useCostAnalytics } from '@/features/analytics/composables/useCostAnalytics'
 import { chartColors, chartPalette } from '@/utils/chartColors'
-import { formatCost, formatTokens } from '@/utils/format'
+import { COST_UNKNOWN_TITLE, formatCost, formatTokens } from '@/utils/format'
+import { ALL_TIME_FROM, lastDays, summaryDays } from '@/utils/localDay'
 
 const props = defineProps<{ from?: string, to?: string, project?: string }>()
 
@@ -54,36 +55,10 @@ type Preset = '7d' | '30d' | '90d' | 'all'
 
 const activePreset = ref<Preset | null>('30d')
 
-function toDateStr(d: Date): string {
-  return d.toISOString().slice(0, 10)
-}
-
-function todayStr(): string {
-  return toDateStr(new Date())
-}
-
-function daysAgoStr(n: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return toDateStr(d)
-}
-
 function applyPreset(preset: Preset) {
   activePreset.value = preset
-  const today = todayStr()
-  if (preset === '7d') {
-    setRange(daysAgoStr(7), today)
-  }
-  else if (preset === '30d') {
-    setRange(daysAgoStr(30), today)
-  }
-  else if (preset === '90d') {
-    setRange(daysAgoStr(90), today)
-  }
-  else {
-    // 'all'
-    setRange('2000-01-01', today)
-  }
+  const { from, to } = lastDays(preset === 'all' ? 1 : Number.parseInt(preset))
+  setRange(preset === 'all' ? ALL_TIME_FROM : from, to)
 }
 
 // Custom date range fields (separate from reactive from/to in composable)
@@ -103,16 +78,15 @@ function applyCustomRange() {
  */
 function buildDayMatrix(): { rows: Record<string, number | string>[], models: string[] } {
   const byDay = summary.value.byDay
-  const dayMap = new Map<string, Record<string, number | string>>()
+  const dayMap = new Map<string, Record<string, number | string>>(summaryDays(summary.value).map(day => [day, { day }]))
   const modelSet = new Set<string>()
   for (const p of byDay) {
     modelSet.add(p.model)
-    if (!dayMap.has(p.day))
-      dayMap.set(p.day, { day: p.day })
-    const row = dayMap.get(p.day)!
-    row[p.model] = ((row[p.model] as number | undefined) ?? 0) + p.costUsd
+    const row = dayMap.get(p.day)
+    if (row)
+      row[p.model] = ((row[p.model] as number | undefined) ?? 0) + p.costUsd
   }
-  const rows = Array.from(dayMap.values()).sort((a, b) => String(a.day).localeCompare(String(b.day)))
+  const rows = Array.from(dayMap.values())
   const models = Array.from(modelSet).sort()
   // Ensure every row has every model key (zero-fill) so stack() yields
   // contiguous segments with no NaN holes.
@@ -292,7 +266,7 @@ onMounted(() => {
 
 watch(() => [props.from, props.to, props.project], () => {
   if (props.to)
-    setRange(props.from ?? '2000-01-01', props.to, props.project)
+    setRange(props.from ?? ALL_TIME_FROM, props.to, props.project)
 }, { immediate: true })
 
 watch([summary, theme], () => {
@@ -314,8 +288,8 @@ watch([summary, theme], () => {
         Cost Analytics
       </h2>
       <div class="text-xs text-fg-mute flex items-center gap-3">
-        <span v-if="summary.totalUsd > 0">
-          Total: <strong class="text-fg">{{ formatCost(summary.totalUsd) }}</strong>
+        <span v-if="summary.totalUsd > 0 || summary.costUnknown" :title="summary.costUnknown ? COST_UNKNOWN_TITLE : undefined">
+          Total: <strong class="text-fg">{{ formatCost(summary.totalUsd, summary.costUnknown) }}</strong>
           <span v-if="totalTokens > 0" class="ml-1">({{ formatTokens(totalTokens) }} tokens)</span>
         </span>
         <span v-if="updatedAtLabel">Updated {{ updatedAtLabel }}</span>
@@ -406,8 +380,8 @@ watch([summary, theme], () => {
           class="flex items-center justify-between gap-2 px-3 py-2 bg-raised rounded-md"
         >
           <span class="font-mono truncate text-fg" :title="m.model">{{ m.model }}</span>
-          <span class="font-mono text-success-text whitespace-nowrap">
-            {{ formatCost(m.costUsd) }}
+          <span class="font-mono text-success-text whitespace-nowrap" :title="m.costUnknown ? COST_UNKNOWN_TITLE : undefined">
+            {{ formatCost(m.costUsd, m.costUnknown) }}
           </span>
           <span v-if="(m.inputTokens ?? 0) + (m.outputTokens ?? 0) > 0" class="text-fg-mute whitespace-nowrap">
             {{ formatTokens((m.inputTokens ?? 0) + (m.outputTokens ?? 0)) }}
@@ -434,7 +408,7 @@ watch([summary, theme], () => {
               :style="{ width: projectMaxCost > 0 ? `${(p.costUsd / projectMaxCost) * 100}%` : '0%' }"
             />
           </div>
-          <span class="w-14 text-right font-mono text-success-text whitespace-nowrap shrink-0">{{ formatCost(p.costUsd) }}</span>
+          <span class="w-16 text-right font-mono text-success-text whitespace-nowrap shrink-0" :title="p.costUnknown ? COST_UNKNOWN_TITLE : undefined">{{ formatCost(p.costUsd, p.costUnknown) }}</span>
         </li>
       </ul>
     </AppCard>

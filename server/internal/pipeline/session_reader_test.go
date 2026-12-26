@@ -34,7 +34,7 @@ func TestFindNewestSessionID_ExcludesSessionsBeforeCutoff(t *testing.T) {
 	// This run's own session — created shortly after start.
 	writeSession(t, projectDir, "new-this-run", start.Add(5*time.Second))
 
-	afterISO := start.Format("2006-01-02T15:04:05Z") // same layout the orchestrator uses
+	afterISO := start.Format(time.RFC3339) // same layout the orchestrator uses
 	got, err := pipeline.FindNewestSessionID(cwd, afterISO)
 	require.NoError(t, err)
 	require.Equal(t, "new-this-run", got, "must not return the prior iteration's stale session")
@@ -51,7 +51,7 @@ func TestFindNewestSessionID_NoSessionAfterCutoffReturnsEmpty(t *testing.T) {
 	start := time.Date(2026, 6, 1, 15, 7, 26, 0, time.Local)
 	writeSession(t, projectDir, "only-old", start.Add(-10*time.Minute))
 
-	afterISO := start.Format("2006-01-02T15:04:05Z")
+	afterISO := start.Format(time.RFC3339)
 	got, err := pipeline.FindNewestSessionID(cwd, afterISO)
 	require.NoError(t, err)
 	require.Equal(t, "", got, "a dead agent that wrote no session must not resurrect a stale one")

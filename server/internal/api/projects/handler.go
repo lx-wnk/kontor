@@ -107,6 +107,11 @@ func (h *Handler) loadView(ctx context.Context, projectID string) (projectView, 
 	return toProjectView(p, &count, folders, p.ID), nil
 }
 
+// Topic puts project events on the combined stream.
+func (h *Handler) Topic() sse.Topic {
+	return sse.Topic{Name: sse.TopicProjects, Source: h.broadcaster}
+}
+
 // Stream serves GET /api/projects/stream — live project CRUD events.
 func (h *Handler) Stream(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)

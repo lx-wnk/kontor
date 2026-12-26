@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { landOnOpsBoard, parkPointerOffNav, stubAgents, stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { landOnOpsBoard, parkPointerOffNav, stubAgents, stubAuthDisabled, stubJson, stubStream } from './helpers'
 
 const NOW = new Date().toISOString()
 const TASK = {
@@ -34,9 +34,7 @@ async function stubPermissions(page: Page, ids: string[]): Promise<{ resolved: (
   await stubAuthDisabled(page)
   await stubAgents(page)
   await stubJson(page, '/api/projects', [])
-  await stubEmptyStream(page, '/api/projects/stream')
   await stubJson(page, '/api/tasks', [TASK])
-  await stubEmptyStream(page, '/api/tasks/stream')
   await stubJson(page, '/api/tasks/t1/permission-requests', ids.map(request))
   const resolved: Array<{ id: string, decision: unknown }> = []
   await page.route(/\/api\/tasks\/t1\/permission-requests\/([^/]+)\/resolve$/, async (route) => {
@@ -182,7 +180,7 @@ test.describe('fleet filter chips', () => {
     },
   })
 
-  test('Needs you leaves only the asking agent on the roster', async ({ page }) => {
+  test('Waiting leaves only the asking agent on the roster', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('agent-active-view', 'fleet'))
     await stubAuthDisabled(page)
     await stubAgents(page, [asking, agent(2, {})])
@@ -193,9 +191,9 @@ test.describe('fleet filter chips', () => {
     await expect(page.getByTestId('fleet-row')).toHaveCount(2)
 
     await parkPointerOffNav(page)
-    await chips.getByRole('button', { name: 'Needs you 1' }).click()
+    await chips.getByRole('button', { name: 'Waiting 1' }).click()
 
-    await expect(chips.getByRole('button', { name: 'Needs you 1' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(chips.getByRole('button', { name: 'Waiting 1' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('fleet-row')).toHaveCount(1)
     await expect(page.getByTestId('fleet-row')).toContainText(/proj.1/i)
   })
@@ -224,15 +222,9 @@ test.describe('put away persists', () => {
   async function stubLive(page: Page, current: () => unknown[]): Promise<void> {
     await stubAuthDisabled(page)
     await page.route('/api/agents', route => route.fulfill({ json: current() }))
-    await page.route('/api/agents/stream', route => route.fulfill({
-      status: 200,
-      contentType: 'text/event-stream',
-      body: `data: ${JSON.stringify({ agents: current() })}\n\n`,
-    }))
+    await stubStream(page, current)
     await stubJson(page, '/api/projects', [])
-    await stubEmptyStream(page, '/api/projects/stream')
     await stubJson(page, '/api/tasks', [])
-    await stubEmptyStream(page, '/api/tasks/stream')
   }
 
   test('a put-away finished agent stays gone across reload and contexts until it posts again', async ({ page, browser, baseURL }) => {
@@ -350,4 +342,65 @@ test('the docked hub queue leaves out finished agents but keeps permissions', as
   await expect(card(page)).toBeVisible()
   await expect(page).toHaveTitle(/^\(2\)/)
   await expect(page.locator('[data-testid="needs-you"] li[data-key^="finished:"]')).toHaveCount(0)
+})
+
+test.describe('pipeline tasks that wait or failed', () => {
+  const FAILED = {
+    ...TASK,
+    hasPendingPermissions: false,
+    needsUser: true,
+    latestStageRunStatus: 'failed',
+    failReason: 'git push failed',
+    needsUserSince: NOW,
+    availableActions: [{ action: 'retry', enabled: true, primary: true }],
+  }
+  const row = (page: Page) => page.locator('[data-testid="needs-you"] li[data-key="task:t1"]')
+
+  test('show on the Zentrale and on Fleet, once, with the reason and Retry', async ({ page }) => {
+    await stubPermissions(page, [])
+    await stubJson(page, '/api/tasks', [FAILED])
+    const retried: string[] = []
+    await page.route(/\/api\/tasks\/t1\/retry$/, async (route) => {
+      retried.push(route.request().method())
+      await route.fulfill({ status: 202, contentType: 'application/json', body: '{}' })
+    })
+    await page.goto('/')
+    await expect(page.getByTestId('zentrale-hero')).toHaveText('1 needs you')
+    await expect(row(page)).toHaveCount(1)
+    await expect(row(page)).toContainText('Failed: git push failed')
+
+    await page.getByTestId('nav-item-fleet').click()
+    await expect(page.locator('[data-testid="needs-you"][data-variant="strip"] li')).toHaveCount(1)
+    await expect(page.getByTestId('triage-all-clear')).toHaveCount(0)
+    await row(page).getByTestId('mission-task-action').click()
+    await expect.poll(() => retried).toEqual(['POST'])
+  })
+
+  test('a failed task request never reads as all clear', async ({ page }) => {
+    await stubPermissions(page, [])
+    await stubJson(page, '/api/tasks', { error: 'down' }, 500)
+    await page.goto('/')
+    await expect(page.getByTestId('zentrale-hero')).toHaveText('Could not check what needs you')
+    await expect(page.getByTestId('needs-you-unknown')).toBeVisible()
+    await expect(page.getByTestId('needs-you-empty')).toHaveCount(0)
+    await page.getByTestId('nav-item-fleet').click()
+    await expect(page.getByTestId('triage-not-clear')).toBeVisible()
+    await expect(page.getByTestId('triage-all-clear')).toHaveCount(0)
+  })
+})
+
+test('without the stream nothing reads as all clear, and Try again brings it back', async ({ page }) => {
+  await stubPermissions(page, [])
+  await page.route('/api/stream', route => route.fulfill({ status: 503 }))
+  await page.goto('/')
+  await expect(page.getByTestId('zentrale-hero')).toHaveText('Could not check what needs you')
+  await expect(page.getByTestId('needs-you-empty')).toHaveCount(0)
+  await page.getByTestId('nav-item-fleet').click()
+  await expect(page.getByTestId('triage-not-clear')).toBeVisible()
+
+  await stubStream(page, () => [])
+  await page.getByTestId('triage-retry').click()
+  await expect(page.getByTestId('triage-all-clear')).toBeVisible()
+  await page.getByTestId('nav-item-zentrale').click()
+  await expect(page.getByTestId('zentrale-hero')).toHaveText('Nothing needs you')
 })

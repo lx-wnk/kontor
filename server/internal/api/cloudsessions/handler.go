@@ -213,6 +213,11 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Get("/api/cloud-accounts/sessions", apierr.ErrorMiddleware(h.RemoteSessions))
 }
 
+// Topic puts cloud session events on the combined stream.
+func (h *Handler) Topic() sse.Topic {
+	return sse.Topic{Name: sse.TopicCloudSessions, Source: h.broadcaster}
+}
+
 // Stream serves GET /api/cloud-sessions/stream — live cloud session events.
 func (h *Handler) Stream(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)

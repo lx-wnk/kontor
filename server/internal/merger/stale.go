@@ -114,7 +114,10 @@ func buildFinishedAgent(pid int, snap liveSnapshot, session *parser.SessionData,
 	if provider == "" {
 		provider = sdk.ProviderClaude
 	}
-	c := EstimateCostForProvider(provider, session.TokenUsage, session.Model)
+	c := claudeCost(session)
+	if provider != sdk.ProviderClaude {
+		c = EstimateCost(session.TokenUsage, session.Model)
+	}
 	health := ComputeHealthScore(session, c.Total, c.Unknown, baselineCost)
 
 	return sdk.Agent{

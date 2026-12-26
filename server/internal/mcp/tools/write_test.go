@@ -137,6 +137,30 @@ func newWriteDepsForTest(t *testing.T) WriteDeps {
 	}
 }
 
+func TestDeleteTask_StopsTheAgentBeforeTheRowGoes(t *testing.T) {
+	ctx := context.Background()
+	deps := newWriteDepsForTest(t)
+	task, err := deps.TaskRepo.Create(ctx, repo.CreateTaskInput{
+		Slug: "mcp-delete-stops", Title: "t", Cwd: t.TempDir(), MaxIterations: 1, Priority: "medium", CurrentStage: "implementation",
+	})
+	require.NoError(t, err)
+	var stopped []string
+	deps.StopTask = func(ctx context.Context, id string) error {
+		_, err := deps.TaskRepo.GetByID(ctx, id)
+		stopped = append(stopped, id)
+		return err
+	}
+	registry := mcp.ToolRegistry{}
+	RegisterWriteTools(registry, deps)
+
+	_, err = registry["delete_task"].Handler(ctx, map[string]any{"id": task.ID})
+
+	require.NoError(t, err)
+	require.Equal(t, []string{task.ID}, stopped)
+	_, err = deps.TaskRepo.GetByID(ctx, task.ID)
+	require.Error(t, err)
+}
+
 // toolResultJSON unmarshals the first content block text from a ToolResult.
 func toolResultJSON(t *testing.T, result *mcp.ToolResult) map[string]any {
 	t.Helper()
@@ -232,6 +256,47 @@ func TestCreateTask_ExplicitPermissions_RecordsDecidedBy(t *testing.T) {
 	require.NotNil(t, grants[0].DecidedBy)
 	require.Equal(t, "key-create-789", *grants[0].DecidedBy)
 	require.NotNil(t, grants[0].DecidedAt)
+}
+
+func TestCreateTask_DefaultsMaxIterations(t *testing.T) {
+	deps := newWriteDepsForTest(t)
+	registry := mcp.ToolRegistry{}
+	RegisterWriteTools(registry, deps)
+	for slug, tc := range map[string]struct {
+		arg  any
+		want int
+	}{"absent": {nil, db.DefaultMaxIterations}, "zero": {0.0, db.DefaultMaxIterations}, "set": {3.0, 3}} {
+		args := map[string]any{"slug": slug, "title": slug, "cwd": "/tmp"}
+		if tc.arg != nil {
+			args["maxIterations"] = tc.arg
+		}
+		_, err := registry["create_task"].Handler(context.Background(), args)
+		require.NoError(t, err)
+		task, err := deps.TaskRepo.GetBySlug(context.Background(), slug)
+		require.NoError(t, err)
+		require.Equal(t, tc.want, task.MaxIterations, slug)
+	}
+}
+
+func TestCreateTask_StoresOnlyBudgetsThatWereSet(t *testing.T) {
+	deps := newWriteDepsForTest(t)
+	registry := mcp.ToolRegistry{}
+	RegisterWriteTools(registry, deps)
+	for slug, args := range map[string]map[string]any{"no-budget": {}, "cost-budget": {"costBudgetCents": 500.0}} {
+		args["slug"], args["title"], args["cwd"] = slug, slug, "/tmp"
+		_, err := registry["create_task"].Handler(context.Background(), args)
+		require.NoError(t, err)
+		task, err := deps.TaskRepo.GetBySlug(context.Background(), slug)
+		require.NoError(t, err)
+		require.Nil(t, task.TokenBudget)
+		require.Equal(t, slug == "cost-budget", task.CostBudgetCents != nil)
+	}
+	for _, name := range []string{"create_task", "update_task", "manage_task"} {
+		props := registry[name].InputSchema["properties"].(map[string]any)
+		for _, budget := range []string{"tokenBudget", "costBudgetCents"} {
+			require.Contains(t, props[budget].(map[string]any)["description"], "0", "%s.%s says how to switch it off", name, budget)
+		}
+	}
 }
 
 // TestManageTask_GrantPermissions_RecordsDecidedBy verifies the manage_task

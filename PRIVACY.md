@@ -16,7 +16,7 @@ The dashboard reads the following data from your local filesystem at runtime. No
 | `ps`, `lsof` (macOS) / `/proc/<pid>/cwd` (Linux) | Running process list, working directories | Matching PIDs to session files |
 | `ps ewww` (macOS) / `/proc/<pid>/environ` (Linux) | The environment block of monitored agent processes, read once per process scan. Only `CLAUDE_CONFIG_DIR` is extracted — nothing else is retained, logged, persisted, or transmitted. The whole block is read transiently because neither OS offers a single-variable read. | Resolving which config root a session's commands/skills load from, and attributing it to its configured spawner profile |
 | Your login shell (macOS app only) | At launch the app runs `$SHELL -l -i -c` once (at most 5 s), which executes your shell's login and rc files, and reads only the `PATH` it prints. That `PATH` becomes the app's own and is inherited by every CLI it starts; it is not logged, persisted or sent anywhere | Finding `claude`, `gh`, `npx` and other CLIs that a Finder launch cannot see |
-| `~/.claude/dashboard-tasks.db` | Task pipeline state (see section 2) | Pipeline orchestration |
+| `~/.claude/kontor-tasks.db` (`dashboard-tasks.db` on installations from before the rename) | Task pipeline state (see section 2) | Pipeline orchestration |
 | Provider session logs (`~/.codex`, `~/.gemini`, `~/.junie`, `~/.pi/agent/sessions`, or the path from the provider's config-dir/env) | Local JSONL session logs of an enabled provider — tokens, model, cost | Monitoring Codex/Gemini/Junie/pi.dev agents (only when that provider is enabled) |
 | Obsidian vault (Local REST API, once configured) | Note content read over HTTPS from the vault's Local REST API plugin, and (via the `obsidian_write` MCP tool) note content sent to it — `obsidian_delete` sends only the note's path, never content. The Know-how page receives full note bodies in the browser (`GET /api/obsidian/note`) | Six production paths reach the vault, each gated through a `memory.Gate` before any request leaves the machine: (1) `POST /api/obsidian/index` reads and searches notes to build memory pointers (`obsidian.search`/`obsidian.read` plus `memory.write` for the pointer itself); (2) four MCP tools (`obsidian_read`, `obsidian_search`, `obsidian_write`, `obsidian_delete`) let a connected agent read, search, write, or delete a note directly, gated by the matching capability; (3) `GET /api/obsidian/graph` (hub, Know-how) lists each note's path, modification time, outgoing links and frontmatter `type` under `obsidian.vaultRoot`, no note body; (4) `GET /api/obsidian/note` (Know-how) returns one note's full body, only for a path the graph lists, after refusing an empty, absolute or `..` path, and reads it through the vault-root-confined client; (5) `GET /api/obsidian/references` pairs vault-relative note paths with the session ids that read or wrote them, taken from local session logs and kept only for notes the graph lists, so its one vault request is the graph; (6) `POST /api/obsidian/open` asks Obsidian to open a note the freshly rebuilt graph lists, sending only its path. Paths 3–6 authorize `memory.read` first and sit in the session-authenticated route group; `GET /api/obsidian/status` only checks reachability and reads no note. The vault client's `Read`/`Write`/`Search`/`Delete` methods themselves take no capability repos, so a future caller reaching them directly instead of through one of these paths would bypass the gate entirely |
 
@@ -24,7 +24,7 @@ The dashboard reads the following data from your local filesystem at runtime. No
 
 When a provider is enabled, the dashboard additionally performs a local `GET http://localhost:11434/api/tags` request to Ollama (when reachable) to classify local models and report them at $0 cost. This request stays on your machine; no data leaves it.
 
-Custom provider descriptors placed in `DASHBOARD_PROVIDER_DIR` are trusted configuration: a descriptor's `configDir` and `sessionGlob` can direct the dashboard to read files anywhere your user account can access. Only add descriptors you trust, the same way you would trust any local config file.
+Custom provider descriptors placed in `KONTOR_PROVIDER_DIR` are trusted configuration: a descriptor's `configDir` and `sessionGlob` can direct the dashboard to read files anywhere your user account can access. Only add descriptors you trust, the same way you would trust any local config file.
 
 **Important:** JSONL session files may contain sensitive information — API keys typed into prompts, file contents, credentials pasted during a session, or other PII. The dashboard does not sanitize or redact these files. You are responsible for protecting them using standard host-OS file permissions (e.g. `chmod 700 ~/.claude/projects/`).
 
@@ -34,7 +34,7 @@ Custom provider descriptors placed in `DASHBOARD_PROVIDER_DIR` are trusted confi
 
 All persistent data stays on your machine. No data is synced to a cloud service automatically.
 
-### SQLite database (`~/.claude/dashboard-tasks.db`, override via `DASHBOARD_DB_PATH`)
+### SQLite database (`~/.claude/kontor-tasks.db`, override via `KONTOR_DB_PATH`)
 
 | Table | What is stored |
 |---|---|
@@ -49,6 +49,7 @@ All persistent data stays on your machine. No data is synced to a cloud service 
 | `cloud_sessions` | One row per claude.ai cloud session you start or import in Fleet (a started session's title is the first line of its description, at most 120 characters; the description itself is not stored): the session ID, its URL, the ID of the spawner it is sent through, a title, its origin, the text of the last message you sent to it, up to its first 2,000 characters (earlier messages are overwritten, replies are never read), the time of that message, and the text of the last error, if any. The last error can quote the `claude` CLI's stderr: a short prefix (`claude <command> failed: `) plus at most 4096 bytes of cleaned stderr. It is stored for a failed send and for a failed sign-in check alike. **Remove from Kontor** (`DELETE /api/cloud-sessions/{id}`) deletes the row; the session on claude.ai is untouched. |
 | `cloud_routines` | One row per claude.ai routine you add on Schedules (Preview features only): `id`, `created_at`, `updated_at`, a name, the fire URL, the ID of the spawner it runs under, and the routine's token as `token_ciphertext` and `token_nonce`. The token is encrypted with AES-256-GCM (secretbox) and decrypting it needs the server's secret key; no API returns it, only whether one is stored. A session a routine starts is stored in `cloud_sessions` like any other. Deleting the routine (`DELETE /api/cloud-routines/{id}`) deletes the row and the token; sessions it already started stay. |
 | `agent_cost_trends` | One row per session for the Insights page: project, model, start and record time, cost (real from Claude Code's `cost-state` records, otherwise a token estimate), token counts, turns, lines changed, agent time, and a `title` — the first prompt, or a custom or AI title, whitespace-collapsed, secret-scrubbed and cut to at most 120 characters. Subagent usage is added to its parent session. Rows recorded before per-session tracking existed are marked `legacy` (estimates; no subagents, no agent time). Stored locally only; no API delete path (see below). |
+| `agent_cost_days` | One row per session and local day: token counts, cost and agent time of that day. Together they add up to the session's `agent_cost_trends` row. A session imported before this table existed whose log is gone has a single row, on the day of its last activity. |
 | `cost_history` | Aggregated per-session token and cost data imported from JSONL files |
 | `capabilities` | The permission catalogue — one row per grantable capability (a Claude Code tool name, or a coarser named action such as `memory.read`/`memory.write`) with its class and which enforcement points may apply it. Seeded on boot from the built-in tool list plus a small fixed set of non-tool actions; no user content. |
 | `grants` | Capability grants bound to a context (global, project, task, routine, or agent session): pattern, mode (allow/deny/ask), optional expiry and rate limit, and who granted or revoked it. Existing `task_permissions` and `permission_presets` rows are backfilled into this table on boot (`granted_by = "migration:legacy"`). Also created and revoked directly via the `kontor grants` CLI; a revoked grant's row is kept (tombstoned via `revoked_at`/`revoked_by`), not deleted, so revoking a grant does not remove data. |
@@ -63,7 +64,7 @@ An MCP application whose preset isolates its home (today `imap-mcp-server`) runs
 
 ### Hooks secret
 
-Set via the `DASHBOARD_HOOKS_SECRET` environment variable. The secret is **always required** — if you do not set it explicitly, one is auto-generated and persisted on first boot (see `config.Load`). `hooks.New` panics at startup if a secret cannot be supplied, so there is no unauthenticated hook path.
+Set via the `KONTOR_HOOKS_SECRET` environment variable. The secret is **always required** — if you do not set it explicitly, one is auto-generated and persisted on first boot (see `config.Load`). `hooks.New` panics at startup if a secret cannot be supplied, so there is no unauthenticated hook path.
 
 ### VAPID private key
 
@@ -78,10 +79,10 @@ Most persisted data has **no automatic expiry** — rows live until you delete t
 | `users` (account record) | `DELETE /api/me` — permanently removes the authenticated user's account (GDPR right-to-erasure; `server/internal/api/auth/handler.go`, `DeleteMe`). |
 | `tasks` + their `stage_runs`, `permission_requests` | `DELETE /api/tasks/{id}` — deletes the task and cascades its stage history. |
 | `web_push_subscriptions` | Unsubscribe in the browser, or delete the row. |
-| `audit_events`, `agent_cost_trends` | **No API delete path.** Prune manually with a SQLite client (e.g. `DELETE FROM audit_events;`) or delete the entire database file at `DASHBOARD_DB_PATH` (default `~/.claude/dashboard-tasks.db`). |
+| `audit_events`, `agent_cost_trends`, `agent_cost_days` | **No API delete path.** Prune manually with a SQLite client (e.g. `DELETE FROM audit_events;`) or delete the entire database file at `KONTOR_DB_PATH` (default `~/.claude/kontor-tasks.db`, or `dashboard-tasks.db` on installations from before the rename). |
 | `memory_entries`, `memory_injections`, and memory spaces (`resource` rows) | **No delete path of any kind exists today**, not even the manual-prune kind above. `DELETE`/`PATCH /api/memory/entries/{id}` mark a row expired or superseded (see above) but never remove it, and there is no path at all for a memory space or an injection record. A future deletion path for a space must first refuse while any `memory_entries` still reference it — `memory_entry.space_id` is a loose string with no foreign key, so deleting the space row out from under existing entries would silently orphan them instead of failing loudly (`CreateSpace`'s own comment in `memory_repo.go` records this constraint). Until such a path exists, the only way to remove memory content is to delete the entire database file, which erases everything else in it too. |
 
-To erase everything at once, stop the dashboard and delete the database file at `DASHBOARD_DB_PATH`. Filesystem-derived monitoring data (the JSONL session logs under `~/.claude/projects/`) is never written by the dashboard — delete those files directly if needed.
+To erase everything at once, stop the dashboard and delete the database file at `KONTOR_DB_PATH`. Filesystem-derived monitoring data (the JSONL session logs under `~/.claude/projects/`) is never written by the dashboard — delete those files directly if needed.
 
 ---
 
@@ -158,7 +159,7 @@ The notification-config API accepts and persists `webhook_url` (with HMAC authen
 - Tokens are stored encrypted at rest (AES-GCM secretbox) in the SQLite database and masked in the settings UI (**Settings → Integrations → Tracker**).
 - **Transfer basis:** GitHub Inc. is a US entity covered by the EU–US Data Privacy Framework (DPF). Jira Cloud's transfer basis depends on your Atlassian tenant's data-residency region — you are responsible for confirming it meets your compliance requirements.
 
-### Remote dashboard proxy (`DASHBOARD_REMOTES`)
+### Remote dashboard proxy
 
 - If you configure remote instances, the local dashboard acts as a proxy and aggregates session data from those instances over your network.
 - No data flows to a third-party service — only between self-hosted instances you control.
@@ -193,7 +194,7 @@ If you run this dashboard on a shared machine (e.g. a shared CI runner or team s
 
 ### Multi-machine mode
 
-When using `DASHBOARD_REMOTES` to aggregate agents across machines:
+When you add remote instances to aggregate agents across machines:
 
 - Session data (transcripts, tokens, costs) from remote instances is fetched and displayed locally.
 - Remote instances must only be reachable via a VPN or SSH tunnel — never via a public IP or by binding to `0.0.0.0`.

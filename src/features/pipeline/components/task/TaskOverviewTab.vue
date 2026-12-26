@@ -17,11 +17,11 @@ import { useInjectedTask, useInjectedTaskDetails } from '@/features/pipeline/com
 import { completedPhasesFromTurns, fetchRefineTurns, lastAssistantContent } from '@/features/pipeline/composables/useRefinementChat'
 import { useTaskAssignment } from '@/features/pipeline/composables/useTaskAssignment'
 import { refreshTask } from '@/features/pipeline/composables/useTasks'
-import { formatDateTime } from '@/utils/format'
+import { COST_UNKNOWN_TITLE, formatCost, formatDateTime } from '@/utils/format'
 import { STAGE_LABELS } from '@/utils/stageLabels'
 import { runStatusLabel, runStatusTone } from '@/utils/statusColors'
 import { activeRuntime, formatCents, taskRuntime } from '@/utils/taskFormat'
-import { TASK_AUTONOMY_OPTIONS } from '@/utils/taskOptions'
+import { shownAutonomy, TASK_AUTONOMY_OPTIONS } from '@/utils/taskOptions'
 
 const emit = defineEmits<{ openChat: [task: PipelineTask] }>()
 
@@ -45,6 +45,7 @@ const {
   pipelineAgent,
   totalTokensUsed,
   totalCostCents,
+  totalCostUnknown,
 } = useInjectedTaskDetails()
 const {
   projects,
@@ -200,6 +201,19 @@ watch(
       <TaskPendingRequests />
     </div>
 
+    <div
+      v-if="task.prError"
+      class="bg-warning-soft border border-warning-line rounded-md px-3.5 py-3"
+      data-testid="task-pr-error"
+    >
+      <h3 class="text-[0.6875rem] uppercase tracking-[0.5px] text-warning-text font-semibold mb-1.5 flex items-center gap-1.5">
+        <span aria-hidden="true">⚠</span> Pull request not created
+      </h3>
+      <p class="text-[0.75rem] text-fg-soft leading-relaxed break-words">
+        The branch was pushed, but GitHub has no draft pull request for it: {{ task.prError }}
+      </p>
+    </div>
+
     <template v-if="task.currentStage === 'backlog'">
       <RefineStatusPanel
         :status="task.refineStatus ?? 'none'"
@@ -276,11 +290,11 @@ watch(
           {{ totalTokensUsed.toLocaleString() }}
         </dd>
       </div>
-      <div v-if="totalCostCents > 0" class="contents">
+      <div v-if="totalCostCents > 0 || totalCostUnknown" class="contents">
         <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Cost
-        </dt><dd class="text-fg font-mono text-xs">
-          {{ formatCents(totalCostCents) }}
+        </dt><dd class="text-fg font-mono text-xs" :title="totalCostUnknown ? COST_UNKNOWN_TITLE : undefined">
+          {{ totalCostUnknown ? formatCost(totalCostCents / 100, true) : formatCents(totalCostCents) }}
         </dd>
       </div>
       <div v-if="task.tokenBudget" class="contents">
@@ -288,6 +302,13 @@ watch(
           Token Budget
         </dt><dd class="text-fg">
           {{ task.tokenBudget.toLocaleString() }}
+        </dd>
+      </div>
+      <div v-if="task.costBudgetCents" class="contents">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
+          Cost Budget
+        </dt><dd class="text-fg">
+          {{ formatCents(task.costBudgetCents) }}
         </dd>
       </div>
       <div v-if="task.parentTaskId" class="contents">
@@ -305,7 +326,7 @@ watch(
       </label>
       <AppSelect
         :id="`task-modal-autonomy-${task.id}`"
-        :model-value="task.autonomy ?? 'spec_gated'"
+        :model-value="shownAutonomy(task.autonomy)"
         :options="TASK_AUTONOMY_OPTIONS"
         data-testid="task-autonomy-select"
         size="compact"

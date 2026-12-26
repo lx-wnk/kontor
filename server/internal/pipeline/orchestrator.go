@@ -13,18 +13,16 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
+	"math"
 	"slices"
 	"sync"
-	"syscall"
 	"time"
 
-	sdk "github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/claudeconfig"
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
-	"github.com/lx-wnk/kontor/server/internal/pricing"
+	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/proc"
 )
 
@@ -139,6 +137,7 @@ type PipelineOrchestrator struct {
 	// F-PERF-008: dedupe inflight tryAttachSessionID goroutines.
 	// Key: stageRunID string; Value: struct{} (presence = goroutine in flight).
 	attachInFlight sync.Map
+	httpSpawns     sync.Map // stage run id → *httpSpawn
 
 	// finalizationInFlight maps taskID to the context.CancelFunc of its running finalization push.
 	finalizationInFlight sync.Map
@@ -475,20 +474,31 @@ func (o *PipelineOrchestrator) createNextPendingRun(ctx context.Context, task *e
 	})
 }
 
+// workDir returns the folder task's agents run in.
+func workDir(task *ent.Task) string {
+	if task.WorktreePath != nil && *task.WorktreePath != "" {
+		return *task.WorktreePath
+	}
+	return task.Cwd
+}
+
 // resolveResumeSessionID returns the newest session JSONL still on disk for the
 // task's current stage, walking stage_runs newest-first. Returns "" when none is found.
+// Only sessions Kontor named itself count (see newSessionID): an older row may hold
+// a guess, which can be the user's own session.
 func (o *PipelineOrchestrator) resolveResumeSessionID(ctx context.Context, task *ent.Task) string {
-	cwd := task.Cwd
-	if task.WorktreePath != nil && *task.WorktreePath != "" {
-		cwd = *task.WorktreePath
-	}
+	cwd := workDir(task)
 	runs, err := o.stageRuns.ListForTask(ctx, task.ID)
 	if err != nil {
 		return ""
 	}
+	own := make(map[string]bool, len(runs))
+	for _, run := range runs {
+		own[run.ID] = true
+	}
 	for i := len(runs) - 1; i >= 0; i-- {
 		run := runs[i]
-		if run.Stage != task.CurrentStage || run.SessionID == nil || *run.SessionID == "" {
+		if run.Stage != task.CurrentStage || run.SessionID == nil || (!own[*run.SessionID] && !isRespawnSessionID(*run.SessionID)) {
 			continue
 		}
 		if SessionFileExists(cwd, *run.SessionID) {
@@ -549,8 +559,9 @@ func (o *PipelineOrchestrator) enforceBudget(
 	kind string, // "cost" or "token" — used in log lines and the failure reason
 	spentPhrase string, // e.g. "cents spent" or "tokens used"
 	unit string, // e.g. "cents" or "tokens"
+	unpriced string, // a model run used whose usage spent cannot include, or ""
 ) bool {
-	if run.Pid == nil || limit == nil || *limit <= 0 {
+	if limit == nil || *limit <= 0 {
 		return false
 	}
 	spent, err := sumFn(ctx, task.ID)
@@ -558,21 +569,41 @@ func (o *PipelineOrchestrator) enforceBudget(
 		slog.Warn(fmt.Sprintf("orchestrator: %s budget sum failed — skipping enforcement this tick", kind),
 			"taskID", task.ID, "err", err)
 	}
+	reason := fmt.Sprintf("%s budget exceeded: %d %s, limit %d %s. Raise the budget over the API or MCP before you retry, or the next run is stopped too.",
+		kind, spent, spentPhrase, *limit, unit)
 	if spent <= int64(*limit) {
-		return false
+		if unpriced == "" {
+			return false
+		}
+		reason = fmt.Sprintf("%s budget cannot be checked: no known price for %s. Remove the budget over the API or MCP, or choose another model, before you retry.", kind, unpriced)
 	}
-	slog.Warn(fmt.Sprintf("orchestrator: task exceeded %s budget — killing agent", kind),
-		"taskID", task.ID, "spent", spent, "budget", *limit)
-	_ = syscallKill(*run.Pid)
+	slog.Warn("orchestrator: killing agent", "taskID", task.ID, "reason", reason)
+	o.stopRun(ctx, run)
 	fresh, _ := o.stageRuns.GetByID(ctx, run.ID)
-	if fresh != nil && fresh.Status == "running" {
+	if fresh != nil && (fresh.Status == "running" || fresh.Status == "awaiting_user") {
+		// Any answer to a request left open would start the agent again, past the budget.
+		if _, err := o.opts.PermissionRepo.ExpirePendingForStageRun(ctx, run.ID); err != nil {
+			slog.Error("enforceBudget: closing open permission requests failed", "runID", run.ID, "err", err)
+		}
 		if _, err := o.applyTransition(ctx, task, fresh, FailTransition{
-			Reason: fmt.Sprintf("%s budget exceeded: %d %s, limit %d %s", kind, spent, spentPhrase, *limit, unit),
+			Reason: reason,
 		}); err != nil {
-			slog.Error("finalizeCompletedAsyncRuns."+kind+"Budget", "err", err)
+			slog.Error("enforceBudget."+kind, "err", err)
 		}
 	}
 	return true
+}
+
+// enforceBudgets records what run has used so far and stops it when a budget of
+// its task is spent; it returns true then. Subprocess runs only: HTTP runs
+// finalize atomically.
+func (o *PipelineOrchestrator) enforceBudgets(ctx context.Context, task *ent.Task, run *ent.StageRun) bool {
+	if run.Pid == nil {
+		return false
+	}
+	unpriced := o.updateTokenUsage(ctx, run, workDir(task))
+	return o.enforceBudget(ctx, task, run, task.CostBudgetCents, o.stageRuns.SumCostCents, "cost", "cents spent", "cents", unpriced) ||
+		o.enforceBudget(ctx, task, run, task.TokenBudget, o.stageRuns.SumTokens, "token", "tokens used", "tokens", "")
 }
 
 // enforceBudgetsAndTimeout handles a "still_running" completion result:
@@ -584,6 +615,7 @@ func (o *PipelineOrchestrator) enforceBudget(
 // CQ-04: extracted from finalizeCompletedAsyncRuns.
 func (o *PipelineOrchestrator) enforceBudgetsAndTimeout(ctx context.Context, task *ent.Task, run *ent.StageRun, cwd string) {
 	// Try to attach session_id for live cross-link banner (subprocess runs only).
+	// Only a run spawned before runs named their own session still needs this guess.
 	// F-PERF-008: dedupe inflight goroutines via attachInFlight sync.Map.
 	if run.Pid != nil && run.SessionID == nil && run.StartedAt != nil {
 		if _, loaded := o.attachInFlight.LoadOrStore(run.ID, struct{}{}); !loaded {
@@ -593,12 +625,7 @@ func (o *PipelineOrchestrator) enforceBudgetsAndTimeout(ctx context.Context, tas
 			}(run.ID, task.ID, cwd, *run.StartedAt)
 		}
 	}
-	// Cost budget enforcement (subprocess runs only — HTTP runs finalize atomically)
-	if o.enforceBudget(ctx, task, run, task.CostBudgetCents, o.stageRuns.SumCompletedCostCents, "cost", "cents spent", "cents") {
-		return
-	}
-	// Token budget enforcement (subprocess runs only — HTTP runs finalize atomically)
-	if o.enforceBudget(ctx, task, run, task.TokenBudget, o.stageRuns.SumCompletedTokens, "token", "tokens used", "tokens") {
+	if o.enforceBudgets(ctx, task, run) {
 		return
 	}
 	// Stage timeout enforcement (subprocess runs only).
@@ -611,7 +638,7 @@ func (o *PipelineOrchestrator) enforceBudgetsAndTimeout(ctx context.Context, tas
 			elapsed := time.Since(*run.StartedAt).Seconds()
 			slog.Warn("orchestrator: stage timed out — killing agent",
 				"runID", run.ID, "stage", run.Stage, "elapsedSec", elapsed)
-			_ = syscallKill(*run.Pid)
+			o.stopRun(ctx, run)
 			fresh, _ := o.stageRuns.GetByID(ctx, run.ID)
 			if fresh != nil && fresh.Status == "running" {
 				if _, err := o.applyTransition(ctx, task, fresh, FailTransition{
@@ -764,21 +791,13 @@ func (o *PipelineOrchestrator) finalizeCompletedAsyncRuns(ctx context.Context, a
 			continue
 		}
 		if IsTerminalStage(task.CurrentStage) {
-			if run.Pid != nil && proc.IsPidAlive(*run.Pid) {
-				_ = syscallKill(*run.Pid)
-			}
-			if _, err := o.applyTransition(ctx, task, run, FailTransition{Reason: "task cancelled externally"}); err != nil {
-				slog.Error("finalizeCompletedAsyncRuns.externalCancel", "err", err)
-			}
+			o.reapTerminatedTask(ctx, task.ID)
 			continue
 		}
 		if _, pushing := o.finalizationInFlight.Load(task.ID); pushing {
 			continue
 		}
-		cwd := task.Cwd
-		if task.WorktreePath != nil && *task.WorktreePath != "" {
-			cwd = *task.WorktreePath
-		}
+		cwd := workDir(task)
 
 		result, err := o.detectCompletion(run, cwd, CompletionDeps{})
 		if err != nil {
@@ -791,8 +810,8 @@ func (o *PipelineOrchestrator) finalizeCompletedAsyncRuns(ctx context.Context, a
 		}
 
 		// Process exited (or HTTP adapter finished) — persist token usage for subprocess runs.
-		if run.Pid != nil && run.SessionID != nil {
-			go o.updateTokenUsage(ctx, run.ID, cwd, *run.SessionID)
+		if run.Pid != nil {
+			o.updateTokenUsage(ctx, run, cwd)
 		}
 
 		fresh, _ := o.stageRuns.GetByID(ctx, run.ID)
@@ -831,6 +850,11 @@ func (o *PipelineOrchestrator) recoverRunningStageRuns(ctx context.Context) {
 		} else {
 			_, _ = o.stageRuns.MarkFailed(ctx, run.ID, map[string]any{"error": "orchestrator crashed before completion; no session to resume"})
 		}
+	}
+	// A cancel writes the status before it stops the agent; the server may have gone down in between.
+	cancelled, _ := o.stageRuns.ListByStatus(ctx, "cancelled")
+	for _, run := range cancelled {
+		o.stopRun(ctx, run)
 	}
 }
 
@@ -918,7 +942,7 @@ func (o *PipelineOrchestrator) handleDependentTasks(ctx context.Context, taskID,
 // tryAttachSessionID finds and records the session ID for a live subprocess run.
 // Called from a goroutine; deduplication is handled by attachInFlight in the caller.
 func (o *PipelineOrchestrator) tryAttachSessionID(ctx context.Context, stageRunID, taskID, cwd string, startedAt time.Time) {
-	sid, err := FindNewestSessionID(cwd, startedAt.Format("2006-01-02T15:04:05Z"))
+	sid, err := FindNewestSessionID(cwd, startedAt.UTC().Format(time.RFC3339))
 	if err != nil || sid == "" {
 		return
 	}
@@ -931,31 +955,44 @@ func (o *PipelineOrchestrator) tryAttachSessionID(ctx context.Context, stageRunI
 	}
 }
 
-func (o *PipelineOrchestrator) updateTokenUsage(ctx context.Context, stageRunID, cwd, sessionID string) {
-	summary, err := ReadSessionTokenSummary(cwd, sessionID)
+// updateTokenUsage records what run has used so far, its subagents included. It
+// returns a model run used that has no known price, or "".
+func (o *PipelineOrchestrator) updateTokenUsage(ctx context.Context, run *ent.StageRun, cwd string) string {
+	if run.SessionID == nil {
+		return ""
+	}
+	path := findSessionFilePath(cwd, *run.SessionID)
+	if path == "" {
+		return ""
+	}
+	// Several runs can share one session through --resume. A run is created after
+	// the one before it ended, so its own part is what followed its creation.
+	usage, cost, err := parser.SessionUsage(path, run.CreatedAt)
 	if err != nil {
-		return
+		slog.Warn("orchestrator: reading a run's usage failed", "runID", run.ID, "err", err)
+		return ""
 	}
-	total := summary.InputTokens + summary.OutputTokens + summary.CacheCreationTokens + summary.CacheReadTokens
-	if total == 0 {
-		return
+	tokens := usage.InputTokens + usage.OutputTokens + usage.CacheCreationTokens + usage.CacheReadTokens
+	cents := int(math.Round(cost.Total * 100))
+	if cost.Total > 0 {
+		cents = max(cents, 1) // the UI reads tokens at 0 cents as an unknown cost
 	}
-	costUsd := pricing.EstimateCost(sdk.TokenUsage{
-		InputTokens:         summary.InputTokens,
-		OutputTokens:        summary.OutputTokens,
-		CacheCreationTokens: summary.CacheCreationTokens,
-		CacheReadTokens:     summary.CacheReadTokens,
-	}, summary.Model)
-	costCents := int(costUsd * 100)
-	_, _ = o.stageRuns.Update(ctx, stageRunID, repo.UpdateStageRunInput{
-		TokensUsed: &total,
-		CostCents:  &costCents,
-	})
+	if tokens == 0 || (tokens == run.TokensUsed && cents == run.CostCents) {
+		return cost.UnknownModel
+	}
+	if _, err := o.stageRuns.Update(ctx, run.ID, repo.UpdateStageRunInput{TokensUsed: &tokens, CostCents: &cents}); err != nil {
+		slog.Warn("orchestrator: recording a run's usage failed", "runID", run.ID, "err", err)
+	}
+	return cost.UnknownModel
 }
 
-// NotifyTaskTerminated is called by cancel routes to cascade terminal state to dependents.
+// NotifyTaskTerminated is called by the cancel and complete routes once the task's
+// terminal stage is written. It stops the task's agent, cleans up the worktree and
+// cascades the terminal state to dependents.
 // It also removes the per-task mutex so taskLocks does not grow unbounded.
 func (o *PipelineOrchestrator) NotifyTaskTerminated(ctx context.Context, taskID, stage string) {
+	// A client that hangs up must not leave the agent running or the cascade half done.
+	ctx = context.WithoutCancel(ctx)
 	o.taskLocks.Delete(taskID)
 	o.cancelFinalizationPush(taskID)
 	o.cancelOpenStageRuns(ctx, taskID)
@@ -965,15 +1002,41 @@ func (o *PipelineOrchestrator) NotifyTaskTerminated(ctx context.Context, taskID,
 	o.handleDependentTasks(ctx, taskID, stage)
 }
 
-// cancelOpenStageRuns writes the terminal "cancelled" status on every stage run
-// of taskID that is not terminal yet. Cancelling a task marks only the task
-// itself, so without this the abandoned agent's stage run stays "running" and
-// its MCP credentials stay valid until expires_at. Routing the write through
-// stageRunService.Update is what releases them.
+// StopTask ends all work on a task that is about to be deleted: it moves the task
+// to cancelled, so no tick starts it again, and stops its agent. Unlike a cancel
+// it does not cascade to dependents. The worktree goes only when nothing in it
+// would be lost.
+func (o *PipelineOrchestrator) StopTask(ctx context.Context, taskID string) error {
+	ctx = context.WithoutCancel(ctx)
+	task, err := o.opts.TaskRepo.GetByID(ctx, taskID)
+	if err != nil {
+		return fmt.Errorf("orchestrator.StopTask: %w", err)
+	}
+	if !IsTerminalStage(task.CurrentStage) {
+		// The returned row carries a worktree path recorded since the read above.
+		if task, err = o.opts.TaskRepo.Update(ctx, taskID, repo.UpdateTaskInput{CurrentStage: strPtr("cancelled")}); err != nil {
+			return fmt.Errorf("orchestrator.StopTask: %w", err)
+		}
+	}
+	o.taskLocks.Delete(taskID)
+	o.cancelFinalizationPush(taskID)
+	o.cancelOpenStageRuns(ctx, taskID)
+	o.cleanupTerminalWorktree(ctx, task, false)
+	return nil
+}
+
+// cancelOpenStageRuns ends the runs of a task that is already on a terminal
+// stage: it writes "cancelled" on every run that is not terminal yet and stops
+// the agents. Routing the write through stageRunService.Update is what releases
+// the runs' MCP credentials.
+//
+// The write comes first. A tick that sees the agent exit then finds the run
+// cancelled and leaves it alone; the other way round it would record a failed
+// stage or queue a retry.
 func (o *PipelineOrchestrator) cancelOpenStageRuns(ctx context.Context, taskID string) {
 	runs, err := o.stageRuns.ListForTask(ctx, taskID)
 	if err != nil {
-		slog.Warn("orchestrator: listing stage runs of a cancelled task failed — credentials stay valid until expiry",
+		slog.Warn("orchestrator: listing stage runs of a cancelled task failed — its agent keeps running and credentials stay valid until expiry",
 			"taskID", taskID, "err", err)
 		return
 	}
@@ -989,6 +1052,20 @@ func (o *PipelineOrchestrator) cancelOpenStageRuns(ctx context.Context, taskID s
 			slog.Warn("orchestrator: cancelling a terminated task's stage run failed",
 				"taskID", taskID, "stageRun", run.ID, "err", err)
 		}
+	}
+	// Ended runs too: the worktree cleanup that follows must not run under a live writer.
+	for _, run := range runs {
+		o.stopRun(ctx, run)
+	}
+}
+
+// reapTerminatedTask is the tick's side of the same step, for a task whose
+// terminal stage is written but whose run is still open: the route is about to
+// call NotifyTaskTerminated, or the server stopped before it could.
+func (o *PipelineOrchestrator) reapTerminatedTask(ctx context.Context, taskID string) {
+	o.cancelOpenStageRuns(ctx, taskID)
+	if o.opts.OnTaskChanged != nil {
+		o.opts.OnTaskChanged(taskID, "cancelled", nil)
 	}
 }
 
@@ -1135,9 +1212,7 @@ func (o *PipelineOrchestrator) reapAwaitingUserAgent(ctx context.Context, taskID
 	if err != nil || run == nil || run.Status != "awaiting_user" {
 		return
 	}
-	if run.Pid != nil && proc.IsPidAlive(*run.Pid) {
-		_ = syscallKill(*run.Pid)
-	}
+	o.stopRun(ctx, run)
 	if _, err := o.applyTransition(ctx, task, run, FailTransition{
 		Reason: "user resolved permissions — restarting stage with grants applied",
 	}); err != nil {
@@ -1165,33 +1240,18 @@ func (o *PipelineOrchestrator) KillRunningStage(ctx context.Context, taskID stri
 	if run.Status != "running" && run.Status != "awaiting_user" {
 		return nil
 	}
-	if run.Pid == nil || !proc.IsPidAlive(*run.Pid) {
+	if !ownsProcess(run) {
 		return nil
 	}
-	if err := syscallKill(*run.Pid); err != nil {
+	if err := stopAgent(run); err != nil {
 		return fmt.Errorf("KillRunningStage: kill pid %d: %w", *run.Pid, err)
 	}
+	o.bookStoppedRun(ctx, run)
 	_, err = o.applyTransition(ctx, task, run, FailTransition{Reason: "killed for checkpoint revert"})
 	return err
 }
 
 func strPtr(s string) *string { return &s }
-
-func syscallKill(pid int) error {
-	if pid <= 0 {
-		return nil
-	}
-	// Signal the process group so spawned subprocesses (Setpgid: true) are also terminated.
-	if err := syscall.Kill(-pid, syscall.SIGTERM); err == nil {
-		return nil
-	}
-	// Fall back to signaling the process directly if group kill fails (e.g. process already exited).
-	proc, err := os.FindProcess(pid)
-	if err != nil {
-		return err
-	}
-	return proc.Signal(syscall.SIGTERM)
-}
 
 // resolveConfigDirFromRun resolves the Claude config dir for a completed run
 // by looking up its spawner (if available) and extracting CLAUDE_CONFIG_DIR

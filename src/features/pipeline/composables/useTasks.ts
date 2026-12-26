@@ -1,7 +1,5 @@
-import type { Checkpoint } from '@/composables/useCheckpoints'
 import type { PermissionRequest, PipelineStage, PipelineTask, StageRun, TaskDependency, TaskFeedback, TaskPermission } from '@/types'
 import { computed, onUnmounted, ref, shallowRef } from 'vue'
-import { emitCheckpointAdded } from '@/composables/useCheckpoints'
 import { runAction } from '@/composables/useRunAction'
 import { createSseResource } from '@/composables/useSseResource'
 import { errorMessage } from '@/utils/errorMessage'
@@ -13,6 +11,8 @@ const pipelineTasks = computed(() => tasks.value.filter(t => t.kind !== 'job'))
 const selectedTask = ref<PipelineTask | null>(null)
 const isLoading = ref(true)
 const error = ref<string | null>(null)
+/** Counts full reads of the list and new permission requests. Whoever keeps a task's requests reads them again. */
+export const taskSyncs = ref(0)
 
 export interface TaskEvent {
   type: 'task_created' | 'task_updated' | 'task_deleted' | 'stage_run_updated' | 'permission_request' | 'checkpoint_added'
@@ -116,6 +116,7 @@ async function fetchTasks() {
     if (!res.ok)
       throw new Error(`HTTP ${res.status}`)
     tasks.value = await res.json() as PipelineTask[]
+    taskSyncs.value++
     isLoading.value = false
     error.value = null
   }
@@ -125,8 +126,16 @@ async function fetchTasks() {
   }
 }
 
+function removeTask(taskId: string): void {
+  tasks.value = tasks.value.filter(t => t.id !== taskId)
+  if (selectedTask.value?.id === taskId)
+    selectedTask.value = null
+}
+
 export async function refreshTask(taskId: string): Promise<void> {
   const res = await fetch(`/api/tasks/${taskId}`)
+  if (res.status === 404)
+    removeTask(taskId)
   if (!res.ok)
     return
   const task = await res.json() as PipelineTask
@@ -161,10 +170,23 @@ function handleSseMessage(data: string) {
   }
 }
 
+// Initial load, and the catch-up after missed events. The list omits metadata
+// and, with a login, tasks of no user, so an open task is read on its own.
+async function syncTasks(): Promise<void> {
+  await fetchTasks()
+  const open = selectedTask.value
+  if (!open || error.value)
+    return
+  // Unreachable server: the open task stays as it is until the next sync.
+  await refreshTask(open.id).catch(() => {})
+}
+
+// The needs-you count in the tab title comes from the tasks, so a hidden tab keeps polling them.
 const sse = createSseResource({
-  streamUrl: '/api/tasks/stream',
-  fetchInitial: fetchTasks,
+  topic: 'tasks',
+  fetchInitial: syncTasks,
   onMessage: handleSseMessage,
+  pollWhenHidden: true,
 })
 
 export function applyEvent(event: TaskEvent) {
@@ -185,13 +207,13 @@ export function applyEvent(event: TaskEvent) {
       break
     }
     case 'task_deleted': {
-      tasks.value = tasks.value.filter(t => t.id !== event.taskId)
-      if (selectedTask.value?.id === event.taskId)
-        selectedTask.value = null
+      removeTask(event.taskId)
       break
     }
     case 'stage_run_updated':
     case 'permission_request': {
+      if (event.type === 'permission_request')
+        taskSyncs.value++
       // Server now includes the enriched task as payload (F-PERF-013). Apply
       // it directly when present to avoid a round-trip refetch. Fall back to
       // refetch for legacy events that carry no payload (e.g. in-flight during
@@ -207,11 +229,8 @@ export function applyEvent(event: TaskEvent) {
       }
       break
     }
-    case 'checkpoint_added': {
-      emitCheckpointAdded(event.payload as Checkpoint)
-      break
-    }
-    // Shared stream: useSchedules, useApplications and useEvalMetrics own these.
+    // Shared topic: useCheckpoints, useSchedules, useApplications and useEvalMetrics own these.
+    case 'checkpoint_added':
     case 'schedule_changed':
     case 'applications_changed':
     case 'eval_drift':

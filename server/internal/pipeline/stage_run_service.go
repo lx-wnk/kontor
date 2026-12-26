@@ -98,12 +98,12 @@ func (s *stageRunService) GetByTaskStageIteration(ctx context.Context, taskID, s
 	return s.repo.GetByTaskStageIteration(ctx, taskID, stage, iteration)
 }
 
-func (s *stageRunService) SumCompletedCostCents(ctx context.Context, taskID string) (int64, error) {
-	return s.repo.SumCompletedCostCents(ctx, taskID)
+func (s *stageRunService) SumCostCents(ctx context.Context, taskID string) (int64, error) {
+	return s.repo.SumCostCents(ctx, taskID)
 }
 
-func (s *stageRunService) SumCompletedTokens(ctx context.Context, taskID string) (int64, error) {
-	return s.repo.SumCompletedTokens(ctx, taskID)
+func (s *stageRunService) SumTokens(ctx context.Context, taskID string) (int64, error) {
+	return s.repo.SumTokens(ctx, taskID)
 }
 
 // MarkPending resets a recovered stage_run to pending with its PID cleared,
@@ -114,9 +114,10 @@ func (s *stageRunService) SumCompletedTokens(ctx context.Context, taskID string)
 // reaper. Clearing started_at instead is not an option: RequeueForUser
 // documents that a pending run with a nil started_at never spawns and is never
 // reaped, which trades a premature kill for a permanent zombie.
+// Only a running run is reset: one that was cancelled meanwhile stays cancelled.
 func (s *stageRunService) MarkPending(ctx context.Context, id string) (*ent.StageRun, error) {
 	now := time.Now()
-	return s.repo.Update(ctx, id, repo.UpdateStageRunInput{Status: strPtr("pending"), PIDClear: true, StartedAt: &now})
+	return s.repo.Update(ctx, id, repo.UpdateStageRunInput{IfStatus: []string{"running"}, Status: strPtr("pending"), PIDClear: true, StartedAt: &now})
 }
 
 // MarkFailed marks a stage_run failed with an end timestamp and the given

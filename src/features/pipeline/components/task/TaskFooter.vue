@@ -55,6 +55,7 @@ const showLegacyCancel = computed(() =>
   && task.value?.currentStage !== 'done'
   && task.value?.currentStage !== 'cancelled',
 )
+const CANCEL_CONFIRM = 'Click again to confirm: this stops the running agent and marks the task cancelled. A worktree with uncommitted or unpushed work stays on disk.'
 </script>
 
 <template>
@@ -92,7 +93,7 @@ const showLegacyCancel = computed(() =>
           variant="danger"
           :disabled="isActing || !a.enabled"
           :title="cancelConfirm
-            ? 'Click again to confirm — this stops the task and marks it cancelled'
+            ? CANCEL_CONFIRM
             : (a.reason || 'Stop this task and mark it as cancelled')"
           @click="onCancelClick"
         >
@@ -103,7 +104,7 @@ const showLegacyCancel = computed(() =>
           variant="secondary"
           :disabled="isActing || !a.enabled"
           :title="completeConfirm
-            ? 'Click again to confirm — this stops the task and marks it done'
+            ? 'Click again to confirm: this stops the running agent and marks the task done. A worktree with uncommitted or unpushed work stays on disk.'
             : (a.reason || 'The work landed outside the pipeline — mark this task done')"
           @click="onCompleteClick"
         >
@@ -136,7 +137,7 @@ const showLegacyCancel = computed(() =>
       <AppButton
         variant="danger"
         :disabled="isActing"
-        :title="cancelConfirm ? 'Click again to confirm' : 'Stop this task and mark it as cancelled'"
+        :title="cancelConfirm ? CANCEL_CONFIRM : 'Stop this task and mark it as cancelled'"
         @click="onCancelClick"
       >
         {{ cancelConfirm ? 'Confirm Cancel?' : 'Cancel Task' }}

@@ -11,6 +11,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/services"
+	"github.com/lx-wnk/kontor/server/internal/worktree"
 )
 
 // initGitRepo creates a bare git repo with an initial commit so that worktree
@@ -91,6 +92,15 @@ func TestCreateWorktree_Fresh(t *testing.T) {
 	// Dir must exist.
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("worktree dir not found: %v", err)
+	}
+
+	// The fork branch must be recorded: it is the pull request base when origin names no default.
+	head, err := exec.Command("git", "-C", repoDir, "symbolic-ref", "--short", "HEAD").Output()
+	if err != nil {
+		t.Fatalf("read HEAD: %v", err)
+	}
+	if got, want := worktree.NewRunner().ForkBranch(t.Context(), path, "feat/fresh-wt"), strings.TrimSpace(string(head)); got != want {
+		t.Fatalf("fork branch = %q, want %q", got, want)
 	}
 
 	// Path must be persisted on the task.

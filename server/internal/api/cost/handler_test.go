@@ -21,6 +21,17 @@ func newRouter(h *Handler) http.Handler {
 	return r
 }
 
+// onOneDay books every row on the local day it was recorded.
+func onOneDay(rows []repo.AgentCostRow) []repo.AgentCostRow {
+	for i, r := range rows {
+		rows[i].Days = []repo.AgentCostDay{{
+			Day: r.RecordedAt.Local().Format(time.DateOnly), InputTokens: r.InputTokens, OutputTokens: r.OutputTokens,
+			CostUSD: r.CostUSD, CostUnknownModel: r.CostUnknownModel,
+		}}
+	}
+	return rows
+}
+
 func seedTrends(t *testing.T, costRepo repo.AgentCostTrendRepo) {
 	t.Helper()
 	now := time.Now().UTC()
@@ -30,7 +41,7 @@ func seedTrends(t *testing.T, costRepo repo.AgentCostTrendRepo) {
 		{SessionID: uuid.NewString(), Model: "claude-sonnet-4", InputTokens: 800, OutputTokens: 150, CostUSD: 0.30, RecordedAt: now.AddDate(0, 0, -1)},
 		{SessionID: uuid.NewString(), Model: "", InputTokens: 100, OutputTokens: 50, CostUSD: 0.05, RecordedAt: now.AddDate(0, 0, -10)},
 	}
-	if err := costRepo.Upsert(t.Context(), rows); err != nil {
+	if err := costRepo.Upsert(t.Context(), onOneDay(rows)); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
 }
@@ -143,7 +154,7 @@ func getSummaryResp(t *testing.T, query string) (int, summaryResponse) {
 		{SessionID: uuid.NewString(), ProjectPath: "/b", Model: "m2", CostUSD: 2, RecordedAt: now.AddDate(0, 0, -2)},
 		{SessionID: uuid.NewString(), ProjectPath: "", Model: "m1", CostUSD: 4, RecordedAt: now.AddDate(0, 0, -3)},
 	}
-	if err := repo.NewAgentCostTrendRepo(bundle.Client).Upsert(t.Context(), rows); err != nil {
+	if err := repo.NewAgentCostTrendRepo(bundle.Client).Upsert(t.Context(), onOneDay(rows)); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
 	rec := httptest.NewRecorder()
@@ -155,6 +166,46 @@ func getSummaryResp(t *testing.T, query string) (int, summaryResponse) {
 		}
 	}
 	return rec.Code, resp
+}
+
+// "30 days" are 30 local days, today included.
+func TestSummary_DefaultRangeEndsOnTheLocalDay(t *testing.T) {
+	saved := time.Local
+	time.Local = time.FixedZone("UTC+14", 14*3600)
+	t.Cleanup(func() { time.Local = saved })
+	_, resp := getSummaryResp(t, "")
+	now := time.Now()
+	if resp.To != now.Format(time.DateOnly) || resp.From != now.AddDate(0, 0, -29).Format(time.DateOnly) {
+		t.Fatalf("range = %s..%s", resp.From, resp.To)
+	}
+}
+
+func TestSummary_WeeksWithoutUsageAreZero(t *testing.T) {
+	bundle, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = bundle.Close() })
+	at := func(d string) time.Time { v, _ := time.ParseInLocation(time.DateOnly, d, time.Local); return v }
+	if err := repo.NewAgentCostTrendRepo(bundle.Client).Upsert(t.Context(), onOneDay([]repo.AgentCostRow{
+		{SessionID: "a", CostUSD: 1, RecordedAt: at("2025-12-14")}, // Sunday of W50
+		{SessionID: "b", CostUSD: 2, RecordedAt: at("2025-12-29"), CostUnknownModel: true},
+	})); err != nil {
+		t.Fatalf("Upsert: %v", err)
+	}
+	rec := httptest.NewRecorder()
+	newRouter(NewHandler(bundle.DB)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/cost/summary?from=2025-12-01&to=2025-12-31", nil))
+	var resp summaryResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	want := []weekPoint{{"2025-W50", 1}, {"2025-W51", 0}, {"2025-W52", 0}, {"2026-W01", 2}}
+	if !reflect.DeepEqual(resp.ByWeek, want) {
+		t.Fatalf("byWeek = %+v, want %+v", resp.ByWeek, want)
+	}
+	if !resp.CostUnknown || !resp.ByModel[0].CostUnknown || !resp.ByProject[0].CostUnknown {
+		t.Fatalf("a sum with an unpriced part must say so: %+v", resp)
+	}
 }
 
 func TestSummary_ProjectFilter(t *testing.T) {
@@ -195,8 +246,8 @@ func TestSummary_ProjectTooLong(t *testing.T) {
 }
 
 func TestRangeWhere(t *testing.T) {
-	const dateTerm = "substr(recorded_at, 1, 10)"
-	const projTerm = "COALESCE(NULLIF(project_path, ''), 'unknown') = ?"
+	const dateTerm = "d.day"
+	const projTerm = "COALESCE(NULLIF(t.project_path, ''), 'unknown') = ?"
 	cases := []struct {
 		name              string
 		from, to, project string

@@ -23,14 +23,16 @@ function delta(metric: Metric): string {
 }
 
 const mark = computed(() => estimateMark((props.summary?.current.estimated ?? 0) > 0 ? 'estimate' : ''))
+const costMark = computed(() => (props.summary?.current.unknownCost ?? 0) > 0 ? estimateMark('', true) : mark.value)
+const NO_MARK = estimateMark('')
 
 const tiles = computed(() => {
   const c = props.summary?.current
   return [
-    { key: 'cost', label: 'Cost', metric: 'costUsd' as const, marked: true, value: c ? formatCost(c.costUsd) : '—' },
-    { key: 'agent', label: 'Agent time', metric: 'agentMs' as const, marked: true, value: c ? formatUptime(Math.floor(c.agentMs / 1000)) : '—' },
-    { key: 'tokens', label: 'Tokens', metric: 'tokens' as const, marked: false, value: c ? formatTokens(c.tokens) : '—' },
-    { key: 'sessions', label: 'Sessions', metric: 'sessions' as const, marked: false, value: c ? String(c.sessions) : '—' },
+    { key: 'cost', label: 'Cost', metric: 'costUsd' as const, mark: costMark.value, value: c ? formatCost(c.costUsd, c.unknownCost > 0) : '—' },
+    { key: 'agent', label: 'Agent time', metric: 'agentMs' as const, mark: mark.value, value: c ? formatUptime(Math.floor(c.agentMs / 1000)) : '—' },
+    { key: 'tokens', label: 'Tokens', metric: 'tokens' as const, mark: NO_MARK, value: c ? formatTokens(c.tokens) : '—' },
+    { key: 'sessions', label: 'Sessions', metric: 'sessions' as const, mark: NO_MARK, value: c ? String(c.sessions) : '—' },
   ]
 })
 </script>
@@ -42,8 +44,8 @@ const tiles = computed(() => {
         <div class="small soft">
           {{ t.label }}
         </div>
-        <div class="display k-mono" :title="t.marked ? mark.title : undefined">
-          {{ t.marked ? mark.prefix : '' }}<span v-if="t.marked && mark.srLabel" class="sr-only">{{ mark.srLabel }}</span>{{ t.value }}
+        <div class="display k-mono" :title="t.mark.title || undefined">
+          {{ t.mark.prefix }}<span v-if="t.mark.srLabel" class="sr-only">{{ t.mark.srLabel }}</span>{{ t.value }}
         </div>
         <div v-if="delta(t.metric)" class="small muted k-mono">
           {{ delta(t.metric) }} vs previous period
@@ -52,6 +54,9 @@ const tiles = computed(() => {
     </div>
     <p v-if="summary && summary.current.estimated > 0" class="mt-2 text-xs text-fg-mute">
       {{ summary.current.estimated }} of {{ summary.current.sessions }} sessions estimated
+    </p>
+    <p v-if="summary && summary.current.unknownCost > 0" data-testid="kpi-unknown-cost" class="mt-1 text-xs text-fg-mute">
+      {{ summary.current.unknownCost }} {{ summary.current.unknownCost === 1 ? 'session' : 'sessions' }} used a model without a known price, so the cost is incomplete
     </p>
     <p v-if="legacyCount > 0" class="mt-1 text-xs text-fg-mute">
       {{ legacyCount }} {{ legacyCount === 1 ? 'session' : 'sessions' }} recorded before per-session tracking

@@ -93,6 +93,14 @@ func Validate(expr string) error {
 	return nil
 }
 
+// CheckTimezone reports an unknown IANA zone name. Empty means UTC.
+func CheckTimezone(tz string) error {
+	if _, err := time.LoadLocation(tz); err != nil {
+		return fmt.Errorf("unknown timezone %q, use a name such as Europe/Berlin", tz)
+	}
+	return nil
+}
+
 // NextRuns returns the next n fire times after `after` for expr, in expr order.
 // Returns an error when expr is invalid.
 func NextRuns(expr string, after time.Time, n int) ([]time.Time, error) {

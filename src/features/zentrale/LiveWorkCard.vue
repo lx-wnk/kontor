@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { openFleetAgent } from '@/composables/crossLinks'
 import { useViewState } from '@/composables/useViewState'
 import { useAgents } from '@/features/agents'
-import { formatCost } from '@/utils/format'
+import { COST_UNKNOWN_TITLE, formatCost } from '@/utils/format'
 import { agentLabel, liveAgents, liveStatus } from './zentrale'
 
 const LIVE_ROWS = 5
@@ -33,7 +33,7 @@ const rows = computed(() => live.value.slice(0, LIVE_ROWS).map(a => ({ agent: a,
             <span class="k-row__meta z-line">{{ a.currentAction || a.lastOutput || a.cwd }}</span>
           </span>
           <span class="k-row__aside">
-            <span class="mono-small">{{ a.costUnknown ? '—' : formatCost(a.costEstimate) }}</span>
+            <span class="mono-small" :title="a.costUnknown ? COST_UNKNOWN_TITLE : undefined">{{ formatCost(a.costEstimate, a.costUnknown) }}</span>
             <span class="k-pill" :class="`k-pill--${status.tone}`">{{ status.label }}</span>
           </span>
         </button>

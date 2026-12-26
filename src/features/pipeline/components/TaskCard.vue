@@ -15,6 +15,7 @@ import { secondsUntil } from '@/utils/retryCountdown'
 import { STAGE_LABELS } from '@/utils/stageLabels'
 import { agentStatusTone, runStatusLabel, runStatusTone, stageTone } from '@/utils/statusColors'
 import { taskAttentionCause } from '@/utils/taskAttentionCause'
+import { runCostUnknown } from '@/utils/taskFormat'
 
 const props = withDefaults(defineProps<{
   task: PipelineTask
@@ -73,10 +74,6 @@ function refreshCountdown() {
 const retryChipInfo = computed(() => props.task.autoRetryCount == null
   ? null
   : retryChip(props.task.latestStageRunStatus, props.task.autoRetryCount, retrySecondsLeft.value))
-const prError = computed(() => {
-  const value = props.task.metadata?.pr_error
-  return typeof value === 'string' && value !== '' ? value : null
-})
 
 useIntervalFn(refreshCountdown, 1000, { immediate: true })
 
@@ -193,7 +190,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
           {{ task.activeChildCount ?? 0 }}/{{ task.childCount }} active subtask{{ (task.childCount ?? 0) !== 1 ? 's' : '' }}
         </span>
         <span class="text-[0.625rem] font-mono text-fg-mute whitespace-nowrap">
-          {{ formatDuration(task.activeChild.durationSeconds) }} · {{ Math.round(task.activeChild.tokensUsed / 1000) }}k tok · {{ formatCost(task.activeChild.costCents / 100) }}
+          {{ formatDuration(task.activeChild.durationSeconds) }} · {{ Math.round(task.activeChild.tokensUsed / 1000) }}k tok · {{ formatCost(task.activeChild.costCents / 100, runCostUnknown(task.activeChild)) }}
         </span>
       </div>
       <div class="flex items-center gap-1.5 flex-wrap">
@@ -272,7 +269,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
           PR #{{ task.draftPrNumber }}
         </AppChip>
       </a>
-      <AppChip v-if="prError" tone="warning" :title="prError" data-testid="task-card-pr-error">
+      <AppChip v-if="task.prError" tone="warning" :title="task.prError" data-testid="task-card-pr-error">
         &#9888; PR not created
       </AppChip>
       <AppChip v-if="task.parentTaskId" tone="info" mono title="Follow-up task">

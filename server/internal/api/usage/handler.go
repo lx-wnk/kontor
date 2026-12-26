@@ -27,6 +27,7 @@ type windowDTO struct {
 	Key          string   `json:"key"`
 	Tokens       int64    `json:"tokens"`
 	CostCents    int64    `json:"costCents"`
+	CostUnknown  bool     `json:"costUnknown,omitempty"` // costCents leaves out usage of a model without a price
 	BudgetTokens *int64   `json:"budgetTokens"`
 	Pct          *float64 `json:"pct"`
 }
@@ -78,7 +79,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func makeWindowDTO(key string, wu usage.WindowUsage, budget int) windowDTO {
-	d := windowDTO{Key: key, Tokens: wu.Tokens, CostCents: wu.CostCents}
+	d := windowDTO{Key: key, Tokens: wu.Tokens, CostCents: wu.CostCents, CostUnknown: wu.CostUnknown}
 	if budget > 0 {
 		b := int64(budget)
 		pct := float64(wu.Tokens) / float64(b)

@@ -331,7 +331,6 @@ func TestSpawnPath_ConsumesPersistedPromptAndDerivesResumeSession(t *testing.T) 
 	require.NoError(t, err)
 
 	// Create a prior run with a session JSONL that exists on disk.
-	const sessionID = "prior-session-abc"
 	priorRun, err := srRepo.Create(ctx, repo.CreateStageRunInput{
 		TaskID:      task.ID,
 		Stage:       "implementation",
@@ -340,10 +339,10 @@ func TestSpawnPath_ConsumesPersistedPromptAndDerivesResumeSession(t *testing.T) 
 	})
 	require.NoError(t, err)
 	failed := "failed"
-	sessionIDVal := sessionID
+	sessionID := priorRun.ID // a run's session carries the run's own id
 	_, err = srRepo.Update(ctx, priorRun.ID, repo.UpdateStageRunInput{
 		Status:    &failed,
-		SessionID: &sessionIDVal,
+		SessionID: &sessionID,
 	})
 	require.NoError(t, err)
 

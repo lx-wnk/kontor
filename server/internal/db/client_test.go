@@ -1135,3 +1135,119 @@ func TestMigrateMarkLegacyCostTrends_RunsOnce(t *testing.T) {
 	require.Equal(t, repo.SourceCostState, s2Cost)
 	require.Equal(t, repo.SourceCostState, s2AgentTime)
 }
+
+// Rows of an installation that predates agent_cost_days, one with the RFC3339
+// timestamp old versions stored, keep their usage on the day of their last
+// activity; their logs may be gone.
+func TestMigrateCostDays_KeepsOldRowsAndRescansOnce(t *testing.T) {
+	saved := time.Local
+	time.Local = time.FixedZone("UTC+2", 2*3600)
+	t.Cleanup(func() { time.Local = saved })
+	path := filepath.Join(t.TempDir(), "days.db")
+
+	first, err := db.Open(path)
+	require.NoError(t, err)
+	_, err = first.DB.Exec(`DROP TABLE agent_cost_days`)
+	require.NoError(t, err)
+	_, err = first.DB.Exec(`INSERT INTO agent_cost_trends
+		(id, session_id, model, input_tokens, output_tokens, cost_usd, recorded_at, source_mtime, cost_source, agent_ms, cost_unknown_model)
+		VALUES ('a', 's1', 'm', 11, 2, 1.5, '2026-05-23 23:28:54.704002 +0000 UTC', 42, 'cost_state', 900, 1),
+		       ('b', 's2', 'm', 7, 3, 0.5, '2026-05-23T10:00:00Z', 42, 'legacy', NULL, NULL)`)
+	require.NoError(t, err)
+	require.NoError(t, first.Close())
+
+	type day struct {
+		session, day string
+		in, out, ms  int
+		cost         float64
+		unknown      bool
+	}
+	read := func(b *db.DBBundle) (days []day, mtime int64) {
+		rows, err := b.DB.Query(`SELECT session_id, day, input_tokens, output_tokens, agent_ms, cost_usd, cost_unknown_model FROM agent_cost_days ORDER BY session_id`)
+		require.NoError(t, err)
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var d day
+			require.NoError(t, rows.Scan(&d.session, &d.day, &d.in, &d.out, &d.ms, &d.cost, &d.unknown))
+			days = append(days, d)
+		}
+		require.NoError(t, rows.Err())
+		require.NoError(t, b.DB.QueryRow(`SELECT MAX(source_mtime) FROM agent_cost_trends`).Scan(&mtime))
+		return days, mtime
+	}
+	want := []day{{"s1", "2026-05-24", 11, 2, 900, 1.5, true}, {"s2", "2026-05-23", 7, 3, 0, 0.5, false}}
+
+	second, err := db.Open(path)
+	require.NoError(t, err)
+	days, mtime := read(second)
+	require.Equal(t, want, days)
+	require.Zero(t, mtime, "the importer must read every session once more")
+	_, err = second.DB.Exec(`UPDATE agent_cost_trends SET source_mtime = 42`)
+	require.NoError(t, err)
+	// A session an older version imported after a downgrade; it knows no days.
+	_, err = second.DB.Exec(`INSERT INTO agent_cost_trends (id, session_id, model, input_tokens, output_tokens, cost_usd, recorded_at, source_mtime)
+		VALUES ('c', 's3', 'm', 5, 1, 0.25, '2026-05-25T10:00:00Z', 7)`)
+	require.NoError(t, err)
+	require.NoError(t, second.Close())
+
+	third, err := db.Open(path)
+	require.NoError(t, err)
+	defer func() { _ = third.Close() }()
+	days, mtime = read(third)
+	require.Equal(t, append(want, day{"s3", "2026-05-25", 5, 1, 0, 0.25, false}), days)
+	require.Equal(t, int64(42), mtime, "a second boot leaves sessions with days alone")
+	require.NoError(t, third.DB.QueryRow(`SELECT source_mtime FROM agent_cost_trends WHERE session_id = 's3'`).Scan(&mtime))
+	require.Zero(t, mtime)
+}
+
+// Until 0.4.0-rc.2 every task got both budgets without anyone setting them.
+func TestMigrateClearDefaultBudgets(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "budgets.db")
+	first, err := db.Open(path)
+	require.NoError(t, err)
+	_, err = first.DB.Exec(`DELETE FROM applied_migrations WHERE name = 'clear-default-budgets-v1'`)
+	require.NoError(t, err)
+	add := func(b *db.DBBundle, slug, stage string, cost, tokens any) {
+		task, err := b.Client.Task.Create().SetID(slug).SetSlug(slug).SetTitle(slug).SetCwd("/p").SetCurrentStage(stage).Save(t.Context())
+		require.NoError(t, err)
+		_, err = b.DB.Exec(`UPDATE tasks SET cost_budget_cents = ?, token_budget = ? WHERE id = ?`, cost, tokens, task.ID)
+		require.NoError(t, err)
+	}
+	add(first, "defaults", "implementation", 500, 15000000)
+	add(first, "held", "on_hold", 500, 15000000)
+	add(first, "own-cost", "ready", 501, 15000000)
+	add(first, "own-tokens", "ready", 500, 1000)
+	add(first, "off", "ready", 0, nil)
+	add(first, "finished", "done", 500, 15000000)
+	add(first, "dropped", "cancelled", 500, 15000000)
+	require.NoError(t, first.Close())
+
+	read := func(b *db.DBBundle) map[string]string {
+		rows, err := b.DB.Query(`SELECT slug, COALESCE(cost_budget_cents, 'none') || ' ' || COALESCE(token_budget, 'none') FROM tasks`)
+		require.NoError(t, err)
+		defer func() { _ = rows.Close() }()
+		got := map[string]string{}
+		for rows.Next() {
+			var slug, budgets string
+			require.NoError(t, rows.Scan(&slug, &budgets))
+			got[slug] = budgets
+		}
+		require.NoError(t, rows.Err())
+		return got
+	}
+	want := map[string]string{
+		"defaults": "none none", "held": "none none", "own-cost": "501 none", "own-tokens": "none 1000", "off": "0 none",
+		"finished": "500 15000000", "dropped": "500 15000000",
+	}
+	second, err := db.Open(path)
+	require.NoError(t, err)
+	require.Equal(t, want, read(second))
+	add(second, "set-later", "ready", 500, 15000000)
+	require.NoError(t, second.Close())
+
+	third, err := db.Open(path)
+	require.NoError(t, err)
+	defer func() { _ = third.Close() }()
+	want["set-later"] = "500 15000000"
+	require.Equal(t, want, read(third), "a budget set after the update stays")
+}

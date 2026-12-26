@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openListboxOptions, selectListboxOption, stubAgents, stubEmptyStream, stubJson } from './helpers'
+import { openListboxOptions, selectListboxOption, stubAgents, stubJson } from './helpers'
 
 // ---------------------------------------------------------------------------
 // Helpers — mirrored from shell.spec.ts
@@ -58,7 +58,7 @@ test.describe('fleet view', () => {
   // -------------------------------------------------------------------------
   test('the chips filter the one list by where a session runs', async ({ page }) => {
     const chips = page.getByRole('group', { name: 'Filter sessions' })
-    for (const label of ['All', 'Needs you', 'This Mac', 'Remote control', 'Cloud'])
+    for (const label of ['All', 'Waiting', 'This Mac', 'Remote control', 'Cloud'])
       await expect(chips.getByRole('button', { name: new RegExp(`^${label}`) })).toBeVisible()
     await expect(chips.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
     await chips.getByRole('button', { name: /^Cloud/ }).click()
@@ -127,7 +127,6 @@ test.describe('fleet cloud rows', () => {
     await stubAuthDisabled(page)
     await stubAgents(page)
     await stubJson(page, '/api/cloud-sessions', [])
-    await stubEmptyStream(page, '/api/cloud-sessions/stream')
     await stubJson(page, '/api/cloud-accounts', [{ configDir: '/home/me/.claude-work', spawners: [{ id: 'sp1', name: 'Claude Code' }], auth: null, ready: true, loginHint: '' }])
     const remote = (id: string, title: string, environmentKind: string) => ({
       id,

@@ -11,6 +11,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/agentcostday"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/agentcosttrend"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/apikey"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/applicationsecret"
@@ -66,6 +67,7 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
+	TypeAgentCostDay       = "AgentCostDay"
 	TypeAgentCostTrend     = "AgentCostTrend"
 	TypeApiKey             = "ApiKey"
 	TypeAppSetting         = "AppSetting"
@@ -109,6 +111,971 @@ const (
 	TypeTaskSchedule       = "TaskSchedule"
 	TypeUser               = "User"
 )
+
+// AgentCostDayMutation represents an operation that mutates the AgentCostDay nodes in the graph.
+type AgentCostDayMutation struct {
+	config
+	op                       Op
+	typ                      string
+	id                       *string
+	session_id               *string
+	day                      *string
+	input_tokens             *int
+	addinput_tokens          *int
+	output_tokens            *int
+	addoutput_tokens         *int
+	cache_read_tokens        *int
+	addcache_read_tokens     *int
+	cache_creation_tokens    *int
+	addcache_creation_tokens *int
+	cost_usd                 *float64
+	addcost_usd              *float64
+	agent_ms                 *int64
+	addagent_ms              *int64
+	cost_unknown_model       *bool
+	clearedFields            map[string]struct{}
+	done                     bool
+	oldValue                 func(context.Context) (*AgentCostDay, error)
+	predicates               []predicate.AgentCostDay
+}
+
+var _ ent.Mutation = (*AgentCostDayMutation)(nil)
+
+// agentcostdayOption allows management of the mutation configuration using functional options.
+type agentcostdayOption func(*AgentCostDayMutation)
+
+// newAgentCostDayMutation creates new mutation for the AgentCostDay entity.
+func newAgentCostDayMutation(c config, op Op, opts ...agentcostdayOption) *AgentCostDayMutation {
+	m := &AgentCostDayMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAgentCostDay,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAgentCostDayID sets the ID field of the mutation.
+func withAgentCostDayID(id string) agentcostdayOption {
+	return func(m *AgentCostDayMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AgentCostDay
+		)
+		m.oldValue = func(ctx context.Context) (*AgentCostDay, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AgentCostDay.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAgentCostDay sets the old AgentCostDay of the mutation.
+func withAgentCostDay(node *AgentCostDay) agentcostdayOption {
+	return func(m *AgentCostDayMutation) {
+		m.oldValue = func(context.Context) (*AgentCostDay, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AgentCostDayMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AgentCostDayMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of AgentCostDay entities.
+func (m *AgentCostDayMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AgentCostDayMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AgentCostDayMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AgentCostDay.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetSessionID sets the "session_id" field.
+func (m *AgentCostDayMutation) SetSessionID(s string) {
+	m.session_id = &s
+}
+
+// SessionID returns the value of the "session_id" field in the mutation.
+func (m *AgentCostDayMutation) SessionID() (r string, exists bool) {
+	v := m.session_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSessionID returns the old "session_id" field's value of the AgentCostDay entity.
+// If the AgentCostDay object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCostDayMutation) OldSessionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSessionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSessionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSessionID: %w", err)
+	}
+	return oldValue.SessionID, nil
+}
+
+// ResetSessionID resets all changes to the "session_id" field.
+func (m *AgentCostDayMutation) ResetSessionID() {
+	m.session_id = nil
+}
+
+// SetDay sets the "day" field.
+func (m *AgentCostDayMutation) SetDay(s string) {
+	m.day = &s
+}
+
+// Day returns the value of the "day" field in the mutation.
+func (m *AgentCostDayMutation) Day() (r string, exists bool) {
+	v := m.day
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDay returns the old "day" field's value of the AgentCostDay entity.
+// If the AgentCostDay object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCostDayMutation) OldDay(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDay is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDay requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDay: %w", err)
+	}
+	return oldValue.Day, nil
+}
+
+// ResetDay resets all changes to the "day" field.
+func (m *AgentCostDayMutation) ResetDay() {
+	m.day = nil
+}
+
+// SetInputTokens sets the "input_tokens" field.
+func (m *AgentCostDayMutation) SetInputTokens(i int) {
+	m.input_tokens = &i
+	m.addinput_tokens = nil
+}
+
+// InputTokens returns the value of the "input_tokens" field in the mutation.
+func (m *AgentCostDayMutation) InputTokens() (r int, exists bool) {
+	v := m.input_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInputTokens returns the old "input_tokens" field's value of the AgentCostDay entity.
+// If the AgentCostDay object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCostDayMutation) OldInputTokens(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInputTokens is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInputTokens requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInputTokens: %w", err)
+	}
+	return oldValue.InputTokens, nil
+}
+
+// AddInputTokens adds i to the "input_tokens" field.
+func (m *AgentCostDayMutation) AddInputTokens(i int) {
+	if m.addinput_tokens != nil {
+		*m.addinput_tokens += i
+	} else {
+		m.addinput_tokens = &i
+	}
+}
+
+// AddedInputTokens returns the value that was added to the "input_tokens" field in this mutation.
+func (m *AgentCostDayMutation) AddedInputTokens() (r int, exists bool) {
+	v := m.addinput_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetInputTokens resets all changes to the "input_tokens" field.
+func (m *AgentCostDayMutation) ResetInputTokens() {
+	m.input_tokens = nil
+	m.addinput_tokens = nil
+}
+
+// SetOutputTokens sets the "output_tokens" field.
+func (m *AgentCostDayMutation) SetOutputTokens(i int) {
+	m.output_tokens = &i
+	m.addoutput_tokens = nil
+}
+
+// OutputTokens returns the value of the "output_tokens" field in the mutation.
+func (m *AgentCostDayMutation) OutputTokens() (r int, exists bool) {
+	v := m.output_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOutputTokens returns the old "output_tokens" field's value of the AgentCostDay entity.
+// If the AgentCostDay object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCostDayMutation) OldOutputTokens(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOutputTokens is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOutputTokens requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOutputTokens: %w", err)
+	}
+	return oldValue.OutputTokens, nil
+}
+
+// AddOutputTokens adds i to the "output_tokens" field.
+func (m *AgentCostDayMutation) AddOutputTokens(i int) {
+	if m.addoutput_tokens != nil {
+		*m.addoutput_tokens += i
+	} else {
+		m.addoutput_tokens = &i
+	}
+}
+
+// AddedOutputTokens returns the value that was added to the "output_tokens" field in this mutation.
+func (m *AgentCostDayMutation) AddedOutputTokens() (r int, exists bool) {
+	v := m.addoutput_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetOutputTokens resets all changes to the "output_tokens" field.
+func (m *AgentCostDayMutation) ResetOutputTokens() {
+	m.output_tokens = nil
+	m.addoutput_tokens = nil
+}
+
+// SetCacheReadTokens sets the "cache_read_tokens" field.
+func (m *AgentCostDayMutation) SetCacheReadTokens(i int) {
+	m.cache_read_tokens = &i
+	m.addcache_read_tokens = nil
+}
+
+// CacheReadTokens returns the value of the "cache_read_tokens" field in the mutation.
+func (m *AgentCostDayMutation) CacheReadTokens() (r int, exists bool) {
+	v := m.cache_read_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCacheReadTokens returns the old "cache_read_tokens" field's value of the AgentCostDay entity.
+// If the AgentCostDay object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCostDayMutation) OldCacheReadTokens(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCacheReadTokens is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCacheReadTokens requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCacheReadTokens: %w", err)
+	}
+	return oldValue.CacheReadTokens, nil
+}
+
+// AddCacheReadTokens adds i to the "cache_read_tokens" field.
+func (m *AgentCostDayMutation) AddCacheReadTokens(i int) {
+	if m.addcache_read_tokens != nil {
+		*m.addcache_read_tokens += i
+	} else {
+		m.addcache_read_tokens = &i
+	}
+}
+
+// AddedCacheReadTokens returns the value that was added to the "cache_read_tokens" field in this mutation.
+func (m *AgentCostDayMutation) AddedCacheReadTokens() (r int, exists bool) {
+	v := m.addcache_read_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCacheReadTokens resets all changes to the "cache_read_tokens" field.
+func (m *AgentCostDayMutation) ResetCacheReadTokens() {
+	m.cache_read_tokens = nil
+	m.addcache_read_tokens = nil
+}
+
+// SetCacheCreationTokens sets the "cache_creation_tokens" field.
+func (m *AgentCostDayMutation) SetCacheCreationTokens(i int) {
+	m.cache_creation_tokens = &i
+	m.addcache_creation_tokens = nil
+}
+
+// CacheCreationTokens returns the value of the "cache_creation_tokens" field in the mutation.
+func (m *AgentCostDayMutation) CacheCreationTokens() (r int, exists bool) {
+	v := m.cache_creation_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCacheCreationTokens returns the old "cache_creation_tokens" field's value of the AgentCostDay entity.
+// If the AgentCostDay object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCostDayMutation) OldCacheCreationTokens(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCacheCreationTokens is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCacheCreationTokens requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCacheCreationTokens: %w", err)
+	}
+	return oldValue.CacheCreationTokens, nil
+}
+
+// AddCacheCreationTokens adds i to the "cache_creation_tokens" field.
+func (m *AgentCostDayMutation) AddCacheCreationTokens(i int) {
+	if m.addcache_creation_tokens != nil {
+		*m.addcache_creation_tokens += i
+	} else {
+		m.addcache_creation_tokens = &i
+	}
+}
+
+// AddedCacheCreationTokens returns the value that was added to the "cache_creation_tokens" field in this mutation.
+func (m *AgentCostDayMutation) AddedCacheCreationTokens() (r int, exists bool) {
+	v := m.addcache_creation_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCacheCreationTokens resets all changes to the "cache_creation_tokens" field.
+func (m *AgentCostDayMutation) ResetCacheCreationTokens() {
+	m.cache_creation_tokens = nil
+	m.addcache_creation_tokens = nil
+}
+
+// SetCostUsd sets the "cost_usd" field.
+func (m *AgentCostDayMutation) SetCostUsd(f float64) {
+	m.cost_usd = &f
+	m.addcost_usd = nil
+}
+
+// CostUsd returns the value of the "cost_usd" field in the mutation.
+func (m *AgentCostDayMutation) CostUsd() (r float64, exists bool) {
+	v := m.cost_usd
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCostUsd returns the old "cost_usd" field's value of the AgentCostDay entity.
+// If the AgentCostDay object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCostDayMutation) OldCostUsd(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCostUsd is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCostUsd requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCostUsd: %w", err)
+	}
+	return oldValue.CostUsd, nil
+}
+
+// AddCostUsd adds f to the "cost_usd" field.
+func (m *AgentCostDayMutation) AddCostUsd(f float64) {
+	if m.addcost_usd != nil {
+		*m.addcost_usd += f
+	} else {
+		m.addcost_usd = &f
+	}
+}
+
+// AddedCostUsd returns the value that was added to the "cost_usd" field in this mutation.
+func (m *AgentCostDayMutation) AddedCostUsd() (r float64, exists bool) {
+	v := m.addcost_usd
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCostUsd resets all changes to the "cost_usd" field.
+func (m *AgentCostDayMutation) ResetCostUsd() {
+	m.cost_usd = nil
+	m.addcost_usd = nil
+}
+
+// SetAgentMs sets the "agent_ms" field.
+func (m *AgentCostDayMutation) SetAgentMs(i int64) {
+	m.agent_ms = &i
+	m.addagent_ms = nil
+}
+
+// AgentMs returns the value of the "agent_ms" field in the mutation.
+func (m *AgentCostDayMutation) AgentMs() (r int64, exists bool) {
+	v := m.agent_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAgentMs returns the old "agent_ms" field's value of the AgentCostDay entity.
+// If the AgentCostDay object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCostDayMutation) OldAgentMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAgentMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAgentMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAgentMs: %w", err)
+	}
+	return oldValue.AgentMs, nil
+}
+
+// AddAgentMs adds i to the "agent_ms" field.
+func (m *AgentCostDayMutation) AddAgentMs(i int64) {
+	if m.addagent_ms != nil {
+		*m.addagent_ms += i
+	} else {
+		m.addagent_ms = &i
+	}
+}
+
+// AddedAgentMs returns the value that was added to the "agent_ms" field in this mutation.
+func (m *AgentCostDayMutation) AddedAgentMs() (r int64, exists bool) {
+	v := m.addagent_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAgentMs resets all changes to the "agent_ms" field.
+func (m *AgentCostDayMutation) ResetAgentMs() {
+	m.agent_ms = nil
+	m.addagent_ms = nil
+}
+
+// SetCostUnknownModel sets the "cost_unknown_model" field.
+func (m *AgentCostDayMutation) SetCostUnknownModel(b bool) {
+	m.cost_unknown_model = &b
+}
+
+// CostUnknownModel returns the value of the "cost_unknown_model" field in the mutation.
+func (m *AgentCostDayMutation) CostUnknownModel() (r bool, exists bool) {
+	v := m.cost_unknown_model
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCostUnknownModel returns the old "cost_unknown_model" field's value of the AgentCostDay entity.
+// If the AgentCostDay object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCostDayMutation) OldCostUnknownModel(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCostUnknownModel is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCostUnknownModel requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCostUnknownModel: %w", err)
+	}
+	return oldValue.CostUnknownModel, nil
+}
+
+// ResetCostUnknownModel resets all changes to the "cost_unknown_model" field.
+func (m *AgentCostDayMutation) ResetCostUnknownModel() {
+	m.cost_unknown_model = nil
+}
+
+// Where appends a list predicates to the AgentCostDayMutation builder.
+func (m *AgentCostDayMutation) Where(ps ...predicate.AgentCostDay) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AgentCostDayMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AgentCostDayMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AgentCostDay, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AgentCostDayMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AgentCostDayMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AgentCostDay).
+func (m *AgentCostDayMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AgentCostDayMutation) Fields() []string {
+	fields := make([]string, 0, 9)
+	if m.session_id != nil {
+		fields = append(fields, agentcostday.FieldSessionID)
+	}
+	if m.day != nil {
+		fields = append(fields, agentcostday.FieldDay)
+	}
+	if m.input_tokens != nil {
+		fields = append(fields, agentcostday.FieldInputTokens)
+	}
+	if m.output_tokens != nil {
+		fields = append(fields, agentcostday.FieldOutputTokens)
+	}
+	if m.cache_read_tokens != nil {
+		fields = append(fields, agentcostday.FieldCacheReadTokens)
+	}
+	if m.cache_creation_tokens != nil {
+		fields = append(fields, agentcostday.FieldCacheCreationTokens)
+	}
+	if m.cost_usd != nil {
+		fields = append(fields, agentcostday.FieldCostUsd)
+	}
+	if m.agent_ms != nil {
+		fields = append(fields, agentcostday.FieldAgentMs)
+	}
+	if m.cost_unknown_model != nil {
+		fields = append(fields, agentcostday.FieldCostUnknownModel)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AgentCostDayMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case agentcostday.FieldSessionID:
+		return m.SessionID()
+	case agentcostday.FieldDay:
+		return m.Day()
+	case agentcostday.FieldInputTokens:
+		return m.InputTokens()
+	case agentcostday.FieldOutputTokens:
+		return m.OutputTokens()
+	case agentcostday.FieldCacheReadTokens:
+		return m.CacheReadTokens()
+	case agentcostday.FieldCacheCreationTokens:
+		return m.CacheCreationTokens()
+	case agentcostday.FieldCostUsd:
+		return m.CostUsd()
+	case agentcostday.FieldAgentMs:
+		return m.AgentMs()
+	case agentcostday.FieldCostUnknownModel:
+		return m.CostUnknownModel()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AgentCostDayMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case agentcostday.FieldSessionID:
+		return m.OldSessionID(ctx)
+	case agentcostday.FieldDay:
+		return m.OldDay(ctx)
+	case agentcostday.FieldInputTokens:
+		return m.OldInputTokens(ctx)
+	case agentcostday.FieldOutputTokens:
+		return m.OldOutputTokens(ctx)
+	case agentcostday.FieldCacheReadTokens:
+		return m.OldCacheReadTokens(ctx)
+	case agentcostday.FieldCacheCreationTokens:
+		return m.OldCacheCreationTokens(ctx)
+	case agentcostday.FieldCostUsd:
+		return m.OldCostUsd(ctx)
+	case agentcostday.FieldAgentMs:
+		return m.OldAgentMs(ctx)
+	case agentcostday.FieldCostUnknownModel:
+		return m.OldCostUnknownModel(ctx)
+	}
+	return nil, fmt.Errorf("unknown AgentCostDay field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AgentCostDayMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case agentcostday.FieldSessionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSessionID(v)
+		return nil
+	case agentcostday.FieldDay:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDay(v)
+		return nil
+	case agentcostday.FieldInputTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInputTokens(v)
+		return nil
+	case agentcostday.FieldOutputTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOutputTokens(v)
+		return nil
+	case agentcostday.FieldCacheReadTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCacheReadTokens(v)
+		return nil
+	case agentcostday.FieldCacheCreationTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCacheCreationTokens(v)
+		return nil
+	case agentcostday.FieldCostUsd:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCostUsd(v)
+		return nil
+	case agentcostday.FieldAgentMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAgentMs(v)
+		return nil
+	case agentcostday.FieldCostUnknownModel:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCostUnknownModel(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AgentCostDay field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AgentCostDayMutation) AddedFields() []string {
+	var fields []string
+	if m.addinput_tokens != nil {
+		fields = append(fields, agentcostday.FieldInputTokens)
+	}
+	if m.addoutput_tokens != nil {
+		fields = append(fields, agentcostday.FieldOutputTokens)
+	}
+	if m.addcache_read_tokens != nil {
+		fields = append(fields, agentcostday.FieldCacheReadTokens)
+	}
+	if m.addcache_creation_tokens != nil {
+		fields = append(fields, agentcostday.FieldCacheCreationTokens)
+	}
+	if m.addcost_usd != nil {
+		fields = append(fields, agentcostday.FieldCostUsd)
+	}
+	if m.addagent_ms != nil {
+		fields = append(fields, agentcostday.FieldAgentMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AgentCostDayMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case agentcostday.FieldInputTokens:
+		return m.AddedInputTokens()
+	case agentcostday.FieldOutputTokens:
+		return m.AddedOutputTokens()
+	case agentcostday.FieldCacheReadTokens:
+		return m.AddedCacheReadTokens()
+	case agentcostday.FieldCacheCreationTokens:
+		return m.AddedCacheCreationTokens()
+	case agentcostday.FieldCostUsd:
+		return m.AddedCostUsd()
+	case agentcostday.FieldAgentMs:
+		return m.AddedAgentMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AgentCostDayMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case agentcostday.FieldInputTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddInputTokens(v)
+		return nil
+	case agentcostday.FieldOutputTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddOutputTokens(v)
+		return nil
+	case agentcostday.FieldCacheReadTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCacheReadTokens(v)
+		return nil
+	case agentcostday.FieldCacheCreationTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCacheCreationTokens(v)
+		return nil
+	case agentcostday.FieldCostUsd:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCostUsd(v)
+		return nil
+	case agentcostday.FieldAgentMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAgentMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AgentCostDay numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AgentCostDayMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AgentCostDayMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AgentCostDayMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown AgentCostDay nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AgentCostDayMutation) ResetField(name string) error {
+	switch name {
+	case agentcostday.FieldSessionID:
+		m.ResetSessionID()
+		return nil
+	case agentcostday.FieldDay:
+		m.ResetDay()
+		return nil
+	case agentcostday.FieldInputTokens:
+		m.ResetInputTokens()
+		return nil
+	case agentcostday.FieldOutputTokens:
+		m.ResetOutputTokens()
+		return nil
+	case agentcostday.FieldCacheReadTokens:
+		m.ResetCacheReadTokens()
+		return nil
+	case agentcostday.FieldCacheCreationTokens:
+		m.ResetCacheCreationTokens()
+		return nil
+	case agentcostday.FieldCostUsd:
+		m.ResetCostUsd()
+		return nil
+	case agentcostday.FieldAgentMs:
+		m.ResetAgentMs()
+		return nil
+	case agentcostday.FieldCostUnknownModel:
+		m.ResetCostUnknownModel()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentCostDay field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AgentCostDayMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AgentCostDayMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AgentCostDayMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AgentCostDayMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AgentCostDayMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AgentCostDayMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AgentCostDayMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown AgentCostDay unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AgentCostDayMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown AgentCostDay edge %s", name)
+}
 
 // AgentCostTrendMutation represents an operation that mutates the AgentCostTrend nodes in the graph.
 type AgentCostTrendMutation struct {
@@ -26830,6 +27797,7 @@ type StageRunMutation struct {
 	session_name               *string
 	pid                        *int
 	addpid                     *int
+	pid_start                  *string
 	status                     *string
 	iteration                  *int
 	additeration               *int
@@ -27202,6 +28170,55 @@ func (m *StageRunMutation) ResetPid() {
 	m.pid = nil
 	m.addpid = nil
 	delete(m.clearedFields, stagerun.FieldPid)
+}
+
+// SetPidStart sets the "pid_start" field.
+func (m *StageRunMutation) SetPidStart(s string) {
+	m.pid_start = &s
+}
+
+// PidStart returns the value of the "pid_start" field in the mutation.
+func (m *StageRunMutation) PidStart() (r string, exists bool) {
+	v := m.pid_start
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPidStart returns the old "pid_start" field's value of the StageRun entity.
+// If the StageRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StageRunMutation) OldPidStart(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPidStart is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPidStart requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPidStart: %w", err)
+	}
+	return oldValue.PidStart, nil
+}
+
+// ClearPidStart clears the value of the "pid_start" field.
+func (m *StageRunMutation) ClearPidStart() {
+	m.pid_start = nil
+	m.clearedFields[stagerun.FieldPidStart] = struct{}{}
+}
+
+// PidStartCleared returns if the "pid_start" field was cleared in this mutation.
+func (m *StageRunMutation) PidStartCleared() bool {
+	_, ok := m.clearedFields[stagerun.FieldPidStart]
+	return ok
+}
+
+// ResetPidStart resets all changes to the "pid_start" field.
+func (m *StageRunMutation) ResetPidStart() {
+	m.pid_start = nil
+	delete(m.clearedFields, stagerun.FieldPidStart)
 }
 
 // SetStatus sets the "status" field.
@@ -28014,7 +29031,7 @@ func (m *StageRunMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *StageRunMutation) Fields() []string {
-	fields := make([]string, 0, 19)
+	fields := make([]string, 0, 20)
 	if m.task != nil {
 		fields = append(fields, stagerun.FieldTaskID)
 	}
@@ -28029,6 +29046,9 @@ func (m *StageRunMutation) Fields() []string {
 	}
 	if m.pid != nil {
 		fields = append(fields, stagerun.FieldPid)
+	}
+	if m.pid_start != nil {
+		fields = append(fields, stagerun.FieldPidStart)
 	}
 	if m.status != nil {
 		fields = append(fields, stagerun.FieldStatus)
@@ -28090,6 +29110,8 @@ func (m *StageRunMutation) Field(name string) (ent.Value, bool) {
 		return m.SessionName()
 	case stagerun.FieldPid:
 		return m.Pid()
+	case stagerun.FieldPidStart:
+		return m.PidStart()
 	case stagerun.FieldStatus:
 		return m.Status()
 	case stagerun.FieldIteration:
@@ -28137,6 +29159,8 @@ func (m *StageRunMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldSessionName(ctx)
 	case stagerun.FieldPid:
 		return m.OldPid(ctx)
+	case stagerun.FieldPidStart:
+		return m.OldPidStart(ctx)
 	case stagerun.FieldStatus:
 		return m.OldStatus(ctx)
 	case stagerun.FieldIteration:
@@ -28208,6 +29232,13 @@ func (m *StageRunMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPid(v)
+		return nil
+	case stagerun.FieldPidStart:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPidStart(v)
 		return nil
 	case stagerun.FieldStatus:
 		v, ok := value.(string)
@@ -28421,6 +29452,9 @@ func (m *StageRunMutation) ClearedFields() []string {
 	if m.FieldCleared(stagerun.FieldPid) {
 		fields = append(fields, stagerun.FieldPid)
 	}
+	if m.FieldCleared(stagerun.FieldPidStart) {
+		fields = append(fields, stagerun.FieldPidStart)
+	}
 	if m.FieldCleared(stagerun.FieldOutput) {
 		fields = append(fields, stagerun.FieldOutput)
 	}
@@ -28465,6 +29499,9 @@ func (m *StageRunMutation) ClearField(name string) error {
 	case stagerun.FieldPid:
 		m.ClearPid()
 		return nil
+	case stagerun.FieldPidStart:
+		m.ClearPidStart()
+		return nil
 	case stagerun.FieldOutput:
 		m.ClearOutput()
 		return nil
@@ -28508,6 +29545,9 @@ func (m *StageRunMutation) ResetField(name string) error {
 		return nil
 	case stagerun.FieldPid:
 		m.ResetPid()
+		return nil
+	case stagerun.FieldPidStart:
+		m.ResetPidStart()
 		return nil
 	case stagerun.FieldStatus:
 		m.ResetStatus()

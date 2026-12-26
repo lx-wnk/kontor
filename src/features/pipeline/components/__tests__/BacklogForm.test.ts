@@ -10,12 +10,6 @@ beforeEach(async () => {
   toastMod = await import('@/composables/useToast')
   vi.spyOn(toastMod.toast, 'error')
   globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ([]) })
-  class FakeEventSource {
-    static readonly CLOSED = 2
-    readyState = 0
-    close = vi.fn()
-  }
-  globalThis.EventSource = FakeEventSource as any
   BacklogForm = (await import('@/features/pipeline/components/BacklogForm.vue')).default
 })
 

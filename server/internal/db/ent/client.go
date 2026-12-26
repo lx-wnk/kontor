@@ -15,6 +15,7 @@ import (
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/agentcostday"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/agentcosttrend"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/apikey"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/applicationsecret"
@@ -64,6 +65,8 @@ type Client struct {
 	config
 	// Schema is the client for creating, migrating and dropping schema.
 	Schema *migrate.Schema
+	// AgentCostDay is the client for interacting with the AgentCostDay builders.
+	AgentCostDay *AgentCostDayClient
 	// AgentCostTrend is the client for interacting with the AgentCostTrend builders.
 	AgentCostTrend *AgentCostTrendClient
 	// ApiKey is the client for interacting with the ApiKey builders.
@@ -159,6 +162,7 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
+	c.AgentCostDay = NewAgentCostDayClient(c.config)
 	c.AgentCostTrend = NewAgentCostTrendClient(c.config)
 	c.ApiKey = NewApiKeyClient(c.config)
 	c.AppSetting = NewAppSettingClient(c.config)
@@ -293,6 +297,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	return &Tx{
 		ctx:                ctx,
 		config:             cfg,
+		AgentCostDay:       NewAgentCostDayClient(cfg),
 		AgentCostTrend:     NewAgentCostTrendClient(cfg),
 		ApiKey:             NewApiKeyClient(cfg),
 		AppSetting:         NewAppSettingClient(cfg),
@@ -354,6 +359,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	return &Tx{
 		ctx:                ctx,
 		config:             cfg,
+		AgentCostDay:       NewAgentCostDayClient(cfg),
 		AgentCostTrend:     NewAgentCostTrendClient(cfg),
 		ApiKey:             NewApiKeyClient(cfg),
 		AppSetting:         NewAppSettingClient(cfg),
@@ -402,7 +408,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 // Debug returns a new debug-client. It's used to get verbose logging on specific operations.
 //
 //	client.Debug().
-//		AgentCostTrend.
+//		AgentCostDay.
 //		Query().
 //		Count(ctx)
 func (c *Client) Debug() *Client {
@@ -425,7 +431,7 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.AgentCostTrend, c.ApiKey, c.AppSetting, c.ApplicationSecret,
+		c.AgentCostDay, c.AgentCostTrend, c.ApiKey, c.AppSetting, c.ApplicationSecret,
 		c.AttentionBaseline, c.AttentionMark, c.AuditEvent, c.Capability, c.Checkpoint,
 		c.CloudRoutine, c.CloudSession, c.CoordLock, c.DriftAlert,
 		c.EvalMetricSnapshot, c.Grant, c.GrantUsage, c.MCPApplication,
@@ -444,7 +450,7 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.AgentCostTrend, c.ApiKey, c.AppSetting, c.ApplicationSecret,
+		c.AgentCostDay, c.AgentCostTrend, c.ApiKey, c.AppSetting, c.ApplicationSecret,
 		c.AttentionBaseline, c.AttentionMark, c.AuditEvent, c.Capability, c.Checkpoint,
 		c.CloudRoutine, c.CloudSession, c.CoordLock, c.DriftAlert,
 		c.EvalMetricSnapshot, c.Grant, c.GrantUsage, c.MCPApplication,
@@ -462,6 +468,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 // Mutate implements the ent.Mutator interface.
 func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
+	case *AgentCostDayMutation:
+		return c.AgentCostDay.mutate(ctx, m)
 	case *AgentCostTrendMutation:
 		return c.AgentCostTrend.mutate(ctx, m)
 	case *ApiKeyMutation:
@@ -548,6 +556,139 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.User.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
+	}
+}
+
+// AgentCostDayClient is a client for the AgentCostDay schema.
+type AgentCostDayClient struct {
+	config
+}
+
+// NewAgentCostDayClient returns a client for the AgentCostDay from the given config.
+func NewAgentCostDayClient(c config) *AgentCostDayClient {
+	return &AgentCostDayClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `agentcostday.Hooks(f(g(h())))`.
+func (c *AgentCostDayClient) Use(hooks ...Hook) {
+	c.hooks.AgentCostDay = append(c.hooks.AgentCostDay, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `agentcostday.Intercept(f(g(h())))`.
+func (c *AgentCostDayClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AgentCostDay = append(c.inters.AgentCostDay, interceptors...)
+}
+
+// Create returns a builder for creating a AgentCostDay entity.
+func (c *AgentCostDayClient) Create() *AgentCostDayCreate {
+	mutation := newAgentCostDayMutation(c.config, OpCreate)
+	return &AgentCostDayCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AgentCostDay entities.
+func (c *AgentCostDayClient) CreateBulk(builders ...*AgentCostDayCreate) *AgentCostDayCreateBulk {
+	return &AgentCostDayCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AgentCostDayClient) MapCreateBulk(slice any, setFunc func(*AgentCostDayCreate, int)) *AgentCostDayCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AgentCostDayCreateBulk{err: fmt.Errorf("calling to AgentCostDayClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AgentCostDayCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AgentCostDayCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AgentCostDay.
+func (c *AgentCostDayClient) Update() *AgentCostDayUpdate {
+	mutation := newAgentCostDayMutation(c.config, OpUpdate)
+	return &AgentCostDayUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AgentCostDayClient) UpdateOne(_m *AgentCostDay) *AgentCostDayUpdateOne {
+	mutation := newAgentCostDayMutation(c.config, OpUpdateOne, withAgentCostDay(_m))
+	return &AgentCostDayUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AgentCostDayClient) UpdateOneID(id string) *AgentCostDayUpdateOne {
+	mutation := newAgentCostDayMutation(c.config, OpUpdateOne, withAgentCostDayID(id))
+	return &AgentCostDayUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AgentCostDay.
+func (c *AgentCostDayClient) Delete() *AgentCostDayDelete {
+	mutation := newAgentCostDayMutation(c.config, OpDelete)
+	return &AgentCostDayDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AgentCostDayClient) DeleteOne(_m *AgentCostDay) *AgentCostDayDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AgentCostDayClient) DeleteOneID(id string) *AgentCostDayDeleteOne {
+	builder := c.Delete().Where(agentcostday.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AgentCostDayDeleteOne{builder}
+}
+
+// Query returns a query builder for AgentCostDay.
+func (c *AgentCostDayClient) Query() *AgentCostDayQuery {
+	return &AgentCostDayQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAgentCostDay},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AgentCostDay entity by its id.
+func (c *AgentCostDayClient) Get(ctx context.Context, id string) (*AgentCostDay, error) {
+	return c.Query().Where(agentcostday.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AgentCostDayClient) GetX(ctx context.Context, id string) *AgentCostDay {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *AgentCostDayClient) Hooks() []Hook {
+	return c.hooks.AgentCostDay
+}
+
+// Interceptors returns the client interceptors.
+func (c *AgentCostDayClient) Interceptors() []Interceptor {
+	return c.inters.AgentCostDay
+}
+
+func (c *AgentCostDayClient) mutate(ctx context.Context, m *AgentCostDayMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AgentCostDayCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AgentCostDayUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AgentCostDayUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AgentCostDayDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AgentCostDay mutation op: %q", m.Op())
 	}
 }
 
@@ -6332,23 +6473,23 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		AgentCostTrend, ApiKey, AppSetting, ApplicationSecret, AttentionBaseline,
-		AttentionMark, AuditEvent, Capability, Checkpoint, CloudRoutine, CloudSession,
-		CoordLock, DriftAlert, EvalMetricSnapshot, Grant, GrantUsage, MCPApplication,
-		Materialization, MemoryEntry, MemoryInjection, PermissionPreset,
-		PermissionRequest, PipelineConfig, Plugin, PluginSetting, Project,
-		ProjectFolder, PromptTemplate, ProviderSetting, RefinementTurn,
+		AgentCostDay, AgentCostTrend, ApiKey, AppSetting, ApplicationSecret,
+		AttentionBaseline, AttentionMark, AuditEvent, Capability, Checkpoint,
+		CloudRoutine, CloudSession, CoordLock, DriftAlert, EvalMetricSnapshot, Grant,
+		GrantUsage, MCPApplication, Materialization, MemoryEntry, MemoryInjection,
+		PermissionPreset, PermissionRequest, PipelineConfig, Plugin, PluginSetting,
+		Project, ProjectFolder, PromptTemplate, ProviderSetting, RefinementTurn,
 		RemoteRegistration, Resource, Scratchpad, Skill, Spawner, StageRun,
 		SystemPrompt, Task, TaskDependency, TaskPermission, TaskSchedule,
 		User []ent.Hook
 	}
 	inters struct {
-		AgentCostTrend, ApiKey, AppSetting, ApplicationSecret, AttentionBaseline,
-		AttentionMark, AuditEvent, Capability, Checkpoint, CloudRoutine, CloudSession,
-		CoordLock, DriftAlert, EvalMetricSnapshot, Grant, GrantUsage, MCPApplication,
-		Materialization, MemoryEntry, MemoryInjection, PermissionPreset,
-		PermissionRequest, PipelineConfig, Plugin, PluginSetting, Project,
-		ProjectFolder, PromptTemplate, ProviderSetting, RefinementTurn,
+		AgentCostDay, AgentCostTrend, ApiKey, AppSetting, ApplicationSecret,
+		AttentionBaseline, AttentionMark, AuditEvent, Capability, Checkpoint,
+		CloudRoutine, CloudSession, CoordLock, DriftAlert, EvalMetricSnapshot, Grant,
+		GrantUsage, MCPApplication, Materialization, MemoryEntry, MemoryInjection,
+		PermissionPreset, PermissionRequest, PipelineConfig, Plugin, PluginSetting,
+		Project, ProjectFolder, PromptTemplate, ProviderSetting, RefinementTurn,
 		RemoteRegistration, Resource, Scratchpad, Skill, Spawner, StageRun,
 		SystemPrompt, Task, TaskDependency, TaskPermission, TaskSchedule,
 		User []ent.Interceptor

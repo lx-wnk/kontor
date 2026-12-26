@@ -1,5 +1,5 @@
 import { onUnmounted, ref, shallowRef } from 'vue'
-import { SSE_RETRY_DELAY_MS } from '../utils/sse'
+import { createSseResource } from './useSseResource'
 
 export type RunMode = 'job' | 'pipeline'
 
@@ -75,13 +75,6 @@ const schedules = shallowRef<ScheduleView[]>([])
 const isLoading = ref(true)
 const error = ref<string | null>(null)
 
-let eventSource: EventSource | null = null
-let pollTimer: ReturnType<typeof setInterval> | null = null
-let sseRetryTimer: ReturnType<typeof setTimeout> | null = null
-let subscriberCount = 0
-
-const FALLBACK_POLL_MS = 60_000
-
 async function fetchSchedules(): Promise<void> {
   try {
     const res = await fetch('/api/schedules')
@@ -108,62 +101,21 @@ function applyEvent(event: ScheduleEvent): void {
   }
 }
 
-function startSSE(): void {
-  if (eventSource)
-    return
-  // Subscribe to the tasks stream for schedule_changed events
-  eventSource = new EventSource('/api/tasks/stream')
-  eventSource.onmessage = (e) => {
-    try {
-      const event = JSON.parse(e.data) as { type: string }
-      if (event.type === 'schedule_changed')
-        applyEvent(event as ScheduleEvent)
-    }
-    catch {
-      // ignore malformed messages
-    }
+function handleSseMessage(data: string): void {
+  try {
+    applyEvent(JSON.parse(data) as ScheduleEvent)
   }
-  eventSource.onerror = () => {
-    if (eventSource?.readyState === EventSource.CLOSED) {
-      stopSSE()
-      startPolling()
-      sseRetryTimer = setTimeout(() => {
-        stopPolling()
-        startSSE()
-      }, SSE_RETRY_DELAY_MS)
-    }
+  catch {
+    // ignore malformed messages
   }
 }
 
-function stopSSE(): void {
-  if (eventSource) {
-    eventSource.close()
-    eventSource = null
-  }
-}
-
-function startPolling(): void {
-  if (pollTimer)
-    return
-  pollTimer = setInterval(() => {
-    void fetchSchedules()
-  }, FALLBACK_POLL_MS)
-}
-
-function stopPolling(): void {
-  if (pollTimer) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  }
-}
-
-function startStream(): void {
-  subscriberCount++
-  if (subscriberCount === 1) {
-    void fetchSchedules()
-    startSSE()
-  }
-}
+// schedule_changed events travel on the tasks topic.
+const sse = createSseResource({
+  topic: 'tasks',
+  fetchInitial: fetchSchedules,
+  onMessage: handleSseMessage,
+})
 
 export async function createSchedule(body: CreateScheduleBody): Promise<ScheduleView> {
   const res = await fetch('/api/schedules', {
@@ -227,31 +179,16 @@ export async function previewSchedule(body: { nlText?: string, cronExpr?: string
 }
 
 export function useSchedules(options?: { autoStart?: boolean }) {
-  let started = false
   if (options?.autoStart !== false) {
-    startStream()
-    started = true
+    sse.startStream()
+    onUnmounted(sse.stopStream)
   }
-
-  onUnmounted(() => {
-    if (!started)
-      return
-    subscriberCount--
-    if (subscriberCount === 0) {
-      stopSSE()
-      stopPolling()
-      if (sseRetryTimer) {
-        clearTimeout(sseRetryTimer)
-        sseRetryTimer = null
-      }
-    }
-  })
 
   return {
     schedules,
     isLoading,
     error,
     refetch: fetchSchedules,
-    startStream,
+    startStream: sse.startStream,
   }
 }

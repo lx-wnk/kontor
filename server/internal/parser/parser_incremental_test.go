@@ -194,17 +194,17 @@ func TestScanMessagesFrom_TrailingPartialLineLeftForNextCall(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, f.Close())
 
-	var usage sdk.TokenUsage
-	newOffset, err := ScanMessagesFrom(path, 0, func(m Message) { addMessageUsage(&usage, m) })
+	var delta fileDelta
+	newOffset, err := ScanMessagesFrom(path, 0, delta.add)
 	require.NoError(t, err)
-	require.Equal(t, expectedUsage(1), usage)
+	require.Len(t, delta.usage, 1)
 	require.Equal(t, int64(len(incrementalLineTemplate)), newOffset,
 		"offset must stop at the last complete line, leaving the trailing partial line unconsumed")
 
-	var usage2 sdk.TokenUsage
-	newOffset2, err := ScanMessagesFrom(path, newOffset, func(m Message) { addMessageUsage(&usage2, m) })
+	var delta2 fileDelta
+	newOffset2, err := ScanMessagesFrom(path, newOffset, delta2.add)
 	require.NoError(t, err)
-	require.Equal(t, sdk.TokenUsage{}, usage2)
+	require.Empty(t, delta2.usage)
 	require.Equal(t, newOffset, newOffset2, "an unchanged partial line must not advance the offset")
 }
 

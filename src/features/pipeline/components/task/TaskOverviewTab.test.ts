@@ -1,3 +1,4 @@
+import type { TaskAutonomy } from '@/types'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -94,9 +95,9 @@ function makeDetails() {
   }
 }
 
-function mountTab(taskOverrides: Record<string, unknown> = {}) {
+function mountTab(taskOverrides: Record<string, unknown> = {}, detailOverrides: Record<string, unknown> = {}) {
   const task = ref(makeTask(taskOverrides))
-  const details = makeDetails()
+  const details = { ...makeDetails(), ...detailOverrides }
   return mount(TaskOverviewTab, {
     global: {
       provide: {
@@ -107,20 +108,44 @@ function mountTab(taskOverrides: Record<string, unknown> = {}) {
   })
 }
 
+describe('taskOverviewTab — cost', () => {
+  it('shows the budgets only when set', () => {
+    expect(mountTab({ costBudgetCents: 1250, tokenBudget: 2000 }).text()).toMatch(/Token Budget\s*2[.,]?000\s*Cost Budget\s*\$12\.50/)
+    expect(mountTab({ costBudgetCents: 0 }).text()).not.toContain('Budget')
+    expect(mountTab().text()).not.toContain('Budget')
+  })
+
+  it('says when a part of the cost is unknown', () => {
+    const text = (cents: number) => mountTab({}, { totalTokensUsed: ref(10), totalCostCents: ref(cents), totalCostUnknown: ref(true) }).text()
+    expect(text(0)).toMatch(/Cost\s*\?/)
+    expect(text(150)).toContain('≥ $1.50')
+  })
+})
+
+describe('taskOverviewTab — pull request notice', () => {
+  it('says why the draft pull request was not created', () => {
+    const notice = mountTab({ currentStage: 'done', prError: 'gh: not logged in' }).find('[data-testid="task-pr-error"]')
+    expect(notice.text()).toContain('gh: not logged in')
+  })
+
+  it('stays away without an error', () => {
+    expect(mountTab({ currentStage: 'done' }).find('[data-testid="task-pr-error"]').exists()).toBe(false)
+  })
+})
+
 describe('taskOverviewTab — autonomy selector', () => {
   // AppSelect is a custom listbox (button trigger + teleported panel), not a
   // native <select> — the selected value is asserted via the trigger's
   // rendered label instead of select.value (see DashboardToolbar.test.ts).
-  it('renders the autonomy select with spec_gated when autonomy is undefined', () => {
-    const wrapper = mountTab()
-    const select = wrapper.find('[data-testid="task-autonomy-select"]')
-    expect(select.exists()).toBe(true)
-    expect(select.text()).toContain('Spec-gated')
-  })
-
-  it('reflects the task autonomy value', () => {
-    const wrapper = mountTab({ autonomy: 'manual' })
-    expect(wrapper.find('[data-testid="task-autonomy-select"]').text()).toContain('Manual')
+  // The server treats spec_gated and full alike, and a row without a value as manual.
+  it.each([
+    ['manual', 'Manual'],
+    ['spec_gated', 'Automatic'],
+    ['full', 'Automatic'],
+    ['', 'Manual'],
+  ])('shows the stored value %j as what it does', (autonomy, label) => {
+    const wrapper = mountTab({ autonomy: autonomy as TaskAutonomy })
+    expect(wrapper.get('[data-testid="task-autonomy-select"]').text()).toContain(label)
   })
 })
 

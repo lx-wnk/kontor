@@ -56,6 +56,7 @@ type OrchestratorIface interface {
 	ResumeFromUser(ctx context.Context, taskID, userPrompt string) (*ent.StageRun, error)
 	RequeueForUser(ctx context.Context, taskID, userPrompt string) (*ent.StageRun, error)
 	NotifyTaskTerminated(ctx context.Context, taskID, stage string)
+	StopTask(ctx context.Context, taskID string) error
 	InvalidateConfigCache()
 	ClearStalePendingPermissions(ctx context.Context, taskID string)
 	EffectiveStageModel(ctx context.Context, stage string) string
@@ -368,8 +369,8 @@ func clampNegativeBudget(p *int) {
 
 // CreateTaskParams is the resolved input for creating a pipeline task, shared by
 // the HTTP create handler and the scheduler materializer. Defaults for priority,
-// stage, maxIterations, and budgets are applied inside
-// CreateTaskFromInput when their zero value is passed.
+// stage and maxIterations are applied inside
+// CreateTaskFromInput when their zero value is passed; a nil budget means no limit.
 type CreateTaskParams struct {
 	Slug            string
 	Title           string
@@ -484,22 +485,8 @@ func (h *Handler) CreateTaskFromInput(ctx context.Context, p CreateTaskParams) (
 	if reason := pipeline.StageKindViolation(kind, stage); reason != "" {
 		return nil, apierr.NewAppError(http.StatusBadRequest, reason)
 	}
-	maxIter := p.MaxIterations
-	if maxIter <= 0 {
-		maxIter = db.DefaultMaxIterations
-	}
-	costBudget := p.CostBudgetCents
-	if costBudget == nil {
-		v := db.DefaultCostBudgetCents
-		costBudget = &v
-	}
-	clampNegativeBudget(costBudget)
-	tokenBudget := p.TokenBudget
-	if tokenBudget == nil {
-		v := db.DefaultTokenBudget
-		tokenBudget = &v
-	}
-	clampNegativeBudget(tokenBudget)
+	clampNegativeBudget(p.CostBudgetCents)
+	clampNegativeBudget(p.TokenBudget)
 	planMode := resolveCreatePlanMode(h, ctx, projectIDPtr, p.PlanMode)
 	task, err := h.taskRepo.Create(ctx, repo.CreateTaskInput{
 		Slug:            p.Slug,
@@ -510,11 +497,11 @@ func (h *Handler) CreateTaskFromInput(ctx context.Context, p CreateTaskParams) (
 		Priority:        priority,
 		CurrentStage:    stage,
 		SilverBullet:    p.SilverBullet,
-		MaxIterations:   maxIter,
+		MaxIterations:   p.MaxIterations,
 		SourceBranch:    p.SourceBranch,
 		TargetBranch:    p.TargetBranch,
-		TokenBudget:     tokenBudget,
-		CostBudgetCents: costBudget,
+		TokenBudget:     p.TokenBudget,
+		CostBudgetCents: p.CostBudgetCents,
 		ProjectID:       projectIDPtr,
 		SpawnerID:       spawnerIDPtr,
 		RoutineID:       routineIDPtr,
@@ -787,7 +774,11 @@ func (h *Handler) rankTask(w http.ResponseWriter, r *http.Request) error {
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) error {
 	id := chi.URLParam(r, "id")
-	if err := h.taskRepo.Delete(r.Context(), id); err != nil {
+	err := h.orchestrator.StopTask(r.Context(), id)
+	if err == nil {
+		err = h.taskRepo.Delete(r.Context(), id)
+	}
+	if err != nil {
 		if ent.IsNotFound(err) {
 			return apierr.ErrNotFound
 		}
@@ -1260,6 +1251,11 @@ func (h *Handler) resolvePermissionRequest(w http.ResponseWriter, r *http.Reques
 
 	h.broadcastEnrichedUpdate(r.Context(), id)
 	return jsonReply(w, http.StatusOK, toPermissionRequestResponse(resolved))
+}
+
+// Topic puts task events on the combined stream.
+func (h *Handler) Topic() sse.Topic {
+	return sse.Topic{Name: sse.TopicTasks, Source: h.broadcaster}
 }
 
 func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {

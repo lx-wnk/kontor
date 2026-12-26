@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/lx-wnk/kontor/server/internal/config"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/secretbox"
 	"github.com/lx-wnk/kontor/server/internal/settings"
@@ -413,6 +416,9 @@ func TestSettingsSetCmd_WarnsOnLiveApplyKey(t *testing.T) {
 func TestSettingsSetCmd_NoWarningOnRestartApplyKey(t *testing.T) {
 	isolateMasterKeyPaths(t)
 	dbPath := t.TempDir() + "/test.db"
+	store, err := openDBStore(dbPath) // an existing database, so no creation note
+	require.NoError(t, err)
+	require.NoError(t, store.Close())
 
 	var stderr bytes.Buffer
 	stdout := captureStdout(t, func() {
@@ -448,4 +454,98 @@ func TestOpenDBStore_DoesNotTouchMasterKeyFile(t *testing.T) {
 	require.NoError(t, store.Set(context.Background(), "auth.mode", "none"))
 	_, statErr = os.Stat(keyPath)
 	assert.True(t, os.IsNotExist(statErr), "a non-secret write must not generate a master key file")
+}
+
+// TestResolveDBPath_MatchesServer pins the CLI to the file the server opens. A
+// separate resolver here is how `settings set auth.mode none` once reported
+// success against an empty dashboard-tasks.db the server never read.
+func TestResolveDBPath_MatchesServer(t *testing.T) {
+	cases := map[string]struct {
+		env     map[string]string
+		dotEnv  string
+		present string // file that exists under ~/.claude before the command runs
+		want    string // relative to HOME
+	}{
+		"fresh install":                 {want: ".claude/kontor-tasks.db"},
+		"pre-rename database":           {present: "dashboard-tasks.db", want: ".claude/dashboard-tasks.db"},
+		"KONTOR_DB_PATH":                {env: map[string]string{"KONTOR_DB_PATH": "~/a.db"}, want: "a.db"},
+		"DASHBOARD_DB_PATH":             {env: map[string]string{"DASHBOARD_DB_PATH": "~/b.db"}, want: "b.db"},
+		"KONTOR_ wins over the old":     {env: map[string]string{"KONTOR_DB_PATH": "~/a.db", "DASHBOARD_DB_PATH": "~/b.db"}, want: "a.db"},
+		".env in the working directory": {dotEnv: "KONTOR_DB_PATH=~/c.db\n", want: "c.db"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			home := isolateCLI(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			if tc.dotEnv != "" {
+				require.NoError(t, os.WriteFile(".env", []byte(tc.dotEnv), 0o600))
+			}
+			if tc.present != "" {
+				require.NoError(t, os.MkdirAll(filepath.Join(home, ".claude"), 0o700))
+				require.NoError(t, os.WriteFile(filepath.Join(home, ".claude", tc.present), nil, 0o600))
+			}
+
+			got, err := resolveDBPath(newSettingsCmd())
+			require.NoError(t, err)
+			assert.Equal(t, filepath.Join(home, tc.want), got)
+
+			server, err := config.Load("")
+			require.NoError(t, err)
+			assert.Equal(t, server.DBPath, got)
+		})
+	}
+}
+
+// TestDirectDBCommands_UseServerDatabase runs every direct-DB command group
+// without --db: each must open the server's file, say when it creates it, and
+// keep log lines out of stdout.
+func TestDirectDBCommands_UseServerDatabase(t *testing.T) {
+	prev := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	for name, build := range map[string]func() *cobra.Command{
+		"settings": newSettingsCmd, "grants": newGrantsCmd, "plugins": newPluginsCmd,
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := isolateCLI(t)
+			require.NoError(t, os.WriteFile(".env", []byte("KONTOR_PORT=13121\n"), 0o600))
+			want := filepath.Join(home, ".claude", "kontor-tasks.db")
+
+			run := func() (stdout, stderr string) {
+				var errOut bytes.Buffer
+				stdout = captureStdout(t, func() {
+					cmd := build()
+					cmd.SetErr(&errOut)
+					cmd.SetArgs([]string{"list"})
+					require.NoError(t, cmd.Execute())
+				})
+				return stdout, errOut.String()
+			}
+
+			stdout, stderr := run()
+			assert.FileExists(t, want)
+			assert.NoFileExists(t, filepath.Join(home, ".claude", "dashboard-tasks.db"))
+			assert.Contains(t, stderr, "creating a new database at "+want)
+			assert.NotContains(t, stdout, ".env file")
+
+			_, stderr = run()
+			assert.NotContains(t, stderr, "creating a new database")
+		})
+	}
+}
+
+// isolateCLI gives the test its own HOME and working directory and no database
+// or port configuration, restoring all of it (godotenv's writes too) afterwards.
+func isolateCLI(t *testing.T) string {
+	t.Helper()
+	isolateMasterKeyPaths(t)
+	t.Chdir(t.TempDir())
+	for _, name := range []string{"KONTOR_DB_PATH", "DASHBOARD_DB_PATH", "KONTOR_PORT"} {
+		t.Setenv(name, "")
+		require.NoError(t, os.Unsetenv(name))
+	}
+	home, err := os.UserHomeDir()
+	require.NoError(t, err)
+	return home
 }

@@ -2,6 +2,8 @@
 package sessions_test
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -14,13 +16,12 @@ import (
 // TestSessionsList_DoesNotPanic is a smoke test that the List handler does not panic
 // and returns a valid HTTP status code.
 func TestSessionsList_DoesNotPanic(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	req := httptest.NewRequest(http.MethodGet, "/api/sessions", nil)
 	rec := httptest.NewRecorder()
 
-	// The handler is a plain http.HandlerFunc — call it directly.
-	sessions.List(rec, req)
+	// A failing process scan must not cost the user the list.
+	sessions.List(func(context.Context) (map[string]bool, error) { return nil, errors.New("ps failed") })(rec, req)
 
-	// Accept 200 (success, even with 0 sessions) or 500 (internal error from scanner).
-	// Any other code indicates a handler bug or panic.
-	assert.Contains(t, []int{http.StatusOK, http.StatusInternalServerError}, rec.Code)
+	assert.Equal(t, http.StatusOK, rec.Code)
 }

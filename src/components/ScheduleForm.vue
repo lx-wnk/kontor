@@ -23,7 +23,8 @@ const emit = defineEmits<{
 
 const name = ref(props.schedule?.name ?? '')
 const nlText = ref(props.schedule?.nlText ?? '')
-const timezone = ref(props.schedule?.timezone ?? 'UTC')
+const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const timezone = ref(props.schedule?.timezone ?? browserTimezone)
 const catchup = ref<'none' | 'once'>(props.schedule?.catchup ?? 'none')
 const runMode = ref<RunMode>(props.schedule?.runMode ?? 'job')
 const runModeGroup = nextRadioGroupName('schedule-run-mode')
@@ -163,7 +164,7 @@ async function onSubmit() {
           <span class="text-fg font-medium">{{ preview.human }}</span>
         </div>
         <div class="text-fg-faint text-xs mt-1">
-          Next 5 runs:
+          Next 5 runs, shown in {{ browserTimezone }}:
         </div>
         <ul class="flex flex-col gap-0.5">
           <li

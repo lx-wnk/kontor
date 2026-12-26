@@ -57,7 +57,7 @@ After the first image is pushed, the package visibility may default to private. 
 
    Last, the `smoke` job (`.github/workflows/install-smoke.yml`) installs the release the way users
    do and checks that each install answers on `/api/system/health` with the tagged version:
-   - Linux: the `install.sh` one-liner and the Docker image.
+   - Linux: the `install.sh` one-liner and the `docker run` command copied out of `docs/guides/install.md`.
    - macOS: `install.sh --app` (it also checks the signature and both architectures), the CLI,
      and `Kontor.dmg` (checksum, the app and the `Applications` link inside).
 
@@ -109,6 +109,6 @@ multi-arch manifest is only assembled on a real (push) release. Check that all f
 
 `kontor serve` binds to `127.0.0.1` only. The Docker run command in all docs publishes
 with `-p 127.0.0.1:13120:13120` — never omit the loopback host on the published port. Inside the
-container the server is told to bind `0.0.0.0` (`-e DASHBOARD_HOST=0.0.0.0 -e DASHBOARD_REMOTES_ENABLED=true`)
+container the server is told to bind `0.0.0.0` (`-e KONTOR_HOST=0.0.0.0 -e KONTOR_REMOTES_ENABLED=true`)
 so the published loopback port can reach it; this stays private precisely because the host-side
 publish is pinned to `127.0.0.1:`. Never pair those env flags with a `-p 0.0.0.0:…` publish.

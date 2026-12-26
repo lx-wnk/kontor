@@ -1,12 +1,9 @@
 import { onUnmounted, ref } from 'vue'
+import { localDay } from '@/utils/localDay'
 
 // Re-scan cadence matches the server-side cost scan (5 min). Polling slightly
 // faster is fine — the query is a cheap aggregation.
 const POLL_INTERVAL_MS = 5 * 60 * 1000
-
-function todayStr(): string {
-  return new Date().toISOString().slice(0, 10)
-}
 
 /**
  * Fetches today's total spend from the shared /api/cost/summary endpoint
@@ -18,19 +15,21 @@ function todayStr(): string {
  */
 export function useTodayCost() {
   const todayUsd = ref<number | null>(null)
+  const costUnknown = ref(false)
   let intervalId: ReturnType<typeof setInterval> | null = null
   let aborter: AbortController | null = null
 
   async function refresh() {
     aborter?.abort()
     aborter = new AbortController()
-    const day = todayStr()
+    const day = localDay()
     try {
       const res = await fetch(`/api/cost/summary?from=${day}&to=${day}`, { signal: aborter.signal })
       if (!res.ok)
         return
-      const data = await res.json() as { totalUsd?: number }
+      const data = await res.json() as { totalUsd?: number, costUnknown?: boolean }
       todayUsd.value = data.totalUsd ?? 0
+      costUnknown.value = data.costUnknown ?? false
     }
     catch {
       // AbortError and transient failures: leave the last known value in place.
@@ -55,5 +54,5 @@ export function useTodayCost() {
 
   onUnmounted(stop)
 
-  return { todayUsd, refresh, start, stop }
+  return { todayUsd, costUnknown, refresh, start, stop }
 }

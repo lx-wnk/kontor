@@ -65,6 +65,13 @@ describe('liveWorkWidget', () => {
     vi.useRealTimers()
   })
 
+  it('leaves out a task that waits for the user or failed', () => {
+    tasksList.value = [makeTask('works'), makeTask('stopped', { needsUser: true })]
+    const wrapper = mount(LiveWorkWidget)
+    expect(wrapper.get('[data-testid="live-work-count"]').text()).toBe('1')
+    expect(wrapper.text()).not.toContain('stopped')
+  })
+
   it('renders the icon and counts only the running tasks in the figure slot', () => {
     tasksList.value = [
       makeTask('a', { currentStage: 'implementation' }),

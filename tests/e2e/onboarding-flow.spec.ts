@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { stubAuthDisabled, stubJson, stubStream } from './helpers'
 
 const ONBOARDING_STATUS = {
   completed: false,
@@ -36,13 +36,10 @@ async function stubAppShell(page: Page) {
   await stubAuthDisabled(page)
   await stubJson(page, '/api/config', { mcpServerName: 'agent-dashboard', mcpEndpoint: '/api/mcp', homedir: '/home/u', scriptPath: '/x' })
   await stubJson(page, '/api/agents', [])
-  await stubEmptyStream(page, '/api/agents/stream')
+  await stubStream(page)
   await stubJson(page, '/api/projects', [])
-  await stubEmptyStream(page, '/api/projects/stream')
   await stubJson(page, '/api/tasks', [])
-  await stubEmptyStream(page, '/api/tasks/stream')
   await stubJson(page, '/api/spawners', [])
-  await stubEmptyStream(page, '/api/spawners/stream')
   await stubJson(page, '/api/usage', { windows: [], accounts: [] })
   await stubJson(page, '/api/cost/summary', { totalUsd: 0 })
 }

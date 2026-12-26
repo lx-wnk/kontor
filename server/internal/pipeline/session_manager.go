@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
+
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/proc"
@@ -35,6 +37,23 @@ func DecideRecovery(sr *ent.StageRun) RecoveryDecision {
 		return RecoveryDecision{Kind: "resume", Reason: fmt.Sprintf("session %s available for --resume", *sr.SessionID)}
 	}
 	return RecoveryDecision{Kind: "restart", Reason: "no live PID and no session — must start fresh"}
+}
+
+// newSessionID names the session of a run that has nothing to resume: the run's
+// own id, or a new one derived from the last if the run was started before —
+// claude refuses an id that is already in use, even if Kontor cannot see the file.
+func newSessionID(run *ent.StageRun) string {
+	if run.SessionID == nil {
+		return run.ID
+	}
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(run.ID+*run.SessionID)).String()
+}
+
+// isRespawnSessionID tells an id derived by newSessionID (UUID version 5) from
+// one claude picked itself (version 4).
+func isRespawnSessionID(sessionID string) bool {
+	id, err := uuid.Parse(sessionID)
+	return err == nil && id.Version() == 5
 }
 
 func BuildSessionName(taskSlug, stage string, iteration int) string {

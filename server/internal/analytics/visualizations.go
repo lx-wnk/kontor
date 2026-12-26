@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math"
 	"os"
 	"path/filepath"
@@ -428,15 +427,10 @@ func BuildSpawnTree(ctx context.Context, opts ScanOpts, dirs []string) (sdk.Spaw
 		return sdk.SpawnTreeData{}, err
 	}
 
-	// Best-effort enrichment: fetch session metadata once. Errors are logged
-	// but never propagate — enrichment is additive and must not break the tree.
+	// Best-effort enrichment: fetch session metadata once.
 	sessionIndex := make(map[string]parser.SessionInfo)
-	if sessions, err := parser.GetSessions(ctx); err != nil {
-		slog.Warn("analytics: spawn-tree enrichment skipped", "err", err)
-	} else {
-		for _, si := range sessions {
-			sessionIndex[si.SessionID] = si
-		}
+	for _, si := range parser.GetSessions(nil) {
+		sessionIndex[si.SessionID] = si
 	}
 
 	type rec struct {

@@ -36,6 +36,11 @@ func (h *Handler) emit(eventType, id string, payload any) {
 	h.broadcaster.Broadcast(sse.SpawnerEvent{Type: eventType, SpawnerID: id, Payload: payload})
 }
 
+// Topic puts spawner events on the combined stream.
+func (h *Handler) Topic() sse.Topic {
+	return sse.Topic{Name: sse.TopicSpawners, Source: h.broadcaster}
+}
+
 // Stream serves GET /api/spawners/stream — live spawner CRUD events.
 func (h *Handler) Stream(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)

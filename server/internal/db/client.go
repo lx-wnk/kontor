@@ -76,9 +76,10 @@ func (b *DBBundle) Close() error {
 func Open(path string) (*DBBundle, error) {
 	// modernc.org/sqlite uses _pragma=<name>(<value>) URI parameters,
 	// not the _fk=1 shorthand used by mattn/go-sqlite3.
-	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)&_pragma=cache_size(-64000)&_pragma=temp_store(memory)&_pragma=mmap_size(134217728)"
+	// timeParams applies to both pools and to ":memory:", see utctime.go.
+	dsn := "file:" + path + "?" + timeParams + "&_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)&_pragma=cache_size(-64000)&_pragma=temp_store(memory)&_pragma=mmap_size(134217728)"
 	if path == ":memory:" {
-		dsn = "file::memory:?mode=memory&_pragma=foreign_keys(1)"
+		dsn = "file::memory:?mode=memory&" + timeParams + "&_pragma=foreign_keys(1)"
 	} else {
 		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			return nil, fmt.Errorf("db: create parent dirs for %q: %w", path, err)
@@ -152,6 +153,19 @@ func Open(path string) (*DBBundle, error) {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: auto-migrate: %w", err)
 	}
+	// Copy legacy audit_logs rows into audit_events (forensics consolidation).
+	// Idempotent — no-op once rows are migrated. Must run after ent auto-migrate
+	// and before the UTC rewrite, because it copies timestamps verbatim.
+	if err := migrateCopyAuditLogsToAuditEvents(sqlDB); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("db: copy audit_logs → audit_events: %w", err)
+	}
+	// Runs before the migrations below: they read rows through ent, which fails
+	// on a stored time the driver cannot parse.
+	if err := migrateTimesToUTC(sqlDB); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("db: times to UTC: %w", err)
+	}
 	// Backfill task.rank for legacy rows created before the field existed, seeding
 	// from created_at so existing column order is preserved. Idempotent.
 	if err := backfillTaskRank(context.Background(), client); err != nil {
@@ -173,12 +187,6 @@ func Open(path string) (*DBBundle, error) {
 	if err := migrateNormalizeApprovedOutcome(sqlDB); err != nil {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: normalize approved outcome: %w", err)
-	}
-	// Copy legacy audit_logs rows into audit_events (forensics consolidation).
-	// Idempotent — no-op once rows are migrated. Must run after ent auto-migrate.
-	if err := migrateCopyAuditLogsToAuditEvents(sqlDB); err != nil {
-		_ = client.Close()
-		return nil, fmt.Errorf("db: copy audit_logs → audit_events: %w", err)
 	}
 	// Backfill task_permissions and permission_presets rows into grants, so the
 	// capability gate's grant table starts from the legacy permission tables it
@@ -212,6 +220,14 @@ func Open(path string) (*DBBundle, error) {
 	if err := migrateMarkLegacyCostTrends(sqlDB); err != nil {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: mark legacy cost trends: %w", err)
+	}
+	if err := migrateCostDays(context.Background(), client); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("db: cost days: %w", err)
+	}
+	if err := migrateClearDefaultBudgets(sqlDB); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("db: clear default budgets: %w", err)
 	}
 	if err := runRawMigrations(sqlDB); err != nil {
 		_ = client.Close()
@@ -582,6 +598,74 @@ func migrateMarkLegacyCostTrends(db *sql.DB) error {
 		return fmt.Errorf("mark legacy sources: %w", err)
 	}
 	return store.Record(ctx, marker)
+}
+
+// migrateClearDefaultBudgets removes the budgets every task once got on creation
+// ($5 and 15M tokens) from open tasks. Nobody set them and the task page did not
+// show the cost one, but budgets now stop a run. A budget of exactly that size
+// that someone did set cannot be told apart and goes too, hence only once.
+// The down path is to set the two values again.
+func migrateClearDefaultBudgets(db *sql.DB) error {
+	const marker = "clear-default-budgets-v1"
+	ctx := context.Background()
+	store := MarkerStore{DB: db}
+	done, err := store.Has(ctx, marker)
+	if err != nil {
+		return err
+	}
+	if done {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE tasks SET
+		cost_budget_cents = NULLIF(cost_budget_cents, 500),
+		token_budget = NULLIF(token_budget, 15000000)
+		WHERE current_stage NOT IN ('done', 'cancelled')`); err != nil {
+		return fmt.Errorf("clear default budgets: %w", err)
+	}
+	return store.Record(ctx, marker)
+}
+
+// migrateCostDays gives every session without days one day row, the local day of its
+// last activity, and has the importer read it once more to split it by day. A
+// session whose log is gone keeps the one row. It runs on every start: an older
+// version adds sessions without days after a downgrade.
+// Additive; the down path is to drop agent_cost_days.
+func migrateCostDays(ctx context.Context, client *ent.Client) error {
+	tx, err := client.Tx(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }() // no-op once committed
+	noDays := func(s *entsql.Selector) {
+		s.Where(entsql.ExprP(`NOT EXISTS (SELECT 1 FROM agent_cost_days d WHERE d.session_id = agent_cost_trends.session_id)`))
+	}
+	rows, err := tx.AgentCostTrend.Query().Where(noDays).All(ctx)
+	if err != nil {
+		return fmt.Errorf("query sessions: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	if err := tx.AgentCostTrend.Update().Where(noDays).SetSourceMtime(0).Exec(ctx); err != nil {
+		return fmt.Errorf("reset source_mtime: %w", err)
+	}
+	for _, r := range rows {
+		if err := tx.AgentCostDay.Create().
+			SetID(uuid.New().String()).
+			SetSessionID(r.SessionID).
+			SetDay(r.RecordedAt.Local().Format(time.DateOnly)).
+			SetInputTokens(r.InputTokens).
+			SetOutputTokens(r.OutputTokens).
+			SetCacheReadTokens(r.CacheReadTokens).
+			SetCacheCreationTokens(r.CacheCreationTokens).
+			SetCostUsd(r.CostUsd).
+			SetAgentMs(r.AgentMs).
+			SetCostUnknownModel(r.CostUnknownModel).
+			Exec(ctx); err != nil {
+			return fmt.Errorf("day of session %q: %w", r.SessionID, err)
+		}
+	}
+	return tx.Commit()
 }
 
 // migrateCopyAuditLogsToAuditEvents copies legacy audit_logs rows into audit_events

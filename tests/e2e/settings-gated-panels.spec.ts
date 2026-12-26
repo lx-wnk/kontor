@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { stubAuthDisabled, stubJson, stubStream } from './helpers'
 
 // Mirrors MemorySpace (== ResourceView, kind memory_space) as read by
 // MemorySettings.vue / useMemory.ts.
@@ -84,7 +84,7 @@ test.describe('Settings gated panels', () => {
   test.beforeEach(async ({ page }) => {
     await stubAuthDisabled(page)
     await stubJson(page, '/api/agents', [])
-    await stubEmptyStream(page, '/api/agents/stream')
+    await stubStream(page)
     await stubJson(page, '/api/config', { mcpServerName: 'agent-dashboard', mcpEndpoint: '/api/mcp' })
     await stubJson(page, '/api/spawners', [])
   })

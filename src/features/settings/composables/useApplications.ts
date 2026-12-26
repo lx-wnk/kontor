@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { subscribeSse } from '@/composables/sseConnection'
 
 export interface ApplicationTool {
   capability: string
@@ -67,7 +68,7 @@ export function useApplications() {
   const error = ref<string | null>(null)
   const drift = ref<ApplicationDrift>({ found: [], changed: [] })
   const setupSessions = ref<Record<string, SetupSession>>({})
-  let eventSource: EventSource | null = null
+  let unsubscribeSse: (() => void) | null = null
 
   function replace(updated: ApplicationView) {
     applications.value = applications.value.map(a => a.resourceId === updated.resourceId ? updated : a)
@@ -201,22 +202,28 @@ export function useApplications() {
   }
 
   function subscribe(): void {
-    eventSource = new EventSource('/api/tasks/stream')
-    eventSource.onmessage = (e) => {
-      try {
-        const event = JSON.parse(e.data) as { type: string }
-        if (event.type === 'applications_changed')
+    unsubscribeSse = subscribeSse({
+      topic: 'tasks',
+      onMessage(data) {
+        try {
+          const event = JSON.parse(data) as { type: string }
+          if (event.type === 'applications_changed')
+            void fetchDrift()
+        }
+        catch {
+          // ignore malformed messages
+        }
+      },
+      onUp(missed) {
+        if (missed)
           void fetchDrift()
-      }
-      catch {
-        // ignore malformed messages
-      }
-    }
+      },
+    })
   }
 
   function unsubscribe(): void {
-    eventSource?.close()
-    eventSource = null
+    unsubscribeSse?.()
+    unsubscribeSse = null
   }
 
   return { applications, loading, error, drift, setupSessions, fetchApplications, setAttachAll, setRequiredEnv, setSecret, deleteSecret, refreshCatalogue, createApplication, deleteApplication, setEntry, setExport, setAllowedSpawners, fetchDrift, importApplication, startSetup, stopSetup, fetchAccountNames, subscribe, unsubscribe }

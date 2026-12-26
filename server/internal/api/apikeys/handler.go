@@ -65,7 +65,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) error {
 	for i, k := range keys {
 		var lastUsed *string
 		if k.LastUsedAt != nil {
-			s := k.LastUsedAt.Format("2006-01-02T15:04:05Z")
+			s := k.LastUsedAt.UTC().Format("2006-01-02T15:04:05Z")
 			lastUsed = &s
 		}
 		out[i] = keyView{
@@ -74,7 +74,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) error {
 			Scopes:     k.Scopes,
 			Active:     k.Active,
 			UserID:     nil,
-			CreatedAt:  k.CreatedAt.Format("2006-01-02T15:04:05Z"),
+			CreatedAt:  k.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 			LastUsedAt: lastUsed,
 		}
 	}
@@ -115,7 +115,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) error {
 			Scopes:     key.Scopes,
 			Active:     key.Active,
 			UserID:     nil,
-			CreatedAt:  key.CreatedAt.Format("2006-01-02T15:04:05Z"),
+			CreatedAt:  key.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 			LastUsedAt: nil,
 		},
 		"token": token,
@@ -163,7 +163,7 @@ func (h *Handler) Regenerate(w http.ResponseWriter, r *http.Request) error {
 			Scopes:     key.Scopes,
 			Active:     key.Active,
 			UserID:     nil,
-			CreatedAt:  key.CreatedAt.Format("2006-01-02T15:04:05Z"),
+			CreatedAt:  key.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 			LastUsedAt: nil,
 		},
 		"token": token,

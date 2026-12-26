@@ -6,6 +6,7 @@ import ChartDataTable from '@/components/ui/ChartDataTable.vue'
 import { useCostAnalytics, useEvalMetrics } from '@/features/analytics'
 import { metricLabel } from '@/utils/evalMetrics'
 import { formatCost } from '@/utils/format'
+import { ALL_TIME_FROM, summaryDays } from '@/utils/localDay'
 import { axisTicks, dayLabels } from '../chartAxis'
 import { estimateMark } from '../estimateMark'
 import { fetchSessions } from '../insightsApi'
@@ -13,8 +14,6 @@ import ToolSequences from './ToolSequences.vue'
 
 const props = defineProps<{ filters: InsightsFilters, estimated: boolean }>()
 const emit = defineEmits<{ open: [row: InsightsSessionRow, el: HTMLElement] }>()
-
-const ALL_TIME_FROM = '2000-01-01'
 
 const { summary, error: costError, setRange } = useCostAnalytics()
 const { openAlerts, error: evalError, startAlerts } = useEvalMetrics()
@@ -50,12 +49,13 @@ const perDay = computed(() => {
   const sums = new Map<string, number>()
   for (const p of summary.value.byDay)
     sums.set(p.day, (sums.get(p.day) ?? 0) + p.costUsd)
-  return [...sums].sort(([a], [b]) => a.localeCompare(b)).map(([day, costUsd]) => ({ day, costUsd }))
+  return summaryDays(summary.value).map(day => ({ day, costUsd: sums.get(day) ?? 0 }))
 })
 const axis = computed(() => axisTicks(Math.max(0, ...perDay.value.map(d => d.costUsd))))
 const xLabels = computed(() => dayLabels(perDay.value.map(d => d.day)))
 const rangeLabel = computed(() => perDay.value.length ? `${perDay.value[0].day} to ${perDay.value.at(-1)!.day}` : '')
-const tableRows = computed(() => perDay.value.map(d => ({ day: d.day, cost: formatCost(d.costUsd) })))
+const dayCost = (usd: number): string => usd ? formatCost(usd) : '$0.00'
+const tableRows = computed(() => perDay.value.map(d => ({ day: d.day, cost: dayCost(d.costUsd) })))
 </script>
 
 <template>
@@ -99,7 +99,7 @@ const tableRows = computed(() => perDay.value.map(d => ({ day: d.day, cost: form
             @click="emit('open', row, $event.currentTarget as HTMLElement)"
           >
             <span class="truncate">{{ row.title || row.sessionId }}</span>
-            <span class="font-mono shrink-0" data-testid="top-session-cost" :title="estimateMark(row.costSource, row.costUnknownModel).title">{{ estimateMark(row.costSource, row.costUnknownModel).prefix }}<span v-if="estimateMark(row.costSource, row.costUnknownModel).srLabel" class="sr-only">{{ estimateMark(row.costSource, row.costUnknownModel).srLabel }}</span>{{ formatCost(row.costUsd) }}</span>
+            <span class="font-mono shrink-0" data-testid="top-session-cost" :title="estimateMark(row.costSource, row.costUnknownModel).title">{{ estimateMark(row.costSource, row.costUnknownModel).prefix }}<span v-if="estimateMark(row.costSource, row.costUnknownModel).srLabel" class="sr-only">{{ estimateMark(row.costSource, row.costUnknownModel).srLabel }}</span>{{ formatCost(row.costUsd, row.costUnknownModel) }}</span>
           </button>
         </li>
       </ol>
@@ -134,10 +134,10 @@ const tableRows = computed(() => perDay.value.map(d => ({ day: d.day, cost: form
               v-for="(d, i) in perDay"
               :key="d.day"
               data-testid="day-bar"
-              class="min-h-0.5 w-full max-w-12 mx-auto rounded-t-sm"
-              :class="i === perDay.length - 1 ? 'bg-fg' : 'bg-info'"
+              class="w-full max-w-12 mx-auto rounded-t-sm"
+              :class="[i === perDay.length - 1 ? 'bg-fg' : 'bg-info', d.costUsd > 0 && 'min-h-0.5']"
               :style="{ height: `${(d.costUsd / axis.top) * 100}%` }"
-              :title="`${d.day}: ${formatCost(d.costUsd)}`"
+              :title="`${d.day}: ${dayCost(d.costUsd)}`"
             />
           </div>
           <div />

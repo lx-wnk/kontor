@@ -85,6 +85,34 @@ func (r *Runner) run(ctx context.Context, cwd string, combined bool, args ...str
 	return string(out), err
 }
 
+// forkBranchKey is the git config key gh itself reads as the base of a new pull
+// request; git drops it together with the branch.
+func forkBranchKey(branch string) string {
+	return "branch." + branch + ".gh-merge-base"
+}
+
+// AddWithNewBranch creates branch from repoCwd's HEAD, checks it out in a new
+// worktree at path, and records which branch it was forked from. It returns
+// git's output and fails when the branch already exists.
+func (r *Runner) AddWithNewBranch(ctx context.Context, repoCwd, branch, path string) (string, error) {
+	forkedFrom, _ := r.Output(ctx, repoCwd, "symbolic-ref", "--short", "--quiet", "HEAD") // empty when detached
+	out, err := r.Combined(ctx, repoCwd, "worktree", "add", "-b", branch, path)
+	if err != nil {
+		return out, err
+	}
+	if from := strings.TrimSpace(forkedFrom); from != "" {
+		// Best-effort: without the record, a pull request falls back to the repo's default branch.
+		_, _ = r.Combined(ctx, repoCwd, "config", forkBranchKey(branch), from)
+	}
+	return out, nil
+}
+
+// ForkBranch returns the branch AddWithNewBranch forked branch from, or "" when none was recorded.
+func (r *Runner) ForkBranch(ctx context.Context, cwd, branch string) string {
+	out, _ := r.Output(ctx, cwd, "config", "--get", forkBranchKey(branch))
+	return strings.TrimSpace(out)
+}
+
 // WorktreeBranches returns a map of short branch name → worktree path for every
 // worktree registered in the repo at repoCwd, parsed from
 // `git worktree list --porcelain`. Detached worktrees (no branch line) are

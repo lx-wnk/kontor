@@ -517,6 +517,9 @@ type Agent struct {
 	// lapsed before anyone decided, or the session is not armed. Set from the
 	// Notification hook's typed notification_type, never from its prose.
 	AwaitingTerminalPermission bool `json:"awaitingTerminalPermission,omitempty"`
+	// TerminalPermissionAt is when that prompt opened (RFC 3339). Nothing reports
+	// when it is answered, so later activity does not mean a new prompt.
+	TerminalPermissionAt string `json:"terminalPermissionAt,omitempty"`
 	// TerminalPermissionToolUseID names the tool call that terminal prompt is
 	// about, when the bridge held that call and the hold lapsed. Empty for a
 	// session the bridge never held, because the Notification payload carries no
@@ -528,8 +531,8 @@ type Agent struct {
 	PendingToolUse              *PendingToolUse `json:"pendingToolUse,omitempty"`
 	Machine                     string          `json:"machine,omitempty"`
 	LastBtw                     *BtwMessage     `json:"lastBtw"`
-	// CostUnknown is true when the provider does not expose token counts and
-	// cost cannot be estimated. CostEstimate will be 0 in this case.
+	// CostUnknown is true when the cost cannot be estimated: the provider exposes
+	// no token counts, or a model has no known price. CostEstimate is 0 then.
 	CostUnknown bool `json:"costUnknown,omitempty"`
 	// CostLocal is true when the session runs a locally-served (Ollama) model,
 	// whose cost is $0 rather than unknown. CostEstimate is 0 in this case.

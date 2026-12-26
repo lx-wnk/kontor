@@ -57,10 +57,10 @@ func (f *fakeStageRunRepo) Update(_ context.Context, id string, input repo.Updat
 	f.lastInput = input
 	return nil, nil
 }
-func (f *fakeStageRunRepo) SumCompletedCostCents(_ context.Context, _ string) (int64, error) {
+func (f *fakeStageRunRepo) SumCostCents(_ context.Context, _ string) (int64, error) {
 	return 0, nil
 }
-func (f *fakeStageRunRepo) SumCompletedTokens(_ context.Context, _ string) (int64, error) {
+func (f *fakeStageRunRepo) SumTokens(_ context.Context, _ string) (int64, error) {
 	return 0, nil
 }
 func (f *fakeStageRunRepo) GetLatestForTasks(_ context.Context, _ []string) (map[string]*ent.StageRun, error) {

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/repo"
 )
 
 // ExportedWriteSettingsFile exposes writeSettingsFile for spawner tests.
@@ -47,6 +48,12 @@ func (o *PipelineOrchestrator) FinalizeCompletedAsyncRunsForTest(ctx context.Con
 func (o *PipelineOrchestrator) SweepRequeueableRunsForTest(ctx context.Context) error {
 	return o.sweepRequeueableRuns(ctx)
 }
+
+// RecoverForTest runs the startup recovery.
+func (o *PipelineOrchestrator) RecoverForTest(ctx context.Context) { o.recoverRunningStageRuns(ctx) }
+
+// TickForTest runs one orchestrator tick.
+func (o *PipelineOrchestrator) TickForTest(ctx context.Context) error { return o.tick(ctx) }
 
 // SweepOrphanRunsForTest exposes sweepOrphanRuns for testing.
 func (o *PipelineOrchestrator) SweepOrphanRunsForTest(ctx context.Context, allRunning []*ent.StageRun) error {
@@ -185,4 +192,9 @@ var DeriveConventionalTitleForTest = deriveConventionalTitle
 
 func (o *PipelineOrchestrator) RegisterSpawnCleanupForTest(stageRunID string, cleanup func()) {
 	o.spawnCleanups.register(stageRunID, cleanup)
+}
+
+// PermissionRepoForTest exposes the permission repository the orchestrator was built with.
+func (o *PipelineOrchestrator) PermissionRepoForTest() repo.PermissionRepo {
+	return o.opts.PermissionRepo
 }

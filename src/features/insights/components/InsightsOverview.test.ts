@@ -14,7 +14,7 @@ const evalError = ref<string | null>(null)
 const setRange = vi.fn()
 const startAlerts = vi.fn()
 vi.mock('@/features/analytics', () => ({
-  useCostAnalytics: () => ({ summary: shallowRef({ byDay: byDay.value }), error: costError, setRange }),
+  useCostAnalytics: () => ({ summary: shallowRef({ byDay: byDay.value, from: '2026-09-30', to: '2026-10-03' }), error: costError, setRange }),
   useEvalMetrics: () => ({ openAlerts: shallowRef([]), error: evalError, startAlerts }),
 }))
 
@@ -31,9 +31,9 @@ describe('insightsOverview', () => {
     vi.stubGlobal('fetch', fetchMock)
   })
 
-  it('sums byDay per day, ascending', () => {
+  it('sums byDay per day and shows the days without usage as 0', () => {
     const w = mount(InsightsOverview, { props })
-    expect(w.findAll('tbody tr').map(r => r.text())).toEqual(['2026-10-01$5.00', '2026-10-02$1.00'])
+    expect(w.findAll('tbody tr').map(r => r.text())).toEqual(['2026-09-30$0.00', '2026-10-01$5.00', '2026-10-02$1.00', '2026-10-03$0.00'])
   })
 
   it('passes the all-time floor and project to setRange', () => {
@@ -91,8 +91,8 @@ describe('insightsOverview', () => {
     const costs = w.findAll('[data-testid="top-session-cost"]')
     expect(costs[0].text()).toContain('≈')
     expect(costs[0].attributes('title')).toContain('estimate')
-    expect(costs[1].text()).toContain('≈')
-    expect(costs[1].attributes('title')).toContain('no known price')
+    expect(costs[1].text()).toContain('≥')
+    expect(costs[1].attributes('title')).toContain('without a known price')
     expect(costs[2].text()).not.toContain('≈')
   })
 })
@@ -114,9 +114,9 @@ describe('insightsOverview — cost chart axis', () => {
   it('scales the tallest bar to the axis top and labels the days', () => {
     const w = mount(InsightsOverview, { props })
     const bars = w.findAll('[data-testid="day-bar"]')
-    expect(bars[0].attributes('style')).toContain('height: 100%')
+    expect(bars.map(b => b.attributes('style'))).toEqual(['height: 0%;', 'height: 100%;', 'height: 20%;', 'height: 0%;'])
     expect(w.get('[data-testid="cost-chart"]').text()).toContain('1')
-    expect(w.get('[data-testid="cost-chart"]').attributes('aria-label')).toBe('Cost per day, 2026-10-01 to 2026-10-02')
+    expect(w.get('[data-testid="cost-chart"]').attributes('aria-label')).toBe('Cost per day, 2026-09-30 to 2026-10-03')
   })
 
   it('renders Top tool sequences on the overview', () => {

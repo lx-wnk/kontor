@@ -2,8 +2,6 @@ package pipeline_test
 
 import (
 	"context"
-	"os/exec"
-	"syscall"
 	"testing"
 	"time"
 
@@ -12,6 +10,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
+	"github.com/lx-wnk/kontor/server/internal/proc"
 )
 
 func makeAwaitingSweepOrchestrator(t *testing.T) (*pipeline.PipelineOrchestrator, repo.TaskRepo, repo.StageRunRepo, repo.PipelineConfigRepo) {
@@ -73,15 +72,10 @@ func TestSweepAwaitingUserRuns_LiveAgentPastLimit_Failed(t *testing.T) {
 	orch, taskRepo, srRepo, cfgRepo := makeAwaitingSweepOrchestrator(t)
 	require.NoError(t, cfgRepo.Set(ctx, "awaitingUserTimeoutSeconds", "60"))
 
-	// The sweep signals the PID's process group, so the live agent is a child
-	// in its own group — never the test process.
-	cmd := exec.Command("sleep", "60")
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	require.NoError(t, cmd.Start())
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _, _ = cmd.Process.Wait() })
-	pid := cmd.Process.Pid
-
-	runID := makeAwaitingRun(t, ctx, taskRepo, srRepo, "wait-live-agent", &pid, time.Now().Add(-2*time.Hour))
+	pid := startAgentProcess(t, agentScript)
+	started := time.Now().Add(-2 * time.Hour)
+	runID := makeAwaitingRun(t, ctx, taskRepo, srRepo, "wait-live-agent", &pid, started)
+	recordPID(t, srRepo, runID, pid, ptr(proc.StartToken(pid)), started)
 	runs, err := srRepo.ListByStatus(ctx, "awaiting_user")
 	require.NoError(t, err)
 	require.NoError(t, orch.SweepAwaitingUserRunsForTest(ctx, runs))
@@ -89,4 +83,5 @@ func TestSweepAwaitingUserRuns_LiveAgentPastLimit_Failed(t *testing.T) {
 	got, err := srRepo.GetByID(ctx, runID)
 	require.NoError(t, err)
 	require.Equal(t, "failed", got.Status, "a live agent past the limit is still reaped")
+	requireStopped(t, pid)
 }

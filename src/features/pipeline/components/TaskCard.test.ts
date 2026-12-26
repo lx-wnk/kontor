@@ -129,8 +129,8 @@ describe('taskCard', () => {
 })
 
 describe('taskCard — PR error chip', () => {
-  it('shows the chip with the error as tooltip when metadata.pr_error is set', () => {
-    const task = { ...baseTask, metadata: { pr_error: 'gh: not logged in' } }
+  it('shows the chip with the error as tooltip from prError', () => {
+    const task = { ...baseTask, prError: 'gh: not logged in' }
     const wrapper = mount(TaskCard, { props: { task }, global: { stubs } })
     const chip = wrapper.find('[data-testid="task-card-pr-error"]')
     expect(chip.exists()).toBe(true)
@@ -138,7 +138,7 @@ describe('taskCard — PR error chip', () => {
     expect(chip.attributes('title')).toBe('gh: not logged in')
   })
 
-  it('hides the chip without pr_error', () => {
+  it('hides the chip without prError', () => {
     const wrapper = mount(TaskCard, { props: { task: baseTask }, global: { stubs } })
     expect(wrapper.find('[data-testid="task-card-pr-error"]').exists()).toBe(false)
   })
@@ -216,6 +216,12 @@ describe('taskCard — active child block', () => {
       global: { stubs },
     })
     expect(wrapper.find('[data-testid="active-child-block"]').exists()).toBe(false)
+  })
+
+  it('shows an unknown cost as ?', () => {
+    const task = { ...baseTask, childCount: 1, activeChildCount: 1, activeChild: { ...activeChild, costCents: 0 } }
+    const wrapper = mount(TaskCard, { props: { task }, global: { stubs } })
+    expect(wrapper.get('[data-testid="active-child-block"]').text()).toContain('12k tok · ?')
   })
 
   it('shows the block with stage, token count, cost, and output snippet', () => {

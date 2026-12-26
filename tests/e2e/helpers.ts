@@ -62,34 +62,28 @@ export async function stubJson(page: Page, path: string, body: unknown, status =
 }
 
 /**
- * Stubs an SSE stream endpoint (e.g. /api/projects/stream) so composables built
- * on createSseResource don't reach out to the real backend. Fulfilling with an
- * empty body closes the connection immediately — callers that need live push
- * updates should route the initial list via `stubJson` instead and treat the
- * stream as a no-op, matching how question-band.spec.ts stubs /api/agents/stream.
+ * Stubs the app's one stream, GET /api/stream, so no topic reaches out to the
+ * real backend. It sends the agents (none: the list stays as /api/agents gave
+ * it) and closes; the browser reconnects after a few seconds and the app
+ * refetches its other lists, so later changes belong in the REST stubs.
  */
-export async function stubEmptyStream(page: Page, path: string): Promise<void> {
-  await page.route(path, route => route.fulfill({
+export async function stubStream(page: Page, agents?: () => unknown[]): Promise<void> {
+  await page.route('/api/stream', route => route.fulfill({
     status: 200,
     contentType: 'text/event-stream',
-    body: '',
+    body: agents ? `event: agents\ndata: ${JSON.stringify({ agents: agents(), pendingCapabilityDecisions: [] })}\n\n` : '',
   }))
 }
 
 /**
- * Stubs /api/agents and /api/agents/stream to a fixed list. App.vue mounts
+ * Stubs /api/agents and the stream to a fixed list. App.vue mounts
  * NeedsYouQueue globally and the hub renders live agents on the Zentrale —
  * without this, every one of those views depends on whatever Claude sessions
- * happen to be running on the machine executing the suite. Mirrors the SSE
- * shape hub.spec.ts pioneered: one `data:` frame carrying `{ agents }`.
+ * happen to be running on the machine executing the suite.
  */
 export async function stubAgents(page: Page, agents: unknown[] = []): Promise<void> {
   await page.route('/api/agents', route => route.fulfill({ json: agents }))
-  await page.route('/api/agents/stream', route => route.fulfill({
-    status: 200,
-    contentType: 'text/event-stream',
-    body: `data: ${JSON.stringify({ agents })}\n\n`,
-  }))
+  await stubStream(page, () => agents)
 }
 
 /**

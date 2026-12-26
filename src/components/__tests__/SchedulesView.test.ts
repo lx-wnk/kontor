@@ -14,12 +14,6 @@ beforeEach(async () => {
   toastMod = await import('../../composables/useToast')
   vi.spyOn(toastMod.toast, 'error')
   globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
-  class FakeEventSource {
-    static readonly CLOSED = 2
-    readyState = 0
-    close = vi.fn()
-  }
-  globalThis.EventSource = FakeEventSource as any
   SchedulesView = (await import('../SchedulesView.vue')).default
 })
 

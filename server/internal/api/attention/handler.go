@@ -1,6 +1,7 @@
 package attention
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -114,6 +115,15 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) error {
 	}
 	apierr.WriteJSON(w, http.StatusOK, view)
 	return nil
+}
+
+// Topic puts attention marks on the combined stream.
+func (h *Handler) Topic() sse.Topic {
+	return sse.Topic{
+		Name:     sse.TopicAttention,
+		Source:   h.broadcaster,
+		Snapshot: func(context.Context) []byte { return []byte(readyFrame) },
+	}
 }
 
 // Stream serves GET /api/attention/stream — live attention mark events.

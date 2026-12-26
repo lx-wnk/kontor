@@ -50,6 +50,7 @@ type TaskResponse struct {
 	UpdatedAt       time.Time              `json:"updatedAt"`
 	DraftPrNumber   *int                   `json:"draftPrNumber"`
 	DraftPrUrl      *string                `json:"draftPrUrl"`
+	PrError         *string                `json:"prError"`
 }
 
 // ToTaskResponse maps a stored task onto the wire shape src/types.ts declares as
@@ -94,6 +95,9 @@ func ToTaskResponse(t *ent.Task) TaskResponse {
 		if u, ok := t.Metadata["pr_url"].(string); ok && isHTTPURL(u) {
 			resp.DraftPrUrl = &u
 		}
+		if e, ok := t.Metadata["pr_error"].(string); ok && e != "" && resp.DraftPrUrl == nil {
+			resp.PrError = &e
+		}
 	}
 	return resp
 }
@@ -132,6 +136,14 @@ type EnrichedTask struct {
 	// Human-readable reason from the stage run's wait_reason column.
 	WaitReason string `json:"waitReason,omitempty"`
 
+	// FailReason is the error of a failed run on the current stage, cut to
+	// maxFailReasonRunes because the task list carries it for every task.
+	FailReason string `json:"failReason,omitempty"`
+
+	// NeedsUserSince is when the task last stopped for the user; set only while
+	// NeedsUser is. Needs-you marks compare against it, so a new failure must move it.
+	NeedsUserSince *time.Time `json:"needsUserSince,omitempty"`
+
 	// Child-task summary — populated by ChildSummariesByParent, zero when no children.
 	ChildCount       int          `json:"childCount"`
 	ActiveChildCount int          `json:"activeChildCount"`
@@ -140,6 +152,28 @@ type EnrichedTask struct {
 	// pendingPermsCount preserves the raw count so a later RecomputeAvailableActions
 	// (e.g. from applyRefineStatus) stays faithful instead of assuming zero.
 	pendingPermsCount int
+}
+
+const maxFailReasonRunes = 300
+
+func failReason(run *ent.StageRun) string {
+	reason, _ := run.Output["error"].(string)
+	if runes := []rune(reason); len(runes) > maxFailReasonRunes {
+		return string(runes[:maxFailReasonRunes]) + "…"
+	}
+	return reason
+}
+
+// stoppedAt is the latest time recorded on the run. A run parked with its agent
+// still alive has no end time and falls back to its start.
+func stoppedAt(run *ent.StageRun) time.Time {
+	latest := run.CreatedAt
+	for _, t := range []*time.Time{run.StartedAt, run.EndedAt} {
+		if t != nil && t.After(latest) {
+			latest = *t
+		}
+	}
+	return latest
 }
 
 // ActiveChild is the representative active child attached to a parent EnrichedTask.
@@ -358,6 +392,19 @@ func enrichOne(ctx context.Context, t *ent.Task, latest *ent.StageRun, pendingPe
 		waitReason = *latest.WaitReason
 	}
 
+	var failure string
+	if latestStatus != nil && *latestStatus == "failed" {
+		failure = failReason(latest)
+	}
+	var needsUserSince *time.Time
+	if needsUser {
+		since := t.UpdatedAt
+		if latestBelongsToCurrent {
+			since = stoppedAt(latest)
+		}
+		needsUserSince = &since
+	}
+
 	e := &EnrichedTask{
 		TaskResponse:                ToTaskResponse(t),
 		NeedsUser:                   needsUser,
@@ -373,6 +420,8 @@ func enrichOne(ctx context.Context, t *ent.Task, latest *ent.StageRun, pendingPe
 		IsUnsatisfiable:             isUnsatisfiable,
 		BlockingUpstreams:           blockingUpstreams,
 		WaitReason:                  waitReason,
+		FailReason:                  failure,
+		NeedsUserSince:              needsUserSince,
 		pendingPermsCount:           pendingPermsCount,
 	}
 

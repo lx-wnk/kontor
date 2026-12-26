@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/envsec"
 )
 
 func TestMergeEnv_SkipsKeysThatAreNotVariableNames(t *testing.T) {
@@ -25,5 +26,18 @@ func TestMergeEnv_SkipsKeysThatAreNotVariableNames(t *testing.T) {
 	}
 	if !hasOK {
 		t.Fatal("valid key OK_KEY missing from merged env")
+	}
+}
+
+func TestMergeEnv_StripsServerSecretsUnderBothPrefixes(t *testing.T) {
+	sp := &ent.Spawner{Env: map[string]string{}}
+	for name := range envsec.DeniedSecretEnvKeys {
+		t.Setenv(name, "secret")
+		sp.Env[name] = "secret"
+	}
+	for _, kv := range mergeEnv(sp) {
+		if name, _, _ := strings.Cut(kv, "="); strings.HasSuffix(kv, "=secret") {
+			t.Errorf("%s reached the spawned process", name)
+		}
 	}
 }

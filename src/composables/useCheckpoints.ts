@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 import { onUnmounted, ref, watch } from 'vue'
 import { errorMessage } from '../utils/errorMessage'
+import { subscribeSse } from './sseConnection'
 import { toast } from './useToast'
 
 export interface Checkpoint {
@@ -11,14 +12,6 @@ export interface Checkpoint {
   filesChanged: number
   preRevert: boolean
   createdAt: string
-}
-
-// Module-level fan-out so the single task SSE stream (owned by useTasks) can push
-// checkpoint_added events to every mounted useCheckpoints instance.
-const checkpointListeners = new Set<(cp: Checkpoint) => void>()
-
-export function emitCheckpointAdded(cp: Checkpoint): void {
-  checkpointListeners.forEach(fn => fn(cp))
 }
 
 export function useCheckpoints(taskId: Ref<string | null>) {
@@ -52,8 +45,24 @@ export function useCheckpoints(taskId: Ref<string | null>) {
       return
     checkpoints.value = [cp, ...checkpoints.value]
   }
-  checkpointListeners.add(handleCheckpointAdded)
-  onUnmounted(() => checkpointListeners.delete(handleCheckpointAdded))
+
+  onUnmounted(subscribeSse({
+    topic: 'tasks',
+    onMessage(data) {
+      try {
+        const event = JSON.parse(data) as { type: string, payload?: unknown }
+        if (event.type === 'checkpoint_added')
+          handleCheckpointAdded(event.payload as Checkpoint)
+      }
+      catch {
+        // ignore malformed messages
+      }
+    },
+    onUp(missed) {
+      if (missed && taskId.value)
+        void load(taskId.value)
+    },
+  }))
 
   watch(taskId, (id) => {
     checkpoints.value = []

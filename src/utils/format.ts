@@ -75,7 +75,12 @@ export function formatTokens(n: number | undefined | null): string {
   return `${(n / 1_000_000).toFixed(2)}M`
 }
 
-export function formatCost(cost: number | undefined | null): string {
+export const COST_UNKNOWN_TITLE = 'A model without a known price was used, so its cost is missing'
+
+/** `unknown`: the amount leaves out usage of a model without a price. */
+export function formatCost(cost: number | undefined | null, unknown = false): string {
+  if (unknown)
+    return cost ? `≥ ${formatCost(cost)}` : '?'
   if (cost == null || !Number.isFinite(cost) || cost === 0)
     return '—'
   if (cost < 0.01)

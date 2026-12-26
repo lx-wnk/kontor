@@ -1,5 +1,5 @@
 // Package insights implements the /api/insights/* endpoints — per-session
-// analytics over the agent_cost_trends table for the Insights page.
+// analytics over agent_cost_trends and agent_cost_days for the Insights page.
 package insights
 
 import (
@@ -35,7 +35,8 @@ var sortExprs = map[string]string{ // #nosec G101 -- SQL column names, no creden
 
 // Handler serves the /api/insights/* endpoints.
 type Handler struct {
-	db *sql.DB
+	db      *sql.DB
+	preview PreviewFn // nil: sessions the importer has not stored yet stay untitled
 }
 
 // NewHandler returns a Handler backed by db. db may be nil; every endpoint
@@ -56,6 +57,8 @@ type totals struct {
 	Sessions  int     `json:"sessions"`
 	Estimated int     `json:"estimated"`
 	Legacy    int     `json:"legacy"`
+	// UnknownCost counts the sessions with usage of a model without a price, which costUsd leaves out.
+	UnknownCost int `json:"unknownCost"`
 }
 
 type summaryResponse struct {
@@ -86,6 +89,7 @@ type sessionRow struct {
 	LinesAdded          int                `json:"linesAdded"`
 	LinesRemoved        int                `json:"linesRemoved"`
 	ModelCosts          map[string]float64 `json:"modelCosts"`
+	sourceMtime         int64              // transcript mtime at import, unix nanoseconds; 0 when unknown
 }
 
 type sessionsResponse struct {
@@ -109,7 +113,7 @@ func parseRange(w http.ResponseWriter, r *http.Request) (rangeParams, bool) {
 	q := r.URL.Query()
 	p := rangeParams{from: q.Get("from"), to: q.Get("to"), project: q.Get("project")}
 	if p.to == "" {
-		p.to = time.Now().UTC().Format(dateLayout)
+		p.to = time.Now().Format(dateLayout) // the local day, like the days in the table
 	}
 	for _, v := range []string{p.from, p.to} {
 		if v == "" {
@@ -173,16 +177,17 @@ func (h *Handler) queryTotals(ctx context.Context, from, to, project string) (to
 	where, args := apicost.RangeWhere(from, to, project)
 	//nolint:gosec // G202: where is a fixed clause from RangeWhere; values are bound
 	q := `
-SELECT COALESCE(SUM(cost_usd), 0),
-       COALESCE(SUM(agent_ms), 0),
-       COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_creation_tokens), 0),
-       COUNT(*),
-       COALESCE(SUM(cost_source IN ('estimate', 'legacy') OR cost_unknown_model), 0),
-       COALESCE(SUM(cost_source = 'legacy'), 0)
-FROM agent_cost_trends
+SELECT COALESCE(SUM(d.cost_usd), 0),
+       COALESCE(SUM(d.agent_ms), 0),
+       COALESCE(SUM(d.input_tokens + d.output_tokens + d.cache_read_tokens + d.cache_creation_tokens), 0),
+       COUNT(DISTINCT d.session_id),
+       COUNT(DISTINCT CASE WHEN t.cost_source IN ('estimate', 'legacy') OR d.cost_unknown_model THEN d.session_id END),
+       COUNT(DISTINCT CASE WHEN t.cost_source = 'legacy' THEN d.session_id END),
+       COUNT(DISTINCT CASE WHEN d.cost_unknown_model THEN d.session_id END)
+FROM ` + apicost.FromDays + `
 WHERE ` + where
 	var t totals
-	err := h.db.QueryRowContext(ctx, q, args...).Scan(&t.CostUSD, &t.AgentMs, &t.Tokens, &t.Sessions, &t.Estimated, &t.Legacy)
+	err := h.db.QueryRowContext(ctx, q, args...).Scan(&t.CostUSD, &t.AgentMs, &t.Tokens, &t.Sessions, &t.Estimated, &t.Legacy, &t.UnknownCost)
 	return t, err
 }
 
@@ -231,8 +236,14 @@ func intParam(v string, def, lo, hi int) (int, bool) {
 	return n, err == nil && n >= lo && n <= hi
 }
 
+// querySessions lists the sessions that were used in the range, each with the
+// values of the whole session. The zero range lists every session.
 func (h *Handler) querySessions(ctx context.Context, p rangeParams, sortExpr, order string, limit, offset int) ([]sessionRow, int, error) {
-	where, args := apicost.RangeWhere(p.from, p.to, p.project)
+	where, args := "1 = 1", []any(nil)
+	if p != (rangeParams{}) {
+		where, args = apicost.RangeWhere(p.from, p.to, p.project)
+		where = `session_id IN (SELECT d.session_id FROM ` + apicost.FromDays + ` WHERE ` + where + `)`
+	}
 	var total int
 	//nolint:gosec // G202: where is a fixed clause from RangeWhere; values are bound
 	if err := h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM agent_cost_trends WHERE `+where, args...).Scan(&total); err != nil {
@@ -246,7 +257,7 @@ SELECT session_id, COALESCE(title, ''), COALESCE(NULLIF(project_path, ''), 'unkn
        COALESCE(cost_unknown_model, 0), COALESCE(agent_ms, 0), COALESCE(agent_time_source, ''),
        COALESCE(input_tokens, 0), COALESCE(output_tokens, 0), COALESCE(cache_read_tokens, 0),
        COALESCE(cache_creation_tokens, 0), COALESCE(turns, 0), COALESCE(lines_added, 0),
-       COALESCE(lines_removed, 0), model_costs
+       COALESCE(lines_removed, 0), model_costs, COALESCE(source_mtime, 0)
 FROM agent_cost_trends
 WHERE ` + where + `
 ORDER BY ` + sortExpr + ` ` + order + `, session_id ASC
@@ -257,14 +268,14 @@ LIMIT ? OFFSET ?`
 	}
 	defer rs.Close()
 
-	out := make([]sessionRow, 0, limit)
+	out := make([]sessionRow, 0, max(limit, 0)) // SQLite reads LIMIT -1 as no limit
 	for rs.Next() {
 		var s sessionRow
 		var started, recorded, costs any
 		if err := rs.Scan(&s.SessionID, &s.Title, &s.ProjectPath, &s.ProjectName, &s.Model, &started, &recorded,
 			&s.CostUSD, &s.CostSource, &s.CostUnknownModel, &s.AgentMs, &s.AgentTimeSource, &s.InputTokens,
 			&s.OutputTokens, &s.CacheReadTokens, &s.CacheCreationTokens, &s.Turns, &s.LinesAdded,
-			&s.LinesRemoved, &costs); err != nil {
+			&s.LinesRemoved, &costs, &s.sourceMtime); err != nil {
 			return nil, 0, err
 		}
 		s.StartedAt = rfc3339Ptr(started)
@@ -326,8 +337,8 @@ func (h *Handler) getProjects(w http.ResponseWriter, r *http.Request) {
 	where, args := apicost.RangeWhere(p.from, p.to, "")
 	//nolint:gosec // G202: where is a fixed clause from RangeWhere; values are bound
 	q := `
-SELECT COALESCE(NULLIF(project_path, ''), 'unknown') AS pp, COALESCE(MAX(project_name), ''), COUNT(*) AS n
-FROM agent_cost_trends
+SELECT COALESCE(NULLIF(t.project_path, ''), 'unknown') AS pp, COALESCE(MAX(t.project_name), ''), COUNT(DISTINCT d.session_id) AS n
+FROM ` + apicost.FromDays + `
 WHERE ` + where + `
 GROUP BY pp
 ORDER BY n DESC, pp ASC`

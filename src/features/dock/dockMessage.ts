@@ -19,11 +19,11 @@ export function composeMessage(text: string, refs: readonly DockRef[]): string {
   return `Context:\n${lines.join('\n')}\n\n${text}`
 }
 
-/** The needs-you items the Kontor session itself is stopped on: its own questions, dialogs and its task's permissions. */
+/** The needs-you items the Kontor session itself is stopped on: its own questions, prompts, dialogs and its task's permissions. */
 export function kontorConfirms(items: readonly NextThing[], agent: Pick<Agent, 'pid' | 'sessionId' | 'pipelineTaskId'> | null): NextThing[] {
   if (!agent)
     return []
   return items.filter(t => t.kind === 'permission'
     ? !!agent.pipelineTaskId && t.taskId === agent.pipelineTaskId
-    : (t.kind === 'question' || t.kind === 'dialog') && (t.pid === agent.pid || t.sessionId === agent.sessionId))
+    : (t.kind === 'question' || t.kind === 'blocked' || t.kind === 'dialog') && (t.pid === agent.pid || t.sessionId === agent.sessionId))
 }

@@ -2,6 +2,7 @@
 package sessions
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -21,6 +22,9 @@ func sessionIDHash(id string) string {
 
 var sessionIDRE = regexp.MustCompile(`(?i)^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 
+// RunningFn returns the session IDs of the live agents.
+type RunningFn func(ctx context.Context) (map[string]bool, error)
+
 // List handles GET /api/sessions.
 // Returns the 100 most recently modified sessions with token/model/preview info.
 //
@@ -33,15 +37,15 @@ var sessionIDRE = regexp.MustCompile(`(?i)^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[
 // user→projects registry. Callers in auth mode see all sessions on the host;
 // this is an accepted limitation of the local-dashboard model documented in the
 // architecture decision records.
-func List(w http.ResponseWriter, r *http.Request) {
-	sessions, err := parser.GetSessions(r.Context())
-	if err != nil {
-		slog.Error("sessions list", "err", err)
-		http.Error(w, `{"error":"failed to list sessions"}`, http.StatusInternalServerError)
-		return
+func List(running RunningFn) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		live, err := running(r.Context())
+		if err != nil {
+			slog.Warn("sessions list: live agents unknown, showing every session as past", "err", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(parser.GetSessions(live))
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(sessions)
 }
 
 // Output handles GET /api/agents/{sessionId}/output.

@@ -68,6 +68,30 @@ func (h *Handler) agentsFromLastFrame() ([]sdk.Agent, bool) {
 	return envelope.Agents, true
 }
 
+// snapshot is the frame that opens a stream, so a client doesn't wait for the
+// first tick. PERF-LOW2: it reuses the broadcaster's last frame — already
+// {agents, trend} shaped — instead of a fresh scan, and falls back to a scan
+// before the first tick. Nil when that scan fails.
+func (h *Handler) snapshot(ctx context.Context) []byte {
+	if payload := h.broadcaster.LastFrame(); payload != nil {
+		return sse.DataFrame(payload)
+	}
+	agents, err := h.getAgents(ctx)
+	if err != nil {
+		return nil
+	}
+	data, err := json.Marshal(map[string]any{"agents": agents, "trend": []any{}})
+	if err != nil {
+		return nil
+	}
+	return sse.DataFrame(data)
+}
+
+// Topic puts the agent list on the combined stream.
+func (h *Handler) Topic() sse.Topic {
+	return sse.Topic{Name: sse.TopicAgents, Source: h.broadcaster, Snapshot: h.snapshot}
+}
+
 // Stream handles GET /api/agents/stream — SSE endpoint.
 // Sends the current agent list immediately, then on every broadcaster tick.
 func (h *Handler) Stream(w http.ResponseWriter, r *http.Request) {
@@ -79,17 +103,9 @@ func (h *Handler) Stream(w http.ResponseWriter, r *http.Request) {
 
 	sse.WriteHeaders(w)
 
-	// Send current state immediately so client doesn't wait for first tick.
-	// PERF-LOW2: reuse the broadcaster's last frame — already {agents, trend}
-	// shaped — instead of a fresh scan. Falls back to a scan before the first tick.
-	if frame := h.broadcaster.LastFrame(); frame != nil {
-		fmt.Fprintf(w, "data: %s\n\n", frame)
+	if frame := h.snapshot(r.Context()); frame != nil {
+		w.Write(frame) //nolint:errcheck
 		flusher.Flush()
-	} else if agents, err := h.getAgents(r.Context()); err == nil {
-		if data, err := json.Marshal(map[string]any{"agents": agents, "trend": []any{}}); err == nil {
-			fmt.Fprintf(w, "data: %s\n\n", data)
-			flusher.Flush()
-		}
 	}
 
 	sub := h.broadcaster.Subscribe()

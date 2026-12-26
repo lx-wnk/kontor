@@ -25,7 +25,8 @@ type TaskScheduleRepo interface {
 	SetEnabled(ctx context.Context, id string, enabled bool) (*ent.TaskSchedule, error)
 	UpdateFireState(ctx context.Context, id string, in FireStateInput) (*ent.TaskSchedule, error)
 	// RecordSkip increments skipped_count and stamps last_skipped_at for a fire
-	// refused because the routine's previous run was still in flight.
+	// refused because the routine's previous run was still in flight, or for a
+	// window missed while the app was not running.
 	RecordSkip(ctx context.Context, id string, at time.Time) (*ent.TaskSchedule, error)
 	// ListForModule returns the routines a module owns.
 	ListForModule(ctx context.Context, moduleID string) ([]*ent.TaskSchedule, error)

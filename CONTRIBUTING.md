@@ -43,7 +43,7 @@ To re-trigger the first-run onboarding flow (e.g. to test it) once you've alread
 ```bash
 pnpm build          # build the Vue SPA (embedded into the binary via go:embed)
 task build          # compile → bin/kontor
-DASHBOARD_JWT_SECRET=<32+ chars> ./bin/agent-dashboard serve
+KONTOR_JWT_SECRET=<32+ chars> ./bin/kontor serve
 ```
 
 Build the SPA **before** the binary — `go:embed` bakes the compiled frontend into `bin/kontor`, so the result is self-contained (no Node.js at runtime). Deploy by copying the binary. End users do not build from source; see [docs/guides/install.md](docs/guides/install.md) for binary and Docker installs.
@@ -117,7 +117,7 @@ Three settings control the gate:
 
 ### Adding a provider
 
-For a CLI that writes file-per-session JSONL, add a descriptor YAML under `server/internal/provider/providers/` (or ship one via `DASHBOARD_PROVIDER_DIR`) — no Go code is needed. The descriptor declares the exe names, config dir, session glob, token/model/cost field-paths, and the token aggregation mode (`cumulative` or `perMessage`).
+For a CLI that writes file-per-session JSONL, add a descriptor YAML under `server/internal/provider/providers/` (or ship one via `KONTOR_PROVIDER_DIR`) — no Go code is needed. The descriptor declares the exe names, config dir, session glob, token/model/cost field-paths, and the token aggregation mode (`cumulative` or `perMessage`).
 
 IDE-embedded tools (Cursor, Copilot-in-VSCode, Windsurf) don't write file-per-session JSONL, so they need a Go `Adapter` (source `custom:<id>`) instead — not yet implemented.
 

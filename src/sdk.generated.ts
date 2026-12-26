@@ -581,6 +581,11 @@ export interface Agent {
    */
   awaitingTerminalPermission?: boolean
   /**
+   * TerminalPermissionAt is when that prompt opened (RFC 3339). Nothing reports
+   * when it is answered, so later activity does not mean a new prompt.
+   */
+  terminalPermissionAt?: string
+  /**
    * TerminalPermissionToolUseID names the tool call that terminal prompt is
    * about, when the bridge held that call and the hold lapsed. Empty for a
    * session the bridge never held, because the Notification payload carries no
@@ -594,8 +599,8 @@ export interface Agent {
   machine?: string
   lastBtw?: BtwMessage
   /**
-   * CostUnknown is true when the provider does not expose token counts and
-   * cost cannot be estimated. CostEstimate will be 0 in this case.
+   * CostUnknown is true when the cost cannot be estimated: the provider exposes
+   * no token counts, or a model has no known price. CostEstimate is 0 then.
    */
   costUnknown?: boolean
   /**

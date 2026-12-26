@@ -3,7 +3,7 @@ import type { NextThing } from '../composables/useNextThing'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
-import { NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_QUEUES, OPEN_TASK, PENDING_PERMISSIONS } from '@/composables/openTask'
+import { NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_LOAD, NEEDS_YOU_QUEUES, OPEN_TASK, PENDING_PERMISSIONS } from '@/composables/openTask'
 import NeedsYouQueue from '../components/NeedsYouQueue.vue'
 import { markSeen } from '../composables/useAttentionMarks'
 
@@ -41,6 +41,7 @@ describe('needsYouQueue put away guard', () => {
         [OPEN_TASK]: vi.fn(),
         [NEEDS_YOU_FOCUS]: ref(null),
         [NEEDS_YOU_QUEUES]: ref(0),
+        [NEEDS_YOU_LOAD]: { state: ref('ready'), retry: vi.fn() },
       } },
     })
     await vi.advanceTimersByTimeAsync(500)

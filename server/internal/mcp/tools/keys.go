@@ -62,7 +62,7 @@ func registerListAPIKeys(registry mcp.ToolRegistry, d KeyDeps) {
 					Name:      k.Name,
 					Scopes:    k.Scopes,
 					Active:    k.Active,
-					CreatedAt: k.CreatedAt.Format("2006-01-02T15:04:05Z"),
+					CreatedAt: tsFmt(k.CreatedAt),
 				}
 			}
 			return mcp.OK(out)

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { InsightsSessionRow, InsightsSessionsPage, InsightsSort } from '../insightsApi'
-import { computed } from 'vue'
-import AppButton from '@/components/ui/AppButton.vue'
+import TablePager from '@/components/ui/TablePager.vue'
 import { formatCost, formatTokens, formatUptime } from '@/utils/format'
 import { estimateMark } from '../estimateMark'
 
@@ -38,11 +37,6 @@ function ariaSort(key?: InsightsSort): 'ascending' | 'descending' | 'none' | und
 
 const rowTokens = (r: InsightsSessionRow) => r.inputTokens + r.outputTokens + r.cacheReadTokens + r.cacheCreationTokens
 const day = (iso: string | null) => iso ? iso.slice(0, 10) : '—'
-
-const hasPrev = computed(() => props.page.offset > 0)
-const hasNext = computed(() => props.page.offset + props.page.limit < props.page.total)
-const from = computed(() => props.page.total === 0 ? 0 : props.page.offset + 1)
-const to = computed(() => Math.min(props.page.offset + props.page.limit, props.page.total))
 
 function open(row: InsightsSessionRow, event: Event) {
   emit('open', row, event.currentTarget as HTMLElement)
@@ -97,7 +91,7 @@ function open(row: InsightsSessionRow, event: Event) {
               {{ day(r.startedAt) }}
             </td>
             <td class="py-2 px-2 text-right tabular-nums" :title="estimateMark(r.costSource, r.costUnknownModel).title">
-              {{ estimateMark(r.costSource, r.costUnknownModel).prefix }}<span v-if="estimateMark(r.costSource, r.costUnknownModel).srLabel" class="sr-only">{{ estimateMark(r.costSource, r.costUnknownModel).srLabel }}</span>{{ formatCost(r.costUsd) }}
+              {{ estimateMark(r.costSource, r.costUnknownModel).prefix }}<span v-if="estimateMark(r.costSource, r.costUnknownModel).srLabel" class="sr-only">{{ estimateMark(r.costSource, r.costUnknownModel).srLabel }}</span>{{ formatCost(r.costUsd, r.costUnknownModel) }}
             </td>
             <td class="py-2 px-2 text-right tabular-nums" :title="estimateMark(r.agentTimeSource).title">
               {{ estimateMark(r.agentTimeSource).prefix }}<span v-if="estimateMark(r.agentTimeSource).srLabel" class="sr-only">{{ estimateMark(r.agentTimeSource).srLabel }}</span>{{ r.agentTimeSource === 'legacy' ? '—' : formatUptime(Math.floor(r.agentMs / 1000)) }}
@@ -115,14 +109,6 @@ function open(row: InsightsSessionRow, event: Event) {
         </tbody>
       </table>
     </div>
-    <div class="flex items-center justify-end gap-2 mt-3 text-xs text-fg-mute">
-      <span>{{ from }}–{{ to }} of {{ page.total }}</span>
-      <AppButton size="sm" data-testid="page-prev" :disabled="!hasPrev" @click="emit('page', Math.max(0, page.offset - page.limit))">
-        Previous
-      </AppButton>
-      <AppButton size="sm" data-testid="page-next" :disabled="!hasNext" @click="emit('page', page.offset + page.limit)">
-        Next
-      </AppButton>
-    </div>
+    <TablePager :total="page.total" :limit="page.limit" :offset="page.offset" @page="emit('page', $event)" />
   </div>
 </template>

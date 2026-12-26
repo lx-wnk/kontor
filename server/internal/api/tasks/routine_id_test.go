@@ -2,6 +2,7 @@ package tasks_test
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -112,6 +113,43 @@ func TestCreateTaskFromInput_EmptyRoutineIDStaysNull(t *testing.T) {
 	if row.RoutineID != nil {
 		t.Fatalf("routine_id = %q, want nil", *row.RoutineID)
 	}
+}
+
+// REST and the scheduler both create through here: a task has a budget only if someone set one.
+func TestCreateTaskFromInput_StoresOnlyBudgetsThatWereSet(t *testing.T) {
+	h, taskRepo, _ := newRoutineIDTestEnv(t)
+	budget := func(v int) *int { return &v }
+	for _, tc := range []struct {
+		slug               string
+		cost, tokens       *int
+		wantCost, wantToks *int
+	}{
+		{"none", nil, nil, nil, nil},
+		{"cost-only", budget(500), nil, budget(500), nil},
+		{"tokens-only", nil, budget(7), nil, budget(7)},
+		{"negative", budget(-1), nil, budget(0), nil},
+	} {
+		created, err := h.CreateTaskFromInput(context.Background(), tasks.CreateTaskParams{
+			Slug: tc.slug, Title: tc.slug, Cwd: "/tmp", CostBudgetCents: tc.cost, TokenBudget: tc.tokens,
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.slug, err)
+		}
+		row, err := taskRepo.GetByID(context.Background(), created.ID)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.slug, err)
+		}
+		if !reflect.DeepEqual(row.CostBudgetCents, tc.wantCost) || !reflect.DeepEqual(row.TokenBudget, tc.wantToks) {
+			t.Errorf("%s: budgets = %v, %v", tc.slug, deref(row.CostBudgetCents), deref(row.TokenBudget))
+		}
+	}
+}
+
+func deref(p *int) any {
+	if p == nil {
+		return nil
+	}
+	return *p
 }
 
 // TestCreateTaskFromInput_PersistsKind covers the scheduler's job-run path: it

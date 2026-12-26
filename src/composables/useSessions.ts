@@ -11,6 +11,7 @@ export interface SessionInfo {
   totalInputTokens: number
   totalOutputTokens: number
   costEstimate: number
+  costUnknown: boolean
   isRunning: boolean
 }
 

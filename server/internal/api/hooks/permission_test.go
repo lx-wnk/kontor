@@ -282,7 +282,7 @@ func waitForPendingID(t *testing.T, h *Handler, sessionID string) string {
 func pendingOf(t *testing.T, h *Handler, sessionID string) ([]sdk.PendingPermission, bool) {
 	t.Helper()
 	held, atTerminal, _, _ := h.permissions.StateForSession(sessionID)
-	return held, atTerminal
+	return held, !atTerminal.IsZero()
 }
 
 // The load-bearing property of the gate: PreToolUse fires before Claude Code
@@ -460,7 +460,7 @@ func TestStateForSessionDoesNotExpire(t *testing.T) {
 	h.permissions.noteTerminalPrompt("s-gone")
 
 	now = now.Add(permissionNoticeTTL + time.Minute)
-	if _, atTerminal, _, _ := h.permissions.StateForSession("s-gone"); atTerminal {
+	if _, atTerminal, _, _ := h.permissions.StateForSession("s-gone"); !atTerminal.IsZero() {
 		t.Fatal("an aged-out notice was still reported")
 	}
 	h.permissions.mu.Lock()
@@ -804,7 +804,7 @@ func TestTerminalNoticeNamesTheLapsedCall(t *testing.T) {
 		map[string]string{"session_id": "s1", "notification_type": permissionPromptNotification}, true)
 
 	_, atTerminal, toolUseID, _ := h.permissions.StateForSession("s1")
-	if !atTerminal {
+	if atTerminal.IsZero() {
 		t.Fatal("the notice was not recorded")
 	}
 	if toolUseID != "toolu_lapsed" {

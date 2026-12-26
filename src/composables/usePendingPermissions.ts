@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 import type { Agent, PermissionRequest, PipelineTask } from '../types'
 import type { PermissionDecision } from '@/features/pipeline/composables/useTasks'
 import { computed, ref, watch } from 'vue'
-import { bulkResolvePermissionRequests, fetchPendingPermissionRequests } from '@/features/pipeline/composables/useTasks'
+import { bulkResolvePermissionRequests, fetchPendingPermissionRequests, taskSyncs } from '@/features/pipeline/composables/useTasks'
 import { friendlyProjectName } from '../utils/friendlyProjectName'
 
 export interface PermissionItem {
@@ -27,7 +27,7 @@ export function folderName(cwd: string): string {
 
 // The agent working the task carries the resolved Kontor project name, so the
 // item matches the agent card; without one, the task folder is all there is.
-function projectNameFromTask(task: PipelineTask, agents: readonly Agent[]): string {
+export function projectNameFromTask(task: PipelineTask, agents: readonly Agent[]): string {
   const agent = agents.find(a => a.pipelineTaskId === task.id)
   return friendlyProjectName(agent?.projectName ?? folderName(task.cwd))
 }
@@ -35,16 +35,20 @@ function projectNameFromTask(task: PipelineTask, agents: readonly Agent[]): stri
 export function usePendingPermissions(tasks: Ref<PipelineTask[]>, agents: Ref<Agent[]> = ref([])) {
   // Map of taskId → fetched requests (only for tasks awaiting a decision)
   const cache = ref<Map<string, PermissionRequest[]>>(new Map())
-  // Track which task IDs are currently being fetched to avoid duplicate requests
-  const fetching = new Set<string>()
+  // Task ID → read again once the running read is done: its answer may be older than the request.
+  const fetching = new Map<string, boolean>()
 
   async function fetchForTask(task: PipelineTask): Promise<void> {
-    if (fetching.has(task.id))
+    if (fetching.has(task.id)) {
+      fetching.set(task.id, true)
       return
-    fetching.add(task.id)
+    }
     try {
-      const requests = await fetchPendingPermissionRequests(task.id)
-      cache.value = new Map(cache.value).set(task.id, requests)
+      do {
+        fetching.set(task.id, false)
+        const requests = await fetchPendingPermissionRequests(task.id)
+        cache.value = new Map(cache.value).set(task.id, requests)
+      } while (fetching.get(task.id))
     }
     finally {
       fetching.delete(task.id)
@@ -64,8 +68,9 @@ export function usePendingPermissions(tasks: Ref<PipelineTask[]>, agents: Ref<Ag
     cache.value = next
   }
 
+  // taskSyncs: a task that already waits can get another request.
   watch(
-    () => tasks.value.filter(awaitsDecision).map(t => t.id).join(','),
+    [() => tasks.value.filter(awaitsDecision).map(t => t.id).join(','), taskSyncs],
     () => { void refresh() },
     { immediate: true },
   )

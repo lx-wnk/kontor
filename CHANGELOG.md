@@ -12,6 +12,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ## [Unreleased]
 
+**Before you update from 0.3.0 or an earlier release candidate:** schedules that ran once and then stayed silent start running again and use tokens, so disable the ones you no longer want. Budgets you set now really stop a task. If you copied `.env.dist` to `.env`, Kontor switches to the database in your home directory; the log names the old one. *Needs you* lists old failed and held tasks once. Costs and token figures drop, because they were counted too high.
+
 ### Added
 
 - **GitHub tracks every repository, pull request and issue you are involved in.** With nothing but a token (or the GitHub CLI as token source) the GitHub tile now lists your open pull requests and, in a second section, your open issues across all repositories the token can see: authored, assigned, mentioned, commented on, and pull requests you were asked to review. Three searches feed it, so the cost does not grow with the number of repositories, and the check state of a pull request found by search is looked up through its head commit. **Settings › Integrations › GitHub** has a new **Exclude repositories** field (`github.exclude`): `owner/repo` entries and `owner/*` for everything an owner or organisation holds, case-insensitive. An excluded repository is left out of the tile and of search, and refused for comments and merges. `GET /api/github/summary` gains `issues` on each repository entry. See [GitHub](docs/guides/github.md).
@@ -24,6 +26,9 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **The Kontor session is a dock on every page.** `Enter` sends, `Shift+Enter` adds a line, `Esc` closes and keeps the draft. Each message carries the page you are on; notes and agents you attach go with the next message as a short `Context:` block. Nothing is sent unless you send it.
 - **Beta: release candidates.** Turn on **Beta: release candidates** in Settings › General › Updates (`updates.prerelease`, off by default) to be offered release candidates such as `0.4.0-rc.1` before the final release; the top bar badge and Settings mark one as *Release candidate*. Kontor then offers the highest release, candidate or full, and switching asks GitHub again at once while checks are on. Turned off, only full releases are offered, and a candidate you run still gets its final release. When the offered release is a candidate, a Docker copy is told to pull its version tag (`docker pull ghcr.io/lx-wnk/kontor:<version>`); for a full release it gets `:latest`, also on a candidate. Pin a candidate at install time with `KONTOR_VERSION=v0.4.0-rc.1`. See [Beta: release candidates](docs/guides/install.md#beta-release-candidates).
 - **Eight themes:** four palettes (Kontor, Graphite, Forest, Plum), each dark and light, in Settings › General › Appearance (the palette is stored as `agent-palette`).
+- `GET /api/stream` delivers all live topics (agents, attention, tasks, projects, spawners, cloud sessions, plan usage) on one connection, with the topic as the event name. The single-topic streams stay.
+- Prices and model choices for Opus 5.6 and 5.5, Sonnet 5.6 and 5.5, Haiku 5.5 and Fable 5.2, including Haiku's higher price for prompts over 100K tokens and the 1-hour cache write.
+- The task page shows a task's cost budget next to its token budget.
 
 ### Changed
 
@@ -41,6 +46,16 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Insights Overview** has a labelled cost axis and *Top tool sequences*, the workflow patterns formerly under Settings › Analytics, with *Refresh* to recompute them.
 - Agent-to-note references, and the hub's agent-to-note edges, also come from Read, Edit, Write and MultiEdit calls on vault files on disk and from Kontor's own `obsidian_read` / `obsidian_write` tools. NotebookEdit calls are not counted: a notebook is not a vault note.
 - **Kontor needs macOS 13 (Ventura) or later.** It is now built with Go 1.27, which dropped macOS 12. The app tells an older macOS so instead of crashing. Building from source, and the Go SDK, need Go 1.27.
+- A task's *Autonomy* offers two choices that say what they do: *Manual* (you allow tools one by one) and *Automatic* (every built-in tool is allowed). *Spec-gated* and *Full* did the same; tasks stored with either show as *Automatic*.
+- Fleet's *Needs you* chip is now called *Waiting*, because it counts sessions only.
+- `.env.dist` uses the `KONTOR_` names and has every value commented out, so copying it changes nothing until you uncomment a line.
+- History shows title, project, agent time and cost from the same data as Insights, page by page. The Where and Outcome columns, which always said the same, are gone.
+- New schedules start in your browser's timezone instead of UTC, and the preview names the zone its times are in. Existing schedules keep their timezone.
+- Pipeline and routine runs start Claude with their own session ID. A run's session is known from the start, and a retry continues only that task's own session.
+- Usage is booked on the local day it happened. A session that runs over several days counts on each of them, and going on with it no longer moves its earlier usage to today. A forked session is the exception: it counts the responses it copied from the original again, on the days they came from. Kontor reads all session logs once more after the update; a session whose log is gone keeps its old figure on its last day.
+- 7d, 30d and 90d mean that many local days, today included. Days without usage are shown as 0.
+- Budgets now hold. A task's cost or token budget counts the full usage of every run, subagents, running and cancelled runs included, and stops the agent once it is exceeded. A cost budget also stops a run whose model has no known price, because it could not be checked; use a token budget for such models. Budgets apply to runs whose session log Kontor reads, so not to runs of ACP and other adapter spawners.
+- Tasks without a budget have no limit besides iterations and stage time. Kontor used to give every task a budget of $5 and 15M tokens without showing the cost one. New tasks no longer get them, and the update removes budgets of exactly these amounts from open tasks once. If you set one of these amounts yourself, set it again.
 
 ### Removed
 
@@ -67,6 +82,44 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Settings › General › Updates, PRIVACY.md and the install guide say **Check for updates** is under Settings › Advanced › Raw keys, where it is, instead of *Server*.
 - **The macOS app finds the CLIs you installed.** Opened from Finder it inherited launchd's minimal `PATH`, so `claude` (and `gh`, `npx`) were not found and Fleet listed no claude.ai session for any account. At startup the app now runs your login shell once (its rc files included, at most 5 s), reads its `PATH` and puts it first; if the shell gives none, it adds `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin` where they exist.
 - **Fleet shows each account's error once.** The account notice and the session-list notice repeated the same failure; they are now one notice per account, labelled *Default account*, `~/…` or the directory's name (the full path on hover). A missing claude CLI says what to do, keyed on the new `errorCode` (`claude_not_found`) in `/api/cloud-accounts` and `/api/cloud-accounts/sessions`.
+- *Needs you* lists every pipeline task and scheduled run that waits for you, is on hold, has a dependency that can never be met, or failed, with the reason and *Resume* or *Retry*. Each task shows once, and one you put away comes back when it stops again.
+- *Needs you* lists every session stopped at a permission prompt that Kontor knows of, also outside the pipeline: *Allow* or *Deny* when Kontor holds the call, otherwise *Open agent*.
+- Kontor no longer says that nothing needs you while the data is loading or a request failed, and Fleet offers *Try again*.
+- A put-away permission comes back when its run fails.
+- A task that waits for you shows since when the agent stopped, not since the run started.
+- The Zentrale no longer counts a session at a prompt as working, and *Live work* on the Ops board leaves out tasks that wait or failed.
+- `kontor settings`, `grants` and `plugins` open the same database as the server. On a new installation they wrote to an unused `~/.claude/dashboard-tasks.db` and reported success, so `kontor settings set auth.mode none` did not end a lock-out. **If you used them on 0.3.0 or a 0.4.0 release candidate, run those commands again.**
+- A leading `~` in path settings from `.env` or the config file means your home directory. Kontor used to create a folder named `~` in the working directory; if it finds a database there, it logs where it is and leaves it alone.
+- `KONTOR_CLAUDE_CONFIG_DIRS`, `KONTOR_INJECT_TOKEN_ROTATE_MS`, `KONTOR_ANTHROPIC_SPAWNER_CMD` and `KONTOR_SPAWN_COMMAND` are read; only their `DASHBOARD_` names worked.
+- An empty `KONTOR_DB_PATH` counts as not set. It used to open a temporary database that is lost on exit.
+- Server secrets set under their `KONTOR_` names, and the master key, no longer reach the process behind the refinement and concept chat.
+- The documented Docker command starts. It mounts `~/.claude` writable and runs as your user. Fleet stays empty in Docker, because the image cannot see processes; it no longer answers with an error.
+- History no longer hides all sessions of a project while an agent runs there; only the running session is left out.
+- History finds every session, not only the newest 100, and its search covers titles and projects of all of them.
+- Resuming from History starts in the folder the session began in, also when it moved to another folder later.
+- Schedules run at their own time when their timezone differs from the computer's. Before, they could start hours early, repeatedly, or hours late. Expiry dates and time filters had the same problem. Stored times are converted once when Kontor starts.
+- Schedules with catch-up "None", the default, run at every scheduled time again. Before, they ran once and then never again. **After the update such schedules start running automatically; disable the ones you no longer want.** Runs missed while Kontor was not running count as skipped in the schedule list.
+- "Run now" no longer stops a schedule's automatic runs.
+- Changing only a schedule's timezone, or enabling a disabled schedule, updates its next run.
+- Cancelling, completing or deleting a task now stops its running agent, including the agents of dependent tasks that are cancelled with it. Before, the agent kept running and kept spending. A worktree with uncommitted or unpushed work stays on disk.
+- Kontor no longer ends an unrelated process that has been given a finished agent's process ID.
+- A job or routine no longer mistakes your own Claude session in the same folder for its own, and no longer continues it on a retry.
+- A retried run that continues an earlier session is charged only for its own part.
+- A draft pull request is no longer opened against the task's own branch.
+- The task card and overview show why a draft pull request was not created.
+- Starting an agent in a project with several folders no longer loses the prompt.
+- Fleet, Schedules and Insights no longer hang: a tab now holds one live connection instead of five or six, which had left no room for any other request in the browser.
+- Several Kontor tabs load side by side. A hidden tab releases its live connection and catches up when you return to it; its needs-you count in the title refreshes once a minute for tasks, and for agents when you return.
+- A schedule with an unknown timezone is refused instead of silently running in UTC.
+- An open task no longer closes when the live connection comes back and the task list omits it.
+- A second permission request on a task that already waits for one shows up in *Needs you* at once.
+- Permission requests from ACP agents show up in *Needs you* at once. In a stage started from the dashboard they were refused without anyone being asked.
+- A response with several content blocks was counted once per block, so tokens and estimated costs were too high.
+- A model without a known price was billed as Sonnet. Its cost is now shown as `?`, and a sum that misses it as `≥`, on task pages, stage costs and task cards too.
+- The burn rate no longer drops when an agent switches to a model without a known price.
+- A task created over MCP without `maxIterations` gets the same limit as one created in the dashboard; it used to fail at its first repeated stage.
+- A run that waits for a permission counts toward its budgets and is stopped by them, and what an agent used right before it was stopped is no longer lost.
+- *Needs you* no longer says that nothing waits before capability requests have loaded, or while the live stream is down. *Try again* reconnects the stream at once.
 
 ## [0.3.0] - 2026-12-18
 

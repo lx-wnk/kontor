@@ -8,19 +8,31 @@ const thing = (kind: NextThing['kind']): NextThing => ({ kind, key: kind, since:
 
 describe('hero', () => {
   it('leads with how many things need you', () => {
-    expect(heroHeadline(0)).toBe('Nothing needs you')
-    expect(heroHeadline(1)).toBe('1 needs you')
-    expect(heroHeadline(3)).toBe('3 need you')
+    expect(heroHeadline(0, 'ready')).toBe('Nothing needs you')
+    expect(heroHeadline(1, 'ready')).toBe('1 needs you')
+    expect(heroHeadline(3, 'ready')).toBe('3 need you')
   })
 
   it('summarises the kinds that wait and the agents that work', () => {
-    expect(heroSummary([], 0)).toBe('Nothing is waiting. No agent is working.')
-    expect(heroSummary([thing('permission')], 0)).toBe('1 permission waits. No agent is working.')
-    expect(heroSummary([thing('question'), thing('question')], 0)).toBe('2 questions wait. No agent is working.')
-    expect(heroSummary([thing('permission'), thing('question'), thing('question')], 1))
+    expect(heroSummary([], 0, 'ready')).toBe('Nothing is waiting. No agent is working.')
+    expect(heroSummary([thing('permission')], 0, 'ready')).toBe('1 permission waits. No agent is working.')
+    expect(heroSummary([thing('question'), thing('question')], 0, 'ready')).toBe('2 questions wait. No agent is working.')
+    expect(heroSummary([thing('permission'), thing('question'), thing('question')], 1, 'ready'))
       .toBe('1 permission and 2 questions wait. 1 agent is working.')
-    expect(heroSummary([thing('plan'), thing('failed'), thing('permission')], 4))
+    expect(heroSummary([thing('plan'), thing('failed'), thing('permission')], 4, 'ready'))
       .toBe('1 permission, 1 plan to review and 1 failed run wait. 4 agents are working.')
+  })
+})
+
+describe('hero without a complete list', () => {
+  it('never says that nothing needs you', () => {
+    expect(heroHeadline(0, 'loading')).toBe('Checking what needs you')
+    expect(heroHeadline(0, 'failed')).toBe('Could not check what needs you')
+    expect(heroHeadline(2, 'failed')).toBe('2 need you')
+    expect(heroSummary([], 0, 'loading')).toBe('Loading your agents and tasks.')
+    expect(heroSummary([], 1, 'failed')).toBe('Could not load everything that may need you. 1 agent is working.')
+    expect(heroSummary([thing('task_failed'), thing('task_waiting')], 0, 'failed'))
+      .toBe('1 task and 1 failed task wait. Could not load everything that may need you. No agent is working.')
   })
 })
 
@@ -71,6 +83,8 @@ describe('live work', () => {
 
   it('names the status in words', () => {
     expect(liveStatus(agent({ working: true }))).toEqual({ tone: 'working', label: 'Working' })
+    // An open tool call counts as working on the server, also while a prompt holds it.
+    expect(liveStatus(agent({ working: true, awaitingTerminalPermission: true }))).toEqual({ tone: 'waiting', label: 'Waiting' })
     expect(liveStatus(agent({ status: 'waiting' }))).toEqual({ tone: 'waiting', label: 'Waiting' })
     expect(liveStatus(agent({ errorState: 'rate_limited' }))).toEqual({ tone: 'error', label: 'Error' })
     expect(liveStatus(agent({ status: 'idle' }))).toEqual({ tone: 'idle', label: 'Idle' })

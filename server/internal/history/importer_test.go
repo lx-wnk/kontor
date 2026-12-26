@@ -167,8 +167,8 @@ func TestParseSession_EmptyInput(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 0, stats.Usage.InputTokens)
 	assert.Equal(t, 0, stats.Usage.OutputTokens)
-	// Default model should be set.
-	assert.NotEmpty(t, stats.Model)
+	// No model was seen, and none is made up.
+	assert.Empty(t, stats.Model)
 }
 
 func TestParseSession_AllBlankLines(t *testing.T) {
@@ -667,14 +667,14 @@ func TestImporter_CostStateWins(t *testing.T) {
 	assert.Equal(t, 150, row.InputTokens, "tokens are summed even when cost-state wins")
 }
 
-func TestImporter_StaleCostStateFallsBack(t *testing.T) {
+// The turns after a cost-state are estimated on top of what it reported.
+func TestImporter_StaleCostStateIsExtended(t *testing.T) {
 	parent := strings.Join([]string{
 		promptLine("2025-01-15T10:00:00Z", "hi"),
 		usageLine("2025-01-15T10:00:05Z", "claude-opus-4", 100, 10),
 		`{"type":"cost-state","totalCostUSD":3.2,"totalAPIDuration":1000,"totalToolDuration":500,"totalLinesAdded":7,"totalLinesRemoved":2,"hasUnknownModelCost":true,"modelUsage":{"claude-opus-4":{"costUSD":3.2}}}`,
 		usageLine("2025-01-15T10:00:09Z", "claude-opus-4", 1, 1),
 	}, "\n")
-	stats := mustParse(t, parent)
 	p := writeSession(t, t.TempDir(), "session-stale", parent)
 
 	row, err := NewImporter(&stubCostRepo{}).extractCostRow(t.Context(), p)
@@ -683,8 +683,8 @@ func TestImporter_StaleCostStateFallsBack(t *testing.T) {
 
 	assert.Equal(t, repo.SourceEstimate, row.CostSource)
 	assert.Equal(t, repo.SourceEstimate, row.AgentTimeSource)
-	assert.Equal(t, stats.EstimateMs, row.AgentMs)
-	assert.InDelta(t, parser.EstimateCost(stats.Usage, stats.Model), row.CostUSD, 1e-12)
+	assert.Equal(t, int64(1500+4000), row.AgentMs)
+	assert.InDelta(t, 3.2+parser.EstimateCost(sdk.TokenUsage{InputTokens: 1, OutputTokens: 1}, "claude-opus-4"), row.CostUSD, 1e-12)
 	assert.Equal(t, 7, row.LinesAdded)
 	assert.Equal(t, 2, row.LinesRemoved)
 	assert.True(t, row.CostUnknownModel)
@@ -726,7 +726,7 @@ func TestImporter_SubagentFilesAreNotRows(t *testing.T) {
 
 func TestSubagentFiles_AbsentDirIsNil(t *testing.T) {
 	p := writeSession(t, t.TempDir(), "lonely", makeJSONLContent(1, 1))
-	assert.Nil(t, subagentFiles(p))
+	assert.Nil(t, parser.SubagentFiles(p))
 }
 
 func TestImporter_UnreadableSubagentIsSkipped(t *testing.T) {
@@ -752,13 +752,13 @@ func TestSubagentFiles_SkipsSymlinkToOversizeFile(t *testing.T) {
 	big := filepath.Join(t.TempDir(), "big.jsonl")
 	f, err := os.Create(big)
 	require.NoError(t, err)
-	require.NoError(t, f.Truncate(maxFileSizeBytes+1))
+	require.NoError(t, f.Truncate(parser.MaxSessionFileBytes+1))
 	require.NoError(t, f.Close())
 	subDir := filepath.Join(strings.TrimSuffix(parentPath, ".jsonl"), "subagents")
 	require.NoError(t, os.Symlink(big, filepath.Join(subDir, "agent-big.jsonl")))
 	require.NoError(t, os.Symlink(t.TempDir(), filepath.Join(subDir, "agent-dir.jsonl")))
 
-	assert.Equal(t, []string{filepath.Join(subDir, "agent-a.jsonl")}, subagentFiles(parentPath))
+	assert.Equal(t, []string{filepath.Join(subDir, "agent-a.jsonl")}, parser.SubagentFiles(parentPath))
 }
 
 type touchingResolver struct {
