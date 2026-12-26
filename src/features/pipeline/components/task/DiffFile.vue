@@ -117,20 +117,19 @@ const byLine = computed(() => {
   })
   return found
 })
-// Without its line a comment is still shown and sent.
+const showAll = ref(false)
+const shown = computed(() => showAll.value ? lines.value : lines.value.slice(0, MAX_LINES))
+
+const placed = computed(() => new Set([...byLine.value.values()].flat()))
+// Without its line on screen a comment is still shown and sent.
 const detached = computed(() => {
   if (error.value)
     return items.value
   if (!loaded.value && !props.file.binary)
     return []
-  const placed = new Set([...byLine.value.values()].flat())
-  return items.value.filter(c => !placed.has(c))
+  const visible = new Set([...byLine.value].flatMap(([i, here]) => i < shown.value.length ? here : []))
+  return items.value.filter(c => !visible.has(c))
 })
-
-const showAll = ref(false)
-const shown = computed(() =>
-  showAll.value || Math.max(-1, ...byLine.value.keys()) >= MAX_LINES ? lines.value : lines.value.slice(0, MAX_LINES),
-)
 
 // One tab stop per file; the arrow keys move between its lines.
 const current = ref<number | null>(null)
@@ -189,7 +188,7 @@ function focusLine(comment: DraftComment): void {
           :label="label(c)"
           detached
           :task-id="taskId"
-          :outdated="c.revision !== changes.revision"
+          :outdated="c.revision !== changes.revision && !placed.has(c)"
           @closed="focusLine(c)"
         />
       </div>

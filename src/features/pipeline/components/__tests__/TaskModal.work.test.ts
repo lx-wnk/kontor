@@ -753,6 +753,24 @@ describe('comments of a file that is not shown in full', () => {
     expect(w.get('[data-testid="diff-file"]').text()).toContain('git: bad object')
     expect(w.get('[data-testid="diff-file"]').text()).toContain('Why?')
   })
+
+  it('stand at the top of the file while their line is beyond the first 2000', async () => {
+    patch.patch = `--- a/x\n+++ b/x\n@@ -0,0 +1,2100 @@\n${'+x\n'.repeat(2100)}`
+    localStorage.setItem('task-comments:t1', JSON.stringify({ message: '', comments: [{ id: 'far', path: 'src/a.ts', line: 2050, side: 'new', quote: 'x', text: 'Far down', revision: 'other' }] }))
+    const w = await open()
+    await openChanges(w)
+    const file = w.get('[data-testid="diff-file"]').element
+    expect(file.querySelectorAll('[data-testid="diff-line"]')).toHaveLength(2000)
+    const top = file.querySelector('[data-testid="diff-detached"]')!
+    expect(top.textContent).toContain('Comment on line 2050')
+    expect(top.textContent).toContain('Far down')
+    expect(top.textContent).not.toContain('earlier version')
+
+    ;[...file.querySelectorAll('button')].find(b => b.textContent!.includes('Show the remaining'))!.click()
+    await flushPromises()
+    expect(file.querySelector('[data-testid="diff-detached"]')).toBeNull()
+    expect(file.querySelector('[data-testid="diff-comment"]')!.textContent).toContain('Far down')
+  }, 60_000)
 })
 
 describe('a refusal because the work changed', () => {
