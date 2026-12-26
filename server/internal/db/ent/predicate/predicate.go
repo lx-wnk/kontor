@@ -6,6 +6,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// AgentCostDay is the predicate function for agentcostday builders.
+type AgentCostDay func(*sql.Selector)
+
 // AgentCostTrend is the predicate function for agentcosttrend builders.
 type AgentCostTrend func(*sql.Selector)
 

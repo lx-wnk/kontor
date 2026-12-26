@@ -9,6 +9,18 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 )
 
+// The AgentCostDayFunc type is an adapter to allow the use of ordinary
+// function as AgentCostDay mutator.
+type AgentCostDayFunc func(context.Context, *ent.AgentCostDayMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AgentCostDayFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AgentCostDayMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentCostDayMutation", m)
+}
+
 // The AgentCostTrendFunc type is an adapter to allow the use of ordinary
 // function as AgentCostTrend mutator.
 type AgentCostTrendFunc func(context.Context, *ent.AgentCostTrendMutation) (ent.Value, error)

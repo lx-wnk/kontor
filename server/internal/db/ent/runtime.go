@@ -5,6 +5,7 @@ package ent
 import (
 	"time"
 
+	"github.com/lx-wnk/kontor/server/internal/db/ent/agentcostday"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/agentcosttrend"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/apikey"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/applicationsecret"
@@ -53,6 +54,36 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	agentcostdayFields := schema.AgentCostDay{}.Fields()
+	_ = agentcostdayFields
+	// agentcostdayDescInputTokens is the schema descriptor for input_tokens field.
+	agentcostdayDescInputTokens := agentcostdayFields[3].Descriptor()
+	// agentcostday.DefaultInputTokens holds the default value on creation for the input_tokens field.
+	agentcostday.DefaultInputTokens = agentcostdayDescInputTokens.Default.(int)
+	// agentcostdayDescOutputTokens is the schema descriptor for output_tokens field.
+	agentcostdayDescOutputTokens := agentcostdayFields[4].Descriptor()
+	// agentcostday.DefaultOutputTokens holds the default value on creation for the output_tokens field.
+	agentcostday.DefaultOutputTokens = agentcostdayDescOutputTokens.Default.(int)
+	// agentcostdayDescCacheReadTokens is the schema descriptor for cache_read_tokens field.
+	agentcostdayDescCacheReadTokens := agentcostdayFields[5].Descriptor()
+	// agentcostday.DefaultCacheReadTokens holds the default value on creation for the cache_read_tokens field.
+	agentcostday.DefaultCacheReadTokens = agentcostdayDescCacheReadTokens.Default.(int)
+	// agentcostdayDescCacheCreationTokens is the schema descriptor for cache_creation_tokens field.
+	agentcostdayDescCacheCreationTokens := agentcostdayFields[6].Descriptor()
+	// agentcostday.DefaultCacheCreationTokens holds the default value on creation for the cache_creation_tokens field.
+	agentcostday.DefaultCacheCreationTokens = agentcostdayDescCacheCreationTokens.Default.(int)
+	// agentcostdayDescCostUsd is the schema descriptor for cost_usd field.
+	agentcostdayDescCostUsd := agentcostdayFields[7].Descriptor()
+	// agentcostday.DefaultCostUsd holds the default value on creation for the cost_usd field.
+	agentcostday.DefaultCostUsd = agentcostdayDescCostUsd.Default.(float64)
+	// agentcostdayDescAgentMs is the schema descriptor for agent_ms field.
+	agentcostdayDescAgentMs := agentcostdayFields[8].Descriptor()
+	// agentcostday.DefaultAgentMs holds the default value on creation for the agent_ms field.
+	agentcostday.DefaultAgentMs = agentcostdayDescAgentMs.Default.(int64)
+	// agentcostdayDescCostUnknownModel is the schema descriptor for cost_unknown_model field.
+	agentcostdayDescCostUnknownModel := agentcostdayFields[9].Descriptor()
+	// agentcostday.DefaultCostUnknownModel holds the default value on creation for the cost_unknown_model field.
+	agentcostday.DefaultCostUnknownModel = agentcostdayDescCostUnknownModel.Default.(bool)
 	agentcosttrendFields := schema.AgentCostTrend{}.Fields()
 	_ = agentcosttrendFields
 	// agentcosttrendDescRecordedAt is the schema descriptor for recorded_at field.

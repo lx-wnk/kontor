@@ -9,6 +9,37 @@ import (
 )
 
 var (
+	// AgentCostDaysColumns holds the columns for the "agent_cost_days" table.
+	AgentCostDaysColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "session_id", Type: field.TypeString},
+		{Name: "day", Type: field.TypeString},
+		{Name: "input_tokens", Type: field.TypeInt, Default: 0},
+		{Name: "output_tokens", Type: field.TypeInt, Default: 0},
+		{Name: "cache_read_tokens", Type: field.TypeInt, Default: 0},
+		{Name: "cache_creation_tokens", Type: field.TypeInt, Default: 0},
+		{Name: "cost_usd", Type: field.TypeFloat64, Default: 0},
+		{Name: "agent_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "cost_unknown_model", Type: field.TypeBool, Default: false},
+	}
+	// AgentCostDaysTable holds the schema information for the "agent_cost_days" table.
+	AgentCostDaysTable = &schema.Table{
+		Name:       "agent_cost_days",
+		Columns:    AgentCostDaysColumns,
+		PrimaryKey: []*schema.Column{AgentCostDaysColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agentcostday_session_id_day",
+				Unique:  true,
+				Columns: []*schema.Column{AgentCostDaysColumns[1], AgentCostDaysColumns[2]},
+			},
+			{
+				Name:    "agentcostday_day",
+				Unique:  false,
+				Columns: []*schema.Column{AgentCostDaysColumns[2]},
+			},
+		},
+	}
 	// AgentCostTrendsColumns holds the columns for the "agent_cost_trends" table.
 	AgentCostTrendsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1224,6 +1255,7 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		AgentCostDaysTable,
 		AgentCostTrendsTable,
 		APIKeysTable,
 		AppSettingsTable,
