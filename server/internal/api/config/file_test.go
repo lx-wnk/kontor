@@ -96,6 +96,42 @@ func TestFileRead_ContextFileSymlinkServesOnlyMarkdown(t *testing.T) {
 	require.Equal(t, http.StatusOK, getFile(t, h, filepath.Join(cfg, "AGENTS.md")).Code)
 }
 
+// The file is checked and then opened. An agent can swap it for a symlink in
+// between, or swap a folder above it.
+func TestFile_ASwapAfterTheCheckServesAndWritesNothing(t *testing.T) {
+	for _, swapped := range []string{"file", "folder"} {
+		t.Run(swapped, func(t *testing.T) {
+			dir := t.TempDir()
+			secret := filepath.Join(dir, "kontor-pairing-secret")
+			writeFile(t, secret, "top secret")
+			folder := filepath.Join(dir, "project", ".claude")
+			path := filepath.Join(folder, "CLAUDE.md")
+			writeFile(t, path, "rules")
+			if swapped == "file" {
+				require.NoError(t, os.Remove(path))
+				require.NoError(t, os.Symlink(secret, path))
+			} else {
+				evil := filepath.Join(dir, "evil")
+				require.NoError(t, os.Mkdir(evil, 0o755))
+				require.NoError(t, os.Symlink(secret, filepath.Join(evil, "CLAUDE.md")))
+				require.NoError(t, os.RemoveAll(folder))
+				require.NoError(t, os.Symlink(evil, folder))
+			}
+
+			_, _, err := readEditable(path)
+			require.Error(t, err)
+			_, err = writeEditable(path, []byte("known"), 0)
+			require.Error(t, err)
+			got, err := os.ReadFile(secret)
+			require.NoError(t, err)
+			require.Equal(t, "top secret", string(got))
+			info, err := os.Lstat(path)
+			require.NoError(t, err)
+			require.NotZero(t, info.Mode()&os.ModeSymlink, "the symlink was replaced")
+		})
+	}
+}
+
 func TestFileRead_RejectsPlugin(t *testing.T) {
 	cfg := t.TempDir()
 	// Plugin command: <cfg>/plugins/cache/<marketplace>/<plugin>/commands/x.md

@@ -2,11 +2,13 @@ package cmdscope
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 
 	"github.com/lx-wnk/kontor/server/internal/sanitize"
@@ -270,7 +272,7 @@ func (s Scope) Skills() []SkillEntry {
 	for _, pluginDir := range pluginDirs(filepath.Join(s.ConfigDir, "plugins", "cache")) {
 		source := "plugin:" + filepath.Base(pluginDir)
 		for _, file := range findSkillFiles(pluginDir) {
-			fm := parseFrontmatterFile(file)
+			fm := parseFrontmatterFile(file, source)
 			if fm.Name == "" {
 				continue
 			}
@@ -286,7 +288,7 @@ func skillsInDir(dir, source string) []SkillEntry {
 	var out []SkillEntry
 	for _, entry := range listSkillDirs(dir) {
 		skillPath := filepath.Join(dir, entry, "SKILL.md")
-		fm := parseFrontmatterFile(skillPath)
+		fm := parseFrontmatterFile(skillPath, source)
 		name := fm.Name
 		if name == "" {
 			name = entry
@@ -485,27 +487,56 @@ func readCommand(path, source string, withBody bool) (CommandDetail, bool) {
 	d := CommandDetail{Name: "/" + base, Source: source, Path: path, Editable: IsEditableSource(source)}
 
 	if withBody {
-		body, fm := readCommandBody(path)
+		body, fm := readCommandBody(path, source)
 		d.Body = body
 		d.Description = fm.Description
 		d.ArgumentHint = fm.ArgumentHint
 		return d, true
 	}
 
-	fm := parseFrontmatterFile(path)
+	fm := parseFrontmatterFile(path, source)
 	d.Description = fm.Description
 	d.ArgumentHint = fm.ArgumentHint
 	return d, true
 }
 
+// OpenRegular opens a regular file for reading and refuses a symlink in its
+// place. A listing says what a name was; an agent can swap it before it is
+// opened, so only the open itself can decide. What it returns was therefore a
+// real directory entry of that name. O_NONBLOCK: opening a named pipe would wait.
+func OpenRegular(path string) (*os.File, os.FileInfo, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0) // #nosec G304 -- callers pass listed or allow-listed paths
+	if err != nil {
+		return nil, nil, err
+	}
+	info, err := f.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = fmt.Errorf("%s is not a regular file", path)
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, nil, err
+	}
+	return f, info, nil
+}
+
+// openListed opens a file one of the listings below returned. A plugin may ship
+// symlinks, and no agent confined to a project can write in the plugin cache.
+func openListed(path, source string) (*os.File, os.FileInfo, error) {
+	if !IsEditableSource(source) {
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return nil, nil, err
+		}
+		path = resolved
+	}
+	return OpenRegular(path)
+}
+
 // readCommandBody reads the (capped) file content and its frontmatter
 // description in one pass.
-func readCommandBody(path string) (body string, fm frontmatter) {
-	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
-		return "", frontmatter{}
-	}
-	f, err := os.Open(path)
+func readCommandBody(path, source string) (body string, fm frontmatter) {
+	f, info, err := openListed(path, source)
 	if err != nil {
 		return "", frontmatter{}
 	}
@@ -537,8 +568,8 @@ type frontmatter struct {
 // parseFrontmatterFile opens path and parses its frontmatter. A missing or
 // unreadable file yields the zero value, never an error — a single bad file
 // must not drop the whole command list.
-func parseFrontmatterFile(path string) frontmatter {
-	f, err := os.Open(path)
+func parseFrontmatterFile(path, source string) frontmatter {
+	f, _, err := openListed(path, source)
 	if err != nil {
 		return frontmatter{}
 	}
