@@ -54,6 +54,10 @@ func (o *PipelineOrchestrator) FollowUp(ctx context.Context, taskID, prompt stri
 	if err != nil {
 		return nil, err
 	}
+	// Before the agent is stopped, too: after a refusal it should still wait for its answer.
+	if err := o.refuseUnusableWorktree(ctx, task); err != nil {
+		return nil, err
+	}
 	// An agent waiting for the user, or one that a cancelled run left dying.
 	for _, run := range runs {
 		o.stopRun(ctx, run)
@@ -199,14 +203,8 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 	if dir != "" {
 		removeOldSettings(ctx, dir) // would count as an uncommitted file
 	}
-	if err := o.refuseHalfCheckout(ctx, task); err != nil {
+	if err := o.refuseUnusableWorktree(ctx, task); err != nil {
 		return err
-	}
-	if dir != "" {
-		if lock := indexLock(ctx, dir); lock != "" {
-			return &taskwork.Refusal{Code: taskwork.CodeUnavailable, Message: fmt.Sprintf(
-				"A git command is running in the worktree, or one was stopped there. Wait for it. If none is running, delete %s, then try again.", lock)}
-		}
 	}
 	if task.Metadata["pr_number"] != nil {
 		err := fastForwardFromOrigin(ctx, task.Cwd, dir, branch)
@@ -242,6 +240,20 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 	if strings.TrimSpace(found) != ref {
 		return &taskwork.Refusal{Code: taskwork.CodeUnavailable, Message: fmt.Sprintf(
 			"The branch %[1]s no longer exists here, so there is nothing to continue on. Was it merged? Then create a new task. Otherwise bring it back with \"git fetch origin %[1]s:%[1]s\" (if GitHub deleted it too, restore it on the pull request first).", branch)}
+	}
+	return nil
+}
+
+// refuseUnusableWorktree refuses a worktree that was left half updated or that git can't write in now.
+func (o *PipelineOrchestrator) refuseUnusableWorktree(ctx context.Context, task *ent.Task) error {
+	if err := o.refuseHalfCheckout(ctx, task); err != nil {
+		return err
+	}
+	if dir := strOrEmpty(task.WorktreePath); dir != "" {
+		if lock := indexLock(ctx, dir); lock != "" {
+			return &taskwork.Refusal{Code: taskwork.CodeUnavailable, Message: fmt.Sprintf(
+				"A git command is running in the worktree, or one was stopped there. Wait for it. If none is running, delete %s, then try again.", lock)}
+		}
 	}
 	return nil
 }

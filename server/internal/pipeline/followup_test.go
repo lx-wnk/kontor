@@ -1041,3 +1041,41 @@ func TestFollowUp_StartsTheCountOfMalformedAnswersAnew(t *testing.T) {
 		require.Equal(t, "awaiting_user", finish(), "the second one stops")
 	}
 }
+
+func TestFollowUp_ARefusalLeavesTheWaitingAgentAlone(t *testing.T) {
+	ctx := context.Background()
+	f := newFollowUpFixture(t, nil)
+	task := f.finishedTask(t, "waiting", nil)
+	stage := "implementation"
+	task, err := f.tasks.Update(ctx, task.ID, repo.UpdateTaskInput{CurrentStage: &stage})
+	require.NoError(t, err)
+	agent := exec.Command("sleep", "60")
+	require.NoError(t, agent.Start())
+	ended := make(chan struct{})
+	go func() { _ = agent.Wait(); close(ended) }()
+	defer func() { _ = agent.Process.Kill() }()
+	run, err := f.runs.Create(ctx, repo.CreateStageRunInput{TaskID: task.ID, Stage: stage, Iteration: 1})
+	require.NoError(t, err)
+	pid := agent.Process.Pid
+	_, err = f.runs.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: ptr("awaiting_user"), StartedAt: ptr(time.Now()), PID: &pid, PIDStart: ptr(proc.StartToken(pid))})
+	require.NoError(t, err)
+	lock := filepath.Join(gitOutput(t, *task.WorktreePath, "rev-parse", "--absolute-git-dir"), "index.lock")
+	require.NoError(t, os.WriteFile(lock, nil, 0o600))
+
+	_, err = f.orch.FollowUp(ctx, task.ID, "please change")
+	require.ErrorContains(t, err, lock)
+	select {
+	case <-ended:
+		t.Fatal("the agent was stopped")
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	require.NoError(t, os.Remove(lock))
+	_, err = f.orch.FollowUp(ctx, task.ID, "please change")
+	require.NoError(t, err)
+	select {
+	case <-ended:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the accepted follow-up didn't stop the agent")
+	}
+}
