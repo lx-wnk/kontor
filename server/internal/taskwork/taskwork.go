@@ -20,6 +20,10 @@ import (
 
 const maxDirtyPaths = 200
 
+// installedDir is the folder, at any depth, whose untracked files are not part of
+// the work: they are neither shown nor do they block an action.
+const installedDir = "node_modules"
+
 // ErrNoWork means the task has no branch of its own, so its changes can't be
 // told from the user's.
 var ErrNoWork = errors.New("task has no branch of its own")
@@ -143,7 +147,7 @@ func (w *Work) readWorktree(ctx context.Context) error {
 	w.DirtyCount = len(dirty)
 	w.Dirty = dirty[:min(len(dirty), maxDirtyPaths)]
 
-	w.Revision, err = checkpoint.WorkTree(ctx, w.Dir, []string{"node_modules"})
+	w.Revision, err = checkpoint.WorkTree(ctx, w.Dir, []string{installedDir})
 	if err != nil {
 		nested, nestedErr := nestedRepos(ctx, w.Dir)
 		unborn := slices.ContainsFunc(nested, func(path string) bool {
@@ -281,7 +285,8 @@ func nestedRepos(ctx context.Context, dir string) ([]string, error) {
 	return nested, nil
 }
 
-// changedPaths lists what git status reports in dir. A failing status is an
+// changedPaths lists what git status reports in dir, except untracked files under
+// installedDir. A failing status is an
 // error: read as "clean", it would let work be thrown away.
 func changedPaths(ctx context.Context, dir string, flags ...string) ([]string, error) {
 	// --no-optional-locks keeps status from refreshing the real index.
@@ -292,9 +297,14 @@ func changedPaths(ctx context.Context, dir string, flags ...string) ([]string, e
 	}
 	paths := []string{}
 	for entry := range strings.SplitSeq(out, "\x00") {
-		if len(entry) > 3 {
-			paths = append(paths, entry[3:])
+		if len(entry) <= 3 {
+			continue
 		}
+		state, path := entry[:2], entry[3:]
+		if state == "??" && strings.Contains("/"+path, "/"+installedDir+"/") {
+			continue
+		}
+		paths = append(paths, path)
 	}
 	return paths, nil
 }

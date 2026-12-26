@@ -60,6 +60,9 @@ func TestAvailability(t *testing.T) {
 		}, followUp: "git branch feat/task-restored refs/", merge: "git branch", pullRequest: "git branch", discard: "git branch"},
 		{name: "uncommitted file", arrange: func(t *testing.T, task *ent.Task, _, _ string) { write(t, *task.WorktreePath, "new.txt", "1") },
 			enabled: followUp | discard, merge: "has 1 uncommitted file.", pullRequest: "has 1 uncommitted file."},
+		{name: "installed packages", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			write(t, *task.WorktreePath, "node_modules/p.js", "1")
+		}, enabled: followUp | merge | pullRequest | discard},
 		{name: "worktree on another branch", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			git(t, *task.WorktreePath, "checkout", "-b", "other")
 		}, enabled: followUp, merge: "on other, not on the task's branch feat/task", pullRequest: "on other", discard: "on other"},

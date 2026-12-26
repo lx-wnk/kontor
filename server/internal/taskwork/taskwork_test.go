@@ -91,6 +91,7 @@ func TestResolve_Worktree(t *testing.T) {
 	write(t, wt, "work.txt", "changed")
 	write(t, wt, "dir/ü -x.txt", "new")
 	write(t, wt, "node_modules/p.js", "new")
+	write(t, wt, "web/node_modules/q/r.js", "new")
 	index := git(t, wt, "rev-parse", "--git-path", "index")
 	before, err := os.ReadFile(index)
 	if err != nil {
@@ -101,7 +102,7 @@ func TestResolve_Worktree(t *testing.T) {
 	if w.Dir != wt || !w.HasWorktree || w.Branch != "feat/task" || !w.CreatedByKontor || w.Target != "main" || w.BaseSHA != base || w.HeadSHA != head {
 		t.Errorf("work = %+v", w)
 	}
-	if want := []string{"work.txt", "dir/ü -x.txt", "node_modules/p.js"}; !slices.Equal(w.Dirty, want) || w.DirtyCount != 3 {
+	if want := []string{"work.txt", "dir/ü -x.txt"}; !slices.Equal(w.Dirty, want) || w.DirtyCount != 2 {
 		t.Errorf("dirty = %q (%d), want %q", w.Dirty, w.DirtyCount, want)
 	}
 	if got := git(t, wt, "-c", "core.quotePath=false", "diff", "--name-only", base, w.Revision); got != "dir/ü -x.txt\nwork.txt" {
@@ -113,6 +114,16 @@ func TestResolve_Worktree(t *testing.T) {
 	}
 	if !bytes.Equal(before, after) {
 		t.Error("the real index was written")
+	}
+}
+
+func TestResolve_TrackedFileUnderNodeModulesIsDirty(t *testing.T) {
+	task, _, _ := newTask(t)
+	wt := *task.WorktreePath
+	commit(t, wt, "node_modules/patched.js")
+	write(t, wt, "node_modules/patched.js", "changed")
+	if w := resolve(t, task); !slices.Equal(w.Dirty, []string{"node_modules/patched.js"}) || w.DirtyCount != 1 {
+		t.Errorf("dirty = %q (%d)", w.Dirty, w.DirtyCount)
 	}
 }
 
