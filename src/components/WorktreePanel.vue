@@ -219,7 +219,8 @@ async function handleCreate(): Promise<void> {
         <!-- Dirty confirm prompt -->
         <template v-else>
           <span class="text-[0.6875rem] text-danger-text">
-            Discard {{ status?.fileCount ?? 0 }} uncommitted change{{ (status?.fileCount ?? 0) === 1 ? '' : 's' }}?
+            <template v-if="status?.fileCount">Discard {{ status.fileCount }} uncommitted change{{ status.fileCount === 1 ? '' : 's' }}?</template>
+            <template v-else>Remove the worktree with its submodules? Changes and commits made only there are lost.</template>
           </span>
           <button
             type="button"

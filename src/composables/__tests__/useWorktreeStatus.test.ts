@@ -245,7 +245,7 @@ describe('useWorktreeStatus', () => {
     const status = await result.remove(false)
 
     expect(status).toBe(409)
-    expect(result.error.value).toBe('Worktree has uncommitted changes')
+    expect(result.error.value).toBe('Worktree has uncommitted changes or a submodule')
     wrapper.unmount()
   })
 
