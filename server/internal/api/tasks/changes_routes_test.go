@@ -2,6 +2,7 @@ package tasks_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -150,32 +151,28 @@ func TestGetChanges(t *testing.T) {
 	f.get("/api/tasks/none/changes", http.StatusNotFound)
 }
 
-func TestGetChanges_KontorsSettingsFileDuringARun(t *testing.T) {
-	const own = `{"_dashboardManaged": true}`
+// Older versions put the file into the worktree, and an agent may have committed it.
+func TestGetChanges_ShowsTheSettingsFileOfAnOlderVersion(t *testing.T) {
 	f := newChangesFixture(t)
-	for _, tc := range []struct {
-		name, status, content string
-		hidden                bool
-	}{
-		{"running", "running", own, true},
-		{"awaiting", "awaiting_user", own, true},
-		{"finished", "failed", own, false},
-		{"users-file", "running", `{}`, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			task, wt := f.task(tc.name, "implementation", "pipeline", true)
-			f.run(task, "implementation", tc.status)
-			changesWrite(t, wt, ".claude/settings.json", tc.content)
-			body := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)
-			want, count := []string{".claude/settings.json", "new.txt", "work.txt"}, 2.0
-			if tc.hidden {
-				want, count = want[1:], 1
-			}
-			require.Equal(t, want, changedPaths(body))
-			require.Equal(t, count, body["dirtyCount"])
-			busy := strings.Contains(body["actions"].(map[string]any)["followUp"].(map[string]any)["reason"].(string), "Stop it or wait")
-			require.Equal(t, tc.status == "running", busy)
-		})
+	for _, status := range []string{"running", "awaiting_user", "failed"} {
+		for _, committed := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, committed=%t", status, committed), func(t *testing.T) {
+				task, wt := f.task(fmt.Sprintf("%s-%t", strings.ReplaceAll(status, "_", "-"), committed), "implementation", "pipeline", true)
+				f.run(task, "implementation", status)
+				changesWrite(t, wt, ".claude/settings.json", `{"_dashboardManaged": true}`)
+				count := 2.0
+				if committed {
+					changesGit(t, wt, "add", ".claude")
+					changesGit(t, wt, "commit", "-m", "all")
+					count = 1
+				}
+				body := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)
+				require.Equal(t, []string{".claude/settings.json", "new.txt", "work.txt"}, changedPaths(body))
+				require.Equal(t, count, body["dirtyCount"])
+				busy := strings.Contains(body["actions"].(map[string]any)["followUp"].(map[string]any)["reason"].(string), "Stop it or wait")
+				require.Equal(t, status == "running", busy)
+			})
+		}
 	}
 }
 

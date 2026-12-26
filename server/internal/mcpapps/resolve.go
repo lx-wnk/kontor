@@ -19,8 +19,7 @@ type RunApplications struct {
 	Deny           []string
 	CatalogueTools map[string]bool
 	// ArgDeny holds the presets' `tool(param:value)` rules. Claude Code honours
-	// those only as --disallowedTools values, so they stay out of Deny, which
-	// also feeds settings.json.
+	// those only as --disallowedTools values, not in a settings file.
 	ArgDeny []string
 }
 

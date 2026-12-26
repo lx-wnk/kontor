@@ -210,7 +210,13 @@ The key must be handed back the moment its agent is gone.
 
 `stageRunService.releaseStageRun(ctx, stageRunID)` is the single seam that does it, and it does two
 things: revoke the run's keys, and run the cleanup closure `SpawnStageAgent` returned (which deletes
-the temp `--mcp-config` file holding the token, and the settings allow-list entries).
+the temp `--mcp-config` file holding the token).
+
+A run's permission lists travel as `--allowedTools` and `--disallowedTools` only. Kontor writes nothing into the
+folder the agent works in, because an agent can commit it. Versions up to 0.4.0-rc.4 wrote
+`.claude/settings.json` (or merged into `settings.local.json`); `removeOldSettings` in `pipeline/old_settings.go`
+clears an uncommitted leftover before a spawn and before a follow-up updates the branch from origin. A committed one
+stays and the changes view lists it.
 
 It is reached two ways:
 

@@ -3,9 +3,7 @@ package pipeline
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -68,9 +66,8 @@ func resolveMailApp(t *testing.T, entry string) mcpapps.RunApplications {
 	return apps
 }
 
-// spawnDenyCarriers renders what one spawn hands Claude Code as deny rules: the
-// --disallowedTools values, and the permissions.deny of the settings file.
-func spawnDenyCarriers(t *testing.T, apps mcpapps.RunApplications) (flagDeny, settingsDeny []string) {
+// spawnFlagDeny returns the --disallowedTools values of one spawn.
+func spawnFlagDeny(t *testing.T, apps mcpapps.RunApplications) []string {
 	t.Helper()
 	opts := SpawnAgentOptions{Task: &ent.Task{Autonomy: "spec_gated"}, Applications: apps}
 	allow, deny := spawnToolLists(opts, false)
@@ -78,23 +75,10 @@ func spawnDenyCarriers(t *testing.T, apps mcpapps.RunApplications) (flagDeny, se
 	args := buildSpawnArgsWithChannelConfig(opts, "", allow, deny)
 	idx := slices.Index(args, "--disallowedTools")
 	require.GreaterOrEqual(t, idx, 0, "the deny list must reach the spawn as --disallowedTools")
-	flagDeny = args[idx+1:]
-
-	path, wrote, _, err := writeSettingsFile(t.TempDir(), allow, deny)
-	require.NoError(t, err)
-	require.True(t, wrote)
-	data, err := os.ReadFile(path)
-	require.NoError(t, err)
-	var parsed struct {
-		Permissions struct {
-			Deny []string `json:"deny"`
-		} `json:"permissions"`
-	}
-	require.NoError(t, json.Unmarshal(data, &parsed))
-	return flagDeny, parsed.Permissions.Deny
+	return args[idx+1:]
 }
 
-func TestSpawn_PresetArgDenyRulesReachTheFlagButNotTheSettingsFile(t *testing.T) {
+func TestSpawn_PresetArgDenyRulesReachTheFlag(t *testing.T) {
 	preset, err := mcpapps.LoadPreset("imap-mcp-server")
 	require.NoError(t, err)
 	want := preset.ArgDenyRules("mail")
@@ -102,21 +86,12 @@ func TestSpawn_PresetArgDenyRulesReachTheFlagButNotTheSettingsFile(t *testing.T)
 	require.Contains(t, want, "mcp__mail__imap_move_email(targetFolder:*Trash*)")
 
 	apps := resolveMailApp(t, `{"command":"npx","args":["-y","imap-mcp-server@2.0.0"]}`)
-	flagDeny, settingsDeny := spawnDenyCarriers(t, apps)
 
-	require.Equal(t, append(BuildDenyList("spec_gated", false), want...), flagDeny,
+	require.Equal(t, append(BuildDenyList("spec_gated", false), want...), spawnFlagDeny(t, apps),
 		"--disallowedTools carries the base deny list, then the preset's argument rules in declaration order")
-	require.Equal(t, BuildDenyList("spec_gated", false), settingsDeny,
-		"Claude Code skips parenthesised mcp__ rules in settings.json and `claude doctor` flags them as invalid")
-	for _, entry := range settingsDeny {
-		require.False(t, strings.HasPrefix(entry, "mcp__"), "no argument rule in settings.json: %s", entry)
-	}
 }
 
 func TestSpawn_ApplicationWithoutPresetArgDenyGetsNoArgRules(t *testing.T) {
 	apps := resolveMailApp(t, `{"command":"npx","args":["notes"]}`)
-	flagDeny, settingsDeny := spawnDenyCarriers(t, apps)
-
-	require.Equal(t, BuildDenyList("spec_gated", false), flagDeny)
-	require.Equal(t, BuildDenyList("spec_gated", false), settingsDeny)
+	require.Equal(t, BuildDenyList("spec_gated", false), spawnFlagDeny(t, apps))
 }

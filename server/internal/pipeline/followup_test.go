@@ -521,6 +521,9 @@ func TestFollowUp_TakesOverWhatWasPushedToThePullRequest(t *testing.T) {
 		"uncommitted file": {arrange: func(t *testing.T, _ *followUpFixture, task *ent.Task) {
 			require.NoError(t, os.WriteFile(filepath.Join(*task.WorktreePath, "new"), nil, 0o600))
 		}},
+		"settings file of an older version": {arrange: func(t *testing.T, _ *followUpFixture, task *ent.Task) {
+			writeClaudeFile(t, *task.WorktreePath, "settings.json", `{"_dashboardManaged":true,"permissions":{"allow":["Bash"]}}`)
+		}, takeOver: true},
 		"own new commit": {arrange: func(t *testing.T, _ *followUpFixture, task *ent.Task) { commitFile(t, *task.WorktreePath, "own.txt") }},
 		"another branch": {arrange: func(t *testing.T, _ *followUpFixture, task *ent.Task) {
 			runGit(t, *task.WorktreePath, "checkout", "-b", "elsewhere")

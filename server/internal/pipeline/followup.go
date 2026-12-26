@@ -201,6 +201,9 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 	}
 	branch := worktree.CreateBranch(task.SourceBranch, task.Slug)
 	if task.Metadata["pr_number"] != nil {
+		if dir != "" {
+			removeOldSettings(ctx, dir) // would count as an uncommitted file
+		}
 		err := fastForwardFromOrigin(ctx, task.Cwd, dir, branch)
 		if refusal := (*taskwork.Refusal)(nil); errors.As(err, &refusal) {
 			return refusal
