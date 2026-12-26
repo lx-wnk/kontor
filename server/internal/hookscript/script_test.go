@@ -430,3 +430,30 @@ func TestStatuslineSkipsThePostWithoutRateLimits(t *testing.T) {
 		})
 	}
 }
+
+// A background subagent's terminal prompt waits for this script, so a Kontor that
+// accepts the call and then hangs must not hide it for ten minutes.
+func TestASubagentsPromptIsGivenBackSoon(t *testing.T) {
+	for name, tc := range map[string]struct{ payload, limit string }{
+		"subagent":     {strings.Replace(permissionPayload, "{", `{"agent_id":"a1",`, 1), "-m 30"},
+		"main session": {permissionPayload, "-m 590"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cmd, home := hookCommand(t, "http://127.0.0.1:1", tc.payload)
+			bin := filepath.Join(home, "bin")
+			args := filepath.Join(home, "args")
+			if err := os.MkdirAll(bin, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(bin, "curl"), []byte("#!/bin/sh\necho \"$@\" > "+args+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			cmd.Env = append(cmd.Env, "PATH="+bin+":"+os.Getenv("PATH"))
+			output(t, cmd)
+			got, _ := os.ReadFile(args)
+			if !strings.Contains(string(got), tc.limit+" ") {
+				t.Fatalf("curl %s, want %s", got, tc.limit)
+			}
+		})
+	}
+}

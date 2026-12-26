@@ -86,9 +86,18 @@ nonce="$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')"
 # --max-time must outlast the server's own hold (580s) so the server is the one
 # that decides to give up, and must stay under the `timeout` configured for this
 # hook in settings (600s) so Claude Code's fallback is not what cuts us off.
+#
+# A background subagent's terminal prompt waits for this script. The server gives
+# it back after 25 seconds; if it hangs instead, do so here. An argument named
+# agent_id shortens the wait as well, which costs only the answer from Kontor.
+limit=590
+case "$payload" in
+  *'"agent_id":"'* | *'"agent_id": "'*) limit=30 ;;
+esac
+
 ask() {
   local response signature decision digest expected
-  response="$(post -H "X-Kontor-Nonce: $nonce" -m 590 "$url/api/hooks/permission" 2>/dev/null)" || return
+  response="$(post -H "X-Kontor-Nonce: $nonce" -m "$limit" "$url/api/hooks/permission" 2>/dev/null)" || return
 
   # "<signature>\n<decision>"; a server with no decision answers "{}".
   signature="${response%%$'\n'*}"
