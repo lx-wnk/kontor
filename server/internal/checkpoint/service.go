@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"sync"
 
 	"github.com/lx-wnk/kontor/server/internal/apierr"
@@ -95,8 +96,12 @@ func (s *Service) TakeSnapshot(ctx context.Context, taskID, worktreePath string)
 	s.seedFromDB(ctx, taskID, st)
 
 	cp, err := s.snapshotLocked(ctx, taskID, worktreePath, st, false)
-	if err != nil || cp == nil {
-		return err
+	if err != nil {
+		slog.Warn("checkpoint: snapshot failed", "taskID", taskID, "err", err)
+		return nil
+	}
+	if cp == nil {
+		return nil
 	}
 
 	if n, _ := s.opts.Repo.CountByTask(ctx, taskID); n > s.opts.MaxPerTask {
@@ -113,14 +118,12 @@ func (s *Service) TakeSnapshot(ctx context.Context, taskID, worktreePath string)
 }
 
 // snapshotLocked captures one checkpoint and persists it. Caller holds st.mu.
-// Returns (nil, nil) when the tree is unchanged (skipped) or on a best-effort
-// failure that should not abort the caller.
+// Returns (nil, nil) when the latest checkpoint already holds the current state.
 func (s *Service) snapshotLocked(ctx context.Context, taskID, worktreePath string, st *taskState, preRevert bool) (*ent.Checkpoint, error) {
 	nextSeq := st.lastSeq + 1
 	res, err := SnapshotWithParent(ctx, worktreePath, taskID, nextSeq, st.lastTree, st.lastCommit)
 	if err != nil {
-		slog.Warn("checkpoint: snapshot failed", "taskID", taskID, "err", err)
-		return nil, nil
+		return nil, err
 	}
 	if res.Skipped {
 		return nil, nil
@@ -135,8 +138,7 @@ func (s *Service) snapshotLocked(ctx context.Context, taskID, worktreePath strin
 		PreRevert:    preRevert,
 	})
 	if err != nil {
-		slog.Warn("checkpoint: persist row failed", "taskID", taskID, "err", err)
-		return nil, nil
+		return nil, fmt.Errorf("persist row: %w", err)
 	}
 
 	st.lastSeq = nextSeq
@@ -156,6 +158,7 @@ func (s *Service) snapshotLocked(ctx context.Context, taskID, worktreePath strin
 // Revert reverts the task's worktree to the given checkpoint and parks the task.
 // It kills the live agent first, snapshots the current state as a pre-revert
 // checkpoint (so the revert is itself undoable), restores the worktree, then parks.
+// Without that checkpoint it changes nothing.
 func (s *Service) Revert(ctx context.Context, taskID, checkpointID, worktreePath string) error {
 	mu := s.revertMu(taskID)
 	mu.Lock()
@@ -181,7 +184,12 @@ func (s *Service) Revert(ctx context.Context, taskID, checkpointID, worktreePath
 	st := s.state(taskID)
 	st.mu.Lock()
 	s.seedFromDB(ctx, taskID, st)
-	_, _ = s.snapshotLocked(ctx, taskID, worktreePath, st, true)
+	if _, err := s.snapshotLocked(ctx, taskID, worktreePath, st, true); err != nil {
+		st.mu.Unlock()
+		slog.Warn("revert: snapshot failed", "taskID", taskID, "err", err)
+		return apierr.NewAppError(http.StatusConflict, fmt.Sprintf(
+			"Nothing was reverted, because Kontor could not save the current state first: %s", err))
+	}
 	st.restoring = true
 	st.mu.Unlock()
 	defer func() {

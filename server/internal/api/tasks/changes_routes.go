@@ -66,16 +66,13 @@ func (h *Handler) getChanges(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	latest, err := h.srRepo.GetLatestForTask(ctx, task.ID)
-	if err != nil && !ent.IsNotFound(err) {
-		return fmt.Errorf("changes: latest run: %w", err)
+	runs, err := h.srRepo.ListForTask(ctx, task.ID)
+	if err != nil {
+		return fmt.Errorf("changes: %w", err)
 	}
-	status := ""
-	if latest != nil && latest.Stage == task.CurrentStage {
-		status = latest.Status
-	}
-	// The final push needs no check of its own: its run stays "running" until it is over.
-	busy := status == "pending" || status == "running"
+	// All runs: after a cancel the one still open belongs to an earlier stage. The
+	// final push needs no check of its own: its run stays "running" until it is over.
+	busy := hasRunIn(runs, "pending", "running")
 
 	work, err := taskwork.Resolve(ctx, task)
 	if err != nil && !errors.Is(err, taskwork.ErrNoWork) {
@@ -87,7 +84,7 @@ func (h *Handler) getChanges(w http.ResponseWriter, r *http.Request) error {
 		Outcome: taskwork.LandingOf(task).Outcome(ctx, task.Cwd),
 	}
 	if work == nil {
-		res.Reason = noWorkReason(task, latest)
+		res.Reason = noWorkReason(task, len(runs) > 0)
 		return jsonReply(w, http.StatusOK, res)
 	}
 
@@ -108,8 +105,14 @@ func (h *Handler) getChanges(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("changes: %w", err)
 	}
 	res.Available = true
+	if res.Reason, err = work.NoBaseReason(ctx); err != nil {
+		return fmt.Errorf("changes: %w", err)
+	}
+	if res.Reason != "" {
+		res.Reason += " Only uncommitted changes are shown."
+	}
 
-	if (busy || status == "awaiting_user") && work.HasWorktree &&
+	if (busy || hasRunIn(runs, "awaiting_user")) && work.HasWorktree &&
 		pipeline.ShouldCleanSettingsFile(filepath.Join(work.Dir, agentSettingsPath)) {
 		res.Files = slices.DeleteFunc(res.Files, func(f taskwork.ChangedFile) bool { return f.Path == agentSettingsPath })
 		if i := slices.Index(res.Dirty, agentSettingsPath); i >= 0 {
@@ -120,14 +123,19 @@ func (h *Handler) getChanges(w http.ResponseWriter, r *http.Request) error {
 	return jsonReply(w, http.StatusOK, res)
 }
 
-func noWorkReason(task *ent.Task, latest *ent.StageRun) string {
+func hasRunIn(runs []*ent.StageRun, statuses ...string) bool {
+	return slices.ContainsFunc(runs, func(run *ent.StageRun) bool { return slices.Contains(statuses, run.Status) })
+}
+
+func noWorkReason(task *ent.Task, hasRun bool) string {
+	branch := taskwork.OwnBranch(task)
 	switch {
 	case taskwork.LandingOf(task) != nil:
 		return "The commits of this task are no longer in the repository."
-	case latest == nil:
+	case !hasRun:
 		return "No agent has worked on this task yet."
-	case task.WorktreePath != nil || task.Metadata["pr_number"] != nil:
-		return "The branch of this task no longer exists, so Kontor can't show what it changed."
+	case branch != "":
+		return fmt.Sprintf("The branch %s does not exist, so Kontor can't show what this task changed.", branch)
 	default:
 		return fmt.Sprintf("This task worked directly in %s, so Kontor can't tell its changes from yours.", task.Cwd)
 	}

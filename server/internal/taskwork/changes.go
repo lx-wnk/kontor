@@ -76,9 +76,10 @@ func (w *Work) Files(ctx context.Context) (files []ChangedFile, truncated bool, 
 
 // diffTree is the command both the list and the patches come from. Being
 // plumbing, it takes no notice of the user's diff settings, and the flags keep
-// it from running the programs a repository or user has configured for diffs.
+// it from running programs configured for diffs and from leaving out submodules
+// that .gitmodules says to ignore.
 func diffTree() []string {
-	return []string{"--literal-pathspecs", "-c", "core.quotePath=false", "diff-tree", "-r", "-M", "--no-ext-diff", "--no-textconv"}
+	return []string{"--literal-pathspecs", "-c", "core.quotePath=false", "diff-tree", "-r", "-M", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none"}
 }
 
 // parseFiles reads `diff-tree -z --raw --numstat`: first one raw entry per file
