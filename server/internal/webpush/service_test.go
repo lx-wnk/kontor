@@ -2,6 +2,7 @@ package webpush
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -51,7 +52,7 @@ func TestSendToAll_PrunesGoneSubscription(t *testing.T) {
 
 	orig := sendNotification
 	t.Cleanup(func() { sendNotification = orig })
-	sendNotification = func(payload []byte, sub *webpushlib.Subscription, opts *webpushlib.Options) (*http.Response, error) {
+	sendNotification = func(_ context.Context, payload []byte, sub *webpushlib.Subscription, opts *webpushlib.Options) (*http.Response, error) {
 		code := http.StatusCreated
 		if sub.Endpoint == endpointGone {
 			code = http.StatusGone
@@ -87,5 +88,43 @@ func TestSendToAll_NoVAPIDKeys(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "VAPID") {
 		t.Errorf("expected error to mention VAPID, got: %v", err)
+	}
+}
+
+// A push service that answers with an error did not deliver, and a browser that
+// is gone leaves nobody to reach: "Send a test" must not call either a success.
+func TestSendToAll_ReportsWhatDidNotArrive(t *testing.T) {
+	ctx := context.Background()
+	svc, subRepo := newTestService(t)
+	if _, _, err := svc.GenerateVAPIDKeys(ctx, ""); err != nil {
+		t.Fatalf("GenerateVAPIDKeys: %v", err)
+	}
+	if _, err := svc.SendToAll(ctx, nil); !errors.Is(err, ErrNoSubscription) {
+		t.Errorf("no subscription: err = %v, want ErrNoSubscription", err)
+	}
+	changes := 0
+	svc.OnChange = func() { changes++ }
+	if err := svc.RegisterSubscription(ctx, rawrepo.PushSubscription{Endpoint: "https://push.example/1", P256dh: "k", Auth: "a"}); err != nil {
+		t.Fatalf("RegisterSubscription: %v", err)
+	}
+
+	orig := sendNotification
+	t.Cleanup(func() { sendNotification = orig })
+	status := http.StatusForbidden
+	sendNotification = func(context.Context, []byte, *webpushlib.Subscription, *webpushlib.Options) (*http.Response, error) {
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(""))}, nil
+	}
+	if failed, err := svc.SendToAll(ctx, nil); err != nil || failed != 1 {
+		t.Errorf("HTTP 403: failed = %d, err = %v, want 1, nil", failed, err)
+	}
+	status = http.StatusGone
+	if _, err := svc.SendToAll(ctx, nil); !errors.Is(err, ErrNoSubscription) {
+		t.Errorf("HTTP 410: err = %v, want ErrNoSubscription", err)
+	}
+	if subs, _ := subRepo.ListAll(ctx); len(subs) != 0 {
+		t.Errorf("expired subscription still stored: %v", subs)
+	}
+	if changes != 2 {
+		t.Errorf("OnChange ran %d times, want 2 (added, pruned)", changes)
 	}
 }

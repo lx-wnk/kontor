@@ -1,278 +1,231 @@
 <script setup lang="ts">
-import type { NotifPref } from '@/features/settings/composables/useNotificationConfig'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import type { NotificationChannel } from '@/features/settings/composables/useNotifications'
+import { computed, onMounted, ref, watch } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { toast } from '@/composables/useToast'
-import { useNotificationConfig } from '@/features/settings/composables/useNotificationConfig'
+import { useNotifications } from '@/features/settings/composables/useNotifications'
 import { usePushSubscription } from '@/features/settings/composables/usePushSubscription'
+import { useSettings } from '@/features/settings/composables/useSettings'
+import { SETTING_LABELS } from '@/features/settings/settingLabels'
 import { errorMessage } from '@/utils/errorMessage'
+import { formatDateTime } from '@/utils/format'
+import { parseBool } from '@/utils/parseBool'
 
-const KNOWN_EVENTS: { type: string, label: string, description: string }[] = [
-  { type: 'on_hold', label: 'On Hold', description: 'Task paused — requires user input' },
-  { type: 'approval_needed', label: 'Approval Needed', description: 'Stage agent requesting tool permission' },
-  { type: 'completed', label: 'Completed', description: 'Task finished successfully' },
-  { type: 'failed', label: 'Failed', description: 'Task or stage encountered an unrecoverable error' },
-  { type: 'budget_exceeded', label: 'Budget Exceeded', description: 'Token or cost budget threshold reached' },
-  { type: 'iteration_warning', label: 'Iteration Warning', description: 'Stage nearing retry limit' },
-]
+const EVENT_KEYS = ['notify.needsYou', 'notify.taskFailed', 'notify.taskFinished']
+const KEY_URL = 'notify.webhookUrl'
+const KEY_SECRET = 'notify.webhookSecret'
 
-const CHANNELS = ['webhook', 'email', 'browser', 'system'] as const
-type Channel = typeof CHANNELS[number]
+const { items, loading, error: settingsError, refetch, update } = useSettings()
+const { channels, error: channelsError, refetch: refetchChannels, test } = useNotifications()
+const push = usePushSubscription()
 
-const { prefs, config, loading, savePref, saveConfig } = useNotificationConfig()
-const { supported: pushSupported, state: pushState, error: pushError, refresh: pushRefresh, enable: pushEnable } = usePushSubscription()
-onMounted(() => void pushRefresh())
+const valueOf = (key: string) => items.value.find(i => i.key === key)?.value ?? ''
+const isOn = (key: string) => parseBool(valueOf(key))
 
-const pushStatusText = computed(() => {
-  if (pushState.value === 'subscribed')
-    return 'Push is on for this device'
-  if (pushState.value === 'denied')
-    return 'Blocked in browser settings'
-  if (pushState.value === 'error')
-    return pushError.value ?? 'Push subscription error'
-  return 'Push is off for this device'
+onMounted(() => {
+  void refetch()
+  void refetchChannels()
+  void push.refresh()
 })
 
-const savingPref = ref<string | null>(null)
-const savingConfig = ref(false)
-const configSaveOk = ref(false)
-const prefSaveOk = ref<string | null>(null)
+async function toggle(key: string) {
+  try {
+    await update(key, String(!isOn(key)))
+  }
+  catch (e) {
+    toast.error(errorMessage(e, 'Failed to save setting'))
+  }
+}
 
-// F054 — track timer IDs for cleanup on unmount
-let prefSaveOkTimer: ReturnType<typeof setTimeout> | null = null
-let configSaveOkTimer: ReturnType<typeof setTimeout> | null = null
-
-onBeforeUnmount(() => {
-  if (prefSaveOkTimer)
-    clearTimeout(prefSaveOkTimer)
-  if (configSaveOkTimer)
-    clearTimeout(configSaveOkTimer)
+// Seeded once: items also changes after every save, which must not undo typing.
+const url = ref('')
+const secret = ref('')
+const stopSeeding = watch(items, () => {
+  url.value = valueOf(KEY_URL)
+  secret.value = valueOf(KEY_SECRET)
+  stopSeeding()
 })
 
-function getPref(eventType: string): NotifPref {
-  // F015 — object property access instead of Map.get
-  return prefs.value[eventType] ?? { eventType, channels: [], enabled: false }
-}
+const busy = ref<NotificationChannel | 'push' | 'save' | null>(null)
 
-async function toggleEnabled(eventType: string) {
-  const current = getPref(eventType)
-  await handleSavePref(eventType, { ...current, enabled: !current.enabled })
-}
-
-async function toggleChannel(eventType: string, channel: Channel) {
-  const current = getPref(eventType)
-  const channels = current.channels.includes(channel)
-    ? current.channels.filter(c => c !== channel)
-    : [...current.channels, channel]
-  await handleSavePref(eventType, { ...current, channels })
-}
-
-async function handleSavePref(eventType: string, updated: NotifPref) {
-  savingPref.value = eventType
-  prefSaveOk.value = null
+async function saveWebhook() {
+  busy.value = 'save'
   try {
-    await savePref(eventType, updated)
-    prefSaveOk.value = eventType
-    // F054 — store timer ID for cleanup
-    prefSaveOkTimer = setTimeout(() => {
-      if (prefSaveOk.value === eventType)
-        prefSaveOk.value = null
-    }, 1500)
+    await update(KEY_URL, url.value.trim())
+    await update(KEY_SECRET, secret.value) // sent back unchanged, the mask keeps the stored secret
+    secret.value = valueOf(KEY_SECRET)
+    toast.success('Webhook saved.')
   }
   catch (e) {
-    toast.error(errorMessage(e, 'Save failed'))
+    toast.error(errorMessage(e, 'Failed to save the webhook'))
   }
   finally {
-    savingPref.value = null
+    busy.value = null
   }
 }
 
-async function handleSaveConfig() {
-  savingConfig.value = true
-  configSaveOk.value = false
+async function togglePush() {
+  busy.value = 'push'
+  await (push.state.value === 'subscribed' ? push.disable() : push.enable())
+  busy.value = null
+}
+
+async function sendTest(channel: NotificationChannel) {
+  busy.value = channel
   try {
-    await saveConfig(config.value)
-    configSaveOk.value = true
-    // F054 — store timer ID for cleanup
-    configSaveOkTimer = setTimeout(() => {
-      configSaveOk.value = false
-    }, 2000)
+    await test(channel)
   }
   catch (e) {
-    toast.error(errorMessage(e, 'Save failed'))
+    toast.error(errorMessage(e, 'Failed to send the test'))
   }
   finally {
-    savingConfig.value = false
+    busy.value = null
   }
 }
+
+const pushProblem = computed(() => {
+  if (push.state.value === 'denied')
+    return 'Your browser blocks notifications from Kontor. Allow them in the site settings of the browser.'
+  return push.error.value
+})
+
+const places = computed(() => [
+  {
+    channel: 'desktop' as const,
+    ...SETTING_LABELS['notify.desktop'],
+    on: isOn('notify.desktop'),
+    unavailable: channels.value.desktop?.unavailable,
+    toggle: () => toggle('notify.desktop'),
+  },
+  {
+    channel: 'browser' as const,
+    label: 'In this browser',
+    help: 'Set per browser. The browser must be running, a Kontor tab need not be open. A test goes to every browser that is on.',
+    on: push.state.value === 'subscribed',
+    unavailable: push.supported.value ? undefined : 'This window cannot receive push notifications. Open Kontor in a browser that supports them.',
+    problem: pushProblem.value,
+    toggle: togglePush,
+  },
+  {
+    channel: 'webhook' as const,
+    ...SETTING_LABELS['notify.webhook'],
+    on: isOn('notify.webhook'),
+    unavailable: valueOf(KEY_URL) ? undefined : 'Save a URL first.',
+    toggle: () => toggle('notify.webhook'),
+  },
+].map(p => ({ ...p, last: channels.value[p.channel]?.last })))
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="flex flex-col gap-4" data-testid="notification-settings">
     <div>
-      <h3 class="set-panel-title text-sm font-semibold text-fg-soft">
+      <h3 class="set-panel-title text-[1.0625rem] font-bold text-fg mb-1">
         Notifications
       </h3>
-      <p class="text-xs text-fg-mute mt-0.5">
-        Configure which pipeline events trigger notifications and via which channels.
+      <p class="text-xs text-fg-mute">
+        Kontor tells you about new things while no tab is open. Pick at least one event and one place. A notification holds a title,
+        the project or task name and at most a tool name.
       </p>
     </div>
 
-    <div class="border border-line rounded-lg p-3 space-y-2">
-      <h4 class="text-xs font-semibold text-fg-mute uppercase tracking-wide">
-        Push on this device
+    <p v-if="settingsError || channelsError" class="k-field__error" role="alert">
+      {{ settingsError || channelsError }}
+    </p>
+    <p v-if="loading" class="text-fg-mute text-sm">
+      Loading…
+    </p>
+    <template v-else-if="!settingsError">
+      <h4 class="text-sm font-semibold text-fg-soft">
+        Tell me when
       </h4>
-      <p v-if="!pushSupported" class="text-xs text-fg-faint">
-        This browser does not support push notifications
-      </p>
-      <template v-else>
-        <p class="text-xs" :class="pushState === 'subscribed' ? 'text-success-text' : 'text-fg-faint'">
-          {{ pushStatusText }}
-        </p>
-        <AppButton v-if="pushState !== 'subscribed'" size="sm" @click="pushEnable">
-          Enable push on this device
-        </AppButton>
-        <p class="text-[0.625rem] text-fg-faint">
-          Approval notifications also need the Browser channel ticked for Approval Needed below.
-        </p>
-      </template>
-    </div>
-
-    <!-- F011 — role="status" rendered unconditionally so announcements fire when content changes -->
-    <div role="status" aria-live="polite" aria-atomic="true" class="text-xs text-fg-faint" :class="{ 'sr-only': !loading }">
-      {{ loading ? 'Loading…' : '' }}
-    </div>
-
-    <template v-if="!loading">
-      <!-- F012 — screen-reader-only live region for pref save confirmation -->
-      <div role="status" aria-live="polite" aria-atomic="true" class="sr-only">
-        {{ prefSaveOk ? `${prefSaveOk} preference saved` : '' }}
+      <div v-for="key in EVENT_KEYS" :key="key" class="set-row">
+        <div class="set-row__text">
+          <span :id="`${key}-l`" class="k-field__label">{{ SETTING_LABELS[key].label }}</span>
+          <span :id="`${key}-h`" class="k-field__hint">{{ SETTING_LABELS[key].help }}</span>
+        </div>
+        <button
+          type="button"
+          class="k-toggle"
+          role="switch"
+          :aria-checked="isOn(key)"
+          :aria-labelledby="`${key}-l`"
+          :aria-describedby="`${key}-h`"
+          :data-testid="key"
+          @click="toggle(key)"
+        />
       </div>
 
-      <!-- Event preferences table — F039: overflow-x-auto for narrow viewports -->
-      <div class="border border-line rounded-lg overflow-x-auto text-xs">
-        <table class="w-full">
-          <thead>
-            <tr class="bg-raised/50">
-              <!-- F004 / F018 — scope="col" on all column headers -->
-              <th
-                scope="col"
-                class="text-left text-[0.625rem] uppercase tracking-wide text-fg-faint px-3 py-2 font-medium"
-              >
-                Event
-              </th>
-              <th
-                scope="col"
-                class="text-center text-[0.625rem] uppercase tracking-wide text-fg-faint px-3 py-2 font-medium"
-              >
-                Enabled
-              </th>
-              <th
-                v-for="ch in CHANNELS"
-                :key="ch"
-                scope="col"
-                class="text-center text-[0.625rem] uppercase tracking-wide text-fg-faint px-2 py-2 font-medium capitalize"
-              >
-                {{ ch }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="ev in KNOWN_EVENTS"
-              :key="ev.type"
-              class="border-t border-line"
-              :class="{ 'opacity-50': !getPref(ev.type).enabled }"
-              :aria-disabled="!getPref(ev.type).enabled"
-            >
-              <!-- F004 / F018 — row header for the event label -->
-              <th scope="row" class="px-3 py-2.5 text-left font-normal">
-                <p class="font-medium text-fg">
-                  {{ ev.label }}
-                </p>
-                <p class="text-fg-faint text-[0.625rem] mt-0.5">
-                  {{ ev.description }}
-                </p>
-              </th>
-              <td class="px-3 py-2.5 text-center">
-                <button
-                  type="button"
-                  role="switch"
-                  :aria-checked="getPref(ev.type).enabled"
-                  :aria-label="`${ev.label} notifications`"
-                  class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
-                  :class="getPref(ev.type).enabled ? 'bg-accent' : 'bg-line-strong'"
-                  :disabled="savingPref === ev.type"
-                  @click="toggleEnabled(ev.type)"
-                >
-                  <!-- F003 — inner thumb h-4 w-4, translate-x-5 when on -->
-                  <span
-                    class="pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform"
-                    :class="getPref(ev.type).enabled ? 'translate-x-5' : 'translate-x-0'"
-                  />
-                </button>
-              </td>
-              <td
-                v-for="ch in CHANNELS"
-                :key="ch"
-                class="px-2 py-2.5 text-center"
-              >
-                <!-- F004 — aria-label on each checkbox for full context -->
-                <input
-                  type="checkbox"
-                  class="cursor-pointer accent-accent"
-                  :aria-label="`Send ${ev.label} notifications via ${ch}`"
-                  :checked="getPref(ev.type).channels.includes(ch)"
-                  :disabled="!getPref(ev.type).enabled || savingPref === ev.type"
-                  @change="toggleChannel(ev.type, ch)"
-                >
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <h4 class="text-sm font-semibold text-fg-soft">
+        Where
+      </h4>
+      <div v-for="p in places" :key="p.channel" class="flex flex-col gap-2" :data-testid="`notify-place-${p.channel}`">
+        <div class="set-row">
+          <div class="set-row__text">
+            <span :id="`notify-${p.channel}-l`" class="k-field__label">{{ p.label }}</span>
+            <span :id="`notify-${p.channel}-h`" class="k-field__hint">
+              {{ p.help }}
+              <template v-if="p.unavailable"> Not available: {{ p.unavailable }}</template>
+            </span>
+          </div>
+          <!-- A place that stopped working can still be switched off. -->
+          <button
+            type="button"
+            class="k-toggle"
+            role="switch"
+            :aria-checked="p.on"
+            :aria-labelledby="`notify-${p.channel}-l`"
+            :aria-describedby="`notify-${p.channel}-h`"
+            :disabled="(!!p.unavailable && !p.on) || busy === 'push'"
+            :data-testid="`notify-${p.channel}`"
+            @click="p.toggle"
+          />
+        </div>
+        <p v-if="p.problem" class="k-field__error" role="alert">
+          {{ p.problem }}
+        </p>
 
-      <!-- F043 — auto-save hint below channel table -->
-      <p class="text-[0.625rem] text-fg-faint mt-1">
-        Channel changes save automatically.
-      </p>
-
-      <!-- Delivery config -->
-      <div class="space-y-3">
-        <h4 class="text-xs font-semibold text-fg-mute uppercase tracking-wide">
-          Delivery Configuration
-        </h4>
-        <!-- F042 — wrap inputs + save button in a form for Enter-key submission + native validation -->
-        <form class="space-y-2" @submit.prevent="handleSaveConfig">
-          <div class="flex flex-col gap-1">
-            <label class="text-xs text-fg-mute">Webhook URL</label>
-            <input
-              v-model="config.webhook_url"
-              type="url"
-              placeholder="https://hooks.example.com/..."
-              class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-xs text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent font-mono"
-            >
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs text-fg-mute">Email recipient</label>
-            <input
-              v-model="config.email_to"
-              type="email"
-              placeholder="you@example.com"
-              class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-xs text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
-            >
-          </div>
-          <div class="flex items-center gap-2">
-            <!-- F042 — type="submit" so Enter key and form submission work -->
-            <AppButton type="submit" size="sm" :disabled="savingConfig">
-              {{ savingConfig ? 'Saving…' : configSaveOk ? 'Saved!' : 'Save Config' }}
-            </AppButton>
-            <!-- F012 — aria-live rendered unconditionally for reliable announcement -->
-            <p role="status" aria-live="polite" aria-atomic="true" class="text-xs text-success-text" :class="{ 'sr-only': !configSaveOk }">
-              {{ configSaveOk ? 'Settings saved.' : '' }}
-            </p>
-          </div>
+        <form v-if="p.channel === 'webhook'" class="flex flex-col gap-2 max-w-md" @submit.prevent="saveWebhook">
+          <label class="k-field__label" for="notify-webhook-url">URL</label>
+          <input
+            id="notify-webhook-url"
+            v-model="url"
+            type="url"
+            class="k-input"
+            placeholder="https://hooks.example.com/…"
+            aria-describedby="notify-webhook-url-h"
+          >
+          <span id="notify-webhook-url-h" class="k-field__hint">Must be reachable on the public internet. Private and local addresses are refused.</span>
+          <label class="k-field__label" for="notify-webhook-secret">Signing secret (optional)</label>
+          <input
+            id="notify-webhook-secret"
+            v-model="secret"
+            type="password"
+            autocomplete="off"
+            class="k-input"
+            aria-describedby="notify-webhook-secret-h"
+          >
+          <span id="notify-webhook-secret-h" class="k-field__hint">Signs every message in the <code>X-Kontor-Signature</code> header. Stored encrypted.</span>
+          <AppButton type="submit" size="sm" class="self-start" :disabled="busy !== null">
+            Save webhook
+          </AppButton>
         </form>
+
+        <div class="flex items-center gap-3">
+          <AppButton
+            size="sm"
+            :disabled="!!p.unavailable || busy !== null || (p.channel === 'browser' && !p.on)"
+            :aria-label="`Send a test: ${p.label}`"
+            :data-testid="`notify-test-${p.channel}`"
+            @click="sendTest(p.channel)"
+          >
+            {{ busy === p.channel ? 'Sending…' : 'Send a test' }}
+          </AppButton>
+          <p role="status" class="text-xs" :class="p.last && !p.last.ok ? 'text-danger-text' : 'text-fg-mute'">
+            <template v-if="p.last">
+              {{ p.last.ok ? `Last sent ${formatDateTime(p.last.at)}.` : `Failed ${formatDateTime(p.last.at)}: ${p.last.error}` }}
+            </template>
+          </p>
+        </div>
       </div>
     </template>
   </div>

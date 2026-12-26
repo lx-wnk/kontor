@@ -41,6 +41,7 @@ import (
 	apiinsights "github.com/lx-wnk/kontor/server/internal/api/insights"
 	kontorsessionapi "github.com/lx-wnk/kontor/server/internal/api/kontorsession"
 	apimemory "github.com/lx-wnk/kontor/server/internal/api/memory"
+	"github.com/lx-wnk/kontor/server/internal/api/notifications"
 	apiobsidian "github.com/lx-wnk/kontor/server/internal/api/obsidian"
 	"github.com/lx-wnk/kontor/server/internal/api/onboarding"
 	planapi "github.com/lx-wnk/kontor/server/internal/api/plan"
@@ -87,6 +88,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 	"github.com/lx-wnk/kontor/server/internal/memory"
 	"github.com/lx-wnk/kontor/server/internal/merger"
+	"github.com/lx-wnk/kontor/server/internal/notify"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/pathutil"
 	"github.com/lx-wnk/kontor/server/internal/permissions"
@@ -181,7 +183,9 @@ type ServerComponents struct {
 	Enricher            merger.Enricher
 	CapabilityDecisions agentbroadcast.CapabilityDecisionProvider
 	Eval                *eval.Service
-	Settings            *settings.Service
+	// Notify is nil without a database, which holds its switches.
+	Notify   *notify.Sender
+	Settings *settings.Service
 	// Obsidian holds nil while the vault is unconfigured or no database is
 	// present; see buildObsidianClient (di_obsidian.go).
 	Obsidian *obsidian.ClientHolder
@@ -659,6 +663,9 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		spawnerResolver = services.NewSpawnerResolver(taskRepoForResolver, projectRepo, spawnerRepo, pipelineConfigRepo)
 	}
 
+	// Built after the orchestrator, which needs it only once a stage runs.
+	var taskHandler *tasks.Handler
+
 	// Per-turn checkpoint/revert: the Service snapshots worktree turns and drives
 	// reverts; the Checkpointer runs the fsnotify watcher. orch is forward-declared
 	// so the Service's KillFn can reach KillRunningStage once the orchestrator exists.
@@ -697,7 +704,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 				}); err != nil {
 					return err
 				}
-				taskBroadcaster.Broadcast(sse.TaskEvent{Type: "task_updated", TaskID: taskID})
+				taskHandler.BroadcastTaskUpdate(taskID)
 				return nil
 			},
 		})
@@ -725,9 +732,6 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// Built before the orchestrator, which holds ACP questions in it; the
 	// enricher and the router read and answer them.
 	questions := heldquestion.New(nil)
-
-	// Built after the orchestrator, which needs it only once a stage runs.
-	var taskHandler *tasks.Handler
 
 	orch, err = provideOrchestrator(cfg, settingsSvc, entClient, writeClient, taskBroadcaster, systemPromptRepo, spawnerResolver, cpStart, cpStop, memRepo, memRetriever, grantUsageRepo, repo.NewApplicationSecretRepo(entClient, box),
 		planUsageStore,
@@ -763,7 +767,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	if bundle != nil {
 		rawDB = bundle.DB
 	}
-	taskHandler = provideTaskHandler(entClient, rawDB, orch, taskBroadcaster, refineReaderArg, settingsSvc.Bool("git.allowPull"), routerConfig.BypassAuth, checkpointSvc, newPushPermissionNotifier(wpSvc))
+	taskHandler = provideTaskHandler(entClient, rawDB, orch, taskBroadcaster, refineReaderArg, settingsSvc.Bool("git.allowPull"), routerConfig.BypassAuth, checkpointSvc)
 
 	// Scheduler: recurring task firing engine + its REST handler. Reuses the task
 	// handler's create core, so it must be built after taskHandler. nil when no DB.
@@ -1193,6 +1197,13 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		)
 	}
 
+	var sender *notify.Sender
+	var notificationsHandler *notifications.Handler
+	if bundle != nil {
+		sender = provideNotifySender(ctx, cfg, settingsSvc, repo.NewPipelineConfigRepo(entClient), db.MarkerStore{DB: bundle.DB}, wpSvc, broadcaster, taskBroadcaster, taskHandler)
+		notificationsHandler = notifications.NewHandler(sender)
+	}
+
 	restartValidator := restart.NewAuthProviderValidator(pluginRegistry, activePluginIDs(pluginRepo), cfg.PluginDir)
 	routerDeps := api.RouterDeps{
 		Ctx:                    ctx,
@@ -1217,6 +1228,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		TaskHandler:            taskHandler,
 		CoordHandler:           coordapi.New(repo.NewScratchpadRepo(entClient), repo.NewCoordLockRepo(entClient)),
 		WebPushHandler:         webPushHandler,
+		NotificationsHandler:   notificationsHandler,
 		RemotesHandler:         remotesHandler,
 		PresetsHandler:         presetsHandler,
 		PermissionPresetRepo:   permissionPresetRepo,
@@ -1290,6 +1302,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		Enricher:            agentEnricher,
 		CapabilityDecisions: capabilityDecisions,
 		Eval:                evalService,
+		Notify:              sender,
 		Settings:            settingsSvc,
 		SetupManager:        setupManager,
 		Obsidian:            obsidianClients,

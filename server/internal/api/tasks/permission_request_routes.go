@@ -148,13 +148,6 @@ func (h *Handler) createPermissionRequest(w http.ResponseWriter, r *http.Request
 			}
 		}
 		h.BroadcastEnrichedEvent(r.Context(), "permission_request", sr.TaskID)
-		if req.Outcome == nil && h.notifier != nil && h.approvalPushWanted(r.Context()) {
-			title := ""
-			if taskErr == nil {
-				title = task.Title
-			}
-			h.notifier.PermissionRequested(r.Context(), sr.TaskID, title, body.Tool)
-		}
 	} else {
 		// Stage-run lookup failed: the request was created but can be neither
 		// auto-approved nor surfaced via the awaiting_user gate. Log so a dropped
@@ -364,7 +357,6 @@ func (h *Handler) bulkCreatePermissionRequests(w http.ResponseWriter, r *http.Re
 	task, taskErr := h.taskRepo.GetByID(r.Context(), sr.TaskID)
 	taskIsAllowAll := taskErr == nil && taskcontrol.IsAllowAll(task.Autonomy)
 
-	pushWanted := h.approvalPushWanted(r.Context())
 	for _, e := range body.Entries {
 		if e.Tool == "" {
 			continue
@@ -398,13 +390,6 @@ func (h *Handler) bulkCreatePermissionRequests(w http.ResponseWriter, r *http.Re
 		}
 		hasNewRequests = true
 		id := req.ID
-		if h.notifier != nil && pushWanted {
-			title := ""
-			if taskErr == nil {
-				title = task.Title
-			}
-			h.notifier.PermissionRequested(r.Context(), sr.TaskID, title, e.Tool)
-		}
 		results = append(results, result{Tool: e.Tool, Pattern: e.Pattern, AutoGranted: false, RequestID: &id})
 	}
 

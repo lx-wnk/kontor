@@ -3,10 +3,12 @@ package webpush
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"time"
 
 	webpushlib "github.com/SherClockHolmes/webpush-go"
 	"github.com/lx-wnk/kontor/server/internal/db/rawrepo"
@@ -18,13 +20,25 @@ const (
 	keyVAPIDSubject = "vapid_subject"
 )
 
+const (
+	// ttlSeconds is how long the push service keeps a message for a device that
+	// is asleep or offline, which is the usual state when the user is away.
+	ttlSeconds  = 3600
+	sendTimeout = 10 * time.Second
+)
+
+// ErrNoSubscription means no browser is registered.
+var ErrNoSubscription = errors.New("no browser is registered for notifications")
+
 // sendNotification is a package-level var so tests can override the real HTTP call.
-var sendNotification = webpushlib.SendNotification
+var sendNotification = webpushlib.SendNotificationWithContext
 
 // Service manages VAPID keys and push subscription delivery.
 type Service struct {
 	cfgRepo rawrepo.NotificationConfigRepo
 	subRepo rawrepo.PushSubscriptionRepo
+	// OnChange, when set, runs after a subscription was added or removed.
+	OnChange func()
 }
 
 // NewService returns a Service backed by the given repos.
@@ -81,11 +95,34 @@ func (s *Service) RegisterSubscription(ctx context.Context, sub rawrepo.PushSubs
 	if err := s.subRepo.Register(ctx, sub); err != nil {
 		return fmt.Errorf("webpush.RegisterSubscription: %w", err)
 	}
+	s.changed()
 	return nil
 }
 
+// RemoveSubscription forgets a browser push subscription; an unknown endpoint is not an error.
+func (s *Service) RemoveSubscription(ctx context.Context, endpoint string) error {
+	if err := s.subRepo.DeleteByEndpoint(ctx, endpoint); err != nil {
+		return fmt.Errorf("webpush.RemoveSubscription: %w", err)
+	}
+	s.changed()
+	return nil
+}
+
+// HasSubscriptions reports whether any browser is registered.
+func (s *Service) HasSubscriptions(ctx context.Context) (bool, error) {
+	subs, err := s.subRepo.ListAll(ctx)
+	return len(subs) > 0, err
+}
+
+func (s *Service) changed() {
+	if s.OnChange != nil {
+		s.OnChange()
+	}
+}
+
 // SendToAll sends a push notification payload to all registered subscribers.
-// Continues on individual delivery errors (logs them). Returns aggregate error count.
+// Continues on individual delivery errors (logs them). Returns aggregate error count,
+// and ErrNoSubscription when no registered browser is left to reach.
 func (s *Service) SendToAll(ctx context.Context, payload []byte) (int, error) {
 	pubKey, found, err := s.cfgRepo.Get(ctx, keyVAPIDPublic)
 	if err != nil {
@@ -111,9 +148,10 @@ func (s *Service) SendToAll(ctx context.Context, payload []byte) (int, error) {
 		return 0, fmt.Errorf("webpush.SendToAll: list subscriptions: %w", err)
 	}
 
-	errCount := 0
+	errCount, gone := 0, 0
+	client := &http.Client{Timeout: sendTimeout}
 	for _, sub := range subs {
-		resp, sendErr := sendNotification(payload, &webpushlib.Subscription{
+		resp, sendErr := sendNotification(ctx, payload, &webpushlib.Subscription{
 			Endpoint: sub.Endpoint,
 			Keys: webpushlib.Keys{
 				P256dh: sub.P256dh,
@@ -123,7 +161,8 @@ func (s *Service) SendToAll(ctx context.Context, payload []byte) (int, error) {
 			VAPIDPublicKey:  pubKey,
 			VAPIDPrivateKey: privKey,
 			Subscriber:      subject,
-			TTL:             30,
+			TTL:             ttlSeconds,
+			HTTPClient:      client,
 		})
 		if sendErr != nil {
 			if resp != nil {
@@ -137,9 +176,19 @@ func (s *Service) SendToAll(ctx context.Context, payload []byte) (int, error) {
 		if resp.StatusCode == http.StatusGone || resp.StatusCode == http.StatusNotFound {
 			slog.Info("webpush: pruning stale subscription", "endpoint", sub.Endpoint, "status", resp.StatusCode)
 			_ = s.subRepo.DeleteByEndpoint(ctx, sub.Endpoint)
+			gone++
+		} else if resp.StatusCode >= http.StatusBadRequest {
+			slog.Warn("webpush: delivery refused", "endpoint", sub.Endpoint, "status", resp.StatusCode)
+			errCount++
 		}
 		_, _ = io.Copy(io.Discard, resp.Body)
 		_ = resp.Body.Close()
+	}
+	if gone > 0 {
+		s.changed()
+	}
+	if gone == len(subs) {
+		return 0, ErrNoSubscription
 	}
 	return errCount, nil
 }

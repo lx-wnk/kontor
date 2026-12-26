@@ -199,3 +199,18 @@ func TestHandler_Subscribe_OK(t *testing.T) {
 
 // Ensure the apierr import is used via ErrorMiddleware internally; this also prevents unused import.
 var _ = apierr.ErrForbidden
+
+func TestHandler_Unsubscribe(t *testing.T) {
+	r := newTestRouter(t)
+	for body, want := range map[string]int{
+		`{"endpoint":"https://push.example/never-registered"}`: http.StatusOK,
+		`{}`: http.StatusBadRequest,
+	} {
+		req := withAdminAuth(t, httptest.NewRequest(http.MethodPost, "/api/settings/webpush/unsubscribe", bytes.NewReader([]byte(body))))
+		rr := httptest.NewRecorder()
+		r.ServeHTTP(rr, req)
+		if rr.Code != want {
+			t.Errorf("%s: got %d, want %d", body, rr.Code, want)
+		}
+	}
+}

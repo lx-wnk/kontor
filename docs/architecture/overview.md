@@ -50,6 +50,7 @@ A real-time monitoring and control dashboard for locally running Claude Code age
 | `refine/` | refinement chat repo + spawner |
 | `history/` | cost-history importer service |
 | `eval/` | passive drift detection over `stage_run` (leaf: `db/repo`, `db/ent`, `sdk`, `config`, `parser` only — never `pipeline`/`notifications`/`sse`/routes). See [ADR-0008](adr/0008-eval-drift-detection-leaf.md) |
+| `notify/` | notification sender: which items are new, waiting and summarising, desktop and webhook delivery |
 | `webpush/` | Web Push VAPID service |
 | `scheduler/` | cron scheduling leaf — fires recurring pipeline tasks on a configurable tick |
 
@@ -81,7 +82,7 @@ Key characteristics:
 - LLM output is validated against a per-stage JSON schema; one automatic retry with feedback injection before escalating to the user.
 - Up to 3 tasks run in parallel (configurable via `maxParallelOrchestrators` in the pipeline DB config).
 - Permission requests from stage agents are gated through the dashboard channel; a bulk-resolve UI lets the user grant or deny every pending request in one click.
-- Notifications (email, webhook, browser, system) are dispatched on hold/failure events.
+- Notifications (desktop, browser push, webhook) come from one sender, `internal/notify`, which watches the task and agent broadcasters. While *Something needs you* is on and no browser is open, it keeps the agent scan going every 10 s.
 
 See the ADRs for rationale:
 

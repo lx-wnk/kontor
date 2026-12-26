@@ -78,7 +78,7 @@ Most persisted data has **no automatic expiry** — rows live until you delete t
 |---|---|
 | `users` (account record) | `DELETE /api/me` — permanently removes the authenticated user's account (GDPR right-to-erasure; `server/internal/api/auth/handler.go`, `DeleteMe`). |
 | `tasks` + their `stage_runs`, `permission_requests` | `DELETE /api/tasks/{id}` — deletes the task and cascades its stage history. |
-| `web_push_subscriptions` | Unsubscribe in the browser, or delete the row. |
+| `web_push_subscriptions` | Switch off *In this browser* under Settings › General › Notifications, which deletes the row of that browser, or delete the row. |
 | `audit_events`, `agent_cost_trends`, `agent_cost_days` | **No API delete path.** Prune manually with a SQLite client (e.g. `DELETE FROM audit_events;`) or delete the entire database file at `KONTOR_DB_PATH` (default `~/.claude/kontor-tasks.db`, or `dashboard-tasks.db` on installations from before the rename). |
 | `memory_entries`, `memory_injections`, and memory spaces (`resource` rows) | **No delete path of any kind exists today**, not even the manual-prune kind above. `DELETE`/`PATCH /api/memory/entries/{id}` mark a row expired or superseded (see above) but never remove it, and there is no path at all for a memory space or an injection record. A future deletion path for a space must first refuse while any `memory_entries` still reference it — `memory_entry.space_id` is a loose string with no foreign key, so deleting the space row out from under existing entries would silently orphan them instead of failing loudly (`CreateSpace`'s own comment in `memory_repo.go` records this constraint). Until such a path exists, the only way to remove memory content is to delete the entire database file, which erases everything else in it too. |
 
@@ -105,7 +105,7 @@ None of the integrations below are active by default. Data only leaves your mach
 ### Web-Push notifications (VAPID)
 
 - If you subscribe to browser push notifications, your browser generates a push endpoint URL (hosted by Mozilla Autopush, Google FCM, or Apple APNs depending on your browser) and sends it to the dashboard.
-- This endpoint URL is stored locally in the SQLite database and sent to the push service when a notification is dispatched.
+- This endpoint URL is stored locally in the SQLite database. For each new item of the events you picked under Settings › General › Notifications, Kontor sends the push service of every registered browser an encrypted message with the text listed under "Webhook notifications" below. The push service cannot read it, but sees your IP address and the time. It keeps an undelivered message for up to one hour.
 - Push endpoint URLs are device-specific and qualify as pseudonymous personal data under GDPR.
 - **Retention:** Push subscriptions persist until you unsubscribe in the browser or delete the database row. There is no automatic expiry — delete entries manually if no longer needed.
 - **Transfer basis:** Mozilla (IE/EU entity), Google LLC (US, DPF), Apple Inc. (US, DPF).
@@ -130,9 +130,16 @@ None of the integrations below are active by default. Data only leaves your mach
 - The user's `UserPrincipalName` (an email address) is persisted as `login` in the `users` table, alongside the Microsoft user ID and display name. The access token is used once and then discarded — it is never stored.
 - **What is persisted:** Microsoft user ID, UserPrincipalName (email address as `login`), and display name — in the `users` table. No group IDs are stored.
 
-### Webhook and email notifications (forward-looking)
+### Webhook notifications
 
-The notification-config API accepts and persists `webhook_url` (with HMAC authentication) and an `email` channel. **No delivery code for these channels exists yet** — as of the current release, configuring them stores the URL or address locally but nothing is sent via them. When and if delivery is implemented, task notification payloads (title, status, and stage output, which may contain source-code excerpts or other content from the task) will be sent to the configured SMTP server or webhook endpoint. You will be responsible for that endpoint's data handling and applicable transfer basis. This document will be updated when delivery is shipped.
+Off by default. When you switch on *Webhook* under Settings › General › Notifications, Kontor sends one `POST` request to the URL you saved for each new item of the events you picked (several items at once become one summary), and one when you press *Send a test*.
+
+- **What is sent:** the event (`needs_you`, `task_failed`, `task_finished`, `summary` or `test`), a fixed title such as "Permission needed", the title of the task, the name of the project folder or the capability asked for, at most one tool name such as `Bash`, and the address of your local dashboard (`http://127.0.0.1:<port>/`). You write task titles yourself, and agents that create tasks write them too, so a title can hold whatever was put into it.
+- **What is not sent:** prompts, questions, command lines, file contents, file paths.
+- **To whom:** the operator of that URL, who also sees your IP address. You are responsible for that endpoint's data handling and transfer basis. Kontor refuses private and local addresses and does not follow redirects.
+- **What is stored:** the URL in clear text and the optional signing secret encrypted, both in the SQLite database. The result of the last delivery is kept in memory only.
+
+Notifications *On this computer* are handed to the operating system (`osascript` or `notify-send`) with the same text and leave the machine only if your desktop forwards notifications. Kontor sends no e-mail.
 
 ### Cloud sessions (`claude` CLI)
 

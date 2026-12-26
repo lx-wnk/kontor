@@ -50,6 +50,7 @@ Go modules. Entrypoint: `server/cmd/serve/main.go` (cobra CLI, delegates composi
 | `channelconfig/` | Builds dashboard-channel MCP config for spawned agents |
 | `refine/` | Refinement chat repo + spawner |
 | `history/` | Cost history importer service |
+| `notify/` | Notification sender (`Sender`), item rules, desktop and webhook delivery; wired in `serverapp/di_notify.go` |
 | `webpush/` | VAPID service + subscription management |
 | `platform/` | `IS_LINUX` constant |
 | `config/` | koanf-based config (env + JSON, validation) |
@@ -65,7 +66,7 @@ Vue 3 + TypeScript SPA (unchanged structure from TypeScript-server era).
 - `src/composables/useAgents.ts` — SSE-first real-time updates via the `agents` topic of `/api/stream` with polling fallback; view mode + search state
 - `src/composables/useAgentPrompt.ts` — send prompts to agents (via channel or spawn/resume)
 - `src/composables/useTheme.ts` — dark/light theme with OS preference + localStorage
-- `src/composables/useNotificationConfig.ts` — fetch/persist notification preferences and channel config via `/api/notifications/*`
+- `src/features/settings/composables/useNotifications.ts` — channel state and *Send a test* via `/api/notifications`; the switches are `notify.*` settings
 - `src/composables/useMemory.ts` — list, read, and write Claude memory files via `/api/memory`
 - `src/composables/useSessions.ts` — fetch resumable session list via `/api/sessions`
 - `src/composables/useSystemResources.ts` — poll CPU/memory/disk metrics via `/api/system` with visibility-aware interval

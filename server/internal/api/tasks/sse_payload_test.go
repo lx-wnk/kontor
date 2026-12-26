@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
@@ -202,5 +203,22 @@ func TestPermissionRequest_BroadcastsEveryRequestOfAWaitingRun(t *testing.T) {
 		if event["type"] != "permission_request" || event["taskId"] != taskID {
 			t.Errorf("%s: expected permission_request for %s, got %v for %v", tool, taskID, event["type"], event["taskId"])
 		}
+	}
+}
+
+func postPermissionRequest(t *testing.T, r *chi.Mux, stageRunID, toolName, pattern string) {
+	t.Helper()
+	body := map[string]any{"stageRunId": stageRunID, "tool": toolName}
+	if pattern != "" {
+		body["pattern"] = pattern
+	}
+	b, _ := json.Marshal(body)
+	req := httptest.NewRequest(http.MethodPost, "/api/permission-requests", bytes.NewReader(b))
+	req.Header.Set("Content-Type", "application/json")
+	req = withAuth(t, req)
+	rr := httptest.NewRecorder()
+	r.ServeHTTP(rr, req)
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("create permission request: got %d, body %s", rr.Code, rr.Body.String())
 	}
 }

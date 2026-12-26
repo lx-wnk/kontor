@@ -116,6 +116,13 @@ func runComponents(runCtx context.Context, cancel context.CancelFunc, comps *Ser
 		})
 	}
 
+	if comps.Notify != nil {
+		g.Go(func() error {
+			comps.Notify.Run(gCtx)
+			return nil
+		})
+	}
+
 	if comps.SetupManager != nil {
 		g.Go(func() error {
 			// One minute: the limits themselves are minutes and hours, so the

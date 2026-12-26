@@ -123,7 +123,7 @@ The queue docked in the Ops board hub leaves out finished agents, so idle ones d
 
 **Settings** — five sections: General (appearance, notifications, updates, setup), Agents (spawners, also watch, projects, system prompts, pipeline defaults), Integrations (GitHub, Claude Code hooks, Obsidian, tracker, plugins, applications, memory), Access (MCP keys, grants, saved permissions, remotes) and Advanced (preview features, server, raw keys). Setup is a four-step dialog (Claude CLI, Connect the dashboard, Make a session controllable, Done), reachable from Settings › General › Setup and `Cmd+K`.
 
-**Integrations** — MCP endpoint with scoped tokens, MCP applications such as mail that can be [limited to chosen spawners](docs/guides/mcp.md#limiting-an-application-to-spawners) (Claude accounts), Obsidian vault ([guide](docs/guides/obsidian.md)), GitHub pull requests and issues on the GitHub page ([guide](docs/guides/github.md)), pluggable LLM adapters (OpenAI-compatible, Ollama, `anthropic`), Web Push, webhook and email notifications. Codex, Gemini and Junie CLI agents can be monitored opt-in.
+**Integrations** — MCP endpoint with scoped tokens, MCP applications such as mail that can be [limited to chosen spawners](docs/guides/mcp.md#limiting-an-application-to-spawners) (Claude accounts), Obsidian vault ([guide](docs/guides/obsidian.md)), GitHub pull requests and issues on the GitHub page ([guide](docs/guides/github.md)), pluggable LLM adapters (OpenAI-compatible, Ollama, `anthropic`), notifications on this computer, in the browser or to a webhook ([guide](docs/guides/notifications.md)). Codex, Gemini and Junie CLI agents can be monitored opt-in.
 
 **Security & permissions** — GitHub OAuth + JWT, scoped API keys, and one capability gate (allow / deny / ask) for spawned agents, memory, Obsidian and GitHub access. See [Security](docs/guides/security.md).
 
@@ -147,6 +147,7 @@ See [Architecture overview](docs/architecture/overview.md) for the full stack, p
 | [Desktop app](docs/guides/desktop.md) | macOS native shell |
 | [Troubleshooting](docs/guides/troubleshooting.md) | Restart, locked out, common issues |
 | [Obsidian vault](docs/guides/obsidian.md) | Local REST API setup and indexing |
+| [Notifications](docs/guides/notifications.md) | Events, desktop, browser push, webhook format and signature |
 | [GitHub integration](docs/guides/github.md) | Token, tracked pull requests and issues, excluded repositories, merge from dashboard |
 | [Architecture](docs/architecture/overview.md) | Stack, packages, data flow, pipeline |
 | [Shell statusline](docs/guides/statusline.md) | PS1 integration |
