@@ -289,15 +289,16 @@ func TestGetChanges_AnotherTaskUsesTheBranch(t *testing.T) {
 	other, err := taskRepo.Create(testCtx(t), repo.CreateTaskInput{Slug: "second", Title: "second", Cwd: f.repo, CurrentStage: "implementation", SourceBranch: &branch})
 	require.NoError(t, err)
 
-	for name, action := range f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)["actions"].(map[string]any) {
-		require.Equal(t, map[string]any{"enabled": false, "reason": "Another active task uses the branch feat/first. Wait until it has finished."}, action, name)
-	}
+	actions := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)["actions"].(map[string]any)
+	require.Equal(t, map[string]any{"enabled": false, "reason": `The task "second" uses the branch feat/first too. Wait until it has finished, or cancel it.`}, actions["followUp"])
+	require.Equal(t, "The worktree has 1 uncommitted file. Commit or remove them first.", actions["merge"].(map[string]any)["reason"], "the other task can't have the branch as long as it is checked out here")
+	require.Equal(t, true, actions["discard"].(map[string]any)["enabled"])
 
 	done := "done"
 	_, err = taskRepo.Update(testCtx(t), other.ID, repo.UpdateTaskInput{CurrentStage: &done})
 	require.NoError(t, err)
-	actions := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)["actions"].(map[string]any)
-	require.Equal(t, true, actions["discard"].(map[string]any)["enabled"])
+	actions = f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)["actions"].(map[string]any)
+	require.Equal(t, true, actions["followUp"].(map[string]any)["enabled"])
 }
 
 func TestGetChanges_SaysWhatGitSaid(t *testing.T) {

@@ -1079,3 +1079,35 @@ func TestFollowUp_ARefusalLeavesTheWaitingAgentAlone(t *testing.T) {
 		t.Fatal("the accepted follow-up didn't stop the agent")
 	}
 }
+
+// Without a worktree the check looked at the folder the server runs in, and
+// advised to reset and clean "", which is whatever folder the reader is in.
+func TestFollowUp_HalfCheckoutIgnoresTheServersFolder(t *testing.T) {
+	ctx := context.Background()
+	f := newFollowUpFixture(t, nil)
+	task := f.finishedTask(t, "removed", map[string]any{"half_checkout": "2026-12-26T23:00:00Z"})
+	runGit(t, f.repoDir, "worktree", "remove", "--force", *task.WorktreePath)
+	_, err := f.tasks.Update(ctx, task.ID, repo.UpdateTaskInput{ClearWorktreePath: true})
+	require.NoError(t, err)
+	mine := t.TempDir()
+	initRepo(t, mine)
+	require.NoError(t, os.WriteFile(filepath.Join(mine, "my-own-work.txt"), []byte("x"), 0o600))
+	t.Chdir(mine)
+
+	_, err = f.orch.FollowUp(ctx, task.ID, "again")
+	require.NoError(t, err)
+	require.NotContains(t, f.task(t, task.ID).Metadata, "half_checkout")
+}
+
+func TestFollowUp_SameBranchNameInAnotherRepository(t *testing.T) {
+	ctx := context.Background()
+	f := newFollowUpFixture(t, nil)
+	task := f.finishedTask(t, "both", nil)
+	elsewhere := t.TempDir()
+	initRepo(t, elsewhere)
+	_, err := f.tasks.Create(ctx, repo.CreateTaskInput{Slug: "other", Title: "other", Cwd: elsewhere, CurrentStage: "ready", SourceBranch: task.SourceBranch})
+	require.NoError(t, err)
+
+	_, err = f.orch.FollowUp(ctx, task.ID, "more")
+	require.NoError(t, err)
+}

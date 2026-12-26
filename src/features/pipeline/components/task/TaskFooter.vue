@@ -104,7 +104,7 @@ const CANCEL_CONFIRM = 'Click again to confirm: this stops the running agent and
           variant="secondary"
           :disabled="isActing || !a.enabled"
           :title="completeConfirm
-            ? 'Click again to confirm: this stops the running agent and marks the task done. A worktree with uncommitted or unpushed work stays on disk, but its work can then only be discarded. Mark Done stops the agent too and keeps Merge and Open pull request.'
+            ? 'Click again to confirm: this stops the running agent and marks the task done. A worktree with uncommitted or unpushed work stays on disk.'
             : (a.reason || 'The work landed outside the pipeline — mark this task done')"
           @click="onCompleteClick"
         >

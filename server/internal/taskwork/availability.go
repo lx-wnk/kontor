@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/worktree"
 )
 
@@ -56,22 +57,21 @@ type Blockers struct {
 
 // Availability says which actions are possible on t's work and why not. w is nil
 // when Resolve returned ErrNoWork. busy means an agent runs or is about to, or
-// the final push is under way. others is the number of other active tasks on the
-// branch: what they have committed so far is not t's work.
-func Availability(ctx context.Context, t *ent.Task, w *Work, busy bool, others int) Actions {
+// the final push is under way. other is what BranchUser returned.
+func Availability(ctx context.Context, t *ent.Task, w *Work, busy bool, other *ent.Task) Actions {
 	action := func(r *Refusal) Action {
 		if r == nil {
 			return Action{Enabled: true}
 		}
 		return Action{Reason: r.Message}
 	}
-	b := Check(ctx, t, w, busy, others)
+	b := Check(ctx, t, w, busy, other)
 	return Actions{FollowUp: action(b.FollowUp), Merge: action(b.Merge), PullRequest: action(b.PullRequest), Discard: action(b.Discard)}
 }
 
 // Check is Availability with the refusals themselves, for the writes. It is the
 // only place for these rules.
-func Check(ctx context.Context, t *ent.Task, w *Work, busy bool, others int) Blockers {
+func Check(ctx context.Context, t *ent.Task, w *Work, busy bool, other *ent.Task) Blockers {
 	landing := LandingOf(t)
 	switch {
 	case t.Kind == kindJob:
@@ -80,11 +80,12 @@ func Check(ctx context.Context, t *ent.Task, w *Work, busy bool, others int) Blo
 		return blockAll(unavailable("%s", discardedReason(ctx, t, landing)))
 	case busy:
 		return blockAll(&Refusal{Code: CodeBusy, Message: "An agent is working on this task or about to start. Stop it or wait until it has finished."})
-	case others > 0:
-		return blockAll(unavailable("Another active task uses the branch %s. Wait until it has finished.", worktree.CreateBranch(t.SourceBranch, t.Slug)))
 	}
 
 	b := Blockers{FollowUp: followUpBlocker(t)}
+	if b.FollowUp == nil && other != nil {
+		b.FollowUp = branchTaken(t, other)
+	}
 	var rest *Refusal
 	switch {
 	case landing != nil:
@@ -113,10 +114,62 @@ func Check(ctx context.Context, t *ent.Task, w *Work, busy bool, others int) Blo
 		b.PullRequest = b.Merge
 		return b
 	}
+	if other != nil {
+		// Only from a checkout of its own can the other task have added commits.
+		at, refusal := checkedOutElsewhere(ctx, t, w)
+		if refusal == nil && at != "" {
+			refusal = branchTaken(t, other)
+		}
+		if refusal != nil {
+			b.Merge, b.PullRequest = refusal, refusal
+			return b
+		}
+	}
 	state := stateBlocker(ctx, w)
 	b.Merge = mergeBlocker(ctx, t, w, state)
 	b.PullRequest = pullRequestBlocker(ctx, t, w, state)
 	return b
+}
+
+// BranchUser returns another active task that uses t's branch in the same
+// repository, or nil.
+func BranchUser(ctx context.Context, tasks repo.TaskRepo, t *ent.Task) (*ent.Task, error) {
+	others, err := tasks.ListActiveBySourceBranch(ctx, worktree.CreateBranch(t.SourceBranch, t.Slug), t.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, other := range others {
+		if other.Cwd == t.Cwd {
+			return other, nil
+		}
+		own, ownErr := git(ctx, t.Cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		theirs, err := git(ctx, other.Cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		if ownErr == nil && err == nil && own == theirs {
+			return other, nil
+		}
+	}
+	return nil, nil
+}
+
+func branchTaken(t, other *ent.Task) *Refusal {
+	return unavailable("The task %q uses the branch %s too. Wait until it has finished, or cancel it.", other.Title, worktree.CreateBranch(t.SourceBranch, t.Slug))
+}
+
+// checkedOutElsewhere returns the folder that has w's branch checked out when t
+// has no worktree. With one it is "": git allows a branch in one place only.
+func checkedOutElsewhere(ctx context.Context, t *ent.Task, w *Work) (string, *Refusal) {
+	if w.HasWorktree {
+		return "", nil
+	}
+	at, err := worktree.BranchCheckedOutAt(ctx, t.Cwd, w.Branch)
+	if err != nil {
+		return "", checkFailed(err)
+	}
+	// Git goes on listing a worktree whose folder was deleted by hand.
+	if _, err := os.Stat(at); errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	return at, nil
 }
 
 // worktreeFolderLeft reports whether something is at the worktree's path. A
@@ -256,12 +309,11 @@ func discardBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
 		if !w.CreatedByKontor {
 			return unavailable("There is nothing to remove: the worktree is gone, and %s was not created by Kontor.", w.Branch)
 		}
-		at, err := worktree.BranchCheckedOutAt(ctx, t.Cwd, w.Branch)
-		if err != nil {
-			return checkFailed(err)
+		at, refusal := checkedOutElsewhere(ctx, t, w)
+		if refusal != nil {
+			return refusal
 		}
-		// Git goes on listing a worktree whose folder was deleted by hand.
-		if _, err := os.Stat(at); at != "" && !errors.Is(err, os.ErrNotExist) {
+		if at != "" {
 			return &Refusal{Code: CodeWrongBranch, Message: fmt.Sprintf("%s is checked out in %s. Switch that folder to another branch first.", w.Branch, at)}
 		}
 		return nil

@@ -133,18 +133,18 @@ func (o *PipelineOrchestrator) reopenable(ctx context.Context, taskID string, ta
 	if err != nil {
 		return nil, nil, err
 	}
-	if refusal := taskwork.Check(ctx, task, nil, false, 0).FollowUp; refusal != nil {
+	if refusal := taskwork.Check(ctx, task, nil, false, nil).FollowUp; refusal != nil {
 		return nil, nil, refusal
 	}
 	runs, err := stageRuns.ListForTask(ctx, taskID)
 	if err != nil {
 		return nil, nil, err
 	}
-	others, err := tasks.CountActiveBySourceBranch(ctx, worktree.CreateBranch(task.SourceBranch, task.Slug), taskID)
+	other, err := taskwork.BranchUser(ctx, tasks, task)
 	if err != nil {
 		return nil, nil, err
 	}
-	if refusal := taskwork.Check(ctx, task, nil, o.stillWorking(task, runs), others).FollowUp; refusal != nil {
+	if refusal := taskwork.Check(ctx, task, nil, o.stillWorking(task, runs), other).FollowUp; refusal != nil {
 		return nil, nil, refusal
 	}
 	return task, runs, nil
@@ -292,7 +292,7 @@ func (o *PipelineOrchestrator) refuseHalfCheckout(ctx context.Context, task *ent
 func worktreeStamp(dir string) string {
 	info, err := os.Lstat(filepath.Join(dir, ".git"))
 	switch {
-	case errors.Is(err, os.ErrNotExist):
+	case dir == "" || errors.Is(err, os.ErrNotExist): // "" would be the server's own folder
 		return "gone"
 	case err != nil || info.IsDir(): // a main checkout, whose folder changes all the time
 		return "unknown"
