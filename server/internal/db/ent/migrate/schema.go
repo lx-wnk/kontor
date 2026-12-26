@@ -925,6 +925,7 @@ var (
 		{Name: "session_id", Type: field.TypeString, Nullable: true},
 		{Name: "session_name", Type: field.TypeString, Nullable: true},
 		{Name: "pid", Type: field.TypeInt, Nullable: true},
+		{Name: "pid_start", Type: field.TypeString, Nullable: true},
 		{Name: "status", Type: field.TypeString, Default: "pending"},
 		{Name: "iteration", Type: field.TypeInt, Default: 0},
 		{Name: "output", Type: field.TypeJSON, Nullable: true},
@@ -949,7 +950,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "stage_runs_tasks_stage_runs",
-				Columns:    []*schema.Column{StageRunsColumns[19]},
+				Columns:    []*schema.Column{StageRunsColumns[20]},
 				RefColumns: []*schema.Column{TasksColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -958,7 +959,7 @@ var (
 			{
 				Name:    "stagerun_status",
 				Unique:  false,
-				Columns: []*schema.Column{StageRunsColumns[5]},
+				Columns: []*schema.Column{StageRunsColumns[6]},
 			},
 			{
 				Name:    "stagerun_session_id",
@@ -968,17 +969,17 @@ var (
 			{
 				Name:    "stagerun_task_id_stage_iteration",
 				Unique:  false,
-				Columns: []*schema.Column{StageRunsColumns[19], StageRunsColumns[1], StageRunsColumns[6]},
+				Columns: []*schema.Column{StageRunsColumns[20], StageRunsColumns[1], StageRunsColumns[7]},
 			},
 			{
 				Name:    "stagerun_task_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{StageRunsColumns[19], StageRunsColumns[18]},
+				Columns: []*schema.Column{StageRunsColumns[20], StageRunsColumns[19]},
 			},
 			{
 				Name:    "stagerun_task_id",
 				Unique:  true,
-				Columns: []*schema.Column{StageRunsColumns[19]},
+				Columns: []*schema.Column{StageRunsColumns[20]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "status = 'running'",
 				},
