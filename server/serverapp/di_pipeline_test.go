@@ -11,6 +11,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/heldquestion"
+	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/planusage"
 	"github.com/lx-wnk/kontor/server/internal/secretbox"
 	"github.com/lx-wnk/kontor/server/internal/settings"
@@ -37,22 +38,30 @@ func TestAppHomeRoot(t *testing.T) {
 	}
 }
 
-// The event is all an open page and the notification sender learn about the
-// waiting task, so it has to say that the task cannot start any more.
-func TestCancellingATaskReportsItsDependentAsUnableToStart(t *testing.T) {
-	ctx := t.Context()
-	bundle, err := db.Open(":memory:")
+// testOrchestrator is the orchestrator the server runs, on a database file: with
+// one in memory, reads would wait for an open write.
+func testOrchestrator(t *testing.T) (*db.DBBundle, *pipeline.PipelineOrchestrator, *sse.TaskBroadcaster) {
+	t.Helper()
+	bundle, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = bundle.Close() })
 	box, err := secretbox.New(make([]byte, 32))
 	require.NoError(t, err)
 	svc := settings.New(settingsRepoAdapter{inner: repo.NewAppSettingRepo(bundle.Client)}, box)
-	require.NoError(t, svc.Load(ctx))
+	require.NoError(t, svc.Load(t.Context()))
 	events := sse.NewTaskBroadcaster(sse.NewBroadcaster())
 	pct := func() int { return 0 }
 	orch, err := provideOrchestrator(config.Config{}, svc, bundle.Client, bundle.WriteClient, events, nil, nil, nil, nil, repo.NewMemoryRepo(bundle.Client, bundle.WriteClient), nil, nil,
 		repo.NewApplicationSecretRepo(bundle.Client, box), planusage.NewStore(), pct, pct, heldquestion.New(nil), nil)
 	require.NoError(t, err)
+	return bundle, orch, events
+}
+
+// The event is all an open page and the notification sender learn about the
+// waiting task, so it has to say that the task cannot start any more.
+func TestCancellingATaskReportsItsDependentAsUnableToStart(t *testing.T) {
+	ctx := t.Context()
+	bundle, orch, events := testOrchestrator(t)
 
 	tasks := repo.NewTaskRepo(bundle.Client)
 	first, err := tasks.Create(ctx, repo.CreateTaskInput{Slug: "first", Title: "First", Cwd: "/tmp"})
@@ -79,4 +88,26 @@ func TestCancellingATaskReportsItsDependentAsUnableToStart(t *testing.T) {
 			t.Fatal("no event for the dependent task")
 		}
 	}
+}
+
+// The last event of a run is what an open page keeps showing, so it must not
+// carry the stage from before.
+func TestATransitionReportsTheNewStage(t *testing.T) {
+	ctx := t.Context()
+	bundle, orch, events := testOrchestrator(t)
+	task, err := repo.NewTaskRepo(bundle.Client).Create(ctx, repo.CreateTaskInput{Slug: "a", Title: "A", Cwd: t.TempDir(), CurrentStage: "ready"})
+	require.NoError(t, err)
+
+	frames := events.Subscribe()
+	defer events.Unsubscribe(frames)
+	_, err = orch.ProgressTask(ctx, task.ID, nil)
+	require.NoError(t, err)
+	last := ""
+	for len(frames) > 0 {
+		last = string(<-frames)
+	}
+	task, err = repo.NewTaskRepo(bundle.Client).GetByID(ctx, task.ID)
+	require.NoError(t, err)
+	require.NotEqual(t, "ready", task.CurrentStage)
+	require.Contains(t, last, `"currentStage":"`+task.CurrentStage+`"`)
 }

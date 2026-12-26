@@ -427,7 +427,7 @@ func TestFollowUp_LateCleanupLeavesTheReopenedTaskAlone(t *testing.T) {
 	var events []string
 	f := newFollowUpFixture(t, func(o *pipeline.OrchestratorOptions) {
 		o.HasUnpushedWorkFn = func(context.Context, *ent.Task) bool { return false }
-		o.OnTaskChanged = func(_, kind string, _ any) { events = append(events, kind) }
+		o.OnTaskChanged = func(_, kind string) { events = append(events, kind) }
 	})
 	task := f.finishedTask(t, "late-cleanup", nil)
 	run, err := f.orch.FollowUp(ctx, task.ID, "more")

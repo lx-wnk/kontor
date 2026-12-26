@@ -164,6 +164,14 @@ Notifications *On this computer* are handed to the operating system (`osascript`
 - The token is stored encrypted at rest (see section 2). It is decrypted in memory for the call.
 - **Transfer basis:** Anthropic PBC is a US entity covered by the EU–US Data Privacy Framework (DPF) where applicable.
 
+### Pull requests of tasks (`gh` and `git`)
+
+- Used with the GitHub CLI you logged in yourself; Kontor passes no token of its own
+- **Open pull request** and **Push update** push the task's branch to `origin` and send the pull request's title and text to GitHub. With `git.allowPush` on, a finished task does this by itself
+- Opening a task that has a pull request asks GitHub for its state and checks, again every 30 seconds while checks run
+- **Request changes** on such a task fetches its branch from `origin`
+- **Send failing checks to the agent** downloads excerpts of the checks' logs and puts them, with known secrets masked, into the agent's prompt, so they reach the agent's model provider
+
 ### Issue-tracker import (Jira / GitHub)
 
 - If you paste a GitHub or Jira issue reference into the **Import from issue** field and click **Fetch**, the dashboard sends the configured GitHub personal-access token or Jira API token, together with the issue reference, to `api.github.com` or your Jira Cloud tenant (`*.atlassian.net`) to resolve the issue.
@@ -190,7 +198,7 @@ The following is explicitly absent from the codebase and has been grep-verified 
 - No advertising identifiers
 - No background sync to any cloud service
 
-Apart from the update check, the dashboard makes no outbound network connections unless you configure an integration in section 3 — this now explicitly includes the issue-tracker import feature (GitHub / Jira), which is opt-in and only triggered when you fetch an issue.
+Apart from the update check and the pull requests of tasks, the dashboard makes no outbound network connections unless you configure an integration in section 3 — this now explicitly includes the issue-tracker import feature (GitHub / Jira), which is opt-in and only triggered when you fetch an issue.
 
 ---
 
