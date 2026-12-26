@@ -91,7 +91,12 @@ func localAgent(pid int) sdk.Agent {
 
 func callControl(t *testing.T, h apierr.HandlerFunc, pid int, sessionID string) (int, map[string]any) {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(fmt.Sprintf(`{"sessionId":%q}`, sessionID)))
+	return callControlWith(t.Context(), t, h, pid, sessionID)
+}
+
+func callControlWith(ctx context.Context, t *testing.T, h apierr.HandlerFunc, pid int, sessionID string) (int, map[string]any) {
+	t.Helper()
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/", strings.NewReader(fmt.Sprintf(`{"sessionId":%q}`, sessionID)))
 	req.SetPathValue("pid", strconv.Itoa(pid))
 	rec := httptest.NewRecorder()
 	apierr.ErrorMiddleware(h)(rec, req)
@@ -393,6 +398,107 @@ func TestInterrupt_EndsTheTurnAndEmptiesTheInputBox(t *testing.T) {
 	require.Empty(t, *calls)
 }
 
+// Claude Code takes many control characters that arrive together for a paste and drops them.
+func TestInterrupt_PausesBetweenTheClearingKeys(t *testing.T) {
+	pid := startSession(t, bridgedScript)
+	h := newControl(t, localAgent(pid))
+	recordTmux(t, pid)
+	onEscape(func() {
+		writeRecord(t, os.Getenv("HOME"), pid, map[string]any{"sessionId": controlSession, "status": "idle", "statusUpdatedAt": 2})
+	})
+	var at []time.Time
+	next := tmuxRunner
+	tmuxRunner = func(ctx context.Context, args ...string) error {
+		at = append(at, time.Now())
+		return next(ctx, args...)
+	}
+	callControl(t, h.Interrupt, pid, controlSession)
+	require.Len(t, at, 1+len(clearCalls))
+	for i := 2; i < len(at); i++ {
+		require.GreaterOrEqual(t, at[i].Sub(at[i-1]), 50*time.Millisecond)
+	}
+}
+
+func TestInterrupt_FinishesWhenTheBrowserGoesAway(t *testing.T) {
+	pid := startSession(t, bridgedScript)
+	h := newControl(t, localAgent(pid))
+	calls := recordTmux(t, pid)
+	ctx, cancel := context.WithCancel(t.Context())
+	onEscape(func() {
+		cancel()
+		writeRecord(t, os.Getenv("HOME"), pid, map[string]any{"sessionId": controlSession, "status": "idle", "statusUpdatedAt": 2})
+	})
+	next := tmuxRunner
+	tmuxRunner = func(ctx context.Context, args ...string) error {
+		if ctx.Err() != nil {
+			return ctx.Err() // as exec does
+		}
+		return next(ctx, args...)
+	}
+	callControlWith(ctx, t, h.Interrupt, pid, controlSession)
+	require.Equal(t, append([][]string{escapeCall}, clearCalls...), *calls)
+}
+
+// "shell": the turn is over, a command it left in the background still runs.
+func TestInterrupt_TakesShellForTheEndOfTheTurn(t *testing.T) {
+	pid := startSession(t, bridgedScript)
+	h := newControl(t, localAgent(pid))
+	calls := recordTmux(t, pid)
+	onEscape(func() {
+		writeRecord(t, os.Getenv("HOME"), pid, map[string]any{"sessionId": controlSession, "status": "shell", "statusUpdatedAt": 2})
+	})
+	code, body := callControl(t, h.Interrupt, pid, controlSession)
+	require.Equal(t, http.StatusOK, code, body)
+	require.Equal(t, append([][]string{escapeCall}, clearCalls...), *calls)
+
+	*calls = nil
+	code, _ = callControl(t, h.Interrupt, pid, controlSession)
+	require.Equal(t, http.StatusConflict, code)
+	require.Empty(t, *calls)
+}
+
+func TestInterrupt_SaysWhenTheSessionEnds(t *testing.T) {
+	pid := startSession(t, bridgedScript)
+	h := newControl(t, localAgent(pid))
+	h.grace = 2 * time.Second
+	calls := recordTmux(t, pid)
+	onEscape(func() { require.NoError(t, syscall.Kill(pid, syscall.SIGKILL)) })
+	code, body := callControl(t, h.Interrupt, pid, controlSession)
+	require.Equal(t, http.StatusConflict, code)
+	require.Contains(t, body["error"], "ended")
+	require.Equal(t, [][]string{escapeCall}, *calls)
+}
+
+func TestInterrupt_DoesNotWaitForAnotherSession(t *testing.T) {
+	slow, quick := startSession(t, bridgedScript), startSession(t, bridgedScript)
+	h := newControl(t, localAgent(slow), localAgent(quick))
+	h.rescan = func() {}
+	recordTmux(t, slow)
+	recordTmux(t, quick)
+	h.grace = 2 * time.Second
+	sent := make(chan struct{})
+	first := true
+	onEscape(func() {
+		if first {
+			first = false // this session never reports an end
+			close(sent)
+			return
+		}
+		writeRecord(t, os.Getenv("HOME"), quick, map[string]any{"sessionId": controlSession, "status": "idle", "statusUpdatedAt": 2})
+	})
+	done := make(chan struct{})
+	go func() { defer close(done); callControl(t, h.Interrupt, slow, controlSession) }()
+	<-sent
+	code, body := callControl(t, h.Interrupt, quick, controlSession)
+	require.Equal(t, http.StatusOK, code, body)
+	select {
+	case <-done:
+		t.Fatal("it waited for the other session")
+	default:
+	}
+	<-done
+}
+
 func TestInterrupt_LeavesTheInputBoxToAQueuedMessage(t *testing.T) {
 	pid := startSession(t, bridgedScript)
 	h := newControl(t, localAgent(pid))
@@ -414,6 +520,7 @@ func TestInterrupt_SaysWhenTheTurnGoesOn(t *testing.T) {
 	code, body := callControl(t, h.Interrupt, pid, controlSession)
 	require.Equal(t, http.StatusConflict, code)
 	require.Contains(t, body["error"], "still working")
+	require.Contains(t, body["error"], "input box", "the turn may end later and put the prompt back")
 	require.Equal(t, [][]string{escapeCall}, *calls)
 }
 

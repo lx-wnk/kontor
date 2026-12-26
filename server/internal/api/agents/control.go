@@ -28,11 +28,16 @@ const (
 	controlPoll  = 50 * time.Millisecond
 	// inputSettle gives Claude Code time to draw the prompt it puts back.
 	inputSettle = 150 * time.Millisecond
+	// clearInputGap keeps the clearInputKeys apart.
+	clearInputGap = 50 * time.Millisecond
+	// interruptTimeout bounds what goes on after the client has left.
+	interruptTimeout = 15 * time.Second
 )
 
 // clearInputKeys empties Claude Code's input box, does nothing in an empty one,
 // and Ctrl+Y brings the text back. One Ctrl+U deletes one line or one line break,
-// so this covers 50 lines; more than about 60 at once are taken for a paste.
+// so this covers 50 lines. Claude Code drops more than about 60 that arrive
+// together as a paste, hence the small groups and clearInputGap.
 var clearInputKeys = func() []string {
 	lines := strings.Repeat("\x15", 20)
 	return []string{lines, lines, lines, lines, lines, "\x0b"} // Ctrl+K: what is behind the cursor
@@ -50,8 +55,9 @@ type ControlHandler struct {
 	rescan     func()
 	startToken func(pid int) string
 	grace      time.Duration
-	// interrupting lets one Escape finish before the next is considered.
-	interrupting sync.Mutex
+	// interrupting holds a *sync.Mutex per pid: one Escape finishes before the
+	// next for the same session is considered.
+	interrupting sync.Map
 }
 
 // NewControlHandler creates a ControlHandler. getAgents must scan afresh, and
@@ -167,16 +173,24 @@ func (h *ControlHandler) control(w http.ResponseWriter, r *http.Request, act fun
 var errUnconfirmed = apierr.NewAppError(http.StatusConflict,
 	"Kontor can't tell for sure that this process runs this session, so it sent nothing. Use the session's terminal.")
 
+// turnOver reports whether status says that no turn runs. With "shell" only a
+// command the turn left in the background still does.
+func turnOver(status string) bool { return status == "idle" || status == "shell" }
+
 func (h *ControlHandler) interrupt(ctx context.Context, t target) error {
-	h.interrupting.Lock()
-	defer h.interrupting.Unlock()
 	pid := t.agent.PID
+	lock, _ := h.interrupting.LoadOrStore(pid, &sync.Mutex{})
+	lock.(*sync.Mutex).Lock()
+	defer lock.(*sync.Mutex).Unlock()
+	// A client that leaves after the Escape must not leave the prompt in the input box.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), interruptTimeout)
+	defer cancel()
 	errNoChannel := apierr.NewAppError(http.StatusConflict, "Kontor can't type into this session. Press Esc in its terminal.")
 	if namesTmuxPane(pid) && !bridgeConfirmsParent(pid) {
 		return errNoChannel // a crashed bridge's file: the pane may be another session's by now
 	}
 	before, _ := t.session()
-	if before.Status == "idle" || before.Status == "" && !t.agent.Working {
+	if turnOver(before.Status) || before.Status == "" && !t.agent.Working {
 		// Escape on an idle session opens Claude Code's Rewind menu.
 		return apierr.NewAppError(http.StatusConflict, "This session is not working, so there is nothing to interrupt.")
 	}
@@ -194,26 +208,38 @@ func (h *ControlHandler) interrupt(ctx context.Context, t target) error {
 		return nil // an older Claude Code, which does not report when its turn ends
 	}
 
+	errEnded := apierr.NewAppError(http.StatusConflict, "The session ended while Kontor was interrupting it.")
+	alive := func() bool { return proc.IsPidAlive(pid) && t.sameProcess() }
 	after := before
 	for deadline := time.Now().Add(h.grace); after.Status == before.Status && after.StatusUpdatedAt == before.StatusUpdatedAt; {
 		if time.Now().After(deadline) {
-			return apierr.NewAppError(http.StatusConflict, "Esc was sent, but the session is still working. Interrupt it again, or look at its terminal.")
+			return apierr.NewAppError(http.StatusConflict, "Esc was sent, but the session is still working. Interrupt it again, or look at its terminal: "+
+				"if the turn ends later, your prompt may be back in the input box and would go along with your next message.")
 		}
 		time.Sleep(controlPoll)
+		if !alive() {
+			return errEnded
+		}
 		if now, _ := t.session(); now.Status != "" { // not while the record is being written
 			after = now
 		}
 	}
-	if after.Status != "idle" {
+	if !turnOver(after.Status) {
 		return nil // a message queued in the terminal has started the next turn
 	}
 	// A prompt Claude had not answered yet is back in the input box, and the next
 	// message from Kontor would be sent along with it.
 	time.Sleep(inputSettle)
-	if !t.confirmed() {
-		return nil
+	if !alive() {
+		return errEnded
 	}
-	for _, keys := range clearInputKeys {
+	if !t.confirmed() {
+		return nil // it moved on to another session, say with /clear
+	}
+	for i, keys := range clearInputKeys {
+		if i > 0 {
+			time.Sleep(clearInputGap)
+		}
 		if _, err := h.manager.SendAnswerKeys(ctx, pid, []string{keys}); err != nil {
 			return apierr.NewAppError(http.StatusBadGateway, "The turn was interrupted, but its prompt may still be in the session's input box: "+err.Error())
 		}
