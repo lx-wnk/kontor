@@ -64,9 +64,12 @@ func (h *Handler) land(w http.ResponseWriter, r *http.Request, act func(context.
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "invalid JSON")
 	}
-	task, err := h.taskForGit(r)
+	task, err := h.taskRepo.GetByID(r.Context(), chi.URLParam(r, "id"))
+	if ent.IsNotFound(err) {
+		return apierr.ErrNotFound
+	}
 	if err != nil {
-		return err
+		return fmt.Errorf("tasks.land: %w", err)
 	}
 	err = act(r.Context(), task, req)
 	// After a failure too: a failed gh call is recorded on the task.

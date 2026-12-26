@@ -48,13 +48,15 @@ func (h *Handler) taskForGit(r *http.Request) (*ent.Task, error) {
 		}
 		return nil, fmt.Errorf("get task: %w", err)
 	}
-	if err := confineToHome(task.Cwd); err != nil {
-		return nil, err
+	// Outside a repository git reads nothing, and the reply says so.
+	dir, err := taskwork.Dir(r.Context(), task)
+	if errors.Is(err, taskwork.ErrNoWork) {
+		dir = task.Cwd
+	} else if err != nil {
+		return nil, fmt.Errorf("find task folder: %w", err)
 	}
-	if task.WorktreePath != nil && *task.WorktreePath != "" {
-		if err := confineToHome(*task.WorktreePath); err != nil {
-			return nil, err
-		}
+	if err := confineToHome(dir); err != nil {
+		return nil, err
 	}
 	return task, nil
 }
