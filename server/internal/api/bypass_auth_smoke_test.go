@@ -2,10 +2,12 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	obsidianapp "github.com/lx-wnk/kontor/server/internal/apps/obsidian"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -44,9 +46,11 @@ import (
 	histsvc "github.com/lx-wnk/kontor/server/internal/history"
 	"github.com/lx-wnk/kontor/server/internal/memory"
 	"github.com/lx-wnk/kontor/server/internal/merger"
+	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/plugin"
 	refinesvc "github.com/lx-wnk/kontor/server/internal/refine"
+	"github.com/lx-wnk/kontor/server/internal/serverask"
 	"github.com/lx-wnk/kontor/server/internal/sse"
 	"github.com/lx-wnk/kontor/server/internal/webpush"
 )
@@ -99,7 +103,7 @@ func buildBypassRouter(t *testing.T) http.Handler {
 		Config: RouterConfig{
 			BypassAuth:        true,
 			IsLoopback:        true,
-			HooksSecret:       "test-hooks-secret-please-ignore-32b",
+			HooksSecret:       testHooksSecret,
 			SpawnRateLimit:    5,
 			SpawnRateWindowMs: 60000,
 			// Defang the per-IP limiter: the walk fires 100+ requests from one IP
@@ -273,6 +277,9 @@ func bypassSkip(method, pattern string) bool {
 		pattern == "/api/spawners/stream", pattern == "/api/projects/stream",
 		pattern == "/api/cloud-sessions/stream": // long-lived SSE
 		return true
+	case pattern == "/api/pairing", pattern == "/api/hooks/permission/respond",
+		pattern == "/api/capabilities/decisions/respond": // a paired browser only, see TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts
+		return true
 	case method == http.MethodDelete && pattern == "/api/me": // account deletion disabled in bypass mode (by design)
 		return true
 	}
@@ -424,42 +431,104 @@ func TestBypassAuth_NoProtectedRouteReturnsAuthError(t *testing.T) {
 	t.Logf("bypass-auth smoke: %d protected routes checked, none returned 401/403", checked)
 }
 
-// The permission bridge is not mounted under DASHBOARD_AUTH=none. Its premise is
-// that a human weighs a tool call before it runs; with JWT off, the remaining
-// gates are loopback and an Origin header any non-browser process sets for
-// itself — and a hook allow short-circuits Claude Code's own evaluation,
-// including the user's deny rules. The golden route file records the absence,
-// but only as a list; this says why it is there.
-func TestBypassAuth_DoesNotMountThePermissionBridgeDecisions(t *testing.T) {
-	// Asserted against the route table, not a response code: an unregistered
-	// POST falls through to the SPA catch-all, which answers 301, so driving a
-	// request cannot tell "absent" from "mounted and redirecting".
-	routes, ok := buildBypassRouter(t).(chi.Routes)
-	if !ok {
-		t.Fatal("NewRouter did not return a chi.Routes")
+// Without a login, loopback and an Origin header any process can set are all that
+// guard the API, and an agent could approve its own tool call with curl. The two
+// routes that release one therefore also need a paired browser.
+func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
+	asker := &recordingResolver{}
+	router, secret := buildGatedRouter(t, asker)
+	code, _, err := pairing.NewCode(secret, "13120")
+	if err != nil {
+		t.Fatal(err)
 	}
-	mounted := map[string]bool{}
-	if err := chi.Walk(routes, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
-		mounted[method+" "+route] = true
-		return nil
-	}); err != nil {
-		t.Fatalf("chi.Walk: %v", err)
+	pair := send(router, http.MethodPost, "/api/pairing", `{"code":"`+code+`"}`, nil)
+	var body struct{ Token string }
+	if err := json.Unmarshal(pair.Body.Bytes(), &body); err != nil || pair.Code != http.StatusOK {
+		t.Fatalf("pairing = %d %s", pair.Code, pair.Body)
+	}
+	cookie := pair.Result().Cookies()[0]
+	paired := func(r *http.Request) {
+		r.AddCookie(cookie)
+		r.Header.Set(pairing.TokenHeader, body.Token)
 	}
 
-	if mounted["POST /api/hooks/permission/respond"] {
-		t.Error("POST /api/hooks/permission/respond is mounted under bypass — any local process could answer a prompt")
+	refused := map[string]struct {
+		edit func(*http.Request)
+		want int
+	}{
+		"nothing":         {nil, http.StatusUnauthorized},
+		"the hook secret": {func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+testHooksSecret) }, http.StatusUnauthorized},
+		"the cookie only": {func(r *http.Request) { r.AddCookie(cookie) }, http.StatusUnauthorized},
+		"the token only":  {func(r *http.Request) { r.Header.Set(pairing.TokenHeader, body.Token) }, http.StatusUnauthorized},
+		"no Origin":       {func(r *http.Request) { paired(r); r.Header.Del("Origin") }, http.StatusForbidden},
+		"another Origin":  {func(r *http.Request) { paired(r); r.Header.Set("Origin", "http://127.0.0.1:4444") }, http.StatusForbidden},
 	}
-	// Arming stays: under bypass it reaches AskUserQuestion only, which the
-	// handler enforces (TestQuestionsOnlyBridgeNeverHoldsAToolCall).
-	if !mounted["POST /api/hooks/permission/arm"] {
-		t.Error("arming is gone under bypass; questions could not reach the dashboard")
+	for _, path := range []string{"/api/hooks/permission/respond", "/api/capabilities/decisions/respond"} {
+		for name, tc := range refused {
+			if got := send(router, http.MethodPost, path, `{"id":"x","decision":"allow"}`, tc.edit).Code; got != tc.want {
+				t.Errorf("%s with %s = %d, want %d", path, name, got, tc.want)
+			}
+		}
 	}
-	// The ingress stays: without arming nothing is held, so it answers "no
-	// decision" and the session falls back to its terminal prompt, which the
-	// dashboard still reports.
-	if !mounted["POST /api/hooks/permission"] {
-		t.Error("the PreToolUse ingress was removed too; the bridge must degrade, not disappear")
+	if asker.calls != 0 {
+		t.Fatalf("a refused request reached the asker %d times", asker.calls)
 	}
+
+	if got := send(router, http.MethodPost, "/api/hooks/permission/respond", `{"id":"x","decision":"allow"}`, paired).Code; got != http.StatusConflict {
+		t.Errorf("paired: %d, want the handler's answer that nothing is held", got)
+	}
+	send(router, http.MethodPost, "/api/capabilities/decisions/respond", `{"id":"x","decision":"allow"}`, paired)
+	if asker.calls != 1 {
+		t.Error("a paired browser did not reach the asker")
+	}
+}
+
+// The code must not be obtainable over HTTP, or an agent could pair itself.
+func TestBypassAuth_ThePairingRouteHandsOutNoCode(t *testing.T) {
+	router, _ := buildGatedRouter(t, nil)
+	if got := strings.TrimSpace(send(router, http.MethodGet, "/api/pairing", "", nil).Body.String()); got != `{"paired":false,"redeemed":false}` {
+		t.Errorf("GET /api/pairing = %s", got)
+	}
+}
+
+type recordingResolver struct{ calls int }
+
+func (r *recordingResolver) SetOnChange(func()) {}
+func (r *recordingResolver) Resolve(string, string) (serverask.Pending, error) {
+	r.calls++
+	return serverask.Pending{}, nil
+}
+
+const testHooksSecret = "test-hooks-secret-please-ignore-32b"
+
+// buildGatedRouter is the no-login router of a Kontor on port 13120.
+func buildGatedRouter(t *testing.T, asker *recordingResolver) (http.Handler, string) {
+	t.Helper()
+	secret := filepath.Join(t.TempDir(), "secret")
+	deps := RouterDeps{
+		Ctx:              t.Context(),
+		Config:           RouterConfig{BypassAuth: true, IsLoopback: true, HooksSecret: testHooksSecret},
+		AgentBroadcaster: sse.NewBroadcaster(),
+		Merger:           merger.New(),
+		Pairing:          pairing.New(secret, "13120"),
+	}
+	if asker != nil {
+		deps.CapabilityAsker = asker
+	}
+	return NewRouter(deps), secret
+}
+
+func send(h http.Handler, method, path, body string, edit func(*http.Request)) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	r.Host = "127.0.0.1:13120"
+	r.Header.Set("Origin", "http://127.0.0.1:13120")
+	r.Header.Set("Content-Type", "application/json")
+	if edit != nil {
+		edit(r)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
 }
 
 // The cloud session and routine routes mount inside the group that applies

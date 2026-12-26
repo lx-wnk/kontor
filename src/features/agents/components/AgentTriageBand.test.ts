@@ -2,13 +2,18 @@ import type { PermissionItem } from '@/composables/usePendingPermissions'
 import type { PendingCapabilityDecision, PendingPermission, PendingToolUse } from '@/sdk.generated'
 import type { Agent } from '@/types'
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { usePairing } from '@/composables/usePairing'
 import { toast } from '@/composables/useToast'
 import AgentTriageBand from './AgentTriageBand.vue'
 
 vi.mock('@/composables/useToast', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
+
+beforeEach(() => {
+  usePairing().paired.value = true
+})
 
 afterEach(() => {
   vi.clearAllMocks()
@@ -202,19 +207,19 @@ describe('agentTriageBand all-clear state', () => {
 
 describe('agentTriageBand permission bridge', () => {
   function perm(o: Partial<PendingPermission> = {}): PendingPermission {
-    return { id: 'req-1', tool: 'Bash', pattern: 'npm publish', requestedAt: new Date().toISOString(), ...o }
+    return { id: 'req-1', tool: 'Bash', pattern: 'npm publish', requestedAt: new Date().toISOString(), input: [{ name: 'command', value: o.pattern ?? 'npm publish' }], ...o }
   }
 
   // The bridge's own controls. Matched by test id rather than by label text:
   // the pipeline bar and the standing-rule button both spell "Allow" too.
   function bridgeButtons(wrapper: ReturnType<typeof mountBand>) {
     return [
-      ...wrapper.findAll('[data-testid="permission-decide-allow"]'),
-      ...wrapper.findAll('[data-testid="permission-decide-deny"]'),
+      ...wrapper.findAll('[data-testid="held-allow"]'),
+      ...wrapper.findAll('[data-testid="held-deny"]'),
     ]
   }
 
-  // A held PreToolUse hook call is the live decision: answering it releases the
+  // A held prompt is the live decision: answering it releases the
   // run, so the card offers both directions rather than a rule for next time.
   it('offers Allow and Deny for an agent whose prompt the bridge holds', () => {
     const wrapper = mountBand(makeAgent({ heldPermissions: [perm()] }))
@@ -243,7 +248,7 @@ describe('agentTriageBand permission bridge', () => {
     const wrapper = mountBand(makeAgent({
       heldPermissions: [perm({ id: 'a' }), perm({ id: 'b', pattern: 'rm -rf /tmp/x' })],
     }))
-    expect(wrapper.findAll('[data-testid="permission-decide-allow"]')).toHaveLength(2)
+    expect(wrapper.findAll('[data-testid="held-allow"]')).toHaveLength(2)
     expect(wrapper.text()).toContain('rm -rf /tmp/x')
   })
 
@@ -256,25 +261,6 @@ describe('agentTriageBand permission bridge', () => {
     }))
     expect(wrapper.text()).toContain('npm publish')
     expect(wrapper.text()).not.toContain('/etc/passwd')
-  })
-
-  // The terminal is already asking, so there is nothing here to answer — only a
-  // rule for future runs, which is what the older control always did.
-  it('offers to intercept the next prompt once this one reached the terminal', () => {
-    const wrapper = mountBand(makeAgent({
-      awaitingTerminalPermission: true,
-      pendingToolUse: toolUse({ id: 'tu_b', tool: 'Bash', pattern: 'npm publish' }),
-    }))
-    expect(wrapper.find('[data-testid="permission-arm"]').exists()).toBe(true)
-  })
-
-  it('offers no interception control for a session already armed', () => {
-    const wrapper = mountBand(makeAgent({
-      awaitingTerminalPermission: true,
-      permissionBridgeArmed: true,
-      pendingToolUse: toolUse({ id: 'tu_b', tool: 'Bash', pattern: 'npm publish' }),
-    }))
-    expect(wrapper.find('[data-testid="permission-arm"]').exists()).toBe(false)
   })
 
   it('offers the standing rule, not a live decision, once the prompt reached the terminal', () => {
@@ -306,53 +292,9 @@ describe('agentTriageBand permission bridge', () => {
     const wrapper = mountBand(makeAgent({
       heldPermissions: [perm({ deniedBy: 'Bash(rm:*)', pattern: 'rm -rf /tmp/x' })],
     }))
-    expect(wrapper.findAll('[data-testid="permission-decide-allow"]')).toHaveLength(0)
-    expect(wrapper.findAll('[data-testid="permission-decide-deny"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="held-allow"]')).toHaveLength(0)
+    expect(wrapper.findAll('[data-testid="held-deny"]')).toHaveLength(1)
     expect(wrapper.get('[data-testid="permission-denied-by-rule"]').text()).toContain('Bash(rm:*)')
-  })
-
-  // PatternElided mirrors ValueElided/ContextElided on the capability card: a
-  // truncated pattern must read as truncated, not as a complete command.
-  it('renders a visible truncation marker for an elided pattern', () => {
-    const wrapper = mountBand(makeAgent({
-      heldPermissions: [perm({ pattern: 'npm publish --access publ', patternElided: 42 })],
-    }))
-    const marker = wrapper.get('[data-testid="pattern-elided"]')
-    expect(marker.text()).toBe('…')
-    expect(marker.attributes('title')).toContain('42')
-  })
-
-  it('renders no truncation marker when the pattern was not cut', () => {
-    const wrapper = mountBand(makeAgent({ heldPermissions: [perm()] }))
-    expect(wrapper.find('[data-testid="pattern-elided"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('npm publish')
-  })
-
-  // DeniedByElided: the deny-rule text is the reason a human reads to
-  // understand a refusal, so a cut there is as deceptive as a cut pattern.
-  it('renders a visible truncation marker for an elided deny rule', () => {
-    const wrapper = mountBand(makeAgent({
-      heldPermissions: [perm({ deniedBy: 'Bash(rm:*', deniedByElided: 7 })],
-    }))
-    const marker = wrapper.get('[data-testid="denied-by-elided"]')
-    expect(marker.text()).toBe('…')
-    expect(marker.attributes('title')).toContain('7')
-  })
-
-  it('renders no truncation marker when the deny rule was not cut', () => {
-    const wrapper = mountBand(makeAgent({
-      heldPermissions: [perm({ deniedBy: 'Bash(rm:*)' })],
-    }))
-    expect(wrapper.find('[data-testid="denied-by-elided"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="permission-denied-by-rule"]').text()).toContain('Bash(rm:*)')
-  })
-
-  // Splitting the label around the pattern (for the marker) must not leave
-  // stray whitespace behind when the field is absent — the untouched case
-  // renders character for character what a single interpolation produced.
-  it('renders the pattern label byte-identically when nothing was cut', () => {
-    const wrapper = mountBand(makeAgent({ heldPermissions: [perm()] }))
-    expect(wrapper.html()).toContain('>Bash(npm publish)<')
   })
 
   // Only the covered request loses its Allow: a batch holds several calls and
@@ -361,35 +303,22 @@ describe('agentTriageBand permission bridge', () => {
     const wrapper = mountBand(makeAgent({
       heldPermissions: [perm({ id: 'a', deniedBy: 'Bash(rm:*)' }), perm({ id: 'b' })],
     }))
-    expect(wrapper.findAll('[data-testid="permission-decide-allow"]')).toHaveLength(1)
-    expect(wrapper.findAll('[data-testid="permission-decide-deny"]')).toHaveLength(2)
-  })
-
-  it('posts the decision for the held request', async () => {
-    const calls: { url: string, body: unknown }[] = []
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
-      calls.push({ url, body: JSON.parse(String(init.body)) })
-      return { ok: true, status: 200 } as Response
-    }))
-
-    const wrapper = mountBand(makeAgent({ heldPermissions: [perm({ id: 'req-42' })] }))
-    const allow = bridgeButtons(wrapper)[0]
-    expect(allow).toBeTruthy()
-    await allow.trigger('click')
-
-    expect(calls).toEqual([{ url: '/api/hooks/permission/respond', body: { id: 'req-42', decision: 'allow' } }])
-    vi.unstubAllGlobals()
+    expect(wrapper.findAll('[data-testid="held-allow"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="held-deny"]')).toHaveLength(2)
   })
 
   // F-16 (WCAG 2.4.3): the Allow/Deny row and the terminal-fallback control are
   // separate v-if branches on the same card. A hold lapsing between SSE ticks
   // must not dump a focused user on <body> mid-decision.
   it('keeps focus inside the card when a held request lapses to terminal fallback', async () => {
+    vi.useFakeTimers()
     const wrapper = mount(AgentTriageBand, {
       props: { agents: [makeAgent({ heldPermissions: [perm()] })], permissionItems: [] },
       attachTo: document.body,
     })
-    const allow = wrapper.get('[data-testid="permission-decide-allow"]')
+    await vi.advanceTimersByTimeAsync(500) // a button that is still guarded takes no focus
+    vi.useRealTimers()
+    const allow = wrapper.get('[data-testid="held-allow"]')
     ;(allow.element as HTMLElement).focus()
     expect(document.activeElement).toBe(allow.element)
 

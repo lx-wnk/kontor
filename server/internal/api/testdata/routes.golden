@@ -69,6 +69,7 @@ GET /api/obsidian/graph
 GET /api/obsidian/note
 GET /api/obsidian/references
 GET /api/obsidian/status
+GET /api/pairing
 GET /api/pipeline/config
 GET /api/pipeline/recommendation
 GET /api/plugins
@@ -152,7 +153,7 @@ POST /api/hooks/event
 POST /api/hooks/install
 POST /api/hooks/notification
 POST /api/hooks/permission
-POST /api/hooks/permission/arm
+POST /api/hooks/permission/respond
 POST /api/hooks/pre-tool
 POST /api/hooks/respond
 POST /api/kontor-session
@@ -161,6 +162,7 @@ POST /api/memory/entries
 POST /api/memory/spaces
 POST /api/obsidian/index
 POST /api/obsidian/open
+POST /api/pairing
 POST /api/permission-requests
 POST /api/permission-requests/bulk
 POST /api/permission-requests/bulk-resolve

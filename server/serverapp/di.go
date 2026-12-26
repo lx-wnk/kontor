@@ -18,6 +18,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	sdk "github.com/lx-wnk/kontor/sdk"
@@ -87,6 +88,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 	"github.com/lx-wnk/kontor/server/internal/memory"
 	"github.com/lx-wnk/kontor/server/internal/merger"
+	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/pathutil"
 	"github.com/lx-wnk/kontor/server/internal/permissions"
@@ -721,7 +723,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		}
 	}
 
-	// Held AskUserQuestion calls, from ACP stages and from the PreToolUse hook.
+	// Held AskUserQuestion calls, from ACP stages and from the permission hook.
 	// Built before the orchestrator, which holds ACP questions in it; the
 	// enricher and the router read and answer them.
 	questions := heldquestion.New(nil)
@@ -783,20 +785,19 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// sharing this one — nothing is watching either of them run, so an
 	// unanswerable ask must deny rather than stall a spawn or an HTTP
 	// response.
-	var memAsker *serverask.Asker
-	// Bypass-auth unmounts the route a human would answer through (router.go),
-	// so an asker here would only hold every ask for its full timeout before
-	// denying anyway. The router installs its debounced rescan as the asker's
-	// onChange once it exists, the same split HookEnforcer already uses.
-	if !routerConfig.BypassAuth {
-		memAsker = serverask.New(nil)
+	//
+	// Without a login only a paired browser can answer (router.go), so an ask is
+	// refused at once until one has been seen. The router installs its debounced
+	// rescan as the asker's onChange once it exists, the same split HookEnforcer
+	// already uses.
+	pairer := pairing.New(cfg.PairingSecretPath, strconv.Itoa(cfg.Port))
+	memAsker := serverask.New(nil)
+	var askerArg capability.Asker = memAsker
+	if routerConfig.BypassAuth {
+		askerArg = pairedAsker{asker: memAsker, canAnswer: pairer.Seen}
 	}
-	askerArg := askerArgFor(memAsker)
-	var capabilityDecisions agentbroadcast.CapabilityDecisionProvider
-	if memAsker != nil {
-		capabilityDecisions = func(context.Context) []sdk.PendingCapabilityDecision {
-			return toPendingCapabilityDecisions(memAsker.Pending())
-		}
+	capabilityDecisions := func(context.Context) []sdk.PendingCapabilityDecision {
+		return toPendingCapabilityDecisions(memAsker.Pending())
 	}
 
 	// A module's stage kinds become resolvable now that the orchestrator exists.
@@ -1042,8 +1043,8 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// config dir their process carries.
 	spawnerEnricher := agentbroadcast.NewSpawnerEnricher(spawnerRepo, taskRepoForResolver)
 
-	// Hook enforcer: holds PreToolUse hook calls open so an approval prompt
-	// can be answered here instead of in the session's terminal. Built at this
+	// Hook enforcer: holds permission prompts open so they can be answered here
+	// as well as in the session's terminal. Built at this
 	// point rather than in the router because the enricher below reads the same
 	// instance, and the enricher has to exist before the router is constructed.
 	hookEnforcer := hooks.NewHookEnforcer(nil)
@@ -1204,7 +1205,8 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		HookEnforcer:           hookEnforcer,
 		Questions:              questions,
 		CapabilityDecisions:    capabilityDecisions,
-		CapabilityAsker:        capabilityAskerFor(memAsker),
+		CapabilityAsker:        memAsker,
+		Pairing:                pairer,
 		OAuthProvider:          oauthProvider,
 		UserRepo:               userRepo,
 		ApiKeyRepo:             apiKeyRepo,
@@ -1320,24 +1322,18 @@ func activePluginIDs(pluginRepo repo.PluginRepo) func(context.Context) ([]string
 	}
 }
 
-// askerArgFor avoids assigning a nil *serverask.Asker straight into the interface, which would defeat memory.Gate.Authorize's `Asker == nil` check with a non-nil interface wrapping a nil pointer.
-func askerArgFor(asker *serverask.Asker) capability.Asker {
-	if asker == nil {
-		return nil
-	}
-	return asker
+// pairedAsker refuses an ask at once when nobody could answer it, rather than
+// holding every one for its full timeout.
+type pairedAsker struct {
+	asker     capability.Asker
+	canAnswer func() bool
 }
 
-// capabilityAskerFor is askerArgFor for the router's narrower interface, and
-// exists for the same reason: the router tests `deps.CapabilityAsker != nil`.
-func capabilityAskerFor(asker *serverask.Asker) interface {
-	SetOnChange(func())
-	Resolve(id, decision string) (serverask.Pending, error)
-} {
-	if asker == nil {
-		return nil
+func (a pairedAsker) Ask(ctx context.Context, req capability.Request, d capability.Decision) (bool, error) {
+	if !a.canAnswer() {
+		return false, capability.ErrAskRequired
 	}
-	return asker
+	return a.asker.Ask(ctx, req, d)
 }
 
 func toPendingCapabilityDecisions(entries []askgate.Entry[serverask.Pending]) []sdk.PendingCapabilityDecision {

@@ -25,6 +25,7 @@ import { requestPrimary } from './composables/primaryAction'
 import { reconnectSse } from './composables/sseConnection'
 import { useInstallPrompt } from './composables/useInstallPrompt'
 import { useOnboarding } from './composables/useOnboarding'
+import { startPairing } from './composables/usePairing'
 import { usePendingPermissions } from './composables/usePendingPermissions'
 import { usePermissionResolve } from './composables/usePermissionResolve'
 import { useServerConfig } from './composables/useServerConfig'
@@ -155,6 +156,7 @@ watchEffect(() => {
 // same JWT-protected route group).
 watch(loaded, (isLoaded) => {
   if (isLoaded && !showLogin.value) {
+    void startPairing()
     startAgents()
     startMarks()
     startTasks()

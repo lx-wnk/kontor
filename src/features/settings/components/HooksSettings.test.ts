@@ -1,7 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import { useHooksBridge } from '../composables/useHooksBridge'
 import HooksSettings from './HooksSettings.vue'
+
+vi.mock('@/composables/usePairing', () => ({
+  usePairing: () => ({ paired: ref(false), pairCommand: 'kontor open' }),
+}))
 
 function respond(body: unknown, status = 200) {
   return Promise.resolve(new Response(JSON.stringify(body), { status }))
@@ -22,12 +27,12 @@ describe('hooksSettings', () => {
         installed = true
         return respond({ changed: true })
       }
-      return respond({ hooks: installed ? 'installed' : 'missing', settingsPath: '/h/.claude/settings.json', permissions: false })
+      return respond({ hooks: installed ? 'installed' : 'missing', settingsPath: '/h/.claude/settings.json' })
     }))
     const w = mount(HooksSettings)
     await flushPromises()
     expect(w.get('[data-testid="hooks-state"]').text()).toContain('Not installed')
-    expect(w.text()).toContain('permission prompts stay in the session\'s terminal')
+    expect(w.get('[data-testid="pairing-command"]').text()).toContain('kontor open')
 
     await w.get('[data-testid="hooks-install"]').trigger('click')
     await flushPromises()

@@ -31,10 +31,8 @@ export function attentionFor(agent: Agent, secondsSinceActivity: number | null):
   // session sits there until someone presses a key.
   if (agent.pendingConfirm)
     return { kind: 'question', label: 'Confirm answers', tone: 'warning', weight: -1, grantable: false }
-  // A PreToolUse hook call the bridge is holding open: the session is blocked
-  // right now and one click releases or refuses it. Ranked above a pipeline
-  // request because it expires — nobody answering means the run falls back to
-  // its terminal, where the dashboard can no longer help.
+  // A permission prompt that can be answered here: the session is blocked right
+  // now and one click releases or refuses it.
   if (agent.heldPermissions && agent.heldPermissions.length > 0)
     return { kind: 'permission', label: 'Awaiting your decision', tone: 'warning', weight: 0, grantable: true }
   // A pipeline stage run's stored request: answered through the task's approve

@@ -239,9 +239,8 @@ export interface PendingPermission {
   patternElided?: number
   /**
    * DeniedBy is the user's own permissions.deny rule forbidding this call,
-   * verbatim, or nil when no rule covers it. A hook "allow" short-circuits
-   * Claude Code's own evaluation, so a dashboard approval would otherwise
-   * release a restriction the user believes is absolute. The client offers no
+   * verbatim, or nil when no rule covers it. Claude Code applies those rules
+   * before it asks, so this is a second line of defence. The client offers no
    * Allow when this is set; the server refuses one regardless.
    */
   deniedBy?: string
@@ -258,6 +257,24 @@ export interface PendingPermission {
    * grant, not to answer the prompt.
    */
   deniedByDefault?: boolean
+  /**
+   * Input is the complete tool call and CWD the folder it runs in. Set for a
+   * held prompt only: whoever answers it here does not see the terminal.
+   */
+  input?: ToolInputField[]
+  cwd?: string
+}
+/**
+ * ToolInputField is one argument of a tool call, in the order Claude Code sent
+ * it. Value keeps its line breaks and is agent-authored: render it escaped.
+ */
+export interface ToolInputField {
+  name: string
+  value: string
+  /**
+   * Elided is how many characters were cut from the end of Value.
+   */
+  elided?: number
 }
 /**
  * PendingCapabilityDecision is a capability decision waiting for a human at a
@@ -393,7 +410,7 @@ export interface HeldQuestion {
   id: string
   /**
    * Source is "acp" (the ACP adapter's form elicitation) or "hook" (the
-   * PreToolUse hook of a session started by hand).
+   * PermissionRequest hook of a session started by hand).
    */
   source: string
   questions: HeldQuestionItem[]
@@ -525,7 +542,7 @@ export interface Agent {
   pendingConfirm?: DetectedConfirm
   /**
    * HeldQuestion is an AskUserQuestion call held open until it is answered
-   * here, raised by the session itself (ACP elicitation or PreToolUse hook)
+   * here, raised by the session itself (ACP elicitation or PermissionRequest hook)
    * rather than read off its terminal. Nil when none is held.
    */
   heldQuestion?: HeldQuestion
@@ -554,30 +571,23 @@ export interface Agent {
   /**
    * PendingPermissions are the approval requests this session is blocked on and
    * that can be answered from the dashboard: either a pipeline stage run's
-   * stored requests, or a PreToolUse hook call the permission bridge is holding
-   * open. Both are answerable; the client tells them apart by PipelineTaskID.
+   * stored requests, or a permission prompt the bridge is holding open. Both
+   * are answerable; the client tells them apart by PipelineTaskID.
    */
   pendingPermissions?: PendingPermission[]
   /**
-   * HeldPermissions are PreToolUse hook calls the permission bridge is holding
-   * open for this session, in arrival order. Deliberately NOT merged into
+   * HeldPermissions are the permission prompts of this session that can be
+   * answered here, in arrival order. Deliberately NOT merged into
    * PendingPermissions: those are database-backed pipeline stage-run rows that
    * resolve through a different endpoint, and sharing one slice let a hook id
    * ride along in the pipeline's bulk-resolve payload.
    */
   heldPermissions?: PendingPermission[]
   /**
-   * PermissionBridgeArmed means the dashboard intercepts this session's
-   * permission prompts. Off by default: PreToolUse fires before Claude Code
-   * decides whether to prompt at all, so holding every call would stall every
-   * session. A session is intercepted only after someone asked for it.
-   */
-  permissionBridgeArmed?: boolean
-  /**
    * AwaitingTerminalPermission means the session is showing its own permission
-   * prompt, which the dashboard can report but not answer -- the bridge either
-   * lapsed before anyone decided, or the session is not armed. Set from the
-   * Notification hook's typed notification_type, never from its prose.
+   * prompt. Set from the Notification hook's typed notification_type, never
+   * from its prose. With HeldPermissions set the same prompt can be answered
+   * here too; without, the dashboard can only report it.
    */
   awaitingTerminalPermission?: boolean
   /**
@@ -587,10 +597,10 @@ export interface Agent {
   terminalPermissionAt?: string
   /**
    * TerminalPermissionToolUseID names the tool call that terminal prompt is
-   * about, when the bridge held that call and the hold lapsed. Empty for a
-   * session the bridge never held, because the Notification payload carries no
-   * tool id of its own. Without it a standing grant can only be offered for
-   * PendingToolUse below, which is derived independently from the transcript
+   * about, when the bridge held that call, the hold lapsed, and the call is the
+   * one in PendingToolUse. Empty otherwise: neither the prompt nor the
+   * Notification payload carries a tool id. Without it a standing grant can
+   * only be offered for PendingToolUse below, which is derived independently from the transcript
    * and can name a different call entirely -- so a notice that outlives its
    * prompt would put a grant button next to a tool nobody asked about.
    */

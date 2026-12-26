@@ -8,7 +8,6 @@ import { toast } from '@/composables/useToast'
 import { AgentSessionPane, useAgents } from '@/features/agents'
 import { isCloudUrl } from '@/features/cloud'
 import { useNoteRefs } from '@/features/knowhow'
-import { useHooksBridge } from '@/features/settings'
 import { formatCost, formatUptime } from '@/utils/format'
 import FleetCloudActions from './FleetCloudActions.vue'
 import { FLEET_STATUS_LABEL } from './fleetRows'
@@ -24,7 +23,6 @@ const { bySession } = useNoteRefs()
 const dock = useKontorDock()
 const { resolving, resolveAgent } = usePermissionResolve()
 const { dismissAgent } = useAgents({ autoStart: false })
-const { bridge } = useHooksBridge()
 
 const name = computed(() => props.row.title ? `${props.row.project} · ${props.row.title}` : props.row.project)
 const pillClass = computed(() => `k-pill--${props.row.status}`)
@@ -79,31 +77,6 @@ async function dismiss() {
   }
   dismissAgent(pid)
   emit('close')
-}
-
-// Arming is per session and lives on the bridge: the hook asks the server on every gated tool call.
-const arming = ref(false)
-const bridgeWhat = computed(() => bridge.value?.permissions === false ? 'questions' : 'permission prompts and questions')
-
-async function toggleArmed() {
-  if (!agent.value)
-    return
-  arming.value = true
-  try {
-    const res = await fetch('/api/hooks/permission/arm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: agent.value.sessionId, armed: !agent.value.permissionBridgeArmed }),
-    })
-    if (!res.ok)
-      throw new Error(`HTTP ${res.status}`)
-  }
-  catch (e) {
-    toast.error(`Could not change interception: ${e instanceof Error ? e.message : String(e)}`)
-  }
-  finally {
-    arming.value = false
-  }
 }
 </script>
 
@@ -161,18 +134,6 @@ async function toggleArmed() {
       <a v-if="canOpenCloud" :href="row.url" target="_blank" rel="noopener" class="k-btn k-btn--secondary" data-testid="fleet-detail-open-cloud">Open in claude.ai</a>
       <button type="button" class="k-btn k-btn--ghost" data-testid="fleet-detail-ask" @click="askKontor">
         Ask Kontor session
-      </button>
-      <button
-        v-if="agent && !isFinished"
-        type="button"
-        class="k-btn k-btn--ghost"
-        :aria-pressed="agent.permissionBridgeArmed ? 'true' : 'false'"
-        :disabled="arming"
-        :title="agent.permissionBridgeArmed ? `This session's ${bridgeWhat} are answered here. Click to hand them back to its terminal.` : `Answer this session's ${bridgeWhat} here instead of in its terminal.${bridge?.hooks === 'installed' ? '' : ' Install the hooks first: Settings › Claude Code hooks.'}`"
-        data-testid="fleet-detail-arm"
-        @click="toggleArmed"
-      >
-        {{ agent.permissionBridgeArmed ? 'Hand prompts back to terminal' : 'Answer prompts here' }}
       </button>
       <button v-if="agent && isFinished" type="button" class="k-btn k-btn--ghost" data-testid="fleet-detail-dismiss" @click="dismiss">
         Dismiss

@@ -7,7 +7,7 @@
 //
 // It lives in its own package because there are two boundaries, not one: the
 // parser reads tool calls out of the session transcript, and the permission
-// bridge reads them from the PreToolUse hook payload. The second was added
+// bridge reads them from the permission hook payload. The second was added
 // later and did not inherit the rule — so the protection sat on the passive
 // trail in the modal while the text next to the approve button stayed raw.
 package sanitize

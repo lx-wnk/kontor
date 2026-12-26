@@ -66,6 +66,10 @@ An MCP application whose preset isolates its home (today `imap-mcp-server`) runs
 
 Set via the `KONTOR_HOOKS_SECRET` environment variable. The secret is **always required** — if you do not set it explicitly, one is auto-generated and persisted on first boot (see `config.Load`). `hooks.New` panics at startup if a secret cannot be supplied, so there is no unauthenticated hook path.
 
+### Pairing secret
+
+`~/.claude/kontor-pairing-secret` (mode `0600`, generated on first boot) proves that a browser was opened by you, so that it may answer permission prompts without a login. It never leaves your machine; a paired browser keeps a cookie and a token derived from it for a year. Deleting the file ends every pairing.
+
 ### VAPID private key
 
 The VAPID private key used for Web-Push is stored in the SQLite database under a configuration key. It never leaves your machine unless you explicitly copy it. Treat database access as equivalent to key access.

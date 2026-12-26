@@ -111,11 +111,11 @@ func TestWaitForServerReportsAStartupFailureThatArrivesFirst(t *testing.T) {
 // configured port differs.
 func TestBootstrapPageRedirectsToTheAddressTheServerBound(t *testing.T) {
 	rec := httptest.NewRecorder()
-	bootstrapHandler("http://127.0.0.1:19999/?shell=desktop").
+	bootstrapHandler("http://127.0.0.1:19999/?shell=desktop", func() string { return "#pair=1.2.3.ab" }).
 		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 
 	body := rec.Body.String()
-	if !strings.Contains(body, "window.location.replace('http://127.0.0.1:19999/?shell=desktop')") {
+	if !strings.Contains(body, "window.location.replace('http://127.0.0.1:19999/?shell=desktop#pair=1.2.3.ab')") {
 		t.Fatalf("bootstrap page does not redirect to the bound address:\n%s", body)
 	}
 	if strings.Contains(body, dashboardURLPlaceholder) {

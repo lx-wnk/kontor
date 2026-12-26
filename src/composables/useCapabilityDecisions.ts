@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { postDecision } from './usePairing'
 
 // Discriminated so a caller can tell "applied" apart from "the ask was
 // already gone" apart from "the request actually failed" without parsing an
@@ -17,11 +18,7 @@ export function useCapabilityDecisions() {
       return { outcome: 'in-flight' }
     resolvingIds.value = { ...resolvingIds.value, [id]: true }
     try {
-      const res = await fetch('/api/capabilities/decisions/respond', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, decision }),
-      })
+      const res = await postDecision('/api/capabilities/decisions/respond', { id, decision })
       if (res.ok)
         return { outcome: 'applied' }
       // A 404 means the ask already expired or was answered elsewhere — a normal race, not a failure.

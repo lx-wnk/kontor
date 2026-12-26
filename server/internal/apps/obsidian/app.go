@@ -29,7 +29,7 @@ const (
 // that puts WebFetch in "reach" rather than "tool" — and enforceable only at
 // the server: the vault is reached through this in-process client, never
 // through a spawn allow-list (nothing to check before a process starts) or a
-// PreToolUse hook (which sees tool calls, not resource operations).
+// permission hook (which sees tool calls, not resource operations).
 //
 // write and delete carry Reversible: false. Writing over a note destroys its
 // prior content as thoroughly as deleting it, so a model that guarded only

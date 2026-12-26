@@ -1,8 +1,6 @@
 package hooks
 
 import (
-	"encoding/json"
-	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
@@ -13,7 +11,7 @@ import (
 )
 
 func askBody(sessionID string) map[string]any {
-	b := preToolBody(sessionID, askUserQuestionTool, "")
+	b := promptBody(sessionID, askUserQuestionTool, "")
 	b["tool_input"] = map[string]any{"questions": []any{
 		map[string]any{"question": "Which database?", "header": "DB", "multiSelect": false, "options": []any{
 			map[string]any{"label": "Postgres", "description": "server"}, map[string]any{"label": "SQLite"},
@@ -37,7 +35,7 @@ func heldFor(t *testing.T, b *heldquestion.Broker, sid string) *sdk.HeldQuestion
 	return nil
 }
 
-func TestQuestionOfAnArmedSessionIsAnsweredThroughUpdatedInput(t *testing.T) {
+func TestAQuestionIsAnsweredThroughUpdatedInput(t *testing.T) {
 	h := newBridgeHandler(t)
 	b := heldquestion.New(nil)
 	h.SetQuestions(b)
@@ -54,28 +52,21 @@ func TestQuestionOfAnArmedSessionIsAnsweredThroughUpdatedInput(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	var resp struct {
-		Out struct {
-			Decision string         `json:"permissionDecision"`
-			Input    map[string]any `json:"updatedInput"`
-		} `json:"hookSpecificOutput"`
+	decision := decisionOf(t, <-done)
+	if decision["behavior"] != "allow" {
+		t.Fatalf("decision = %v", decision)
 	}
-	if err := json.Unmarshal((<-done).Body.Bytes(), &resp); err != nil {
-		t.Fatal(err)
-	}
-	if resp.Out.Decision != "allow" {
-		t.Fatalf("decision = %q", resp.Out.Decision)
-	}
-	if _, kept := resp.Out.Input["questions"]; !kept {
+	input, _ := decision["updatedInput"].(map[string]any)
+	if _, kept := input["questions"]; !kept {
 		t.Fatal("updatedInput dropped the questions the tool needs")
 	}
 	wantAnswers := map[string]any{"Which database?": "SQLite", "Which caches?": `Redis, "Valkey, \"maybe\""`}
-	if !reflect.DeepEqual(resp.Out.Input["answers"], wantAnswers) {
-		t.Fatalf("answers = %v, want %v", resp.Out.Input["answers"], wantAnswers)
+	if !reflect.DeepEqual(input["answers"], wantAnswers) {
+		t.Fatalf("answers = %v, want %v", input["answers"], wantAnswers)
 	}
 	wantNotes := map[string]any{"Which database?": map[string]any{"notes": "tests only"}}
-	if !reflect.DeepEqual(resp.Out.Input["annotations"], wantNotes) {
-		t.Fatalf("annotations = %v, want %v", resp.Out.Input["annotations"], wantNotes)
+	if !reflect.DeepEqual(input["annotations"], wantNotes) {
+		t.Fatalf("annotations = %v, want %v", input["annotations"], wantNotes)
 	}
 }
 
@@ -89,44 +80,23 @@ func TestQuestionSkippedInTheDashboardReachesTheToolUnanswered(t *testing.T) {
 	if err := b.Resolve(q.ID, heldquestion.Outcome{Action: heldquestion.ActionSkip}); err != nil {
 		t.Fatal(err)
 	}
-	var resp map[string]map[string]any
-	_ = json.Unmarshal((<-done).Body.Bytes(), &resp)
-	input, _ := resp["hookSpecificOutput"]["updatedInput"].(map[string]any)
+	input, _ := decisionOf(t, <-done)["updatedInput"].(map[string]any)
 	if got, _ := input["answers"].(map[string]any); got == nil || len(got) != 0 {
 		t.Fatalf("answers = %v, want an empty object", input["answers"])
 	}
 }
 
-func TestQuestionGoesToTheTerminalUnlessTheSessionIsArmed(t *testing.T) {
+func TestAQuestionNobodyAnswersIsLeftToTheTerminal(t *testing.T) {
 	h := newBridgeHandler(t)
+	if got := decisionOf(t, post(t, h.PermissionRequest, "/api/hooks/permission", askBody("s1"), true)); got != nil {
+		t.Fatalf("without a broker: %v, want no decision", got)
+	}
 	b := heldquestion.New(nil)
 	h.SetQuestions(b)
-	rec := post(t, h.PermissionRequest, "/api/hooks/permission", askBody("unarmed"), true)
-	if rec.Code != http.StatusOK || rec.Body.String() != "{}\n" {
-		t.Fatalf("unarmed: %d %q, want no decision", rec.Code, rec.Body.String())
+	if got := decisionOf(t, post(t, h.PermissionRequest, "/api/hooks/permission", askBody("s1"), true)); got != nil {
+		t.Fatalf("unanswered: %v, want no decision", got)
 	}
-	h.SetQuestions(nil)
-	rec = post(t, h.PermissionRequest, "/api/hooks/permission", askBody("s1"), true)
-	if rec.Body.String() != "{}\n" {
-		t.Fatalf("no broker: %q, want no decision", rec.Body.String())
+	if q := b.ForSession("s1"); q != nil {
+		t.Fatalf("still held: %+v", q)
 	}
-}
-
-func TestQuestionsOnlyBridgeNeverHoldsAToolCall(t *testing.T) {
-	h := newBridgeHandler(t)
-	b := heldquestion.New(nil)
-	h.SetQuestions(b)
-	h.SetQuestionsOnly(true)
-
-	rec := post(t, h.PermissionRequest, "/api/hooks/permission", preToolBody("s1", "Bash", "rm -rf build"), true)
-	if rec.Body.String() != "{}\n" {
-		t.Fatalf("armed Bash under questions-only: %q, want no decision", rec.Body.String())
-	}
-	done := make(chan struct{})
-	go func() { post(t, h.PermissionRequest, "/api/hooks/permission", askBody("s1"), true); close(done) }()
-	q := heldFor(t, b, "s1")
-	if err := b.Resolve(q.ID, heldquestion.Outcome{Action: heldquestion.ActionSkip}); err != nil {
-		t.Fatal(err)
-	}
-	<-done
 }

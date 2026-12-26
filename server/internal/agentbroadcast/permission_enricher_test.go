@@ -10,15 +10,14 @@ import (
 )
 
 type fakeBridge struct {
-	pending      map[string][]sdk.PendingPermission
-	atTerminal   map[string]time.Time
-	terminalTool map[string]string
-	armed        map[string]bool
-	swept        int
+	pending    map[string][]sdk.PendingPermission
+	atTerminal map[string]time.Time
+	call       map[string][2]string // tool, argument
+	swept      int
 }
 
-func (f *fakeBridge) StateForSession(sessionID string) ([]sdk.PendingPermission, time.Time, string, bool) {
-	return f.pending[sessionID], f.atTerminal[sessionID], f.terminalTool[sessionID], f.armed[sessionID]
+func (f *fakeBridge) StateForSession(sessionID string) ([]sdk.PendingPermission, time.Time, string, string) {
+	return f.pending[sessionID], f.atTerminal[sessionID], f.call[sessionID][0], f.call[sessionID][1]
 }
 
 func (f *fakeBridge) SweepExpired() { f.swept++ }
@@ -85,20 +84,6 @@ func TestPermissionBridgeEnricherSweepsOncePerTick(t *testing.T) {
 	}
 }
 
-func TestPermissionBridgeEnricherReportsArmedState(t *testing.T) {
-	bridge := &fakeBridge{armed: map[string]bool{"s1": true}}
-	agents := []sdk.Agent{{SessionID: "s1"}, {SessionID: "s2"}}
-
-	agentbroadcast.NewPermissionBridgeEnricher(bridge)(context.Background(), agents)
-
-	if !agents[0].PermissionBridgeArmed {
-		t.Fatal("s1 is armed but was not reported as such")
-	}
-	if agents[1].PermissionBridgeArmed {
-		t.Fatal("s2 was reported armed without being armed")
-	}
-}
-
 func TestPermissionBridgeEnricherFlagsTheTerminalPrompt(t *testing.T) {
 	bridge := &fakeBridge{atTerminal: map[string]time.Time{"s1": promptedAt}}
 	agents := []sdk.Agent{{SessionID: "s1"}, {SessionID: "s2"}}
@@ -139,20 +124,26 @@ func TestPermissionBridgeEnricherSkipsSessionlessAgents(t *testing.T) {
 }
 
 // The client may only offer a standing grant for the call the prompt is about,
-// so the tool id the bridge correlated has to reach the agent.
-func TestPermissionBridgeEnricherCarriesTheTerminalToolUse(t *testing.T) {
+// so the pending call is named only when it is that one.
+func TestPermissionBridgeEnricherNamesTheTerminalToolUse(t *testing.T) {
 	bridge := &fakeBridge{
-		atTerminal:   map[string]time.Time{"s1": promptedAt},
-		terminalTool: map[string]string{"s1": "toolu_9"},
+		atTerminal: map[string]time.Time{"s1": promptedAt, "s2": promptedAt, "s3": promptedAt},
+		call:       map[string][2]string{"s1": {"Bash", "npm publish"}, "s2": {"Bash", "npm publish"}},
 	}
-	agents := []sdk.Agent{{SessionID: "s1"}, {SessionID: "s2"}}
+	pending := func(command string) *sdk.PendingToolUse {
+		return &sdk.PendingToolUse{ID: "toolu_9", Tool: "Bash", Pattern: command}
+	}
+	agents := []sdk.Agent{
+		{SessionID: "s1", PendingToolUse: pending("npm publish")},
+		{SessionID: "s2", PendingToolUse: pending("npm publish --force")},
+		{SessionID: "s3", PendingToolUse: pending("")},
+	}
 
 	agentbroadcast.NewPermissionBridgeEnricher(bridge)(context.Background(), agents)
 
-	if agents[0].TerminalPermissionToolUseID != "toolu_9" {
-		t.Fatalf("terminalPermissionToolUseId = %q, want toolu_9", agents[0].TerminalPermissionToolUseID)
-	}
-	if agents[1].TerminalPermissionToolUseID != "" {
-		t.Fatalf("agent s2 picked up %q from another session", agents[1].TerminalPermissionToolUseID)
+	for i, want := range []string{"toolu_9", "", ""} {
+		if got := agents[i].TerminalPermissionToolUseID; got != want {
+			t.Errorf("%s: terminalPermissionToolUseId = %q, want %q", agents[i].SessionID, got, want)
+		}
 	}
 }

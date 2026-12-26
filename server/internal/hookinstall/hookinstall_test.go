@@ -37,7 +37,7 @@ func TestApplyPermissionHooksIsIdempotent(t *testing.T) {
 	}
 
 	hooks := settings["hooks"].(map[string]any)
-	for _, event := range []string{"PreToolUse", "Notification"} {
+	for _, event := range []string{"PermissionRequest", "Notification"} {
 		entries, _ := hooks[event].([]any)
 		if len(entries) != 1 {
 			t.Fatalf("%s has %d entries, want exactly 1", event, len(entries))
@@ -45,25 +45,19 @@ func TestApplyPermissionHooksIsIdempotent(t *testing.T) {
 	}
 }
 
-// The matcher must not be "*". PreToolUse fires before Claude Code evaluates
-// whether to prompt, so every Read and Grep would otherwise pay a round trip to
-// the dashboard for a decision that was never going to be asked for.
-func TestPreToolUseMatcherIsNarrowedToPromptingTools(t *testing.T) {
+// PermissionRequest fires only when Claude Code is about to ask, so it must cover
+// every tool: MCP tools prompt too.
+func TestThePermissionHookCoversEveryPromptAndNoOtherCall(t *testing.T) {
 	settings := map[string]any{}
 	mustApply(t, settings, testScript)
 
-	entry := settings["hooks"].(map[string]any)["PreToolUse"].([]any)[0].(map[string]any)
-	matcher, _ := entry["matcher"].(string)
-	if matcher == "*" || matcher == "" {
-		t.Fatalf("matcher = %q, want the prompting-tool set", matcher)
+	hooks := settings["hooks"].(map[string]any)
+	entry := hooks["PermissionRequest"].([]any)[0].(map[string]any)
+	if entry["matcher"] != "*" {
+		t.Fatalf("matcher = %v, want every tool", entry["matcher"])
 	}
-	for _, tool := range []string{"Bash", "Write", "Edit", "WebFetch"} {
-		if !strings.Contains(matcher, tool) {
-			t.Errorf("matcher %q does not cover %s", matcher, tool)
-		}
-	}
-	if strings.Contains(matcher, "Read") || strings.Contains(matcher, "Grep") {
-		t.Errorf("matcher %q covers a tool that never prompts", matcher)
+	if _, ok := hooks["PreToolUse"]; ok {
+		t.Fatal("install still registers PreToolUse, which fires for every tool call")
 	}
 }
 
@@ -95,9 +89,11 @@ func TestApplyPermissionHooksKeepsForeignHooks(t *testing.T) {
 	mustApply(t, settings, testScript)
 
 	hooks := settings["hooks"].(map[string]any)
-	entries := hooks["PreToolUse"].([]any)
-	if len(entries) != 2 {
-		t.Fatalf("PreToolUse has %d entries, want the existing one plus ours", len(entries))
+	if entries := hooks["PreToolUse"].([]any); len(entries) != 1 {
+		t.Fatalf("PreToolUse has %d entries, want the user's own one", len(entries))
+	}
+	if entries := hooks["PermissionRequest"].([]any); len(entries) != 1 {
+		t.Fatalf("PermissionRequest has %d entries, want ours", len(entries))
 	}
 	if settings["permissions"] == nil {
 		t.Fatal("an unrelated settings key was dropped")
@@ -118,7 +114,7 @@ func TestApplyPermissionHooksRepairsAStalePath(t *testing.T) {
 	}
 
 	hooks := settings["hooks"].(map[string]any)
-	for _, event := range []string{"PreToolUse", "Notification"} {
+	for _, event := range []string{"PermissionRequest", "Notification"} {
 		entries := hooks[event].([]any)
 		if len(entries) != 1 {
 			t.Fatalf("%s has %d entries — repair appended instead of replacing", event, len(entries))
@@ -130,9 +126,8 @@ func TestApplyPermissionHooksRepairsAStalePath(t *testing.T) {
 	}
 }
 
-// An install from before AskUserQuestion joined the matcher has the right
-// command, read back from the file with its timeout as a float64. It must be
-// rewritten, or the session never sends its questions to the dashboard.
+// An entry with the right command but another matcher or timeout, read back from
+// the file with its timeout as a float64, must be rewritten.
 func TestApplyPermissionHooksRepairsAStaleMatcher(t *testing.T) {
 	settings := map[string]any{}
 	mustApply(t, settings, testScript)
@@ -140,7 +135,7 @@ func TestApplyPermissionHooksRepairsAStaleMatcher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stale := strings.Replace(string(raw), "|AskUserQuestion", "", 1)
+	stale := strings.Replace(string(raw), `"matcher":"*"`, `"matcher":"Bash"`, 1)
 	stale = strings.Replace(stale, `"timeout":600`, `"timeout":30`, 1)
 	settings = map[string]any{}
 	if err := json.Unmarshal([]byte(stale), &settings); err != nil {
@@ -150,8 +145,8 @@ func TestApplyPermissionHooksRepairsAStaleMatcher(t *testing.T) {
 	if got, err := applyPermissionHooks(settings, testScript); err != nil || got != hooksRepaired {
 		t.Fatalf("re-install over a stale matcher = (%v, %v), want (repaired, nil)", got, err)
 	}
-	entry := settings["hooks"].(map[string]any)["PreToolUse"].([]any)[0].(map[string]any)
-	if entry["matcher"] != permissionGatedTools {
+	entry := settings["hooks"].(map[string]any)["PermissionRequest"].([]any)[0].(map[string]any)
+	if entry["matcher"] != "*" {
 		t.Fatalf("matcher = %v", entry["matcher"])
 	}
 	if got, err := applyPermissionHooks(settings, testScript); err != nil || got != hooksUnchanged {
@@ -497,7 +492,7 @@ func TestApplyPermissionHooksReplacesAPreRenameEntry(t *testing.T) {
 	}
 
 	hooks := settings["hooks"].(map[string]any)
-	for _, event := range []string{"PreToolUse", "Notification"} {
+	for _, event := range []string{"PermissionRequest", "Notification"} {
 		entries := hooks[event].([]any)
 		if len(entries) != 1 {
 			t.Fatalf("%s has %d entries — the pre-rename entry was not replaced", event, len(entries))
@@ -969,8 +964,8 @@ func TestInstallQuotesThePermissionHookScriptSoASpaceInTheConfigDirSurvives(t *t
 		t.Fatal(err)
 	}
 	for event, want := range map[string]string{
-		"PreToolUse":   "ran:0:",
-		"Notification": "ran:1:" + notificationArg,
+		"PermissionRequest": "ran:0:",
+		"Notification":      "ran:1:" + notificationArg,
 	} {
 		commands := hookCommands(t, settings, event)
 		if len(commands) != 1 || !strings.HasPrefix(commands[0], shellQuote(script)) {
@@ -1009,9 +1004,14 @@ func TestInstallMigratesALegacyRawPermissionHookInPlace(t *testing.T) {
 				t.Fatalf("install over a legacy entry = (%v, %v), want (repaired, nil)", got, err)
 			}
 
+			// Both registered would run one after the other on every prompt.
 			pre := hookCommands(t, settings, "PreToolUse")
-			if want := []string{"/usr/local/bin/my-guard.sh", shellQuote(tc.install)}; !slicesEqual(pre, want) {
-				t.Fatalf("PreToolUse = %q, want %q (foreign untouched, ours migrated in place)", pre, want)
+			if want := []string{"/usr/local/bin/my-guard.sh"}; !slicesEqual(pre, want) {
+				t.Fatalf("PreToolUse = %q, want %q (foreign untouched, ours gone)", pre, want)
+			}
+			permission := hookCommands(t, settings, "PermissionRequest")
+			if want := []string{shellQuote(tc.install)}; !slicesEqual(permission, want) {
+				t.Fatalf("PermissionRequest = %q, want %q", permission, want)
 			}
 			notify := hookCommands(t, settings, "Notification")
 			if want := []string{shellQuote(tc.install) + " " + notificationArg}; !slicesEqual(notify, want) {
@@ -1027,8 +1027,7 @@ func TestInstallMigratesALegacyRawPermissionHookInPlace(t *testing.T) {
 func TestUninstallRemovesLegacyAndQuotedPermissionHooks(t *testing.T) {
 	quoted := map[string]any{}
 	mustApply(t, quoted, spacedScript)
-	quoted["hooks"].(map[string]any)["PreToolUse"] = append(
-		[]any{foreignPreToolUse}, quoted["hooks"].(map[string]any)["PreToolUse"].([]any)...)
+	quoted["hooks"].(map[string]any)["PreToolUse"] = []any{foreignPreToolUse}
 
 	for name, settings := range map[string]map[string]any{
 		"legacy raw":               legacyPermissionSettings(testScript),
@@ -1045,8 +1044,10 @@ func TestUninstallRemovesLegacyAndQuotedPermissionHooks(t *testing.T) {
 			if !slicesEqual(pre, []string{"/usr/local/bin/my-guard.sh"}) {
 				t.Fatalf("PreToolUse = %q, want only the foreign hook left", pre)
 			}
-			if _, present := settings["hooks"].(map[string]any)["Notification"]; present {
-				t.Fatal("Notification entry survived uninstall")
+			for _, event := range []string{"PermissionRequest", "Notification"} {
+				if _, present := settings["hooks"].(map[string]any)[event]; present {
+					t.Fatalf("%s entry survived uninstall", event)
+				}
 			}
 		})
 	}
@@ -1080,5 +1081,36 @@ func TestCheckFollowsInstallFromMissingToInstalledToOutdated(t *testing.T) {
 	}
 	if state, _, err = Check(); err != nil || state != StateOutdated {
 		t.Fatalf("stale script: %s %v", state, err)
+	}
+}
+
+// What `kontor hooks install` wrote up to 0.4.0-rc.3. Settings › Hooks offers the
+// update for a State of "outdated".
+func TestCheckReportsThePreToolUseInstallAsOutdatedUntilItIsReplaced(t *testing.T) {
+	dir, settingsPath := newConfigDir(t, nil)
+	script := shellQuote(filepath.Join(dir, hookscript.Dir, hookscript.Name))
+	writeJSON(t, settingsPath, map[string]any{"hooks": map[string]any{
+		"PreToolUse": []any{foreignPreToolUse, map[string]any{
+			"matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|AskUserQuestion",
+			"hooks":   []any{map[string]any{"type": "command", "command": script, "timeout": 600}},
+		}},
+		"Notification": []any{map[string]any{
+			"matcher": "permission_prompt",
+			"hooks":   []any{map[string]any{"type": "command", "command": script + " notification", "timeout": 5}},
+		}},
+	}})
+
+	if state, _, err := Check(); err != nil || state != StateOutdated {
+		t.Fatalf("before the update: %s %v", state, err)
+	}
+	if _, err := Install(); err != nil {
+		t.Fatal(err)
+	}
+	if state, _, err := Check(); err != nil || state != StateInstalled {
+		t.Fatalf("after the update: %s %v", state, err)
+	}
+	settings := mustReadSettings(t, settingsPath)
+	if pre := hookCommands(t, settings, "PreToolUse"); !slicesEqual(pre, []string{"/usr/local/bin/my-guard.sh"}) {
+		t.Fatalf("PreToolUse = %q, want only the user's own hook", pre)
 	}
 }

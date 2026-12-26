@@ -133,20 +133,16 @@ describe('fleetDetail for a local agent', () => {
     expect(mountDetail(agentRow(makeAgent(), 5)).find('[data-testid="fleet-detail-allow"]').exists()).toBe(false)
   })
 
-  it('arms prompt interception for the session', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', fetchMock)
-    const wrapper = mountDetail(agentRow(makeAgent(), 5))
-    await wrapper.get('[data-testid="fleet-detail-arm"]').trigger('click')
-    await flushPromises()
-    expect(fetchMock).toHaveBeenCalledWith('/api/hooks/permission/arm', expect.objectContaining({ body: JSON.stringify({ sessionId: 'sess-1', armed: true }) }))
-    vi.unstubAllGlobals()
+  it('leaves a held prompt to the session pane, which answers it by its own id', () => {
+    const held = { id: 'h1', tool: 'Bash', requestedAt: '2026-12-26T09:00:00Z' }
+    const wrapper = mountDetail(agentRow(makeAgent({ heldPermissions: [held] }), 5))
+    expect(wrapper.find('[data-testid="fleet-detail-allow"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="fleet-detail-session"]').exists()).toBe(true)
   })
 
   it('dismisses a finished agent and closes', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
     const wrapper = mountDetail(agentRow(makeAgent({ status: 'finished', working: false }), 5))
-    expect(wrapper.find('[data-testid="fleet-detail-arm"]').exists()).toBe(false)
     await wrapper.get('[data-testid="fleet-detail-dismiss"]').trigger('click')
     await flushPromises()
     expect(dismissAgent).toHaveBeenCalledWith(7)

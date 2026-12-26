@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/lx-wnk/kontor/server/internal/channel"
 	"github.com/lx-wnk/kontor/server/internal/channelconfig"
@@ -44,7 +46,15 @@ func main() {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			return serverapp.Serve(ctx, cfgFile)
+			instance, err := serverapp.Listen(cfgFile)
+			if err != nil {
+				return err
+			}
+			// Only for someone looking at the terminal; stdout carries the log.
+			if term.IsTerminal(int(os.Stdout.Fd())) {
+				fmt.Fprintf(os.Stderr, "\nTo open Kontor in your browser, run in another terminal:\n\n  %s\n\n", cli.OpenCommand(instance.Addr()))
+			}
+			return instance.Serve(ctx)
 		},
 	}
 	serve.Flags().StringVar(&cfgFile, "config", "", "path to JSON config file")

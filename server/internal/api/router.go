@@ -69,6 +69,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/hookstore"
 	mcp "github.com/lx-wnk/kontor/server/internal/mcp"
 	"github.com/lx-wnk/kontor/server/internal/merger"
+	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/plugin"
 	"github.com/lx-wnk/kontor/server/internal/serverask"
 	"github.com/lx-wnk/kontor/server/internal/services"
@@ -138,7 +139,7 @@ type RouterDeps struct {
 	// the Enricher (via the agentbroadcast hook enricher) so events POSTed to
 	// /api/hooks/event surface on the matching agent. May be nil (recording off).
 	HookStore *hookstore.Store
-	// HookEnforcer holds PreToolUse hook calls open for a dashboard decision.
+	// HookEnforcer holds permission prompts open for a dashboard decision.
 	// Built in the DI container because the agent enricher reads the same
 	// instance and is constructed before this router. May be nil, in which case
 	// this router builds an unobserved one so the endpoints still answer — no
@@ -150,7 +151,7 @@ type RouterDeps struct {
 	// CapabilityDecisions supplies the server-point asks currently waiting for
 	// a human. A rescan pushes a whole frame, so omitting it would clear the
 	// list in every connected client on the next hook event. Nil when no asker
-	// is wired (auth mode none).
+	// is wired.
 	CapabilityDecisions agentbroadcast.CapabilityDecisionProvider
 	// CapabilityAsker is notified of this router's rescan so a new ask reaches
 	// clients without waiting for the next scan tick, and resolves a human's
@@ -161,6 +162,10 @@ type RouterDeps struct {
 		SetOnChange(func())
 		Resolve(id, decision string) (serverask.Pending, error)
 	}
+	// Pairing recognises the browsers that may answer permission prompts when no
+	// login is configured, and signs those answers for the hook script. Nil: with
+	// no login nobody may, and no prompt is held.
+	Pairing           *pairing.Pairer
 	OAuthProvider     authpkg.OAuthProvider
 	UserRepo          repo.UserRepo
 	ApiKeyRepo        repo.ApiKeyRepo
@@ -283,9 +288,8 @@ func NewRouter(deps RouterDeps) http.Handler {
 		deps.Questions.SetOnChange(rescan)
 	}
 	hooksHandler := hooks.New(deps.Config.HooksSecret, deps.HookStore, rescan, hookEnforcer)
-	hooksHandler.SetSessionCWD(newSessionCWDLookup(getAgents))
 	hooksHandler.SetQuestions(deps.Questions)
-	hooksHandler.SetQuestionsOnly(deps.Config.BypassAuth)
+	hooksHandler.SetPairer(deps.Pairing)
 	r.Post("/api/hooks/event", hooksHandler.Event)
 	r.Post("/api/hooks/pre-tool", hooksHandler.PreTool)
 	// Permission bridge ingress, secret-authenticated like the two above. The
@@ -638,32 +642,22 @@ func NewRouter(deps RouterDeps) http.Handler {
 		// auth), these are called by EditGateModal.vue with the session cookie.
 		r.Get("/api/hooks/pending", hooksHandler.Pending)
 		r.Post("/api/hooks/respond", hooksHandler.Respond)
-		// Not mounted under DASHBOARD_AUTH=none. The bridge's premise is that a
-		// human weighs a tool call before it runs; with JWT off, the remaining
-		// gates are loopback and an Origin header any non-browser process sets
-		// for itself, so "a human decided" reduces to "any local process
-		// decided" — and a hook allow short-circuits Claude Code's own
-		// evaluation. Without arming nothing is ever held, so the bridge
-		// degrades to the terminal prompt it already falls back to, and the
-		// dashboard still reports that a session is waiting there.
-		//
-		// Arming stays mounted in both modes: under DASHBOARD_AUTH=none it
-		// only reaches AskUserQuestion (SetQuestionsOnly), whose answer is what
-		// typing in the terminal does, like /api/agents/{pid}/answer-question.
-		r.Post("/api/hooks/permission/arm", hooksHandler.PermissionArm)
-		if !deps.Config.BypassAuth {
-			r.Post("/api/hooks/permission/respond", hooksHandler.PermissionRespond)
+		// The two routes that release a tool call a human was asked about. Without a
+		// login, loopback and an Origin header any process can set would be all that
+		// guards them, and an agent could approve itself; pairing.Handler.Require
+		// closes that.
+		pairingHandler := pairing.NewHandler(deps.Pairing, !deps.Config.BypassAuth)
+		r.Get("/api/pairing", pairingHandler.Status)
+		r.Post("/api/pairing", pairingHandler.Pair)
+		answers := r.With(pairingHandler.Require)
+		answers.Post("/api/hooks/permission/respond", hooksHandler.PermissionRespond)
+		if deps.CapabilityAsker != nil {
+			answers.Post("/api/capabilities/decisions/respond", capabilities.New(deps.CapabilityAsker, deps.AuditEventRepo).Respond)
 		}
 		// Writes the caller's own ~/.claude/settings.json, the same thing
 		// `kontor hooks install` does; the global same-origin check applies.
 		r.Get("/api/hooks/bridge", hooksHandler.Bridge)
 		r.Post("/api/hooks/install", hooksHandler.InstallHooks)
-		// Nil under DASHBOARD_AUTH=none, same as CapabilityDecisions above: with
-		// JWT off there is no human on the other end of this endpoint, only any
-		// local process, so it would offer a decision nothing can meaningfully make.
-		if deps.CapabilityAsker != nil {
-			r.Post("/api/capabilities/decisions/respond", capabilities.New(deps.CapabilityAsker, deps.AuditEventRepo).Respond)
-		}
 
 		// SP1 lifecycle + settings endpoints under the clean /api/plugins namespace.
 		// The read-only list is needed for slot discovery; write actions
@@ -813,26 +807,6 @@ func gzipMiddleware(next http.Handler) http.Handler {
 // newDebouncedRescan returns an OnEventFn that triggers an agent rescan after debounceMs.
 // Multiple calls within the window collapse into one rescan.
 // ctx should be the server-lifetime context so the rescan is cancelled on shutdown.
-// newSessionCWDLookup answers "is this session live, and where does it run"
-// from the same scan the roster is built from. The permission bridge vouches
-// for a session at arming time with it: session_id otherwise arrives only in a
-// POST body, so any local process holding the hook secret could raise a card
-// under a trusted agent's name.
-func newSessionCWDLookup(getAgents func(context.Context) ([]sdk.Agent, error)) hooks.SessionCWDFn {
-	return func(ctx context.Context, sessionID string) (string, bool) {
-		agents, err := getAgents(ctx)
-		if err != nil {
-			return "", false
-		}
-		for _, a := range agents {
-			if a.SessionID == sessionID {
-				return a.CWD, true
-			}
-		}
-		return "", false
-	}
-}
-
 func newDebouncedRescan(ctx context.Context, broadcaster *sse.Broadcaster, debounceMs int, getAgents func(context.Context) ([]sdk.Agent, error), decisions agentbroadcast.CapabilityDecisionProvider) hooks.OnEventFn {
 	var mu sync.Mutex
 	var timer *time.Timer

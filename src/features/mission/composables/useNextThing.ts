@@ -5,7 +5,6 @@ import type { DetectedConfirm, DetectedQuestion } from '@/utils/askQuestionScree
 import { permissionLabel } from '@/composables/heldPermission'
 import { projectNameFromTask } from '@/composables/usePendingPermissions'
 import { attentionFor } from '@/utils/attention'
-import { elidedTitle } from '@/utils/capabilityDecision'
 import { formatErrorState } from '@/utils/format'
 import { boardColumnOf, STAGE_LABELS } from '@/utils/stageLabels'
 import { taskAttentionCause } from '@/utils/taskAttentionCause'
@@ -128,11 +127,7 @@ function blockedItem(agent: Agent): NextThing | null {
       since: waiting.reduce((latest, p) => later(latest, p.requestedAt), held.requestedAt),
       held,
       title: permissionLabel(held.patternElided ? { ...held, pattern: `${held.pattern}…` } : held),
-      detail: [
-        elidedTitle(held.patternElided),
-        held.deniedBy && `Denied by your rule ${held.deniedBy}${held.deniedByElided ? '…' : ''}`,
-        more > 0 && `${more} more ${more === 1 ? 'call waits' : 'calls wait'} after this one`,
-      ].filter(Boolean).map(part => `${part}.`).join(' ') || undefined,
+      detail: more > 0 ? `${more} more ${more === 1 ? 'call waits' : 'calls wait'} after this one.` : undefined,
     }
   }
   // The open tool call comes from the transcript and may be another one than the prompt's.
