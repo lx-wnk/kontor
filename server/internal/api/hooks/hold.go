@@ -206,7 +206,8 @@ func (b *HookEnforcer) watch(ctx context.Context, h *promptHold, found bool) {
 	var waitingSince int64
 	var transcriptSize int64
 	for {
-		if !found {
+		// Of two terminals with this session, the one that asks says so within moments.
+		if !found || !seenWaiting {
 			h.record, _, found = findSessionRecord(h.sessionID, configDirs(h.transcript))
 		}
 		if found {

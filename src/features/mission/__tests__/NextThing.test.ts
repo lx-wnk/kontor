@@ -109,6 +109,12 @@ describe('nextThing', () => {
   })
 
   // Reuses the triage band's own resolve call — no second, incompatible way to answer.
+  it('warns about hidden characters in a capability ask', () => {
+    const hidden = { ...capability, decision: { ...capability.decision, hidden: true } as never }
+    expect(mountNext(hidden).get('[data-testid="mission-capability-hidden"]').text()).toContain('hidden characters')
+    expect(mountNext(capability).find('[data-testid="mission-capability-hidden"]').exists()).toBe(false)
+  })
+
   it('shows the capability ask and resolves it the way the triage band does', async () => {
     vi.useFakeTimers()
     resolveCapability.mockResolvedValue({ outcome: 'applied' })

@@ -307,6 +307,11 @@ export interface PendingCapabilityDecision {
   valueElided?: number
   context: string
   contextElided?: number
+  /**
+   * Hidden is true when Value or Context held characters that do not show, now
+   * written as \u{hex}.
+   */
+  hidden?: boolean
   reason: string
   requestedAt: string
 }
@@ -612,9 +617,8 @@ export interface Agent {
   spawnerSource?: string
   /**
    * PendingPermissions are the approval requests this session is blocked on and
-   * that can be answered from the dashboard: either a pipeline stage run's
-   * stored requests, or a permission prompt the bridge is holding open. Both
-   * are answerable; the client tells them apart by PipelineTaskID.
+   * that can be answered from the dashboard: a pipeline stage run's stored
+   * requests. A prompt the bridge holds is in HeldPermissions.
    */
   pendingPermissions?: PendingPermission[]
   /**

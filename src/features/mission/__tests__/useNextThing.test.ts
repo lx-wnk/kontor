@@ -419,7 +419,7 @@ describe('rankNextThings', () => {
     it.each([
       ['a permission', { waitingFor: 'permission', awaitingTerminalPermission: true, terminalPermissionAt: at }, 'blocked:s-1'],
       ['a permission Kontor holds', { waitingFor: 'permission', awaitingTerminalPermission: true, terminalPermissionAt: at, heldPermissions: [held('h1')] }, 'blocked:s-1'],
-      ['a question', { waitingFor: 'question' }, 'blocked:s-1'],
+      ['a question', { waitingFor: 'question' }, 'question:s-1'],
       ['a question read off its terminal', { waitingFor: 'question', pendingQuestion: colourQuestion }, 'question:s-1'],
       ['a question Kontor holds', { waitingFor: 'question', heldQuestion: { id: 'q', source: 'hook', questions: [], requestedAt: at } }, 'question:s-1'],
       ['another dialog', { waitingFor: 'terminal', awaitingTerminalDialog: true }, 'dialog:s-1'],
@@ -432,7 +432,7 @@ describe('rankNextThings', () => {
 
     // The transcript stands still while the calls of one message are answered, so lastActivity cannot tell two prompts apart.
     it.each([
-      ['question', { waitingFor: 'question' }, 'blocked:s-1'],
+      ['question', { waitingFor: 'question' }, 'question:s-1'],
       ['question read off its terminal', { waitingFor: 'question', pendingQuestion: colourQuestion }, 'question:s-1'],
       ['permission', { waitingFor: 'permission', awaitingTerminalPermission: true, terminalPermissionAt: at }, 'blocked:s-1'],
       ['dialog', { waitingFor: 'terminal', awaitingTerminalDialog: true }, 'dialog:s-1'],
@@ -441,6 +441,16 @@ describe('rankNextThings', () => {
       const shown = (waitingSince: string) => visibleNextThings(rank({ status: 'waiting', working: false, statusReported: true, lastActivity: at, ...over, waitingSince }), marks, null)
       expect(shown('2026-12-26T09:00:00.12Z')).toEqual([])
       expect(shown('2026-12-26T09:00:00.97Z').map(n => n.key)).toEqual([key])
+    })
+
+    it.each([
+      ['permission', { waitingFor: 'permission', awaitingTerminalPermission: true }, { heldPermissions: [held('h1')] }],
+      ['question', { waitingFor: 'question' }, { heldQuestion: { id: 'q', source: 'hook', questions: [], requestedAt: at } }],
+    ])('keeps a %s put away when Kontor no longer holds it', (_, over, hold) => {
+      const waits = { status: 'waiting', working: false, statusReported: true, waitingSince: '2026-12-26T09:00:00.4Z', ...over }
+      const put = rank({ ...waits, ...hold })[0]!
+      expect(put.held ?? put.heldQuestion).toBeTruthy()
+      expect(visibleNextThings(rank(waits), new Map([[put.key, put.since]]), null)).toEqual([])
     })
 
     it('says that a question is in the terminal, and drops it once the session goes on', () => {

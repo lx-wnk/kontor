@@ -66,7 +66,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Zentrale says *Your turn* instead of *Waiting* for a session whose turn has just ended.
 - Settings › General › Notifications asks *Tell me when* and *Where* instead of showing a table of events and channels. If you had browser push on for approvals, *Something needs you* is on and also covers questions, plans to review and tasks on hold. A saved webhook URL is kept, but the webhook stays off until you switch it on.
 - The Claude Code hooks use `PermissionRequest` instead of `PreToolUse`. Click **Update hooks** in Settings › Integrations › Claude Code hooks, or run `kontor hooks install`, and restart running sessions.
-- A held prompt shows the complete tool call and its folder, and writes out hidden characters as `\u{…}`.
+- A held prompt shows the complete tool call and its folder. Hidden characters in it, and in Kontor's own capability asks, are written out as `\u{…}`; a pipeline permission whose pattern contains one is refused.
 - Without a login, Kontor's own capability asks can be answered from a paired browser instead of always being refused.
 
 ### Removed

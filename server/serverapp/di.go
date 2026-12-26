@@ -1366,6 +1366,7 @@ func toPendingCapabilityDecisions(entries []askgate.Entry[serverask.Pending]) []
 			ValueElided:   e.Meta.ValueElided,
 			Context:       e.Meta.Context,
 			ContextElided: e.Meta.ContextElided,
+			Hidden:        e.Meta.Hidden,
 			Reason:        e.Meta.Reason,
 			RequestedAt:   e.Meta.RequestedAt.UTC().Format(time.RFC3339),
 		}

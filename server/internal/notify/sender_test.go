@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -218,6 +219,19 @@ func TestAnItemThatComesBackSendsAgain(t *testing.T) {
 	})
 }
 
+// With no browser open the agents are scanned every BackgroundInterval.
+func TestAPromptGoneAtTheNextBackgroundScanSendsNothing(t *testing.T) {
+	run(t, nil, Events, func(f *fixture) {
+		idle := sdk.Agent{SessionID: "s1", ProjectName: "kontor"}
+		f.agentFrame()
+		f.agentFrame(prompting(idle, at(0, 6)))
+		f.pass(agentbroadcast.BackgroundInterval + 3*time.Second) // the loop's own tick can add up to 3 s
+		f.agentFrame(idle)
+		f.pass(time.Minute)
+		assert.Empty(t, f.taken())
+	})
+}
+
 func TestTheNextRequestIsNewEvenWhenNoFrameShowedTheGap(t *testing.T) {
 	run(t, nil, Events, func(f *fixture) {
 		f.agentFrame()
@@ -269,7 +283,11 @@ func TestOneWaitingPromptIsOneNotification(t *testing.T) {
 				sent := 0
 				for _, a := range tc.frames {
 					f.agentFrame(a)
-					f.pass(longEnough)
+					if reflect.DeepEqual(a, idle) { // the gap: one scan without the prompt
+						f.pass(agentbroadcast.BackgroundInterval)
+					} else {
+						f.pass(longEnough)
+					}
 					sent += len(f.taken())
 				}
 				assert.Equal(t, tc.want, sent)
@@ -499,6 +517,8 @@ func TestReportedWaits(t *testing.T) {
 		{"question read later off the terminal", asks(sdk.AgentWaitReasonQuestion, t1, nil), asks(sdk.AgentWaitReasonQuestion, t1, question("Which?")), true},
 		{"second question of one form", asks(sdk.AgentWaitReasonQuestion, t1, question("Which?")), asks(sdk.AgentWaitReasonQuestion, t1, question("How many?")), true},
 		{"held question lapses", asks(sdk.AgentWaitReasonQuestion, t1, held), asks(sdk.AgentWaitReasonQuestion, t1, nil), true},
+		{"prompt in the second after a held one was answered", asks(sdk.AgentWaitReasonQuestion, "2026-12-26T18:00:01.2Z", held), asks(sdk.AgentWaitReasonPermission, "2026-12-26T18:00:01.8Z", nil), false},
+		{"held question and its report in one second", asks(sdk.AgentWaitReasonQuestion, "2026-12-26T18:00:01.4Z", held), asks(sdk.AgentWaitReasonQuestion, "2026-12-26T18:00:01.4Z", nil), true},
 		{"next question", asks(sdk.AgentWaitReasonQuestion, t1, nil), asks(sdk.AgentWaitReasonQuestion, t2, nil), false},
 		{"permission after a question", asks(sdk.AgentWaitReasonQuestion, t1, nil), asks(sdk.AgentWaitReasonPermission, t2, nil), false},
 		{"question after a permission", asks(sdk.AgentWaitReasonPermission, t1, nil), asks(sdk.AgentWaitReasonQuestion, t2, question("Which?")), false},

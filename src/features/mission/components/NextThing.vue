@@ -15,7 +15,7 @@ import { toast } from '@/composables/useToast'
 import { AgentTerminalModal, useAgents, useCapabilityDecisions } from '@/features/agents'
 import { resolvePermissionRequest } from '@/features/pipeline'
 import { QuestionGoneError, sendHeldQuestionAnswer, sendQuestionAnswer } from '@/utils/answerQuestion'
-import { capabilityValueLabel, elidedTitle } from '@/utils/capabilityDecision'
+import { capabilityValueLabel, elidedTitle, HIDDEN_CHARACTERS } from '@/utils/capabilityDecision'
 import { errorMessage } from '@/utils/errorMessage'
 import { formatRelativeThenDate } from '@/utils/format'
 
@@ -210,6 +210,9 @@ async function answer(intent: AnswerIntent) {
       <p v-if="next.request?.outsideSafeList" class="small text-warning-text">
         Outside the server's safe list: allowing it is a deliberate override.
       </p>
+      <p v-if="next.decision?.hidden" data-testid="mission-capability-hidden" class="small text-warning-text">
+        {{ HIDDEN_CHARACTERS }}
+      </p>
       <p v-if="next.kind === 'capability' && next.decision?.reason" data-testid="mission-capability-reason" class="small text-fg-soft">
         {{ next.decision.reason }}
       </p>
@@ -322,6 +325,10 @@ async function answer(intent: AnswerIntent) {
 
       <p v-if="next.request?.outsideSafeList" class="text-[0.8125rem] text-warning-text leading-relaxed">
         This command is outside the server's safe list — allowing it is a deliberate override, not a formality.
+      </p>
+
+      <p v-if="next.decision?.hidden" data-testid="mission-capability-hidden" class="text-[0.8125rem] text-warning-text">
+        {{ HIDDEN_CHARACTERS }}
       </p>
 
       <p v-if="next.kind === 'capability' && next.decision?.reason" data-testid="mission-capability-reason" class="text-[0.8125rem] text-fg-mute leading-relaxed">

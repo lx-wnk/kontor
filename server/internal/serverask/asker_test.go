@@ -182,9 +182,8 @@ func TestPendingValueDoesNotCarryControlCharsOrNewlines(t *testing.T) {
 	waitUntil(t, func() bool { return len(a.Pending()) == 1 })
 	pending := a.Pending()[0]
 
-	want, _ := sanitize.ForDisplayCapped(raw, maxDisplayRunes)
-	if pending.Meta.Value != want {
-		t.Fatalf("Pending Value = %q, want the sanitized form %q", pending.Meta.Value, want)
+	if want := `line1\u{a}line2\u{0}\u{1b}[31mred`; pending.Meta.Value != want || !pending.Meta.Hidden {
+		t.Fatalf("Pending Value = %q (hidden %v), want %q", pending.Meta.Value, pending.Meta.Hidden, want)
 	}
 	if strings.ContainsAny(pending.Meta.Value, "\n\x00\x1b") {
 		t.Fatalf("Pending Value = %q, control characters and newlines must not survive", pending.Meta.Value)
@@ -208,7 +207,7 @@ func TestPendingSanitizesScopeRefInsideContext(t *testing.T) {
 	waitUntil(t, func() bool { return len(a.Pending()) == 1 })
 	pending := a.Pending()[0]
 
-	wantContext, wantElided := sanitize.ForDisplayCapped("project "+badRef, maxDisplayRunes)
+	wantContext, wantElided := sanitize.ForDisplayCapped(strings.ReplaceAll("project "+badRef, "\n", `\u{a}`), maxDisplayRunes)
 	if pending.Meta.Context != wantContext {
 		t.Fatalf("Pending Context = %q, want the capped, sanitized form", pending.Meta.Context)
 	}

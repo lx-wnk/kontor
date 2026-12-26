@@ -148,8 +148,8 @@ func waitOf(a *sdk.Agent) wait {
 	} else if a.AwaitingTerminalDialog {
 		w.texts = append(w.texts, dialogOpen)
 	}
-	if w.notice < w.asked {
-		w.notice, w.reported = "", false // left over from an earlier prompt
+	if !w.reported && w.notice < w.asked {
+		w.notice = "" // left over from an earlier prompt
 	}
 	return w
 }

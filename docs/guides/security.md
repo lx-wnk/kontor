@@ -25,7 +25,8 @@ still apply in that mode, and they are the ones doing the work:
 - `RequireSameOriginForMutations` — every mutating request needs a matching `Origin`
   header, which is what keeps a random web page in your browser from posting here.
 
-There is no third guard. The dashboard has **no admin role in effect**: nothing in the
+There is no third guard, except on the two routes that allow a tool call or a
+capability: they need a [paired browser](#who-may-answer-a-permission-prompt). The dashboard has **no admin role in effect**: nothing in the
 codebase writes `is_admin`, and `server/internal/api/router.go` installs no admin
 middleware. An admin gate did exist on spawner CRUD and was removed precisely because
 it was ungrantable — it rejected every authenticated user and passed everything through

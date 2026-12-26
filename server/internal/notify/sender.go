@@ -21,8 +21,9 @@ import (
 
 const (
 	// waitBeforeSend is how long an item must stay before it is worth a
-	// notification, and the shortest time between two batches.
-	waitBeforeSend = 5 * time.Second
+	// notification, and the shortest time between two batches. Longer than a
+	// background scan, which else could not show in time that it was answered.
+	waitBeforeSend = agentbroadcast.BackgroundInterval + 5*time.Second
 	// gather is how long a batch stays open for items that came just after its first one.
 	gather = time.Second
 	// goneGrace is how long a session's prompt may be missing and still be the

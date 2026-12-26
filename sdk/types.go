@@ -278,8 +278,11 @@ type PendingCapabilityDecision struct {
 	ValueElided   int    `json:"valueElided,omitempty"`
 	Context       string `json:"context"`
 	ContextElided int    `json:"contextElided,omitempty"`
-	Reason        string `json:"reason"`
-	RequestedAt   string `json:"requestedAt"`
+	// Hidden is true when Value or Context held characters that do not show, now
+	// written as \u{hex}.
+	Hidden      bool   `json:"hidden,omitempty"`
+	Reason      string `json:"reason"`
+	RequestedAt string `json:"requestedAt"`
 }
 
 // RecentTool is one entry of the recent-tool trail. Detail is the tool's own
@@ -541,9 +544,8 @@ type Agent struct {
 	SpawnerName   string `json:"spawnerName,omitempty"`
 	SpawnerSource string `json:"spawnerSource,omitempty"`
 	// PendingPermissions are the approval requests this session is blocked on and
-	// that can be answered from the dashboard: either a pipeline stage run's
-	// stored requests, or a permission prompt the bridge is holding open. Both
-	// are answerable; the client tells them apart by PipelineTaskID.
+	// that can be answered from the dashboard: a pipeline stage run's stored
+	// requests. A prompt the bridge holds is in HeldPermissions.
 	PendingPermissions []PendingPermission `json:"pendingPermissions,omitempty"`
 	// HeldPermissions are the permission prompts of this session that can be
 	// answered here, in arrival order. Deliberately NOT merged into

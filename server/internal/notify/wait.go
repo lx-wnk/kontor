@@ -7,8 +7,9 @@ import (
 
 // wait identifies what a session waits for. The same prompt can show up as a
 // request held for an answer, as the terminal's own prompt, or as both, and
-// each of them can come and go before the other. Times are RFC 3339 in UTC with
-// seconds, as the agent fields carry them, so they compare as strings.
+// each of them can come and go before the other. Times are RFC 3339 in UTC, as
+// the agent fields carry them. Those of requests and hook notices have whole seconds
+// and compare as strings; a reported notice has milliseconds and is only tested for equality.
 type wait struct {
 	ids    []string // held requests
 	asked  string   // when the oldest of them came in
@@ -23,7 +24,7 @@ func (w wait) empty() bool { return len(w.ids) == 0 && len(w.texts) == 0 && w.no
 
 // continues reports whether next is what old already waited for.
 //
-// shortcut: an unheld prompt whose notice comes within goneGrace after a held one
+// shortcut: an unheld prompt whose hook notice comes within goneGrace after a held one
 // was answered counts as that one lapsing, upgrade when the notice names its call.
 func (old wait) continues(next wait) bool {
 	switch {

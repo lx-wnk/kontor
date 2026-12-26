@@ -498,6 +498,11 @@ describe('agentTriageBand capability decisions', () => {
     expect(wrapper.get('[data-testid="capability-context-elided"]').text()).toBe('…')
   })
 
+  it('warns about hidden characters', () => {
+    expect(mountWithDecisions([capabilityDecision({ value: 'tru\\u{200d}e', hidden: true })]).find('[data-testid="capability-hidden"]').exists()).toBe(true)
+    expect(mountWithDecisions([capabilityDecision()]).find('[data-testid="capability-hidden"]').exists()).toBe(false)
+  })
+
   it('renders no truncation marker when nothing was cut', () => {
     const wrapper = mountWithDecisions([capabilityDecision()])
     expect(wrapper.find('[data-testid="capability-value-elided"]').exists()).toBe(false)

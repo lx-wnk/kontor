@@ -23,7 +23,7 @@ import { useAgentIdentity } from '@/features/agents/composables/useAgentIdentity
 import { QuestionGoneError, sendHeldQuestionAnswer, sendQuestionAnswer } from '@/utils/answerQuestion'
 import { isApplicationTool } from '@/utils/applicationTool'
 import { attentionFor } from '@/utils/attention'
-import { capabilityValueLabel, elidedTitle } from '@/utils/capabilityDecision'
+import { capabilityValueLabel, elidedTitle, HIDDEN_CHARACTERS } from '@/utils/capabilityDecision'
 import { formatErrorState, formatRelativeActivity, secondsSince, shortModel } from '@/utils/format'
 import { friendlyProjectName } from '@/utils/friendlyProjectName'
 
@@ -801,6 +801,7 @@ watch(() => props.focusedSessionId, (id) => {
               :title="elidedTitle(decision.contextElided)"
             >…</span>
           </span>
+          <span v-if="decision.hidden" data-testid="capability-hidden" class="text-[0.6875rem] text-warning-text px-0.5">{{ HIDDEN_CHARACTERS }}</span>
           <span v-if="decision.reason" class="text-[0.6875rem] text-fg-faint px-0.5">{{ decision.reason }}</span>
 
           <PairingHint v-if="paired === false" instead="This browser may not decide this." />

@@ -130,14 +130,15 @@ function blockedItem(agent: Agent): NextThing | null {
     const more = waiting.length - 1
     return {
       ...base,
-      since: waiting.reduce((latest, p) => later(latest, p.requestedAt), held.requestedAt),
+      // Not before the wait the session reports, so that a mark still covers the prompt once the hold ends.
+      since: waiting.reduce((latest, p) => later(latest, p.requestedAt), later(held.requestedAt, agent.waitingSince)),
       held,
       title: permissionLabel(held.patternElided ? { ...held, pattern: `${held.pattern}…` } : held),
       detail: more > 0 ? `${more} more ${more === 1 ? 'call waits' : 'calls wait'} after this one.` : undefined,
     }
   }
   if (terminalQuestion)
-    return { ...base, since: waitSince(agent), title: 'Question in its terminal', detail: 'Answer it in its terminal.', why: WHY.question }
+    return { ...base, key: `question:${agent.sessionId}`, since: waitSince(agent), title: 'Question in its terminal', detail: 'Answer it in its terminal.', why: WHY.question }
   // The open tool call comes from the transcript and may be another one than the prompt's.
   const call = agent.pendingToolUse?.id === agent.terminalPermissionToolUseId ? agent.pendingToolUse : undefined
   return {
@@ -209,7 +210,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
       out.push({
         kind: 'question',
         key: `question:${agent.sessionId}`,
-        since: held.requestedAt,
+        since: later(held.requestedAt, agent.waitingSince),
         sessionId: agent.sessionId,
         taskId: agent.pipelineTaskId ?? '',
         taskTitle: agent.pipelineTaskTitle || agent.projectName,

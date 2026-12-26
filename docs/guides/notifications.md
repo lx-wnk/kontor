@@ -11,7 +11,7 @@ Everything is off by default. Switch it on under Settings › General › Notifi
 | A task failed | a pipeline task whose stage failed, also when a budget or time limit stopped it |
 | A task finished | a pipeline task that is done, also one a schedule started |
 
-Each item is sent once, and a session's prompt counts as one item whether you can answer it in Kontor, in the terminal or in both. A form with several questions counts as one item too, except with a Claude Code older than 2.1.162. Kontor waits five seconds first, so what you answer at once sends nothing. More than three items at
+Each item is sent once, and a session's prompt counts as one item whether you can answer it in Kontor, in the terminal or in both. A form with several questions counts as one item too, except with a Claude Code older than 2.1.162. Kontor waits 15 seconds first, so what you answer at once sends nothing. More than three items at
 the same time become one summary. What was already there when Kontor started, or when you switched the event on, is not sent.
 
 While *Something needs you* is on and no browser is open, Kontor looks for agents every ten seconds instead of not at all.
