@@ -151,6 +151,8 @@ func Dir(ctx context.Context, t *ent.Task) (string, error) {
 }
 
 func (w *Work) readWorktree(ctx context.Context) error {
+	// shortcut: edits to files marked skip-worktree or assume-unchanged are not shown,
+	// list them here too when the refusal at the write is not enough.
 	dirty, err := changedPaths(ctx, w.Dir, "--untracked-files=all", "--ignore-submodules=none")
 	if err != nil {
 		return err
