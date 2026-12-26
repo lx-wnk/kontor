@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -213,88 +212,6 @@ func (o *PipelineOrchestrator) hasWriter(ctx context.Context, taskID string) (bo
 	return false, nil
 }
 
-// mergeBranch merges work's branch into the branch checked out in dir and
-// returns the merge commit, "" when there was nothing left to merge. On failure
-// it puts dir back or says that it could not.
-func mergeBranch(ctx context.Context, dir string, work *taskwork.Work) (string, error) {
-	if isMerged(ctx, dir, work.HeadSHA) {
-		return "", nil
-	}
-	headBefore, filesBefore, err := checkoutState(ctx, dir)
-	if err != nil {
-		return "", refuseLanding("Kontor could not check %s: %s", dir, err)
-	}
-
-	// The full ref, because a tag can have the branch's name; git would write that
-	// into its own message.
-	out, _ := gitWithHooks(ctx, dir, "merge", "--no-ff", "--no-edit",
-		"-m", fmt.Sprintf("Merge branch '%s' into %s", work.Branch, work.Target), "refs/heads/"+work.Branch)
-	// Not the exit code: a hook can fail after the commit, and a --no-commit in
-	// the user's config ends without one.
-	if isMerged(ctx, dir, work.HeadSHA) {
-		sha, err := landingGit(ctx, dir, "rev-parse", "--verify", "HEAD")
-		if err != nil {
-			return "", refuseLanding("%s is merged, but Kontor could not read the merge commit: %s", work.Branch, err)
-		}
-		return sha, nil
-	}
-
-	unmerged, _ := landingGit(ctx, dir, "diff", "--name-only", "--no-relative", "--diff-filter=U", "-z")
-	conflicts := nulFields(unmerged)
-	// Only our own merge: the user may have started one in the meantime.
-	open, _ := landingGit(ctx, dir, "rev-parse", "--verify", "--quiet", "MERGE_HEAD")
-	if open == work.HeadSHA {
-		_, _ = gitWithHooks(ctx, dir, "merge", "--abort")
-	}
-
-	headAfter, filesAfter, err := checkoutState(ctx, dir)
-	if err != nil || headAfter != headBefore || !maps.Equal(filesAfter, filesBefore) {
-		// Stopped before git wrote MERGE_HEAD, the merge is staged but can't be aborted.
-		undo := "git reset --merge takes back what the merge staged"
-		if open != "" {
-			undo = "git merge --abort ends the merge that is open there"
-		}
-		refusal := &taskwork.Refusal{Code: taskwork.CodeDirtyCheckout, Message: fmt.Sprintf(
-			"The merge failed, and %s is not as it was before. Kontor left it alone. Look at it with git status; %s. Git said: %s", dir, undo, gitSaid(out))}
-		for file, state := range filesAfter {
-			if filesBefore[file] != state {
-				refusal.Files = append(refusal.Files, file)
-			}
-		}
-		slices.Sort(refusal.Files)
-		return "", refusal
-	}
-	if len(conflicts) > 0 {
-		return "", &taskwork.Refusal{Code: taskwork.CodeConflict, Files: conflicts,
-			Message: fmt.Sprintf("%s and %s conflict. The merge was undone, %s is as before.", work.Branch, work.Target, dir)}
-	}
-	return "", refuseLanding("Git did not merge %s into %s. %s is as before. Git said: %s", work.Branch, work.Target, dir, gitSaid(out))
-}
-
-// checkoutState returns the commit dir is on and what git status says per file.
-func checkoutState(ctx context.Context, dir string) (head string, files map[string]string, err error) {
-	if head, err = landingGit(ctx, dir, "rev-parse", "--verify", "HEAD"); err != nil {
-		return "", nil, err
-	}
-	out, err := landingGit(ctx, dir, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--no-renames")
-	if err != nil {
-		return "", nil, err
-	}
-	files = map[string]string{}
-	for _, entry := range nulFields(out) {
-		if len(entry) > 3 {
-			files[entry[3:]] = entry[:2]
-		}
-	}
-	return head, files, nil
-}
-
-// isMerged reports whether the commit is part of what dir has checked out.
-func isMerged(ctx context.Context, dir, sha string) bool {
-	_, err := landingGit(ctx, dir, "merge-base", "--is-ancestor", sha, "HEAD")
-	return err == nil
-}
-
 // saveWork stores the complete state of work under ref. On any error nothing
 // may be removed.
 func saveWork(ctx context.Context, task *ent.Task, work *taskwork.Work, ref string) error {
@@ -426,7 +343,7 @@ func landingGit(ctx context.Context, dir string, args ...string) (string, error)
 	out, err := gitRunner.Output(ctx, dir, args...)
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && len(exit.Stderr) > 0 {
-		return "", fmt.Errorf("%s: %w", gitSaid(string(exit.Stderr)), err)
+		err = fmt.Errorf("%s: %w", gitSaid(string(exit.Stderr)), err)
 	}
 	return strings.TrimSuffix(out, "\n"), err
 }

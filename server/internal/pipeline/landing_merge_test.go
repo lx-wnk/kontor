@@ -1,0 +1,100 @@
+package pipeline_test
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/pipeline"
+	"github.com/lx-wnk/kontor/server/internal/taskwork"
+)
+
+// stubGit puts a git in PATH that runs script before the real one. $GIT is the real one.
+func stubGit(t *testing.T, script string) {
+	t.Helper()
+	real, err := exec.LookPath("git")
+	require.NoError(t, err)
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "git"), []byte(fmt.Sprintf("#!/bin/sh\nGIT=%s\n%s\nexec $GIT \"$@\"\n", real, script)), 0o755))
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	pipeline.UseGitFromPathForTest(t)
+}
+
+func (l *landingLab) read(dir, name string) string {
+	l.t.Helper()
+	got, err := os.ReadFile(filepath.Join(dir, name))
+	require.NoError(l.t, err)
+	return string(got)
+}
+
+// requireNotLanded checks that the task can still be landed later.
+func (l *landingLab) requireNotLanded(task *ent.Task) {
+	l.t.Helper()
+	require.Nil(l.t, taskwork.LandingOf(l.reload(task)))
+	require.DirExists(l.t, *task.WorktreePath)
+	require.True(l.t, l.hasBranch("feat/task"))
+}
+
+// Git protects untracked files from a merge, but silently replaces ignored ones.
+func TestMergeTask_KeepsIgnoredFilesInTheWay(t *testing.T) {
+	env := func(l *landingLab, wt string) {
+		l.write(l.repoDir, ".env", "USER SECRET")
+		l.write(wt, ".env", "agent")
+	}
+	for name, tc := range map[string]struct {
+		arrange    func(l *landingLab, wt string)
+		code       string
+		file, want string // in the project folder
+		named      []string
+	}{
+		"merge would succeed": {env, "dirty_checkout", ".env", "USER SECRET", []string{".env"}},
+		"hook would fail": {func(l *landingLab, wt string) {
+			env(l, wt)
+			l.hook("pre-merge-commit", "exit 1")
+		}, "dirty_checkout", ".env", "USER SECRET", []string{".env"}},
+		"conflict elsewhere": {func(l *landingLab, wt string) {
+			env(l, wt)
+			l.write(wt, "shared.txt", "task\n")
+			l.commit(l.repoDir, "shared.txt", "main\n")
+		}, "conflict", ".env", "USER SECRET", []string{"shared.txt"}},
+		"ignored folder where the branch has a file": {func(l *landingLab, wt string) {
+			l.write(l.repoDir, "build/out.js", "built")
+			l.write(wt, "build", "agent")
+		}, "dirty_checkout", "build/out.js", "built", []string{"build/"}},
+		"ignored file where the branch has a folder": {func(l *landingLab, wt string) {
+			l.write(l.repoDir, "build", "built")
+			l.write(wt, "build/deep/out.js", "agent")
+		}, "dirty_checkout", "build", "built", []string{"build"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLandingLab(t)
+			l.commit(l.repoDir, ".gitignore", ".env\nbuild\n")
+			task := l.task("task")
+			tc.arrange(l, *task.WorktreePath)
+			l.git(*task.WorktreePath, "add", "-A", "-f")
+			l.git(*task.WorktreePath, "commit", "-q", "-m", "ignored files")
+			before := l.state(task)
+
+			_, err := l.merge(task)
+			refusal := requireRefusal(t, err, tc.code, "")
+			require.Equal(t, tc.want, l.read(l.repoDir, tc.file))
+			require.Equal(t, before, l.state(task))
+			require.Equal(t, tc.named, refusal.Files)
+		})
+	}
+	t.Run("a tracked folder may become a file", func(t *testing.T) {
+		l := newLandingLab(t)
+		l.commit(l.repoDir, "lib/a.txt", "a")
+		task := l.task("task")
+		require.NoError(t, os.RemoveAll(filepath.Join(*task.WorktreePath, "lib")))
+		l.commit(*task.WorktreePath, "lib", "now a file")
+		_, err := l.merge(task)
+		require.NoError(t, err)
+		require.Equal(t, "now a file", l.read(l.repoDir, "lib"))
+	})
+}
