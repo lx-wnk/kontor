@@ -170,12 +170,15 @@ Two single sources feed CI, so neither has to be edited per module:
 ## Releasing
 
 1. `task release:prepare -- 0.2.0` turns `[Unreleased]` in `CHANGELOG.md` into
-   `[0.2.0] - <today>` and opens a new empty `[Unreleased]`. Read the section: it
+   `[0.2.0] - <today>`, opens a new empty `[Unreleased]` and sets the version in
+   `package.json`, `channel/package.json` and `desktop/wails.json`. Read the section: it
    becomes the GitHub release notes and the "What's new" text users see in
    Settings › General › Updates. `task release:notes -- 0.2.0` prints it as it will ship;
    a section over 120000 bytes ships cut at the last whole entry, with a link to
    the full `CHANGELOG.md` (GitHub caps a release body at 125000 characters).
-2. Commit that change on `main`, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
+2. Merge that change to `main`. **The merge is the release:** once CI is green on `main`,
+   `.github/workflows/tag.yml` tags the commit with the version in `package.json` and
+   starts the release. It does nothing while that version already has a tag.
 3. `.github/workflows/release.yml` runs `scripts/release-notes.sh` first and stops
    when the tag has no section, then GoReleaser builds the archives,
    `checksums.txt` and the Docker image. Running dashboards see
@@ -183,20 +186,20 @@ Two single sources feed CI, so neither has to be edited per module:
 
 ### Release candidates
 
-A release candidate is cut straight from `main`, with no CHANGELOG commit:
+A release candidate leaves `CHANGELOG.md` alone:
 
 1. `task release:notes -- 0.4.0-rc.1` prints what will ship: a version with a
    pre-release suffix and no section of its own ships `[Unreleased]`, and fails
-   when it is empty. `task release:prepare` refuses a release candidate.
-2. Tag and push: `git tag v0.4.0-rc.1 && git push origin v0.4.0-rc.1`. GoReleaser
-   marks the GitHub release as a pre-release, so `releases/latest`, the
+   when it is empty.
+2. `task release:prepare -- 0.4.0-rc.1` sets the version in `package.json`, nothing else.
+   Merging it to `main` tags and releases it, as above. GoReleaser marks the GitHub release as a pre-release, so `releases/latest`, the
    one-liner and `Kontor.dmg` stay on the last full release, and the Docker
    image gets only its version tag, not `latest`. Dashboards with
    **Beta: release candidates** (`updates.prerelease`) on are offered it.
 3. Further candidates are `-rc.2`, `-rc.3`: identifiers compare as numbers, so
    `-rc.10` follows `-rc.9`.
 4. For the final release, run the steps above: `task release:prepare -- 0.4.0`,
-   commit, then tag `v0.4.0`. Dashboards on a candidate are offered it on either
+   then merge. Dashboards on a candidate are offered it on either
    channel.
 
 ## Commit Convention

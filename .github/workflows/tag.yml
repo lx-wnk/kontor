@@ -1,0 +1,34 @@
+name: Tag
+
+# Tags main when package.json carries a version that has no tag yet, then starts
+# the Release workflow on that tag. Merging a new version is the release.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: tag
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: Tag a new version
+    # A pull request from a fork's `main` matches the branch filter above too.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write # starts release.yml
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0 # with tags
+      - run: sh scripts/release-tag.sh

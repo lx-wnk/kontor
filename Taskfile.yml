@@ -305,7 +305,7 @@ tasks:
       - sh scripts/release-notes-test.sh
 
   release:prepare:
-    desc: 'Turn [Unreleased] in CHANGELOG.md into a release section (task release:prepare -- 0.1.0)'
+    desc: 'Set the version and, for a final one, turn [Unreleased] in CHANGELOG.md into its section; merging it releases (task release:prepare -- 0.1.0)'
     cmds:
       - sh scripts/release-prepare.sh {{.CLI_ARGS}}
 

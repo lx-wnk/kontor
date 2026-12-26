@@ -23,18 +23,20 @@ After the first image is pushed, the package visibility may default to private. 
 ## Release steps (per release)
 
 1. **Update CHANGELOG.md** — `task release:prepare -- X.Y.Z` renames `## [Unreleased]` to
-   `## [X.Y.Z] - YYYY-MM-DD` and adds a new blank `## [Unreleased]` above it. That section is the
+   `## [X.Y.Z] - YYYY-MM-DD`, adds a new blank `## [Unreleased]` above it and sets the version in
+   `package.json`, `channel/package.json` and `desktop/wails.json`. For a release candidate
+   (`X.Y.Z-rc.N`) it only sets `package.json`. That section is the
    GitHub release notes (`scripts/release-notes.sh`, check with `task release:notes -- X.Y.Z`). A
    section over 120000 bytes is cut at the last whole entry that fits, with a link to the full
    `CHANGELOG.md` at the tag, because GitHub caps a release body at 125000 characters.
 
-2. **Merge to main and push** — the release commit must be on `main`.
+2. **Merge it to `main`: this is the release.** Anyone who can merge to `main` can release.
 
-3. **Tag and push:**
-   ```sh
-   git tag v0.1.0
-   git push origin v0.1.0
-   ```
+3. **The tag sets itself.** When CI is green on `main`, `.github/workflows/tag.yml` runs
+   `scripts/release-tag.sh`: if the version in `package.json` has no tag yet, it tags the commit
+   and starts the Release workflow on that tag. If the tag exists but no release started, start it
+   from the Actions tab (**Release › Run workflow**, with the tag as the ref). Pushing a `v*` tag
+   by hand still works.
 
 4. **Watch the Release workflow** at `https://github.com/lx-wnk/kontor/actions`.
    It runs GoReleaser, which:
@@ -94,13 +96,15 @@ goreleaser release --snapshot --clean
 
 The snapshot artifacts land in `dist/`: four archives and `checksums.txt`. In snapshot mode the per-arch Docker images are built but not pushed and the
 multi-arch manifest is only assembled on a real (push) release. Check that all four archives and
-`checksums.txt` are present before pushing the tag.
+`checksums.txt` are present before merging the release.
 
 > The snapshot rebuilds the Vue SPA into `server/frontend/dist`, which overwrites the committed
 > `.gitkeep`. Restore it before committing anything: `git checkout -- server/frontend/dist/.gitkeep`.
 
 ## Rollback
 
+- First put a version that has a tag back into `package.json` on `main`; otherwise the next green CI
+  sets the removed tag again
 - Remove the tag: `git push origin :v0.1.0` and `git tag -d v0.1.0`
 - Delete the GitHub release (draft or published)
 - Docker images can be deleted from GHCR package settings
