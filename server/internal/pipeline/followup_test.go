@@ -423,15 +423,19 @@ func TestFollowUp_TwoAtOnceWhileTheTickRuns(t *testing.T) {
 
 func TestFollowUp_LateCleanupLeavesTheReopenedTaskAlone(t *testing.T) {
 	ctx := context.Background()
+	var events []string
 	f := newFollowUpFixture(t, func(o *pipeline.OrchestratorOptions) {
 		o.HasUnpushedWorkFn = func(context.Context, *ent.Task) bool { return false }
+		o.OnTaskChanged = func(_, kind string, _ any) { events = append(events, kind) }
 	})
 	task := f.finishedTask(t, "late-cleanup", nil)
 	run, err := f.orch.FollowUp(ctx, task.ID, "more")
 	require.NoError(t, err)
 
 	f.orch.NotifyTaskTerminated(ctx, task.ID, "done")
+	f.orch.ReapTerminatedTaskForTest(ctx, task.ID)
 
+	require.NotContains(t, events, "cancelled")
 	require.Equal(t, "pending", mustRun(t, f.runs, run.ID).Status)
 	require.NotNil(t, f.task(t, task.ID).WorktreePath)
 	require.DirExists(t, *task.WorktreePath)

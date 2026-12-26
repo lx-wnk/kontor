@@ -1048,17 +1048,17 @@ func (o *PipelineOrchestrator) StopTask(ctx context.Context, taskID string) erro
 //
 // The write comes first. A tick that sees the agent exit then finds the run
 // cancelled and leaves it alone; the other way round it would record a failed
-// stage or queue a retry.
-func (o *PipelineOrchestrator) cancelOpenStageRuns(ctx context.Context, taskID string) {
+// stage or queue a retry. It returns false when a follow-up has reopened the task.
+func (o *PipelineOrchestrator) cancelOpenStageRuns(ctx context.Context, taskID string) (ended bool) {
 	runs, err := o.stageRuns.ListForTask(ctx, taskID)
 	if err != nil {
 		slog.Warn("orchestrator: listing stage runs of a cancelled task failed — its agent keeps running and credentials stay valid until expiry",
 			"taskID", taskID, "err", err)
-		return
+		return true
 	}
 	// Read after the runs: a follow-up may have reopened the task, and its run stays.
 	if task, err := o.opts.TaskRepo.GetByID(ctx, taskID); err == nil && !IsTerminalStage(task.CurrentStage) {
-		return
+		return false
 	}
 	now := time.Now()
 	for _, run := range runs {
@@ -1077,14 +1077,14 @@ func (o *PipelineOrchestrator) cancelOpenStageRuns(ctx context.Context, taskID s
 	for _, run := range runs {
 		o.stopRun(ctx, run)
 	}
+	return true
 }
 
 // reapTerminatedTask is the tick's side of the same step, for a task whose
 // terminal stage is written but whose run is still open: the route is about to
 // call NotifyTaskTerminated, or the server stopped before it could.
 func (o *PipelineOrchestrator) reapTerminatedTask(ctx context.Context, taskID string) {
-	o.cancelOpenStageRuns(ctx, taskID)
-	if o.opts.OnTaskChanged != nil {
+	if o.cancelOpenStageRuns(ctx, taskID) && o.opts.OnTaskChanged != nil {
 		o.opts.OnTaskChanged(taskID, "cancelled", nil)
 	}
 }

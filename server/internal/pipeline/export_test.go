@@ -206,3 +206,8 @@ func SetFollowUpFetchTimeoutForTest(t *testing.T, d time.Duration) {
 	followUpFetchTimeout = d
 	t.Cleanup(func() { followUpFetchTimeout = old })
 }
+
+// ReapTerminatedTaskForTest exposes the tick's cleanup of a terminated task.
+func (o *PipelineOrchestrator) ReapTerminatedTaskForTest(ctx context.Context, taskID string) {
+	o.reapTerminatedTask(ctx, taskID)
+}
