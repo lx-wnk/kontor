@@ -1,5 +1,5 @@
 // Package insights implements the /api/insights/* endpoints — per-session
-// analytics over the agent_cost_trends table for the Insights page.
+// analytics over agent_cost_trends and agent_cost_days for the Insights page.
 package insights
 
 import (
@@ -56,6 +56,8 @@ type totals struct {
 	Sessions  int     `json:"sessions"`
 	Estimated int     `json:"estimated"`
 	Legacy    int     `json:"legacy"`
+	// UnknownCost counts the sessions with usage of a model without a price, which costUsd leaves out.
+	UnknownCost int `json:"unknownCost"`
 }
 
 type summaryResponse struct {
@@ -109,7 +111,7 @@ func parseRange(w http.ResponseWriter, r *http.Request) (rangeParams, bool) {
 	q := r.URL.Query()
 	p := rangeParams{from: q.Get("from"), to: q.Get("to"), project: q.Get("project")}
 	if p.to == "" {
-		p.to = time.Now().UTC().Format(dateLayout)
+		p.to = time.Now().Format(dateLayout) // the local day, like the days in the table
 	}
 	for _, v := range []string{p.from, p.to} {
 		if v == "" {
@@ -173,16 +175,17 @@ func (h *Handler) queryTotals(ctx context.Context, from, to, project string) (to
 	where, args := apicost.RangeWhere(from, to, project)
 	//nolint:gosec // G202: where is a fixed clause from RangeWhere; values are bound
 	q := `
-SELECT COALESCE(SUM(cost_usd), 0),
-       COALESCE(SUM(agent_ms), 0),
-       COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_creation_tokens), 0),
-       COUNT(*),
-       COALESCE(SUM(cost_source IN ('estimate', 'legacy') OR cost_unknown_model), 0),
-       COALESCE(SUM(cost_source = 'legacy'), 0)
-FROM agent_cost_trends
+SELECT COALESCE(SUM(d.cost_usd), 0),
+       COALESCE(SUM(d.agent_ms), 0),
+       COALESCE(SUM(d.input_tokens + d.output_tokens + d.cache_read_tokens + d.cache_creation_tokens), 0),
+       COUNT(DISTINCT d.session_id),
+       COUNT(DISTINCT CASE WHEN t.cost_source IN ('estimate', 'legacy') OR d.cost_unknown_model THEN d.session_id END),
+       COUNT(DISTINCT CASE WHEN t.cost_source = 'legacy' THEN d.session_id END),
+       COUNT(DISTINCT CASE WHEN d.cost_unknown_model THEN d.session_id END)
+FROM ` + apicost.FromDays + `
 WHERE ` + where
 	var t totals
-	err := h.db.QueryRowContext(ctx, q, args...).Scan(&t.CostUSD, &t.AgentMs, &t.Tokens, &t.Sessions, &t.Estimated, &t.Legacy)
+	err := h.db.QueryRowContext(ctx, q, args...).Scan(&t.CostUSD, &t.AgentMs, &t.Tokens, &t.Sessions, &t.Estimated, &t.Legacy, &t.UnknownCost)
 	return t, err
 }
 
@@ -231,8 +234,11 @@ func intParam(v string, def, lo, hi int) (int, bool) {
 	return n, err == nil && n >= lo && n <= hi
 }
 
+// querySessions lists the sessions that were used in the range, each with the
+// values of the whole session.
 func (h *Handler) querySessions(ctx context.Context, p rangeParams, sortExpr, order string, limit, offset int) ([]sessionRow, int, error) {
 	where, args := apicost.RangeWhere(p.from, p.to, p.project)
+	where = `session_id IN (SELECT d.session_id FROM ` + apicost.FromDays + ` WHERE ` + where + `)`
 	var total int
 	//nolint:gosec // G202: where is a fixed clause from RangeWhere; values are bound
 	if err := h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM agent_cost_trends WHERE `+where, args...).Scan(&total); err != nil {
@@ -326,8 +332,8 @@ func (h *Handler) getProjects(w http.ResponseWriter, r *http.Request) {
 	where, args := apicost.RangeWhere(p.from, p.to, "")
 	//nolint:gosec // G202: where is a fixed clause from RangeWhere; values are bound
 	q := `
-SELECT COALESCE(NULLIF(project_path, ''), 'unknown') AS pp, COALESCE(MAX(project_name), ''), COUNT(*) AS n
-FROM agent_cost_trends
+SELECT COALESCE(NULLIF(t.project_path, ''), 'unknown') AS pp, COALESCE(MAX(t.project_name), ''), COUNT(DISTINCT d.session_id) AS n
+FROM ` + apicost.FromDays + `
 WHERE ` + where + `
 GROUP BY pp
 ORDER BY n DESC, pp ASC`

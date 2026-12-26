@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -22,7 +23,6 @@ type ProjectResolver interface {
 }
 
 const (
-	maxFileSizeBytes   = 100 * 1024 * 1024 // 100 MB
 	progressDebounceMs = 100
 )
 
@@ -208,7 +208,7 @@ func (imp *Importer) runImport(ctx context.Context, onProgress func(ImportProgre
 		// safely skip parsing — the content has not changed since the last import.
 		sessionID := sessionIDFromPath(filePath)
 		if stored, ok := storedMtimes[sessionID]; ok && stored != 0 {
-			if newestMtime(filePath, subagentFiles(filePath)) == stored {
+			if newestMtime(filePath, parser.SubagentFiles(filePath)) == stored {
 				progress.Processed++
 				reportProgress(false)
 				continue
@@ -304,7 +304,7 @@ func collectJSONLFiles(projectsDir string) ([]string, error) {
 			if err != nil {
 				continue
 			}
-			if info.Size() > maxFileSizeBytes {
+			if info.Size() > parser.MaxSessionFileBytes {
 				continue // skip files larger than 100 MB
 			}
 			files = append(files, filepath.Join(subDir, sub.Name()))
@@ -320,10 +320,10 @@ func (imp *Importer) extractCostRow(ctx context.Context, filePath string) (*repo
 	if err != nil {
 		return nil, fmt.Errorf("stat: %w", err)
 	}
-	if info.Size() > maxFileSizeBytes {
+	if info.Size() > parser.MaxSessionFileBytes {
 		return nil, fmt.Errorf("file too large (%d bytes)", info.Size())
 	}
-	subs := subagentFiles(filePath)
+	subs := parser.SubagentFiles(filePath)
 	// Captured before parsing so a write during the import triggers a re-parse next run.
 	sourceMtime := newestMtime(filePath, subs)
 	stats, err := parseFile(filePath)
@@ -331,27 +331,33 @@ func (imp *Importer) extractCostRow(ctx context.Context, filePath string) (*repo
 		return nil, err
 	}
 
-	usage := stats.Usage
-	estimate := parser.EstimateCost(stats.Usage, stats.Model)
+	responses := slices.Clone(stats.responses.All())
 	for _, sub := range subs {
 		subStats, err := parseFile(sub)
 		if err != nil {
 			slog.Debug("history.import: skip subagent file", "path", sub, "err", err)
 			continue
 		}
-		usage.InputTokens += subStats.Usage.InputTokens
-		usage.OutputTokens += subStats.Usage.OutputTokens
-		usage.CacheReadTokens += subStats.Usage.CacheReadTokens
-		usage.CacheCreationTokens += subStats.Usage.CacheCreationTokens
-		estimate += parser.EstimateCost(subStats.Usage, subStats.Model)
-	}
-	if usage.InputTokens == 0 && usage.OutputTokens == 0 {
-		return nil, nil
+		responses = append(responses, subStats.responses.All()...)
 	}
 
 	recordedAt := stats.LastActivity
 	if recordedAt.IsZero() {
 		recordedAt = info.ModTime()
+	}
+	days := costDays(stats, responses, recordedAt)
+	var total repo.AgentCostDay
+	for _, d := range days {
+		total.InputTokens += d.InputTokens
+		total.OutputTokens += d.OutputTokens
+		total.CacheReadTokens += d.CacheReadTokens
+		total.CacheCreationTokens += d.CacheCreationTokens
+		total.CostUSD += d.CostUSD
+		total.AgentMs += d.AgentMs
+		total.CostUnknownModel = total.CostUnknownModel || d.CostUnknownModel
+	}
+	if total.InputTokens == 0 && total.OutputTokens == 0 {
+		return nil, nil
 	}
 
 	cwd := stats.Cwd
@@ -366,13 +372,14 @@ func (imp *Importer) extractCostRow(ctx context.Context, filePath string) (*repo
 	row := &repo.AgentCostRow{
 		SessionID:           sessionIDFromPath(filePath),
 		Model:               stats.Model,
-		InputTokens:         usage.InputTokens,
-		OutputTokens:        usage.OutputTokens,
-		CacheReadTokens:     usage.CacheReadTokens,
-		CacheCreationTokens: usage.CacheCreationTokens,
-		CostUSD:             estimate,
+		InputTokens:         total.InputTokens,
+		OutputTokens:        total.OutputTokens,
+		CacheReadTokens:     total.CacheReadTokens,
+		CacheCreationTokens: total.CacheCreationTokens,
+		CostUSD:             total.CostUSD,
+		CostUnknownModel:    total.CostUnknownModel,
 		CostSource:          repo.SourceEstimate,
-		AgentMs:             stats.EstimateMs,
+		AgentMs:             total.AgentMs,
 		AgentTimeSource:     repo.SourceEstimate,
 		RecordedAt:          recordedAt,
 		StartedAt:           stats.StartedAt,
@@ -382,15 +389,14 @@ func (imp *Importer) extractCostRow(ctx context.Context, filePath string) (*repo
 		ProjectPath:         projectPath,
 		ProjectName:         projectName,
 		SourceMtime:         sourceMtime,
+		Days:                days,
 	}
 	if cs := stats.CostState; cs != nil {
-		// A stale cost-state lags behind later turns, so only its cumulative counters are kept.
+		// The turns after a stale cost-state are estimated.
 		if !stats.CostStateStale {
-			row.CostUSD, row.CostSource = cs.TotalCostUSD, repo.SourceCostState
-			row.AgentMs, row.AgentTimeSource = cs.APIDurationMs+cs.ToolDurationMs, repo.SourceCostState
+			row.CostSource, row.AgentTimeSource = repo.SourceCostState, repo.SourceCostState
 		}
 		row.LinesAdded, row.LinesRemoved = cs.LinesAdded, cs.LinesRemoved
-		row.CostUnknownModel = cs.UnknownModelCost
 		row.ModelCosts = cs.ModelCosts
 	}
 	return row, nil
@@ -403,27 +409,6 @@ func parseFile(path string) (sessionStats, error) {
 	}
 	defer f.Close()
 	return parseSession(f)
-}
-
-// subagentFiles returns the *.jsonl files in <dir>/<sessionId>/subagents/ next to parentPath.
-func subagentFiles(parentPath string) []string {
-	dir := filepath.Join(strings.TrimSuffix(parentPath, ".jsonl"), "subagents")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil
-	}
-	var files []string
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".jsonl") {
-			continue
-		}
-		path := filepath.Join(dir, entry.Name())
-		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() || info.Size() > maxFileSizeBytes {
-			continue
-		}
-		files = append(files, path)
-	}
-	return files
 }
 
 // newestMtime returns the latest mtime (unix nanoseconds) of parentPath and subs; 0 when the parent cannot be stat'ed.

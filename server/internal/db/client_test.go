@@ -1135,3 +1135,63 @@ func TestMigrateMarkLegacyCostTrends_RunsOnce(t *testing.T) {
 	require.Equal(t, repo.SourceCostState, s2Cost)
 	require.Equal(t, repo.SourceCostState, s2AgentTime)
 }
+
+// Rows of an installation that predates agent_cost_days, one with the RFC3339
+// timestamp old versions stored, keep their usage on the day of their last
+// activity; their logs may be gone.
+func TestMigrateCostDays_KeepsOldRowsAndRescansOnce(t *testing.T) {
+	saved := time.Local
+	time.Local = time.FixedZone("UTC+2", 2*3600)
+	t.Cleanup(func() { time.Local = saved })
+	path := filepath.Join(t.TempDir(), "days.db")
+
+	first, err := db.Open(path)
+	require.NoError(t, err)
+	_, err = first.DB.Exec(`DELETE FROM applied_migrations WHERE name = 'cost-days-v1'`)
+	require.NoError(t, err)
+	_, err = first.DB.Exec(`DROP TABLE agent_cost_days`)
+	require.NoError(t, err)
+	_, err = first.DB.Exec(`INSERT INTO agent_cost_trends
+		(id, session_id, model, input_tokens, output_tokens, cost_usd, recorded_at, source_mtime, cost_source, agent_ms, cost_unknown_model)
+		VALUES ('a', 's1', 'm', 11, 2, 1.5, '2026-05-23 23:28:54.704002 +0000 UTC', 42, 'cost_state', 900, 1),
+		       ('b', 's2', 'm', 7, 3, 0.5, '2026-05-23T10:00:00Z', 42, 'legacy', NULL, NULL)`)
+	require.NoError(t, err)
+	require.NoError(t, first.Close())
+
+	type day struct {
+		session, day string
+		in, out, ms  int
+		cost         float64
+		unknown      bool
+	}
+	read := func(b *db.DBBundle) (days []day, mtime int64) {
+		rows, err := b.DB.Query(`SELECT session_id, day, input_tokens, output_tokens, agent_ms, cost_usd, cost_unknown_model FROM agent_cost_days ORDER BY session_id`)
+		require.NoError(t, err)
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var d day
+			require.NoError(t, rows.Scan(&d.session, &d.day, &d.in, &d.out, &d.ms, &d.cost, &d.unknown))
+			days = append(days, d)
+		}
+		require.NoError(t, rows.Err())
+		require.NoError(t, b.DB.QueryRow(`SELECT MAX(source_mtime) FROM agent_cost_trends`).Scan(&mtime))
+		return days, mtime
+	}
+	want := []day{{"s1", "2026-05-24", 11, 2, 900, 1.5, true}, {"s2", "2026-05-23", 7, 3, 0, 0.5, false}}
+
+	second, err := db.Open(path)
+	require.NoError(t, err)
+	days, mtime := read(second)
+	require.Equal(t, want, days)
+	require.Zero(t, mtime, "the importer must read every session once more")
+	_, err = second.DB.Exec(`UPDATE agent_cost_trends SET source_mtime = 42`)
+	require.NoError(t, err)
+	require.NoError(t, second.Close())
+
+	third, err := db.Open(path)
+	require.NoError(t, err)
+	defer func() { _ = third.Close() }()
+	days, mtime = read(third)
+	require.Equal(t, want, days)
+	require.Equal(t, int64(42), mtime, "a second boot must be a no-op")
+}

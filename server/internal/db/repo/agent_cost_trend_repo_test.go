@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/agentcostday"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 )
 
@@ -174,4 +175,22 @@ func TestAgentCostTrendRepo_Upsert_NilModelCostsClearsColumn(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, got, 1)
 	require.Empty(t, got[0].ModelCosts)
+}
+
+func TestAgentCostTrendRepo_Upsert_ReplacesTheDays(t *testing.T) {
+	client := openTestDB(t)
+	r := repo.NewAgentCostTrendRepo(client)
+	row := repo.AgentCostRow{SessionID: "S", RecordedAt: time.Now(), Days: []repo.AgentCostDay{{Day: "2026-12-23", CostUSD: 1}, {Day: "2026-12-24", CostUSD: 2}}}
+	other := repo.AgentCostRow{SessionID: "other", RecordedAt: time.Now(), Days: []repo.AgentCostDay{{Day: "2026-12-23", CostUSD: 7}}}
+	require.NoError(t, r.Upsert(t.Context(), []repo.AgentCostRow{row, other}))
+	row.Days = []repo.AgentCostDay{{Day: "2026-12-24", CostUSD: 3, CostUnknownModel: true}}
+	require.NoError(t, r.Upsert(t.Context(), []repo.AgentCostRow{row}))
+
+	days, err := client.AgentCostDay.Query().Order(ent.Asc(agentcostday.FieldCostUsd)).All(t.Context())
+	require.NoError(t, err)
+	require.Len(t, days, 2)
+	require.Equal(t, "2026-12-24", days[0].Day)
+	require.InDelta(t, 3, days[0].CostUsd, 1e-9)
+	require.True(t, days[0].CostUnknownModel)
+	require.Equal(t, "other", days[1].SessionID)
 }

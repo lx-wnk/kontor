@@ -213,6 +213,10 @@ func Open(path string) (*DBBundle, error) {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: mark legacy cost trends: %w", err)
 	}
+	if err := migrateCostDays(context.Background(), client, sqlDB); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("db: cost days: %w", err)
+	}
 	if err := runRawMigrations(sqlDB); err != nil {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: raw migrations: %w", err)
@@ -580,6 +584,58 @@ func migrateMarkLegacyCostTrends(db *sql.DB) error {
 	if _, err := db.ExecContext(ctx,
 		`UPDATE agent_cost_trends SET cost_source = 'legacy', agent_time_source = 'legacy'`); err != nil {
 		return fmt.Errorf("mark legacy sources: %w", err)
+	}
+	return store.Record(ctx, marker)
+}
+
+// migrateCostDays gives every session that predates agent_cost_days one day row,
+// the local day of its last activity, and has the importer read all sessions once
+// more to split them by day. A session whose log is gone keeps the one row.
+// Additive; the down path is to drop agent_cost_days.
+func migrateCostDays(ctx context.Context, client *ent.Client, db *sql.DB) error {
+	const marker = "cost-days-v1"
+	store := MarkerStore{DB: db}
+	done, err := store.Has(ctx, marker)
+	if err != nil {
+		return err
+	}
+	if done {
+		return nil
+	}
+	tx, err := client.Tx(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }() // no-op once committed
+	// Of a run that failed before it recorded the marker.
+	if _, err := tx.AgentCostDay.Delete().Exec(ctx); err != nil {
+		return fmt.Errorf("clear days: %w", err)
+	}
+	rows, err := tx.AgentCostTrend.Query().All(ctx)
+	if err != nil {
+		return fmt.Errorf("query sessions: %w", err)
+	}
+	for _, r := range rows {
+		if err := tx.AgentCostDay.Create().
+			SetID(uuid.New().String()).
+			SetSessionID(r.SessionID).
+			SetDay(r.RecordedAt.Local().Format(time.DateOnly)).
+			SetInputTokens(r.InputTokens).
+			SetOutputTokens(r.OutputTokens).
+			SetCacheReadTokens(r.CacheReadTokens).
+			SetCacheCreationTokens(r.CacheCreationTokens).
+			SetCostUsd(r.CostUsd).
+			SetAgentMs(r.AgentMs).
+			SetCostUnknownModel(r.CostUnknownModel).
+			Exec(ctx); err != nil {
+			return fmt.Errorf("day of session %q: %w", r.SessionID, err)
+		}
+	}
+	if err := tx.AgentCostTrend.Update().SetSourceMtime(0).Exec(ctx); err != nil {
+		return fmt.Errorf("reset source_mtime: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return err
 	}
 	return store.Record(ctx, marker)
 }

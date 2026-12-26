@@ -1,5 +1,5 @@
 // Package cost implements the /api/cost/* analytics endpoints — aggregations
-// over the agent_cost_trends table for the cost-analytics dashboard view.
+// over agent_cost_days and agent_cost_trends for the cost-analytics dashboard view.
 package cost
 
 import (
@@ -14,13 +14,12 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/apierr"
 )
 
-// defaultRangeDays is the look-back window used when the request omits `from`.
+// defaultRangeDays is the number of days, today included, when the request omits `from`.
 const defaultRangeDays = 30
 
 // Handler serves the /api/cost/* endpoints.
 //
-// All routes are read-only and execute SQL aggregations against the
-// agent_cost_trends table.
+// All routes are read-only SQL aggregations. Days are local days of this machine.
 type Handler struct {
 	db *sql.DB
 }
@@ -47,6 +46,7 @@ type modelBreakdown struct {
 	InputTokens  int64   `json:"inputTokens"`
 	OutputTokens int64   `json:"outputTokens"`
 	Sessions     int     `json:"sessions"`
+	CostUnknown  bool    `json:"costUnknown"` // costUsd leaves out usage of a model without a price
 }
 
 // projectBreakdown is the per-project spend + token totals over the requested
@@ -58,9 +58,10 @@ type projectBreakdown struct {
 	InputTokens  int64   `json:"inputTokens"`
 	OutputTokens int64   `json:"outputTokens"`
 	Sessions     int     `json:"sessions"`
+	CostUnknown  bool    `json:"costUnknown"` // costUsd leaves out usage of a model without a price
 }
 
-// dayPoint is a per-day, per-model cost slice. Day is ISO-8601 (YYYY-MM-DD, UTC).
+// dayPoint is a per-day, per-model cost slice. Day is ISO-8601 (YYYY-MM-DD).
 type dayPoint struct {
 	Day     string  `json:"day"`
 	Model   string  `json:"model"`
@@ -80,6 +81,7 @@ type summaryResponse struct {
 	ByDay             []dayPoint         `json:"byDay"`
 	ByWeek            []weekPoint        `json:"byWeek"`
 	TotalUSD          float64            `json:"totalUsd"`
+	CostUnknown       bool               `json:"costUnknown"` // totalUsd leaves out usage of a model without a price
 	TotalInputTokens  int64              `json:"totalInputTokens"`
 	TotalOutputTokens int64              `json:"totalOutputTokens"`
 	From              string             `json:"from"` // YYYY-MM-DD echo of the applied range
@@ -90,7 +92,7 @@ type summaryResponse struct {
 // ─── GET /api/cost/summary?from=YYYY-MM-DD&to=YYYY-MM-DD ────────────────────────
 
 func (h *Handler) getSummary(w http.ResponseWriter, r *http.Request) {
-	now := time.Now().UTC()
+	now := time.Now()
 	from, to := parseRange(r, now)
 	project := r.URL.Query().Get("project")
 	if len(project) > ProjectParamMaxLen {
@@ -129,10 +131,12 @@ func (h *Handler) getSummary(w http.ResponseWriter, r *http.Request) {
 
 	var totalUSD float64
 	var totalIn, totalOut int64
+	var unknown bool
 	for _, m := range byModel {
 		totalUSD += m.CostUSD
 		totalIn += m.InputTokens
 		totalOut += m.OutputTokens
+		unknown = unknown || m.CostUnknown
 	}
 
 	apierr.WriteJSON(w, http.StatusOK, summaryResponse{
@@ -141,6 +145,7 @@ func (h *Handler) getSummary(w http.ResponseWriter, r *http.Request) {
 		ByDay:             byDay,
 		ByWeek:            byWeek,
 		TotalUSD:          totalUSD,
+		CostUnknown:       unknown,
 		TotalInputTokens:  totalIn,
 		TotalOutputTokens: totalOut,
 		From:              fromStr,
@@ -150,10 +155,10 @@ func (h *Handler) getSummary(w http.ResponseWriter, r *http.Request) {
 }
 
 // parseRange reads the from/to query params (YYYY-MM-DD). Missing `from` defaults
-// to defaultRangeDays ago; missing `to` defaults to today. An unparseable value
+// to the last defaultRangeDays days; missing `to` defaults to today. An unparseable value
 // falls back to its default. `to` is inclusive of the whole day.
 func parseRange(r *http.Request, now time.Time) (from, to time.Time) {
-	from = now.AddDate(0, 0, -defaultRangeDays)
+	from = now.AddDate(0, 0, 1-defaultRangeDays)
 	to = now
 	if v := r.URL.Query().Get("from"); v != "" {
 		if t, err := time.Parse("2006-01-02", v); err == nil {
@@ -173,44 +178,44 @@ func parseRange(r *http.Request, now time.Time) (from, to time.Time) {
 // ProjectParamMaxLen caps the `project` query parameter.
 const ProjectParamMaxLen = 4096
 
-// RangeWhere builds the WHERE body (no leading WHERE) bounding recorded_at to
-// [from, to] and optionally one project. Empty from means no lower bound; empty
-// project means no project term.
-//
-// The ent client persists time.Time via Go's default String() format
-// ("2026-05-23 10:28:54.704002 +0000 UTC"); legacy rows may use RFC3339. Both
-// share a lexicographically sortable "YYYY-MM-DD" prefix, so we compare the
-// first 10 characters and avoid strftime() (which returns NULL for the Go form).
+// FromDays is the FROM body of every query over a date range: what each session
+// used per day (d) with the session it belongs to (t).
+const FromDays = `agent_cost_days d JOIN agent_cost_trends t ON t.session_id = d.session_id`
+
+// RangeWhere builds the WHERE body (no leading WHERE) for FromDays, bounding the
+// day to [from, to] and optionally one project. Empty from means no lower bound;
+// empty project means no project term.
 func RangeWhere(from, to, project string) (clause string, args []any) {
 	terms := make([]string, 0, 3)
 	if from != "" {
-		terms = append(terms, "substr(recorded_at, 1, 10) >= ?")
+		terms = append(terms, "d.day >= ?")
 		args = append(args, from)
 	}
-	terms = append(terms, "substr(recorded_at, 1, 10) <= ?")
+	terms = append(terms, "d.day <= ?")
 	args = append(args, to)
 	if project != "" {
-		terms = append(terms, "COALESCE(NULLIF(project_path, ''), 'unknown') = ?")
+		terms = append(terms, "COALESCE(NULLIF(t.project_path, ''), 'unknown') = ?")
 		args = append(args, project)
 	}
 	return strings.Join(terms, " AND "), args
 }
 
-func dateStr(t time.Time) string { return t.UTC().Format("2006-01-02") }
+func dateStr(t time.Time) string { return t.Format(time.DateOnly) }
 
 func (h *Handler) queryByModel(ctx context.Context, from, to, project string) ([]modelBreakdown, error) {
 	where, args := RangeWhere(from, to, project)
 	//nolint:gosec // G202: where is a fixed clause from RangeWhere; values are bound
 	q := `
 SELECT
-    COALESCE(NULLIF(model, ''), 'unknown') AS model,
-    SUM(cost_usd)                          AS total_cost,
-    SUM(input_tokens)                      AS in_tokens,
-    SUM(output_tokens)                     AS out_tokens,
-    COUNT(DISTINCT session_id)             AS sessions
-FROM agent_cost_trends
+    COALESCE(NULLIF(t.model, ''), 'unknown') AS model,
+    SUM(d.cost_usd)                          AS total_cost,
+    SUM(d.input_tokens)                      AS in_tokens,
+    SUM(d.output_tokens)                     AS out_tokens,
+    COUNT(DISTINCT d.session_id)             AS sessions,
+    MAX(d.cost_unknown_model)                AS cost_unknown
+FROM ` + FromDays + `
 WHERE ` + where + `
-GROUP BY model
+GROUP BY 1
 ORDER BY total_cost DESC
 `
 	rows, err := h.db.QueryContext(ctx, q, args...)
@@ -222,7 +227,7 @@ ORDER BY total_cost DESC
 	result := make([]modelBreakdown, 0)
 	for rows.Next() {
 		var m modelBreakdown
-		if err := rows.Scan(&m.Model, &m.CostUSD, &m.InputTokens, &m.OutputTokens, &m.Sessions); err != nil {
+		if err := rows.Scan(&m.Model, &m.CostUSD, &m.InputTokens, &m.OutputTokens, &m.Sessions, &m.CostUnknown); err != nil {
 			return nil, err
 		}
 		result = append(result, m)
@@ -237,15 +242,16 @@ func (h *Handler) queryByProject(ctx context.Context, from, to, project string) 
 	//nolint:gosec // G202: where is a fixed clause from RangeWhere; values are bound
 	q := `
 SELECT
-    COALESCE(NULLIF(project_path, ''), 'unknown') AS project_path,
-    COALESCE(NULLIF(MAX(project_name), ''), '')   AS project_name,
-    SUM(cost_usd)                                 AS total_cost,
-    SUM(input_tokens)                             AS in_tokens,
-    SUM(output_tokens)                            AS out_tokens,
-    COUNT(DISTINCT session_id)                    AS sessions
-FROM agent_cost_trends
+    COALESCE(NULLIF(t.project_path, ''), 'unknown') AS project_path,
+    COALESCE(MAX(t.project_name), '')               AS project_name,
+    SUM(d.cost_usd)                                 AS total_cost,
+    SUM(d.input_tokens)                             AS in_tokens,
+    SUM(d.output_tokens)                            AS out_tokens,
+    COUNT(DISTINCT d.session_id)                    AS sessions,
+    MAX(d.cost_unknown_model)                       AS cost_unknown
+FROM ` + FromDays + `
 WHERE ` + where + `
-GROUP BY project_path
+GROUP BY 1
 ORDER BY total_cost DESC
 `
 	rows, err := h.db.QueryContext(ctx, q, args...)
@@ -257,7 +263,7 @@ ORDER BY total_cost DESC
 	result := make([]projectBreakdown, 0)
 	for rows.Next() {
 		var p projectBreakdown
-		if err := rows.Scan(&p.ProjectPath, &p.ProjectName, &p.CostUSD, &p.InputTokens, &p.OutputTokens, &p.Sessions); err != nil {
+		if err := rows.Scan(&p.ProjectPath, &p.ProjectName, &p.CostUSD, &p.InputTokens, &p.OutputTokens, &p.Sessions, &p.CostUnknown); err != nil {
 			return nil, err
 		}
 		if p.ProjectName == "" {
@@ -273,12 +279,12 @@ func (h *Handler) queryByDay(ctx context.Context, from, to, project string) ([]d
 	//nolint:gosec // G202: where is a fixed clause from RangeWhere; values are bound
 	q := `
 SELECT
-    substr(recorded_at, 1, 10)             AS day,
-    COALESCE(NULLIF(model, ''), 'unknown') AS model,
-    SUM(cost_usd)                          AS total_cost
-FROM agent_cost_trends
+    d.day                                    AS day,
+    COALESCE(NULLIF(t.model, ''), 'unknown') AS model,
+    SUM(d.cost_usd)                          AS total_cost
+FROM ` + FromDays + `
 WHERE ` + where + `
-GROUP BY day, model
+GROUP BY 1, 2
 ORDER BY day ASC, total_cost DESC
 `
 	rows, err := h.db.QueryContext(ctx, q, args...)
@@ -298,19 +304,18 @@ ORDER BY day ASC, total_cost DESC
 	return result, rows.Err()
 }
 
-// queryByWeek aggregates per-ISO-week totals. SQLite can't reliably parse the
-// ent-stored time format with strftime, so we read per-day totals and bucket
-// them in Go using time.Time.ISOWeek().
+// queryByWeek aggregates per-ISO-week totals; a week without usage between two
+// others is 0. SQLite has no ISO week, so the days are bucketed in Go.
 func (h *Handler) queryByWeek(ctx context.Context, from, to, project string) ([]weekPoint, error) {
 	where, args := RangeWhere(from, to, project)
 	//nolint:gosec // G202: where is a fixed clause from RangeWhere; values are bound
 	q := `
 SELECT
-    substr(recorded_at, 1, 10) AS day,
-    SUM(cost_usd)              AS total_cost
-FROM agent_cost_trends
+    d.day           AS day,
+    SUM(d.cost_usd) AS total_cost
+FROM ` + FromDays + `
 WHERE ` + where + `
-GROUP BY day
+GROUP BY d.day
 ORDER BY day ASC
 `
 	rows, err := h.db.QueryContext(ctx, q, args...)
@@ -320,7 +325,7 @@ ORDER BY day ASC
 	defer rows.Close()
 
 	weekTotals := make(map[string]float64)
-	weekOrder := make([]string, 0)
+	var first, last time.Time
 	for rows.Next() {
 		var day string
 		var cost float64
@@ -331,22 +336,32 @@ ORDER BY day ASC
 		if parseErr != nil {
 			continue
 		}
-		year, week := t.ISOWeek()
-		key := fmt.Sprintf("%04d-W%02d", year, week)
-		if _, seen := weekTotals[key]; !seen {
-			weekOrder = append(weekOrder, key)
+		if first.IsZero() {
+			first = t
 		}
-		weekTotals[key] += cost
+		last = t
+		weekTotals[isoWeek(t)] += cost
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 
-	result := make([]weekPoint, 0, len(weekOrder))
-	for _, key := range weekOrder {
-		result = append(result, weekPoint{Week: key, CostUSD: weekTotals[key]})
+	result := make([]weekPoint, 0, len(weekTotals))
+	if first.IsZero() {
+		return result, nil
 	}
-	return result, nil
+	for t := first; ; t = t.AddDate(0, 0, 7) {
+		key := isoWeek(t)
+		result = append(result, weekPoint{Week: key, CostUSD: weekTotals[key]})
+		if key == isoWeek(last) {
+			return result, nil
+		}
+	}
+}
+
+func isoWeek(t time.Time) string {
+	year, week := t.ISOWeek()
+	return fmt.Sprintf("%04d-W%02d", year, week)
 }
 
 // emptySummary returns a zero-value summary used when the DB is unavailable

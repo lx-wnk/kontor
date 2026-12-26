@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/lx-wnk/kontor/sdk"
-	"github.com/lx-wnk/kontor/server/internal/claudemodel"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 )
 
@@ -27,8 +26,12 @@ type sessionStats struct {
 	Title          string
 	Turns          int
 	EstimateMs     int64
-	CostState      *costState
-	CostStateStale bool
+	CostState      *costState // the last one
+	CostStateStale bool       // assistant turns followed it
+
+	responses parser.Responses
+	ticks     []share // the parts of EstimateMs
+	marks     []costMark
 }
 
 type costState struct {
@@ -50,15 +53,11 @@ type jsonlEntry struct {
 	CustomTitle string `json:"customTitle"`
 	AiTitle     string `json:"aiTitle"`
 	Message     struct {
-		Role    string          `json:"role"`
-		Model   string          `json:"model"`
-		Content json.RawMessage `json:"content"`
-		Usage   *struct {
-			InputTokens         int `json:"input_tokens"`
-			OutputTokens        int `json:"output_tokens"`
-			CacheCreationTokens int `json:"cache_creation_input_tokens"`
-			CacheReadTokens     int `json:"cache_read_input_tokens"`
-		} `json:"usage"`
+		ID      string               `json:"id"`
+		Role    string               `json:"role"`
+		Model   string               `json:"model"`
+		Content json.RawMessage      `json:"content"`
+		Usage   *parser.MessageUsage `json:"usage"`
 	} `json:"message"`
 	TotalCostUSD        float64 `json:"totalCostUSD"`
 	TotalAPIDuration    int64   `json:"totalAPIDuration"`
@@ -145,9 +144,10 @@ func (c *turnClock) tick(ts time.Time) int64 {
 
 // The scanner buffer allows single lines up to 4 MiB (large tool output).
 func parseSession(r io.Reader) (sessionStats, error) {
-	stats := sessionStats{Model: claudemodel.Latest(claudemodel.Sonnet)}
+	var stats sessionStats
 	var (
 		clock                        turnClock
+		latest                       time.Time
 		cost                         *costState
 		customTitle, aiTitle, prompt string
 	)
@@ -168,6 +168,9 @@ func parseSession(r io.Reader) (sessionStats, error) {
 		if stats.StartedAt.IsZero() {
 			stats.StartedAt = ts
 		}
+		if ts.After(latest) {
+			latest = ts
+		}
 		if e.Cwd != "" {
 			stats.Cwd = e.Cwd
 		}
@@ -181,6 +184,7 @@ func parseSession(r io.Reader) (sessionStats, error) {
 		switch {
 		case e.Type == "cost-state":
 			cost = e.costState()
+			stats.marks = append(stats.marks, costMark{latest, cost})
 			stats.CostStateStale = false
 		case e.isAssistant():
 			stats.CostStateStale = cost != nil
@@ -189,11 +193,11 @@ func parseSession(r io.Reader) (sessionStats, error) {
 				clock.answered = true
 				stats.Turns++
 			}
-			stats.EstimateMs += clock.tick(ts)
+			stats.addTick(ts, clock.tick(ts))
 		case e.Type == "user" && !e.IsMeta:
 			text, toolResult := e.userContent()
 			if toolResult {
-				stats.EstimateMs += clock.tick(ts)
+				stats.addTick(ts, clock.tick(ts))
 			} else {
 				clock.start(ts)
 				// System-injected tags (<command-name>, …) start a turn but never name the session.
@@ -204,6 +208,7 @@ func parseSession(r io.Reader) (sessionStats, error) {
 		}
 	}
 	stats.CostState = cost
+	stats.Usage, _ = stats.responses.Total(time.Time{})
 	stats.Title = cleanTitle(firstNonEmpty(customTitle, aiTitle, prompt))
 	if err := scanner.Err(); err != nil {
 		return stats, fmt.Errorf("scan: %w", err)
@@ -215,14 +220,16 @@ func (s *sessionStats) addAssistant(e *jsonlEntry, ts time.Time) {
 	if e.Message.Model != "" {
 		s.Model = e.Message.Model
 	}
-	if u := e.Message.Usage; u != nil {
-		s.Usage.InputTokens += u.InputTokens
-		s.Usage.OutputTokens += u.OutputTokens
-		s.Usage.CacheCreationTokens += u.CacheCreationTokens
-		s.Usage.CacheReadTokens += u.CacheReadTokens
-	}
+	s.responses.Add(e.Message.ID, ts, e.Message.Model, e.Message.Usage)
 	if ts.After(s.LastActivity) {
 		s.LastActivity = ts
+	}
+}
+
+func (s *sessionStats) addTick(ts time.Time, ms int64) {
+	if ms > 0 {
+		s.EstimateMs += ms
+		s.ticks = append(s.ticks, share{ts, float64(ms)})
 	}
 }
 

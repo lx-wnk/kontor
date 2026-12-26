@@ -28,6 +28,15 @@ func setup(t *testing.T, rows ...repo.AgentCostRow) http.Handler {
 	}
 	t.Cleanup(func() { _ = bundle.Close() })
 	if len(rows) > 0 {
+		for i, r := range rows {
+			if r.Days == nil { // all on the day it was recorded
+				rows[i].Days = []repo.AgentCostDay{{
+					Day: r.RecordedAt.Format(time.DateOnly), InputTokens: r.InputTokens, OutputTokens: r.OutputTokens,
+					CacheReadTokens: r.CacheReadTokens, CacheCreationTokens: r.CacheCreationTokens,
+					CostUSD: r.CostUSD, AgentMs: r.AgentMs, CostUnknownModel: r.CostUnknownModel,
+				}}
+			}
+		}
 		if err := repo.NewAgentCostTrendRepo(bundle.Client).Upsert(t.Context(), rows); err != nil {
 			t.Fatalf("Upsert: %v", err)
 		}
@@ -66,6 +75,30 @@ func TestSummary_CurrentAndPrevious(t *testing.T) {
 	}
 	if got.Previous == nil || got.Previous.CostUSD != 1 || got.Previous.Estimated != 1 {
 		t.Fatalf("previous = %+v", got.Previous)
+	}
+}
+
+// A session counts in every range it was used in, with only that range's part.
+func TestSummary_SessionOverSeveralDays(t *testing.T) {
+	long := row("long", "2026-10-25", 10)
+	long.Days = []repo.AgentCostDay{
+		{Day: "2026-10-23", CostUSD: 3, InputTokens: 30, AgentMs: 300},
+		{Day: "2026-10-24", CostUSD: 2, InputTokens: 20, AgentMs: 200},
+		{Day: "2026-10-25", CostUSD: 5, InputTokens: 50, AgentMs: 500, CostUnknownModel: true},
+	}
+	h := setup(t, long)
+	var got summaryResponse
+	get(t, h, "/api/insights/summary?from=2026-10-24&to=2026-10-25", &got)
+	if want := (totals{CostUSD: 7, AgentMs: 700, Tokens: 70, Sessions: 1, Estimated: 1, UnknownCost: 1}); got.Current != want {
+		t.Fatalf("current = %+v, want %+v", got.Current, want)
+	}
+	if want := (totals{CostUSD: 3, AgentMs: 300, Tokens: 30, Sessions: 1}); *got.Previous != want {
+		t.Fatalf("previous = %+v, want %+v", *got.Previous, want)
+	}
+	var list sessionsResponse
+	get(t, h, "/api/insights/sessions?from=2026-10-23&to=2026-10-23", &list)
+	if list.Total != 1 || list.Rows[0].CostUSD != 10 {
+		t.Fatalf("sessions = %+v", list)
 	}
 }
 
