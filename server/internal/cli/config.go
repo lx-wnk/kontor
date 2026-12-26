@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 )
 
+const defaultHost = "http://127.0.0.1:13120"
+
 // CLIConfig holds the CLI's persisted configuration.
 type CLIConfig struct {
 	Host  string `json:"host"`  // e.g. "http://127.0.0.1:13120"
@@ -28,7 +30,7 @@ func loadConfig() (CLIConfig, error) {
 	}
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return CLIConfig{Host: "http://127.0.0.1:13120"}, nil
+		return CLIConfig{Host: defaultHost}, nil
 	}
 	if err != nil {
 		return CLIConfig{}, fmt.Errorf("read config: %w", err)
@@ -38,7 +40,7 @@ func loadConfig() (CLIConfig, error) {
 		return CLIConfig{}, fmt.Errorf("parse config: %w", err)
 	}
 	if cfg.Host == "" {
-		cfg.Host = "http://127.0.0.1:13120"
+		cfg.Host = defaultHost
 	}
 	return cfg, nil
 }

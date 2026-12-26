@@ -17,6 +17,7 @@ import (
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
 
+	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/pathutil"
 	"github.com/lx-wnk/kontor/server/internal/worktree"
 )
@@ -36,7 +37,10 @@ type Config struct {
 	ProviderDir  string `koanf:"provider_dir"`
 	WorktreeRoot string `koanf:"worktree_root"`
 	HooksSecret  string `koanf:"hooks_secret"`
-	MCPToken     string `koanf:"mcp_token"`
+	// PairingSecretPath is where Load put the pairing secret (internal/pairing).
+	// Not configurable: `kontor open` and the hook script look in the same place.
+	PairingSecretPath string `koanf:"-"`
+	MCPToken          string `koanf:"mcp_token"`
 	// RemotesEnabled allows binding to a non-loopback address. Set via KONTOR_REMOTES_ENABLED=true.
 	// Must be explicitly opted in because the dashboard exposes sensitive Claude session data.
 	RemotesEnabled bool `koanf:"remotes_enabled"`
@@ -275,6 +279,16 @@ func Load(cfgFile string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.HooksSecret = hooksSecret
+
+	// Without it permission prompts are answered in the terminal only, which is
+	// no reason not to start.
+	cfg.PairingSecretPath, err = pairing.SecretPath()
+	if err == nil {
+		_, err = pairing.EnsureSecret(cfg.PairingSecretPath)
+	}
+	if err != nil {
+		slog.Warn("permission prompts can only be answered in the terminal", "error", err)
+	}
 
 	return cfg, nil
 }
