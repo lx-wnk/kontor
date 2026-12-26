@@ -297,11 +297,7 @@ func (r *Registry) ResolveSessionScan(p sdk.Provider, cwd string, claimed map[st
 func (r *Registry) Cost(p sdk.Provider, usage sdk.TokenUsage, model string, inFileCost float64, inFileProvider string) CostBreakdown {
 	d, ok := r.descriptors[string(p)]
 	if !ok {
-		return CostBreakdown{
-			Total:       r.pricing.EstimateCost(usage, model),
-			CacheCreate: r.pricing.EstimateCacheCreationCost(usage, model),
-			CacheRead:   r.pricing.EstimateCacheReadCost(usage, model),
-		}
+		return r.tableCost(usage, model)
 	}
 	if d.Cost.LocalIf != nil && r.ollama != nil {
 		li := d.Cost.LocalIf
@@ -317,14 +313,18 @@ func (r *Registry) Cost(p sdk.Provider, usage sdk.TokenUsage, model string, inFi
 	case CostNone:
 		return CostBreakdown{Unknown: true}
 	default:
-		if !r.pricing.HasPricing(model) {
-			return CostBreakdown{Unknown: true}
-		}
-		return CostBreakdown{
-			Total:       r.pricing.EstimateCost(usage, model),
-			CacheCreate: r.pricing.EstimateCacheCreationCost(usage, model),
-			CacheRead:   r.pricing.EstimateCacheReadCost(usage, model),
-		}
+		return r.tableCost(usage, model)
+	}
+}
+
+func (r *Registry) tableCost(usage sdk.TokenUsage, model string) CostBreakdown {
+	if !r.pricing.HasPricing(model) {
+		return CostBreakdown{Unknown: true}
+	}
+	return CostBreakdown{
+		Total:       r.pricing.EstimateCost(usage, model),
+		CacheCreate: r.pricing.EstimateCacheCreationCost(usage, model),
+		CacheRead:   r.pricing.EstimateCacheReadCost(usage, model),
 	}
 }
 

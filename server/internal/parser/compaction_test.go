@@ -322,7 +322,8 @@ func TestParseSessionFile_LongNonCompactedExceedsTailWindow(t *testing.T) {
 	// tail window holds fewer than N usage turns).
 	tail, err := TailRead(path)
 	require.NoError(t, err)
-	require.Less(t, tailOnlyTokenUsage(tail).OutputTokens, data.TokenUsage.OutputTokens,
+	tailUsage, _ := tailOnlyTokenUsage(tail)
+	require.Less(t, tailUsage.OutputTokens, data.TokenUsage.OutputTokens,
 		"tail-only sum must be strictly less than the whole-file sum here")
 }
 

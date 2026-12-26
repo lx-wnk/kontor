@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestHasPricing_ThirdPartyModels verifies third-party models are priced, not defaulted.
+// TestHasPricing_ThirdPartyModels verifies third-party models are priced.
 func TestHasPricing_ThirdPartyModels(t *testing.T) {
 	for _, m := range []string{"gpt-5", "gpt-5-codex", "gemini-2.5-pro", "gemini-2.5-flash"} {
 		if !pricing.HasPricing(m) {
@@ -23,7 +23,6 @@ func TestEstimateCost_CodexNonZeroAndDistinctFromDefault(t *testing.T) {
 	usage := sdk.TokenUsage{InputTokens: 1_000_000, OutputTokens: 1_000_000}
 	got := pricing.EstimateCost(usage, "gpt-5-codex")
 	require.Greater(t, got, 0.0)
-	// Must NOT silently fall back to the claude-sonnet-4-6 default.
 	sonnet := pricing.EstimateCost(usage, "claude-sonnet-4-6")
 	if math.Abs(got-sonnet) < 0.001 {
 		t.Errorf("gpt-5-codex cost (%f) equals sonnet default (%f) — entry missing?", got, sonnet)
@@ -70,12 +69,33 @@ func TestEstimateCost_Haiku(t *testing.T) {
 	require.InDelta(t, 6.0, got, 0.001)
 }
 
-// TestEstimateCost_UnknownModel falls back to the newest Sonnet.
-func TestEstimateCost_UnknownModel(t *testing.T) {
+// An unknown model is never priced as another one: the cost is unknown.
+func TestUnknownModelHasNoPrice(t *testing.T) {
 	usage := sdk.TokenUsage{InputTokens: 1_000_000, OutputTokens: 1_000_000}
-	sonnet := pricing.EstimateCost(usage, claudemodel.Latest(claudemodel.Sonnet))
-	unknown := pricing.EstimateCost(usage, "claude-fictional-model")
-	require.InDelta(t, sonnet, unknown, 0.0001)
+	require.False(t, pricing.HasPricing("claude-fictional-model"))
+	require.Zero(t, pricing.EstimateCost(usage, "claude-fictional-model"))
+	require.Equal(t, pricing.Cost{Unknown: true}, pricing.ResponseCost(usage, 0, "claude-fictional-model"))
+	require.False(t, pricing.ResponseCost(sdk.TokenUsage{}, 0, "<synthetic>").Unknown, "a line without usage hides no cost")
+}
+
+// Haiku 5.5 is priced by the prompt length of each request, cache included.
+func TestResponseCost_LongPrompt(t *testing.T) {
+	short := sdk.TokenUsage{InputTokens: 10_000, CacheReadTokens: 60_000, CacheCreationTokens: 30_000, OutputTokens: 1_000}
+	require.InDelta(t, 0.001+0.0006+0.00375+0.0005, pricing.ResponseCost(short, 0, "claude-haiku-5-5").Total, 1e-12)
+
+	long := short
+	long.InputTokens++
+	require.InDelta(t, 0.0050005+0.003+0.01875+0.0025, pricing.ResponseCost(long, 0, "claude-haiku-5-5").Total, 1e-12)
+	require.InDelta(t, 0.1, pricing.EstimateCost(sdk.TokenUsage{InputTokens: 1_000_000}, "claude-haiku-5-5"), 1e-12,
+		"a session total says nothing about prompt lengths")
+}
+
+// A 1-hour cache write costs twice the input price instead of 1.25 times.
+func TestResponseCost_OneHourCacheWrite(t *testing.T) {
+	usage := sdk.TokenUsage{CacheCreationTokens: 1_000_000}
+	got := pricing.ResponseCost(usage, 400_000, "claude-opus-5-6")
+	require.InDelta(t, 0.6*5+0.4*8, got.Total, 1e-9)
+	require.InDelta(t, got.Total, got.CacheCreate, 1e-9)
 }
 
 // TestEstimateCost_AllComponents verifies all four token types are included.
@@ -119,8 +139,8 @@ func TestEstimateCacheReadCost_Opus(t *testing.T) {
 	require.InDelta(t, 0.5, got, 0.001)
 }
 
-// A model the pipeline can run but the table does not price would be costed
-// silently at the fallback rate.
+// A model the pipeline can run but the table does not price would only ever show an
+// unknown cost.
 func TestHasPricing_EveryAllowedPipelineModel(t *testing.T) {
 	for _, id := range claudemodel.IDs() {
 		if !pricing.HasPricing(id) {
@@ -132,10 +152,16 @@ func TestHasPricing_EveryAllowedPipelineModel(t *testing.T) {
 func TestEstimateCost_CurrentModels(t *testing.T) {
 	usage := sdk.TokenUsage{InputTokens: 1_000_000, OutputTokens: 1_000_000, CacheReadTokens: 1_000_000, CacheCreationTokens: 1_000_000}
 	cases := map[string]float64{
-		"claude-fable-5-1": 10 + 50 + 0.25 + 12.5,
-		"claude-opus-5":    5 + 25 + 0.5 + 6.25,
-		"claude-sonnet-5":  2 + 10 + 0.2 + 2.5,
-		"claude-haiku-4-5": 1 + 5 + 0.1 + 1.25,
+		"claude-fable-5-2":  8 + 40 + 0.2 + 10,
+		"claude-opus-5-6":   4 + 20 + 0.2 + 5,
+		"claude-opus-5-5":   4 + 20 + 0.2 + 5,
+		"claude-sonnet-5-6": 2 + 10 + 0.1 + 2.5,
+		"claude-sonnet-5-5": 2 + 10 + 0.1 + 2.5,
+		"claude-haiku-5-5":  0.1 + 0.5 + 0.01 + 0.125,
+		"claude-fable-5-1":  10 + 50 + 0.25 + 12.5,
+		"claude-opus-5":     5 + 25 + 0.5 + 6.25,
+		"claude-sonnet-5":   2 + 10 + 0.2 + 2.5,
+		"claude-haiku-4-5":  1 + 5 + 0.1 + 1.25,
 	}
 	for model, want := range cases {
 		require.InDelta(t, want, pricing.EstimateCost(usage, model), 0.001, model)

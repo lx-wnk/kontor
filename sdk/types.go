@@ -528,8 +528,8 @@ type Agent struct {
 	PendingToolUse              *PendingToolUse `json:"pendingToolUse,omitempty"`
 	Machine                     string          `json:"machine,omitempty"`
 	LastBtw                     *BtwMessage     `json:"lastBtw"`
-	// CostUnknown is true when the provider does not expose token counts and
-	// cost cannot be estimated. CostEstimate will be 0 in this case.
+	// CostUnknown is true when the cost cannot be estimated: the provider exposes
+	// no token counts, or a model has no known price. CostEstimate is 0 then.
 	CostUnknown bool `json:"costUnknown,omitempty"`
 	// CostLocal is true when the session runs a locally-served (Ollama) model,
 	// whose cost is $0 rather than unknown. CostEstimate is 0 in this case.

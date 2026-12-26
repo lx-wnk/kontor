@@ -31,6 +31,7 @@ type SessionInfo struct {
 	TotalInputTokens  int     `json:"totalInputTokens"`
 	TotalOutputTokens int     `json:"totalOutputTokens"`
 	CostEstimate      float64 `json:"costEstimate"`
+	CostUnknown       bool    `json:"costUnknown"` // the model has no price; CostEstimate is 0
 	IsRunning         bool    `json:"isRunning"`
 }
 
@@ -179,6 +180,7 @@ func buildSessionInfo(entry jsonlFileEntry, runningEncoded map[string]bool) Sess
 	}
 
 	var costEstimate float64
+	costUnknown := model != nil && !HasPricing(*model)
 	if model != nil {
 		costEstimate = EstimateCost(sdk.TokenUsage{
 			InputTokens:  inputTokens,
@@ -197,6 +199,7 @@ func buildSessionInfo(entry jsonlFileEntry, runningEncoded map[string]bool) Sess
 		TotalInputTokens:  inputTokens,
 		TotalOutputTokens: outputTokens,
 		CostEstimate:      costEstimate,
+		CostUnknown:       costUnknown,
 		IsRunning:         runningEncoded[entry.projectDirEncoded],
 	}
 }

@@ -193,12 +193,11 @@ type CostBreakdown struct {
 	Unknown     bool
 }
 
-// EstimateCostForProvider returns the cost breakdown for a session, gated by
-// provider awareness: non-Claude providers without a known pricing entry are
-// flagged as Unknown=true with all costs zeroed. Claude sessions always use
-// the pricing table (with default-model fallback) — unchanged from prior behaviour.
-func EstimateCostForProvider(provider sdk.Provider, usage sdk.TokenUsage, model string) CostBreakdown {
-	if provider != "" && provider != sdk.ProviderClaude && !parser.HasPricing(model) {
+// EstimateCost returns the cost breakdown for a usage total. A model
+// without a price makes the cost Unknown with all amounts zero, never priced as
+// another one.
+func EstimateCost(usage sdk.TokenUsage, model string) CostBreakdown {
+	if !parser.HasPricing(model) {
 		return CostBreakdown{Unknown: true}
 	}
 	return CostBreakdown{
@@ -206,6 +205,15 @@ func EstimateCostForProvider(provider sdk.Provider, usage sdk.TokenUsage, model 
 		CacheCreate: parser.EstimateCacheCreationCost(usage, model),
 		CacheRead:   parser.EstimateCacheReadCost(usage, model),
 	}
+}
+
+// claudeCost is the cost of a Claude session, whose responses the parser prices
+// one by one at their own model's rate.
+func claudeCost(session *parser.SessionData) CostBreakdown {
+	if session.Cost.Unknown {
+		return CostBreakdown{Unknown: true}
+	}
+	return CostBreakdown{Total: session.Cost.Total, CacheCreate: session.Cost.CacheCreate, CacheRead: session.Cost.CacheRead}
 }
 
 // Enricher optionally annotates the freshly-built agent slice with data that
@@ -460,9 +468,12 @@ func (m *Merger) buildAgent(proc scanner.ProcessInfo, session *parser.SessionDat
 	}
 	var c CostBreakdown
 	var costLocal bool
-	if prov == sdk.ProviderClaude || m.registry == nil {
-		c = EstimateCostForProvider(prov, session.TokenUsage, session.Model)
-	} else {
+	switch {
+	case prov == sdk.ProviderClaude:
+		c = claudeCost(session)
+	case m.registry == nil:
+		c = EstimateCost(session.TokenUsage, session.Model)
+	default:
 		rc := m.registry.Cost(prov, session.TokenUsage, session.Model, extra.inFileCost, extra.inFileProvider)
 		c = CostBreakdown{Total: rc.Total, CacheCreate: rc.CacheCreate, CacheRead: rc.CacheRead, Unknown: rc.Unknown}
 		costLocal = rc.Local

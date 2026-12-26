@@ -21,6 +21,7 @@ import (
 	"github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/claudeconfig"
 	"github.com/lx-wnk/kontor/server/internal/pathutil"
+	"github.com/lx-wnk/kontor/server/internal/pricing"
 	"github.com/lx-wnk/kontor/server/internal/sanitize"
 )
 
@@ -279,36 +280,13 @@ func stopReasonContinuesTurn(stopReason string) bool {
 	return stopReason == stopReasonToolUse || stopReason == stopReasonPauseTurn
 }
 
-// usageCounters mirrors the per-message Anthropic `usage` object. It is the
-// single canonical shape for extracting token counts; both the tail parse in
-// ParseSessionFile and the full scan in scanCompactionBaseline accumulate
-// through addUsage so the two paths can never drift.
-type usageCounters struct {
-	InputTokens         int `json:"input_tokens"`
-	OutputTokens        int `json:"output_tokens"`
-	CacheCreationTokens int `json:"cache_creation_input_tokens"`
-	CacheReadTokens     int `json:"cache_read_input_tokens"`
-}
-
 type msgContent struct {
+	ID         string          `json:"id"` // the lines of one response share it
 	Role       string          `json:"role"`
 	Content    json.RawMessage `json:"content"`
 	Model      string          `json:"model"`
-	Usage      *usageCounters  `json:"usage"`
+	Usage      *MessageUsage   `json:"usage"`
 	StopReason string          `json:"stop_reason"` // Anthropic stop_reason; "" while streaming
-}
-
-// addUsage accumulates a per-message usage object into a sdk.TokenUsage total.
-// nil usage is a no-op. This is the shared extraction point for both the tail
-// parse and scanCompactionBaseline.
-func addUsage(dst *sdk.TokenUsage, u *usageCounters) {
-	if u == nil {
-		return
-	}
-	dst.InputTokens += u.InputTokens
-	dst.OutputTokens += u.OutputTokens
-	dst.CacheCreationTokens += u.CacheCreationTokens
-	dst.CacheReadTokens += u.CacheReadTokens
 }
 
 type toolUseBlock struct {
@@ -387,82 +365,95 @@ type todoInput struct {
 	} `json:"todos"`
 }
 
-// fullScanUsage is the whole-file token total plus a flag recording whether the
-// session was ever compacted. The token total is the authoritative source for
-// SessionData.TokenUsage on a cache miss — it sums every assistant message's
-// per-message usage across the ENTIRE file, so compaction is irrelevant to the
-// total (per-message usage is unaffected by compaction; only the cumulative
-// context-window size resets at a boundary). See CI-4 design.
+// fullScanUsage is what a scan of the whole session file yields. The token total
+// is the authoritative source for SessionData.TokenUsage: it sums every response
+// across the ENTIRE file, so compaction is irrelevant to it (per-response usage is
+// unaffected; only the cumulative context-window size resets at a boundary). See
+// CI-4 design.
 type fullScanUsage struct {
 	// hasCompaction is true when at least one compact_boundary line was seen.
 	// Used only for diagnostics — the token total does not depend on it.
 	hasCompaction bool
 	sdk.TokenUsage
+	cost        pricing.Cost
+	responses   Responses // guarded by tokenOffsetCacheMu once it is in the cache
 	notes       []NoteTouch
 	customTitle string
 	aiTitle     string
 }
 
 // A /rename title beats Claude's generated one.
-func (f fullScanUsage) sessionTitle() string {
+func (f *fullScanUsage) sessionTitle() string {
 	if f.customTitle != "" {
 		return f.customTitle
 	}
 	return f.aiTitle
 }
 
-// The JSONL is append-only, so the last title line seen is the newest.
-func keepTitles(m Message, custom, ai *string) {
+// fileDelta is what one scan of a file's (appended) region found, kept apart so
+// that the scan needs no lock and a failed scan leaves nothing half-applied.
+type fileDelta struct {
+	hasCompaction bool
+	usage         []Message // assistant lines with usage, without their content
+	notes         []NoteTouch
+	customTitle   string
+	aiTitle       string
+}
+
+func (d *fileDelta) add(m Message) {
+	if isCompactBoundaryType(m.Type, m.Subtype) {
+		d.hasCompaction = true
+		return
+	}
+	// The JSONL is append-only, so the last title line seen is the newest.
 	if m.CustomTitle != "" {
-		*custom = m.CustomTitle
+		d.customTitle = m.CustomTitle
 	}
 	if m.AiTitle != "" {
-		*ai = m.AiTitle
+		d.aiTitle = m.AiTitle
+	}
+	d.notes = append(d.notes, noteTouchesOf(m)...)
+	if m.Role == "assistant" && m.Usage != nil {
+		m.Content = nil
+		d.usage = append(d.usage, m)
 	}
 }
 
-func addMessageUsage(dst *sdk.TokenUsage, m Message) {
-	if m.Role != "assistant" || m.Usage == nil {
-		return
+func (f *fullScanUsage) apply(d fileDelta) {
+	f.hasCompaction = f.hasCompaction || d.hasCompaction
+	for _, m := range d.usage {
+		f.responses.Add(m.ID, m.Timestamp, m.Model, m.Usage)
 	}
-	dst.InputTokens += m.Usage.InputTokens
-	dst.OutputTokens += m.Usage.OutputTokens
-	dst.CacheCreationTokens += m.Usage.CacheCreationTokens
-	dst.CacheReadTokens += m.Usage.CacheReadTokens
+	if len(d.usage) > 0 {
+		f.TokenUsage, f.cost = f.responses.Total(time.Time{})
+	}
+	f.notes = mergeNoteTouches(f.notes, d.notes)
+	if d.customTitle != "" {
+		f.customTitle = d.customTitle
+	}
+	if d.aiTitle != "" {
+		f.aiTitle = d.aiTitle
+	}
 }
 
 // scanFullFileTokenUsage does a single linear pass over path and sums every
-// assistant message's per-message usage across the whole file. Because each
-// assistant message's usage object is the token count for that one API turn
-// (NOT a cumulative running total), the lifetime token total is simply the sum
-// of all of them — compaction boundaries do not need special handling for the
-// total. This is the correctness fix for CI-4: the 32 KB tail window only ever
-// saw the last few messages, so a final epoch larger than 32 KB (or any long
-// non-compacted session) was undercounted. Summing the whole file fixes both.
-//
-// It reuses addUsage so the per-message usage extraction can never diverge from
-// the tail parse in ParseSessionFile.
+// response across the whole file. This is the correctness fix for CI-4: the 32 KB
+// tail window only ever saw the last few messages, so a final epoch larger than
+// 32 KB (or any long non-compacted session) was undercounted.
 func scanFullFileTokenUsage(path string) (fullScanUsage, error) {
+	total, _, err := scanFromStart(path)
+	return total, err
+}
+
+func scanFromStart(path string) (fullScanUsage, int64, error) {
 	var total fullScanUsage
-	var touches []NoteTouch
-	err := ScanMessages(path, 0, func(m Message) error {
-		if isCompactBoundaryType(m.Type, m.Subtype) {
-			// Record that compaction happened (diagnostics only). The token total
-			// is the whole-file sum and is unaffected by the boundary — per-message
-			// usage does not reset, only the context-window cumulative size does.
-			total.hasCompaction = true
-			return nil
-		}
-		keepTitles(m, &total.customTitle, &total.aiTitle)
-		addMessageUsage(&total.TokenUsage, m)
-		touches = append(touches, noteTouchesOf(m)...)
-		return nil
-	})
+	var delta fileDelta
+	offset, err := ScanMessagesFrom(path, 0, delta.add)
 	if err != nil {
-		return fullScanUsage{}, fmt.Errorf("scan %s: %w", path, err)
+		return fullScanUsage{}, 0, fmt.Errorf("scan %s: %w", path, err)
 	}
-	total.notes = mergeNoteTouches(nil, touches)
-	return total, nil
+	total.apply(delta)
+	return total, offset, nil
 }
 
 // tokenOffsetCacheEntry tracks the incremental token-scan position for one
@@ -470,15 +461,13 @@ func scanFullFileTokenUsage(path string) (fullScanUsage, error) {
 // inode alone cannot key the cache: the kernel recycles inode numbers, so a
 // deleted session's entry would otherwise be resumed for the unrelated file
 // that inherits its number. offset only ever advances while the inode holds —
-// the JSONL is append-only (CI-4), so a lifetime total is an exact running sum
-// of appended bytes and never needs to re-read history.
+// the JSONL is append-only (CI-4), so the totals never need to re-read history.
+// The responses stay in the entry because the lines of one response can be split
+// over two scans.
 type tokenOffsetCacheEntry struct {
-	inode       uint64
-	offset      int64
-	running     sdk.TokenUsage
-	notes       []NoteTouch
-	customTitle string
-	aiTitle     string
+	inode  uint64
+	offset int64
+	fullScanUsage
 }
 
 var (
@@ -495,10 +484,9 @@ const tokenOffsetCacheMaxEntries = 4096
 // tokenUsageForFile returns the lifetime token total and the session's
 // note-touch window for the session file at path, scanning only the bytes
 // appended since the previous call when the file's inode is unchanged and has
-// not shrunk. Falls back to a full rescan (scanFullFileTokenUsage) — and
-// reseeds the cache entry — on first sighting, an inode change, a truncation
-// (size < cached offset), or any incremental-scan error: a partial delta is
-// never trusted, per CI-4 / PERF-HOT1.
+// not shrunk. Falls back to a full rescan — and reseeds the cache entry — on
+// first sighting, an inode change, a truncation (size < cached offset), or any
+// incremental-scan error: a partial delta is never trusted, per CI-4 / PERF-HOT1.
 func tokenUsageForFile(path string) (fullScanUsage, error) {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -520,43 +508,21 @@ func tokenUsageForFile(path string) (fullScanUsage, error) {
 	tokenOffsetCacheMu.Unlock()
 
 	if ok && entry.inode == inode && size >= startOffset {
-		var usage sdk.TokenUsage
-		var added []NoteTouch
-		var newCustomTitle, newAiTitle string
-		newOffset, scanErr := ScanMessagesFrom(path, startOffset, func(m Message) {
-			addMessageUsage(&usage, m)
-			added = append(added, noteTouchesOf(m)...)
-			keepTitles(m, &newCustomTitle, &newAiTitle)
-		})
+		var delta fileDelta
+		newOffset, scanErr := ScanMessagesFrom(path, startOffset, delta.add)
 		if scanErr == nil {
 			tokenOffsetCacheMu.Lock()
-			if tokenOffsetCache[path] != entry || entry.offset != startOffset {
-				running, notes := entry.running, entry.notes
-				customTitle, aiTitle := entry.customTitle, entry.aiTitle
-				tokenOffsetCacheMu.Unlock()
-				return fullScanUsage{TokenUsage: running, notes: notes, customTitle: customTitle, aiTitle: aiTitle}, nil
+			defer tokenOffsetCacheMu.Unlock()
+			if tokenOffsetCache[path] == entry && entry.offset == startOffset {
+				entry.apply(delta)
+				entry.offset = newOffset
 			}
-			entry.running.InputTokens += usage.InputTokens
-			entry.running.OutputTokens += usage.OutputTokens
-			entry.running.CacheCreationTokens += usage.CacheCreationTokens
-			entry.running.CacheReadTokens += usage.CacheReadTokens
-			entry.notes = mergeNoteTouches(entry.notes, added)
-			if newCustomTitle != "" {
-				entry.customTitle = newCustomTitle
-			}
-			if newAiTitle != "" {
-				entry.aiTitle = newAiTitle
-			}
-			entry.offset = newOffset
-			running, notes := entry.running, entry.notes
-			customTitle, aiTitle := entry.customTitle, entry.aiTitle
-			tokenOffsetCacheMu.Unlock()
-			return fullScanUsage{TokenUsage: running, notes: notes, customTitle: customTitle, aiTitle: aiTitle}, nil
+			return entry.fullScanUsage, nil
 		}
 		slog.Warn("parser: incremental token scan failed — falling back to full rescan", "path", path, "err", scanErr)
 	}
 
-	full, err := scanFullFileTokenUsage(path)
+	full, offset, err := scanFromStart(path)
 	if err != nil {
 		return fullScanUsage{}, err
 	}
@@ -564,16 +530,30 @@ func tokenUsageForFile(path string) (fullScanUsage, error) {
 	if !ok && len(tokenOffsetCache) >= tokenOffsetCacheMaxEntries {
 		tokenOffsetCache = make(map[string]*tokenOffsetCacheEntry, tokenOffsetCacheMaxEntries)
 	}
-	tokenOffsetCache[path] = &tokenOffsetCacheEntry{
-		inode:       inode,
-		offset:      size,
-		running:     full.TokenUsage,
-		notes:       full.notes,
-		customTitle: full.customTitle,
-		aiTitle:     full.aiTitle,
-	}
+	tokenOffsetCache[path] = &tokenOffsetCacheEntry{inode: inode, offset: offset, fullScanUsage: full}
 	tokenOffsetCacheMu.Unlock()
 	return full, nil
+}
+
+// SessionUsage returns the usage and cost of the session file at path and of its
+// subagents, counting the responses from since on (the zero time means all).
+func SessionUsage(path string, since time.Time) (sdk.TokenUsage, pricing.Cost, error) {
+	var all Responses
+	for _, file := range append([]string{path}, SubagentFiles(path)...) {
+		full, err := tokenUsageForFile(file)
+		if err != nil {
+			if file == path {
+				return sdk.TokenUsage{}, pricing.Cost{}, err
+			}
+			slog.Debug("parser: skip subagent file", "path", file, "err", err)
+			continue
+		}
+		tokenOffsetCacheMu.Lock()
+		all.list = append(all.list, full.responses.list...)
+		tokenOffsetCacheMu.Unlock()
+	}
+	usage, cost := all.Total(since)
+	return usage, cost, nil
 }
 
 // SessionData is the parsed output of a Claude Code JSONL session log.
@@ -589,6 +569,7 @@ type SessionData struct {
 	SessionTitle         string
 	Tasks                []sdk.TaskInfo
 	TokenUsage           sdk.TokenUsage
+	Cost                 pricing.Cost // each response at its own model's price
 	Model                string
 	ConversationTurns    int
 	ToolCounts           map[string]int
@@ -893,6 +874,7 @@ func ParseSessionFile(path string) (*SessionData, error) {
 	scanner := bufio.NewScanner(bytes.NewReader([]byte(content)))
 	var lastEntryType string
 	var lastAssistantStopReason string
+	seenResponses := make(map[string]bool)
 	// Track tool_use blocks with run_in_background:true that have no tool_result.
 	backgroundToolUseIDs := make(map[string]bool)
 	for scanner.Scan() {
@@ -942,7 +924,10 @@ func ParseSessionFile(path string) (*SessionData, error) {
 		}
 
 		if msg.Role == "assistant" {
-			data.ConversationTurns++
+			if msg.ID == "" || !seenResponses[msg.ID] {
+				seenResponses[msg.ID] = true
+				data.ConversationTurns++
+			}
 			// The last assistant entry decides: a reply after an error means the session recovered.
 			if !entry.IsAPIErrorMessage {
 				data.ErrorState = ""
@@ -1071,7 +1056,7 @@ func ParseSessionFile(path string) (*SessionData, error) {
 		// Non-fatal: fall back to a tail-only sum rather than dropping the whole
 		// session. Undercounting a large session is better than no data at all.
 		slog.Warn("parser: full token scan failed — falling back to tail-only token totals (may undercount)", "path", path, "err", scanErr)
-		data.TokenUsage = tailOnlyTokenUsage(content)
+		data.TokenUsage, data.Cost = tailOnlyTokenUsage(content)
 	} else {
 		if full.hasCompaction {
 			slog.Debug("parser: whole-file token total (compacted session)",
@@ -1079,7 +1064,7 @@ func ParseSessionFile(path string) (*SessionData, error) {
 				"input", full.InputTokens,
 				"output", full.OutputTokens)
 		}
-		data.TokenUsage = full.TokenUsage
+		data.TokenUsage, data.Cost = full.TokenUsage, full.cost
 		data.Notes = full.notes
 		data.SessionTitle = full.sessionTitle()
 	}
@@ -1114,37 +1099,19 @@ func ParseSessionFile(path string) (*SessionData, error) {
 	return data, nil
 }
 
-// tailOnlyTokenUsage sums per-message assistant usage from the already-read tail
-// content. It is the degraded fallback used only when the authoritative
-// whole-file scan errors (e.g. the file became unreadable between TailRead and
-// the scan). It mirrors the old tail-accumulation behaviour — undercounting a
-// large session, but better than zero. compact_boundary lines carry no usage and
-// are simply skipped (no reset: the whole-file scan is the correct path, this is
-// damage control).
-func tailOnlyTokenUsage(content string) sdk.TokenUsage {
-	var total sdk.TokenUsage
-	scanner := bufio.NewScanner(bytes.NewReader([]byte(content)))
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" {
-			continue
+// tailOnlyTokenUsage sums the assistant usage in the already-read tail content.
+// It is the degraded fallback used only when the authoritative whole-file scan
+// errors (e.g. the file became unreadable between TailRead and the scan):
+// undercounting a large session, but better than zero.
+func tailOnlyTokenUsage(content string) (sdk.TokenUsage, pricing.Cost) {
+	var responses Responses
+	_ = ScanJSONLLines(strings.NewReader(content), func(line []byte) error {
+		if m, ok := decodeMessageLine(line); ok && m.Role == "assistant" {
+			responses.Add(m.ID, m.Timestamp, m.Model, m.Usage)
 		}
-		var entry jsonlMessage
-		if err := json.Unmarshal([]byte(line), &entry); err != nil {
-			continue
-		}
-		if entry.Type != "assistant" && entry.Type != "message" {
-			continue
-		}
-		var msg msgContent
-		if err := json.Unmarshal(entry.Message, &msg); err != nil {
-			continue
-		}
-		if msg.Role == "assistant" {
-			addUsage(&total, msg.Usage)
-		}
-	}
-	return total
+		return nil
+	})
+	return responses.Total(time.Time{})
 }
 
 func loadSessionMeta(sessionID string) *sdk.SessionMeta {

@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"encoding/json"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -25,22 +27,40 @@ type subagentLine struct {
 }
 
 type subagentMessage struct {
+	ID      string            `json:"id"`
 	Role    string            `json:"role"`
 	Content []json.RawMessage `json:"content"`
-	Usage   *subagentUsage    `json:"usage"`
-}
-
-type subagentUsage struct {
-	InputTokens              int `json:"input_tokens"`
-	OutputTokens             int `json:"output_tokens"`
-	CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
-	CacheReadInputTokens     int `json:"cache_read_input_tokens"`
+	Usage   *MessageUsage     `json:"usage"`
 }
 
 type subagentContentBlock struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
 	Name string `json:"name"`
+}
+
+// MaxSessionFileBytes is the size above which a session file is not read whole.
+const MaxSessionFileBytes = 100 * 1024 * 1024
+
+// SubagentFiles returns the *.jsonl files in <dir>/<sessionId>/subagents/ next to parentPath.
+func SubagentFiles(parentPath string) []string {
+	dir := filepath.Join(strings.TrimSuffix(parentPath, ".jsonl"), "subagents")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var files []string
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".jsonl") {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() || info.Size() > MaxSessionFileBytes {
+			continue
+		}
+		files = append(files, path)
+	}
+	return files
 }
 
 // ParseSubagentFile reads path from disk and returns aggregated parse results.
@@ -56,9 +76,10 @@ func ParseSubagentFile(path string) (SubagentParse, error) {
 	sc.Buffer(buf, 4*1024*1024)
 
 	var (
-		result  SubagentParse
-		firstTS time.Time
-		lastTS  time.Time
+		result    SubagentParse
+		responses Responses
+		firstTS   time.Time
+		lastTS    time.Time
 	)
 
 	for sc.Scan() {
@@ -91,12 +112,7 @@ func ParseSubagentFile(path string) (SubagentParse, error) {
 			continue
 		}
 
-		if msg.Usage != nil {
-			result.TokensUsed += msg.Usage.InputTokens +
-				msg.Usage.OutputTokens +
-				msg.Usage.CacheCreationInputTokens +
-				msg.Usage.CacheReadInputTokens
-		}
+		responses.Add(msg.ID, time.Time{}, "", msg.Usage)
 
 		for _, rawBlock := range msg.Content {
 			var block subagentContentBlock
@@ -123,6 +139,8 @@ func ParseSubagentFile(path string) (SubagentParse, error) {
 		result.DurationSeconds = int(lastTS.Sub(firstTS).Seconds())
 	}
 	result.LastActivity = lastTS
+	usage, _ := responses.Total(time.Time{})
+	result.TokensUsed = usage.InputTokens + usage.OutputTokens + usage.CacheCreationTokens + usage.CacheReadTokens
 
 	return result, nil
 }
