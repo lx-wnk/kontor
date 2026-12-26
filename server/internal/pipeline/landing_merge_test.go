@@ -219,6 +219,54 @@ func TestMergeTask_LeavesTheMergeOpenWhenUndoingWouldTakeMore(t *testing.T) {
 	}
 }
 
+// Git undoes no merge while one of its files has changes that are not staged.
+func TestMergeTask_NamesFilesToRestoreBeforeUndoing(t *testing.T) {
+	for name, tc := range map[string]struct {
+		during string
+		files  []string
+	}{
+		"edited":                 {"echo edit > work-task.txt", []string{"work-task.txt"}},
+		"edited, another staged": {"echo edit > work-task.txt; echo mine > mine.txt; git add mine.txt", []string{"mine.txt", "work-task.txt"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLandingLab(t)
+			task := l.task("task")
+			l.hook("pre-merge-commit", tc.during+"; exit 1")
+			before := l.state(task)
+
+			_, err := l.merge(task)
+			refusal := requireRefusal(t, err, "dirty_checkout", "run git restore on work-task.txt, then git merge --abort there")
+			require.Equal(t, tc.files, refusal.Files)
+			require.Equal(t, "edit\n", l.read(l.repoDir, "work-task.txt"))
+			l.requireNotLanded(task)
+
+			l.git(l.repoDir, "restore", "work-task.txt")
+			l.git(l.repoDir, "merge", "--abort")
+			require.Equal(t, before, l.state(task), "the named commands must undo it")
+		})
+	}
+}
+
+// Git refuses to start while something is staged; there is nothing to undo then.
+func TestMergeTask_StagedJustBeforeTheMerge(t *testing.T) {
+	for _, file := range []string{"mine.txt", "work-task.txt"} {
+		t.Run(file, func(t *testing.T) {
+			l := newLandingLab(t)
+			task := l.task("task")
+			head := l.work(task).HeadSHA
+			stubGit(t, `[ "$1 $2" = "merge --no-ff" ] && echo mine > `+file+` && $GIT add `+file)
+
+			_, err := l.orch.MergeTask(context.Background(), task.ID, head)
+			refusal := requireRefusal(t, err, "dirty_checkout", "is not as it was before")
+			require.Equal(t, []string{file}, refusal.Files)
+			require.NotContains(t, refusal.Message, "reset")
+			require.NotContains(t, refusal.Message, "--abort")
+			require.Equal(t, "mine\n", l.read(l.repoDir, file))
+			l.requireNotLanded(task)
+		})
+	}
+}
+
 // The user switches branches while the hook runs.
 func TestMergeTask_FolderSwitchedDuringTheMerge(t *testing.T) {
 	t.Run("merged into the other branch", func(t *testing.T) {

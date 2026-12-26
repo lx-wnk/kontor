@@ -126,10 +126,16 @@ func undoMerge(ctx context.Context, dir, top string, work *taskwork.Work, plan *
 		}
 		left, err = checkoutState(ctx, top)
 	}
-	var leftOver []string
+	var leftOver, edited []string
 	if err == nil {
 		// git status does not list ignored files.
 		leftOver, err = filesInTheWay(ctx, top, plan.added)
+	}
+	isStaged := func(path string) bool { s := left.files[path]; return s != "" && s[0] != ' ' && s[0] != '?' }
+	if err == nil {
+		var out string
+		out, err = landingGit(ctx, top, "diff", "--name-only", "-z", "--diff-filter=MT", "--ignore-submodules=all")
+		edited = slices.DeleteFunc(nulFields(out), func(path string) bool { return !isStaged(path) })
 	}
 	if err != nil {
 		return &taskwork.Refusal{Code: taskwork.CodeDirtyCheckout, Message: fmt.Sprintf(
@@ -145,17 +151,22 @@ func undoMerge(ctx context.Context, dir, top string, work *taskwork.Work, plan *
 		return refuseLanding("Git did not merge %s into %s. %s is as before. Git said: %s", work.Branch, work.Target, dir, said)
 	}
 
-	refusal := &taskwork.Refusal{Code: taskwork.CodeDirtyCheckout, Files: others}
-	if len(others) == 0 {
+	// Git stages all of the merge or nothing. If nothing, all that is staged is the user's.
+	open := left.mergeHead != "" || slices.ContainsFunc(plan.changed, func(path string) bool { return isStaged(path) && !slices.Contains(others, path) })
+	if !open {
+		others, edited = nil, nil
+	}
+	refusal := &taskwork.Refusal{Code: taskwork.CodeDirtyCheckout, Files: slices.Concat(others, edited)}
+	if len(refusal.Files) == 0 {
 		refusal.Files = leftOver
 		for file, state := range left.files {
 			if before.files[file] != state {
 				refusal.Files = append(refusal.Files, file)
 			}
 		}
-		slices.Sort(refusal.Files)
-		refusal.Files = slices.Compact(refusal.Files)
 	}
+	slices.Sort(refusal.Files)
+	refusal.Files = slices.Compact(refusal.Files)
 	switched := ""
 	if left.branch != before.branch {
 		switched = "It was switched to another branch meanwhile. "
@@ -163,28 +174,32 @@ func undoMerge(ctx context.Context, dir, top string, work *taskwork.Work, plan *
 			switched = fmt.Sprintf("It is on %s now. ", strings.TrimPrefix(left.branch, "refs/heads/"))
 		}
 	}
-	refusal.Message = fmt.Sprintf("The merge failed, and %s is not as it was before. %s%s Git said: %s", dir, switched, nextStep(left, work, len(others) > 0), said)
+	refusal.Message = fmt.Sprintf("The merge failed, and %s is not as it was before. %s%s Git said: %s", dir, switched, nextStep(left, work, open, len(others) > 0, edited), said)
 	return refusal
 }
 
-// nextStep says what a failed merge left in the project folder and how to end it.
-func nextStep(left *checkout, work *taskwork.Work, others bool) string {
-	command := ""
+// nextStep says how to end what a failed merge left open in the project folder.
+// Undoing it would take others along, and git refuses to while edited differ
+// from what is staged.
+func nextStep(left *checkout, work *taskwork.Work, open, others bool, edited []string) string {
+	command := "git merge --abort"
 	switch {
-	case left.mergeHead == work.HeadSHA:
-		command = "git merge --abort"
-	case left.mergeHead != "":
-		return "Another merge is open there, so Kontor left it alone."
+	case !open:
+		return "No merge is open there. Look at the changes with git status."
 	// Stopped before git wrote MERGE_HEAD, the merge is staged but can't be aborted.
-	case slices.ContainsFunc(slices.Collect(maps.Values(left.files)), func(state string) bool { return state[0] != ' ' && state[0] != '?' }):
+	case left.mergeHead == "":
 		command = "git reset --merge"
-	default:
-		return "The merge itself is undone. Look at the rest with git status."
+	case left.mergeHead != work.HeadSHA:
+		return "Another merge is open there, so Kontor left it alone."
 	}
-	if others {
+	switch {
+	case len(edited) > 0:
+		return fmt.Sprintf("Undoing it would also undo changes that are not part of it. Copy these files elsewhere, run git restore on %s, then %s there.", nameList(edited), command)
+	case others:
 		return fmt.Sprintf("Kontor did not undo it, because that would also undo changes that are not part of it. Copy these files elsewhere, then run %s there.", command)
+	default:
+		return fmt.Sprintf("To undo it, run %s there.", command)
 	}
-	return fmt.Sprintf("To undo it, run %s there.", command)
 }
 
 func conflictRefusal(work *taskwork.Work, files []string) *taskwork.Refusal {

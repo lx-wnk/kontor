@@ -305,11 +305,7 @@ func (o *PipelineOrchestrator) removeWork(ctx context.Context, task *ent.Task, w
 			// The checks let installed packages pass, but git and Kontor keep a folder that holds them.
 			if state, stateErr := checkoutState(ctx, *task.WorktreePath); !force && stateErr == nil && len(state.files) > 0 {
 				names := slices.Sorted(maps.Keys(state.files))
-				list := strings.Join(names[:min(len(names), 5)], ", ")
-				if len(names) > 5 {
-					list += ", …"
-				}
-				return []string{fmt.Sprintf("%s, because it has files that are not in git: %s", still, list)}
+				return []string{fmt.Sprintf("%s, because it has files that are not in git: %s", still, nameList(names))}
 			}
 			return []string{fmt.Sprintf("%s: %s", still, err)}
 		}
@@ -404,6 +400,15 @@ func gitSaid(out string) string {
 		return "…" + string(runes[len(runes)-maxRunes:])
 	}
 	return string(runes)
+}
+
+// nameList names the first files in a sentence.
+func nameList(files []string) string {
+	list := strings.Join(files[:min(len(files), 5)], ", ")
+	if len(files) > 5 {
+		list += ", …"
+	}
+	return list
 }
 
 func nulFields(s string) []string {
