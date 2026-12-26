@@ -10,7 +10,7 @@
 
 - Server MUST bind to `127.0.0.1` — never `0.0.0.0` (reads sensitive Claude session data)
 - Subagents discovered from `~/.claude/projects/{encoded_path}/{sessionId}/subagents/*.jsonl`
-- Agent status thresholds: `activeThreshold` (30s) and `waitingThreshold` (5min) in `server/internal/merger/merger.go` (`CalculateStatus`); idle is the default case beyond `waitingThreshold` (no const)
+- Agent status: what the session reports (`ReadSessionStatus`) wins; the file is no documented interface, so anything unexpected in it must fall back to the thresholds `activeThreshold` (30s) and `waitingThreshold` (5min) in `server/internal/merger/merger.go` (`CalculateStatus`); idle is the default case beyond `waitingThreshold` (no const)
 - **Keep project docs current with code.** Whenever a change adds, removes, or alters a user-facing feature, dependency, command, config, or workflow, update the affected docs in the SAME change — at minimum `README.md`, `CHANGELOG.md` (Keep a Changelog headings), and `CONTRIBUTING.md`, plus any other touched file (`docs/`, `PRIVACY.md`, `SECURITY.md`); third-party notices are generated at release time by `scripts/gen-licenses.sh`, never committed. Stale docs are a defect, not a follow-up. Verify every doc claim against actual code before writing it. Append to the existing `### Added` / `### Changed` / `### Fixed` subsections under `[Unreleased]` — never create a second `### Heading` in the same release section; `task changelog:check` (`scripts/check-changelog-headings.sh`) enforces this as a local gate and in CI.
 
 ## Single Source of Truth (SSOT)
@@ -35,7 +35,11 @@
 | Stored time form, always UTC (Go) | `server/internal/db/utctime.go` | `timeParams`, `migrateTimesToUTC` — bind `time.Time` in raw SQL, never a formatted string |
 | Server validation (Go) | `server/internal/validation/slug.go` | `SlugRE`, `SlugPatternMessage`, `IsValidSlug` |
 | Isolated application home (Go) | `server/internal/mcpapps/home.go` | `HomeRootUnder`, `IsolatedHomeEnv`, `WithIsolatedHome`, `RemoveIsolatedHome` |
-| Server status thresholds (Go) | `server/internal/merger/merger.go` | `activeThreshold`, `waitingThreshold` |
+| Which process holds which session: recorded, named on the command line, else guessed (Go) | `server/internal/merger/merger.go`, `server/internal/parser/pid_session.go` | `pairing`, `RecordedSessionID` — a guess never takes a recorded session |
+| Session status as Claude Code reports it: busy/waiting/idle/shell and what it waits for (Go) | `server/internal/parser/pid_session.go` | `ReadSessionStatus`, `SessionStatus` — the only reader of `status` and `waitingFor` |
+| Agent status words, incl. what a session waits for (client) | `src/utils/statusColors.ts` | `agentDisplayStatus`, `statusLabel` (`waits_permission`, `waits_question`, `waits_terminal`) |
+| What stops an agent on the user (client) | `src/utils/attention.ts` | `attentionFor`, `blocksOnOperator`, `answerableQuestion` (answered here or only in its terminal) |
+| Server status thresholds without a report (Go) | `server/internal/merger/merger.go` | `activeThreshold`, `waitingThreshold` |
 | Stopping an agent process (Go) | `server/internal/pipeline/stop_agent.go` | `stopAgent`, `ownsProcess` — nothing else signals a pipeline agent |
 | Pipeline stage labels + board columns (client) | `src/utils/stageLabels.ts` | `STAGE_LABELS`, `STAGE_DESCRIPTIONS`, `BOARD_COLUMNS`, `boardColumnOf` (stage → column, R13), `openTaskCount` (Pipeline nav count) |
 | Schedule last-run result (client) | `src/utils/scheduleResult.ts` | `scheduleLastResult` |
@@ -73,7 +77,6 @@
 | Cloud routine API types (client; hand-kept parity with `server/internal/api/cloudroutines/handler.go` `routineView`) | `src/features/cloud/composables/useCloudRoutines.ts` | `CloudRoutineView`, `FireFailedError`, `FireUnconfirmedError` |
 | Insights API types (client; hand-kept parity with `server/internal/api/insights/handler.go` `totals`, `summaryResponse`, `sessionRow`, `sessionsResponse`, `projectRow`) | `src/features/insights/insightsApi.ts` | `InsightsSummary`, `InsightsSessionRow`, `InsightsSessionsPage`, `InsightsProject`, `presetRange` |
 | History list API types (client; hand-kept parity with `server/internal/api/insights/history.go` `historyRow`, `historyResponse`) | `src/features/history/historyApi.ts` | `HistorySessionRow` (an Insights row plus `cwd`, `hasTranscript`), `HistorySessionsPage` |
-| Which process holds which session: recorded, named on the command line, else guessed (Go) | `server/internal/merger/merger.go`, `server/internal/parser/pid_session.go` | `pairing`, `RecordedSessionID` — a guess never takes a recorded session |
 | Main-session transcripts on disk, running session IDs (Go) | `server/internal/parser/sessions.go`, `server/internal/merger/merger.go` | `SessionFiles`, `SessionCWD`, `IsSessionID`, `Merger.RunningSessionIDs` |
 | Table pager (client) | `src/components/ui/TablePager.vue` | `TablePager` |
 | GitHub summary API types (client; hand-kept parity with `server/internal/api/github/handler.go` `pullRequestView`, `issueView`, `checksView`, `repoSummary`) | `src/features/cockpit/composables/useGitHubSummary.ts` | `GitHubPullRequest`, `GitHubIssue`, `GitHubChecks`, `GitHubRepoSummary` |

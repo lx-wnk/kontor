@@ -156,3 +156,39 @@ func TestPermissionBridgeEnricherCarriesTheTerminalToolUse(t *testing.T) {
 		t.Fatalf("agent s2 picked up %q from another session", agents[1].TerminalPermissionToolUseID)
 	}
 }
+
+// A session that reports its own state is at a prompt exactly while it says so:
+// a hook notice neither keeps an answered prompt nor clears an open one.
+func TestPermissionBridgeEnricherLeavesAReportedStateAlone(t *testing.T) {
+	bridge := &fakeBridge{
+		atTerminal:   map[string]time.Time{"answered": promptedAt, "same": promptedAt, "next": promptedAt},
+		terminalTool: map[string]string{"answered": "toolu_1", "same": "toolu_1", "next": "toolu_1"},
+	}
+	waiting := func(sid string, at time.Time) sdk.Agent {
+		return sdk.Agent{
+			SessionID: sid, StatusReported: true, WaitingFor: sdk.AgentWaitReasonPermission,
+			AwaitingTerminalPermission: true, TerminalPermissionAt: at.Format(time.RFC3339),
+		}
+	}
+	agents := []sdk.Agent{
+		{SessionID: "answered", StatusReported: true},
+		waiting("unnoticed", promptedAt),
+		waiting("same", promptedAt.Add(-6*time.Second)),
+		waiting("next", promptedAt.Add(time.Minute)),
+	}
+
+	agentbroadcast.NewPermissionBridgeEnricher(bridge)(context.Background(), agents)
+
+	if a := agents[0]; a.AwaitingTerminalPermission || a.TerminalPermissionAt != "" || a.TerminalPermissionToolUseID != "" {
+		t.Fatalf("the answered prompt still shows: %+v", a)
+	}
+	if a := agents[1]; !a.AwaitingTerminalPermission || a.TerminalPermissionAt != "2026-12-26T09:00:00Z" {
+		t.Fatalf("a prompt without a notice was dropped: %+v", a)
+	}
+	if got := agents[2].TerminalPermissionToolUseID; got != "toolu_1" {
+		t.Fatalf("terminalPermissionToolUseId = %q, want the call the notice names", got)
+	}
+	if got := agents[3].TerminalPermissionToolUseID; got != "" {
+		t.Fatalf("a later prompt took %q from the notice before it", got)
+	}
+}

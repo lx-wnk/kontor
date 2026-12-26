@@ -63,7 +63,7 @@ A separate Go module that compiles the `dashboard-channel` MCP stdio binary. Thi
 2. **Session matching** — PIDs are matched to JSONL session files in `~/.claude/projects/{encoded_path}/`. A process that recorded its session (`<config dir>/sessions/<pid>.json`) or names it on the command line comes first; the rest get the newest file nobody has claimed. `claude mcp serve` is no session and is not listed.
 3. **Log parsing** — tail-reads the last 32 KB of each session file for tokens, tools, tasks, and model info; a full read happens when the agent modal opens.
 4. **Cost estimation** — the `MODEL_PRICING` table in `server/internal/merger/` calculates API-equivalent costs.
-5. **Status classification** — active (< 30 s), waiting (< 5 min), idle (> 5 min) since last activity.
+5. **Status classification** — what Claude Code reports in `<config dir>/sessions/<pid>.json`: `busy` is active, `waiting` is waiting with a reason (`waitingFor`: permission, question, terminal), `idle` and `shell` (a background command still runs) mean the turn is over. Without a usable report, and for a turn that is over: active (< 30 s), waiting (< 5 min), idle (> 5 min) since last activity.
 6. **Real-time updates** — the browser subscribes to `/api/agents/stream` (SSE) with a polling fallback.
 
 ## Task pipeline
@@ -109,5 +109,5 @@ See [ADR-0007 — Cron scheduling engine](adr/0007-cron-scheduling-engine.md) fo
 - **Path alias:** `@/*` maps to `./src/*`.
 - **Dual persistence:** agent monitoring is filesystem-derived (no database); the task pipeline uses SQLite at `~/.claude/kontor-tasks.db` (override via `KONTOR_DB_PATH`). Times are stored as UTC text, because SQL compares them as text; the driver converts on write and on read (`server/internal/db/utctime.go`). See [ADR-0001](adr/0001-sqlite-for-task-pipeline.md).
 - **Cost estimation** uses API-equivalent pricing — not actual billing for Pro/Max plan users.
-- **Agent status thresholds:** active < 30 s, waiting < 5 min, idle > 5 min.
+- **Agent status:** the session's own report first (`parser.ReadSessionStatus`), else the thresholds active < 30 s, waiting < 5 min, idle > 5 min.
 - **Subagent discovery:** `~/.claude/projects/{encoded_path}/{sessionId}/subagents/*.jsonl`.

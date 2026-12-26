@@ -4,7 +4,7 @@ import type { Agent, PermissionRequest, PipelineTask } from '@/types'
 import type { DetectedConfirm, DetectedQuestion } from '@/utils/askQuestionScreen'
 import { permissionLabel } from '@/composables/heldPermission'
 import { projectNameFromTask } from '@/composables/usePendingPermissions'
-import { attentionFor } from '@/utils/attention'
+import { answerableQuestion, attentionFor } from '@/utils/attention'
 import { elidedTitle } from '@/utils/capabilityDecision'
 import { formatErrorState } from '@/utils/format'
 import { boardColumnOf, STAGE_LABELS } from '@/utils/stageLabels'
@@ -47,7 +47,7 @@ export interface NextThing {
   decision?: PendingCapabilityDecision
   /** What the centre puts in its headline. */
   title?: string
-  /** For the blocked kind: the call the bridge holds open; without one the prompt is in the session's terminal. */
+  /** For the blocked kind: the call the bridge holds open; without one the prompt or question is in the session's terminal. */
   held?: PendingPermission
   /** Why it stopped, or what the title leaves out, in words. */
   detail?: string
@@ -107,7 +107,9 @@ function taskDetail(task: PipelineTask): string {
 // A silent session with an open tool call is not listed: nothing says that a prompt is on its screen.
 function blockedItem(agent: Agent): NextThing | null {
   const waiting = agent.heldPermissions ?? []
-  if (attentionFor(agent, null)?.kind !== 'permission' || (!waiting.length && !agent.awaitingTerminalPermission))
+  const kind = attentionFor(agent, null)?.kind
+  const terminalQuestion = kind === 'question' && !answerableQuestion(agent)
+  if (!terminalQuestion && (kind !== 'permission' || (!waiting.length && !agent.awaitingTerminalPermission)))
     return null
   const base = {
     kind: 'blocked' as const,
@@ -135,6 +137,8 @@ function blockedItem(agent: Agent): NextThing | null {
       ].filter(Boolean).map(part => `${part}.`).join(' ') || undefined,
     }
   }
+  if (terminalQuestion)
+    return { ...base, since: agent.lastActivity, title: 'Question in its terminal', detail: 'Answer it in its terminal.', why: WHY.question }
   // The open tool call comes from the transcript and may be another one than the prompt's.
   const call = agent.pendingToolUse?.id === agent.terminalPermissionToolUseId ? agent.pendingToolUse : undefined
   return {
@@ -235,7 +239,8 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
   }
 
   for (const agent of agents) {
-    if (!agent.awaitingTerminalDialog || blocked.some(b => b.sessionId === agent.sessionId))
+    // A held question or permission of the same session is the item that can be answered here.
+    if (attentionFor(agent, null)?.kind !== 'dialog')
       continue
     out.push({
       kind: 'dialog',

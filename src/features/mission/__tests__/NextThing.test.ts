@@ -270,7 +270,7 @@ describe('nextThing decision guard', () => {
     w.unmount()
   })
 
-  it('opens the session terminal for a picker held there, or says to attach to its tmux pane', async () => {
+  it('opens the session terminal for a picker held there, or says to answer it there', async () => {
     const dialog: NextThingItem = { kind: 'dialog', key: 'dialog:x', since: '2026-11-19T10:00:00Z', taskId: '', taskTitle: 'kontor', projectName: 'kontor', stage: '', pid: 9, terminalAttachable: true, title: 'A dialog is open in this session\'s terminal', why: 'w' }
     const w = mountNext(dialog)
     expect(w.find('[data-testid="stub-terminal"]').exists()).toBe(false)
@@ -279,7 +279,7 @@ describe('nextThing decision guard', () => {
 
     const tmux = mountNext({ ...dialog, terminalAttachable: false })
     expect(tmux.find('[data-testid="mission-dialog-terminal"]').exists()).toBe(false)
-    expect(tmux.get('[data-testid="mission-dialog-tmux"]').text()).toContain('tmux pane')
+    expect(tmux.get('[data-testid="mission-dialog-tmux"]').text()).toContain('Answer the dialog there')
   })
 
   it('keeps an opened terminal while the item above it changes, until it is closed', async () => {

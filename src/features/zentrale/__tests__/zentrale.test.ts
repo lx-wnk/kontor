@@ -85,7 +85,8 @@ describe('live work', () => {
     expect(liveStatus(agent({ working: true }))).toEqual({ tone: 'working', label: 'Working' })
     // An open tool call counts as working on the server, also while a prompt holds it.
     expect(liveStatus(agent({ working: true, awaitingTerminalPermission: true }))).toEqual({ tone: 'waiting', label: 'Waiting' })
-    expect(liveStatus(agent({ status: 'waiting' }))).toEqual({ tone: 'waiting', label: 'Waiting' })
+    expect(liveStatus(agent({ status: 'waiting', waitingFor: 'permission', awaitingTerminalPermission: true }))).toEqual({ tone: 'waiting', label: 'Waits for a permission' })
+    expect(liveStatus(agent({ status: 'waiting' }))).toEqual({ tone: 'idle', label: 'Your turn' })
     expect(liveStatus(agent({ errorState: 'rate_limited' }))).toEqual({ tone: 'error', label: 'Error' })
     expect(liveStatus(agent({ status: 'idle' }))).toEqual({ tone: 'idle', label: 'Idle' })
     expect(liveStatus(agent({}))).toEqual({ tone: 'idle', label: 'Your turn' })

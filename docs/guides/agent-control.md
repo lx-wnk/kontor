@@ -72,6 +72,25 @@ control characters and Unicode bidi overrides are stripped, and the hint is capp
 characters. The menu clips it to 60 characters for display and shows the full value on hover. Treat
 a hint as what the command's author suggests you type, not as advice from the dashboard.
 
+## How a session's status is known
+
+Claude Code writes a small record per running process, `sessions/<pid>.json` in its config directory, and
+updates it the moment its state changes. Kontor reads it with every scan (every 3 seconds) and shows:
+
+| Claude Code reports | Kontor shows |
+| --- | --- |
+| A turn is running, also a long tool call or a background subagent | *Working*, however long it lasts |
+| A permission prompt, also one of a subagent | *Waits for a permission*, and an item in the needs-you list |
+| A question (`AskUserQuestion`) | *Waits for an answer*, and an item in the needs-you list |
+| Any other dialog, such as `/model` or a sandbox request | *Waits in the terminal*, and an item in the needs-you list |
+| The turn is over, also while a background command it started still runs | The session is yours to continue |
+
+The item goes away with the first scan after you answered. The file is not a documented interface of
+Claude Code. When it is missing or says something Kontor does not know (an old Claude Code, another agent
+CLI), Kontor guesses as before: from the age of the last log line (active under 30 seconds, quiet under
+5 minutes, then idle), and it learns of a permission prompt only from the `Notification` hook, about
+6 seconds late and for at most 15 minutes.
+
 ## Permissions
 
 Stage agents run with an allow-list derived from `task_permissions` rows. Grants flow through a single validated path (`bulkGrantPermissions`) checked against an allow-list and a dangerous-bash block-list. Permission templates provide quick presets: `feature_implementation`, `research_only`, `test_only`, `review_only`.
@@ -122,9 +141,9 @@ With it installed:
 - Answering there releases the run immediately. The terminal never prompts.
 - If nobody answers in time, the hold lapses and the session falls back to
   asking in its terminal exactly as it does without the bridge — the card then
-  reads **Answer in terminal** for up to 15 minutes, which is how long someone
-  who stepped away is given before the dashboard stops claiming a prompt is on
-  screen.
+  reads **Waits for a permission** until the prompt is answered. With a Claude
+  Code that does not report its status, that is up to 15 minutes, answered or not
+  (see [How a session's status is known](#how-a-sessions-status-is-known)).
 - The standing rule for future runs is offered beside that only when the bridge
   can name the call the prompt is about, which it can when it held that call.
   The terminal notice fires once when a prompt opens and never when it is

@@ -149,7 +149,9 @@ func recentChannelOutput(pid int) bool {
 	return readAgentChannelState(pid).recentOutput
 }
 
-// CalculateStatus returns the agent status based on time since last activity.
+// CalculateStatus returns the agent status based on time since last activity,
+// for a session that does not report its own (parser.ReadSessionStatus) and for
+// one whose turn is over.
 func CalculateStatus(lastActivity time.Time) sdk.AgentStatus {
 	age := time.Since(lastActivity)
 	switch {
@@ -545,53 +547,76 @@ func (m *Merger) buildAgent(proc scanner.ProcessInfo, session *parser.SessionDat
 			awaitingDialog = screen.Dialog && !session.HasUnresolvedToolUse
 		}
 	}
+	status := CalculateStatus(session.LastActivity)
+	working := session.TurnOpen || session.HasPendingBackground || discovery.recentOutput
+	var reported parser.SessionStatus
+	var isReported bool
+	if prov == sdk.ProviderClaude {
+		reported, isReported = parser.ReadSessionStatus(sessionRequest(proc), session.SessionID)
+	}
+	if isReported {
+		working = reported.Status == sdk.AgentStatusActive
+		awaitingDialog = reported.WaitingFor == sdk.AgentWaitReasonTerminal
+		// A turn that is over keeps the age-based status: how long ago it ended is what is left to show.
+		if reported.Status != sdk.AgentStatusIdle {
+			status = reported.Status
+		}
+	}
+	var permissionAt string
+	if reported.WaitingFor == sdk.AgentWaitReasonPermission {
+		permissionAt = reported.Since.UTC().Format(time.RFC3339)
+	}
 	health := ComputeHealthScore(session, c.Total, c.Unknown, baselineCost)
 
 	return sdk.Agent{
-		PID:                       proc.PID,
-		SessionID:                 session.SessionID,
-		Provider:                  prov,
-		ProjectPath:               proc.CWD,
-		ProjectName:               filepath.Base(proc.CWD),
-		CWD:                       proc.CWD,
-		ClaudeConfigDir:           proc.ClaudeConfigDir,
-		ClaudeConfigDirKnown:      proc.ClaudeConfigDirKnown,
-		Entrypoint:                session.Entrypoint,
-		Status:                    CalculateStatus(session.LastActivity),
-		Working:                   session.TurnOpen || session.HasPendingBackground || discovery.recentOutput,
-		ChannelAvailable:          discovery.channelAvailable,
-		LiveInjectable:            discovery.liveInjectable,
-		InternalProcess:           proc.InternalProcess,
-		PermissionsBypassed:       parser.PermissionsBypassedFromArgs(proc.Command),
-		PendingQuestion:           pendingQuestion,
-		PendingConfirm:            pendingConfirm,
-		AwaitingTerminalDialog:    awaitingDialog,
-		TerminalAttachable:        discovery.terminalAttachable,
-		Uptime:                    proc.Uptime,
-		LastActivity:              session.LastActivity.Format(time.RFC3339),
-		CurrentAction:             strPtr(session.CurrentAction),
-		LastTools:                 append(make([]sdk.RecentTool, 0), session.LastTools...),
-		SessionTitle:              session.SessionTitle,
-		RecentNotes:               agentNotes(session.Notes, m.notePath, time.Now()),
-		Tasks:                     append(make([]sdk.TaskInfo, 0), session.Tasks...),
-		Subagents:                 buildSubagents(session),
-		TokenUsage:                session.TokenUsage,
-		CostEstimate:              c.Total,
-		CacheCreationCostEstimate: c.CacheCreate,
-		CacheReadCostEstimate:     c.CacheRead,
-		CostUnknown:               c.Unknown,
-		CostLocal:                 costLocal,
-		HealthScore:               health,
-		Model:                     strPtr(session.Model),
-		ConversationTurns:         session.ConversationTurns,
-		ToolCounts:                session.ToolCounts,
-		Meta:                      session.Meta,
-		ConvergenceAlert:          session.ConvergenceAlert,
-		ConvergenceToolName:       strPtr(session.ConvergenceToolName),
-		ErrorState:                errorStatePtr(session.ErrorState),
-		LastOutput:                strPtr(session.LastOutput),
-		LastBtw:                   session.LastBtw,
-		PendingToolUse:            session.PendingToolUse,
+		PID:                        proc.PID,
+		SessionID:                  session.SessionID,
+		Provider:                   prov,
+		ProjectPath:                proc.CWD,
+		ProjectName:                filepath.Base(proc.CWD),
+		CWD:                        proc.CWD,
+		ClaudeConfigDir:            proc.ClaudeConfigDir,
+		ClaudeConfigDirKnown:       proc.ClaudeConfigDirKnown,
+		Entrypoint:                 session.Entrypoint,
+		Status:                     status,
+		StatusReported:             isReported,
+		WaitingFor:                 reported.WaitingFor,
+		Working:                    working,
+		ChannelAvailable:           discovery.channelAvailable,
+		LiveInjectable:             discovery.liveInjectable,
+		InternalProcess:            proc.InternalProcess,
+		PermissionsBypassed:        parser.PermissionsBypassedFromArgs(proc.Command),
+		PendingQuestion:            pendingQuestion,
+		PendingConfirm:             pendingConfirm,
+		AwaitingTerminalDialog:     awaitingDialog,
+		AwaitingTerminalPermission: permissionAt != "",
+		TerminalPermissionAt:       permissionAt,
+		TerminalAttachable:         discovery.terminalAttachable,
+		Uptime:                     proc.Uptime,
+		LastActivity:               session.LastActivity.Format(time.RFC3339),
+		CurrentAction:              strPtr(session.CurrentAction),
+		LastTools:                  append(make([]sdk.RecentTool, 0), session.LastTools...),
+		SessionTitle:               session.SessionTitle,
+		RecentNotes:                agentNotes(session.Notes, m.notePath, time.Now()),
+		Tasks:                      append(make([]sdk.TaskInfo, 0), session.Tasks...),
+		Subagents:                  buildSubagents(session),
+		TokenUsage:                 session.TokenUsage,
+		CostEstimate:               c.Total,
+		CacheCreationCostEstimate:  c.CacheCreate,
+		CacheReadCostEstimate:      c.CacheRead,
+		CostUnknown:                c.Unknown,
+		CostLocal:                  costLocal,
+		HealthScore:                health,
+		Model:                      strPtr(session.Model),
+		ConversationTurns:          session.ConversationTurns,
+		ToolCounts:                 session.ToolCounts,
+		Meta:                       session.Meta,
+		ConvergenceAlert:           session.ConvergenceAlert,
+		ConvergenceToolName:        strPtr(session.ConvergenceToolName),
+		ErrorState:                 errorStatePtr(session.ErrorState),
+		LastOutput:                 strPtr(session.LastOutput),
+		LastBtw:                    session.LastBtw,
+		PendingToolUse:             session.PendingToolUse,
 	}
 }
 

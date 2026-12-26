@@ -405,6 +405,27 @@ describe('rankNextThings', () => {
       expect(shown({ terminalPermissionAt: '2026-12-26T09:06:00Z' })).toHaveLength(1)
     })
 
+    // The session says itself what it waits for; one session is one item, and the one that can be answered here wins.
+    it.each([
+      ['a permission', { waitingFor: 'permission', awaitingTerminalPermission: true, terminalPermissionAt: at }, 'blocked:s-1'],
+      ['a permission Kontor holds', { waitingFor: 'permission', awaitingTerminalPermission: true, terminalPermissionAt: at, heldPermissions: [held('h1')] }, 'blocked:s-1'],
+      ['a question', { waitingFor: 'question' }, 'blocked:s-1'],
+      ['a question read off its terminal', { waitingFor: 'question', pendingQuestion: colourQuestion }, 'question:s-1'],
+      ['a question Kontor holds', { waitingFor: 'question', heldQuestion: { id: 'q', source: 'hook', questions: [], requestedAt: at } }, 'question:s-1'],
+      ['another dialog', { waitingFor: 'terminal', awaitingTerminalDialog: true }, 'dialog:s-1'],
+      ['a dialog next to a held question', { waitingFor: 'terminal', awaitingTerminalDialog: true, heldQuestion: { id: 'q', source: 'acp', questions: [], requestedAt: at } }, 'question:s-1'],
+    ])('lists a session that reports to wait for %s once', (_, over, key) => {
+      const out = rank({ status: 'waiting', working: false, statusReported: true, ...over })
+      expect(out.map(n => n.key)).toEqual([key])
+      expect(Boolean(out[0]!.held)).toBe('heldPermissions' in over)
+    })
+
+    it('says that a question is in the terminal, and drops it once the session goes on', () => {
+      const waits = { status: 'waiting', working: false, statusReported: true, waitingFor: 'question' }
+      expect(rank(waits)[0]).toMatchObject({ kind: 'blocked', title: 'Question in its terminal', detail: 'Answer it in its terminal.', why: WHY.question })
+      expect(rank({ ...waits, status: 'active', working: true, waitingFor: undefined })).toEqual([])
+    })
+
     it('leaves out an agent that is only silent', () => {
       expect(rank({ pendingToolUse: { id: 'tu1', tool: 'Bash', pattern: 'x' } })).toEqual([])
     })

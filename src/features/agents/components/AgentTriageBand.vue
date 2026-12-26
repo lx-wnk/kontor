@@ -152,6 +152,8 @@ function blockedDetail(agent: Agent): string {
   // can carry a leftover pendingToolUse in any state, so a fallthrough chain
   // let whichever branch came first answer for a kind it was not about.
   switch (att.kind) {
+    case 'question':
+      return 'Waiting for your answer — open the terminal to reply'
     case 'stalled': {
       const activity = formatRelativeActivity(entry.secs)
       return agent.pendingToolUse ? `${agent.pendingToolUse.tool} — running but silent, last output ${activity}` : `Running but silent — last output ${activity}`

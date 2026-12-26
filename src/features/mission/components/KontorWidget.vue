@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onKeyStroke, useEventListener } from '@vueuse/core'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { blocksOnOperator } from '@/utils/attention'
 import { isTypingTarget } from '@/utils/isTypingTarget'
 import { useKontorAgent, useKontorSession } from '../composables/useKontorSession'
 import KontorTile from './KontorTile.vue'
@@ -12,7 +13,7 @@ const state = computed(() => {
   const a = agent.value
   if (!a)
     return status.value === 'starting' ? 'starting' : 'no session'
-  if (a.status === 'waiting')
+  if (blocksOnOperator(a))
     return 'waiting'
   return a.working ? 'working' : 'idle'
 })

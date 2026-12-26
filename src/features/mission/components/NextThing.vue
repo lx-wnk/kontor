@@ -263,7 +263,7 @@ async function answer(intent: AnswerIntent) {
         <button v-if="next.terminalAttachable" type="button" data-testid="mission-dialog-terminal" class="k-btn k-btn--secondary k-btn--sm" @click="next.pid !== undefined && (terminal = { pid: next.pid, title: next.projectName })">
           Open terminal
         </button>
-        <span v-else data-testid="mission-dialog-tmux" class="small text-fg-soft">Answer in its tmux pane</span>
+        <span v-else data-testid="mission-dialog-tmux" class="small text-fg-soft">Answer it in its terminal</span>
       </template>
       <button v-else-if="next.kind === 'blocked' || next.kind === 'failed' || next.kind === 'finished'" type="button" data-testid="mission-open-agent" class="k-btn k-btn--secondary k-btn--sm" @click="openAgent">
         Open agent
@@ -437,7 +437,7 @@ async function answer(intent: AnswerIntent) {
           Open terminal
         </button>
         <p v-else data-testid="mission-dialog-tmux" class="text-[0.8125rem] text-fg-mute">
-          This session runs in a tmux pane. Attach to the pane to answer it.
+          Kontor cannot open this session's terminal. Answer the dialog there.
         </p>
       </div>
       <div v-else-if="next.kind === 'blocked' || next.kind === 'failed' || next.kind === 'finished'" class="flex gap-2 pt-1">

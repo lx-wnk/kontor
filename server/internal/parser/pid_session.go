@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/lx-wnk/kontor/sdk"
 )
 
 // PidSession is the authoritative per-process session record Claude Code writes
@@ -44,6 +47,62 @@ func ReadPidSession(pid int, configDirs []string) (*PidSession, bool) {
 		return &ps, true
 	}
 	return nil, false
+}
+
+// RecordedSessionID returns the session the process itself recorded, or "".
+func RecordedSessionID(req SessionRequest) string {
+	if ps, ok := ReadPidSession(req.PID, candidateConfigDirs(req.ClaudeConfigDir)); ok {
+		return ps.SessionID
+	}
+	return ""
+}
+
+// SessionStatus is what a session reports about itself. Status is active (a turn
+// runs), waiting (WaitingFor says for what) or idle (the turn is over).
+type SessionStatus struct {
+	Status     sdk.AgentStatus
+	WaitingFor sdk.AgentWaitReason
+	Since      time.Time
+}
+
+// pidRecordSlack covers the whole-second process uptime and the scan's own duration.
+const pidRecordSlack = 5 * time.Second
+
+// ReadSessionStatus returns what the process reports about sessionID in its
+// per-process record. The record is no documented interface, so anything
+// unexpected answers ok=false and the caller falls back to the session log: no
+// record, an unknown status, another session, or a status from before the
+// process started, which a killed process left under a reused PID.
+func ReadSessionStatus(req SessionRequest, sessionID string) (SessionStatus, bool) {
+	ps, ok := ReadPidSession(req.PID, candidateConfigDirs(req.ClaudeConfigDir))
+	if !ok || ps.SessionID != sessionID {
+		return SessionStatus{}, false
+	}
+	since := time.UnixMilli(ps.StatusUpdatedAt)
+	started := time.Now().Add(-time.Duration(req.UptimeSeconds) * time.Second)
+	if since.Before(started.Add(-pidRecordSlack)) {
+		return SessionStatus{}, false
+	}
+	st := SessionStatus{Since: since}
+	switch ps.Status {
+	case "busy":
+		st.Status = sdk.AgentStatusActive
+	case "idle", "shell": // shell: the turn is over, a background command still runs
+		st.Status = sdk.AgentStatusIdle
+	case "waiting":
+		st.Status = sdk.AgentStatusWaiting
+		switch ps.WaitingFor {
+		case "permission prompt":
+			st.WaitingFor = sdk.AgentWaitReasonPermission
+		case "input needed":
+			st.WaitingFor = sdk.AgentWaitReasonQuestion
+		default:
+			st.WaitingFor = sdk.AgentWaitReasonTerminal
+		}
+	default:
+		return SessionStatus{}, false
+	}
+	return st, true
 }
 
 // SessionIDFromArgs extracts a session UUID from a process command line, looking
@@ -115,14 +174,6 @@ type SessionRequest struct {
 	Command         string // full process command line (argv), used for --resume
 	UptimeSeconds   int64
 	ClaudeConfigDir string // value of CLAUDE_CONFIG_DIR from the process env, or ""
-}
-
-// RecordedSessionID returns the session the process itself recorded, or "".
-func RecordedSessionID(req SessionRequest) string {
-	if ps, ok := ReadPidSession(req.PID, candidateConfigDirs(req.ClaudeConfigDir)); ok {
-		return ps.SessionID
-	}
-	return ""
 }
 
 // ResolveSessionForProcess returns the SessionData bound to a specific process.

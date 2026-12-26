@@ -70,6 +70,16 @@ const (
 	AgentStatusFinished AgentStatus = "finished"
 )
 
+// AgentWaitReason says what a session that reports itself as waiting waits for.
+type AgentWaitReason string
+
+const (
+	AgentWaitReasonPermission AgentWaitReason = "permission"
+	AgentWaitReasonQuestion   AgentWaitReason = "question"
+	// AgentWaitReasonTerminal is anything else only its terminal shows: a picker, a sandbox request, …
+	AgentWaitReasonTerminal AgentWaitReason = "terminal"
+)
+
 // Entrypoint describes how the Claude Code process was launched.
 type Entrypoint string
 
@@ -421,13 +431,18 @@ type Agent struct {
 	// ClaudeConfigDir alone, and the difference between attributing a session
 	// to a profile and having no idea which profile it runs on. Server-side
 	// only (the client has no use for it), hence no JSON field.
-	ClaudeConfigDirKnown bool         `json:"-"`
-	Entrypoint           Entrypoint   `json:"entrypoint"`
-	Status               AgentStatus  `json:"status"`
-	Uptime               int64        `json:"uptime"`
-	LastActivity         string       `json:"lastActivity"`
-	CurrentAction        *string      `json:"currentAction"`
-	LastTools            []RecentTool `json:"lastTools"`
+	ClaudeConfigDirKnown bool        `json:"-"`
+	Entrypoint           Entrypoint  `json:"entrypoint"`
+	Status               AgentStatus `json:"status"`
+	// StatusReported is true when Claude Code itself reports what this session
+	// does; false means Status and Working are guessed from its log.
+	StatusReported bool `json:"statusReported,omitempty"`
+	// WaitingFor is set exactly while the session reports that it waits.
+	WaitingFor    AgentWaitReason `json:"waitingFor,omitempty"`
+	Uptime        int64           `json:"uptime"`
+	LastActivity  string          `json:"lastActivity"`
+	CurrentAction *string         `json:"currentAction"`
+	LastTools     []RecentTool    `json:"lastTools"`
 	// SessionTitle is the newest /rename custom title, else the newest
 	// Claude-generated title, else empty.
 	SessionTitle string `json:"sessionTitle,omitempty"`
@@ -446,8 +461,8 @@ type Agent struct {
 	ToolCounts                map[string]int `json:"toolCounts"`
 	Meta                      *SessionMeta   `json:"meta"`
 	ChannelAvailable          bool           `json:"channelAvailable"`
-	// Working is true when the agent is actively generating: it owes the next
-	// step (open turn — a trailing user message or unmatched tool_use, via
+	// Working is what the session reports (StatusReported). Without a report it
+	// is true when the agent is actively generating: it owes the next step (open turn — a trailing user message or unmatched tool_use, via
 	// parser.SessionData.TurnOpen) OR a live session emitted output within the
 	// last few seconds (pty lastOutputAt / tmux window_activity).
 	Working bool `json:"working"`
@@ -480,7 +495,7 @@ type Agent struct {
 	// here, raised by the session itself (ACP elicitation or PreToolUse hook)
 	// rather than read off its terminal. Nil when none is held.
 	HeldQuestion *HeldQuestion `json:"heldQuestion,omitempty"`
-	// AwaitingTerminalDialog: a CLI picker is open on the live terminal. Unset while any tool call lacks a result, since the permission prompt draws the same footer.
+	// AwaitingTerminalDialog: a CLI picker is open on the terminal, as the session reports it, else as read off a live terminal. The latter stays unset while any tool call lacks a result, since the permission prompt draws the same footer.
 	AwaitingTerminalDialog bool `json:"awaitingTerminalDialog,omitempty"`
 	// TerminalAttachable: the session has a pty broker the dashboard terminal can attach to (tmux sessions have none).
 	TerminalAttachable  bool        `json:"terminalAttachable,omitempty"`
@@ -515,10 +530,11 @@ type Agent struct {
 	// AwaitingTerminalPermission means the session is showing its own permission
 	// prompt, which the dashboard can report but not answer -- the bridge either
 	// lapsed before anyone decided, or the session is not armed. Set from the
-	// Notification hook's typed notification_type, never from its prose.
+	// session's own report, else from the Notification hook's typed
+	// notification_type, never from its prose.
 	AwaitingTerminalPermission bool `json:"awaitingTerminalPermission,omitempty"`
-	// TerminalPermissionAt is when that prompt opened (RFC 3339). Nothing reports
-	// when it is answered, so later activity does not mean a new prompt.
+	// TerminalPermissionAt is when that prompt opened (RFC 3339). A hook notice
+	// never says when it is answered, so later activity does not mean a new prompt.
 	TerminalPermissionAt string `json:"terminalPermissionAt,omitempty"`
 	// TerminalPermissionToolUseID names the tool call that terminal prompt is
 	// about, when the bridge held that call and the hold lapsed. Empty for a

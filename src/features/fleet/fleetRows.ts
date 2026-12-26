@@ -3,10 +3,10 @@ import type { Agent } from '@/types'
 import type { FleetItem } from '@/utils/agentGroup'
 import { SPAWNER_SOURCE_ENV } from '@/types'
 import { agentProjectKey, isNeedsYou } from '@/utils/agentGroup'
-import { attentionFor } from '@/utils/attention'
+import { answerableQuestion, attentionFor } from '@/utils/attention'
 import { homeRelative, secondsSince, shortModel } from '@/utils/format'
 import { friendlyProjectName } from '@/utils/friendlyProjectName'
-import { agentDisplayStatus } from '@/utils/statusColors'
+import { agentDisplayStatus, statusLabel } from '@/utils/statusColors'
 
 export interface FleetAction {
   /** 'permission' resolves in the row (Allow/Deny); 'open' selects the row for its detail. */
@@ -52,7 +52,7 @@ export function agentRow(agent: Agent, secs: number | null): FleetRow {
   if (resolvable)
     action = { kind: 'permission', label: 'Allow' }
   else if (needsYou && attention)
-    action = { kind: 'open', label: OPEN_LABEL[attention.kind] ?? 'Open' }
+    action = { kind: 'open', label: attention.kind === 'question' && !answerableQuestion(agent) ? 'Open' : OPEN_LABEL[attention.kind] ?? 'Open' }
 
   let where = 'This Mac'
   if (agent.machine)
@@ -70,7 +70,7 @@ export function agentRow(agent: Agent, secs: number | null): FleetRow {
     projectLabel: friendlyProjectName(agent.projectName),
     title: agent.sessionTitle ?? '',
     where,
-    doing: agent.currentAction || attention?.label || agent.lastTools.at(-1)?.name || (status === 'idle' ? 'Idle' : ''),
+    doing: (agent.waitingFor && statusLabel(agentDisplayStatus(agent))) || agent.currentAction || attention?.label || agent.lastTools.at(-1)?.name || (status === 'idle' ? 'Idle' : ''),
     cost: agent.costUnknown ? null : agent.costEstimate,
     costUnknown: Boolean(agent.costUnknown),
     searchText: [agent.projectName, agent.projectPath, agent.lastOutput, agent.sessionId, agent.currentAction, agent.machine, agent.sessionTitle].filter(Boolean).join(' ').toLowerCase(),

@@ -38,9 +38,7 @@ const showTerminal = ref(false)
 const dialogNotice = computed(() => {
   if (!props.agent.awaitingTerminalDialog)
     return ''
-  return props.agent.terminalAttachable
-    ? 'A dialog is open in this session\'s terminal. Nothing sent from here can answer it.'
-    : 'A dialog is open in this session\'s tmux pane. Attach to the pane to answer it.'
+  return `A dialog is open in this session's terminal. ${props.agent.terminalAttachable ? 'Nothing sent from here can answer it.' : 'Answer it there.'}`
 })
 
 function onInteractiveCommand() {

@@ -45,13 +45,22 @@ func NewPermissionBridgeEnricher(bridge PermissionBridgeReader) merger.Enricher 
 			// endpoint. Sharing the slice let a hook UUID ride along in the
 			// pipeline's bulk-resolve payload.
 			agents[i].HeldPermissions = held
+			agents[i].PermissionBridgeArmed = armed
+			if agents[i].StatusReported {
+				// The session says itself whether it stands at a prompt. The notice only adds
+				// which call that is, and only when it came after this prompt opened.
+				opened, err := time.Parse(time.RFC3339, agents[i].TerminalPermissionAt)
+				if err == nil && !atTerminal.Before(opened) {
+					agents[i].TerminalPermissionToolUseID = terminalToolUseID
+				}
+				continue
+			}
 			agents[i].AwaitingTerminalPermission = !atTerminal.IsZero()
 			agents[i].TerminalPermissionAt = ""
 			if !atTerminal.IsZero() {
 				agents[i].TerminalPermissionAt = atTerminal.UTC().Format(time.RFC3339)
 			}
 			agents[i].TerminalPermissionToolUseID = terminalToolUseID
-			agents[i].PermissionBridgeArmed = armed
 		}
 	}
 }

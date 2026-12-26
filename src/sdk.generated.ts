@@ -72,6 +72,16 @@ export const AgentStatusIdle = 'idle'
 export const AgentStatusFinished = 'finished'
 export type AgentStatus = typeof AgentStatusActive | typeof AgentStatusWaiting | typeof AgentStatusIdle | typeof AgentStatusFinished
 /**
+ * AgentWaitReason says what a session that reports itself as waiting waits for.
+ */
+export const AgentWaitReasonPermission = 'permission'
+export const AgentWaitReasonQuestion = 'question'
+/**
+ * AgentWaitReasonTerminal is anything else only its terminal shows: a picker, a sandbox request, …
+ */
+export const AgentWaitReasonTerminal = 'terminal'
+export type AgentWaitReason = typeof AgentWaitReasonPermission | typeof AgentWaitReasonQuestion | typeof AgentWaitReasonTerminal
+/**
  * Entrypoint describes how the Claude Code process was launched.
  */
 export const EntrypointCLI = 'cli'
@@ -455,6 +465,15 @@ export interface Agent {
   claudeConfigDir?: string
   entrypoint: Entrypoint
   status: AgentStatus
+  /**
+   * StatusReported is true when Claude Code itself reports what this session
+   * does; false means Status and Working are guessed from its log.
+   */
+  statusReported?: boolean
+  /**
+   * WaitingFor is set exactly while the session reports that it waits.
+   */
+  waitingFor?: AgentWaitReason
   uptime: number
   lastActivity: string
   currentAction?: string
@@ -482,8 +501,8 @@ export interface Agent {
   meta?: SessionMeta
   channelAvailable: boolean
   /**
-   * Working is true when the agent is actively generating: it owes the next
-   * step (open turn — a trailing user message or unmatched tool_use, via
+   * Working is what the session reports (StatusReported). Without a report it
+   * is true when the agent is actively generating: it owes the next step (open turn — a trailing user message or unmatched tool_use, via
    * parser.SessionData.TurnOpen) OR a live session emitted output within the
    * last few seconds (pty lastOutputAt / tmux window_activity).
    */
@@ -530,7 +549,7 @@ export interface Agent {
    */
   heldQuestion?: HeldQuestion
   /**
-   * AwaitingTerminalDialog: a CLI picker is open on the live terminal. Unset while any tool call lacks a result, since the permission prompt draws the same footer.
+   * AwaitingTerminalDialog: a CLI picker is open on the terminal, as the session reports it, else as read off a live terminal. The latter stays unset while any tool call lacks a result, since the permission prompt draws the same footer.
    */
   awaitingTerminalDialog?: boolean
   /**
@@ -577,12 +596,13 @@ export interface Agent {
    * AwaitingTerminalPermission means the session is showing its own permission
    * prompt, which the dashboard can report but not answer -- the bridge either
    * lapsed before anyone decided, or the session is not armed. Set from the
-   * Notification hook's typed notification_type, never from its prose.
+   * session's own report, else from the Notification hook's typed
+   * notification_type, never from its prose.
    */
   awaitingTerminalPermission?: boolean
   /**
-   * TerminalPermissionAt is when that prompt opened (RFC 3339). Nothing reports
-   * when it is answered, so later activity does not mean a new prompt.
+   * TerminalPermissionAt is when that prompt opened (RFC 3339). A hook notice
+   * never says when it is answered, so later activity does not mean a new prompt.
    */
   terminalPermissionAt?: string
   /**
