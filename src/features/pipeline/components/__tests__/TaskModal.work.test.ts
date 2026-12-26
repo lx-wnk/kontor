@@ -816,4 +816,10 @@ describe('request changes on a stopped task', () => {
     await flushPromises()
     expect(w.find('[data-testid="task-outcome-bar"]').exists()).toBe(false)
   })
+
+  it.each(['failed', 'awaiting_user', 'requeued', 'rate_limited'] as const)('is offered for a run that is %s', async (latestStageRunStatus) => {
+    localStorage.setItem('task-comments:t1', JSON.stringify({ message: 'Mine', comments: [] }))
+    task = makeTask({ currentStage: 'implementation', latestStageRunStatus })
+    expect((await open()).find('[data-testid="task-outcome-bar"]').exists()).toBe(true)
+  })
 })

@@ -44,7 +44,7 @@ const { stageRuns, permissions, isFailedRun, isTerminal } = details
 
 const { copy: copyTaskId, copied: modalCopiedId } = useCopyId(() => props.task?.id ?? '')
 
-const { retryChip } = usePipelineConfig()
+const { retryChip, isRetryQueued } = usePipelineConfig()
 const modalRetrySecondsLeft = ref(0)
 useIntervalFn(() => {
   modalRetrySecondsLeft.value = secondsUntil(props.task?.nextRetryAt)
@@ -85,7 +85,7 @@ const canRequestChanges = computed(() =>
   !isJob.value
   && hasRequest.value
   && ['implementation', 'self_review', 'finalization'].includes(task.value?.currentStage ?? '')
-  && ['failed', 'awaiting_user'].includes(task.value?.latestStageRunStatus ?? ''),
+  && (['failed', 'awaiting_user'].includes(task.value?.latestStageRunStatus ?? '') || isRetryQueued(task.value?.latestStageRunStatus)),
 )
 const changes = useTaskChanges(task, () => activeTab.value === 'changes' || showsOutcome.value || canRequestChanges.value)
 const pullRequest = useTaskPullRequest(task)
