@@ -13,7 +13,10 @@ type wait struct {
 	ids    []string // held requests
 	asked  string   // when the oldest of them came in
 	texts  []string // question texts, compared only and never sent
-	notice string   // when the terminal said that it asks for a permission
+	notice string   // when the terminal said that it asks
+	// reported marks a notice the session itself gives: it changes with every
+	// prompt, while a hook's notice can outlive the prompt it was about.
+	reported bool
 }
 
 func (w wait) empty() bool { return len(w.ids) == 0 && len(w.texts) == 0 && w.notice == "" }
@@ -24,11 +27,13 @@ func (w wait) empty() bool { return len(w.ids) == 0 && len(w.texts) == 0 && w.no
 // was answered counts as that one lapsing, upgrade when the notice names its call.
 func (old wait) continues(next wait) bool {
 	switch {
-	case old.empty() || next.empty():
+	case next.empty():
 		return true
+	case old.empty():
+		return false
 	case len(old.ids) > 0 && len(next.ids) > 0:
 		return overlap(old.ids, next.ids, func(a, b string) bool { return a == b })
-	case overlap(old.texts, next.texts, sameText):
+	case next.reported && next.notice == old.notice, overlap(old.texts, next.texts, sameText):
 		return true
 	case len(next.ids) > 0: // the terminal's notice follows the request it is about
 		return old.notice != "" && old.notice >= next.asked

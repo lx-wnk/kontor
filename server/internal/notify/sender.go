@@ -298,7 +298,7 @@ func (w *watcher) sync(baseline bool) {
 	}
 	for key, it := range now {
 		old, ok := w.known[key]
-		if ok && (old.goneAt.IsZero() || it.session) && old.wait.continues(it.wait) {
+		if ok && (old.goneAt.IsZero() || it.session) && (!old.session || !it.session || old.wait.continues(it.wait)) {
 			it.wait = old.wait.merge(it.wait)
 			old.item, old.goneAt = it, time.Time{}
 			continue

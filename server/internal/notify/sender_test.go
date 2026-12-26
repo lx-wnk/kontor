@@ -471,3 +471,49 @@ func TestEventsCoverEveryItem(t *testing.T) {
 		assert.True(t, slices.Contains(Events, it.event))
 	}
 }
+
+// A session that reports what it waits for gives each prompt a time of its own.
+func TestReportedWaits(t *testing.T) {
+	asks := func(reason sdk.AgentWaitReason, since string, change func(*sdk.Agent)) *sdk.Agent {
+		a := &sdk.Agent{SessionID: "s", ProjectName: "p", Status: sdk.AgentStatusWaiting, StatusReported: true, WaitingFor: reason, WaitingSince: since}
+		if reason == sdk.AgentWaitReasonPermission {
+			a.AwaitingTerminalPermission, a.TerminalPermissionAt = true, since
+		}
+		if change != nil {
+			change(a)
+		}
+		return a
+	}
+	const t1, t2 = "2026-12-26T18:00:01Z", "2026-12-26T18:00:05Z"
+	question := func(text string) func(*sdk.Agent) {
+		return func(a *sdk.Agent) { a.PendingQuestion = &sdk.DetectedQuestion{Question: text} }
+	}
+	held := func(a *sdk.Agent) {
+		a.HeldQuestion = &sdk.HeldQuestion{ID: "q", RequestedAt: t1, Questions: []sdk.HeldQuestionItem{{Question: "Which?"}}}
+	}
+	cases := []struct {
+		name      string
+		old, next *sdk.Agent
+		same      bool
+	}{
+		{"question read later off the terminal", asks(sdk.AgentWaitReasonQuestion, t1, nil), asks(sdk.AgentWaitReasonQuestion, t1, question("Which?")), true},
+		{"second question of one form", asks(sdk.AgentWaitReasonQuestion, t1, question("Which?")), asks(sdk.AgentWaitReasonQuestion, t1, question("How many?")), true},
+		{"held question lapses", asks(sdk.AgentWaitReasonQuestion, t1, held), asks(sdk.AgentWaitReasonQuestion, t1, nil), true},
+		{"next question", asks(sdk.AgentWaitReasonQuestion, t1, nil), asks(sdk.AgentWaitReasonQuestion, t2, nil), false},
+		{"permission after a question", asks(sdk.AgentWaitReasonQuestion, t1, nil), asks(sdk.AgentWaitReasonPermission, t2, nil), false},
+		{"question after a permission", asks(sdk.AgentWaitReasonPermission, t1, nil), asks(sdk.AgentWaitReasonQuestion, t2, question("Which?")), false},
+		{"prompt after an unidentified confirm screen", &sdk.Agent{SessionID: "s", PendingConfirm: &sdk.DetectedConfirm{}}, asks(sdk.AgentWaitReasonPermission, t2, nil), false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			old, ok1 := agentItem(c.old)
+			next, ok2 := agentItem(c.next)
+			if !ok1 || !ok2 {
+				t.Fatalf("no item: %v %v", ok1, ok2)
+			}
+			if got := old.wait.continues(next.wait); got != c.same {
+				t.Fatalf("continues = %v, want %v (%+v → %+v)", got, c.same, old.wait, next.wait)
+			}
+		})
+	}
+}

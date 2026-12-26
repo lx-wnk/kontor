@@ -103,7 +103,7 @@ func agentItem(a *sdk.Agent) (item, bool) {
 	}
 	running := a.Status != sdk.AgentStatusFinished
 	switch {
-	case a.HeldQuestion != nil, a.PendingQuestion != nil, a.PendingConfirm != nil:
+	case a.HeldQuestion != nil, a.PendingQuestion != nil, a.PendingConfirm != nil, a.WaitingFor == sdk.AgentWaitReasonQuestion:
 		it.title = "Question waiting"
 	case running && len(a.HeldPermissions) > 0:
 		it.title = "Permission needed"
@@ -125,6 +125,9 @@ func agentItem(a *sdk.Agent) (item, bool) {
 
 func waitOf(a *sdk.Agent) wait {
 	w := wait{notice: a.TerminalPermissionAt}
+	if a.WaitingFor != "" {
+		w.notice, w.reported = a.WaitingSince, true
+	}
 	held := func(id, at string) {
 		w.ids = append(w.ids, id)
 		if w.asked == "" || at < w.asked {
@@ -146,7 +149,7 @@ func waitOf(a *sdk.Agent) wait {
 		w.texts = append(w.texts, dialogOpen)
 	}
 	if w.notice < w.asked {
-		w.notice = "" // left over from an earlier prompt
+		w.notice, w.reported = "", false // left over from an earlier prompt
 	}
 	return w
 }
