@@ -16,7 +16,7 @@ onMounted(markSeen)
 
 // Comments whose file is no longer among the changes.
 const orphans = computed(() => changes.value
-  ? comments.drafts.value.comments.filter(c => textOf(c) && !changes.value!.files.some(f => f.path === c.path))
+  ? comments.drafts.value.comments.filter(c => (textOf(c) || c.draft !== undefined) && !changes.value!.files.some(f => f.path === c.path))
   : [])
 const orphanLabel = (c: DraftComment) => `${c.path}, ${c.side === 'old' ? 'removed ' : ''}line ${c.line}`
 </script>

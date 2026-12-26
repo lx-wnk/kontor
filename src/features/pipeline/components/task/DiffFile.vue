@@ -34,7 +34,11 @@ const LINE_CLASS: Record<DiffLine['kind'], string> = {
 }
 const SIGN: Record<DiffLine['kind'], string> = { add: '+', del: '-', context: '', meta: '' }
 
-const items = computed(() => comments.drafts.value.comments.filter(c => c.path === props.file.path))
+// The same array while this file's comments are the same, so typing in one file doesn't render the others again.
+const items = computed<DraftComment[]>((old) => {
+  const now = comments.drafts.value.comments.filter(c => c.path === props.file.path)
+  return old?.length === now.length && now.every((c, i) => c === old[i]) ? old : now
+})
 const count = computed(() => items.value.filter(textOf).length)
 // A file with comments opens by itself, so none is overlooked.
 const open = ref(items.value.length > 0)

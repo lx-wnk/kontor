@@ -276,6 +276,16 @@ describe('line comments', () => {
     await w.get('[data-testid="request-changes"]').trigger('submit')
     expect(sent[0].body.comments).toEqual([{ path: 'src/a.ts', line: 2, side: 'new', quote: '<img src=x onerror="alert(1)">', text: 'Why?' }])
   })
+
+  it('keeps an unsaved comment\'s field while it is emptied, also when its file is gone', async () => {
+    localStorage.setItem('task-comments:t1', JSON.stringify({ message: '', comments: [
+      { id: 'c1', path: 'src/gone.ts', line: 1, side: 'new', quote: 'x', text: '', draft: 'Why?', revision: 'aa' },
+    ] }))
+    const w = await open()
+    await openChanges(w)
+    await w.get('[data-testid="orphan-comments"] textarea').setValue('')
+    expect(w.find('[data-testid="orphan-comments"] textarea').exists()).toBe(true)
+  })
 })
 
 describe('request changes', () => {
