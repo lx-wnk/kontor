@@ -73,8 +73,8 @@ test.describe('Insights', () => {
       totalUsd: 5.5,
       totalInputTokens: 0,
       totalOutputTokens: 0,
-      from: '',
-      to: '',
+      from: '2026-10-28',
+      to: '2026-10-29',
       updatedAt: new Date().toISOString(),
     })
     await page.reload()
