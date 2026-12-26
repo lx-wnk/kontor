@@ -22,16 +22,4 @@ printf '## [Unreleased]\n\n## [1.1.0-rc.1] - 2026-01-02\n\n- own\n' > "$dir/rcow
 printf '## [Unreleased]\n\n## [1.0.0] - 2026-01-01\n\n- one\n' > "$dir/rcempty.md"
 if sh "$notes" 1.1.0-rc.1 "$dir/rcempty.md" 2>/dev/null; then echo "FAIL: empty [Unreleased] shipped" >&2; exit 1; fi
 if sh "$notes" 1.1.0 "$dir/rc.md" 2>/dev/null; then echo "FAIL: a final version shipped [Unreleased]" >&2; exit 1; fi
-if sh "$(dirname "$0")/release-prepare.sh" 1.1.0-rc.1 "$dir/rc.md" 2>/dev/null; then echo "FAIL: prepare accepted a release candidate" >&2; exit 1; fi
-cmp -s "$dir/rc.md" - <<'EOF2' || { echo "FAIL: prepare touched the file" >&2; exit 1; }
-## [Unreleased]
-
-### Added
-
-- beta
-
-## [1.0.0] - 2026-01-01
-
-- one
-EOF2
 echo "release-notes: ok"

@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'v*'
+  # tag.yml starts it on the tag it just set; on a branch it stops at the notes.
+  workflow_dispatch:
 
 permissions:
   contents: write

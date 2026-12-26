@@ -56,6 +56,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - 7d, 30d and 90d mean that many local days, today included. Days without usage are shown as 0.
 - Budgets now hold. A task's cost or token budget counts the full usage of every run, subagents, running and cancelled runs included, and stops the agent once it is exceeded. A cost budget also stops a run whose model has no known price, because it could not be checked; use a token budget for such models. Budgets apply to runs whose session log Kontor reads, so not to runs of ACP and other adapter spawners.
 - Tasks without a budget have no limit besides iterations and stage time. Kontor used to give every task a budget of $5 and 15M tokens without showing the cost one. New tasks no longer get them, and the update removes budgets of exactly these amounts from open tasks once. If you set one of these amounts yourself, set it again.
+- For maintainers: merging a new version in `package.json` to `main` tags and releases it. `task release:prepare` sets the version and accepts release candidates.
 
 ### Removed
 
