@@ -153,6 +153,13 @@ func Open(path string) (*DBBundle, error) {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: auto-migrate: %w", err)
 	}
+	// Copy legacy audit_logs rows into audit_events (forensics consolidation).
+	// Idempotent — no-op once rows are migrated. Must run after ent auto-migrate
+	// and before the UTC rewrite, because it copies timestamps verbatim.
+	if err := migrateCopyAuditLogsToAuditEvents(sqlDB); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("db: copy audit_logs → audit_events: %w", err)
+	}
 	// Runs before the migrations below: they read rows through ent, which fails
 	// on a stored time the driver cannot parse.
 	if err := migrateTimesToUTC(sqlDB); err != nil {
@@ -180,12 +187,6 @@ func Open(path string) (*DBBundle, error) {
 	if err := migrateNormalizeApprovedOutcome(sqlDB); err != nil {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: normalize approved outcome: %w", err)
-	}
-	// Copy legacy audit_logs rows into audit_events (forensics consolidation).
-	// Idempotent — no-op once rows are migrated. Must run after ent auto-migrate.
-	if err := migrateCopyAuditLogsToAuditEvents(sqlDB); err != nil {
-		_ = client.Close()
-		return nil, fmt.Errorf("db: copy audit_logs → audit_events: %w", err)
 	}
 	// Backfill task_permissions and permission_presets rows into grants, so the
 	// capability gate's grant table starts from the legacy permission tables it
