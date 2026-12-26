@@ -118,6 +118,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A model without a known price was billed as Sonnet. Its cost is now shown as `?`, and a sum that misses it as `≥`, on task pages, stage costs and task cards too.
 - The burn rate no longer drops when an agent switches to a model without a known price.
 - A task created over MCP without `maxIterations` gets the same limit as one created in the dashboard; it used to fail at its first repeated stage.
+- A run that waits for a permission counts toward its budgets and is stopped by them, and what an agent used right before it was stopped is no longer lost.
+- *Needs you* no longer says that nothing waits before capability requests have loaded, or while the live stream is down. *Try again* reconnects the stream at once.
 
 ## [0.3.0] - 2026-12-18
 
