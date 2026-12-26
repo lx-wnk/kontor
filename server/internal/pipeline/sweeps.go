@@ -24,6 +24,10 @@ func (o *PipelineOrchestrator) sweepAwaitingUserRuns(ctx context.Context, allRun
 		if err != nil {
 			continue
 		}
+		// The agent goes on working after it filed a request, so its budgets still apply.
+		if !IsTerminalStage(task.CurrentStage) && o.enforceBudgets(ctx, task, run) {
+			continue
+		}
 		// Only reap runs that had a live agent process which has since died.
 		// Nil-PID runs are legitimate: backlog/ready WaitUser transitions never
 		// spawn an agent, so IsPidAlive(0) == false must not trigger the reaper.
@@ -53,7 +57,7 @@ func (o *PipelineOrchestrator) sweepAwaitingUserRuns(ctx context.Context, allRun
 				}
 				slog.Warn("orchestrator: awaiting_user run exceeded wallclock timeout — killing agent",
 					"runID", run.ID, "pid", timeoutPid, "timeoutSec", timeoutSec)
-				o.stopRun(run)
+				o.stopRun(ctx, run)
 				fresh, _ := o.opts.StageRunRepo.GetByID(ctx, run.ID)
 				if fresh != nil && fresh.Status == "awaiting_user" {
 					elapsed := time.Since(*anchor).Seconds()
@@ -123,7 +127,7 @@ func (o *PipelineOrchestrator) sweepOrphanRuns(ctx context.Context, allRunning [
 				o.reapTerminatedTask(ctx, task.ID)
 				continue
 			}
-			o.stopRun(fresh)
+			o.stopRun(ctx, fresh)
 			slog.Warn("orchestrator: orphan stage_run — task is parked, reaping run as failed",
 				"runID", fresh.ID, "taskStage", task.CurrentStage)
 			if _, locked, err := o.sweepApplyTransition(ctx, task, fresh, FailTransition{

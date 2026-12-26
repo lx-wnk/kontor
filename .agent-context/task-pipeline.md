@@ -36,6 +36,7 @@ Extracted as separate components to satisfy [ADR-0001](../docs/architecture/adr/
 
 `server/internal/pipeline/stop_agent.go` is the only place that signals an agent; the time limit, the budgets, the sweeps, the checkpoint revert, cancel, complete, delete and the dependent cascade all go through `stopAgent`/`stopRun`:
 
+- Whatever the agent used since the last tick is booked on the run once it is gone (`bookStoppedRun`), but never on a run that had ended before: a later one may share its session.
 - It signals the process group (SIGTERM, then SIGKILL for whatever is left once the agent has exited or after 3 s) and returns when the agent is gone. An HTTP/ACP adapter call has no recorded PID; it is stopped through its spawn context.
 - `ownsProcess` guards every signal: a PID is reused by the system, so `stage_runs.pid_start` (`proc.StartToken`, written with the PID) must still match. A run without it (from before that column, or unreadable at the spawn) is matched by process group and start time, and only while it has not ended. Liveness for *status* still goes by PID alone (`proc.IsPidAlive`).
 - `cancelOpenStageRuns` writes `cancelled` on the runs **before** it stops the agents, so a tick that sees the exit leaves the run alone. `applyTransitionWrites` refuses to overwrite a `cancelled` run and to record a started agent on a terminal or deleted task; `abandonSpawn` then stops that agent. Every other status promotion that works from a snapshot is conditional (`UpdateStageRunInput.IfStatus`).

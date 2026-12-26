@@ -474,15 +474,20 @@ func (o *PipelineOrchestrator) createNextPendingRun(ctx context.Context, task *e
 	})
 }
 
+// workDir returns the folder task's agents run in.
+func workDir(task *ent.Task) string {
+	if task.WorktreePath != nil && *task.WorktreePath != "" {
+		return *task.WorktreePath
+	}
+	return task.Cwd
+}
+
 // resolveResumeSessionID returns the newest session JSONL still on disk for the
 // task's current stage, walking stage_runs newest-first. Returns "" when none is found.
 // Only sessions Kontor named itself count (see newSessionID): an older row may hold
 // a guess, which can be the user's own session.
 func (o *PipelineOrchestrator) resolveResumeSessionID(ctx context.Context, task *ent.Task) string {
-	cwd := task.Cwd
-	if task.WorktreePath != nil && *task.WorktreePath != "" {
-		cwd = *task.WorktreePath
-	}
+	cwd := workDir(task)
 	runs, err := o.stageRuns.ListForTask(ctx, task.ID)
 	if err != nil {
 		return ""
@@ -556,7 +561,7 @@ func (o *PipelineOrchestrator) enforceBudget(
 	unit string, // e.g. "cents" or "tokens"
 	unpriced string, // a model run used whose usage spent cannot include, or ""
 ) bool {
-	if run.Pid == nil || limit == nil || *limit <= 0 {
+	if limit == nil || *limit <= 0 {
 		return false
 	}
 	spent, err := sumFn(ctx, task.ID)
@@ -564,24 +569,37 @@ func (o *PipelineOrchestrator) enforceBudget(
 		slog.Warn(fmt.Sprintf("orchestrator: %s budget sum failed — skipping enforcement this tick", kind),
 			"taskID", task.ID, "err", err)
 	}
-	reason := fmt.Sprintf("%s budget exceeded: %d %s, limit %d %s", kind, spent, spentPhrase, *limit, unit)
+	reason := fmt.Sprintf("%s budget exceeded: %d %s, limit %d %s. Raise the budget over the API or MCP before you retry, or the next run is stopped too.",
+		kind, spent, spentPhrase, *limit, unit)
 	if spent <= int64(*limit) {
 		if unpriced == "" {
 			return false
 		}
-		reason = fmt.Sprintf("%s budget cannot be checked: no known price for %s", kind, unpriced)
+		reason = fmt.Sprintf("%s budget cannot be checked: no known price for %s. Remove the budget over the API or MCP, or choose another model, before you retry.", kind, unpriced)
 	}
 	slog.Warn("orchestrator: killing agent", "taskID", task.ID, "reason", reason)
-	o.stopRun(run)
+	o.stopRun(ctx, run)
 	fresh, _ := o.stageRuns.GetByID(ctx, run.ID)
-	if fresh != nil && fresh.Status == "running" {
+	if fresh != nil && (fresh.Status == "running" || fresh.Status == "awaiting_user") {
 		if _, err := o.applyTransition(ctx, task, fresh, FailTransition{
 			Reason: reason,
 		}); err != nil {
-			slog.Error("finalizeCompletedAsyncRuns."+kind+"Budget", "err", err)
+			slog.Error("enforceBudget."+kind, "err", err)
 		}
 	}
 	return true
+}
+
+// enforceBudgets records what run has used so far and stops it when a budget of
+// its task is spent; it returns true then. Subprocess runs only: HTTP runs
+// finalize atomically.
+func (o *PipelineOrchestrator) enforceBudgets(ctx context.Context, task *ent.Task, run *ent.StageRun) bool {
+	if run.Pid == nil {
+		return false
+	}
+	unpriced := o.updateTokenUsage(ctx, run, workDir(task))
+	return o.enforceBudget(ctx, task, run, task.CostBudgetCents, o.stageRuns.SumCostCents, "cost", "cents spent", "cents", unpriced) ||
+		o.enforceBudget(ctx, task, run, task.TokenBudget, o.stageRuns.SumTokens, "token", "tokens used", "tokens", "")
 }
 
 // enforceBudgetsAndTimeout handles a "still_running" completion result:
@@ -603,16 +621,7 @@ func (o *PipelineOrchestrator) enforceBudgetsAndTimeout(ctx context.Context, tas
 			}(run.ID, task.ID, cwd, *run.StartedAt)
 		}
 	}
-	unpriced := ""
-	if run.Pid != nil {
-		unpriced = o.updateTokenUsage(ctx, run, cwd)
-	}
-	// Cost budget enforcement (subprocess runs only — HTTP runs finalize atomically)
-	if o.enforceBudget(ctx, task, run, task.CostBudgetCents, o.stageRuns.SumCostCents, "cost", "cents spent", "cents", unpriced) {
-		return
-	}
-	// Token budget enforcement (subprocess runs only — HTTP runs finalize atomically)
-	if o.enforceBudget(ctx, task, run, task.TokenBudget, o.stageRuns.SumTokens, "token", "tokens used", "tokens", "") {
+	if o.enforceBudgets(ctx, task, run) {
 		return
 	}
 	// Stage timeout enforcement (subprocess runs only).
@@ -625,7 +634,7 @@ func (o *PipelineOrchestrator) enforceBudgetsAndTimeout(ctx context.Context, tas
 			elapsed := time.Since(*run.StartedAt).Seconds()
 			slog.Warn("orchestrator: stage timed out — killing agent",
 				"runID", run.ID, "stage", run.Stage, "elapsedSec", elapsed)
-			o.stopRun(run)
+			o.stopRun(ctx, run)
 			fresh, _ := o.stageRuns.GetByID(ctx, run.ID)
 			if fresh != nil && fresh.Status == "running" {
 				if _, err := o.applyTransition(ctx, task, fresh, FailTransition{
@@ -784,10 +793,7 @@ func (o *PipelineOrchestrator) finalizeCompletedAsyncRuns(ctx context.Context, a
 		if _, pushing := o.finalizationInFlight.Load(task.ID); pushing {
 			continue
 		}
-		cwd := task.Cwd
-		if task.WorktreePath != nil && *task.WorktreePath != "" {
-			cwd = *task.WorktreePath
-		}
+		cwd := workDir(task)
 
 		result, err := o.detectCompletion(run, cwd, CompletionDeps{})
 		if err != nil {
@@ -844,7 +850,7 @@ func (o *PipelineOrchestrator) recoverRunningStageRuns(ctx context.Context) {
 	// A cancel writes the status before it stops the agent; the server may have gone down in between.
 	cancelled, _ := o.stageRuns.ListByStatus(ctx, "cancelled")
 	for _, run := range cancelled {
-		o.stopRun(run)
+		o.stopRun(ctx, run)
 	}
 }
 
@@ -1045,7 +1051,7 @@ func (o *PipelineOrchestrator) cancelOpenStageRuns(ctx context.Context, taskID s
 	}
 	// Ended runs too: the worktree cleanup that follows must not run under a live writer.
 	for _, run := range runs {
-		o.stopRun(run)
+		o.stopRun(ctx, run)
 	}
 }
 
@@ -1202,7 +1208,7 @@ func (o *PipelineOrchestrator) reapAwaitingUserAgent(ctx context.Context, taskID
 	if err != nil || run == nil || run.Status != "awaiting_user" {
 		return
 	}
-	o.stopRun(run)
+	o.stopRun(ctx, run)
 	if _, err := o.applyTransition(ctx, task, run, FailTransition{
 		Reason: "user resolved permissions — restarting stage with grants applied",
 	}); err != nil {
@@ -1236,6 +1242,7 @@ func (o *PipelineOrchestrator) KillRunningStage(ctx context.Context, taskID stri
 	if err := stopAgent(run); err != nil {
 		return fmt.Errorf("KillRunningStage: kill pid %d: %w", *run.Pid, err)
 	}
+	o.bookStoppedRun(ctx, run)
 	_, err = o.applyTransition(ctx, task, run, FailTransition{Reason: "killed for checkpoint revert"})
 	return err
 }
