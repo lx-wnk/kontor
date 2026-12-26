@@ -69,6 +69,14 @@ function handleVisibilityChange(): void {
     s.onDown?.('hidden')
 }
 
+/** Tries again now instead of after the retry delay. An open connection, and a hidden tab, stay as they are. */
+export function reconnectSse(): void {
+  if (subscribers.size === 0 || document.hidden || source?.readyState === EventSource.OPEN)
+    return
+  disconnect()
+  connect()
+}
+
 /** Adds a subscriber, opening the connection for the first one. Returns the unsubscribe function. */
 export function subscribeSse(subscriber: SseSubscriber): () => void {
   if (subscribers.size === 0)

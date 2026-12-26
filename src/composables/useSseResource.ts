@@ -19,6 +19,8 @@ export interface CreateSseResourceOptions {
   snapshotOnConnect?: boolean
   /** Fires on every (re)connect — e.g. drain queued messages. */
   onConnected?: () => void
+  /** The server refused or ended the stream; from here on only the poll runs. */
+  onDropped?: () => void
 }
 
 export interface SseResource {
@@ -42,6 +44,7 @@ export function createSseResource(opts: CreateSseResourceOptions): SseResource {
     pollLeading = false,
     snapshotOnConnect = false,
     onConnected,
+    onDropped,
   } = opts
 
   let pollTimer: ReturnType<typeof setInterval> | null = null
@@ -111,6 +114,8 @@ export function createSseResource(opts: CreateSseResourceOptions): SseResource {
           stopPolling()
         else
           startPolling()
+        if (reason === 'dropped')
+          onDropped?.()
       },
     })
   }

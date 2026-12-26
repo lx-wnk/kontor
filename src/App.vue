@@ -22,6 +22,7 @@ import { useKontorDock } from './composables/kontorDock'
 import { bandAgents, needsYouPlacement, triageKeysActive, triageListFor } from './composables/needsYouPlacement'
 import { AGENT_INJECTED, NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_LOAD, NEEDS_YOU_QUEUES, OPEN_SETTINGS, OPEN_TASK, PENDING_PERMISSIONS } from './composables/openTask'
 import { requestPrimary } from './composables/primaryAction'
+import { reconnectSse } from './composables/sseConnection'
 import { useInstallPrompt } from './composables/useInstallPrompt'
 import { useOnboarding } from './composables/useOnboarding'
 import { usePendingPermissions } from './composables/usePendingPermissions'
@@ -103,7 +104,7 @@ onMounted(() => {
   void loadServerConfig()
 })
 
-const { agents, costTrend, attentionAgents, pendingCapabilityDecisions, selectedAgent, isLoading, error, refetch: refetchAgents, selectAgent, selectAgentWhenAvailable, startStream: startAgents } = useAgents({ autoStart: false })
+const { agents, costTrend, attentionAgents, pendingCapabilityDecisions, decisionsState, selectedAgent, isLoading, error, refetch: refetchAgents, selectAgent, selectAgentWhenAvailable, startStream: startAgents } = useAgents({ autoStart: false })
 const { tasks, selectedTask, selectTask, isLoading: tasksLoading, error: tasksError, refetch: refetchTasks, startStream: startTasks } = useTasks({ autoStart: false })
 // The one usePendingPermissions(tasks) instance — provided below so every
 // consumer (the needs-you queue, the title count) reads the same cache.
@@ -130,11 +131,12 @@ watch(
 provide(NEEDS_YOU, needsYou)
 provide(NEEDS_YOU_LOAD, {
   state: computed(() => {
-    if (error.value || tasksError.value || marksFailed.value)
+    if (error.value || tasksError.value || marksFailed.value || decisionsState.value === 'failed')
       return 'failed'
-    return isLoading.value || tasksLoading.value || baseline.value === null ? 'loading' : 'ready'
+    return isLoading.value || tasksLoading.value || baseline.value === null || decisionsState.value === 'loading' ? 'loading' : 'ready'
   }),
   retry: () => {
+    reconnectSse()
     void refetchAgents()
     void refetchTasks()
     void refetchMarks()

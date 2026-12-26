@@ -133,15 +133,85 @@ describe('useAgents pendingCapabilityDecisions', () => {
     wrapper.unmount()
   })
 
-  it('an SSE frame without the field clears the pending list', async () => {
+  it('an SSE frame replaces the pending list, except the opening scan, which has no such field', async () => {
     const { result, wrapper } = withSetup(() => useAgents.useAgents({ autoStart: true }))
     await flushPromises()
     result.pendingCapabilityDecisions.value = [{ id: 'cap-1' } as any]
 
     const es = MockEventSource.instances[0]
     es.emit('agents', { agents: [], trend: [] })
+    expect(result.pendingCapabilityDecisions.value).toEqual([{ id: 'cap-1' }])
 
+    es.emit('agents', { agents: [], trend: [], pendingCapabilityDecisions: [] })
     expect(result.pendingCapabilityDecisions.value).toEqual([])
     wrapper.unmount()
+  })
+})
+
+// Needs-you may claim "all clear" only while this is 'ready'.
+describe('useAgents decisionsState', () => {
+  const FRAME = { agents: [], trend: [], pendingCapabilityDecisions: [] }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function startAgents() {
+    const { result, wrapper } = withSetup(() => useAgents.useAgents({ autoStart: true }))
+    await flushPromises()
+    return { result, wrapper, es: MockEventSource.instances[0] }
+  }
+
+  it('waits for a frame that carries decisions; neither the list request nor the opening scan does', async () => {
+    const { result, wrapper, es } = await startAgents()
+    expect(result.isLoading.value).toBe(false)
+    expect(result.decisionsState.value).toBe('loading')
+
+    es.connect()
+    es.emit('agents', { agents: [], trend: [] })
+    expect(result.decisionsState.value).toBe('loading')
+
+    es.emit('agents', FRAME)
+    expect(result.decisionsState.value).toBe('ready')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(result.decisionsState.value).toBe('ready')
+    wrapper.unmount()
+  })
+
+  it('fails instead of loading forever when the stream never delivers, and recovers with a frame', async () => {
+    const { result, wrapper, es } = await startAgents()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(result.decisionsState.value).toBe('failed')
+
+    es.connect()
+    es.emit('agents', FRAME)
+    expect(result.decisionsState.value).toBe('ready')
+    wrapper.unmount()
+  })
+
+  it('fails while the stream is refused and only the poll runs, also after earlier frames', async () => {
+    const { result, wrapper, es } = await startAgents()
+    es.connect()
+    es.emit('agents', FRAME)
+    es.fail(MockEventSource.CLOSED)
+    await flushPromises()
+    expect(result.error.value).toBeNull()
+    expect(result.decisionsState.value).toBe('failed')
+    wrapper.unmount()
+  })
+
+  it('releasing the stream in a hidden tab is no failure', async () => {
+    const { result, wrapper, es } = await startAgents()
+    es.connect()
+    es.emit('agents', FRAME)
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(result.decisionsState.value).toBe('ready')
+    wrapper.unmount()
+    hidden.mockRestore()
   })
 })
