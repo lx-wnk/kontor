@@ -8,6 +8,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/plugin"
 )
@@ -110,7 +111,7 @@ func createModuleRoutine(ctx context.Context, schedules repo.TaskScheduleRepo, m
 		Title:         def.Title,
 		Description:   &description,
 		Cwd:           home,
-		MaxIterations: 20,
+		MaxIterations: db.DefaultMaxIterations,
 	}); err != nil {
 		slog.Warn("module routine not created", "module", moduleID, "routine", def.Name, "err", err)
 		return

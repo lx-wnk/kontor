@@ -234,6 +234,26 @@ func TestCreateTask_ExplicitPermissions_RecordsDecidedBy(t *testing.T) {
 	require.NotNil(t, grants[0].DecidedAt)
 }
 
+func TestCreateTask_DefaultsMaxIterations(t *testing.T) {
+	deps := newWriteDepsForTest(t)
+	registry := mcp.ToolRegistry{}
+	RegisterWriteTools(registry, deps)
+	for slug, tc := range map[string]struct {
+		arg  any
+		want int
+	}{"absent": {nil, db.DefaultMaxIterations}, "zero": {0.0, db.DefaultMaxIterations}, "set": {3.0, 3}} {
+		args := map[string]any{"slug": slug, "title": slug, "cwd": "/tmp"}
+		if tc.arg != nil {
+			args["maxIterations"] = tc.arg
+		}
+		_, err := registry["create_task"].Handler(context.Background(), args)
+		require.NoError(t, err)
+		task, err := deps.TaskRepo.GetBySlug(context.Background(), slug)
+		require.NoError(t, err)
+		require.Equal(t, tc.want, task.MaxIterations, slug)
+	}
+}
+
 func TestCreateTask_StoresOnlyBudgetsThatWereSet(t *testing.T) {
 	deps := newWriteDepsForTest(t)
 	registry := mcp.ToolRegistry{}

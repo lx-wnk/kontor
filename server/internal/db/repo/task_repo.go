@@ -7,6 +7,7 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
+	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
 	"github.com/lx-wnk/kontor/server/internal/ranking"
@@ -101,6 +102,9 @@ func (r *entTaskRepo) Create(ctx context.Context, in CreateTaskInput) (*ent.Task
 	id := in.ID
 	if id == "" {
 		id = uuid.New().String()
+	}
+	if in.MaxIterations <= 0 {
+		in.MaxIterations = db.DefaultMaxIterations
 	}
 	q := r.client.Task.Create().
 		SetID(id).

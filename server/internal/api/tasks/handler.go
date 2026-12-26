@@ -484,10 +484,6 @@ func (h *Handler) CreateTaskFromInput(ctx context.Context, p CreateTaskParams) (
 	if reason := pipeline.StageKindViolation(kind, stage); reason != "" {
 		return nil, apierr.NewAppError(http.StatusBadRequest, reason)
 	}
-	maxIter := p.MaxIterations
-	if maxIter <= 0 {
-		maxIter = db.DefaultMaxIterations
-	}
 	clampNegativeBudget(p.CostBudgetCents)
 	clampNegativeBudget(p.TokenBudget)
 	planMode := resolveCreatePlanMode(h, ctx, projectIDPtr, p.PlanMode)
@@ -500,7 +496,7 @@ func (h *Handler) CreateTaskFromInput(ctx context.Context, p CreateTaskParams) (
 		Priority:        priority,
 		CurrentStage:    stage,
 		SilverBullet:    p.SilverBullet,
-		MaxIterations:   maxIter,
+		MaxIterations:   p.MaxIterations,
 		SourceBranch:    p.SourceBranch,
 		TargetBranch:    p.TargetBranch,
 		TokenBudget:     p.TokenBudget,

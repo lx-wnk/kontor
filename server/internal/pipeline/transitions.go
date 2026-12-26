@@ -6,6 +6,7 @@ import (
 	"maps"
 	"time"
 
+	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 )
@@ -203,8 +204,8 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 
 	case IterateTransition:
 		task2, _ := taskRepo.GetByID(ctx, task.ID)
-		maxIter := 20
-		if task2 != nil {
+		maxIter := db.DefaultMaxIterations
+		if task2 != nil && task2.MaxIterations > 0 {
 			maxIter = task2.MaxIterations
 		}
 		if sr.Iteration+1 >= maxIter {
