@@ -320,8 +320,9 @@ func (p *mergePlan) others(ctx context.Context, dir, head string) ([]string, err
 // paths or where a path needs a folder. A merge overwrites ignored files without
 // a word.
 func filesInTheWay(ctx context.Context, dir string, paths []string) ([]string, error) {
-	seen := map[string]bool{}
+	seen, inClone := map[string]bool{}, map[string]bool{}
 	for _, path := range paths {
+		found := seen
 		for i := 1; i <= len(path); i++ {
 			if i < len(path) && path[i] != '/' {
 				continue
@@ -334,12 +335,16 @@ func filesInTheWay(ctx context.Context, dir string, paths []string) ([]string, e
 				return nil, err
 			}
 			if i == len(path) || !info.IsDir() {
-				seen[path[:i]] = true
+				found[path[:i]] = true
 				break
+			}
+			// ls-files says nothing about files in another repository.
+			if _, err := os.Lstat(filepath.Join(dir, path[:i], ".git")); err == nil {
+				found = inClone
 			}
 		}
 	}
-	var files []string
+	files := slices.Sorted(maps.Keys(inClone))
 	for chunk := range slices.Chunk(slices.Sorted(maps.Keys(seen)), 500) {
 		args := []string{"ls-files", "-z", "--others", "--directory", "--no-empty-directory", "--"}
 		for _, path := range chunk {

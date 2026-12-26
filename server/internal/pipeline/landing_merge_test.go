@@ -101,6 +101,55 @@ func TestMergeTask_KeepsIgnoredFilesInTheWay(t *testing.T) {
 	})
 }
 
+// An ignored clone is a repository of its own, and git does not list its files.
+func TestMergeTask_KeepsFilesInAnIgnoredClone(t *testing.T) {
+	for name, tc := range map[string]struct{ clone, file, hook string }{
+		"merge would succeed":     {"vendor/lib", "vendor/lib/inner.txt", ""},
+		"hook would fail":         {"vendor/lib", "vendor/lib/inner.txt", "exit 1"},
+		"file deep in the clone":  {"vendor/lib", "vendor/lib/a/b/inner.txt", ""},
+		"clone in another clone":  {"vendor/a/b/lib", "vendor/a/b/lib/inner.txt", "exit 1"},
+		"file becomes a folder":   {"vendor/lib", "vendor/lib/inner.txt/deep.txt", ""},
+		"clone directly in a top": {"vendor", "vendor/inner.txt", "exit 1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLandingLab(t)
+			l.commit(l.repoDir, ".gitignore", "vendor\n")
+			task := l.task("task")
+			l.nestedRepo(filepath.Join(l.repoDir, tc.clone))
+			if strings.HasPrefix(tc.clone, "vendor/a") {
+				l.git(filepath.Join(l.repoDir, "vendor/a"), "init", "-q")
+			}
+			edited := strings.TrimSuffix(tc.file, "/deep.txt")
+			l.write(l.repoDir, edited, "USER EDIT")
+			l.write(*task.WorktreePath, tc.file, "agent")
+			l.git(*task.WorktreePath, "add", "-f", tc.file)
+			l.git(*task.WorktreePath, "commit", "-q", "-m", "vendored")
+			if tc.hook != "" {
+				l.hook("pre-merge-commit", tc.hook)
+			}
+			before := l.state(task)
+
+			_, err := l.merge(task)
+			require.Equal(t, "USER EDIT", l.read(l.repoDir, edited))
+			refusal := requireRefusal(t, err, "dirty_checkout", "does not track")
+			require.Equal(t, []string{edited}, refusal.Files)
+			require.Equal(t, before, l.state(task))
+		})
+	}
+	t.Run("nothing in the way", func(t *testing.T) {
+		l := newLandingLab(t)
+		l.commit(l.repoDir, ".gitignore", "vendor\n")
+		task := l.task("task")
+		l.nestedRepo(filepath.Join(l.repoDir, "vendor/lib"))
+		l.write(*task.WorktreePath, "vendor/lib/new.txt", "agent")
+		l.git(*task.WorktreePath, "add", "-f", "vendor/lib/new.txt")
+		l.git(*task.WorktreePath, "commit", "-q", "-m", "vendored")
+		_, err := l.merge(task)
+		require.NoError(t, err)
+		require.Equal(t, "agent", l.read(l.repoDir, "vendor/lib/new.txt"))
+	})
+}
+
 // With assume-unchanged, a refused git merge resets the file it complains about.
 func TestMergeTask_KeepsEditsGitWasToldToOverlook(t *testing.T) {
 	for _, flag := range []string{"--assume-unchanged", "--skip-worktree"} {
