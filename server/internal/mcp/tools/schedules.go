@@ -284,23 +284,24 @@ func manageScheduleUpdate(ctx context.Context, d ScheduleDeps, args map[string]a
 	}
 	nlText := mcp.OptionalString(args, "nlText")
 	cronExpr := mcp.OptionalString(args, "cronExpr")
+	updatedCron, tz := existing.CronExpr, existing.Timezone
 	if nlText != "" || cronExpr != "" {
 		resolved, rerr := resolveScheduleCron(ctx, d.Translator, nlText, cronExpr)
 		if rerr != nil {
 			return nil, rerr
 		}
 		in.CronExpr = &resolved
-		tz := mcp.OptionalString(args, "timezone")
-		if tz == "" {
-			tz = "UTC"
-		}
-		in.NextRunAt = scheduleNextRunPtr(resolved, tz)
+		updatedCron = resolved
 		if nlText != "" {
 			in.NLText = &nlText
 		}
 	}
 	if v := mcp.OptionalString(args, "timezone"); v != "" {
 		in.Timezone = &v
+		tz = v
+	}
+	if in.CronExpr != nil || in.Timezone != nil {
+		in.NextRunAt = scheduleNextRunPtr(updatedCron, tz)
 	}
 	s, err := d.Repo.Update(ctx, id, in)
 	if err != nil {
@@ -333,6 +334,13 @@ func manageScheduleSimple(ctx context.Context, d ScheduleDeps, args map[string]a
 		scheduleBroadcast(d, id, nil)
 		return mcp.OK(map[string]any{"action": "delete", "id": id})
 	case "enable", "disable":
+		// Windows that passed while the schedule was disabled were not missed.
+		if action == "enable" && !existing.Enabled {
+			next := repo.UpdateTaskScheduleInput{NextRunAt: scheduleNextRunPtr(existing.CronExpr, existing.Timezone)}
+			if _, err := d.Repo.Update(ctx, id, next); err != nil {
+				return nil, mcp.Fail("manage_schedule enable: " + err.Error())
+			}
+		}
 		s, err := d.Repo.SetEnabled(ctx, id, action == "enable")
 		if err != nil {
 			return nil, mcp.Fail("manage_schedule " + action + ": " + err.Error())

@@ -222,26 +222,25 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 	if body.Enabled != nil {
 		in.Enabled = body.Enabled
 	}
-	// Re-translate when the phrase or a raw cron is provided; recompute next.
+	cronExpr, tz := existing.CronExpr, existing.Timezone
+	if body.Timezone != "" {
+		tz = body.Timezone
+		in.Timezone = &body.Timezone
+	}
+	// Re-translate when the phrase or a raw cron is provided.
 	if body.NLText != "" || body.CronExpr != "" {
-		cronExpr, err := h.resolveCron(r.Context(), body.NLText, body.CronExpr)
-		if err != nil {
+		if cronExpr, err = h.resolveCron(r.Context(), body.NLText, body.CronExpr); err != nil {
 			return err
 		}
 		in.CronExpr = &cronExpr
-		tz := body.Timezone
-		if tz == "" {
-			tz = "UTC"
-		}
-		if next := nextRunOrNil(cronExpr, tz); next != nil {
-			in.NextRunAt = next
-		}
 		if body.NLText != "" {
 			in.NLText = &body.NLText
 		}
 	}
-	if body.Timezone != "" {
-		in.Timezone = &body.Timezone
+	// Windows that passed while the schedule was disabled were not missed.
+	enabling := body.Enabled != nil && *body.Enabled && !existing.Enabled
+	if in.CronExpr != nil || in.Timezone != nil || enabling {
+		in.NextRunAt = nextRunOrNil(cronExpr, tz)
 	}
 	if body.Catchup != "" {
 		in.Catchup = &body.Catchup
