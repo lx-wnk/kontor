@@ -72,6 +72,11 @@ func TestGetAgents_ReportedStatus(t *testing.T) {
 			assert.Equal(t, tc.waitingFor, a.WaitingFor)
 			assert.Equal(t, tc.permission, a.AwaitingTerminalPermission, "awaitingTerminalPermission")
 			assert.Equal(t, tc.dialog, a.AwaitingTerminalDialog, "awaitingTerminalDialog")
+			if tc.waitingFor != "" {
+				assert.Equal(t, since.UTC().Truncate(time.Millisecond).Format(time.RFC3339Nano), a.WaitingSince)
+			} else {
+				assert.Empty(t, a.WaitingSince)
+			}
 			if tc.permission {
 				assert.Equal(t, since.UTC().Format(time.RFC3339), a.TerminalPermissionAt)
 			}

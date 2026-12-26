@@ -582,7 +582,10 @@ func (m *Merger) buildAgent(proc scanner.ProcessInfo, session *parser.SessionDat
 			status = reported.Status
 		}
 	}
-	var permissionAt string
+	var waitingSince, permissionAt string
+	if reported.WaitingFor != "" {
+		waitingSince = reported.Since.UTC().Format(time.RFC3339Nano)
+	}
 	if reported.WaitingFor == sdk.AgentWaitReasonPermission {
 		permissionAt = reported.Since.UTC().Format(time.RFC3339)
 	}
@@ -601,6 +604,7 @@ func (m *Merger) buildAgent(proc scanner.ProcessInfo, session *parser.SessionDat
 		Status:                     status,
 		StatusReported:             isReported,
 		WaitingFor:                 reported.WaitingFor,
+		WaitingSince:               waitingSince,
 		Working:                    working,
 		ChannelAvailable:           discovery.channelAvailable,
 		LiveInjectable:             discovery.liveInjectable,

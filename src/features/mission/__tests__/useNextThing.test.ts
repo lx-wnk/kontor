@@ -420,6 +420,19 @@ describe('rankNextThings', () => {
       expect(Boolean(out[0]!.held)).toBe('heldPermissions' in over)
     })
 
+    // The transcript stands still while the calls of one message are answered, so lastActivity cannot tell two prompts apart.
+    it.each([
+      ['question', { waitingFor: 'question' }, 'blocked:s-1'],
+      ['question read off its terminal', { waitingFor: 'question', pendingQuestion: colourQuestion }, 'question:s-1'],
+      ['permission', { waitingFor: 'permission', awaitingTerminalPermission: true, terminalPermissionAt: at }, 'blocked:s-1'],
+      ['dialog', { waitingFor: 'terminal', awaitingTerminalDialog: true }, 'dialog:s-1'],
+    ])('shows a %s that opens after the last one was put away', (_, over, key) => {
+      const marks = new Map([[key, '2026-12-26T09:00:00.120Z']])
+      const shown = (waitingSince: string) => visibleNextThings(rank({ status: 'waiting', working: false, statusReported: true, lastActivity: at, ...over, waitingSince }), marks, null)
+      expect(shown('2026-12-26T09:00:00.12Z')).toEqual([])
+      expect(shown('2026-12-26T09:00:00.97Z').map(n => n.key)).toEqual([key])
+    })
+
     it('says that a question is in the terminal, and drops it once the session goes on', () => {
       const waits = { status: 'waiting', working: false, statusReported: true, waitingFor: 'question' }
       expect(rank(waits)[0]).toMatchObject({ kind: 'blocked', title: 'Question in its terminal', detail: 'Answer it in its terminal.', why: WHY.question })

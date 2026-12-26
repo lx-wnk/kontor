@@ -438,11 +438,13 @@ type Agent struct {
 	// does; false means Status and Working are guessed from its log.
 	StatusReported bool `json:"statusReported,omitempty"`
 	// WaitingFor is set exactly while the session reports that it waits.
-	WaitingFor    AgentWaitReason `json:"waitingFor,omitempty"`
-	Uptime        int64           `json:"uptime"`
-	LastActivity  string          `json:"lastActivity"`
-	CurrentAction *string         `json:"currentAction"`
-	LastTools     []RecentTool    `json:"lastTools"`
+	WaitingFor AgentWaitReason `json:"waitingFor,omitempty"`
+	// WaitingSince is when that wait began (RFC 3339), set together with WaitingFor.
+	WaitingSince  string       `json:"waitingSince,omitempty"`
+	Uptime        int64        `json:"uptime"`
+	LastActivity  string       `json:"lastActivity"`
+	CurrentAction *string      `json:"currentAction"`
+	LastTools     []RecentTool `json:"lastTools"`
 	// SessionTitle is the newest /rename custom title, else the newest
 	// Claude-generated title, else empty.
 	SessionTitle string `json:"sessionTitle,omitempty"`
@@ -462,7 +464,8 @@ type Agent struct {
 	Meta                      *SessionMeta   `json:"meta"`
 	ChannelAvailable          bool           `json:"channelAvailable"`
 	// Working is what the session reports (StatusReported). Without a report it
-	// is true when the agent is actively generating: it owes the next step (open turn — a trailing user message or unmatched tool_use, via
+	// is true when the agent is actively generating: it owes the next step (open
+	// turn — a trailing user message or unmatched tool_use, via
 	// parser.SessionData.TurnOpen) OR a live session emitted output within the
 	// last few seconds (pty lastOutputAt / tmux window_activity).
 	Working bool `json:"working"`
@@ -495,7 +498,9 @@ type Agent struct {
 	// here, raised by the session itself (ACP elicitation or PreToolUse hook)
 	// rather than read off its terminal. Nil when none is held.
 	HeldQuestion *HeldQuestion `json:"heldQuestion,omitempty"`
-	// AwaitingTerminalDialog: a CLI picker is open on the terminal, as the session reports it, else as read off a live terminal. The latter stays unset while any tool call lacks a result, since the permission prompt draws the same footer.
+	// AwaitingTerminalDialog: a CLI picker is open on the terminal, as the session
+	// reports it, else as read off a live terminal. The latter stays unset while any
+	// tool call lacks a result, since the permission prompt draws the same footer.
 	AwaitingTerminalDialog bool `json:"awaitingTerminalDialog,omitempty"`
 	// TerminalAttachable: the session has a pty broker the dashboard terminal can attach to (tmux sessions have none).
 	TerminalAttachable  bool        `json:"terminalAttachable,omitempty"`

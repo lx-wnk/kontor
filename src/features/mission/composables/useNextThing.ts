@@ -138,15 +138,20 @@ function blockedItem(agent: Agent): NextThing | null {
     }
   }
   if (terminalQuestion)
-    return { ...base, since: agent.lastActivity, title: 'Question in its terminal', detail: 'Answer it in its terminal.', why: WHY.question }
+    return { ...base, since: waitSince(agent), title: 'Question in its terminal', detail: 'Answer it in its terminal.', why: WHY.question }
   // The open tool call comes from the transcript and may be another one than the prompt's.
   const call = agent.pendingToolUse?.id === agent.terminalPermissionToolUseId ? agent.pendingToolUse : undefined
   return {
     ...base,
-    since: agent.terminalPermissionAt ?? agent.lastActivity,
+    since: agent.waitingSince ?? agent.terminalPermissionAt ?? agent.lastActivity,
     title: call ? (call.patternDisplay ? `${call.tool}(${call.patternDisplay})` : call.tool) : 'Permission prompt in its terminal',
     detail: call && 'Answer the permission prompt in its terminal.',
   }
+}
+
+/** When the wait on screen began; the transcript only says when the session last wrote something. */
+function waitSince(agent: Agent): string {
+  return agent.waitingSince ?? agent.lastActivity
 }
 
 function later(a: string, b: string | null | undefined): string {
@@ -224,7 +229,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
     out.push({
       kind: 'question',
       key: `question:${agent.sessionId}`,
-      since: agent.lastActivity,
+      since: waitSince(agent),
       sessionId: agent.sessionId,
       taskId: agent.pipelineTaskId ?? '',
       taskTitle: agent.projectName,
@@ -245,7 +250,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
     out.push({
       kind: 'dialog',
       key: `dialog:${agent.sessionId}`,
-      since: agent.lastActivity,
+      since: waitSince(agent),
       sessionId: agent.sessionId,
       taskId: agent.pipelineTaskId ?? '',
       taskTitle: agent.projectName,

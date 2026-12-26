@@ -474,6 +474,10 @@ export interface Agent {
    * WaitingFor is set exactly while the session reports that it waits.
    */
   waitingFor?: AgentWaitReason
+  /**
+   * WaitingSince is when that wait began (RFC 3339), set together with WaitingFor.
+   */
+  waitingSince?: string
   uptime: number
   lastActivity: string
   currentAction?: string
@@ -502,7 +506,8 @@ export interface Agent {
   channelAvailable: boolean
   /**
    * Working is what the session reports (StatusReported). Without a report it
-   * is true when the agent is actively generating: it owes the next step (open turn — a trailing user message or unmatched tool_use, via
+   * is true when the agent is actively generating: it owes the next step (open
+   * turn — a trailing user message or unmatched tool_use, via
    * parser.SessionData.TurnOpen) OR a live session emitted output within the
    * last few seconds (pty lastOutputAt / tmux window_activity).
    */
@@ -549,7 +554,9 @@ export interface Agent {
    */
   heldQuestion?: HeldQuestion
   /**
-   * AwaitingTerminalDialog: a CLI picker is open on the terminal, as the session reports it, else as read off a live terminal. The latter stays unset while any tool call lacks a result, since the permission prompt draws the same footer.
+   * AwaitingTerminalDialog: a CLI picker is open on the terminal, as the session
+   * reports it, else as read off a live terminal. The latter stays unset while any
+   * tool call lacks a result, since the permission prompt draws the same footer.
    */
   awaitingTerminalDialog?: boolean
   /**
