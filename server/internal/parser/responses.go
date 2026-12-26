@@ -24,9 +24,10 @@ type Response struct {
 	At    time.Time // of its first line, so a response never moves to a later day
 	Usage sdk.TokenUsage
 	Cost  pricing.Cost
+	id    string
 }
 
-// Responses collects the responses of one session file. Claude Code writes an
+// Responses collects the responses of a session. Claude Code writes an
 // answer with several content blocks as several lines that repeat the message.id
 // and the usage, so everything that counts tokens or cost counts through here: a
 // repeated id replaces its usage instead of adding to it. A line without an id is
@@ -47,19 +48,33 @@ func (r *Responses) Add(id string, at time.Time, model string, u *MessageUsage) 
 		CacheCreationTokens: u.CacheCreationTokens,
 		CacheReadTokens:     u.CacheReadTokens,
 	}
-	resp := Response{At: at, Usage: usage, Cost: pricing.ResponseCost(usage, u.CacheCreation.OneHour, model)}
+	resp := Response{id: id, At: at, Usage: usage, Cost: pricing.ResponseCost(usage, u.CacheCreation.OneHour, model)}
 	if i, seen := r.byID[id]; seen {
 		resp.At = r.list[i].At
 		r.list[i] = resp
 		return
 	}
-	if id != "" {
+	r.append(resp)
+}
+
+func (r *Responses) append(resp Response) {
+	if resp.id != "" {
 		if r.byID == nil {
 			r.byID = make(map[string]int)
 		}
-		r.byID[id] = len(r.list)
+		r.byID[resp.id] = len(r.list)
 	}
 	r.list = append(r.list, resp)
+}
+
+// Merge adds the responses of another file of the same session. A subagent log can
+// repeat responses of its parent, so an id that is already there is skipped.
+func (r *Responses) Merge(other *Responses) {
+	for _, resp := range other.list {
+		if _, seen := r.byID[resp.id]; !seen {
+			r.append(resp)
+		}
+	}
 }
 
 // All returns the responses in file order.

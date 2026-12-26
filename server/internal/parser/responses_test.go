@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/lx-wnk/kontor/sdk"
 	"github.com/stretchr/testify/require"
@@ -77,4 +78,21 @@ func TestTokenUsageForFile_LinesWithoutIDCountEach(t *testing.T) {
 	got, err := tokenUsageForFile(writeFile(t, line+line))
 	require.NoError(t, err)
 	require.Equal(t, 2_000_000, got.InputTokens)
+}
+
+func TestSessionUsage_CountsAResponseOnceAcrossTheFilesOfASession(t *testing.T) {
+	resetTokenOffsetCache(t)
+	const ts, model = "2026-01-15T10:00:00Z", "claude-opus-5"
+	shared := blockLine(ts, "msg_1", model, textBlock, 0) + blockLine(ts, "msg_2", model, textBlock, 0)
+	path := writeFile(t, shared)
+	dir := filepath.Join(filepath.Dir(path), "s", "subagents")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "agent-1.jsonl"), []byte(shared+blockLine(ts, "msg_3", model, textBlock, 0)), 0o600))
+
+	for range 2 { // merging must not change the cached file
+		usage, cost, err := SessionUsage(path, time.Time{})
+		require.NoError(t, err)
+		require.Equal(t, 3_000_000, usage.InputTokens)
+		require.InDelta(t, 15, cost.Total, 1e-9)
+	}
 }

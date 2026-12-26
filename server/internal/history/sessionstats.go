@@ -170,6 +170,9 @@ func parseSession(r io.Reader) (sessionStats, error) {
 		}
 		if ts.After(latest) {
 			latest = ts
+			for i := len(stats.marks) - 1; i >= 0 && stats.marks[i].until.IsZero(); i-- {
+				stats.marks[i].until = ts
+			}
 		}
 		if e.Cwd != "" {
 			stats.Cwd = e.Cwd
@@ -184,7 +187,7 @@ func parseSession(r io.Reader) (sessionStats, error) {
 		switch {
 		case e.Type == "cost-state":
 			cost = e.costState()
-			stats.marks = append(stats.marks, costMark{latest, cost})
+			stats.marks = append(stats.marks, costMark{at: latest, state: cost})
 			stats.CostStateStale = false
 		case e.isAssistant():
 			stats.CostStateStale = cost != nil
@@ -229,7 +232,7 @@ func (s *sessionStats) addAssistant(e *jsonlEntry, ts time.Time) {
 func (s *sessionStats) addTick(ts time.Time, ms int64) {
 	if ms > 0 {
 		s.EstimateMs += ms
-		s.ticks = append(s.ticks, share{ts, float64(ms)})
+		s.ticks = append(s.ticks, share{at: ts, amount: float64(ms)})
 	}
 }
 

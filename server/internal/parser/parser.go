@@ -549,7 +549,7 @@ func SessionUsage(path string, since time.Time) (sdk.TokenUsage, pricing.Cost, e
 			continue
 		}
 		tokenOffsetCacheMu.Lock()
-		all.list = append(all.list, full.responses.list...)
+		all.Merge(&full.responses)
 		tokenOffsetCacheMu.Unlock()
 	}
 	usage, cost := all.Total(since)

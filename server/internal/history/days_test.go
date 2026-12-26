@@ -2,6 +2,8 @@ package history
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +36,13 @@ func rowOf(t *testing.T, lines ...string) *repo.AgentCostRow {
 	require.NoError(t, err)
 	require.NotNil(t, row)
 	return row
+}
+
+func writeSubagent(t *testing.T, dir, sessionID, name, content string) {
+	t.Helper()
+	sub := filepath.Join(dir, sessionID, "subagents")
+	require.NoError(t, os.MkdirAll(sub, 0o755))
+	writeSession(t, sub, name, content)
 }
 
 const mtok = 1_000_000 // of claude-opus-5 input: 5 USD
@@ -108,6 +117,22 @@ func TestCostDays_EdgesOfTheReportedTotal(t *testing.T) {
 		require.Len(t, row.Days, 2)
 		assert.InDelta(t, 1, row.Days[1].CostUSD, 1e-9)
 	})
+	t.Run("subagent past midnight, session goes on later", func(t *testing.T) {
+		dir := t.TempDir()
+		lines := []string{blockLine("2026-12-23T22:00:00Z", "a", "claude-opus-5", mtok), reportedLine(20, 0, false)}
+		writeSubagent(t, dir, "s", "agent-1", blockLine("2026-12-24T01:00:00Z", "sub", "claude-opus-5", 3*mtok))
+		costs := func() (usd []float64) {
+			row, err := NewImporter(&stubCostRepo{}).extractCostRow(t.Context(), writeSession(t, dir, "s", strings.Join(lines, "\n")))
+			require.NoError(t, err)
+			for _, d := range row.Days {
+				usd = append(usd, d.CostUSD)
+			}
+			return usd
+		}
+		assert.InDeltaSlice(t, []float64{5, 15}, costs(), 1e-9)
+		lines = append(lines, blockLine("2026-12-25T10:00:00Z", "b", "claude-opus-5", mtok), reportedLine(26, 0, false))
+		assert.InDeltaSlice(t, []float64{5, 15, 6}, costs(), 1e-9, "past days never change")
+	})
 	t.Run("lines without a timestamp", func(t *testing.T) {
 		row := rowOf(t,
 			blockLine("", "a", "claude-opus-5", mtok),
@@ -116,4 +141,39 @@ func TestCostDays_EdgesOfTheReportedTotal(t *testing.T) {
 		assert.Equal(t, "2026-12-24", row.Days[0].Day)
 		assert.InDelta(t, 10, row.Days[0].CostUSD, 1e-9)
 	})
+}
+
+// Claude's flag stays set once an unpriced model was used; only the days that used one are incomplete.
+func TestCostDays_UnknownModelFlagIsNotCarriedToLaterDays(t *testing.T) {
+	setLocal(t, "UTC")
+	flags := func(models [3]string, reported [3]bool) (got []bool) {
+		row := rowOf(t,
+			blockLine("2026-12-23T10:00:00Z", "a", models[0], mtok), reportedLine(5, 0, reported[0]),
+			blockLine("2026-12-24T10:00:00Z", "b", models[1], mtok), reportedLine(10, 0, reported[1]),
+			blockLine("2026-12-25T10:00:00Z", "c", models[2], mtok), reportedLine(15, 0, reported[2]))
+		assert.True(t, row.CostUnknownModel)
+		for _, d := range row.Days {
+			got = append(got, d.CostUnknownModel)
+		}
+		return got
+	}
+	const known, future = "claude-opus-5", "claude-future-9"
+	assert.Equal(t, []bool{false, true, false}, flags([3]string{known, future, known}, [3]bool{false, true, true}))
+	assert.Equal(t, []bool{true, false, true}, flags([3]string{future, known, future}, [3]bool{true, true, true}))
+	// Only Claude lacks the price: the first record with the flag names the day.
+	assert.Equal(t, []bool{false, true, false}, flags([3]string{known, known, known}, [3]bool{false, true, true}))
+}
+
+// A subagent log can start with a copy of its parent's responses.
+func TestExtractCostRow_CountsAResponseOnceAcrossTheFilesOfASession(t *testing.T) {
+	setLocal(t, "UTC")
+	dir := t.TempDir()
+	a := blockLine("2026-12-23T10:00:00Z", "a", "claude-opus-5", mtok)
+	b := blockLine("2026-12-23T10:01:00Z", "b", "claude-opus-5", mtok)
+	path := writeSession(t, dir, "s", a+"\n"+b)
+	writeSubagent(t, dir, "s", "agent-1", strings.Join([]string{a, b, blockLine("2026-12-23T10:02:00Z", "c", "claude-opus-5", mtok)}, "\n"))
+	row, err := NewImporter(&stubCostRepo{}).extractCostRow(t.Context(), path)
+	require.NoError(t, err)
+	assert.Equal(t, 3*mtok, row.InputTokens)
+	assert.InDelta(t, 15, row.CostUSD, 1e-9)
 }

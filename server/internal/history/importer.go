@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -331,21 +330,23 @@ func (imp *Importer) extractCostRow(ctx context.Context, filePath string) (*repo
 		return nil, err
 	}
 
-	responses := slices.Clone(stats.responses.All())
 	for _, sub := range subs {
 		subStats, err := parseFile(sub)
 		if err != nil {
 			slog.Debug("history.import: skip subagent file", "path", sub, "err", err)
 			continue
 		}
-		responses = append(responses, subStats.responses.All()...)
+		// shortcut: ids are compared within a session only, so a forked session counts
+		// the responses it copied from the original again; compare across sessions
+		// when forks turn out to be common.
+		stats.responses.Merge(&subStats.responses)
 	}
 
 	recordedAt := stats.LastActivity
 	if recordedAt.IsZero() {
 		recordedAt = info.ModTime()
 	}
-	days := costDays(stats, responses, recordedAt)
+	days := costDays(stats, recordedAt)
 	var total repo.AgentCostDay
 	for _, d := range days {
 		total.InputTokens += d.InputTokens
