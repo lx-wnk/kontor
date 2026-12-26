@@ -50,9 +50,16 @@ func (o *PipelineOrchestrator) MergeTask(ctx context.Context, taskID, expectedHe
 			if err := checkRecordable(l); err != nil {
 				return nil, err
 			}
-			var err error
-			if l.MergeSHA, err = mergeBranch(ctx, task.Cwd, work); err != nil {
+			merge, onto, err := mergeBranch(ctx, task.Cwd, work)
+			if err != nil {
 				return nil, err
+			}
+			l.MergeSHA = merge
+			// Merged before this click, the branch is its own merge base, and the task would seem to have changed nothing.
+			if l.BaseSHA == l.HeadSHA && onto != "" {
+				if l.BaseSHA, err = landingGit(ctx, task.Cwd, "merge-base", onto, l.HeadSHA); err != nil {
+					return nil, refuseLanding("%s is merged into %s, but Kontor could not read what it changed. The worktree and the branch are still there. Try again: %s", l.Branch, l.Target, err)
+				}
 			}
 			if err := o.recordLanding(ctx, task.ID, l); err != nil {
 				return nil, refuseLanding("%s is merged into %s, but Kontor could not record it. The worktree and the branch are still there. Try again: %s", l.Branch, l.Target, err)

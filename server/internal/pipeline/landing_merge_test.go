@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -169,6 +170,44 @@ func TestMergeTask_LeavesTheMergeOpenWhenUndoingWouldTakeMore(t *testing.T) {
 	}
 }
 
+// The user switches branches while the hook runs.
+func TestMergeTask_FolderSwitchedDuringTheMerge(t *testing.T) {
+	t.Run("merged into the other branch", func(t *testing.T) {
+		l := newLandingLab(t)
+		task := l.task("task")
+		main := l.git(l.repoDir, "rev-parse", "main")
+		l.hook("pre-merge-commit", "git checkout -q -b other")
+
+		_, err := l.merge(task)
+		refusal := requireRefusal(t, err, "wrong_branch", "other has feat/task now, and main does not")
+		require.Equal(t, main, l.git(l.repoDir, "rev-parse", "main"))
+		l.requireNotLanded(task)
+
+		_, command, ok := strings.Cut(refusal.Message, "takes it back there: git ")
+		require.True(t, ok, refusal.Message)
+		l.git(l.repoDir, strings.Fields(command)...)
+		require.Equal(t, main, l.git(l.repoDir, "rev-parse", "other"), "the named command must undo it")
+	})
+	t.Run("hook fails", func(t *testing.T) {
+		l := newLandingLab(t)
+		task := l.task("task")
+		l.hook("pre-merge-commit", "git checkout -q -b other; exit 1")
+		_, err := l.merge(task)
+		requireRefusal(t, err, "dirty_checkout", "is on other now")
+		l.requireNotLanded(task)
+	})
+	t.Run("before the merge starts", func(t *testing.T) {
+		l := newLandingLab(t)
+		task := l.task("task")
+		head := l.work(task).HeadSHA
+		stubGit(t, `[ "$1" = merge-tree ] && $GIT checkout -q -b other`)
+		_, err := l.orch.MergeTask(context.Background(), task.ID, head)
+		requireRefusal(t, err, "wrong_branch", "to main first")
+		require.Equal(t, l.git(l.repoDir, "rev-parse", "main"), l.git(l.repoDir, "rev-parse", "other"))
+		l.requireNotLanded(task)
+	})
+}
+
 // git before 2.38 can't predict a merge.
 func TestMergeTask_OldGit(t *testing.T) {
 	const old = `[ "$1" = merge-tree ] && exit 129`
@@ -211,4 +250,24 @@ func TestMergeTask_OldGit(t *testing.T) {
 		require.Equal(t, []string{"mine.txt"}, refusal.Files)
 		require.Equal(t, "mine\n", l.read(l.repoDir, "mine.txt"))
 	})
+}
+
+// A check that could not run says nothing about the merge, and the next click finishes.
+func TestMergeTask_FinishesWhenTriedAgain(t *testing.T) {
+	l := newLandingLab(t)
+	task := l.task("task")
+	base := l.git(l.repoDir, "rev-parse", "main")
+	head := l.work(task).HeadSHA
+	started := filepath.Join(t.TempDir(), "merged")
+	t.Run("check fails after the merge", func(t *testing.T) {
+		stubGit(t, `[ "$1 $2" = "merge --no-ff" ] && touch `+started+`; [ "$1" = merge-base ] && [ -e `+started+` ] && exit 128`)
+		_, err := l.orch.MergeTask(context.Background(), task.ID, head)
+		refusal := requireRefusal(t, err, "unavailable", "could not check whether feat/task is merged into main")
+		require.NotContains(t, refusal.Message, "failed")
+		l.requireNotLanded(task)
+	})
+	result, err := l.merge(task)
+	require.NoError(t, err)
+	require.Equal(t, l.git(l.repoDir, "rev-parse", "main"), result.MergeSHA)
+	require.Equal(t, base, result.BaseSHA, "else the task seems to have changed nothing")
 }

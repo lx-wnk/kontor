@@ -14,29 +14,59 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/taskwork"
 )
 
-// mergeBranch merges work's branch into the branch checked out in dir and
-// returns the merge commit, "" when there was nothing left to merge. What can be
+// mergeBranch merges work's branch into its target, which has to be checked out
+// in dir. It returns the merge commit and the one the target was on before, both
+// "" when the target already had the work without a merge commit. What can be
 // known beforehand is refused before dir is touched. After a failure it puts dir
 // back or says that it could not.
-func mergeBranch(ctx context.Context, dir string, work *taskwork.Work) (string, error) {
-	if isMerged(ctx, dir, work.HeadSHA) {
-		return "", nil
+func mergeBranch(ctx context.Context, dir string, work *taskwork.Work) (merge, onto string, err error) {
+	// The branch, never HEAD: the user may switch dir to another one at any time.
+	target := "refs/heads/" + work.Target
+	notChecked := func(err error) *taskwork.Refusal {
+		return refuseLanding("Kontor could not check whether %s is merged into %s, so it recorded and removed nothing. Try again: %s", work.Branch, work.Target, err)
 	}
+	merged, err := isMerged(ctx, dir, work.HeadSHA, target)
+	if err != nil {
+		return "", "", notChecked(err)
+	}
+	if !merged {
+		if err := runMerge(ctx, dir, target, work, notChecked); err != nil {
+			return "", "", err
+		}
+	}
+	if merge, onto, err = mergeOf(ctx, dir, work.HeadSHA, target); err != nil {
+		return "", "", notChecked(err)
+	}
+	return merge, onto, nil
+}
+
+func runMerge(ctx context.Context, dir, target string, work *taskwork.Work, notChecked func(error) *taskwork.Refusal) error {
 	// Git names paths from the top, and the task may live in a folder below it.
 	top, err := landingGit(ctx, dir, "rev-parse", "--show-toplevel")
 	if err != nil {
-		return "", refuseLanding("Kontor could not check %s: %s", dir, err)
+		return refuseLanding("Kontor could not check %s: %s", dir, err)
 	}
 	before, err := checkoutState(ctx, top)
 	if err != nil {
-		return "", refuseLanding("Kontor could not check %s: %s", dir, err)
+		return refuseLanding("Kontor could not check %s: %s", dir, err)
 	}
 	plan, err := planMerge(ctx, top, before.head, work)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if err := plan.check(ctx, top); err != nil {
-		return "", err
+		return err
+	}
+
+	// Planning took a moment, and git merges into whatever is checked out.
+	now, err := checkoutState(ctx, top)
+	switch {
+	case err != nil:
+		return refuseLanding("Kontor could not check %s: %s", dir, err)
+	case now.branch != target:
+		return &taskwork.Refusal{Code: taskwork.CodeWrongBranch, Message: fmt.Sprintf("Switch %s to %s first.", dir, work.Target)}
+	case now.head != before.head:
+		return refuseLanding("%s got a new commit just now. Try again.", work.Target)
 	}
 
 	// The full ref, because a tag can have the branch's name; git would write that
@@ -45,15 +75,35 @@ func mergeBranch(ctx context.Context, dir string, work *taskwork.Work) (string, 
 		"-m", fmt.Sprintf("Merge branch '%s' into %s", work.Branch, work.Target), "refs/heads/"+work.Branch)
 	// Not the exit code: a hook can fail after the commit, and a --no-commit in
 	// the user's config ends without one.
-	if isMerged(ctx, dir, work.HeadSHA) {
-		sha, err := landingGit(ctx, dir, "rev-parse", "--verify", "HEAD")
-		if err != nil {
-			return "", refuseLanding("%s is merged, but Kontor could not read the merge commit: %s", work.Branch, err)
-		}
-		return sha, nil
+	merged, err := isMerged(ctx, dir, work.HeadSHA, target)
+	if err != nil {
+		return notChecked(err)
 	}
+	if merged {
+		return nil
+	}
+	if elsewhere, err := isMerged(ctx, dir, work.HeadSHA, "HEAD"); err != nil {
+		return notChecked(err)
+	} else if elsewhere {
+		return mergedElsewhere(ctx, dir, work)
+	}
+	return undoMerge(ctx, dir, top, work, plan, before, gitSaid(out))
+}
 
-	return "", undoMerge(ctx, dir, top, work, plan, before, gitSaid(out))
+// mergedElsewhere refuses to count a merge that went to another branch, because
+// dir was switched while it ran.
+func mergedElsewhere(ctx context.Context, dir string, work *taskwork.Work) *taskwork.Refusal {
+	name := "a detached HEAD"
+	if state, err := checkoutState(ctx, dir); err == nil && state.branch != "" {
+		name = strings.TrimPrefix(state.branch, "refs/heads/")
+	}
+	message := fmt.Sprintf("%s was switched during the merge: %s has %s now, and %s does not. Kontor recorded and removed nothing.", dir, name, work.Branch, work.Target)
+	merge, onto, _ := mergeOf(ctx, dir, work.HeadSHA, "HEAD")
+	// Only while the merge is the last commit; unlike --hard, --keep spares local changes.
+	if head, err := landingGit(ctx, dir, "rev-parse", "--verify", "HEAD"); err == nil && merge != "" && head == merge {
+		message += fmt.Sprintf(" This takes it back there: git reset --keep %s", onto)
+	}
+	return &taskwork.Refusal{Code: taskwork.CodeWrongBranch, Message: message}
 }
 
 // undoMerge ends the merge git left open in top after a failure, unless that
@@ -68,7 +118,7 @@ func undoMerge(ctx context.Context, dir, top string, work *taskwork.Work, plan *
 		others, err = plan.others(ctx, top, before.head)
 	}
 	// Only our own merge: the user may have started one in the meantime.
-	if err == nil && left.mergeHead == work.HeadSHA && left.head == before.head && len(others) == 0 {
+	if err == nil && left.mergeHead == work.HeadSHA && left.head == before.head && left.branch == before.branch && len(others) == 0 {
 		if out, abortErr := gitWithHooks(ctx, top, "merge", "--abort"); abortErr != nil {
 			said += "\n" + gitSaid(out)
 		}
@@ -84,7 +134,7 @@ func undoMerge(ctx context.Context, dir, top string, work *taskwork.Work, plan *
 			"The merge failed, and Kontor could not check %s afterwards: %s. Look at it with git status. Git said: %s", dir, err, said)}
 	}
 
-	if left.head == before.head && left.mergeHead == "" && maps.Equal(left.files, before.files) && len(leftOver) == 0 {
+	if left.head == before.head && left.branch == before.branch && left.mergeHead == "" && maps.Equal(left.files, before.files) && len(leftOver) == 0 {
 		if len(conflicts) > 0 {
 			refusal := conflictRefusal(work, conflicts)
 			refusal.Message += fmt.Sprintf(" The merge was undone, %s is as before.", dir)
@@ -104,7 +154,14 @@ func undoMerge(ctx context.Context, dir, top string, work *taskwork.Work, plan *
 		slices.Sort(refusal.Files)
 		refusal.Files = slices.Compact(refusal.Files)
 	}
-	refusal.Message = fmt.Sprintf("The merge failed, and %s is not as it was before. %s Git said: %s", dir, nextStep(left, work, len(others) > 0), said)
+	switched := ""
+	if left.branch != before.branch {
+		switched = "It was switched to another branch meanwhile. "
+		if left.branch != "" {
+			switched = fmt.Sprintf("It is on %s now. ", strings.TrimPrefix(left.branch, "refs/heads/"))
+		}
+	}
+	refusal.Message = fmt.Sprintf("The merge failed, and %s is not as it was before. %s%s Git said: %s", dir, switched, nextStep(left, work, len(others) > 0), said)
 	return refusal
 }
 
@@ -301,6 +358,7 @@ func filesInTheWay(ctx context.Context, dir string, paths []string) ([]string, e
 // checkout is what a failed merge must leave as it was.
 type checkout struct {
 	head      string
+	branch    string            // full ref name, or "" when detached
 	mergeHead string            // the merge that is open, or ""
 	files     map[string]string // what git status says per file
 }
@@ -310,11 +368,19 @@ func checkoutState(ctx context.Context, dir string) (*checkout, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Unlike symbolic-ref, this is no error when detached.
+	branch, err := landingGit(ctx, dir, "rev-parse", "--symbolic-full-name", "HEAD")
+	if err != nil {
+		return nil, err
+	}
+	if branch == "HEAD" {
+		branch = ""
+	}
 	out, err := landingGit(ctx, dir, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--no-renames", "--ignore-submodules=none")
 	if err != nil {
 		return nil, err
 	}
-	c := &checkout{head: head, files: map[string]string{}}
+	c := &checkout{head: head, branch: branch, files: map[string]string{}}
 	c.mergeHead, _ = landingGit(ctx, dir, "rev-parse", "--verify", "--quiet", "MERGE_HEAD")
 	for _, entry := range nulFields(out) {
 		if len(entry) > 3 {
@@ -324,8 +390,28 @@ func checkoutState(ctx context.Context, dir string) (*checkout, error) {
 	return c, nil
 }
 
-// isMerged reports whether the commit is part of what dir has checked out.
-func isMerged(ctx context.Context, dir, sha string) bool {
-	_, err := landingGit(ctx, dir, "merge-base", "--is-ancestor", sha, "HEAD")
-	return err == nil
+// isMerged reports whether rev contains the commit. That git could not tell is an
+// error, not a no.
+func isMerged(ctx context.Context, dir, sha, rev string) (bool, error) {
+	_, err := landingGit(ctx, dir, "merge-base", "--is-ancestor", sha, rev)
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// mergeOf finds the commit in rev that merged sha, and the one it was merged
+// into. Both are "" after a fast-forward.
+func mergeOf(ctx context.Context, dir, sha, rev string) (merge, onto string, err error) {
+	out, err := landingGit(ctx, dir, "rev-list", "--merges", "--parents", sha+".."+rev)
+	if err != nil {
+		return "", "", err
+	}
+	for line := range strings.Lines(out) {
+		if commits := strings.Fields(line); len(commits) == 3 && commits[2] == sha {
+			return commits[0], commits[1], nil
+		}
+	}
+	return "", "", nil
 }
