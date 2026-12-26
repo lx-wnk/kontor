@@ -217,23 +217,27 @@ describe('usePendingPermissions', () => {
     expect(bulkResolveMock).toHaveBeenCalledWith('task-1', ['req-1'], 'deny_once', false)
   })
 
-  it('does not issue duplicate fetches for a task already being fetched', async () => {
-    let resolveFirst!: (v: PermissionRequest[]) => void
-    fetchPendingMock.mockImplementation(() => new Promise((resolve) => {
-      resolveFirst = resolve
-    }))
+  it('reads a task once more when a refresh comes during a read, never twice at once', async () => {
+    const answers: ((v: PermissionRequest[]) => void)[] = []
+    fetchPendingMock.mockImplementation(() => new Promise(resolve => answers.push(resolve)))
     const tasks = ref<PipelineTask[]>([
       makeTask({ id: 'task-1', blockedByPendingPermissions: true }),
     ])
 
-    const { refresh } = usePendingPermissions(tasks)
-    // watch(immediate) already kicked off the first fetch; refresh() here
-    // races a second call for the same task while it is still in flight.
-    const second = refresh()
-    resolveFirst([makeRequest()])
-    await second
-    await flushPromises()
+    const { refresh, items } = usePendingPermissions(tasks)
+    // watch(immediate) already kicked off the first fetch; these refreshes
+    // race it for the same task while it is still in flight.
+    void refresh()
+    void refresh()
+    expect(answers).toHaveLength(1)
 
-    expect(fetchPendingMock).toHaveBeenCalledTimes(1)
+    answers[0]([makeRequest({ id: 'A' })])
+    await flushPromises()
+    expect(answers).toHaveLength(2)
+
+    answers[1]([makeRequest({ id: 'A' }), makeRequest({ id: 'B' })])
+    await flushPromises()
+    expect(answers).toHaveLength(2)
+    expect(items.value[0].requests.map(r => r.id)).toEqual(['A', 'B'])
   })
 })

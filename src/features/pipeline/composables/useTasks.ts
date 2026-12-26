@@ -11,7 +11,7 @@ const pipelineTasks = computed(() => tasks.value.filter(t => t.kind !== 'job'))
 const selectedTask = ref<PipelineTask | null>(null)
 const isLoading = ref(true)
 const error = ref<string | null>(null)
-/** Counts full reads of the list. Whoever keeps data that task events announce reads it again too. */
+/** Counts full reads of the list and new permission requests. Whoever keeps a task's requests reads them again. */
 export const taskSyncs = ref(0)
 
 export interface TaskEvent {
@@ -212,6 +212,8 @@ export function applyEvent(event: TaskEvent) {
     }
     case 'stage_run_updated':
     case 'permission_request': {
+      if (event.type === 'permission_request')
+        taskSyncs.value++
       // Server now includes the enriched task as payload (F-PERF-013). Apply
       // it directly when present to avoid a round-trip refetch. Fall back to
       // refetch for legacy events that carry no payload (e.g. in-flight during
