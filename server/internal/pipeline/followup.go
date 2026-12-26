@@ -182,7 +182,7 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 	if task.WorktreePath != nil && *task.WorktreePath != "" {
 		dir = *task.WorktreePath
 		if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
-			if err := o.opts.RemoveWorktreeFn(ctx, task, true); err != nil {
+			if err := o.opts.RemoveWorktreeFn(ctx, task, false); err != nil {
 				slog.Warn("follow-up: forgetting the missing worktree failed", "taskID", task.ID, "path", dir, "err", err)
 			}
 			dir = ""

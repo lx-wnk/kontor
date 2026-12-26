@@ -25,6 +25,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/proc"
+	"github.com/lx-wnk/kontor/server/internal/taskwork"
 )
 
 const (
@@ -1007,7 +1008,7 @@ func (o *PipelineOrchestrator) NotifyTaskTerminated(ctx context.Context, taskID,
 	o.cancelFinalizationPush(taskID)
 	o.cancelOpenStageRuns(ctx, taskID)
 	if task, err := o.opts.TaskRepo.GetByID(ctx, taskID); err == nil {
-		o.cleanupTerminalWorktree(ctx, task, true)
+		o.cleanupTerminalWorktree(ctx, task, false)
 	}
 	o.handleDependentTasks(ctx, taskID, stage)
 }
@@ -1087,7 +1088,7 @@ func (o *PipelineOrchestrator) reapTerminatedTask(ctx context.Context, taskID st
 // has been committed. Cancellation is handled separately via NotifyTaskTerminated.
 func (o *PipelineOrchestrator) afterCommitTerminalCleanup(ctx context.Context, task *ent.Task, t StageTransition) {
 	if _, ok := t.(DoneTransition); ok {
-		o.cleanupTerminalWorktree(ctx, task, true)
+		o.cleanupTerminalWorktree(ctx, task, false)
 	}
 }
 
@@ -1095,9 +1096,9 @@ func (o *PipelineOrchestrator) afterCommitTerminalCleanup(ctx context.Context, t
 // RemoveWorktreeFn seam, freeing its source branch and reclaiming disk. It is
 // best-effort: a missing worktree is a no-op and any removal error is logged and
 // swallowed so terminal-state handling never fails on git. On success it records
-// a "worktree_removed" audit event (force=true discards uncommitted work).
-// When HasUnpushedWorkFn reports unpushed work it instead retains the worktree and
-// records a "worktree_retained_unpushed" audit event rather than removing it.
+// a "worktree_removed" audit event.
+// A worktree with unpushed commits, or with files that are in no commit, is kept
+// with a "worktree_retained_unpushed" audit event: nobody has reviewed it yet.
 // A task reopened by a follow-up in the meantime keeps its worktree as well.
 func (o *PipelineOrchestrator) cleanupTerminalWorktree(ctx context.Context, task *ent.Task, force bool) {
 	if task == nil || task.WorktreePath == nil || *task.WorktreePath == "" || o.opts.RemoveWorktreeFn == nil {
@@ -1116,8 +1117,11 @@ func (o *PipelineOrchestrator) cleanupTerminalWorktree(ctx context.Context, task
 	// Retain (do not remove) a terminal task's worktree when it still holds
 	// unpushed commits or uncommitted changes, so the work is not orphaned.
 	// Keep the checkpoint refs too — they are part of the retained work.
-	if o.opts.HasUnpushedWorkFn != nil && o.opts.HasUnpushedWorkFn(ctx, task) {
-		slog.Warn("orchestrator: retaining terminal worktree with unpushed work", "taskID", task.ID, "path", path)
+	// taskwork.Unsaved is separate because finalization asks HasUnpushedWorkFn too,
+	// and a project with submodules checked out has to get through there.
+	unsaved, err := taskwork.Unsaved(ctx, path)
+	if err != nil || len(unsaved) > 0 || (o.opts.HasUnpushedWorkFn != nil && o.opts.HasUnpushedWorkFn(ctx, task)) {
+		slog.Warn("orchestrator: retaining terminal worktree with unpushed work", "taskID", task.ID, "path", path, "err", err)
 		_ = o.opts.AuditRepo.RecordTaskAudit(ctx, task.ID, nil, "worktree_retained_unpushed", "task:"+task.ID,
 			map[string]any{"path": path})
 		return

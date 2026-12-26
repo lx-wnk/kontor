@@ -68,7 +68,7 @@ func seedTaskWithWorktree(t *testing.T, ctx context.Context, taskRepo repo.TaskR
 	return task
 }
 
-// TestTerminalCleanup_DoneRemovesWorktree proves that completing a task force-
+// TestTerminalCleanup_DoneRemovesWorktree proves that completing a task
 // removes its worktree, clears WorktreePath, and records a worktree_removed audit
 // event — freeing the source branch for reuse.
 func TestTerminalCleanup_DoneRemovesWorktree(t *testing.T) {
@@ -87,7 +87,7 @@ func TestTerminalCleanup_DoneRemovesWorktree(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, int32(1), spy.calls.Load(), "RemoveWorktreeFn must fire once on done")
-	require.True(t, spy.force.Load(), "terminal cleanup must force-remove")
+	require.False(t, spy.force.Load(), "git must be able to refuse")
 
 	updated, err := taskRepo.GetByID(ctx, task.ID)
 	require.NoError(t, err)
@@ -106,7 +106,7 @@ func TestTerminalCleanup_DoneRemovesWorktree(t *testing.T) {
 }
 
 // TestTerminalCleanup_CancelRemovesWorktree proves NotifyTaskTerminated (the
-// shared cancel path for REST + MCP) force-removes the worktree.
+// shared cancel path for REST + MCP) removes the worktree.
 func TestTerminalCleanup_CancelRemovesWorktree(t *testing.T) {
 	ctx := context.Background()
 	bundle := openSharedBundle(t)
@@ -118,7 +118,7 @@ func TestTerminalCleanup_CancelRemovesWorktree(t *testing.T) {
 	orch.NotifyTaskTerminated(ctx, task.ID, "cancelled")
 
 	require.Equal(t, int32(1), spy.calls.Load(), "RemoveWorktreeFn must fire on cancel")
-	require.True(t, spy.force.Load(), "cancel cleanup must force-remove")
+	require.False(t, spy.force.Load(), "git must be able to refuse")
 
 	updated, err := taskRepo.GetByID(ctx, task.ID)
 	require.NoError(t, err)
