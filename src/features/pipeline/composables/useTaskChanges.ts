@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import type { TaskChanges } from '@/features/pipeline/taskWork'
+import type { ChangedFile, TaskChanges, TaskFilePatch } from '@/features/pipeline/taskWork'
 import type { PipelineTask } from '@/types'
 import { parsePatch } from 'diff'
 import { ref, shallowRef, watch } from 'vue'
@@ -36,15 +36,15 @@ export function parseDiffLines(patch: string): DiffLine[] {
 export async function fetchFilePatch(
   taskId: string,
   changes: TaskChanges,
-  file: TaskChanges['files'][number],
-): Promise<{ patch: string, tooLarge: boolean }> {
+  file: ChangedFile,
+): Promise<TaskFilePatch> {
   const query = new URLSearchParams({ path: file.path, base: changes.base ?? changes.head, rev: changes.revision })
   if (file.oldPath)
     query.set('oldPath', file.oldPath)
   const res = await fetchWithRateLimitRetry(`/api/tasks/${taskId}/changes/file?${query}`)
   if (!res.ok)
     throw new Error(await readErrorMessage(res, `HTTP ${res.status}`))
-  return await res.json() as { patch: string, tooLarge: boolean }
+  return await res.json() as TaskFilePatch
 }
 
 /** What a task changed and what can be done with it. Read while `needed`, and again whenever the task moves on. */

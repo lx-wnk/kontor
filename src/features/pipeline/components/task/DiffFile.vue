@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DraftComment } from '@/features/pipeline/composables/useLineComments'
 import type { DiffLine } from '@/features/pipeline/composables/useTaskChanges'
-import type { TaskChanges } from '@/features/pipeline/taskWork'
+import type { ChangedFile, TaskChanges } from '@/features/pipeline/taskWork'
 import { computed, nextTick, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -11,7 +11,7 @@ import { useInjectedTaskWork } from '@/features/pipeline/composables/taskModalCo
 import { fetchFilePatch, parseDiffLines } from '@/features/pipeline/composables/useTaskChanges'
 import { errorMessage } from '@/utils/errorMessage'
 
-const props = defineProps<{ taskId: string, changes: TaskChanges, file: TaskChanges['files'][number] }>()
+const props = defineProps<{ taskId: string, changes: TaskChanges, file: ChangedFile }>()
 
 const MAX_LINES = 2000
 const MAX_QUOTE = 300
@@ -19,7 +19,7 @@ const MAX_QUOTE = 300
 const { comments } = useInjectedTaskWork()
 const { copy, copied } = useClipboardCopy()
 
-const STATUS: Record<TaskChanges['files'][number]['status'], { label: string, tone: string }> = {
+const STATUS: Record<ChangedFile['status'], { label: string, tone: string }> = {
   added: { label: 'Added', tone: 'text-success-text' },
   modified: { label: 'Modified', tone: 'text-info-text' },
   deleted: { label: 'Deleted', tone: 'text-danger-text' },

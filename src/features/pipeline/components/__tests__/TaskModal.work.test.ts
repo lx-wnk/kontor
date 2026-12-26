@@ -1,4 +1,4 @@
-import type { TaskChanges, TaskPullRequest } from '@/features/pipeline/taskWork'
+import type { TaskChanges, TaskFilePatch, TaskPullRequest } from '@/features/pipeline/taskWork'
 import type { PipelineTask } from '@/types'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -54,7 +54,7 @@ function makeChanges(over: Partial<TaskChanges> = {}): TaskChanges {
 // The server, as far as the dialog asks it.
 let changes: TaskChanges
 let pr: TaskPullRequest | null
-let patch: { patch: string, tooLarge: boolean }
+let patch: TaskFilePatch
 let task: PipelineTask
 let posts: Record<string, () => Response | Promise<Response>>
 const sent: { url: string, body: any }[] = []
@@ -188,7 +188,7 @@ describe('changes tab', () => {
     await openFile(w)
     const count = () => w.element.querySelectorAll('[data-testid="diff-line"]').length
     expect(count()).toBe(2000)
-    const more = [...w.element.querySelectorAll<HTMLElement>('[data-testid="diff-file"] button')].at(-1)!
+    const more = [...(w.element as HTMLElement).querySelectorAll<HTMLElement>('[data-testid="diff-file"] button')].at(-1)!
     expect(more.textContent).toContain('Show the remaining 101 lines')
     more.click()
     await flushPromises()
@@ -397,7 +397,8 @@ describe('outcome bar', () => {
     changes = makeChanges({ dirty: ['notes.txt'], dirtyCount: 1, branchIsKontors: false })
     task = makeTask({ draftPrUrl: 'https://github.com/o/r/pull/7', draftPrNumber: 7 })
     posts.discard = () => {
-      changes = makeChanges({ outcome: { kind: 'discarded', branch: 'fix/it\'s', target: 'main', at: '2026-12-26T12:00:00Z', recoveryRef: 'refs/kontor/discarded/my-task-1' } })
+      const gone = off('This work was discarded. To get it back, run: git branch feat/my-task-restored refs/kontor/discarded/my-task-1')
+      changes = makeChanges({ actions: { followUp: gone, merge: gone, pullRequest: gone, discard: gone }, outcome: { kind: 'discarded', branch: 'feat/my-task', target: 'main', at: '2026-12-26T12:00:00Z', recoveryRef: 'refs/kontor/discarded/my-task-1' } })
       return Response.json({ kept: [] })
     }
     const w = await open()
@@ -409,7 +410,8 @@ describe('outcome bar', () => {
     expect(sent).toEqual([])
     await click(w, 'Click again to discard')
     expect(sent).toEqual([{ url: '/api/tasks/t1/discard', body: { expectedHead: 'bb', expectedRevision: 'cc' } }])
-    expect(w.get('[data-testid="restore-command"]').text()).toBe('git branch \'fix/it\'\\\'\'s\' refs/kontor/discarded/my-task-1')
+    expect(w.get('[data-testid="restore-command"]').text()).toBe('git branch feat/my-task-restored refs/kontor/discarded/my-task-1')
+    expect(w.findAll('[data-testid="task-outcome-bar"] button').map(b => b.text())).toEqual(['Copy'])
   })
 
   it('asks again when what would be discarded changed after the first click', async () => {
@@ -442,6 +444,15 @@ describe('outcome bar', () => {
     await click(w, 'Ask the agent to resolve it')
     expect(w.get<HTMLTextAreaElement>('[data-testid="request-changes"] textarea').element.value).toBe('Mine\n\nMerge main into this branch and resolve the conflicts.')
     expect(sent).toHaveLength(1)
+  })
+
+  it('offers to have uncommitted files committed while they hold the work back', async () => {
+    const dirty = off('The worktree has 2 uncommitted files. Commit or remove them first.')
+    changes = makeChanges({ dirty: ['a', 'b'], dirtyCount: 2, actions: { ...makeChanges().actions, merge: dirty, pullRequest: dirty } })
+    const w = await open()
+    await click(w, 'Ask the agent to commit the 2 uncommitted files')
+    expect(w.get<HTMLTextAreaElement>('[data-testid="request-changes"] textarea').element.value).toBe('Commit the remaining changes in the worktree.')
+    expect(sent).toEqual([])
   })
 
   it('reloads when the work changed meanwhile, and says so', async () => {

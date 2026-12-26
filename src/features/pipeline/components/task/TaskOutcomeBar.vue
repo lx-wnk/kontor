@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { TaskChanges } from '@/features/pipeline/taskWork'
+import type { FollowUpRequest, LandingReply, TaskWorkAction, TaskWorkRefusal } from '@/features/pipeline/taskWork'
+import type { PipelineTask } from '@/types'
 import { computed, onUnmounted, ref, useId, watch } from 'vue'
 import PairingHint from '@/components/PairingHint.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -14,13 +15,14 @@ import { formatDateTime } from '@/utils/format'
 
 const emit = defineEmits<{ requested: [] }>()
 
-type ActionName = keyof TaskChanges['actions']
-interface Answer { error?: string, code?: string, files?: string[], kept?: string[], prError?: string | null }
+/** What a refusal, a landing or a task has to say, as far as it is read here. */
+type Answer = Partial<TaskWorkRefusal & LandingReply & Pick<PipelineTask, 'prError'>>
 
 const MAX_COMMENTS = 50
+const COMMIT_REQUEST = 'Commit the remaining changes in the worktree.'
 const HTTP_URL = /^https?:\/\//i
-const PLAIN_WORD = /^[\w./-]+$/
-const PROGRESS: Record<ActionName, string> = {
+const RESTORE_COMMAND = /git branch .+$/
+const PROGRESS: Record<TaskWorkAction, string> = {
   followUp: 'Sending…',
   merge: 'Merging…',
   pullRequest: 'Pushing the branch. This can take a couple of minutes.',
@@ -39,7 +41,7 @@ const actions = computed(() => changes.value?.actions)
 const outcome = computed(() => changes.value?.outcome ?? null)
 const target = computed(() => changes.value?.target)
 
-const LABELS = computed<Record<ActionName, string>>(() => ({
+const LABELS = computed<Record<TaskWorkAction, string>>(() => ({
   followUp: 'Request changes',
   merge: target.value ? `Merge into ${target.value}` : 'Merge',
   pullRequest: task.value?.draftPrUrl ? 'Push update' : 'Open pull request',
@@ -50,14 +52,20 @@ const landingOpen = computed(() => isTerminal.value && !outcome.value)
 // Pairing helps only where something is possible at all; otherwise the reasons say more.
 const unpaired = computed(() => landingOpen.value && paired.value === false
   && (['merge', 'pullRequest', 'discard'] as const).some(name => actions.value?.[name].enabled))
-const offered = computed<ActionName[]>(() =>
-  landingOpen.value && !unpaired.value ? ['followUp', 'merge', 'pullRequest', 'discard'] : ['followUp'],
-)
+// The server's reason names the command, because only it knows whether the branch name is taken.
+const restoreCommand = computed(() => outcome.value?.kind === 'discarded'
+  ? actions.value?.followUp.reason.match(RESTORE_COMMAND)?.[0]
+  : undefined)
+const offered = computed<TaskWorkAction[]>(() => {
+  if (restoreCommand.value)
+    return []
+  return landingOpen.value && !unpaired.value ? ['followUp', 'merge', 'pullRequest', 'discard'] : ['followUp']
+})
 
 const uid = useId()
 /** One line per reason, naming the actions it holds back. */
 const reasons = computed(() => {
-  const byReason = new Map<string, ActionName[]>()
+  const byReason = new Map<string, TaskWorkAction[]>()
   for (const name of offered.value) {
     const action = actions.value?.[name]
     if (action && !action.enabled && action.reason)
@@ -65,9 +73,9 @@ const reasons = computed(() => {
   }
   return [...byReason].map(([reason, names], i) => ({ id: `${uid}-reason-${i}`, reason, names }))
 })
-const describedBy = (name: ActionName) => reasons.value.find(r => r.names.includes(name))?.id
+const describedBy = (name: TaskWorkAction) => reasons.value.find(r => r.names.includes(name))?.id
 
-const running = ref<ActionName | null>(null)
+const running = ref<TaskWorkAction | null>(null)
 // A message begun earlier is shown again, not left behind unseen.
 const panel = ref<'followUp' | 'discard' | null>(comments.drafts.value.message ? 'followUp' : null)
 const failure = ref<{ code: string, message: string, files: string[] } | null>(null)
@@ -84,7 +92,7 @@ function fail(code: string, message: string, files: string[] = []): void {
 }
 
 /** Runs one action; null when it was refused or failed, which is then on screen. */
-async function run(name: ActionName, send: () => Promise<Response>): Promise<Answer | null> {
+async function run(name: TaskWorkAction, send: () => Promise<Response>): Promise<Answer | null> {
   if (running.value)
     return null
   running.value = name
@@ -148,7 +156,7 @@ async function sendRequest(): Promise<void> {
       message: sent.message.trim(),
       comments: sent.comments.map(({ path, line, side, quote, text }) => ({ path, line, side, quote, text })),
       includeChecks: sendsChecks.value,
-    }),
+    } satisfies FollowUpRequest),
   }))
   if (!answer)
     return
@@ -164,11 +172,15 @@ const prepared = computed(() => {
   if (!actions.value?.followUp.enabled)
     return null
   switch (failure.value?.code) {
-    case 'dirty_worktree': return { label: 'Ask the agent to commit them', text: 'Commit the remaining changes in the worktree.' }
+    case 'dirty_worktree': return { label: 'Ask the agent to commit them', text: COMMIT_REQUEST }
     case 'conflict': return { label: 'Ask the agent to resolve it', text: `Merge ${target.value ?? 'the target branch'} into this branch and resolve the conflicts.` }
     default: return null
   }
 })
+
+// Uncommitted files hold back merge and pull request before anything is tried.
+const needsCommit = computed(() => landingOpen.value && !!changes.value?.dirtyCount
+  && !!actions.value?.followUp.enabled && !actions.value.pullRequest.enabled)
 
 // --- Merge, pull request, discard ---
 
@@ -215,11 +227,6 @@ const commitCount = computed(() => {
   const n = changes.value?.commits.length ?? 0
   return n === 100 ? '100 or more commits' : plural(n, 'commit')
 })
-
-const shellWord = (word: string) => PLAIN_WORD.test(word) ? word : `'${word.replaceAll('\'', '\'\\\'\'')}'`
-const restoreCommand = computed(() => outcome.value?.recoveryRef
-  ? `git branch ${shellWord(outcome.value.branch)} ${shellWord(outcome.value.recoveryRef)}`
-  : null)
 </script>
 
 <template>
@@ -329,9 +336,7 @@ const restoreCommand = computed(() => outcome.value?.recoveryRef
           The branch <code class="break-all font-mono">{{ changes.branch }}</code> existed before the task, so it stays, with {{ commitCount }}.
         </li>
         <li v-if="changes.hasWorktree">
-          The worktree goes, with {{ plural(changes.dirtyCount, 'uncommitted file') }}<template v-if="changes.dirtyCount">
-            :
-          </template>
+          The worktree goes, with {{ plural(changes.dirtyCount, 'uncommitted file') + (changes.dirtyCount ? ':' : '') }}
           <ul v-if="changes.dirtyCount" class="max-h-24 overflow-y-auto font-mono text-fg-mute">
             <li v-for="path in changes.dirty" :key="path" class="break-all">
               {{ path }}
@@ -343,7 +348,7 @@ const restoreCommand = computed(() => outcome.value?.recoveryRef
         </li>
         <li>Kontor keeps a recovery copy of the commits and the uncommitted files.</li>
         <li v-if="changes.hasWorktree" class="text-warning-text">
-          Not in the copy: ignored files such as .env or build output, and new files under node_modules/. They are lost.
+          Not in the copy: ignored files such as .env or build output. They are lost.
         </li>
         <li v-if="task?.draftPrUrl">
           <a :href="task.draftPrUrl" target="_blank" rel="noopener" class="text-info-text underline">Pull request #{{ task.draftPrNumber }}</a> and its branch on GitHub stay.
@@ -375,7 +380,7 @@ const restoreCommand = computed(() => outcome.value?.recoveryRef
 
     <template v-if="actions">
       <PairingHint v-if="unpaired" neutral instead="Only a paired browser may merge, open a pull request or discard." />
-      <div class="flex flex-wrap justify-end gap-2">
+      <div v-if="offered.length" class="flex flex-wrap justify-end gap-2">
         <AppButton
           v-if="offered.includes('discard')"
           variant="outline"
@@ -387,6 +392,7 @@ const restoreCommand = computed(() => outcome.value?.recoveryRef
           {{ LABELS.discard }}
         </AppButton>
         <AppButton
+          v-if="offered.includes('followUp')"
           :disabled="!!running || !actions.followUp.enabled"
           :aria-describedby="describedBy('followUp')"
           :aria-expanded="panel === 'followUp'"
@@ -403,7 +409,7 @@ const restoreCommand = computed(() => outcome.value?.recoveryRef
             {{ LABELS.pullRequest }}
           </AppButton>
           <AppButton
-            variant="primary"
+            :variant="panel ? 'secondary' : 'primary'"
             class="max-w-full"
             :disabled="!!running || !actions.merge.enabled"
             :aria-describedby="describedBy('merge')"
@@ -412,6 +418,11 @@ const restoreCommand = computed(() => outcome.value?.recoveryRef
             <span class="truncate">{{ LABELS.merge }}</span>
           </AppButton>
         </template>
+      </div>
+      <div v-if="needsCommit" class="flex justify-end">
+        <AppButton size="sm" variant="outline" :disabled="!!running" @click="openRequest(COMMIT_REQUEST)">
+          Ask the agent to commit the {{ plural(changes!.dirtyCount, 'uncommitted file') }}
+        </AppButton>
       </div>
       <p v-for="r in reasons" :id="r.id" :key="r.id" class="text-right text-fg-mute" data-testid="action-reason">
         {{ r.names.map(name => LABELS[name].replace('…', '')).join(', ') }}: {{ r.reason }}
