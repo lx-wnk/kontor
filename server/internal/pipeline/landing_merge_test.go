@@ -245,6 +245,18 @@ func TestMergeTask_FolderSwitchedDuringTheMerge(t *testing.T) {
 		requireRefusal(t, err, "dirty_checkout", "is on other now")
 		l.requireNotLanded(task)
 	})
+	t.Run("to a branch that had the work already", func(t *testing.T) {
+		l := newLandingLab(t)
+		task := l.task("task")
+		l.git(l.repoDir, "checkout", "-q", "-b", "other")
+		l.git(l.repoDir, "merge", "-q", "--no-ff", "--no-edit", "feat/task")
+		l.git(l.repoDir, "checkout", "-q", "main")
+		l.hook("pre-merge-commit", "git checkout -q other")
+		_, err := l.merge(task)
+		refusal := requireRefusal(t, err, "wrong_branch", "main does not")
+		require.NotContains(t, refusal.Message, "git reset", "the merge on other is the user's own")
+		l.requireNotLanded(task)
+	})
 	t.Run("before the merge starts", func(t *testing.T) {
 		l := newLandingLab(t)
 		task := l.task("task")

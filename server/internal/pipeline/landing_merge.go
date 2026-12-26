@@ -99,8 +99,10 @@ func mergedElsewhere(ctx context.Context, dir string, work *taskwork.Work) *task
 	}
 	message := fmt.Sprintf("%s was switched during the merge: %s has %s now, and %s does not. Kontor recorded and removed nothing.", dir, name, work.Branch, work.Target)
 	merge, onto, _ := mergeOf(ctx, dir, work.HeadSHA, "HEAD")
-	// Only while the merge is the last commit; unlike --hard, --keep spares local changes.
-	if head, err := landingGit(ctx, dir, "rev-parse", "--verify", "HEAD"); err == nil && merge != "" && head == merge {
+	// Only while HEAD is at our merge, which the reflog tells from one the user made;
+	// unlike --hard, --keep spares local changes.
+	last, _ := landingGit(ctx, dir, "log", "--walk-reflogs", "-1", "--format=%H %gs", "HEAD")
+	if merge != "" && strings.HasPrefix(last, fmt.Sprintf("%s merge refs/heads/%s:", merge, work.Branch)) {
 		message += fmt.Sprintf(" This takes it back there: git reset --keep %s", onto)
 	}
 	return &taskwork.Refusal{Code: taskwork.CodeWrongBranch, Message: message}
