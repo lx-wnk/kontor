@@ -271,7 +271,7 @@ func TestFinalizeCompletedAsyncRuns_FinalizationUnpushed_FailsNotDone(t *testing
 
 // --- external-cancel on terminal stage ---
 
-func TestFinalizeCompletedAsyncRuns_ExternalCancel_FailsRunOnTerminalStage(t *testing.T) {
+func TestFinalizeCompletedAsyncRuns_ExternalCancel_CancelsRunOnTerminalStage(t *testing.T) {
 	ctx := context.Background()
 	orch, taskRepo, srRepo := makeOrchestratorWithSRRepo(t)
 
@@ -289,6 +289,5 @@ func TestFinalizeCompletedAsyncRuns_ExternalCancel_FailsRunOnTerminalStage(t *te
 
 	updated, err := srRepo.GetByID(ctx, run.ID)
 	require.NoError(t, err)
-	require.Equal(t, "failed", updated.Status)
-	require.Equal(t, "task cancelled externally", updated.Output["error"])
+	require.Equal(t, "cancelled", updated.Status)
 }

@@ -23,6 +23,7 @@ func (idleOrchestrator) ResumeFromUser(context.Context, string, string) (*ent.St
 func (idleOrchestrator) RequeueForUser(context.Context, string, string) (*ent.StageRun, error) {
 	return nil, nil
 }
+func (idleOrchestrator) StopTask(context.Context, string) error               { return nil }
 func (idleOrchestrator) NotifyTaskTerminated(context.Context, string, string) {}
 func (idleOrchestrator) InvalidateConfigCache()                               {}
 func (idleOrchestrator) ClearStalePendingPermissions(context.Context, string) {}

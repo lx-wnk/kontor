@@ -29,13 +29,13 @@ import (
 var gitPushRE = regexp.MustCompile(`(?i)\bgit push\b`)
 
 // syntheticSpawnPID is the PID returned by syntheticSpawn. No real process
-// owns this value, so IsPidAlive is false and syscallKill is a no-op.
+// owns this value, so IsPidAlive is false and stopAgent is a no-op.
 const syntheticSpawnPID = 2147483647
 
 // syntheticSpawn is the default SpawnFunc used when no real spawner is wired
 // (all tests, the package-level HandlersByStage registry). It returns a
 // SpawnResult whose PID no real process owns, so IsPidAlive is false and
-// syscallKill is a harmless no-op.
+// stopAgent is a harmless no-op.
 func syntheticSpawn(opts SpawnAgentOptions) (SpawnResult, error) {
 	cwd := opts.Task.Cwd
 	if opts.Task.WorktreePath != nil && *opts.Task.WorktreePath != "" {

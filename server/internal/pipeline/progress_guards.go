@@ -185,21 +185,28 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 			// context.WithoutCancel keeps values (logger, trace ids) but drops the
 			// HTTP request's cancellation, which fires the instant the handler
 			// returns. context.AfterFunc re-attaches orchestrator-shutdown cancellation.
-			detached := context.WithoutCancel(ctx)
+			spawnCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+			inFlight := &httpSpawn{cancel: cancel, done: make(chan struct{})}
+			o.httpSpawns.Store(stageRunID, inFlight)
+			finish := func() {
+				cancel()
+				o.httpSpawns.Delete(stageRunID)
+				close(inFlight.done)
+			}
 			go func() {
 				base := o.baseContext()
-				// A parked acquire abandons the wait when base ends first — no
-				// slot was taken, so spawn must not run and release must not
-				// be deferred. The stage_run stays "running"; recoverRunningStageRuns
-				// picks it up on the next start.
-				if !o.httpPool.acquire(base) {
+				defer context.AfterFunc(base, cancel)()
+				// A parked acquire abandons the wait when base ends or the task is
+				// cancelled first — no slot was taken, so spawn must not run and
+				// release must not be deferred. On shutdown the stage_run stays
+				// "running"; recoverRunningStageRuns picks it up on the next start.
+				if !o.httpPool.acquire(spawnCtx) {
+					finish()
 					return
 				}
 				defer o.httpPool.release()
-				spawnCtx, cancel := context.WithCancel(detached)
-				defer cancel()
-				defer context.AfterFunc(base, cancel)()
 				sessionFile, err := spawn(spawnCtx)
+				finish()
 				// Abandon the send once the orchestrator is shutting down: at that
 				// point Run's select loop has already returned and nothing drains
 				// httpResultCh, so a blocking send here would leak this goroutine
@@ -239,7 +246,11 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 		transition = FailTransition{Reason: execErr.Error()}
 	}
 
-	return o.applyTransition(ctx, task, stageRun, transition)
+	result, err := o.applyTransition(ctx, task, stageRun, transition)
+	if spawned, ok := transition.(AsyncRunningTransition); ok && err != nil {
+		o.abandonSpawn(ctx, task, stageRun, spawned.PID, err)
+	}
+	return result, err
 }
 
 // getTaskMutex returns (or creates) the per-task mutex, ensuring serialized

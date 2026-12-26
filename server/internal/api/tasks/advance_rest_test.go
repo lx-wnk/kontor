@@ -40,6 +40,7 @@ func (o *lifecycleOrchestrator) ProgressTask(_ context.Context, _ string, _ *pip
 	o.progressCalled = true
 	return &ent.StageRun{ID: "progressed"}, nil
 }
+func (o *lifecycleOrchestrator) StopTask(context.Context, string) error { return nil }
 func (o *lifecycleOrchestrator) NotifyTaskTerminated(_ context.Context, _, _ string) {
 	o.terminateCalled = true
 }

@@ -31,6 +31,7 @@
 | Server validation (Go) | `server/internal/validation/slug.go` | `SlugRE`, `SlugPatternMessage`, `IsValidSlug` |
 | Isolated application home (Go) | `server/internal/mcpapps/home.go` | `HomeRootUnder`, `IsolatedHomeEnv`, `WithIsolatedHome`, `RemoveIsolatedHome` |
 | Server status thresholds (Go) | `server/internal/merger/merger.go` | `activeThreshold`, `waitingThreshold` |
+| Stopping an agent process (Go) | `server/internal/pipeline/stop_agent.go` | `stopAgent`, `ownsProcess` — nothing else signals a pipeline agent |
 | Pipeline stage labels + board columns (client) | `src/utils/stageLabels.ts` | `STAGE_LABELS`, `STAGE_DESCRIPTIONS`, `BOARD_COLUMNS`, `boardColumnOf` (stage → column, R13), `openTaskCount` (Pipeline nav count) |
 | Schedule last-run result (client) | `src/utils/scheduleResult.ts` | `scheduleLastResult` |
 | Chart axis ticks and day labels (client) | `src/features/insights/chartAxis.ts` | `axisTicks`, `dayLabels` |

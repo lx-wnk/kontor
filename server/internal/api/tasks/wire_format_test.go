@@ -676,6 +676,7 @@ func (stageRunOrchestrator) ResumeFromUser(_ context.Context, taskID, _ string) 
 func (stageRunOrchestrator) RequeueForUser(_ context.Context, taskID, _ string) (*ent.StageRun, error) {
 	return &ent.StageRun{ID: taskID + "-requeue"}, nil
 }
+func (stageRunOrchestrator) StopTask(context.Context, string) error                   { return nil }
 func (stageRunOrchestrator) NotifyTaskTerminated(_ context.Context, _, _ string)      {}
 func (stageRunOrchestrator) InvalidateConfigCache()                                   {}
 func (stageRunOrchestrator) ClearStalePendingPermissions(_ context.Context, _ string) {}

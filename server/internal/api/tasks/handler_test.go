@@ -19,6 +19,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/sse"
+	"github.com/stretchr/testify/require"
 )
 
 // testCtx returns a background context for use in tests.
@@ -77,6 +78,48 @@ func newTestHandler(t *testing.T) (*tasks.Handler, *chi.Mux) {
 	return h, r
 }
 
+// stopRecorder records StopTask calls together with whether the task row still existed.
+type stopRecorder struct {
+	noopOrchestrator
+	taskRepo repo.TaskRepo
+	stopped  []string
+}
+
+func (o *stopRecorder) StopTask(ctx context.Context, id string) error {
+	if _, err := o.taskRepo.GetByID(ctx, id); err != nil {
+		return err
+	}
+	o.stopped = append(o.stopped, id)
+	return nil
+}
+
+func TestDeleteTask_StopsTheAgentBeforeTheRowGoes(t *testing.T) {
+	bundle, err := db.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = bundle.Client.Close() })
+	taskRepo := repo.NewTaskRepo(bundle.Client)
+	orch := &stopRecorder{taskRepo: taskRepo}
+	h := tasks.NewHandler(tasks.Deps{TaskRepo: taskRepo, Orchestrator: orch, Broadcaster: sse.NewTaskBroadcaster(sse.NewBroadcaster())})
+	r := chi.NewRouter()
+	r.Use(auth.RequireAuth(testJWTSecret))
+	h.Mount(r)
+	task, err := taskRepo.Create(testCtx(t), repo.CreateTaskInput{
+		Slug: "delete-stops", Title: "t", Cwd: t.TempDir(), MaxIterations: 1, Priority: "normal", CurrentStage: "implementation",
+	})
+	require.NoError(t, err)
+	del := func(id string) int {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, withAuth(t, httptest.NewRequest(http.MethodDelete, "/api/tasks/"+id, nil)))
+		return w.Code
+	}
+
+	require.Equal(t, http.StatusNoContent, del(task.ID))
+	require.Equal(t, []string{task.ID}, orch.stopped)
+	_, err = taskRepo.GetByID(testCtx(t), task.ID)
+	require.True(t, ent.IsNotFound(err))
+	require.Equal(t, http.StatusNotFound, del(task.ID))
+}
+
 // newTestHandlerWithBroadcaster creates a Handler against the provided client
 // and returns its TaskBroadcaster so tests can subscribe to emitted events.
 func newTestHandlerWithBroadcaster(t *testing.T, client *ent.Client) (*sse.TaskBroadcaster, *chi.Mux) {
@@ -119,6 +162,7 @@ func (n *noopOrchestrator) ProgressTask(_ context.Context, _ string, _ *pipeline
 func (n *noopOrchestrator) ResumeFromUser(_ context.Context, _ string, _ string) (*ent.StageRun, error) {
 	return nil, nil
 }
+func (n *noopOrchestrator) StopTask(context.Context, string) error                   { return nil }
 func (n *noopOrchestrator) NotifyTaskTerminated(_ context.Context, _, _ string)      {}
 func (n *noopOrchestrator) InvalidateConfigCache()                                   {}
 func (n *noopOrchestrator) ClearStalePendingPermissions(_ context.Context, _ string) {}

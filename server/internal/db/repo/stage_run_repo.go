@@ -49,8 +49,10 @@ type CreateStageRunInput struct {
 }
 
 type UpdateStageRunInput struct {
-	Status              *string
-	PID                 *int
+	Status *string
+	PID    *int
+	// PIDStart is proc.StartToken(PID), written along with PID.
+	PIDStart            *string
 	PIDClear            bool
 	SessionID           *string
 	Output              map[string]any
@@ -198,9 +200,14 @@ func (r *entStageRunRepo) Update(ctx context.Context, id string, in UpdateStageR
 		q = q.SetStatus(*in.Status)
 	}
 	if in.PIDClear {
-		q = q.ClearPid()
+		q = q.ClearPid().ClearPidStart()
 	} else if in.PID != nil {
 		q = q.SetPid(*in.PID)
+		if in.PIDStart != nil {
+			q = q.SetPidStart(*in.PIDStart)
+		} else {
+			q = q.ClearPidStart() // a pid without its token must not keep the previous one
+		}
 	}
 	if in.SessionID != nil {
 		q = q.SetSessionID(*in.SessionID)

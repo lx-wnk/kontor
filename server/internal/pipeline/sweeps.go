@@ -53,7 +53,7 @@ func (o *PipelineOrchestrator) sweepAwaitingUserRuns(ctx context.Context, allRun
 				}
 				slog.Warn("orchestrator: awaiting_user run exceeded wallclock timeout — killing agent",
 					"runID", run.ID, "pid", timeoutPid, "timeoutSec", timeoutSec)
-				_ = syscallKill(timeoutPid)
+				o.stopRun(run)
 				fresh, _ := o.opts.StageRunRepo.GetByID(ctx, run.ID)
 				if fresh != nil && fresh.Status == "awaiting_user" {
 					elapsed := time.Since(*anchor).Seconds()
@@ -115,13 +115,14 @@ func (o *PipelineOrchestrator) sweepOrphanRuns(ctx context.Context, allRunning [
 		// Case 1: task is parked but stage_run is non-terminal
 		if task.CurrentStage == "done" || task.CurrentStage == "cancelled" || task.CurrentStage == "on_hold" {
 			fresh, _ := o.opts.StageRunRepo.GetByID(ctx, run.ID)
-			if fresh == nil || fresh.Status == "done" || fresh.Status == "failed" {
+			if fresh == nil || terminalStageRunStatuses[fresh.Status] {
 				continue
 			}
-			pid := stageRunPid(fresh)
-			if proc.IsPidAlive(pid) {
-				_ = syscallKill(pid)
+			if IsTerminalStage(task.CurrentStage) {
+				o.reapTerminatedTask(ctx, task.ID)
+				continue
 			}
+			o.stopRun(fresh)
 			slog.Warn("orchestrator: orphan stage_run — task is parked, reaping run as failed",
 				"runID", fresh.ID, "taskStage", task.CurrentStage)
 			if _, locked, err := o.sweepApplyTransition(ctx, task, fresh, FailTransition{
@@ -136,7 +137,7 @@ func (o *PipelineOrchestrator) sweepOrphanRuns(ctx context.Context, allRunning [
 		// Case 2: on_hold with dead PID
 		if run.Status == "on_hold" && run.Pid != nil && !proc.IsPidAlive(*run.Pid) {
 			fresh, _ := o.opts.StageRunRepo.GetByID(ctx, run.ID)
-			if fresh == nil || fresh.Status == "done" || fresh.Status == "failed" {
+			if fresh == nil || terminalStageRunStatuses[fresh.Status] {
 				continue
 			}
 			slog.Warn("orchestrator: on_hold run has dead PID — reaping as failed", "runID", fresh.ID)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/proc"
 )
 
 // applyTransition executes a stage transition. When a Client is available it
@@ -93,6 +94,13 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 	var updatedRunID string
 	var newRunID string
 	var postCommit []func()
+
+	// Callers decide on a snapshot; a cancel that landed since then stands.
+	if run, err := srRepo.GetByID(ctx, sr.ID); err != nil {
+		return nil, nil, nil, fmt.Errorf("applyTransition.%s.getRun: %w", transitionKindName(t), err)
+	} else if run.Status == "cancelled" {
+		return nil, nil, nil, fmt.Errorf("applyTransition.%s: stage run %s is already cancelled", transitionKindName(t), sr.ID)
+	}
 
 	if resumesWork(t) {
 		current, err := taskRepo.GetByID(ctx, task.ID)
@@ -277,7 +285,8 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 		}
 		update := repo.UpdateStageRunInput{Status: strPtr("running"), Output: output}
 		if tr.PID != 0 {
-			update.PID = &tr.PID
+			token := proc.StartToken(tr.PID)
+			update.PID, update.PIDStart = &tr.PID, &token
 		}
 		if tr.SessionID != "" {
 			update.SessionID = &tr.SessionID
@@ -387,12 +396,12 @@ func transitionKindName(t StageTransition) string {
 	}
 }
 
-// resumesWork reports whether t moves the task to another stage or queues a
-// further run. Fail and the run-only transitions stay allowed on a terminal
-// task: the external-cancel path fails its run deliberately.
+// resumesWork reports whether t moves the task to another stage, queues a further
+// run or records a started agent, none of which a terminal task may get. Fail and
+// the other run-only transitions stay allowed: they only end the run.
 func resumesWork(t StageTransition) bool {
 	switch t.(type) {
-	case NextTransition, OnHoldTransition, IterateTransition, RequeueTransition:
+	case NextTransition, OnHoldTransition, IterateTransition, RequeueTransition, AsyncRunningTransition:
 		return true
 	default:
 		return false
