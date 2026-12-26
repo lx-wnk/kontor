@@ -222,3 +222,58 @@ func gitIn(t *testing.T, dir, stdin string, args ...string) string {
 	}
 	return strings.TrimSpace(string(out))
 }
+
+func TestRestore_LeavesFilesBehindASymlinkAlone(t *testing.T) {
+	dir, outside := initRepo(t), t.TempDir()
+	writeDeep(t, dir, "data/x.txt", "tracked")
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-m", "data")
+	writeFile(t, outside, "x.txt", "the user's")
+	withFolder, err := checkpoint.Snapshot(context.Background(), dir, "task-ln", 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "data")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "data")); err != nil {
+		t.Fatal(err)
+	}
+	withLink, err := checkpoint.Snapshot(context.Background(), dir, "task-ln", 2, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tree := range []string{withLink.TreeSHA, withFolder.TreeSHA} {
+		if err := checkpoint.Restore(context.Background(), dir, dir, tree); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(filepath.Join(outside, "x.txt")); err != nil || string(got) != "the user's" {
+			t.Fatalf("file outside the worktree: %q, %v", got, err)
+		}
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "data", "x.txt")); err != nil || string(got) != "tracked" {
+		t.Errorf("data/x.txt = %q, %v", got, err)
+	}
+}
+
+// Git writes warnings and traces to stderr while it succeeds.
+func TestSnapshotAndRestore_IgnoreWhatGitSaysOnStderr(t *testing.T) {
+	dir := initRepo(t)
+	writeFile(t, dir, "kept.txt", "1")
+	t.Setenv("GIT_TRACE", "1")
+	snap, err := checkpoint.Snapshot(context.Background(), dir, "task-err", 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dir, "a-later.txt", "1")
+	if err := checkpoint.Restore(context.Background(), dir, dir, snap.TreeSHA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a-later.txt")); !os.IsNotExist(err) {
+		t.Errorf("a-later.txt is still there: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "kept.txt")); err != nil {
+		t.Error(err)
+	}
+}

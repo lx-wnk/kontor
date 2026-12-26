@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +21,10 @@ import (
 
 const maxDirtyPaths = 200
 
+// installedDir is the folder, at any depth, whose untracked files are not part of
+// the work: they are neither shown nor do they block an action.
+const installedDir = "node_modules"
+
 // ErrNoWork means the task has no branch of its own, so its changes can't be
 // told from the user's.
 var ErrNoWork = errors.New("task has no branch of its own")
@@ -29,7 +34,7 @@ type Work struct {
 	Dir             string // worktree, else the project folder
 	HasWorktree     bool
 	Branch          string // the branch checked out in the worktree, "" when detached
-	CreatedByKontor bool   // creation record present: Kontor may delete the branch
+	CreatedByKontor bool   // made for this task: Kontor may delete the branch
 	Target          string // "" = unknown
 	BaseSHA         string // "" = unknown
 	HeadSHA         string
@@ -51,7 +56,7 @@ func Resolve(ctx context.Context, t *ent.Task) (*Work, error) {
 	}
 	taskBranch := worktree.CreateBranch(t.SourceBranch, t.Slug)
 	landing := LandingOf(t)
-	dir, hasWorktree := folder(t)
+	dir, hasWorktree := folder(ctx, t)
 	w := &Work{Dir: dir, HasWorktree: hasWorktree, Branch: taskBranch}
 	var err error
 	if w.HasWorktree {
@@ -78,7 +83,7 @@ func Resolve(ctx context.Context, t *ent.Task) (*Work, error) {
 			return nil, ErrNoWork
 		}
 	}
-	w.CreatedByKontor = w.Branch != "" && runner.CreatedBranch(ctx, w.Dir, w.Branch)
+	w.CreatedByKontor = w.Branch != "" && runner.CreatedBranch(ctx, w.Dir, w.Branch, t.ID)
 
 	// Once merged, the merge base is the branch itself: only the record still
 	// knows what the task changed.
@@ -88,7 +93,7 @@ func Resolve(ctx context.Context, t *ent.Task) (*Work, error) {
 		if landing.BaseSHA != "" {
 			w.BaseSHA, err = commitSHA(ctx, w.Dir, landing.BaseSHA)
 		}
-	} else if w.Target = targetOf(ctx, t, w, taskBranch); w.Target != "" {
+	} else if w.Target, err = targetOf(ctx, t, w, taskBranch); err == nil && w.Target != "" {
 		w.BaseSHA, err = nearestBase(ctx, w.Dir, w.HeadSHA, w.Target)
 	}
 	if err != nil {
@@ -118,9 +123,19 @@ func Resolve(ctx context.Context, t *ent.Task) (*Work, error) {
 	return w, nil
 }
 
+// OwnBranch returns the name of the branch t was to work on, or "" when it works
+// in the project folder. Kontor stores the branch when it makes the worktree.
+func OwnBranch(t *ent.Task) string {
+	isSet := func(s *string) bool { return s != nil && *s != "" }
+	if t.Kind == kindJob || (!isSet(t.SourceBranch) && !isSet(t.WorktreePath) && !hasPullRequest(t)) {
+		return ""
+	}
+	return worktree.CreateBranch(t.SourceBranch, t.Slug)
+}
+
 // folder returns the task's worktree if it is there, else the project folder.
-func folder(t *ent.Task) (dir string, isWorktree bool) {
-	if t.WorktreePath != nil && isCheckout(*t.WorktreePath) {
+func folder(ctx context.Context, t *ent.Task) (dir string, isWorktree bool) {
+	if t.WorktreePath != nil && isCheckout(*t.WorktreePath) && worktree.IsGitWorkTree(ctx, *t.WorktreePath) {
 		return *t.WorktreePath, true
 	}
 	return t.Cwd, false
@@ -128,7 +143,7 @@ func folder(t *ent.Task) (dir string, isWorktree bool) {
 
 // Dir returns the folder git runs in for t, or ErrNoWork outside a repository.
 func Dir(ctx context.Context, t *ent.Task) (string, error) {
-	dir, _ := folder(t)
+	dir, _ := folder(ctx, t)
 	if !worktree.IsGitWorkTree(ctx, dir) {
 		return "", ErrNoWork
 	}
@@ -136,6 +151,8 @@ func Dir(ctx context.Context, t *ent.Task) (string, error) {
 }
 
 func (w *Work) readWorktree(ctx context.Context) error {
+	// shortcut: edits to files marked skip-worktree or assume-unchanged are not shown,
+	// list them here too when the refusal at the write is not enough.
 	dirty, err := changedPaths(ctx, w.Dir, "--untracked-files=all", "--ignore-submodules=none")
 	if err != nil {
 		return err
@@ -143,7 +160,7 @@ func (w *Work) readWorktree(ctx context.Context) error {
 	w.DirtyCount = len(dirty)
 	w.Dirty = dirty[:min(len(dirty), maxDirtyPaths)]
 
-	w.Revision, err = checkpoint.WorkTree(ctx, w.Dir, []string{"node_modules"})
+	w.Revision, err = checkpoint.WorkTree(ctx, w.Dir, []string{installedDir})
 	if err != nil {
 		nested, nestedErr := nestedRepos(ctx, w.Dir)
 		unborn := slices.ContainsFunc(nested, func(path string) bool {
@@ -160,11 +177,14 @@ func (w *Work) readWorktree(ctx context.Context) error {
 
 // targetOf names the branch the work should go into: the task's target, else the
 // branch it was forked from, else origin's default branch. Never the branch itself.
-func targetOf(ctx context.Context, t *ent.Task, w *Work, taskBranch string) string {
-	var candidates []string
-	if t.TargetBranch != nil {
-		candidates = append(candidates, *t.TargetBranch)
+// Only the task's target may name a branch that does not exist: it is the user's
+// choice, while the record of a fork outlives the branch.
+func targetOf(ctx context.Context, t *ent.Task, w *Work, taskBranch string) (string, error) {
+	isTarget := func(c string) bool { return c != "" && c != w.Branch && c != taskBranch }
+	if t.TargetBranch != nil && isTarget(*t.TargetBranch) {
+		return *t.TargetBranch, nil
 	}
+	var candidates []string
 	if w.Branch != "" {
 		candidates = append(candidates, runner.ForkBranch(ctx, w.Dir, w.Branch))
 	}
@@ -174,18 +194,54 @@ func targetOf(ctx context.Context, t *ent.Task, w *Work, taskBranch string) stri
 		candidates = append(candidates, strings.TrimPrefix(ref, "refs/remotes/origin/"))
 	}
 	for _, c := range candidates {
-		if c != "" && c != w.Branch && c != taskBranch {
-			return c
+		if !isTarget(c) {
+			continue
+		}
+		if exists, err := branchExists(ctx, w.Dir, c); err != nil || exists {
+			return c, err
 		}
 	}
-	return ""
+	return "", nil
+}
+
+// branchExists reports whether there is a local branch of that name or one on origin.
+func branchExists(ctx context.Context, dir, branch string) (bool, error) {
+	for _, ref := range targetRefs(branch) {
+		if sha, err := commitSHA(ctx, dir, ref); err != nil || sha != "" {
+			return err == nil, err
+		}
+	}
+	return false, nil
+}
+
+func targetRefs(branch string) []string {
+	return []string{"refs/heads/" + branch, "refs/remotes/origin/" + branch}
+}
+
+// NoBaseReason says why there is no commit to compare the work with, although
+// the target is known. It is "" when there is one.
+func (w *Work) NoBaseReason(ctx context.Context) (string, error) {
+	if w.Target == "" || w.BaseSHA != "" {
+		return "", nil
+	}
+	exists, err := branchExists(ctx, w.Dir, w.Target)
+	switch {
+	case err != nil:
+		return "", err
+	case !exists:
+		return fmt.Sprintf("The target branch %s does not exist.", w.Target), nil
+	case w.Branch == "":
+		return fmt.Sprintf("The worktree and %s have no common history.", w.Target), nil
+	default:
+		return fmt.Sprintf("%s and %s have no common history.", w.Branch, w.Target), nil
+	}
 }
 
 // nearestBase returns the merge base of head with the local or the origin ref of
 // target, whichever leaves fewer commits, or "" when neither shares history.
 func nearestBase(ctx context.Context, dir, head, target string) (string, error) {
 	base, fewest := "", 0
-	for _, ref := range []string{"refs/heads/" + target, "refs/remotes/origin/" + target} {
+	for _, ref := range targetRefs(target) {
 		sha, err := commitSHA(ctx, dir, ref)
 		if err != nil {
 			return "", err
@@ -242,7 +298,54 @@ func nestedRepos(ctx context.Context, dir string) ([]string, error) {
 	return nested, nil
 }
 
-// changedPaths lists what git status reports in dir. A failing status is an
+// undeclaredPointers lists the pointers to other repositories that the task's
+// commits add or move and that .gitmodules does not name: nobody else can tell
+// where their commits come from. Without a base, all of them count as the task's.
+func undeclaredPointers(ctx context.Context, w *Work) ([]string, error) {
+	pointers, err := pointersIn(ctx, w.Dir, w.HeadSHA)
+	if err != nil || len(pointers) == 0 {
+		return nil, err
+	}
+	if w.BaseSHA != "" {
+		before, err := pointersIn(ctx, w.Dir, w.BaseSHA)
+		if err != nil {
+			return nil, err
+		}
+		maps.DeleteFunc(pointers, func(path, sha string) bool { return before[path] == sha })
+	}
+	declared := ""
+	modules, err := lookup(ctx, w.Dir, "rev-parse", "--verify", "--quiet", w.HeadSHA+":.gitmodules")
+	if err == nil && modules != "" {
+		declared, err = lookup(ctx, w.Dir, "config", "--blob", modules, "-z", "--get-regexp", `^submodule\..*\.path$`)
+	}
+	if err != nil {
+		return nil, err
+	}
+	for entry := range strings.SplitSeq(declared, "\x00") {
+		_, path, _ := strings.Cut(entry, "\n")
+		delete(pointers, path)
+	}
+	return slices.Sorted(maps.Keys(pointers)), nil
+}
+
+// pointersIn returns the commit each pointer to another repository has in rev, by path.
+func pointersIn(ctx context.Context, dir, rev string) (map[string]string, error) {
+	out, err := git(ctx, dir, "ls-tree", "-r", "-z", "--full-tree", rev)
+	if err != nil {
+		return nil, err
+	}
+	pointers := map[string]string{}
+	for entry := range strings.SplitSeq(out, "\x00") {
+		meta, path, _ := strings.Cut(entry, "\t")
+		if sha, ok := strings.CutPrefix(meta, "160000 commit "); ok {
+			pointers[path] = sha
+		}
+	}
+	return pointers, nil
+}
+
+// changedPaths lists what git status reports in dir, except untracked files under
+// installedDir. A failing status is an
 // error: read as "clean", it would let work be thrown away.
 func changedPaths(ctx context.Context, dir string, flags ...string) ([]string, error) {
 	// --no-optional-locks keeps status from refreshing the real index.
@@ -253,9 +356,14 @@ func changedPaths(ctx context.Context, dir string, flags ...string) ([]string, e
 	}
 	paths := []string{}
 	for entry := range strings.SplitSeq(out, "\x00") {
-		if len(entry) > 3 {
-			paths = append(paths, entry[3:])
+		if len(entry) <= 3 {
+			continue
 		}
+		state, path := entry[:2], entry[3:]
+		if state == "??" && strings.Contains("/"+path, "/"+installedDir+"/") {
+			continue
+		}
+		paths = append(paths, path)
 	}
 	return paths, nil
 }

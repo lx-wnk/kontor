@@ -60,19 +60,20 @@ func newChangesFixture(t *testing.T) *changesFixture {
 // task creates a task; with a worktree it has one commit and one uncommitted file.
 func (f *changesFixture) task(slug, stage, kind string, withWorktree bool) (*ent.Task, string) {
 	f.t.Helper()
-	in := repo.CreateTaskInput{Slug: slug, Title: slug, Cwd: f.repo, MaxIterations: 5, Priority: "normal", CurrentStage: stage, Kind: kind}
+	taskRepo := repo.NewTaskRepo(f.client)
+	task, err := taskRepo.Create(testCtx(f.t), repo.CreateTaskInput{Slug: slug, Title: slug, Cwd: f.repo, MaxIterations: 5, Priority: "normal", CurrentStage: stage, Kind: kind})
+	require.NoError(f.t, err)
 	wt := filepath.Join(f.home, "wt", slug)
 	if withWorktree {
-		out, err := worktree.NewRunner().AddWithNewBranch(testCtx(f.t), f.repo, "feat/"+slug, wt)
+		out, err := worktree.NewRunner().AddWithNewBranch(testCtx(f.t), f.repo, "feat/"+slug, wt, task.ID)
 		require.NoError(f.t, err, out)
 		changesWrite(f.t, wt, "work.txt", "work\n")
 		changesGit(f.t, wt, "add", "-A")
 		changesGit(f.t, wt, "commit", "-m", "work")
 		changesWrite(f.t, wt, "new.txt", "new\n")
-		in.WorktreePath = &wt
+		task, err = taskRepo.Update(testCtx(f.t), task.ID, repo.UpdateTaskInput{WorktreePath: &wt})
+		require.NoError(f.t, err)
 	}
-	task, err := repo.NewTaskRepo(f.client).Create(testCtx(f.t), in)
-	require.NoError(f.t, err)
 	return task, wt
 }
 
@@ -178,6 +179,16 @@ func TestGetChanges_KontorsSettingsFileDuringARun(t *testing.T) {
 	}
 }
 
+func TestGetChanges_RunOfAnEarlierStageIsStillOpen(t *testing.T) {
+	f := newChangesFixture(t)
+	task, _ := f.task("cancelled", "cancelled", "pipeline", true)
+	f.run(task, "implementation", "running")
+
+	discard := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)["actions"].(map[string]any)["discard"].(map[string]any)
+	require.Equal(t, false, discard["enabled"])
+	require.Contains(t, discard["reason"], "An agent is working")
+}
+
 func TestGetChanges_NotAvailable(t *testing.T) {
 	f := newChangesFixture(t)
 	check := func(task *ent.Task, reason string) {
@@ -200,7 +211,14 @@ func TestGetChanges_NotAvailable(t *testing.T) {
 	f.run(gone, "finalization", "done")
 	changesGit(t, f.repo, "worktree", "remove", "--force", wt)
 	changesGit(t, f.repo, "branch", "-D", "feat/gone")
-	check(gone, "no longer exists")
+	check(gone, "The branch feat/gone does not exist")
+
+	source := "feat/deleted"
+	deleted, _ := f.task("deleted", "done", "pipeline", false)
+	_, err := repo.NewTaskRepo(f.client).Update(testCtx(t), deleted.ID, repo.UpdateTaskInput{SourceBranch: &source})
+	require.NoError(t, err)
+	f.run(deleted, "finalization", "completed")
+	check(deleted, "The branch feat/deleted does not exist")
 
 	nested, wt := f.task("nested", "done", "pipeline", true)
 	changesGit(t, wt, "init", "inner")
@@ -218,6 +236,20 @@ func TestGetChanges_UnknownTarget(t *testing.T) {
 	// The client sends the head in place of the missing base.
 	q := url.Values{"path": {"new.txt"}, "base": {body["head"].(string)}, "rev": {body["revision"].(string)}}
 	require.Contains(t, f.get("/api/tasks/"+task.ID+"/changes/file?"+q.Encode(), http.StatusOK)["patch"], "+new\n")
+}
+
+func TestGetChanges_TargetDoesNotExist(t *testing.T) {
+	f := newChangesFixture(t)
+	task, _ := f.task("typo", "done", "pipeline", true)
+	typo := "typo"
+	_, err := repo.NewTaskRepo(f.client).Update(testCtx(t), task.ID, repo.UpdateTaskInput{TargetBranch: &typo})
+	require.NoError(t, err)
+
+	body := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)
+	require.Equal(t, true, body["available"])
+	require.Equal(t, "typo", body["target"])
+	require.Nil(t, body["base"])
+	require.Equal(t, "The target branch typo does not exist. Only uncommitted changes are shown.", body["reason"])
 }
 
 func TestGetChanges_Discarded(t *testing.T) {
