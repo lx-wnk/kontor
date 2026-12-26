@@ -1199,3 +1199,55 @@ func TestMigrateCostDays_KeepsOldRowsAndRescansOnce(t *testing.T) {
 	require.NoError(t, third.DB.QueryRow(`SELECT source_mtime FROM agent_cost_trends WHERE session_id = 's3'`).Scan(&mtime))
 	require.Zero(t, mtime)
 }
+
+// Until 0.4.0-rc.2 every task got both budgets without anyone setting them.
+func TestMigrateClearDefaultBudgets(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "budgets.db")
+	first, err := db.Open(path)
+	require.NoError(t, err)
+	_, err = first.DB.Exec(`DELETE FROM applied_migrations WHERE name = 'clear-default-budgets-v1'`)
+	require.NoError(t, err)
+	add := func(b *db.DBBundle, slug, stage string, cost, tokens any) {
+		task, err := b.Client.Task.Create().SetID(slug).SetSlug(slug).SetTitle(slug).SetCwd("/p").SetCurrentStage(stage).Save(t.Context())
+		require.NoError(t, err)
+		_, err = b.DB.Exec(`UPDATE tasks SET cost_budget_cents = ?, token_budget = ? WHERE id = ?`, cost, tokens, task.ID)
+		require.NoError(t, err)
+	}
+	add(first, "defaults", "implementation", 500, 15000000)
+	add(first, "held", "on_hold", 500, 15000000)
+	add(first, "own-cost", "ready", 501, 15000000)
+	add(first, "own-tokens", "ready", 500, 1000)
+	add(first, "off", "ready", 0, nil)
+	add(first, "finished", "done", 500, 15000000)
+	add(first, "dropped", "cancelled", 500, 15000000)
+	require.NoError(t, first.Close())
+
+	read := func(b *db.DBBundle) map[string]string {
+		rows, err := b.DB.Query(`SELECT slug, COALESCE(cost_budget_cents, 'none') || ' ' || COALESCE(token_budget, 'none') FROM tasks`)
+		require.NoError(t, err)
+		defer func() { _ = rows.Close() }()
+		got := map[string]string{}
+		for rows.Next() {
+			var slug, budgets string
+			require.NoError(t, rows.Scan(&slug, &budgets))
+			got[slug] = budgets
+		}
+		require.NoError(t, rows.Err())
+		return got
+	}
+	want := map[string]string{
+		"defaults": "none none", "held": "none none", "own-cost": "501 none", "own-tokens": "none 1000", "off": "0 none",
+		"finished": "500 15000000", "dropped": "500 15000000",
+	}
+	second, err := db.Open(path)
+	require.NoError(t, err)
+	require.Equal(t, want, read(second))
+	add(second, "set-later", "ready", 500, 15000000)
+	require.NoError(t, second.Close())
+
+	third, err := db.Open(path)
+	require.NoError(t, err)
+	defer func() { _ = third.Close() }()
+	want["set-later"] = "500 15000000"
+	require.Equal(t, want, read(third), "a budget set after the update stays")
+}

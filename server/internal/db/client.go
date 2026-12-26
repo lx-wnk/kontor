@@ -217,6 +217,10 @@ func Open(path string) (*DBBundle, error) {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: cost days: %w", err)
 	}
+	if err := migrateClearDefaultBudgets(sqlDB); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("db: clear default budgets: %w", err)
+	}
 	if err := runRawMigrations(sqlDB); err != nil {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: raw migrations: %w", err)
@@ -584,6 +588,31 @@ func migrateMarkLegacyCostTrends(db *sql.DB) error {
 	if _, err := db.ExecContext(ctx,
 		`UPDATE agent_cost_trends SET cost_source = 'legacy', agent_time_source = 'legacy'`); err != nil {
 		return fmt.Errorf("mark legacy sources: %w", err)
+	}
+	return store.Record(ctx, marker)
+}
+
+// migrateClearDefaultBudgets removes the budgets every task once got on creation
+// ($5 and 15M tokens) from open tasks. Nobody set them and the task page did not
+// show the cost one, but budgets now stop a run. A budget of exactly that size
+// that someone did set cannot be told apart and goes too, hence only once.
+// The down path is to set the two values again.
+func migrateClearDefaultBudgets(db *sql.DB) error {
+	const marker = "clear-default-budgets-v1"
+	ctx := context.Background()
+	store := MarkerStore{DB: db}
+	done, err := store.Has(ctx, marker)
+	if err != nil {
+		return err
+	}
+	if done {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE tasks SET
+		cost_budget_cents = NULLIF(cost_budget_cents, 500),
+		token_budget = NULLIF(token_budget, 15000000)
+		WHERE current_stage NOT IN ('done', 'cancelled')`); err != nil {
+		return fmt.Errorf("clear default budgets: %w", err)
 	}
 	return store.Record(ctx, marker)
 }

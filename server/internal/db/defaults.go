@@ -15,8 +15,6 @@ const (
 	DefaultMaxRateLimitRetries = 36
 	// Global maxAutoRetries pipeline-config fallback, not a task column default.
 	DefaultMaxAutoRetries   = 3
-	DefaultCostBudgetCents  = 500      // $5 per-task cost guardrail
-	DefaultTokenBudget      = 15000000 // 15M tokens per-task guardrail
 	DefaultAutonomy         = "spec_gated"
 	DefaultPlanMode         = false
 	DefaultPlanIterationCap = 3

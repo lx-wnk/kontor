@@ -368,8 +368,8 @@ func clampNegativeBudget(p *int) {
 
 // CreateTaskParams is the resolved input for creating a pipeline task, shared by
 // the HTTP create handler and the scheduler materializer. Defaults for priority,
-// stage, maxIterations, and budgets are applied inside
-// CreateTaskFromInput when their zero value is passed.
+// stage and maxIterations are applied inside
+// CreateTaskFromInput when their zero value is passed; a nil budget means no limit.
 type CreateTaskParams struct {
 	Slug            string
 	Title           string
@@ -488,18 +488,8 @@ func (h *Handler) CreateTaskFromInput(ctx context.Context, p CreateTaskParams) (
 	if maxIter <= 0 {
 		maxIter = db.DefaultMaxIterations
 	}
-	costBudget := p.CostBudgetCents
-	if costBudget == nil {
-		v := db.DefaultCostBudgetCents
-		costBudget = &v
-	}
-	clampNegativeBudget(costBudget)
-	tokenBudget := p.TokenBudget
-	if tokenBudget == nil {
-		v := db.DefaultTokenBudget
-		tokenBudget = &v
-	}
-	clampNegativeBudget(tokenBudget)
+	clampNegativeBudget(p.CostBudgetCents)
+	clampNegativeBudget(p.TokenBudget)
 	planMode := resolveCreatePlanMode(h, ctx, projectIDPtr, p.PlanMode)
 	task, err := h.taskRepo.Create(ctx, repo.CreateTaskInput{
 		Slug:            p.Slug,
@@ -513,8 +503,8 @@ func (h *Handler) CreateTaskFromInput(ctx context.Context, p CreateTaskParams) (
 		MaxIterations:   maxIter,
 		SourceBranch:    p.SourceBranch,
 		TargetBranch:    p.TargetBranch,
-		TokenBudget:     tokenBudget,
-		CostBudgetCents: costBudget,
+		TokenBudget:     p.TokenBudget,
+		CostBudgetCents: p.CostBudgetCents,
 		ProjectID:       projectIDPtr,
 		SpawnerID:       spawnerIDPtr,
 		RoutineID:       routineIDPtr,

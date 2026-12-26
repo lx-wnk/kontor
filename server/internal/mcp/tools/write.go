@@ -155,6 +155,11 @@ func safeBroadcastProject(b *sse.ProjectBroadcaster, eventType, projectID string
 	b.Broadcast(sse.ProjectEvent{Type: eventType, ProjectID: projectID, Payload: payload})
 }
 
+var (
+	tokenBudgetSchema = map[string]any{"type": "integer", "description": "Tokens all runs of the task may use, subagents included; the agent is stopped above it. 0 or unset: no limit"}
+	costBudgetSchema  = map[string]any{"type": "integer", "description": "US cents all runs of the task may cost, subagents included; the agent is stopped above it, or when its model has no known price. 0 or unset: no limit"}
+)
+
 // registerCreateTask registers the create_task tool.
 func registerCreateTask(registry mcp.ToolRegistry, d WriteDeps) {
 	registry.Register(&mcp.ToolDef{
@@ -175,8 +180,8 @@ func registerCreateTask(registry mcp.ToolRegistry, d WriteDeps) {
 				"targetBranch":       map[string]any{"type": "string"},
 				"parentTaskId":       map[string]any{"type": "string"},
 				"maxIterations":      map[string]any{"type": "integer"},
-				"tokenBudget":        map[string]any{"type": "integer"},
-				"costBudgetCents":    map[string]any{"type": "integer"},
+				"tokenBudget":        tokenBudgetSchema,
+				"costBudgetCents":    costBudgetSchema,
 				"template":           map[string]any{"type": "string", "description": "Predefined permission template name"},
 				"permissions":        map[string]any{"type": "array"},
 				"inheritPermissions": map[string]any{"type": "boolean"},
@@ -386,8 +391,8 @@ func registerUpdateTask(registry mcp.ToolRegistry, d WriteDeps) {
 				"silverBullet":    map[string]any{"type": "boolean"},
 				"planMode":        map[string]any{"type": "boolean", "description": "Enable plan-review gate before implementation"},
 				"maxIterations":   map[string]any{"type": "integer"},
-				"tokenBudget":     map[string]any{"type": "integer"},
-				"costBudgetCents": map[string]any{"type": "integer"},
+				"tokenBudget":     tokenBudgetSchema,
+				"costBudgetCents": costBudgetSchema,
 				"metadata":        map[string]any{"type": "object"},
 				"autonomy":        map[string]any{"type": "string", "enum": []string{"manual", "spec_gated", "full"}, "description": "Permission gate level: manual=human-gated, spec_gated=auto-approve all requests (human gates the spec), full=allow-all"},
 			},
@@ -514,8 +519,8 @@ func registerManageTask(registry mcp.ToolRegistry, d WriteDeps) {
 				"metadata_patch":  map[string]any{"type": "object"},
 				"priority":        map[string]any{"type": "string", "enum": []string{"high", "medium", "low"}},
 				"silverBullet":    map[string]any{"type": "boolean"},
-				"tokenBudget":     map[string]any{"type": "integer"},
-				"costBudgetCents": map[string]any{"type": "integer"},
+				"tokenBudget":     tokenBudgetSchema,
+				"costBudgetCents": costBudgetSchema,
 				"maxIterations":   map[string]any{"type": "integer"},
 				"project_id":      map[string]any{"type": []string{"string", "null"}, "description": "Project ID, or null to clear"},
 				"spawner_id":      map[string]any{"type": []string{"string", "null"}, "description": "Spawner ID, or null to clear"},

@@ -234,6 +234,27 @@ func TestCreateTask_ExplicitPermissions_RecordsDecidedBy(t *testing.T) {
 	require.NotNil(t, grants[0].DecidedAt)
 }
 
+func TestCreateTask_StoresOnlyBudgetsThatWereSet(t *testing.T) {
+	deps := newWriteDepsForTest(t)
+	registry := mcp.ToolRegistry{}
+	RegisterWriteTools(registry, deps)
+	for slug, args := range map[string]map[string]any{"no-budget": {}, "cost-budget": {"costBudgetCents": 500.0}} {
+		args["slug"], args["title"], args["cwd"] = slug, slug, "/tmp"
+		_, err := registry["create_task"].Handler(context.Background(), args)
+		require.NoError(t, err)
+		task, err := deps.TaskRepo.GetBySlug(context.Background(), slug)
+		require.NoError(t, err)
+		require.Nil(t, task.TokenBudget)
+		require.Equal(t, slug == "cost-budget", task.CostBudgetCents != nil)
+	}
+	for _, name := range []string{"create_task", "update_task", "manage_task"} {
+		props := registry[name].InputSchema["properties"].(map[string]any)
+		for _, budget := range []string{"tokenBudget", "costBudgetCents"} {
+			require.Contains(t, props[budget].(map[string]any)["description"], "0", "%s.%s says how to switch it off", name, budget)
+		}
+	}
+}
+
 // TestManageTask_GrantPermissions_RecordsDecidedBy verifies the manage_task
 // grant_permissions action records the calling API key's identity.
 func TestManageTask_GrantPermissions_RecordsDecidedBy(t *testing.T) {
