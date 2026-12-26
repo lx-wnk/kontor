@@ -376,6 +376,8 @@ type OrchestratorOptions struct {
 	// be logged and treated as an empty result — never block the spawn.
 	ResolveAdditionalDirs func(ctx context.Context, task *ent.Task) []string
 
+	// OnPermissionRequest is called after an ACP agent's request was written, on
+	// the agent's goroutine and outside any transaction.
 	OnPermissionRequest func(taskID string, req *ent.PermissionRequest)
 
 	// Questions holds an ACP stage's AskUserQuestion calls for an answer from

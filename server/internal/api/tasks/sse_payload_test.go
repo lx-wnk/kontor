@@ -185,3 +185,22 @@ func TestBulkCreatePermissionRequests_BroadcastsEnrichedPayload(t *testing.T) {
 		t.Errorf("expected latestStageRunStatus=awaiting_user, got %v", payload["latestStageRunStatus"])
 	}
 }
+
+// A run that already waits must announce its next request as well.
+func TestPermissionRequest_BroadcastsEveryRequestOfAWaitingRun(t *testing.T) {
+	bundle, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = bundle.Client.Close() })
+
+	tb, r := newTestHandlerWithBroadcaster(t, bundle.Client)
+	taskID, stageRunID := seedRunningTask(t, bundle.Client, repo.NewTaskRepo(bundle.Client), repo.NewStageRunRepo(bundle.Client))
+
+	for _, tool := range []string{"Read", "Write"} {
+		event := captureNextEvent(t, tb, func() { postPermissionRequest(t, r, stageRunID, tool, "") })
+		if event["type"] != "permission_request" || event["taskId"] != taskID {
+			t.Errorf("%s: expected permission_request for %s, got %v for %v", tool, taskID, event["type"], event["taskId"])
+		}
+	}
+}

@@ -109,7 +109,7 @@ describe('useTasks', () => {
   })
 
   // Hidden tab: request A is answered and B asked, so the task awaits a decision before and after.
-  it('after missed events, needs-you and the open task show the request that is pending now', async () => {
+  it('after a request event and after missed events, needs-you and the open task show what is pending now', async () => {
     const { usePendingPermissions } = await import('@/composables/usePendingPermissions')
     const { useTaskDetails } = await import('@/features/pipeline/composables/useTaskDetails')
     const task = { id: 't1', title: 'T', cwd: '/repo', currentStage: 'implementation', hasPendingPermissions: true }
@@ -138,6 +138,12 @@ describe('useTasks', () => {
     es.connect()
     await flushPromises()
     expect(shown()).toEqual({ queue: ['A'], modal: ['A'] })
+
+    // Connected: the event of a request leaves the set of waiting tasks as it was.
+    pending = 'A2'
+    es.emit('tasks', { type: 'permission_request', taskId: 't1', payload: task })
+    await flushPromises()
+    expect(shown()).toEqual({ queue: ['A2'], modal: ['A2'] })
 
     pending = 'B'
     es.fail(MockEventSource.CONNECTING)

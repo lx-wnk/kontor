@@ -67,3 +67,22 @@ func TestFilePermissionRequest_AutonomyAnswersForItself(t *testing.T) {
 		})
 	}
 }
+
+// An ACP agent asks long after the request that started its stage was answered,
+// and that request's context is cancelled by then.
+func TestFilePermissionRequest_OutlivesTheRequestThatStartedTheStage(t *testing.T) {
+	bundle := openSharedBundle(t)
+	orch, taskRepo := makeOrchFromBundle(t, bundle)
+	manual := "manual"
+	task, err := taskRepo.Create(t.Context(), repo.CreateTaskInput{
+		Slug: "late-ask", Title: "Late ask", Cwd: "/tmp", CurrentStage: "implementation",
+		Priority: "medium", MaxIterations: 3, Autonomy: &manual,
+	})
+	require.NoError(t, err)
+	run, err := repo.NewStageRunRepo(bundle.Client).Create(t.Context(), repo.CreateStageRunInput{TaskID: task.ID, Stage: "implementation"})
+	require.NoError(t, err)
+
+	answered, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.NotNil(t, orch.FilePermissionRequestForTest(answered, task, run.ID, "Bash", "", "because"))
+}

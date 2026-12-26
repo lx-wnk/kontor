@@ -35,16 +35,20 @@ function projectNameFromTask(task: PipelineTask, agents: readonly Agent[]): stri
 export function usePendingPermissions(tasks: Ref<PipelineTask[]>, agents: Ref<Agent[]> = ref([])) {
   // Map of taskId → fetched requests (only for tasks awaiting a decision)
   const cache = ref<Map<string, PermissionRequest[]>>(new Map())
-  // Track which task IDs are currently being fetched to avoid duplicate requests
-  const fetching = new Set<string>()
+  // Task ID → read again once the running read is done: its answer may be older than the request.
+  const fetching = new Map<string, boolean>()
 
   async function fetchForTask(task: PipelineTask): Promise<void> {
-    if (fetching.has(task.id))
+    if (fetching.has(task.id)) {
+      fetching.set(task.id, true)
       return
-    fetching.add(task.id)
+    }
     try {
-      const requests = await fetchPendingPermissionRequests(task.id)
-      cache.value = new Map(cache.value).set(task.id, requests)
+      do {
+        fetching.set(task.id, false)
+        const requests = await fetchPendingPermissionRequests(task.id)
+        cache.value = new Map(cache.value).set(task.id, requests)
+      } while (fetching.get(task.id))
     }
     finally {
       fetching.delete(task.id)
@@ -64,7 +68,7 @@ export function usePendingPermissions(tasks: Ref<PipelineTask[]>, agents: Ref<Ag
     cache.value = next
   }
 
-  // taskSyncs: after missed events the same task can wait on another request.
+  // taskSyncs: a task that already waits can get another request.
   watch(
     [() => tasks.value.filter(awaitsDecision).map(t => t.id).join(','), taskSyncs],
     () => { void refresh() },
