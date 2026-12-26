@@ -244,7 +244,7 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 	}
 	if strings.TrimSpace(found) != ref {
 		return &taskwork.Refusal{Code: taskwork.CodeUnavailable, Message: fmt.Sprintf(
-			"The branch %[1]s no longer exists here, so there is nothing to continue on. Bring it back with \"git fetch origin %[1]s:%[1]s\" (if GitHub deleted it too, restore it on the pull request first), or create a new task.", branch)}
+			"The branch %[1]s no longer exists here, so there is nothing to continue on. Was it merged? Then create a new task. Otherwise bring it back with \"git fetch origin %[1]s:%[1]s\" (if GitHub deleted it too, restore it on the pull request first).", branch)}
 	}
 	return nil
 }

@@ -849,6 +849,7 @@ func TestFollowUp_RefusedWhenTheBranchIsGone(t *testing.T) {
 			require.ErrorAs(t, err, &refusal)
 			require.Equal(t, taskwork.CodeUnavailable, refusal.Code)
 			require.Contains(t, refusal.Message, "git fetch origin feat/gone:feat/gone")
+			require.Contains(t, refusal.Message, "Was it merged?")
 			require.Equal(t, "done", f.task(t, task.ID).CurrentStage)
 		})
 	}
