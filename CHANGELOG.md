@@ -32,6 +32,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Interrupt and Stop for running sessions.** The agent panel in Fleet and the agent dialog can end the current turn (like `Esc` in the terminal) or stop a local Claude session, also one you started by hand. Stop asks once; the conversation is kept and can be resumed from History. The agent of a pipeline task offers *Cancel task* instead.
 - **Notifications when you are away:** on the computer Kontor runs on (macOS and Linux), in the browser and to a webhook, for *Something needs you*, *A task failed* and *A task finished*. They also arrive while no Kontor tab is open. Each place has *Send a test* and shows its last result. Everything is off by default. See [Notifications](docs/guides/notifications.md).
 - Fleet, the agent detail and the needs-you list say what a Claude session waits for: a permission, an answer, or something in its terminal.
+- **Permission prompts answered in the browser.** With Kontor's hooks, a prompt of any Claude Code session can be allowed or denied in the needs-you list, the agent dialog and Fleet, while the terminal prompt stays open. Whichever answer comes first counts.
+- `kontor open` opens Kontor in your browser and lets that browser answer permission prompts when no login is configured; `--print` prints the link. See [Security](docs/guides/security.md#who-may-answer-a-permission-prompt).
 
 ### Changed
 
@@ -63,12 +65,16 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - The status of a Claude session comes from Claude Code itself. A long tool call stays *Working*, and a permission prompt shows up within one scan, also without the hooks.
 - Zentrale says *Your turn* instead of *Waiting* for a session whose turn has just ended.
 - Settings › General › Notifications asks *Tell me when* and *Where* instead of showing a table of events and channels. If you had browser push on for approvals, *Something needs you* is on and also covers questions, plans to review and tasks on hold. A saved webhook URL is kept, but the webhook stays off until you switch it on.
+- The Claude Code hooks use `PermissionRequest` instead of `PreToolUse`. Click **Update hooks** in Settings › Integrations › Claude Code hooks, or run `kontor hooks install`, and restart running sessions.
+- A held prompt shows the complete tool call and its folder, and writes out hidden characters as `\u{…}`.
+- Without a login, Kontor's own capability asks can be answered from a paired browser instead of always being refused.
 
 ### Removed
 
 - The Dashboard and Cloud sessions views; Fleet replaces both, and a stored `dashboard` or `cloud` view opens it. Its cards layout and the `c` key that toggled it are gone, as are the card badges for internal, stalled and your-turn agents, the health score, tokens, burn rate, the cloud origin and *New* chips, and the per-account spawner names and *Ready* badge.
 - The *Sessions* dialog (now the History page), the Settings › Analytics section (now Insights › Overview › Top tool sequences) and the Pipeline's needs-you column (now a *Needs you* word on the card and the gold Plan review count).
 - The e-mail notification channel and the iteration warning, which never sent anything, and the routes `/api/notifications/preferences`, `/api/notifications/config` and `/api/settings/webhook-hmac`.
+- Arming a session ("Intercept next", the lock in Fleet). Prompts appear without it.
 
 ### Fixed
 
@@ -135,6 +141,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A task whose dependency was cancelled is reported as unable to start at once.
 - The webhook signing secret is stored encrypted and no longer returned by the API.
 - Browser push reports a delivery the push service refused, and a message waits up to an hour for a sleeping device instead of 30 seconds.
+- The configuration viewer no longer reads or writes files other than Markdown through a symlink in a project, also when the file is swapped while it is being opened.
+- Installing, updating or removing the Claude Code hooks keeps a hook of yours that shares an entry with Kontor's.
 
 ## [0.3.0] - 2026-12-18
 

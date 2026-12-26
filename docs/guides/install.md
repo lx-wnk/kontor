@@ -47,7 +47,12 @@ Downloads the latest release archive for your platform, verifies the checksum, a
 kontor serve
 ```
 
-Then open **http://localhost:13120**.
+Then, in a second terminal, run `kontor open`. It opens **http://127.0.0.1:13120** in your browser
+and pairs that browser, so that it may answer permission prompts. Opening the address by hand works
+too; that browser then shows prompts without being able to answer them. If Kontor runs as a service
+(systemd, launchd), run `kontor open` as the same user in any terminal; `kontor open --print` prints
+the link instead, for another browser. A browser can only be paired at `127.0.0.1` or over `https`,
+not at `localhost`.
 
 To pin a specific version or choose a different install dir:
 
@@ -77,9 +82,13 @@ docker run --rm \
   ghcr.io/lx-wnk/kontor:latest
 ```
 
-Then open **http://localhost:13120**.
+Then open the link that `docker exec <container> kontor open --print` prints; it works once, for one
+minute, and lets that browser answer permission prompts. **http://127.0.0.1:13120** by itself works too,
+without answering them.
 
 **Notes:**
+- The link is bound to the port Kontor listens on. To publish another one, change both sides
+  (`-p 127.0.0.1:8080:8080 -e KONTOR_PORT=8080`), not only the first.
 - The `-p 127.0.0.1:13120:13120` binding keeps the port on loopback — never use `-p 13120:13120`
   (which binds `0.0.0.0` on the host) as the dashboard reads sensitive Claude session data.
 - `-e KONTOR_HOST=0.0.0.0` is required *inside the container*: the dashboard defaults to
@@ -90,8 +99,8 @@ Then open **http://localhost:13120**.
   for the server to boot on a non-loopback host (a guard against accidental exposure). Do **not**
   pair these flags with `-p 0.0.0.0:13120:13120` — that would expose the dashboard on your network.
 - The `~/.claude` mount must be writable. Kontor reads your sessions there and keeps its own files next
-  to them: the database `kontor-tasks.db`, `kontor-hooks-secret` and `kontor-secret.key`. With `:ro` it
-  does not start.
+  to them: the database `kontor-tasks.db`, `kontor-hooks-secret`, `kontor-pairing-secret` and
+  `kontor-secret.key`. With `:ro` it does not start.
 - `--user` runs the container as you, because only you can read `~/.claude`; without it the image runs
   as its own user `nonroot` and stops with "permission denied". `HOME` and `-w /` go with it: the
   image's own home and working directory, `/home/nonroot`, are closed to every other user.
@@ -101,7 +110,7 @@ Then open **http://localhost:13120**.
 - The container uses the same database as a `kontor` installed on the machine. Run one of the two, not both.
 - If your Claude config dir differs from `~/.claude` (e.g. you have `CLAUDE_CONFIG_DIR=~/.claude-work`),
   add `-e CLAUDE_CONFIG_DIR="$HOME/.claude-work" -v ~/.claude-work:"$HOME/.claude-work"`. Keep the
-  `~/.claude` mount as well: the database and the hooks secret stay there.
+  `~/.claude` mount as well: the database and the secrets stay there.
 
 **No running agents:** the image has no `ps` and a container has its own process namespace, so Fleet
 stays empty in Docker; `--pid=host` does not change that. Agents cannot be started from it either: the

@@ -384,9 +384,8 @@ describe('rankNextThings', () => {
       expect(out[0]!.held?.id).toBe('h1')
     })
 
-    it('says what cannot be seen or allowed here', () => {
-      expect(rank({ heldPermissions: [held('h1', { patternElided: 12, deniedBy: 'Bash(npm *)' })] })[0])
-        .toMatchObject({ title: 'Bash(npm publish…)', detail: '12 characters cut off. Denied by your rule Bash(npm *).' })
+    it('marks a cut title; the card itself shows the whole call', () => {
+      expect(rank({ heldPermissions: [held('h1', { patternElided: 12 })] })[0]).toMatchObject({ title: 'Bash(npm publish…)', detail: undefined })
     })
 
     it('names the tool of a terminal prompt only when the prompt is known to be about it', () => {

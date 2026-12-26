@@ -9,6 +9,7 @@ import (
 // Register adds the dashboard client subcommands to root.
 func Register(root *cobra.Command) {
 	root.AddCommand(
+		withConfig(newOpenCmd),
 		withConfig(newAgentsCmd),
 		withConfig(newTasksCmd),
 		withConfig(newPipelineCmd),

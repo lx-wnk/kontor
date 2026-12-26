@@ -1,7 +1,7 @@
 // Package claudesettings reads the parts of Claude Code's own settings files
 // that the dashboard must respect.
 //
-// Today that is the deny list. A PreToolUse hook answering "allow"
+// Today that is the deny list. A permission hook answering "allow"
 // short-circuits Claude Code's permission evaluation entirely, including rules
 // the user wrote by hand — so without this the dashboard would let one click
 // override a `"deny": ["Bash(rm:*)"]` the user reasonably believes is absolute.

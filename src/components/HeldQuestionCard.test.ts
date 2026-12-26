@@ -41,9 +41,9 @@ describe('heldQuestionCard', () => {
     expect((w.emitted('answer')?.[0]?.[0] as { answers: { picks: string[] }[] }).answers[0].picks).toEqual(['Postgres'])
   })
 
-  it('skips with no answers, and tells hook sessions about the terminal fallback', async () => {
+  it('skips with no answers, and tells hook sessions about the terminal', async () => {
     const w = mount(HeldQuestionCard, { props: { question: { ...held, source: 'hook' } } })
-    expect(w.text()).toContain('asks in its terminal')
+    expect(w.text()).toContain('answer it in the session\'s terminal')
     await w.find('[data-testid="held-skip"]').trigger('click')
     expect(w.emitted('answer')?.[0]).toEqual([{ action: 'skip' }])
   })

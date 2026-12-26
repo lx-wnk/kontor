@@ -1,6 +1,6 @@
 // Package heldquestion holds an agent's AskUserQuestion call open until a human
 // answers it from the dashboard. Two callers raise one: the ACP client, when
-// the adapter turns the tool into a form elicitation, and the PreToolUse hook
+// the adapter turns the tool into a form elicitation, and the permission hook
 // of a session started by hand. Both key it by the Claude session ID, which is
 // how the agent enricher finds it again.
 package heldquestion

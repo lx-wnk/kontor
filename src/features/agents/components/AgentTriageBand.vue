@@ -7,12 +7,15 @@ import type { AnswerIntent } from '@/utils/answerKeys'
 import type { HeldQuestionOutcome } from '@/utils/answerQuestion'
 import { computed, nextTick, ref, watch } from 'vue'
 import ConfirmCard from '@/components/ConfirmCard.vue'
+import HeldPermission from '@/components/HeldPermission.vue'
 import HeldQuestionCard from '@/components/HeldQuestionCard.vue'
+import PairingHint from '@/components/PairingHint.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
-import { answerHeldPermission, permissionLabel } from '@/composables/heldPermission'
+import { permissionLabel } from '@/composables/heldPermission'
 import { useCapabilityDecisions } from '@/composables/useCapabilityDecisions'
 import { useNow } from '@/composables/useNow'
+import { usePairing } from '@/composables/usePairing'
 import { folderName } from '@/composables/usePendingPermissions'
 import { usePermissionResolve } from '@/composables/usePermissionResolve'
 import { toast } from '@/composables/useToast'
@@ -41,6 +44,7 @@ const emit = defineEmits<{
 }>()
 
 const { getIdentity } = useAgentIdentity()
+const { paired } = usePairing()
 const { nowMs } = useNow()
 const { resolveAgent } = usePermissionResolve()
 const { resolvingIds: resolvingCapabilityIds, resolve: resolveCapability } = useCapabilityDecisions()
@@ -162,15 +166,8 @@ function blockedDetail(agent: Agent): string {
       return 'A dialog is open in its terminal — open the session to answer it'
     case 'error':
       return agent.errorState ? formatErrorState(agent.errorState) : (agent.currentAction || 'Run failed')
-    case 'permission': {
-      // The held call, not the transcript's pendingToolUse: with parallel tool
-      // calls those describe different things, and the body must describe what
-      // the buttons below it answer.
-      const held = agent.heldPermissions?.[0]
-      if (held)
-        return permissionLabel(held)
+    case 'permission':
       return toolUseLabel(agent) || agent.currentAction || 'Waiting for permission'
-    }
     default:
       return toolUseLabel(agent)
   }
@@ -320,33 +317,11 @@ async function handleResolveAgent(agent: Agent, outcome: 'granted' | 'denied') {
   }
 }
 
-// A free agent's held permission request: the bridge is holding its PreToolUse
-// hook call open, so answering here resolves the call the session is blocked on.
-// Orchestrated agents are excluded — their requests are approved through the
-// pipeline control above, which also records the decision against the task.
-// The requests the bridge is holding open for this agent, in arrival order.
-// Orchestrated agents are included: a held hook call is answerable whichever
-// way the session was started, and the pipeline's own Approve control resolves
-// a different thing through a different endpoint.
-function heldRequests(agent: Agent): PendingPermission[] {
-  return agent.heldPermissions ?? []
-}
-
-const deciding = ref<Record<string, boolean>>({})
-// The request id is captured where the control was rendered, not re-derived at
-// click time: an SSE tick between paint and click can reorder or replace the
-// list, and re-deriving would answer a request the user was never shown.
-async function decidePermission(request: PendingPermission, decision: 'allow' | 'deny') {
-  deciding.value[request.id] = true
-  await answerHeldPermission(request, decision)
-  deciding.value[request.id] = false
-}
-
 // A capability ask self-denies on the server after 25s; the SSE tick that
 // refreshes every 3s means a click can land after that deadline. The call
 // still returns one of three outcomes — applied, already-resolved (the ask
 // died first), or a real failure — and each must read differently, the same
-// vocabulary decidePermission uses above for the equivalent bridge race.
+// vocabulary answerHeldPermission uses for a permission prompt.
 async function handleCapabilityDecision(decision: PendingCapabilityDecision, choice: 'allow' | 'deny') {
   const result = await resolveCapability(decision.id, choice)
   const label = `${decision.capability} for ${capabilityValueLabel(decision)}`
@@ -360,29 +335,6 @@ async function handleCapabilityDecision(decision: PendingCapabilityDecision, cho
     case 'error':
       toast.error(`Could not answer the ask: ${result.message}`)
       break
-  }
-}
-
-const arming = ref<Record<string, boolean>>({})
-async function setArmed(agent: Agent, armed: boolean) {
-  arming.value[agent.sessionId] = true
-  try {
-    const res = await fetch('/api/hooks/permission/arm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: agent.sessionId, armed }),
-    })
-    if (!res.ok)
-      throw new Error(`HTTP ${res.status}`)
-    toast.success(armed
-      ? 'Next prompts from this session will be answerable here'
-      : 'This session will ask in its own terminal again')
-  }
-  catch (e) {
-    toast.error(`Could not change interception: ${e instanceof Error ? e.message : String(e)}`)
-  }
-  finally {
-    arming.value[agent.sessionId] = false
   }
 }
 
@@ -851,7 +803,8 @@ watch(() => props.focusedSessionId, (id) => {
           </span>
           <span v-if="decision.reason" class="text-[0.6875rem] text-fg-faint px-0.5">{{ decision.reason }}</span>
 
-          <div class="flex items-center gap-2 flex-wrap">
+          <PairingHint v-if="paired === false" instead="This browser may not decide this." />
+          <div v-else class="flex items-center gap-2 flex-wrap">
             <AppButton
               variant="success"
               size="sm"
@@ -949,11 +902,19 @@ watch(() => props.focusedSessionId, (id) => {
               </ul>
             </template>
 
-            <template v-else>
+            <template v-else-if="!agent.heldPermissions?.length">
               <div class="font-mono text-[0.75rem] text-fg-mute bg-app border border-line rounded px-2.5 py-1.5 leading-snug break-words">
                 {{ blockedDetail(agent) }}
               </div>
             </template>
+
+            <!-- Every held call: parallel tool calls open several prompts at once. -->
+            <HeldPermission
+              v-for="request in agent.heldPermissions"
+              :key="request.id"
+              :request="request"
+              :project="friendlyProjectName(agent.projectName)"
+            />
 
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-[0.6875rem] text-fg-faint">{{ formatRelativeActivity(secondsSince(agent.lastActivity, nowMs)) }}</span>
@@ -988,80 +949,9 @@ watch(() => props.focusedSessionId, (id) => {
                 </label>
               </template>
 
-              <!-- One row per held call. The bridge can hold several at once when
-                 the agent batches tool calls, and answering only the first left
-                 the rest to lapse with nothing on screen to say so. -->
-              <div v-if="heldRequests(agent).length" class="ml-auto flex flex-col gap-1 items-stretch">
-                <div
-                  v-for="request in heldRequests(agent)"
-                  :key="request.id"
-                  class="flex items-center gap-2 justify-end"
-                >
-                  <span class="text-[0.6875rem] font-mono text-fg-mute truncate max-w-[22rem]">{{ patternPrefix(request) }}<span
-                    v-if="request.patternElided"
-                    class="text-fg-faint"
-                    data-testid="pattern-elided"
-                    :title="elidedTitle(request.patternElided)"
-                  >…</span>{{ patternSuffix(request) }}</span>
-                  <!-- No Allow when the user's own permissions.deny covers the
-                     call: a hook "allow" short-circuits the evaluation that
-                     would otherwise apply the rule, so one click here would
-                     release a restriction the user believes is absolute. -->
-                  <span
-                    v-if="request.deniedBy"
-                    class="text-[0.6875rem] text-fg-mute"
-                    data-testid="permission-denied-by-rule"
-                  >Denied by your rule <span class="font-mono">{{ request.deniedBy }}</span><span
-                    v-if="request.deniedByElided"
-                    class="text-fg-faint"
-                    data-testid="denied-by-elided"
-                    :title="elidedTitle(request.deniedByElided)"
-                  >…</span></span>
-                  <AppButton
-                    v-else
-                    variant="success"
-                    size="sm"
-                    :disabled="deciding[request.id]"
-                    :aria-busy="deciding[request.id] ? 'true' : undefined"
-                    :aria-label="`Allow ${permissionLabel(request)} once for ${friendlyProjectName(agent.projectName)} — the run continues immediately`"
-                    data-testid="permission-decide-allow"
-                    @click="decidePermission(request, 'allow')"
-                  >
-                    Allow
-                  </AppButton>
-                  <AppButton
-                    variant="outline"
-                    size="sm"
-                    :disabled="deciding[request.id]"
-                    :aria-busy="deciding[request.id] ? 'true' : undefined"
-                    :aria-label="`Deny ${permissionLabel(request)} for ${friendlyProjectName(agent.projectName)} — the session is told no and carries on`"
-                    data-testid="permission-decide-deny"
-                    @click="decidePermission(request, 'deny')"
-                  >
-                    Deny
-                  </AppButton>
-                </div>
-              </div>
-
-              <!-- The prompt already reached the terminal, so it cannot be
-                 answered here — but arming catches the next one. -->
-              <AppButton
-                v-if="agent.awaitingTerminalPermission && !agent.permissionBridgeArmed && !heldRequests(agent).length"
-                variant="outline"
-                size="sm"
-                class="ml-auto"
-                :disabled="arming[agent.sessionId]"
-                :aria-busy="arming[agent.sessionId] ? 'true' : undefined"
-                aria-label="Answer this session's next permission prompt here instead of in its terminal"
-                data-testid="permission-arm"
-                @click="setArmed(agent, true)"
-              >
-                Intercept next
-              </AppButton>
-
               <!-- Free agent: allow the paused tool for future runs -->
               <AppButton
-                v-if="!heldRequests(agent).length && agentAttentionMap.get(agent.sessionId)?.grantableToolUse && !(agent.pipelineTaskId && agent.pendingPermissions?.length)"
+                v-if="!agent.heldPermissions?.length && agentAttentionMap.get(agent.sessionId)?.grantableToolUse && !(agent.pipelineTaskId && agent.pendingPermissions?.length)"
                 variant="success"
                 size="sm"
                 class="ml-auto"

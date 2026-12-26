@@ -78,10 +78,72 @@ it read at startup, so changing it — through the settings UI or `kontor
 settings set` — has no effect until the server restarts. Verify by reloading the
 dashboard and confirming you are asked to log in; do not assume the write took.
 
-Note that the capability gate's human-in-the-loop asker is only constructed
-when authentication is on — under `auth.mode = none` an `ask` decision fails closed
-instead, deliberately, because "a human decided" would otherwise reduce to "any local
-process decided".
+### Who may answer a permission prompt
+
+Two routes turn "a human decided" into a tool call that runs:
+`POST /api/hooks/permission/respond` (a session's permission prompt) and
+`POST /api/capabilities/decisions/respond` (Kontor's own capability gate). If any
+local process could call them, an agent could approve itself with `curl`. So they
+need more than the two guards above:
+
+- With a login, the session cookie.
+- Without one, a **paired browser** (`server/internal/pairing`).
+
+Pairing starts from a random secret in `~/.claude/kontor-pairing-secret` (mode
+`0600`). `kontor open` and the desktop app read it and mint a code that works once,
+for 60 seconds, for one port; there is no route that hands one out. The browser
+swaps the code for a key, valid a year, and keeps it as a non-extractable WebCrypto
+key in IndexedDB: a page can use it but not read it out. That one answer is the only
+time the key travels. For each decision the page asks Kontor for the nonce of its
+current run and sends an HMAC over that nonce, the route, and the body with the
+request's ID and the decision. Whoever records such a proof can do nothing with it:
+it fits no other request, no other decision and no later run of Kontor, and a
+request is answered once. **Delete `~/.claude/kontor-pairing-secret` to end every
+pairing at once**; the next `kontor open` writes a new one.
+
+Two addresses are never paired:
+
+- **`localhost`.** Kontor listens on `127.0.0.1` only, while a browser may try `[::1]`
+  first, where any local program can listen. `kontor open` therefore always names
+  `127.0.0.1`, Kontor refuses a code or a proof sent to `localhost`, and a page opened
+  as `localhost` links to the right address.
+- **Plain `http` on another host than the machine itself.** Browsers offer WebCrypto
+  only over `https` or on a loopback address.
+
+| Who | Can answer a prompt? |
+| --- | --- |
+| A web page in your browser, from another address or port | No, the `Origin` check refuses it, and it cannot reach the key |
+| Another user of this machine, or an agent limited to its project files and the network | Not through these two routes while Kontor runs: neither can read the secret. **But both can reach Kontor's port**, so see the two paragraphs below |
+| A program that takes Kontor's port while Kontor is down | Not with anything it records. **Yes, if you load Kontor's address from it**: see below |
+| A program under your account that can read your home directory | **Yes.** It can read the secret, or run `kontor open --print`, and pair itself |
+| A program that controls your browser | **Yes** |
+
+**Be clear about the last rows.** Pairing is no protection against malware under
+your account, and none against an agent whose `Bash` already runs without a sandbox
+and without asking. Pairing also covers these two routes only. Under
+`auth.mode = none` the routes in [What that permits](#what-that-permits) stay open
+to any local process, and defining a spawner command is a way to run code outside an
+agent's own restrictions, and so to read the secret. If you rely on an agent being
+contained, keep it from reaching Kontor's port, or turn on a login. The same goes for
+other people with an account on this machine.
+
+**A program on Kontor's port is Kontor to your browser.** A tab that was already open
+gives it nothing of use. A page you load *from it* belongs to the same address as
+Kontor, so it can use the key, though not copy it: once the real Kontor is back, it can
+sign a decision. Closing the tab does not reliably end that, because such a page can
+install a service worker that answers for Kontor's address on later visits too. If you
+opened Kontor's address while another program held its port, clear the site data of that
+address in your browser, delete the secret, and pair again.
+
+**Hidden characters are written out.** A prompt shows every control, format and
+other invisible character of the call as `\u{…}`, in the tool name, the folder and
+each argument, and says that there were some. Dropping them would show a command
+other than the one that runs. A call whose folder or tool name is too long to show
+whole is left to the terminal.
+
+The capability gate's human-in-the-loop asker follows the same rule: without a
+login an `ask` is refused at once until a paired browser has contacted this Kontor
+since it started, and is held for an answer after that.
 
 ## Capabilities and the permission gate
 
@@ -226,9 +288,9 @@ able to give up on purpose:
 
 | Enforcement point | What it covers |
 |---|---|
-| **Server** (`ServerEnforcer`) | The only point with complete coverage once a call site invokes it — nothing routes around it, and it cannot time out into an implicit allow. It is implemented and tested (`server/internal/capability/enforcer_server.go`) and has real production callers: every `/api/memory/*` request, both memory MCP tools (`memory_search`, `memory_write`), the task pipeline's automatic memory push into a stage's spawn prompt, the `POST /api/obsidian/index` trigger, the four `obsidian_*` MCP tools, the four `/api/github/*` HTTP routes (`summary`, `search`, `comment`, `merge`), and the four `github_*` MCP tools, all through `memory.Gate.Authorize` (`server/internal/memory/authorize.go`). **An `Asker` is now wired to it — but only when authentication is on.** With `auth.mode` set to `plugin`, `server/serverapp/di.go` builds a `serverask.Asker` (`server/internal/serverask/asker.go`): an `ask` decision holds the caller's request open, the pending ask rides the agent SSE frame into the dashboard's triage band, and **Allow**/**Deny** there posts to `POST /api/capabilities/decisions/respond`, which releases the held call. Under `auth.mode=none` no asker is constructed and an `ask` still fails closed to `ErrAskRequired` — deliberately: the respond route is not mounted in that mode either, so "a human decided" would reduce to "any local process decided". Six of the call sites that reach the gate may block for a human — the HTTP memory handler (`server/internal/api/memory/handler.go`), `GET /api/resources` (`server/internal/api/resources/handler.go`, which authorizes `memory.read` for `kind=memory_space`), the memory MCP tools (`server/internal/mcp/tools/memory.go`), the four `obsidian_*` MCP tools (`server/internal/mcp/tools/obsidian.go`, sharing the same `Asker` the memory tools use — an agent is genuinely waiting on the tool response either way), the four `/api/github/*` HTTP routes (`server/internal/api/github/handler.go`, built with that same `Asker` — unlike the Obsidian HTTP route just below, these four are the direct request a browser is blocked on, the same shape the memory handler already gates with an `Asker`, not an unattended background run), and the four `github_*` MCP tools (`server/internal/mcp/tools/github.go`, sharing the memory tools' `Asker` too). `github_merge` never actually reaches the asker regardless of any of this: its `spend` class resolves to deny in `capability.Decide`, and `ServerEnforcer` returns `ErrDenied` before the ask branch runs — see [GitHub's token and repository boundary](#githubs-token-and-repository-boundary). The pipeline's memory push (`server/serverapp/di_pipeline.go`) and the Obsidian index trigger's three checks — `memory.write` on the target space, `obsidian.search`, `obsidian.read` (`server/internal/apps/obsidian/index.go`, called from `POST /api/obsidian/index`) — construct their own `Gate` with no `Asker` on purpose: nothing is waiting on either, so an unanswerable ask must deny rather than stall a spawn or a background index run. The two gates do not check the same set: `IndexNotes` checks all three — `memory.write`, `obsidian.search`, `obsidian.read` — together on every run (`server/internal/apps/obsidian/index.go:66,82,92`), while each MCP tool checks exactly one capability per call — `obsidian_read` only `obsidian.read`, `obsidian_search` only `obsidian.search`, `obsidian_write` only `obsidian.write`, `obsidian_delete` only `obsidian.delete` — and none of the four ever checks `memory.write`. What the two gates share is only the asker asymmetry: a fresh install denies the index trigger outright on a missing grant, while the identical kind of `ask` decision through an MCP tool call can surface as a card instead. An ask nobody answers within 25 seconds (`askHoldTimeout`) denies, and so does an ask still pending when the server restarts: a pending ask lives only in memory, is never persisted, and the caller's request fails closed when it disappears. A `deny` decision never reaches the asker at all — `ServerEnforcer.Enforce` returns `ErrDenied` for `EffectDeny` before the ask branch — so nobody can click an explicit denial into an allow; the only decision a human sees is one the Decider itself resolved to `ask`. One such case is a rate limit: an `allow` whose winning grant is exhausted is downgraded to `ask` by `Enforce`, with a reason naming the limit, so with an asker wired a human can now be asked to permit one use past a cap they set themselves. The other half of the old gap closed separately: the `agent-dashboard grants` CLI now creates standing grants, so a `memory.read`/`memory.write` request can be allowed once and for all rather than one call at a time. That is no longer the only surface for it — `GET`/`POST /api/grants` and `DELETE /api/grants/{id}` (`server/internal/api/grants/handler.go`) and **Settings → Access → Grants** create and revoke `grants` rows too — but a fresh install still denies every memory call until a grant exists through one of these or an ask is answered by hand. |
+| **Server** (`ServerEnforcer`) | The only point with complete coverage once a call site invokes it — nothing routes around it, and it cannot time out into an implicit allow. It is implemented and tested (`server/internal/capability/enforcer_server.go`) and has real production callers: every `/api/memory/*` request, both memory MCP tools (`memory_search`, `memory_write`), the task pipeline's automatic memory push into a stage's spawn prompt, the `POST /api/obsidian/index` trigger, the four `obsidian_*` MCP tools, the four `/api/github/*` HTTP routes (`summary`, `search`, `comment`, `merge`), and the four `github_*` MCP tools, all through `memory.Gate.Authorize` (`server/internal/memory/authorize.go`). **An `Asker` is wired to it.** `server/serverapp/di.go` builds a `serverask.Asker` (`server/internal/serverask/asker.go`): an `ask` decision holds the caller's request open, the pending ask rides the agent SSE frame into the dashboard's triage band, and **Allow**/**Deny** there posts to `POST /api/capabilities/decisions/respond`, which releases the held call. Under `auth.mode=none` that route needs a [paired browser](#who-may-answer-a-permission-prompt), and until one has contacted this Kontor since it started, an `ask` fails closed to `ErrAskRequired` at once instead of being held for nobody. Six of the call sites that reach the gate may block for a human — the HTTP memory handler (`server/internal/api/memory/handler.go`), `GET /api/resources` (`server/internal/api/resources/handler.go`, which authorizes `memory.read` for `kind=memory_space`), the memory MCP tools (`server/internal/mcp/tools/memory.go`), the four `obsidian_*` MCP tools (`server/internal/mcp/tools/obsidian.go`, sharing the same `Asker` the memory tools use — an agent is genuinely waiting on the tool response either way), the four `/api/github/*` HTTP routes (`server/internal/api/github/handler.go`, built with that same `Asker` — unlike the Obsidian HTTP route just below, these four are the direct request a browser is blocked on, the same shape the memory handler already gates with an `Asker`, not an unattended background run), and the four `github_*` MCP tools (`server/internal/mcp/tools/github.go`, sharing the memory tools' `Asker` too). `github_merge` never actually reaches the asker regardless of any of this: its `spend` class resolves to deny in `capability.Decide`, and `ServerEnforcer` returns `ErrDenied` before the ask branch runs — see [GitHub's token and repository boundary](#githubs-token-and-repository-boundary). The pipeline's memory push (`server/serverapp/di_pipeline.go`) and the Obsidian index trigger's three checks — `memory.write` on the target space, `obsidian.search`, `obsidian.read` (`server/internal/apps/obsidian/index.go`, called from `POST /api/obsidian/index`) — construct their own `Gate` with no `Asker` on purpose: nothing is waiting on either, so an unanswerable ask must deny rather than stall a spawn or a background index run. The two gates do not check the same set: `IndexNotes` checks all three — `memory.write`, `obsidian.search`, `obsidian.read` — together on every run (`server/internal/apps/obsidian/index.go:66,82,92`), while each MCP tool checks exactly one capability per call — `obsidian_read` only `obsidian.read`, `obsidian_search` only `obsidian.search`, `obsidian_write` only `obsidian.write`, `obsidian_delete` only `obsidian.delete` — and none of the four ever checks `memory.write`. What the two gates share is only the asker asymmetry: a fresh install denies the index trigger outright on a missing grant, while the identical kind of `ask` decision through an MCP tool call can surface as a card instead. An ask nobody answers within 25 seconds (`askHoldTimeout`) denies, and so does an ask still pending when the server restarts: a pending ask lives only in memory, is never persisted, and the caller's request fails closed when it disappears. A `deny` decision never reaches the asker at all — `ServerEnforcer.Enforce` returns `ErrDenied` for `EffectDeny` before the ask branch — so nobody can click an explicit denial into an allow; the only decision a human sees is one the Decider itself resolved to `ask`. One such case is a rate limit: an `allow` whose winning grant is exhausted is downgraded to `ask` by `Enforce`, with a reason naming the limit, so with an asker wired a human can now be asked to permit one use past a cap they set themselves. The other half of the old gap closed separately: the `agent-dashboard grants` CLI now creates standing grants, so a `memory.read`/`memory.write` request can be allowed once and for all rather than one call at a time. That is no longer the only surface for it — `GET`/`POST /api/grants` and `DELETE /api/grants/{id}` (`server/internal/api/grants/handler.go`) and **Settings → Access → Grants** create and revoke `grants` rows too — but a fresh install still denies every memory call until a grant exists through one of these or an ask is answered by hand. |
 | **Spawn** (`SpawnEnforcer`) | Complete for every agent the dashboard's task pipeline spawns itself: each granted `TaskPermission` is resolved through the Decider and rendered into that process's `--allowedTools` list (`server/internal/pipeline/spawner.go`). It cannot ask — the file is written before the process starts — so an `ask` decision is simply omitted, and the agent falls back to its own permission prompt for that call. |
-| **Hook** (`HookEnforcer`) | The only point that can reach a session you started by hand, because it rides Claude Code's own `PreToolUse` hook instead of a start-time handshake. **It fails open on a timeout, by design** — see below. |
+| **Hook** (`HookEnforcer`) | The only point that can reach a session you started by hand, because it rides Claude Code's own `PermissionRequest` hook instead of a start-time handshake. **It fails open on a timeout, by design** — see below. |
 
 ### Creating and revoking grants
 
@@ -301,34 +363,31 @@ capability off in one project, revoke the project-level grant; a global deny
 cannot do it. (Pinned by "a global deny does NOT overrule a task allow" in
 `server/internal/capability/decide_test.go`.)
 
-`--mode` accepts `ask` and stores it without complaint, but **the server
-enforcer has no `Asker` wired to it** (see the table above), so an `ask`
-grant resolves to a denial there just like an unset one. `allow` is the only
-mode that actually opens the gate at the server point today.
+`--mode` accepts `ask`, which behaves like an unset grant: the server enforcer asks
+in the dashboard where a call site can wait and somebody may answer (see the table
+above), and denies otherwise. `allow` is the only mode that opens the gate without
+asking.
 
 ### The hook point's three outcomes
 
-A hook call that gets no explicit decision looks the same from the terminal
-in every case, but `HookEnforcer.Point()` (`server/internal/api/hooks/permission.go`)
-distinguishes three situations that must not be flattened into one:
+Claude Code calls the hook only when it is about to ask, after its own rules
+decided nothing. A prompt that gets no decision from the dashboard looks the same
+from the terminal in every case, but `HookEnforcer.Point()`
+(`server/internal/api/hooks/permission.go`) distinguishes three situations that must
+not be flattened into one:
 
-- **Actively vetoed** — the call matches one of your own `permissions.deny`
-  rules. It is held and offered in the dashboard without an Allow button,
-  and the server refuses to turn a "deny" into an "allow" even if the client
-  is asked to. This is the one guarantee this enforcement point makes.
-- **Never observed** — the session was never armed, or the hook payload was
-  malformed. Nothing was evaluated at all, so this is neither open nor
-  closed: it is exactly as if the hook were not installed, and Claude
-  Code's own terminal prompt runs unmodified.
-- **Deliberately lapsed — fails open.** A call was genuinely held (an armed
-  session, a valid payload, no deny rule matched) and nobody answered within
-  25 seconds. The hold gives up before Claude Code's own hook timeout does,
-  on purpose, so a dashboard that is down, slow, or simply not being watched
-  degrades the session back to its normal terminal prompt instead of hanging
-  it forever. **State this plainly: an armed session nobody is watching is
-  not protected any more strongly than an unarmed one.** The deny-rule check
-  above is the only thing this enforcement point guarantees regardless of
-  whether a human ever answers.
+- **Vetoed** — the call matches one of your own `permissions.deny` rules. It is
+  offered in the dashboard without an Allow button, and the server refuses to turn
+  it into an "allow" even if asked to. This is the one guarantee this enforcement
+  point makes.
+- **Never held** — the payload was malformed, a limit on open prompts was reached,
+  the session is `claude -p` or SDK-driven, or the prompt is a plan approval.
+  Claude Code's own terminal prompt runs unmodified, exactly as if the hook were
+  not installed.
+- **Lapsed — fails open.** The prompt was offered and nobody answered here. It ends
+  when the terminal prompt does, after 25 seconds for a background subagent, and
+  after 580 seconds at the latest. The hook then says "no decision" and the
+  terminal prompt stands. **"Open" means back to your terminal, never allowed.**
 
 The hook point also does not consult the Decider's own pattern matcher for
 its one active protection. The deny-rule check runs its own matcher

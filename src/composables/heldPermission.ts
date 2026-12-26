@@ -1,22 +1,21 @@
 import type { PendingPermission, PermissionRequest } from '@/types'
+import { postDecision, usePairing } from './usePairing'
 import { toast } from './useToast'
 
 export function permissionLabel(p: PendingPermission | PermissionRequest): string {
   return p.pattern ? `${p.tool}(${p.pattern})` : p.tool
 }
 
-/** Answers a hook call the bridge holds open; the session goes on at once. Reports every outcome itself. */
+/** Answers a held permission prompt; the session goes on at once. Reports every outcome itself. */
 export async function answerHeldPermission(request: PendingPermission, decision: 'allow' | 'deny'): Promise<void> {
   try {
-    const res = await fetch('/api/hooks/permission/respond', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: request.id, decision }),
-    })
+    const res = await postDecision('/api/hooks/permission/respond', { id: request.id, decision })
     if (res.status === 409) {
-      // The hold lapsed while the card was on screen: the session has already
-      // fallen back to asking in its own terminal.
-      toast.info('Too late — that run is now asking in its terminal')
+      toast.info('Too late — that prompt was already answered, or only its terminal can answer it now')
+      return
+    }
+    if (res.status === 401) {
+      toast.error(`This browser may no longer answer prompts. Run ${usePairing().pairCommand} to pair it again.`)
       return
     }
     if (res.status === 403) {

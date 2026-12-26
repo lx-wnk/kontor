@@ -127,8 +127,8 @@ Spawned agents request anything missing via the channel's `request_permission` M
 ### Answering a permission prompt from the dashboard
 
 By default a session that needs approval stops and asks in its own terminal, and
-the dashboard can only watch. The **permission bridge** moves that decision into
-the dashboard for any session — including ones you started by hand — by
+the dashboard can only watch. The **permission bridge** shows that prompt in the
+dashboard as well, for any session — including ones you started by hand — by
 registering two Claude Code hooks:
 
 ```bash
@@ -138,84 +138,97 @@ kontor hooks install
 Or, without a terminal: **Settings › Integrations › Claude Code hooks › Install hooks** does the
 same and shows whether the installed hooks are current.
 
-That writes the hook script to `~/.claude/dashboard-hooks/` (mode `0700`,
+That writes the hook script to `~/.claude/kontor-hooks/` (mode `0700`,
 extracted from the binary — nothing needs to stay in a checkout) and registers a
-`PreToolUse` and a `Notification` entry in `~/.claude/settings.json` (or
+`PermissionRequest` and a `Notification` entry in `~/.claude/settings.json` (or
 `$CLAUDE_CONFIG_DIR/settings.json`). Existing hooks are kept; re-running the
 command rewrites the script and repairs the registered path if the binary moved.
 Settings are read when a session starts, so restart anything already running.
 `kontor hooks uninstall` removes the entries that point at that script
 and leaves every other hook alone.
 
+An installation from before 0.4.0-rc.4 registered a `PreToolUse` entry instead.
+**Settings › Integrations › Claude Code hooks** then reads *Installed by an older version* —
+click **Update hooks** (or re-run `kontor hooks install`), which replaces that
+entry, and restart the sessions. Until then their prompts stay in the terminal.
+
 `docs/hooks-setup.md` describes registering hooks by hand for the notification
-receiver — that is a separate mechanism. `hooks install` manages only the two
-entries it wrote — the ones running the script out of `~/.claude/dashboard-hooks/`
-— and preserves whatever else is in the file. An entry running your own copy of
-the same script from somewhere else is left alone: install refuses rather than
-replacing it, and uninstall names it on stderr rather than deleting it.
+receiver — that is a separate mechanism. `hooks install` manages only the
+entries it wrote and preserves whatever else is in the file. An entry running
+your own copy of the same script from somewhere else is left alone: install
+refuses rather than replacing it, and uninstall names it on stderr rather than
+deleting it.
 
-**Then arm the sessions you want intercepted.** Nothing is held by default: the
-`PreToolUse` hook fires *before* Claude Code decides whether to prompt at all, so
-holding every call would stall every session on the machine. Click the lock on an
-agent's card, or **Intercept next** on a card whose prompt already reached its
-terminal. Arming lasts 30 minutes per session.
+**Then let your browser answer.** Without a login, any local process can call
+Kontor's API, so a browser has to be paired once before it may answer:
 
-With it installed:
+```bash
+kontor open
+```
 
-- Claude Code calls the hook **before** it draws its own prompt. The dashboard
-  holds that call open for 25 seconds and shows **Allow** / **Deny** on the
-  agent's card in the needs-you band.
-- Answering there releases the run immediately. The terminal never prompts.
-- If nobody answers in time, the hold lapses and the session falls back to
-  asking in its terminal exactly as it does without the bridge — the card then
-  reads **Waits for a permission** until the prompt is answered. With a Claude
-  Code that does not report its status, that is up to 15 minutes, answered or not
-  (see [How a session's status is known](#how-a-sessions-status-is-known)).
-- The standing rule for future runs is offered beside that only when the bridge
-  can name the call the prompt is about, which it can when it held that call.
-  The terminal notice fires once when a prompt opens and never when it is
-  answered, and the trail's own pending tool call is reconstructed separately —
-  so without a name, the rule would be written for whichever tool the trail
-  happens to show, not the one on screen.
+This opens Kontor in your default browser and pairs it for a year. Use
+`kontor open --print` to get the link instead, for another browser or a machine
+without one; it works once, for one minute. Add `--url` when Kontor listens on
+another address than `http://127.0.0.1:13120`. A browser that is not paired shows
+the prompt with the command to run and no buttons. Use `127.0.0.1`, not
+`localhost`: a page opened as `localhost` cannot be paired and links to the right
+address. Neither can one opened over plain `http` from another machine; that needs
+`https`. The desktop app pairs itself,
+and with a login configured (`auth.mode` = `plugin`) being signed in is enough.
+[Security](security.md#who-may-answer-a-permission-prompt) says what pairing
+protects against and what it does not.
 
-**Questions are answered the same way.** The `PreToolUse` entry also covers
-`AskUserQuestion`. For an armed session the dashboard holds that call for up to
-590 seconds and shows the questions as an answer card in the needs-you list. Your
-answer goes back to Claude Code as the tool's answers, so the terminal never
-opens its question screen. **Skip** tells the agent you declined to answer.
-Unanswered, the hold lapses and the session asks in its terminal as before. An
-installation from before this change registered the entry without
-`AskUserQuestion`; Settings › Integrations › Claude Code hooks then reads *Installed by an
-older version* — click **Update hooks** (or re-run `kontor hooks install`) and
-restart the session.
+With both in place:
 
-**Your own deny rules stay the floor.** A hook answering "allow" short-circuits
-Claude Code's permission evaluation entirely, deny rules included — so the bridge
-checks them first. When a held call is covered by a `permissions.deny` entry in
-your user or project `settings.json`, the card shows the rule instead of an
-**Allow** button and only **Deny** is offered. The server refuses an allow for
-such a call regardless of what the client sends. A rule shape the bridge cannot
-parse is treated as a match: it declines to offer rather than release something
-it did not understand.
+- Claude Code calls the hook when it is about to ask, after its own rules decided
+  nothing. Its terminal prompt opens at the same time, and the needs-you list, the
+  agent dialog and Fleet show the same prompt with the complete tool call, its
+  folder, and **Allow** / **Deny**.
+- Whichever side answers first counts. An answer in the browser closes the
+  terminal prompt; an answer in the terminal, or `Esc`, removes the item from the
+  dashboard within about a second. An answer that comes too late says so.
+- The prompt stays answerable in the dashboard for as long as it stands in the
+  terminal, up to about ten minutes. After that the item reads **Waits for a
+  permission** until it is answered there.
+- A background subagent's terminal prompt waits for the hook, so it is offered
+  here for 25 seconds only and then opens in the terminal. The same limit applies
+  to a Claude Code too old to write its status to disk.
+- A call that contains invisible characters shows them as `\u{…}` and says so, and
+  a call too long for its box says that there is more below.
+- Several prompts of one session are answered one by one, at most 8 per session
+  and 64 in total; any more stay in their terminals.
+- **Allow** covers this one call. There is no "always allow" here, and no way to
+  change the call; use the terminal for both.
 
-**Under `auth.mode=none` the bridge answers questions only.** That mode
-drops JWT, leaving loopback and an `Origin` header any non-browser process sets
-for itself — so "a human decided" would reduce to "any local process decided",
-while a hook allow short-circuits Claude Code's own evaluation. The respond
-endpoint is therefore not mounted and no tool call is held: permission prompts
-stay in the session's terminal, and the dashboard still reports that one is
-waiting there. Arming still works, for `AskUserQuestion` alone: an answer there
-does what typing it in the terminal does, the same reach
-`/api/agents/{pid}/answer-question` already has in that mode.
+**Questions are answered the same way.** `AskUserQuestion` shows as an answer card
+in the needs-you list, and your answer goes back to Claude Code as the tool's
+answers. **Skip** tells the agent you did not answer. Answering a question needs
+no pairing: it lets no tool run.
 
-The lapse is the important property: the hook answers "no decision", never
-"allow". A dashboard that is stopped, slow, or unreachable, a missing secret, a
-machine without `curl` — every one of those paths degrades to the behaviour you
-have today. Nothing is approved because something failed.
+**What stays in the terminal.** Approving a plan (`ExitPlanMode`), because that
+dialog also asks which mode to go on in, and Claude Code ignores a plain allow for
+it. `claude -p` and SDK sessions have no terminal prompt and are never held.
+
+**Your own deny rules stay the floor.** Claude Code applies them before it asks.
+As a second line, a held call covered by a `permissions.deny` entry in your user
+or project `settings.json` shows that rule and offers only **Deny**, and the
+server refuses an allow for it regardless of what the client sends. A rule shape
+the bridge cannot parse is treated as a match.
+
+Without an answer the hook says "no decision", never "allow". A dashboard that is
+stopped, slow, or unreachable, a missing secret, a machine without `curl` — every
+one of those leaves you with the terminal prompt you have without the bridge.
+Nothing is approved because something failed. Only a background subagent's prompt
+can be late, because it waits for the hook: by up to 30 seconds when Kontor accepts
+the call and then hangs, and not at all when Kontor is stopped.
 
 The hook authenticates with the secret in `~/.claude/kontor-hooks-secret`
 (mode `0600`, generated on first boot). It is deliberately not written into
-`settings.json`, which is a file people share and check in.
+`settings.json`, which is a file people share and check in. In the other
+direction, the script prints an answer only when it is signed with
+`~/.claude/kontor-pairing-secret` for that very prompt, so another program on
+Kontor's port cannot approve anything. Both are read from the home directory of
+the user running the session: a Kontor running under another home has to share them.
 
 Why hooks rather than ACP or the MCP endpoint: both of those are established
 when a session **starts**, so they cannot reach a session that is already

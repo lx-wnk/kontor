@@ -1,7 +1,10 @@
 package config
 
 import (
+	"crypto/rand"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -12,6 +15,11 @@ import (
 
 // maxConfigFileBytes caps both the read response and the accepted write payload.
 const maxConfigFileBytes = 1 * 1024 * 1024 // 1 MB
+
+var (
+	errTooLarge = errors.New("file exceeds 1 MB limit")
+	errModified = errors.New("file modified since it was loaded")
+)
 
 type fileResponse struct {
 	Path     string `json:"path"`
@@ -51,16 +59,15 @@ func (h *Handler) File(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	info, err := os.Stat(canon) // #nosec G703 -- canon passed resolveEditable, the allow-list of editable files
-	if err != nil {
+	data, info, err := readEditable(canon)
+	if errors.Is(err, os.ErrNotExist) {
 		http.Error(w, "file not found", http.StatusNotFound)
 		return
 	}
-	if info.Size() > maxConfigFileBytes {
+	if errors.Is(err, errTooLarge) {
 		http.Error(w, "file exceeds 1 MB limit", http.StatusRequestEntityTooLarge)
 		return
 	}
-	data, err := os.ReadFile(canon) // #nosec G703 -- canon passed resolveEditable, the allow-list of editable files
 	if err != nil {
 		http.Error(w, "read failed", http.StatusInternalServerError)
 		return
@@ -102,30 +109,16 @@ func (h *Handler) SaveFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	info, err := os.Stat(canon)
-	if err != nil {
+	newInfo, err := writeEditable(canon, []byte(req.Content), req.BaseMTime)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
 		http.Error(w, "file not found", http.StatusNotFound)
 		return
-	}
-	// Optimistic concurrency: reject if the file changed since the client loaded
-	// it. baseMtime == 0 opts out of the check (e.g. force save).
-	if req.BaseMTime != 0 && info.ModTime().Unix() != req.BaseMTime {
+	case errors.Is(err, errModified):
 		http.Error(w, "file modified since it was loaded", http.StatusConflict)
 		return
-	}
-
-	mode := info.Mode().Perm()
-	if mode == 0 {
-		mode = 0o644
-	}
-	if err := atomicWrite(canon, []byte(req.Content), mode); err != nil {
+	case err != nil:
 		http.Error(w, "write failed", http.StatusInternalServerError)
-		return
-	}
-
-	newInfo, err := os.Stat(canon)
-	if err != nil {
-		http.Error(w, "stat after write failed", http.StatusInternalServerError)
 		return
 	}
 	writeJSON(w, filePutResponse{
@@ -157,7 +150,9 @@ func (h *Handler) editableFiles(scope cmdscope.Scope) map[string]string {
 		if path == "" || !cmdscope.IsEditableSource(source) {
 			return
 		}
-		if c, err := canonical(path); err == nil {
+		// Every editable file is Markdown. A symlink in a project, which an agent
+		// can create, must not turn another file (a key, Kontor's own secrets) into one.
+		if c, err := canonical(path); err == nil && filepath.Ext(c) == ".md" {
 			out[c] = source
 		}
 	}
@@ -184,27 +179,70 @@ func canonical(path string) (string, error) {
 	return filepath.EvalSymlinks(abs)
 }
 
-// atomicWrite writes data to a temp file in the target's directory, fsyncs via
-// close, restores the original mode, then renames over the target so a reader
-// never observes a partial file.
-func atomicWrite(path string, data []byte, mode os.FileMode) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".config-edit-*.tmp")
+// readEditable reads the file resolveEditable allowed. The path can have been
+// swapped since, so the open itself refuses a symlink, and everything else is
+// asked of the open file. A folder swapped above it leads at most to another
+// Markdown file, which the allow-list permits through a symlink anyway.
+func readEditable(canon string) ([]byte, os.FileInfo, error) {
+	f, info, err := cmdscope.OpenRegular(canon)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }() // no-op once the rename succeeds
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxConfigFileBytes+1))
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(data) > maxConfigFileBytes {
+		return nil, nil, errTooLarge
+	}
+	return data, info, nil
+}
 
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
+// writeEditable replaces the file resolveEditable allowed: a temp file renamed
+// over it, so a reader never observes a partial file. It works on the opened
+// folder, so the entry it checks is the one it replaces even when the path is
+// swapped meanwhile. A baseMTime other than 0 must match the file's.
+func writeEditable(canon string, data []byte, baseMTime int64) (os.FileInfo, error) {
+	dir, err := os.OpenRoot(filepath.Dir(canon))
+	if err != nil {
+		return nil, err
 	}
-	if err := tmp.Close(); err != nil {
-		return err
+	defer dir.Close()
+	name := filepath.Base(canon)
+	info, err := dir.Lstat(name)
+	if err != nil {
+		return nil, err
 	}
-	if err := os.Chmod(tmpName, mode); err != nil {
-		return err
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file", canon)
 	}
-	return os.Rename(tmpName, path)
+	if baseMTime != 0 && info.ModTime().Unix() != baseMTime {
+		return nil, errModified
+	}
+	mode := info.Mode().Perm()
+	if mode == 0 {
+		mode = 0o644
+	}
+
+	tmpName := ".config-edit-" + rand.Text() + ".tmp"
+	tmp, err := dir.OpenFile(tmpName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = dir.Remove(tmpName) }() // no-op once the rename succeeds
+	_, err = tmp.Write(data)
+	if err == nil {
+		err = tmp.Chmod(mode)
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = dir.Rename(tmpName, name)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return dir.Lstat(name)
 }

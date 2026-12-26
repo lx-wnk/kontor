@@ -89,7 +89,7 @@ function send() {
     </fieldset>
 
     <p v-if="question.source === 'hook'" class="text-[0.6875rem] text-fg-faint">
-      If nobody answers here, the session asks in its terminal.
+      You can also answer it in the session's terminal.
     </p>
 
     <div class="flex items-center gap-2 flex-wrap">

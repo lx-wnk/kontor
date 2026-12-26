@@ -178,3 +178,28 @@ func TestCommands_InteractiveBuiltinsReachTheClient(t *testing.T) {
 	require.False(t, interactive["/compact"], "/compact writes to the transcript")
 	require.False(t, interactive["/help"], "the dashboard answers /help itself")
 }
+
+// A listed file can be swapped for a symlink before it is read.
+func TestReadersRefuseASwappedFile(t *testing.T) {
+	dir := t.TempDir()
+	secret := filepath.Join(dir, "secret")
+	if err := os.WriteFile(secret, []byte("---\ndescription: top secret\n---\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "x.md")
+	if err := os.Symlink(secret, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, source := range []string{"user", "project"} {
+		if body, fm := readCommandBody(link, source); body != "" || fm.Description != "" {
+			t.Errorf("%s command: read %q", source, body)
+		}
+		if fm := parseFrontmatterFile(link, source); fm.Description != "" {
+			t.Errorf("%s frontmatter: read %q", source, fm.Description)
+		}
+	}
+	// A plugin may ship symlinks.
+	if fm := parseFrontmatterFile(link, "plugin:x"); fm.Description != "top secret" {
+		t.Errorf("plugin frontmatter = %q", fm.Description)
+	}
+}

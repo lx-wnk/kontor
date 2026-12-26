@@ -45,7 +45,8 @@ Go modules. Entrypoint: `server/cmd/serve/main.go` (cobra CLI, delegates composi
 | `channel/` | Channel discovery + proxy to per-agent MCP stdio server |
 | `capability/` | Permission/grant resolution, decision engine for grantable capabilities across spawn/server/hook enforcement points |
 | `memory/` | System memory store (spaces, entries, retrieval engine) with capability gates and ranked FTS5 search |
-| `askgate/` | Permission-prompt hold-and-answer bridge, shared with PreToolUse hook asker pattern |
+| `askgate/` | Permission-prompt hold-and-answer store, shared by the `PermissionRequest` hook and the server asker |
+| `pairing/` | Which browser may answer a permission prompt when no login is configured (`kontor open`) |
 | `serverask/` | Server-enforcer asker implementation; surfaces unanswered capability asks to dashboard for human decision |
 | `channelconfig/` | Builds dashboard-channel MCP config for spawned agents |
 | `refine/` | Refinement chat repo + spawner |
