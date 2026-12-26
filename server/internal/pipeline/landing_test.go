@@ -649,6 +649,22 @@ func TestDiscardTask_BringsEverythingBack(t *testing.T) {
 	requireRefusal(t, err, "unavailable", "git branch feat/task-restored "+result.RecoveryRef)
 }
 
+// Git speaks the user's language, and "is not a working tree" is read from its output.
+func TestDiscardTask_WorktreeRemovedWithATranslatedGit(t *testing.T) {
+	seen := filepath.Join(t.TempDir(), "removed")
+	stubGit(t, `if [ "$1 $2" = "worktree remove" ] && [ -e `+seen+` ] && [ "$LC_ALL" != C ]; then echo "fatal: kein Arbeitsverzeichnis" >&2; exit 128; fi`)
+	l := newLandingLab(t)
+	task := l.task("task")
+	l.git(l.repoDir, "worktree", "remove", *task.WorktreePath)
+	require.NoError(t, os.WriteFile(seen, nil, 0o600))
+
+	result, err := l.discard(task)
+	require.NoError(t, err)
+	require.Empty(t, result.Kept)
+	require.Nil(t, l.reload(task).WorktreePath)
+	require.False(t, l.hasBranch("feat/task"))
+}
+
 func TestDiscardTask_CommittedWork(t *testing.T) {
 	arrange := map[string]func(l *landingLab, task *ent.Task){
 		"clean worktree":           func(*landingLab, *ent.Task) {},
@@ -692,6 +708,29 @@ func (l *landingLab) setStage(task *ent.Task, stage string) {
 	l.t.Helper()
 	_, err := l.tasks.Update(context.Background(), task.ID, repo.UpdateTaskInput{CurrentStage: &stage})
 	require.NoError(l.t, err)
+}
+
+// Kontor offers no second click for what stayed; the guide names these steps.
+func TestDiscardTask_LockedWorktreeCanBeRemovedLater(t *testing.T) {
+	l := newLandingLab(t)
+	task := l.task("task")
+	l.write(*task.WorktreePath, "new.txt", "new")
+	l.git(l.repoDir, "worktree", "lock", *task.WorktreePath)
+
+	result, err := l.discard(task)
+	require.NoError(t, err)
+	require.Len(t, result.Kept, 1)
+	require.Contains(t, result.Kept[0], "locked")
+	require.DirExists(t, *task.WorktreePath)
+
+	// The Worktree panel's Remove: refused while there are changes, then confirmed.
+	worktrees := services.NewWorktreeManager(l.tasks)
+	l.git(l.repoDir, "worktree", "unlock", *task.WorktreePath)
+	require.ErrorIs(t, worktrees.RemoveWorktree(context.Background(), task.ID, false), services.ErrWorktreeDirty)
+	require.NoError(t, worktrees.RemoveWorktree(context.Background(), task.ID, true))
+	require.NoDirExists(t, *task.WorktreePath)
+	require.Nil(t, l.reload(task).WorktreePath)
+	l.git(l.repoDir, "branch", "-D", "feat/task")
 }
 
 // Without a recovery copy nothing may go.

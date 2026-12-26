@@ -56,16 +56,36 @@ func NewRunner() *Runner {
 // Output runs git in cwd and returns stdout only — for read-only inspection
 // where stderr noise would corrupt the parsed value.
 func (r *Runner) Output(ctx context.Context, cwd string, args ...string) (string, error) {
-	return r.run(ctx, cwd, false, args...)
+	return r.run(ctx, cwd, false, nil, args...)
 }
 
 // Combined runs git in cwd and returns stdout+stderr merged — for mutations
 // where the error message must surface git's diagnostics.
 func (r *Runner) Combined(ctx context.Context, cwd string, args ...string) (string, error) {
-	return r.run(ctx, cwd, true, args...)
+	return r.run(ctx, cwd, true, nil, args...)
 }
 
-func (r *Runner) run(ctx context.Context, cwd string, combined bool, args ...string) (string, error) {
+// Remove removes the worktree at path and returns git's output. A folder that is
+// already gone counts as removed.
+func (r *Runner) Remove(ctx context.Context, repoCwd, path string, force bool) (string, error) {
+	args := []string{"worktree", "remove"}
+	if force {
+		args = append(args, "--force")
+	}
+	// Git translates its messages, and one of them is read below.
+	out, err := r.run(ctx, repoCwd, true, []string{"LC_ALL=C"}, append(args, path)...)
+	if err == nil {
+		return out, nil
+	}
+	lower := strings.ToLower(out)
+	if strings.Contains(lower, "is not a working tree") || strings.Contains(lower, "no such file") {
+		_, _ = r.Combined(ctx, repoCwd, "worktree", "prune")
+		return out, nil
+	}
+	return out, err
+}
+
+func (r *Runner) run(ctx context.Context, cwd string, combined bool, env []string, args ...string) (string, error) {
 	timeout := r.readTimeout
 	if combined {
 		timeout = r.mutationTimeout
@@ -76,7 +96,7 @@ func (r *Runner) run(ctx context.Context, cwd string, combined bool, args ...str
 	cmd := exec.CommandContext(ctx, r.bin, args...)
 	cmd.Dir = cwd
 	// No terminal: a credential prompt would otherwise hang until the timeout.
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
 	if combined {
 		out, err := cmd.CombinedOutput()
 		return string(out), err
