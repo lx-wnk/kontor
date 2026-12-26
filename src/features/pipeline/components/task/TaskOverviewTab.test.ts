@@ -108,6 +108,12 @@ function mountTab(taskOverrides: Record<string, unknown> = {}, detailOverrides: 
 }
 
 describe('taskOverviewTab — cost', () => {
+  it('shows the budgets only when set', () => {
+    expect(mountTab({ costBudgetCents: 1250, tokenBudget: 2000 }).text()).toMatch(/Token Budget\s*2[.,]?000\s*Cost Budget\s*\$12\.50/)
+    expect(mountTab({ costBudgetCents: 0 }).text()).not.toContain('Budget')
+    expect(mountTab().text()).not.toContain('Budget')
+  })
+
   it('says when a part of the cost is unknown', () => {
     const text = (cents: number) => mountTab({}, { totalTokensUsed: ref(10), totalCostCents: ref(cents), totalCostUnknown: ref(true) }).text()
     expect(text(0)).toMatch(/Cost\s*\?/)

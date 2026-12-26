@@ -291,6 +291,13 @@ watch(
           {{ task.tokenBudget.toLocaleString() }}
         </dd>
       </div>
+      <div v-if="task.costBudgetCents" class="contents">
+        <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
+          Cost Budget
+        </dt><dd class="text-fg">
+          {{ formatCents(task.costBudgetCents) }}
+        </dd>
+      </div>
       <div v-if="task.parentTaskId" class="contents">
         <dt class="text-fg-mute text-[0.6875rem] uppercase tracking-[0.5px]">
           Parent
