@@ -97,6 +97,8 @@ describe('worktreePanel', () => {
       await flushPromises()
       expect(removeMock).not.toHaveBeenCalled()
       expect(wrapper.find('[data-testid="worktree-confirm-remove-btn"]').exists()).toBe(true)
+      // git counts a submodule with a commit of its own as one changed file
+      expect(wrapper.text()).toContain('Discard 3 uncommitted changes? If it has submodules, commits made only there are lost too.')
     })
 
     it('confirming the dirty prompt calls remove(true) and emits change', async () => {
