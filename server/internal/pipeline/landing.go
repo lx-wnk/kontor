@@ -226,9 +226,10 @@ func saveWork(ctx context.Context, task *ent.Task, work *taskwork.Work, ref stri
 	failed := func(err error) error {
 		return refuseLanding("Nothing was discarded, because Kontor could not save a recovery copy: %s", err)
 	}
-	commit := work.HeadSHA
+	commit, tree := work.HeadSHA, ""
 	if work.HasWorktree {
-		tree, err := checkpoint.WorkTree(ctx, work.Dir, nil)
+		var err error
+		tree, err = checkpoint.WorkTree(ctx, work.Dir, nil)
 		if err != nil {
 			return failed(err)
 		}
@@ -253,7 +254,14 @@ func saveWork(ctx context.Context, task *ent.Task, work *taskwork.Work, ref stri
 			}
 		}
 	}
-	// Writing a large tree takes a while; a commit made meanwhile is not in it.
+	// Writing a large tree takes a while; what is written or committed meanwhile is not in it.
+	if work.HasWorktree {
+		if again, err := checkpoint.WorkTree(ctx, work.Dir, nil); err != nil {
+			return failed(err)
+		} else if again != tree {
+			return staleWork()
+		}
+	}
 	if head, err := landingGit(ctx, task.Cwd, "rev-parse", "--verify", "refs/heads/"+work.Branch); err != nil {
 		return failed(err)
 	} else if head != work.HeadSHA {

@@ -710,6 +710,22 @@ func (l *landingLab) setStage(task *ent.Task, stage string) {
 	require.NoError(l.t, err)
 }
 
+// What is written while the copy is made would be in neither place.
+func TestDiscardTask_FileWrittenMeanwhile(t *testing.T) {
+	l := newLandingLab(t)
+	task := l.task("task")
+	l.write(*task.WorktreePath, "new.txt", "new")
+	work := l.work(task)
+	late := filepath.Join(*task.WorktreePath, "late.txt")
+	stubGit(t, `case "$*" in *commit-tree*) echo late > `+late+`;; esac`)
+
+	_, err := l.orch.DiscardTask(context.Background(), task.ID, work.HeadSHA, work.Revision)
+	requireRefusal(t, err, "stale", "changed since you looked")
+	require.FileExists(t, late)
+	require.NotContains(t, l.git(l.repoDir, "for-each-ref"), "refs/kontor")
+	l.requireNotLanded(task)
+}
+
 // Kontor offers no second click for what stayed; the guide names these steps.
 func TestDiscardTask_LockedWorktreeCanBeRemovedLater(t *testing.T) {
 	l := newLandingLab(t)
