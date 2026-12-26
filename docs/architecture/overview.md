@@ -100,7 +100,7 @@ See the ADRs for rationale:
 **Key design properties:**
 - NL→cron translation (`NLCron`) happens once, at schedule create/edit. The stored 5-field cron expression is what drives firing — deterministic and offline-safe.
 - **Skip-on-overlap:** if the prior task from a schedule is still in a non-terminal stage, the fire is skipped and `next_run_at` advances.
-- **Catchup policy:** `once` fires a single catch-up run after downtime; `none` skips missed windows. Both always advance `next_run_at`. Configurable globally via `scheduleCatchup` (pipeline_config) and overridable per schedule.
+- **Catchup policy:** `once` fires a single catch-up run after downtime; `none` skips missed windows and records the skip. A window is missed when it is more than two ticks (at least one minute) old, so a window picked up by the regular tick always fires. Both always advance `next_run_at`. Configurable globally via `scheduleCatchup` (pipeline_config) and overridable per schedule.
 
 See [ADR-0007 — Cron scheduling engine](adr/0007-cron-scheduling-engine.md) for the rationale behind the stored-expression design and the choice of `robfig/cron/v3`.
 

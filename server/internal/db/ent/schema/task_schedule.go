@@ -52,7 +52,8 @@ func (TaskSchedule) Fields() []ent.Field {
 		field.Time("next_run_at").Optional().Nillable(),
 		field.Time("last_run_at").Optional().Nillable(),
 		field.String("last_task_id").Optional().Nillable(),
-		// Fires refused because the previous run was still in flight.
+		// Fires refused because the previous run was still in flight, and
+		// windows missed while the app was not running.
 		field.Time("last_skipped_at").Optional().Nillable(),
 		field.Int("skipped_count").Default(0),
 
