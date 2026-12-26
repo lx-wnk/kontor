@@ -179,6 +179,16 @@ func TestGetChanges_KontorsSettingsFileDuringARun(t *testing.T) {
 	}
 }
 
+func TestGetChanges_RunOfAnEarlierStageIsStillOpen(t *testing.T) {
+	f := newChangesFixture(t)
+	task, _ := f.task("cancelled", "cancelled", "pipeline", true)
+	f.run(task, "implementation", "running")
+
+	discard := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)["actions"].(map[string]any)["discard"].(map[string]any)
+	require.Equal(t, false, discard["enabled"])
+	require.Contains(t, discard["reason"], "An agent is working")
+}
+
 func TestGetChanges_NotAvailable(t *testing.T) {
 	f := newChangesFixture(t)
 	check := func(task *ent.Task, reason string) {
