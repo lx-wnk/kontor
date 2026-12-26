@@ -125,7 +125,7 @@ function formatDelta(d: number | null): string {
       <div v-if="usageData" class="flex flex-col gap-1">
         <div v-for="win in usageData.windows" :key="win.key">
           {{ win.key === '5h' ? 'Session (5h)' : 'Weekly (7d)' }}:
-          {{ formatM(win.tokens) }} tokens · ${{ (win.costCents / 100).toFixed(2) }}
+          {{ formatM(win.tokens) }} tokens · {{ win.costUnknown ? '≥ ' : '' }}${{ (win.costCents / 100).toFixed(2) }}
           <span v-if="win.pct !== null"> · {{ Math.round(win.pct * 100) }}%</span>
         </div>
         <template v-if="(usageData.accounts?.length ?? 0) > 1">

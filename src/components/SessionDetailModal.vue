@@ -3,7 +3,7 @@ import type { OutputMessage } from '../types'
 import { nextTick, onUnmounted, ref, watch } from 'vue'
 import { toast } from '../composables/useToast'
 import { errorMessage } from '../utils/errorMessage'
-import { formatCost, formatRelativeThenDate, homeRelative, shortModel } from '../utils/format'
+import { COST_UNKNOWN_TITLE, formatCost, formatRelativeThenDate, homeRelative, shortModel } from '../utils/format'
 import AppModal from './ui/AppModal.vue'
 
 interface SessionInfo {
@@ -17,6 +17,7 @@ interface SessionInfo {
   totalInputTokens: number
   totalOutputTokens: number
   costEstimate: number
+  costUnknown: boolean
   isRunning: boolean
 }
 
@@ -162,7 +163,7 @@ async function resumeSession() {
         <div class="flex flex-wrap items-center gap-1.5">
           <code class="font-mono text-[0.6875rem] text-fg-mute truncate max-w-[280px]">{{ session ? shortenPath(session.projectPath) : '' }}</code>
           <span v-if="session?.model" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute uppercase tracking-wide font-mono">{{ shortModel(session.model) }}</span>
-          <span v-if="session && session.costEstimate > 0" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-success-text font-mono">{{ formatCost(session.costEstimate) }}</span>
+          <span v-if="session && (session.costEstimate > 0 || session.costUnknown)" :title="session.costUnknown ? COST_UNKNOWN_TITLE : undefined" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-success-text font-mono">{{ formatCost(session.costEstimate, session.costUnknown) }}</span>
           <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute">{{ formatRelativeThenDate(session.lastModified) }}</span>
           <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute font-mono" :title="session.sessionId">{{ session.sessionId.slice(0, 8) }}</span>
         </div>

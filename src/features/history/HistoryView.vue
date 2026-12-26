@@ -4,7 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import SessionDetailModal from '@/components/SessionDetailModal.vue'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useSessions } from '@/composables/useSessions'
-import { formatCost, formatRelativeThenDate } from '@/utils/format'
+import { COST_UNKNOWN_TITLE, formatCost, formatRelativeThenDate } from '@/utils/format'
 import { filterSessions, sessionOutcome, sessionWhere } from './historyRows'
 
 const { homedir: homeDir } = useServerConfig()
@@ -99,8 +99,8 @@ onUnmounted(() => {
             <td class="px-4 py-2 border-t border-line small muted max-sm:hidden">
               {{ formatRelativeThenDate(s.lastModified) }}
             </td>
-            <td class="px-4 py-2 border-t border-line k-mono small text-right">
-              {{ s.costEstimate > 0 ? formatCost(s.costEstimate) : '—' }}
+            <td class="px-4 py-2 border-t border-line k-mono small text-right" :title="s.costUnknown ? COST_UNKNOWN_TITLE : undefined">
+              {{ formatCost(s.costEstimate, s.costUnknown) }}
             </td>
             <td class="px-4 py-2 border-t border-line">
               <span class="k-pill" :class="`k-pill--${sessionOutcome(s).tone}`">{{ sessionOutcome(s).label }}</span>

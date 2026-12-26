@@ -41,8 +41,8 @@ describe('presetRange / presetHours', () => {
     expect(presetRange('all', new Date('2026-10-29'))).toEqual({ to: '2026-10-29' })
   })
 
-  it('7d reaches back seven days', () => {
-    expect(presetRange('7d', new Date('2026-10-29'))).toEqual({ from: '2026-10-22', to: '2026-10-29' })
+  it('7d is seven days, today included', () => {
+    expect(presetRange('7d', new Date('2026-10-29'))).toEqual({ from: '2026-10-23', to: '2026-10-29' })
   })
 
   it('maps presets to eval hours', () => {

@@ -102,7 +102,7 @@ defineExpose({ prefill: (t: string) => promptInputRef.value?.prefill(t) })
         <span class="mr-1" aria-hidden="true">{{ getIdentity(agent.projectPath).emoji }}</span>
         <span :id="`agent-modal-title-${agent.pid}`" class="font-semibold text-sm text-fg">{{ title ?? agent.projectName }}</span>
         <MachineBadge v-if="agent.machine" :machine="agent.machine" />
-        <span class="text-[0.6875rem] font-mono text-fg-mute whitespace-nowrap">{{ shortModel(agent.model ?? null) }} · {{ formatCost(agent.costEstimate) }} · {{ formatTokens(totalTokens) }} tok · {{ formatUptime(agent.uptime) }}</span>
+        <span class="text-[0.6875rem] font-mono text-fg-mute whitespace-nowrap">{{ shortModel(agent.model ?? null) }} · {{ formatCost(agent.costEstimate, agent.costUnknown) }} · {{ formatTokens(totalTokens) }} tok · {{ formatUptime(agent.uptime) }}</span>
         <!-- The breakdown behind the same affordance the card uses, instead of a
              token table nested two levels deep in a drawer. -->
         <span

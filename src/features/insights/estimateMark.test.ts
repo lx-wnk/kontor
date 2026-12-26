@@ -9,8 +9,8 @@ describe('estimateMark', () => {
   })
 
   it('marks an unknown model and names it', () => {
-    const m = estimateMark('cost_state', true)
-    expect(m.prefix).toBe('≈')
+    const m = estimateMark('estimate', true)
+    expect(m.srLabel).toBe('incomplete')
     expect(m.title).toContain('model')
   })
 

@@ -43,6 +43,19 @@ describe('useTodayCost', () => {
     wrapper.unmount()
   })
 
+  it('asks for the local day', async () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    vi.setSystemTime(new Date('2026-12-26T02:00:00Z'))
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ totalUsd: 1, costUnknown: true }) })
+    vi.stubGlobal('fetch', fetchMock)
+    const { result, wrapper } = withSetup(() => useTodayCost())
+    await result.refresh()
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/cost/summary?from=2026-12-25&to=2026-12-25')
+    expect(result.costUnknown.value).toBe(true)
+    wrapper.unmount()
+    vi.unstubAllEnvs()
+  })
+
   it('defaults to 0 when totalUsd is absent from the response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) }))
     const { result, wrapper } = withSetup(() => useTodayCost())

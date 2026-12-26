@@ -6,6 +6,8 @@ export interface WindowData {
   key: string
   tokens: number
   costCents: number
+  /** costCents leaves out usage of a model without a price. */
+  costUnknown?: boolean
   budgetTokens: number | null
   pct: number | null
 }

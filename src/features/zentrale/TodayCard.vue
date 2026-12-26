@@ -4,19 +4,19 @@ import { useIntervalFn } from '@vueuse/core'
 import { onMounted, ref } from 'vue'
 import { useTodayCost } from '@/composables/useTodayCost'
 import { fetchSummary } from '@/features/insights'
-import { formatCost, formatTokens } from '@/utils/format'
+import { COST_UNKNOWN_TITLE, formatCost, formatTokens } from '@/utils/format'
+import { localDay } from '@/utils/localDay'
 
 // Matches the server's cost re-scan cadence (useTodayCost).
 const REFRESH_MS = 5 * 60 * 1000
 
 // Cost comes from the status bar's own source, so the two never disagree on one screen.
-const { todayUsd, start } = useTodayCost()
+const { todayUsd, costUnknown, start } = useTodayCost()
 const summary = ref<InsightsSummary | null>(null)
 const failed = ref(false)
 
 async function load() {
-  // The server keys days in UTC, as presetRange does.
-  const day = new Date().toISOString().slice(0, 10)
+  const day = localDay()
   try {
     summary.value = await fetchSummary({ from: day, to: day })
     failed.value = false
@@ -42,8 +42,8 @@ useIntervalFn(load, REFRESH_MS)
     </div>
     <div v-if="summary" class="k-card__body stats">
       <div>
-        <div data-testid="zentrale-today-cost" class="title mono">
-          {{ todayUsd === null ? '—' : formatCost(todayUsd) }}
+        <div data-testid="zentrale-today-cost" class="title mono" :title="costUnknown ? COST_UNKNOWN_TITLE : undefined">
+          {{ todayUsd === null ? '—' : formatCost(todayUsd, costUnknown) }}
         </div>
         <div class="small text-fg-mute">
           Cost
@@ -70,7 +70,7 @@ useIntervalFn(load, REFRESH_MS)
       {{ failed ? 'Today\'s numbers could not be loaded.' : 'Loading today\'s numbers…' }}
     </p>
     <p v-if="summary?.previous" class="today__foot small text-fg-mute">
-      {{ formatCost(summary.previous.costUsd) }} yesterday
+      {{ formatCost(summary.previous.costUsd, summary.previous.unknownCost > 0) }} yesterday
     </p>
   </section>
 </template>

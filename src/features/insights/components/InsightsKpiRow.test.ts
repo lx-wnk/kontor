@@ -11,6 +11,7 @@ function totals(over: Partial<InsightsTotals> = {}): InsightsTotals {
     sessions: 10,
     estimated: 0,
     legacy: 0,
+    unknownCost: 0,
     ...over,
   }
 }
@@ -22,6 +23,13 @@ describe('insightsKpiRow', () => {
   it('hides delta when previous is null', () => {
     const w = mount(InsightsKpiRow, { props: { summary: summary(null) } })
     expect(w.text()).not.toMatch(/[▲▼]/)
+  })
+
+  it('says that a part of the cost is missing', () => {
+    const w = mount(InsightsKpiRow, { props: { summary: summary(null, totals({ estimated: 3, unknownCost: 2 })) } })
+    expect(w.get('[data-testid="kpi-cost"]').text()).toContain('≥ $11.20')
+    expect(w.get('[data-testid="kpi-cost"]').text()).not.toContain('≈')
+    expect(w.get('[data-testid="kpi-unknown-cost"]').text()).toContain('2 sessions used a model without a known price')
   })
 
   it('hides delta when the previous value is 0', () => {

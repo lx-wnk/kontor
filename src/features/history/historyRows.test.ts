@@ -14,6 +14,7 @@ function session(over: Partial<SessionInfo> = {}): SessionInfo {
     totalInputTokens: 0,
     totalOutputTokens: 0,
     costEstimate: 0,
+    costUnknown: false,
     isRunning: false,
     ...over,
   }

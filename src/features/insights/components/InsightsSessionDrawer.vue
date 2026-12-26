@@ -90,7 +90,7 @@ const stamp = (iso: string | null) => iso ? iso.replace('T', ' ').slice(0, 16) :
               Cost
             </dt>
             <dd data-testid="drawer-cost" :title="costMark.title">
-              {{ costMark.prefix }}<span v-if="costMark.srLabel" class="sr-only">{{ costMark.srLabel }}</span>{{ formatCost(row.costUsd) }}
+              {{ costMark.prefix }}<span v-if="costMark.srLabel" class="sr-only">{{ costMark.srLabel }}</span>{{ formatCost(row.costUsd, row.costUnknownModel) }}
             </dd>
           </div>
           <div>

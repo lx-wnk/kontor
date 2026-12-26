@@ -1,4 +1,5 @@
 import { MAX_LOOKBACK_HOURS } from '@/utils/evalMetrics'
+import { lastDays, localDay } from '@/utils/localDay'
 
 // Hand-kept parity with server/internal/api/insights/handler.go.
 export type CostSource = 'cost_state' | 'estimate' | 'legacy'
@@ -19,6 +20,8 @@ export interface InsightsTotals {
   sessions: number
   estimated: number
   legacy: number
+  /** Sessions with usage of a model without a price, which costUsd leaves out. */
+  unknownCost: number
 }
 
 export interface InsightsSummary {
@@ -72,15 +75,9 @@ export interface InsightsSessionsQuery {
 }
 
 const PRESET_DAYS: Record<Exclude<Preset, 'all'>, number> = { '7d': 7, '30d': 30, '90d': 90 }
-const DAY_MS = 86_400_000
-
-const isoDay = (d: Date): string => d.toISOString().slice(0, 10)
 
 export function presetRange(p: Preset, today: Date): { from?: string, to: string } {
-  const to = isoDay(today)
-  if (p === 'all')
-    return { to }
-  return { from: isoDay(new Date(today.getTime() - PRESET_DAYS[p] * DAY_MS)), to }
+  return p === 'all' ? { to: localDay(today) } : lastDays(PRESET_DAYS[p], today)
 }
 
 export function presetHours(p: Preset): number {

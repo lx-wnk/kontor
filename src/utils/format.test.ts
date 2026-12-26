@@ -80,6 +80,11 @@ describe('formatTokens', () => {
 })
 
 describe('formatCost', () => {
+  it('says when a part of the cost is unknown', () => {
+    expect(formatCost(1.5, true)).toBe('≥ $1.50')
+    expect(formatCost(0, true)).toBe('?')
+  })
+
   it('returns em-dash for 0', () => {
     expect(formatCost(0)).toBe('—')
   })

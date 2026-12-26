@@ -62,6 +62,26 @@ beforeEach(() => {
 })
 
 describe('costAnalyticsView', () => {
+  it('draws a slot for every day of the period, with or without usage', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => richApiResponse }))
+    const wrapper = mount(CostAnalyticsView, { props: { from: '2026-05-03', to: '2026-06-02' } })
+    await flushPromises()
+    const titles = wrapper.findAll('svg rect title').map(t => t.element.textContent)
+    expect(new Set(titles.map(t => t!.slice(0, 10))).size).toBe(31)
+  })
+
+  it('asks for seven local days, today included', async () => {
+    vi.stubEnv('TZ', 'Asia/Tokyo')
+    vi.useFakeTimers({ now: new Date('2026-06-01T20:00:00Z'), toFake: ['Date'] })
+    const mockFetch = vi.fn().mockResolvedValue({ ok: true, json: async () => emptyApiResponse })
+    vi.stubGlobal('fetch', mockFetch)
+    const wrapper = mount(CostAnalyticsView)
+    await wrapper.findAll('button').find(b => b.text() === '7d')!.trigger('click')
+    expect(String(mockFetch.mock.calls.at(-1)![0])).toContain('from=2026-05-27&to=2026-06-02')
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
   it('follows page filters: sends project and hides its own range bar', async () => {
     const mockFetch = vi.fn().mockResolvedValue({ ok: true, json: async () => emptyApiResponse })
     vi.stubGlobal('fetch', mockFetch)

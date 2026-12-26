@@ -112,7 +112,7 @@ provide(PENDING_PERMISSIONS, pendingPermissions)
 const { items: permissionItems, approve: approvePermission, deny: denyPermission, decide: decidePermission } = pendingPermissions
 // Today's persisted spend — reuses the shared cost-summary logic so the footer
 // and Cost view agree. Distinct from totalCost (cost of agents running now).
-const { todayUsd, start: startTodayCost } = useTodayCost()
+const { todayUsd, costUnknown: todayCostUnknown, start: startTodayCost } = useTodayCost()
 
 const { marks, baseline, start: startMarks } = useAttentionMarks()
 // Ranked once per tick and provided, so every queue and the hub core share one ranking instead of re-ranking per SSE tick.
@@ -190,7 +190,7 @@ const costDelta = computed(() => {
   return last.cost - baseline.cost
 })
 
-const todayCostLabel = computed(() => (todayUsd.value === null ? '—' : formatCost(todayUsd.value)))
+const todayCostLabel = computed(() => (todayUsd.value === null ? '—' : formatCost(todayUsd.value, todayCostUnknown.value)))
 
 const showSpawnDialog = ref(false)
 const activeConceptTask = ref<PipelineTask | null>(null)
