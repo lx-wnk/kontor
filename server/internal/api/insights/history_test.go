@@ -15,6 +15,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/history"
+	"github.com/lx-wnk/kontor/server/internal/parser"
 )
 
 func sid(n int) string { return fmt.Sprintf("11111111-2222-3333-4444-%012d", n) }
@@ -135,5 +136,45 @@ func TestHistory_ShowsASessionTheImporterHasNotRead(t *testing.T) {
 	}
 	if ids, _ := historyIDs(t, h, "q=ROUTER"); len(ids) != 1 || ids[0] != sid(2) {
 		t.Errorf("search: %v", ids)
+	}
+}
+
+// A stored session that was resumed and has just ended belongs on top before the next scan.
+func TestHistory_ResumedSessionMovesUpBeforeTheNextScan(t *testing.T) {
+	resumed, other, untouched, rescan := row(sid(1), "2026-10-01", 1), row(sid(2), "2026-10-20", 1), row(sid(3), "2026-10-02", 1), row(sid(4), "2026-10-03", 1)
+	resumed.SourceMtime = day("2026-10-01").UnixNano()
+	untouched.SourceMtime = day("2026-10-21").UnixNano()
+	rescan.SourceMtime = 0 // reset by a migration: says nothing about the file
+	h, projects := historySetup(t, nil, nil, resumed, other, untouched, rescan)
+	for id, d := range map[string]string{sid(1): "2026-10-22", sid(3): "2026-10-21", sid(4): "2026-10-23"} {
+		writeTranscript(t, projects, id, `{"cwd":"/work/acme"}`+"\n", day(d))
+	}
+
+	ids, got := historyIDs(t, h, "")
+	if fmt.Sprint(ids) != fmt.Sprint([]string{sid(1), sid(2), sid(4), sid(3)}) || got.Rows[0].RecordedAt != "2026-10-22T10:00:00Z" {
+		t.Fatalf("ids = %v, first ended %s", ids, got.Rows[0].RecordedAt)
+	}
+}
+
+func TestHistory_SessionIDMatchesFromItsStart(t *testing.T) {
+	h, _ := historySetup(t, nil, nil, row(sid(42), "2026-10-20", 1))
+	for q, want := range map[string]int{"1111": 1, "42": 0} {
+		if ids, _ := historyIDs(t, h, "q="+q); len(ids) != want {
+			t.Errorf("q=%s: %d rows, want %d", q, len(ids), want)
+		}
+	}
+}
+
+func TestDescribeNew_StopsWhenTheRequestIsGone(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	calls := 0
+	h := NewHandler(nil).WithPreview(func(context.Context, parser.SessionFile) (repo.AgentCostRow, error) {
+		calls++
+		cancel()
+		return repo.AgentCostRow{}, nil
+	})
+	h.describeNew(ctx, []historyRow{{HasTranscript: true}, {HasTranscript: true}}, nil)
+	if calls != 1 {
+		t.Fatalf("read %d transcripts for an abandoned request, want 1", calls)
 	}
 }

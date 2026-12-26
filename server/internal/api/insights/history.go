@@ -88,7 +88,10 @@ func (h *Handler) pastSessions(ctx context.Context, query string, live map[strin
 		known[s.SessionID] = true
 		// Old Claude versions kept subagent logs (agent-….jsonl) next to the sessions; those are no sessions.
 		if !live[s.SessionID] && parser.IsSessionID(s.SessionID) {
-			_, onDisk := files[s.SessionID]
+			f, onDisk := files[s.SessionID]
+			if onDisk && s.sourceMtime != 0 && f.ModTime.UnixNano() > s.sourceMtime {
+				s.RecordedAt = f.ModTime.UTC().Format(time.RFC3339) // went on after the last import
+			}
 			rows = append(rows, historyRow{sessionRow: s, HasTranscript: onDisk})
 		}
 	}
@@ -104,7 +107,7 @@ func (h *Handler) pastSessions(ctx context.Context, query string, live map[strin
 		h.describeNew(ctx, rows, files)
 		needle := strings.ToLower(query)
 		rows = slices.DeleteFunc(rows, func(r historyRow) bool {
-			return !slices.ContainsFunc([]string{r.Title, r.ProjectName, r.ProjectPath, r.SessionID}, func(field string) bool {
+			return !strings.HasPrefix(r.SessionID, needle) && !slices.ContainsFunc([]string{r.Title, r.ProjectName, r.ProjectPath}, func(field string) bool {
 				return strings.Contains(strings.ToLower(field), needle)
 			})
 		})
@@ -132,6 +135,9 @@ func (h *Handler) describeNew(ctx context.Context, rows []historyRow, files map[
 		return
 	}
 	for i := range rows {
+		if ctx.Err() != nil {
+			return // nobody waits for the answer
+		}
 		if rows[i].CostSource != "" || !rows[i].HasTranscript {
 			continue
 		}

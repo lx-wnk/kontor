@@ -87,6 +87,7 @@ type sessionRow struct {
 	LinesAdded          int                `json:"linesAdded"`
 	LinesRemoved        int                `json:"linesRemoved"`
 	ModelCosts          map[string]float64 `json:"modelCosts"`
+	sourceMtime         int64              // transcript mtime at import, unix nanoseconds; 0 when unknown
 }
 
 type sessionsResponse struct {
@@ -247,7 +248,7 @@ SELECT session_id, COALESCE(title, ''), COALESCE(NULLIF(project_path, ''), 'unkn
        COALESCE(cost_unknown_model, 0), COALESCE(agent_ms, 0), COALESCE(agent_time_source, ''),
        COALESCE(input_tokens, 0), COALESCE(output_tokens, 0), COALESCE(cache_read_tokens, 0),
        COALESCE(cache_creation_tokens, 0), COALESCE(turns, 0), COALESCE(lines_added, 0),
-       COALESCE(lines_removed, 0), model_costs
+       COALESCE(lines_removed, 0), model_costs, COALESCE(source_mtime, 0)
 FROM agent_cost_trends
 WHERE ` + where + `
 ORDER BY ` + sortExpr + ` ` + order + `, session_id ASC
@@ -265,7 +266,7 @@ LIMIT ? OFFSET ?`
 		if err := rs.Scan(&s.SessionID, &s.Title, &s.ProjectPath, &s.ProjectName, &s.Model, &started, &recorded,
 			&s.CostUSD, &s.CostSource, &s.CostUnknownModel, &s.AgentMs, &s.AgentTimeSource, &s.InputTokens,
 			&s.OutputTokens, &s.CacheReadTokens, &s.CacheCreationTokens, &s.Turns, &s.LinesAdded,
-			&s.LinesRemoved, &costs); err != nil {
+			&s.LinesRemoved, &costs, &s.sourceMtime); err != nil {
 			return nil, 0, err
 		}
 		s.StartedAt = rfc3339Ptr(started)

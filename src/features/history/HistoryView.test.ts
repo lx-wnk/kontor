@@ -131,4 +131,17 @@ describe('sessionDetailModal', () => {
     expect(fetch).not.toHaveBeenCalled()
     w.unmount()
   })
+
+  it('offers no resume without a folder to resume in, but still shows the transcript', async () => {
+    const w = await mountModal(row({ cwd: '' }))
+    expect(w.find('footer').exists()).toBe(false)
+    expect(fetch).toHaveBeenCalled()
+    w.unmount()
+  })
+
+  it('marks an estimated cost as the table does', async () => {
+    const w = await mountModal(row({ costSource: 'estimate', costUsd: 5.2 }))
+    expect(w.get('[data-testid="session-cost"]').text()).toContain('≈')
+    w.unmount()
+  })
 })

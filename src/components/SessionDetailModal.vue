@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { OutputMessage } from '../types'
 import type { HistorySessionRow } from '@/features/history/historyApi'
-import { nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { estimateMark } from '@/features/insights'
 import { toast } from '../composables/useToast'
 import { errorMessage } from '../utils/errorMessage'
 import { formatCost, formatRelativeThenDate, homeRelative, shortModel } from '../utils/format'
@@ -15,6 +16,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ close: [], resumed: [] }>()
 
+const costMark = computed(() => estimateMark(props.session?.costSource ?? '', props.session?.costUnknownModel))
 const messages = ref<OutputMessage[]>([])
 const isLoading = ref(false)
 const resumePrompt = ref('')
@@ -150,7 +152,7 @@ async function resumeSession() {
         <div class="flex flex-wrap items-center gap-1.5">
           <code class="font-mono text-[0.6875rem] text-fg-mute truncate max-w-[280px]">{{ session ? shortenPath(session.cwd || session.projectPath) : '' }}</code>
           <span v-if="session?.model" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute uppercase tracking-wide font-mono">{{ shortModel(session.model) }}</span>
-          <span v-if="session && session.costUsd > 0" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-success-text font-mono">{{ formatCost(session.costUsd) }}</span>
+          <span v-if="session && session.costUsd > 0" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-success-text font-mono" data-testid="session-cost" :title="costMark.title">{{ costMark.prefix }}<span v-if="costMark.srLabel" class="sr-only">{{ costMark.srLabel }}</span>{{ formatCost(session.costUsd) }}</span>
           <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute">{{ formatRelativeThenDate(session.recordedAt) }}</span>
           <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute font-mono" :title="session.sessionId">{{ session.sessionId.slice(0, 8) }}</span>
         </div>
@@ -201,7 +203,7 @@ async function resumeSession() {
     </div>
 
     <!-- Footer: resume prompt -->
-    <footer v-if="session?.hasTranscript" class="shrink-0 border-t border-line px-4 py-3">
+    <footer v-if="session?.hasTranscript && session.cwd" class="shrink-0 border-t border-line px-4 py-3">
       <div class="flex gap-1.5">
         <input
           v-model="resumePrompt"
