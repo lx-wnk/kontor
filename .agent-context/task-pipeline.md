@@ -60,7 +60,7 @@ A resumed `self_review` or `finalization` would judge the work it already saw, s
 - With a pull request on record the branch is fast-forwarded from origin first, in a worktree only when it is clean. A failure is logged and stops nothing, except a checkout that stopped halfway: an agent must not start in that worktree.
 - A task that had a branch of its own, which is gone now, is refused: its next worktree would start a new branch without the earlier work. After a local merge that is what should happen.
 - A run without a session ID or without any usage never got to its request; the next run takes it over (`unheardPrompt`).
-- `pr_checks.go` asks GitHub through `gh` for the pull request in `metadata.pr_url` and for the logs of failed checks. A client can write that URL, so `pullRequestURLRE` decides what reaches `gh`. Check output goes to the agent between markers with a random value, with known secret patterns masked (`parser.ScrubKnownSecrets`).
+- `pr_checks.go` asks GitHub through `gh` for the pull request in `metadata.pr_url` and for the logs of failed checks. A client can write that URL, so `pullRequestURLRE` decides what reaches `gh`, and only github.com or the host of `origin` is asked: `gh` sends `GH_ENTERPRISE_TOKEN` to any other host it is given. Check output goes to the agent between markers with a random value, with known secret patterns masked (`parser.ScrubKnownSecrets`).
 
 ## Pluggable LLM Adapters (ADR-0005)
 

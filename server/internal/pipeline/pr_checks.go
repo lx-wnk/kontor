@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
@@ -86,6 +87,35 @@ func parsePullRequestURL(raw string) (pullRequestRef, bool) {
 	return pullRequestRef{host: m[1], repo: m[2] + "/" + m[3], number: number}, err == nil
 }
 
+// mayAsk reports whether gh may be sent to host for the repository in dir. gh
+// itself doesn't check: any host but GitHub's own gets GH_ENTERPRISE_TOKEN.
+// shortcut: an ssh alias in origin is not resolved, ask `ssh -G` when someone
+// with GitHub Enterprise uses one.
+func mayAsk(ctx context.Context, dir, host string) bool {
+	if strings.EqualFold(host, "github.com") {
+		return true
+	}
+	origin, err := gitRunner.Output(ctx, dir, "remote", "get-url", "origin")
+	return err == nil && strings.EqualFold(host, remoteHost(strings.TrimSpace(origin)))
+}
+
+// remoteHost returns the host in the URL of a git remote, or "" for a local path.
+func remoteHost(remote string) string {
+	if strings.Contains(remote, "://") {
+		u, err := url.Parse(remote)
+		if err != nil {
+			return ""
+		}
+		return u.Hostname()
+	}
+	// The short form [user@]host:path. With a slash before the colon it is a path.
+	address, _, found := strings.Cut(remote, ":")
+	if !found || strings.Contains(address, "/") {
+		return ""
+	}
+	return address[strings.LastIndex(address, "@")+1:]
+}
+
 // get reads path below the repository from GitHub's API into out.
 func (r pullRequestRef) get(ctx context.Context, dir, path string, out any) error {
 	body, err := runGH(ctx, dir, "api", "--hostname", r.host, "repos/"+r.repo+"/"+path)
@@ -110,11 +140,12 @@ func ghMessage(out string, err error) error {
 }
 
 // LoadPullRequest asks GitHub for the task's pull request and its checks.
-// Without a usable URL on record it returns ErrNoPullRequest and asks nothing.
+// Without a usable URL on record, or with one on a host that is not the
+// repository's, it returns ErrNoPullRequest and asks nothing.
 func LoadPullRequest(ctx context.Context, task *ent.Task) (*PullRequest, error) {
 	raw, _ := task.Metadata["pr_url"].(string)
 	ref, ok := parsePullRequestURL(raw)
-	if !ok {
+	if !ok || !mayAsk(ctx, task.Cwd, ref.host) {
 		return nil, ErrNoPullRequest
 	}
 	var pull struct {

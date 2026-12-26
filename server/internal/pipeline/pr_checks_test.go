@@ -122,6 +122,43 @@ func TestLoadPullRequest_RefusesAnythingButAPullRequestURL(t *testing.T) {
 	require.Empty(t, calls(), "gh must not be called")
 }
 
+// gh sends GH_ENTERPRISE_TOKEN to whatever host it is given, and a client can write pr_url.
+func TestLoadPullRequest_AsksOnlyTheHostOfOrigin(t *testing.T) {
+	const enterprise = "https://github.example.com/o/r/pull/7"
+	for name, tc := range map[string]struct {
+		prURL, origin string
+		allowed       bool
+	}{
+		"github.com with another origin": {"https://github.com/o/r/pull/7", "https://gitlab.example.com/o/r.git", true},
+		"github.com without an origin":   {"https://github.com/o/r/pull/7", "", true},
+		"enterprise over https":          {enterprise, "https://user:pw@GitHub.example.com/o/r.git", true},
+		"enterprise over ssh":            {enterprise, "ssh://git@github.example.com:2222/o/r.git", true},
+		"enterprise, short ssh form":     {enterprise, "git@github.example.com:o/r.git", true},
+		"another host":                   {"https://evil.example/o/r/pull/7", "git@github.example.com:o/r.git", false},
+		"host only in the path":          {enterprise, "https://evil.example/github.example.com:o/r.git", false},
+		"subdomain of github.com":        {"https://x.github.com/o/r/pull/7", "git@github.com:o/r.git", false},
+		"local origin":                   {enterprise, "/srv/github.example.com:o/r.git", false},
+		"no origin":                      {enterprise, "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			calls := stubGH(t, githubAnswers(t, map[string]any{"state": "open"}, nil, nil))
+			task := prTask(t)
+			task.Metadata["pr_url"] = tc.prURL
+			runGit(t, task.Cwd, "init")
+			if tc.origin != "" {
+				runGit(t, task.Cwd, "remote", "add", "origin", tc.origin)
+			}
+			_, err := pipeline.LoadPullRequest(context.Background(), task)
+			if tc.allowed {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorIs(t, err, pipeline.ErrNoPullRequest)
+			require.Empty(t, calls(), "gh must not be called")
+		})
+	}
+}
+
 func TestLoadPullRequest_PassesOnWhatGHSays(t *testing.T) {
 	stubGH(t, nil)
 	_, err := pipeline.LoadPullRequest(context.Background(), prTask(t))
