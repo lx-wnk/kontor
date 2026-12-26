@@ -87,12 +87,24 @@ func stopAgent(run *ent.StageRun) error {
 
 // stopRun stops whatever is still working on run: its agent process, or the
 // in-flight HTTP/ACP spawn of an adapter that records no pid.
-func (o *PipelineOrchestrator) stopRun(run *ent.StageRun) {
+func (o *PipelineOrchestrator) stopRun(ctx context.Context, run *ent.StageRun) {
 	if err := stopAgent(run); err != nil {
 		slog.Warn("orchestrator: stopping the agent failed", "taskID", run.TaskID, "runID", run.ID, "pid", stageRunPid(run), "err", err)
 	}
 	if spawn, ok := o.httpSpawns.Load(run.ID); ok {
 		spawn.(*httpSpawn).stop()
+	}
+	o.bookStoppedRun(ctx, run)
+}
+
+// bookStoppedRun records what a stopped run used since the last tick. A run that
+// had ended before is left alone: a later one may have gone on in its session.
+func (o *PipelineOrchestrator) bookStoppedRun(ctx context.Context, run *ent.StageRun) {
+	if run.Pid == nil || terminalStageRunStatuses[run.Status] {
+		return
+	}
+	if task, err := o.opts.TaskRepo.GetByID(ctx, run.TaskID); err == nil {
+		o.updateTokenUsage(ctx, run, workDir(task))
 	}
 }
 
@@ -116,7 +128,7 @@ func (o *PipelineOrchestrator) abandonSpawn(ctx context.Context, task *ent.Task,
 	ctx = context.WithoutCancel(ctx)
 	spawned := *run
 	spawned.Pid, spawned.PidStart = &agent.PID, agent.PIDStart
-	o.stopRun(&spawned)
+	o.stopRun(ctx, &spawned)
 	// The credentials were issued during the spawn, so after the cancel had already released the run.
 	o.stageRuns.releaseStageRun(ctx, run.ID)
 	current, err := o.opts.TaskRepo.GetByID(ctx, task.ID)

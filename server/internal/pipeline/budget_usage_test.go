@@ -14,6 +14,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
+	"github.com/lx-wnk/kontor/server/internal/proc"
 )
 
 // budgetSession writes a session log for cwd: 40 responses of 100k input tokens
@@ -73,7 +74,7 @@ func TestBudget_StopsTheRunningRunByItsFullUsage(t *testing.T) {
 	got, err := srRepo.GetByID(ctx, run.ID)
 	require.NoError(t, err)
 	require.Equal(t, "failed", got.Status)
-	require.Equal(t, "cost budget exceeded: 2000 cents spent, limit 1999 cents", got.Output["error"])
+	require.Equal(t, "cost budget exceeded: 2000 cents spent, limit 1999 cents. Raise the budget over the API or MCP before you retry, or the next run is stopped too.", got.Output["error"])
 	require.Equal(t, 2000, got.CostCents)
 	require.Equal(t, 4_000_000, got.TokensUsed)
 }
@@ -103,7 +104,7 @@ func TestBudget_CountsSubagents(t *testing.T) {
 	got, err := srRepo.GetByID(ctx, run.ID)
 	require.NoError(t, err)
 	require.Equal(t, "failed", got.Status)
-	require.Equal(t, "cost budget exceeded: 2500 cents spent, limit 2499 cents", got.Output["error"])
+	require.Contains(t, got.Output["error"], "cost budget exceeded: 2500 cents spent, limit 2499 cents.")
 }
 
 // A budget that cannot be checked must not look as if it held.
@@ -114,7 +115,7 @@ func TestBudget_ModelWithoutAPrice(t *testing.T) {
 		budget       repo.UpdateTaskInput
 		reason       any
 	}{
-		{"cost budget", "failed", repo.UpdateTaskInput{CostBudgetCents: &limit, TokenBudget: &tokens}, "cost budget cannot be checked: no known price for claude-future-9"},
+		{"cost budget", "failed", repo.UpdateTaskInput{CostBudgetCents: &limit, TokenBudget: &tokens}, "cost budget cannot be checked: no known price for claude-future-9. Remove the budget over the API or MCP, or choose another model, before you retry."},
 		{"token budget only", "running", repo.UpdateTaskInput{TokenBudget: &tokens}, nil},
 		{"no budget", "running", repo.UpdateTaskInput{}, nil},
 	} {
@@ -134,8 +135,7 @@ func TestBudget_ModelWithoutAPrice(t *testing.T) {
 	}
 }
 
-// A resumed session stays attached to the first run, so the second run must find
-// it and count only what it added itself.
+// Both runs record the resumed session; the second counts only what it added itself.
 func TestBudget_ResumedSessionIsSplitBetweenItsRuns(t *testing.T) {
 	ctx, orch, srRepo, first := setupBudgetRun(t, "resumed", 100_000)
 	orch.SetCompletionDetector(detect("still_running"))
@@ -158,4 +158,87 @@ func TestBudget_ResumedSessionIsSplitBetweenItsRuns(t *testing.T) {
 	sum, err := srRepo.SumCostCents(ctx, first.TaskID)
 	require.NoError(t, err)
 	require.Equal(t, int64(2500), sum)
+}
+
+// An agent goes on working after it filed a permission request, or exits; its
+// usage counts either way.
+func TestBudget_HoldsWhileARunWaitsForTheUser(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		alive  bool
+		limit  int
+		status string
+		reason string
+	}{
+		{"working, over", true, 1999, "failed", "cost budget exceeded: 2000 cents spent"},
+		{"working, within", true, 2000, "awaiting_user", ""},
+		{"exited, over", false, 1999, "failed", "cost budget exceeded: 2000 cents spent"},
+		{"exited, within", false, 2000, "failed", "agent exited while permissions pending"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, orch, srRepo, run := setupBudgetRun(t, "waiting", tc.limit)
+			pid := 999999999
+			if tc.alive {
+				pid = startAgentProcess(t, agentScript)
+			}
+			recordPID(t, srRepo, run.ID, pid, ptr(proc.StartToken(pid)), time.Now())
+			run, err := srRepo.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: strPtr("awaiting_user")})
+			require.NoError(t, err)
+
+			require.NoError(t, orch.SweepAwaitingUserRunsForTest(ctx, []*ent.StageRun{run}))
+
+			got, err := srRepo.GetByID(ctx, run.ID)
+			require.NoError(t, err)
+			require.Equal(t, tc.status, got.Status)
+			require.Equal(t, 2000, got.CostCents)
+			if tc.reason != "" {
+				require.Contains(t, got.Output["error"], tc.reason)
+			}
+			require.Equal(t, tc.status == "awaiting_user", proc.IsPidAlive(pid))
+		})
+	}
+}
+
+// What an agent used since the last tick is not lost when it is stopped.
+func TestTokenUsage_IsBookedWhenAnAgentIsStopped(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status string
+		stop   func(context.Context, *pipeline.PipelineOrchestrator, *ent.StageRun) error
+	}{
+		"cancel": {"running", func(ctx context.Context, o *pipeline.PipelineOrchestrator, run *ent.StageRun) error {
+			o.NotifyTaskTerminated(ctx, run.TaskID, "cancelled")
+			return nil
+		}},
+		"grant": {"awaiting_user", func(ctx context.Context, o *pipeline.PipelineOrchestrator, run *ent.StageRun) error {
+			_, err := o.RequeueForUser(ctx, run.TaskID, "")
+			return err
+		}},
+		"revert": {"running", func(ctx context.Context, o *pipeline.PipelineOrchestrator, run *ent.StageRun) error {
+			return o.KillRunningStage(ctx, run.TaskID)
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, orch, srRepo, run := setupBudgetRun(t, "stopped", 100_000)
+			// An earlier run of the same session keeps its own share.
+			earlier, err := srRepo.Create(ctx, repo.CreateStageRunInput{TaskID: run.TaskID, Stage: "plan_review"})
+			require.NoError(t, err)
+			_, err = srRepo.Update(ctx, earlier.ID, repo.UpdateStageRunInput{Status: strPtr("failed"), PID: ptr(999999999), SessionID: run.SessionID, CostCents: ptr(7)})
+			require.NoError(t, err)
+			pid := startAgentProcess(t, agentScript)
+			recordPID(t, srRepo, run.ID, pid, ptr(proc.StartToken(pid)), time.Now())
+			run, err = srRepo.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: &tc.status})
+			require.NoError(t, err)
+
+			require.NoError(t, tc.stop(ctx, orch, run))
+
+			requireStopped(t, pid)
+			got, err := srRepo.GetByID(ctx, run.ID)
+			require.NoError(t, err)
+			require.Equal(t, 2000, got.CostCents)
+			require.Equal(t, 4_000_000, got.TokensUsed)
+			earlier, err = srRepo.GetByID(ctx, earlier.ID)
+			require.NoError(t, err)
+			require.Equal(t, 7, earlier.CostCents)
+		})
+	}
 }
