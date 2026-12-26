@@ -124,6 +124,11 @@ func TestAvailability(t *testing.T) {
 		}, enabled: followUp | merge | pullRequest, discard: "another git repository in nested."},
 		{name: "worktree gone", arrange: func(t *testing.T, task *ent.Task, _, _ string) { removeWorktree(t, task) },
 			enabled: followUp | merge | pullRequest | discard},
+		{name: "worktree folder deleted by hand", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			if err := os.RemoveAll(*task.WorktreePath); err != nil {
+				t.Fatal(err)
+			}
+		}, enabled: followUp | merge | pullRequest | discard},
 		{name: "worktree gone, branch not Kontor's", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			removeWorktree(t, task)
 			git(t, task.Cwd, "config", "--unset", "branch.feat/task.kontor-created")
