@@ -20,6 +20,7 @@ import (
 
 // lifecycleOrchestrator tracks which lifecycle methods were called.
 type lifecycleOrchestrator struct {
+	tasks.OrchestratorIface
 	requeueCalled   bool
 	resumeCalled    bool
 	resumePrompt    string

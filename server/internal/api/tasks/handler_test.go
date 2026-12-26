@@ -180,7 +180,7 @@ func newTestHandlerWithBroadcaster(t *testing.T, client *ent.Client) (*sse.TaskB
 }
 
 // noopOrchestrator satisfies tasks.OrchestratorIface without touching the DB.
-type noopOrchestrator struct{}
+type noopOrchestrator struct{ tasks.OrchestratorIface }
 
 func (n *noopOrchestrator) ProgressTask(_ context.Context, _ string, _ *pipeline.ProgressOpts) (*ent.StageRun, error) {
 	return nil, nil

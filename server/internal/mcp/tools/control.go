@@ -13,7 +13,7 @@ import (
 
 // ControlOrchestrator is the orchestrator interface needed by control tools.
 // It is a superset of the pipeline operations so that a real orchestrator
-// satisfies both this interface and tasks.OrchestratorIface.
+// satisfies both this interface and tasks.AdvanceOrchestrator.
 type ControlOrchestrator interface {
 	ProgressTask(ctx context.Context, taskID string, opts *pipeline.ProgressOpts) (*ent.StageRun, error)
 	ResumeFromUser(ctx context.Context, taskID, userPrompt string) (*ent.StageRun, error)
