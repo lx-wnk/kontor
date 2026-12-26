@@ -20,6 +20,11 @@ func SetHookTimeoutForTest(t *testing.T, d time.Duration) {
 	t.Cleanup(func() { hookTimeout = old })
 }
 
+// RemoveOldSettingsOfTasksForTest runs that step of the start.
+func (o *PipelineOrchestrator) RemoveOldSettingsOfTasksForTest(ctx context.Context) {
+	o.removeOldSettingsOfTasks(ctx)
+}
+
 // UseGitFromPathForTest makes the package's git queries run the git that is in PATH now.
 func UseGitFromPathForTest(t *testing.T) {
 	old := gitRunner

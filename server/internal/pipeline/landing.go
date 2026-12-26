@@ -160,6 +160,9 @@ func (o *PipelineOrchestrator) checkAndDo(ctx context.Context, task *ent.Task, e
 	if err != nil {
 		return nil, err
 	}
+	if dir := strOrEmpty(task.WorktreePath); dir != "" && !busy {
+		removeOldSettings(ctx, dir)
+	}
 	work, err := taskwork.Resolve(ctx, task)
 	if err != nil && !errors.Is(err, taskwork.ErrNoWork) {
 		return nil, refuseLanding("Kontor could not read this task's work: %s", err)

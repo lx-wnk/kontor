@@ -68,6 +68,26 @@ func removeOldSettings(ctx context.Context, dir string) {
 	logOldSettings(path, err)
 }
 
+// removeOldSettingsOfTasks runs removeOldSettings once at the start: in the worktree of a
+// finished task the file counts as uncommitted work and turns the landing buttons off.
+func (o *PipelineOrchestrator) removeOldSettingsOfTasks(ctx context.Context) {
+	tasks, err := o.opts.TaskRepo.ListForUser(ctx, "", true)
+	if err != nil {
+		slog.Warn("looking for permission lists of an older version failed", "err", err)
+		return
+	}
+	for _, task := range tasks {
+		dir := strOrEmpty(task.WorktreePath)
+		if dir == "" {
+			continue
+		}
+		// An agent that outlived the older version may still read the file.
+		if busy, err := o.hasWriter(ctx, task.ID); err == nil && !busy {
+			removeOldSettings(ctx, dir)
+		}
+	}
+}
+
 func onlyKontorsRules(perms map[string]any) bool {
 	for key, rules := range perms {
 		if key != "allow" && key != "deny" {

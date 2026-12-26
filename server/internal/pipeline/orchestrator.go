@@ -333,6 +333,7 @@ func (o *PipelineOrchestrator) EffectiveStageModelForProject(ctx context.Context
 func (o *PipelineOrchestrator) run(ctx context.Context) error {
 	o.SetBaseContext(ctx)
 	o.recoverRunningStageRuns(ctx)
+	o.removeOldSettingsOfTasks(ctx)
 	ticker := time.NewTicker(o.opts.PollInterval)
 	defer ticker.Stop()
 	for {

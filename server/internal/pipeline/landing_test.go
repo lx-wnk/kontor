@@ -825,3 +825,29 @@ func TestLanding_EndsTheFailedPullRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestLanding_RemovesTheSettingsFileOfAnOlderVersion(t *testing.T) {
+	const own = `{"_dashboardManaged":true,"permissions":{"allow":["Bash(ls)"],"deny":["Bash(git push:*)"]}}`
+	ctx := context.Background()
+	l := newLandingLab(t)
+	task := l.task("leftover")
+	l.write(*task.WorktreePath, ".claude/settings.json", own)
+	_, err := l.orch.MergeTask(ctx, task.ID, l.git(*task.WorktreePath, "rev-parse", "HEAD"))
+	require.NoError(t, err)
+
+	// The button is off while the worktree has an uncommitted file.
+	task = l.task("start")
+	l.write(*task.WorktreePath, ".claude/settings.json", own)
+	l.orch.RemoveOldSettingsOfTasksForTest(ctx)
+	work, err := taskwork.Resolve(ctx, task)
+	require.NoError(t, err)
+	require.Zero(t, work.DirtyCount)
+
+	// An agent that outlived the older version may still read it.
+	run, err := l.runs.Create(ctx, repo.CreateStageRunInput{TaskID: task.ID, Stage: "implementation", Iteration: 1})
+	require.NoError(t, err)
+	require.Equal(t, "pending", run.Status)
+	l.write(*task.WorktreePath, ".claude/settings.json", own)
+	l.orch.RemoveOldSettingsOfTasksForTest(ctx)
+	require.FileExists(t, filepath.Join(*task.WorktreePath, ".claude/settings.json"))
+}

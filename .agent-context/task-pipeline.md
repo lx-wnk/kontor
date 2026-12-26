@@ -215,8 +215,8 @@ the temp `--mcp-config` file holding the token).
 A run's permission lists travel as `--allowedTools` and `--disallowedTools` only. Kontor writes nothing into the
 folder the agent works in, because an agent can commit it. Versions up to 0.4.0-rc.4 wrote
 `.claude/settings.json` (or merged into `settings.local.json`); `removeOldSettings` in `pipeline/old_settings.go`
-clears an uncommitted leftover before a spawn and before a follow-up updates the branch from origin. A committed one
-stays and the changes view lists it.
+clears an uncommitted leftover at the start of the server (not while an agent works there), before a spawn, before a
+follow-up updates the branch from origin and before a landing. A committed one stays and the changes view lists it.
 
 It is reached two ways:
 
