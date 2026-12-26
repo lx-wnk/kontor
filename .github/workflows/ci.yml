@@ -463,6 +463,8 @@ jobs:
         run: bash scripts/check-changelog-headings.sh
       - name: Release notes fit a GitHub release
         run: sh scripts/release-notes-test.sh
+      - name: Releases are tagged once, with notes
+        run: sh scripts/release-tag-test.sh
 
   pr-checks:
     name: PR Validation

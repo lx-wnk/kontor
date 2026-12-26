@@ -199,5 +199,14 @@
     "context": "A run took the newest session file in its folder, which could be the user's own, and a cancelled task's agent kept running. A reused process ID could have hit a foreign process.",
     "decision": "Kontor passes --session-id at spawn. A run stores the process start time, and stopAgent signals only a process that matches it. Cancel, complete and delete stop the agent; a worktree with uncommitted or unpushed work stays on disk. Transitions run on the write client (BEGIN IMMEDIATE).",
     "consequences": "The first retry of a run from before the update starts a fresh session. A stop can take up to 3 s per agent that ignores SIGTERM."
+  },
+  {
+    "id": "ADR-0028",
+    "title": "Merging a new version to main is the release",
+    "status": "accepted",
+    "date": "2026-12-26",
+    "context": "Cloud sessions may push branches but no tags, so every release waited for a person at a computer.",
+    "decision": "tag.yml runs after a green CI on main. When the version in package.json has no tag, it tags the commit and dispatches release.yml on the tag, because a tag set with the workflow token triggers nothing.",
+    "consequences": "Whoever can merge to main can release. A deleted tag comes back with the next green CI until package.json names another version."
   }
 ]
