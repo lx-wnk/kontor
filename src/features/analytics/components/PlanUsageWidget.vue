@@ -66,10 +66,15 @@ const sse = createSseResource({
   topic: 'plan-usage',
   fetchInitial: fetchSummary,
   onMessage(data) {
-    const msg = JSON.parse(data)
-    if (msg.type === 'plan_usage_updated') {
-      summary.value = msg.payload
-      failed.value = false
+    try {
+      const msg = JSON.parse(data)
+      if (msg.type === 'plan_usage_updated') {
+        summary.value = msg.payload
+        failed.value = false
+      }
+    }
+    catch {
+      // ignore malformed messages
     }
   },
   snapshotOnConnect: true,

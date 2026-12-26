@@ -57,6 +57,15 @@ describe('planUsageWidget', () => {
     wrapper.unmount()
   })
 
+  it('ignores a malformed frame', async () => {
+    const { wrapper, es } = mountWidget()
+    es.emit('plan-usage', { type: 'plan_usage_updated', payload: summary({ '/home/me/.claude-personal': fresh }) })
+    es.emit('plan-usage', null)
+    await nextTick()
+    expect(wrapper.get('[data-testid="plan-usage-row"]').text()).toContain('.claude-personal')
+    wrapper.unmount()
+  })
+
   it('renders the reset countdown and ticks it every minute', async () => {
     const { wrapper, es } = mountWidget()
     es.emit('plan-usage', { type: 'plan_usage_updated', payload: summary({ '/home/me/.claude': fresh }) })
