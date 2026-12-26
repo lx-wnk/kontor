@@ -70,6 +70,18 @@ fails to dial, with no clearer error than a failed connection. Widening the shar
 application was rejected the same way it was for Obsidian's own TLS trust model; the fix, if this is
 ever needed, is a narrow per-client dial policy, not a change to `validation.IsBlockedIP`.
 
+## Look at a task's work and send it back
+
+The **Changes** tab of a task shows every file it changed since its branch began, uncommitted files included. Select a
+line number to comment on that line. Comments stay in your browser until you send them.
+
+**Request changes** sends a finished or stopped task back to its agent with your message and comments (up to 50). The
+agent goes on in the same branch, first taking over what was pushed to the pull request since. This needs no pairing.
+
+If the task has a pull request, the dialog shows its state and checks, read with your `gh` login. When checks failed,
+*Send failing checks to the agent* adds their output to the request; see
+[Security](security.md#landing-a-tasks-work) for what that text can do.
+
 ## Merge, publish or discard a finished task
 
 A finished task keeps its branch, and its worktree if work in it is not on `origin`. What happens to it is your
@@ -115,7 +127,8 @@ Merge and pull request refuse a worktree with uncommitted files. Ignored files (
 **Discard** saves a recovery copy first, with the commits and every uncommitted and untracked file as it is on disk,
 and removes nothing if that fails. Not in the copy are ignored files, and a staged version that differs from the file
 on disk. A branch that existed before the task stays, with the agent's commits; a pushed branch and its pull request
-stay on GitHub. A worktree that contains another git repository, submodules included, is refused, because git would
+stay on GitHub. Commits that another task or you made on the task's branch go with it and are in the
+copy. A worktree that contains another git repository, submodules included, is refused, because git would
 save only a pointer to it.
 
 To get discarded work back, run this in the project folder (the task shows the command with its own values):

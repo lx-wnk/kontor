@@ -178,10 +178,15 @@ under your account needs none of these routes; it can run `git` and `gh` itself.
 
 **Check output is untrusted.** The names and logs of failed GitHub checks can hold text
 by anyone whose code or dependency ran in CI, including instructions meant for an agent.
-Kontor marks such text as foreign data when it hands it to an agent, and does so only
-when you click. The mark lowers the risk and cannot remove it: what an agent can do with
+Kontor fetches the logs only when you click, removes colours and hidden characters, masks
+the kinds of secrets it knows, sends at most 24 KB, and marks the text as foreign data. A
+secret in a form Kontor doesn't know still gets through. The mark lowers the risk and cannot remove it: what an agent can do with
 a line it wrongly obeys is decided by the task's permissions, so keep those narrow for a
 repository that runs other people's code.
+
+**Which host is asked.** A task's pull request address can be changed through the API, and
+`gh` sends `GH_ENTERPRISE_TOKEN` to any host that isn't GitHub's own. So Kontor asks only
+github.com or the host of the repository's `origin`, and shows no pull request otherwise.
 
 ## Capabilities and the permission gate
 

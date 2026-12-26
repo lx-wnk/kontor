@@ -34,6 +34,11 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Fleet, the agent detail and the needs-you list say what a Claude session waits for: a permission, an answer, or something in its terminal.
 - **Permission prompts answered in the browser.** With Kontor's hooks, a prompt of any Claude Code session can be allowed or denied in the needs-you list, the agent dialog and Fleet, while the terminal prompt stays open. Whichever answer comes first counts.
 - `kontor open` opens Kontor in your browser and lets that browser answer permission prompts when no login is configured; `--print` prints the link. See [Security](docs/guides/security.md#who-may-answer-a-permission-prompt).
+- **See what a task changed.** A task has a **Changes** tab with every file it changed, uncommitted ones included, and its diff. Comment on single lines; the comments stay in your browser until you send them.
+- **Request changes** sends a finished or stopped task back to its agent with your message and line comments. It goes on in the same branch and, where the agent supports it, in the same session.
+- **Merge, publish or discard a finished task's work** from a paired browser. **Merge** goes into the task's target branch, runs your hooks and signing and never pushes; one that would conflict or replace files git does not track is refused before it starts. **Open pull request** opens a draft. **Discard** keeps a recovery copy of the commits and of uncommitted and untracked files, but not of ignored ones, and the task shows the command that brings it back. What is not possible says why. See [GitHub integration](docs/guides/github.md#merge-publish-or-discard-a-finished-task).
+- The task dialog shows the state and checks of the task's pull request, and can send the output of failing checks to the agent.
+- Finished tasks whose work is still only in a worktree are marked **Not merged** on the board.
 
 ### Changed
 
@@ -68,6 +73,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - The Claude Code hooks use `PermissionRequest` instead of `PreToolUse`. Click **Update hooks** in Settings › Integrations › Claude Code hooks, or run `kontor hooks install`, and restart running sessions.
 - A held prompt shows the complete tool call and its folder. Hidden characters in it, and in Kontor's own capability asks, are written out as `\u{…}`; a pipeline permission whose pattern contains one is refused.
 - Without a login, Kontor's own capability asks can be answered from a paired browser instead of always being refused.
+- **Open pull request** on a finished task works with `git.allowPush` off. The setting still governs what agents and the pipeline push unasked.
+- Kontor no longer writes `.claude/settings.json` or `settings.local.json` into the folder an agent works in, so an agent that commits everything can't put it on your branch. The task's rules reach the agent on its command line, as they already did; a second `claude` that the agent starts itself does not get them.
 
 ### Removed
 
@@ -143,6 +150,13 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Browser push reports a delivery the push service refused, and a message waits up to an hour for a sleeping device instead of 30 seconds.
 - The configuration viewer no longer reads or writes files other than Markdown through a symlink in a project, also when the file is swapped while it is being opened.
 - Installing, updating or removing the Claude Code hooks keeps a hook of yours that shares an entry with Kontor's.
+- An agent sent back by self-review now gets the review's findings when it resumes its session, and a second review looks at the new work.
+- A finished or cancelled task's worktree is kept while it holds files that are in no commit, including nested repositories and files your git settings hide.
+- The overview of a task without a worktree no longer shows the Git status of your own checkout or runs commands in it.
+- Retrying a run whose agent never answered keeps the message you sent with it.
+- A worktree with a checked-out submodule can be removed from the worktree panel; it used to end in "Failed to remove worktree".
+- Masking keeps compiler messages such as `token.go:42:5:` and also catches `AWS_SECRET_ACCESS_KEY`, fine-grained GitHub tokens and `Authorization: Bearer`.
+- The first malformed answer of any later run gets the automatic second try, not only that of a task's first run.
 
 ## [0.3.0] - 2026-12-18
 
