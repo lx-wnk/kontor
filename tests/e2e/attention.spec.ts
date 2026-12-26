@@ -182,7 +182,7 @@ test.describe('fleet filter chips', () => {
     },
   })
 
-  test('Needs you leaves only the asking agent on the roster', async ({ page }) => {
+  test('Waiting leaves only the asking agent on the roster', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('agent-active-view', 'fleet'))
     await stubAuthDisabled(page)
     await stubAgents(page, [asking, agent(2, {})])
@@ -193,9 +193,9 @@ test.describe('fleet filter chips', () => {
     await expect(page.getByTestId('fleet-row')).toHaveCount(2)
 
     await parkPointerOffNav(page)
-    await chips.getByRole('button', { name: 'Needs you 1' }).click()
+    await chips.getByRole('button', { name: 'Waiting 1' }).click()
 
-    await expect(chips.getByRole('button', { name: 'Needs you 1' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(chips.getByRole('button', { name: 'Waiting 1' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('fleet-row')).toHaveCount(1)
     await expect(page.getByTestId('fleet-row')).toContainText(/proj.1/i)
   })
