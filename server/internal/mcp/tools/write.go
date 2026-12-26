@@ -161,8 +161,8 @@ func safeBroadcastProject(b *sse.ProjectBroadcaster, eventType, projectID string
 }
 
 var (
-	tokenBudgetSchema = map[string]any{"type": "integer", "description": "Tokens all runs of the task may use, subagents included; the agent is stopped above it. 0 or unset: no limit"}
-	costBudgetSchema  = map[string]any{"type": "integer", "description": "US cents all runs of the task may cost, subagents included; the agent is stopped above it, or when its model has no known price. 0 or unset: no limit"}
+	tokenBudgetSchema = map[string]any{"type": "integer", "description": "Tokens all runs of the task may use, subagents included; the agent is stopped above it. Applies only to runs whose session log Kontor reads, not to ACP and other adapter spawners. 0 or unset: no limit"}
+	costBudgetSchema  = map[string]any{"type": "integer", "description": "US cents all runs of the task may cost, subagents included; the agent is stopped above it, or when its model has no known price. Applies only to runs whose session log Kontor reads, not to ACP and other adapter spawners. 0 or unset: no limit"}
 )
 
 // registerCreateTask registers the create_task tool.
