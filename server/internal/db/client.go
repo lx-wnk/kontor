@@ -76,9 +76,10 @@ func (b *DBBundle) Close() error {
 func Open(path string) (*DBBundle, error) {
 	// modernc.org/sqlite uses _pragma=<name>(<value>) URI parameters,
 	// not the _fk=1 shorthand used by mattn/go-sqlite3.
-	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)&_pragma=cache_size(-64000)&_pragma=temp_store(memory)&_pragma=mmap_size(134217728)"
+	// timeParams applies to both pools and to ":memory:", see utctime.go.
+	dsn := "file:" + path + "?" + timeParams + "&_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)&_pragma=cache_size(-64000)&_pragma=temp_store(memory)&_pragma=mmap_size(134217728)"
 	if path == ":memory:" {
-		dsn = "file::memory:?mode=memory&_pragma=foreign_keys(1)"
+		dsn = "file::memory:?mode=memory&" + timeParams + "&_pragma=foreign_keys(1)"
 	} else {
 		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			return nil, fmt.Errorf("db: create parent dirs for %q: %w", path, err)
@@ -151,6 +152,12 @@ func Open(path string) (*DBBundle, error) {
 	if err := client.Schema.Create(context.Background()); err != nil {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: auto-migrate: %w", err)
+	}
+	// Runs before the migrations below: they read rows through ent, which fails
+	// on a stored time the driver cannot parse.
+	if err := migrateTimesToUTC(sqlDB); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("db: times to UTC: %w", err)
 	}
 	// Backfill task.rank for legacy rows created before the field existed, seeding
 	// from created_at so existing column order is preserved. Idempotent.

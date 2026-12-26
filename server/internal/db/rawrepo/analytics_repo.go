@@ -64,13 +64,12 @@ func (r *sqlAnalyticsRepo) GetPatterns(ctx context.Context) ([]PatternRow, error
 }
 
 func (r *sqlAnalyticsRepo) GetHeatmap(ctx context.Context) ([]HeatmapPoint, error) {
-	// strftime operates on TEXT ISO-8601 values. SQLite has no timezone awareness,
-	// so DOW/hour are in whatever timezone recorded_at was stored in — the app
-	// writes UTC (time.RFC3339) so grid values are always UTC-based.
+	// Stored times are UTC (see db/utctime.go), so the grid is too. strftime
+	// returns NULL for the trailing "+0000 UTC", so it gets the first 19 characters.
 	const q = `
 SELECT
-    CAST(strftime('%w', recorded_at) AS INTEGER) AS dow,
-    CAST(strftime('%H', recorded_at) AS INTEGER) AS hour,
+    CAST(strftime('%w', substr(recorded_at, 1, 19)) AS INTEGER) AS dow,
+    CAST(strftime('%H', substr(recorded_at, 1, 19)) AS INTEGER) AS hour,
     SUM(cost_usd) AS total_cost
 FROM agent_cost_trends
 GROUP BY dow, hour
@@ -99,7 +98,7 @@ FROM agent_cost_trends
 WHERE recorded_at >= ?
 ORDER BY recorded_at ASC
 `
-	rows, err := r.db.QueryContext(ctx, q, since.Format(time.RFC3339))
+	rows, err := r.db.QueryContext(ctx, q, since)
 	if err != nil {
 		return nil, err
 	}

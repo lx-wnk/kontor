@@ -107,7 +107,7 @@ See [ADR-0007 — Cron scheduling engine](adr/0007-cron-scheduling-engine.md) fo
 ## Key conventions
 
 - **Path alias:** `@/*` maps to `./src/*`.
-- **Dual persistence:** agent monitoring is filesystem-derived (no database); the task pipeline uses SQLite at `~/.claude/dashboard-tasks.db` (override via `DASHBOARD_DB_PATH`). See [ADR-0001](adr/0001-sqlite-for-task-pipeline.md).
+- **Dual persistence:** agent monitoring is filesystem-derived (no database); the task pipeline uses SQLite at `~/.claude/dashboard-tasks.db` (override via `DASHBOARD_DB_PATH`). Times are stored as UTC text, because SQL compares them as text; the driver converts on write and on read (`server/internal/db/utctime.go`). See [ADR-0001](adr/0001-sqlite-for-task-pipeline.md).
 - **Cost estimation** uses API-equivalent pricing — not actual billing for Pro/Max plan users.
 - **Agent status thresholds:** active < 30 s, waiting < 5 min, idle > 5 min.
 - **Subagent discovery:** `~/.claude/projects/{encoded_path}/{sessionId}/subagents/*.jsonl`.

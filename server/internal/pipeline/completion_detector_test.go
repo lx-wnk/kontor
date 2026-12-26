@@ -546,3 +546,18 @@ func TestDetectCompletion_PlanReviewEmptyFence_RetryableSchemaFailure(t *testing
 	require.Equal(t, "failed", res.Kind)
 	require.True(t, res.Retryable, "an empty plan takes the schema-rejection feedback path")
 }
+
+// The database returns times in UTC while a run started in this process still
+// carries the host zone; both must give the session search the same cutoff.
+func TestDetectCompletion_SessionCutoffIsTheStartInstant(t *testing.T) {
+	start := time.Date(2026, 6, 18, 9, 0, 0, 0, time.UTC)
+	for _, startedAt := range []time.Time{start, start.In(time.FixedZone("CEST", 2*3600))} {
+		var cutoff string
+		_, err := pipeline.DetectCompletion(stageRun("implementation", ptr(1), nil, &startedAt), "/tmp", pipeline.CompletionDeps{
+			IsPidAlive:  func(int) bool { return false },
+			FindSession: func(_, afterISO string) (string, error) { cutoff = afterISO; return "", nil },
+		})
+		require.NoError(t, err)
+		require.Equal(t, "2026-06-18T09:00:00Z", cutoff)
+	}
+}

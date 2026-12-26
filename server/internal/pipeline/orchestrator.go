@@ -918,7 +918,7 @@ func (o *PipelineOrchestrator) handleDependentTasks(ctx context.Context, taskID,
 // tryAttachSessionID finds and records the session ID for a live subprocess run.
 // Called from a goroutine; deduplication is handled by attachInFlight in the caller.
 func (o *PipelineOrchestrator) tryAttachSessionID(ctx context.Context, stageRunID, taskID, cwd string, startedAt time.Time) {
-	sid, err := FindNewestSessionID(cwd, startedAt.Format("2006-01-02T15:04:05Z"))
+	sid, err := FindNewestSessionID(cwd, startedAt.UTC().Format(time.RFC3339))
 	if err != nil || sid == "" {
 		return
 	}

@@ -28,6 +28,7 @@
 | Shared model/config lists | `src/utils/models.ts` | `AVAILABLE_MODELS`, `latestModel` |
 | Claude model catalog + default models (Go) | `server/internal/claudemodel/catalog.go` | `IDs`, `IsKnown`, `Latest` — never pin a default model ID |
 | Server defaults (Go) | `server/internal/db/defaults.go` | `DefaultStage`, `DefaultStageTimeoutSeconds` |
+| Stored time form, always UTC (Go) | `server/internal/db/utctime.go` | `timeParams`, `migrateTimesToUTC` — bind `time.Time` in raw SQL, never a formatted string |
 | Server validation (Go) | `server/internal/validation/slug.go` | `SlugRE`, `SlugPatternMessage`, `IsValidSlug` |
 | Isolated application home (Go) | `server/internal/mcpapps/home.go` | `HomeRootUnder`, `IsolatedHomeEnv`, `WithIsolatedHome`, `RemoveIsolatedHome` |
 | Server status thresholds (Go) | `server/internal/merger/merger.go` | `activeThreshold`, `waitingThreshold` |
