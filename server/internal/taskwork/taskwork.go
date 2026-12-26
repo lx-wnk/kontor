@@ -29,7 +29,7 @@ type Work struct {
 	Dir             string // worktree, else the project folder
 	HasWorktree     bool
 	Branch          string // the branch checked out in the worktree, "" when detached
-	CreatedByKontor bool   // fork record present: Kontor may delete the branch
+	CreatedByKontor bool   // creation record present: Kontor may delete the branch
 	Target          string // "" = unknown
 	BaseSHA         string // "" = unknown
 	HeadSHA         string
@@ -51,10 +51,10 @@ func Resolve(ctx context.Context, t *ent.Task) (*Work, error) {
 	}
 	taskBranch := worktree.CreateBranch(t.SourceBranch, t.Slug)
 	landing := LandingOf(t)
-	w := &Work{Dir: t.Cwd, Branch: taskBranch}
+	dir, hasWorktree := folder(t)
+	w := &Work{Dir: dir, HasWorktree: hasWorktree, Branch: taskBranch}
 	var err error
-	if t.WorktreePath != nil && isCheckout(*t.WorktreePath) {
-		w.Dir, w.HasWorktree = *t.WorktreePath, true
+	if w.HasWorktree {
 		if w.Branch, err = currentBranch(ctx, w.Dir); err != nil {
 			return nil, err
 		}
@@ -62,8 +62,8 @@ func Resolve(ctx context.Context, t *ent.Task) (*Work, error) {
 			return nil, err
 		}
 	} else {
-		if !worktree.IsGitWorkTree(ctx, t.Cwd) {
-			return nil, ErrNoWork
+		if _, err := Dir(ctx, t); err != nil {
+			return nil, err
 		}
 		if w.HeadSHA, err = commitSHA(ctx, w.Dir, "refs/heads/"+taskBranch); err != nil {
 			return nil, err
@@ -78,7 +78,7 @@ func Resolve(ctx context.Context, t *ent.Task) (*Work, error) {
 			return nil, ErrNoWork
 		}
 	}
-	w.CreatedByKontor = w.Branch != "" && runner.ForkBranch(ctx, w.Dir, w.Branch) != ""
+	w.CreatedByKontor = w.Branch != "" && runner.CreatedBranch(ctx, w.Dir, w.Branch)
 
 	// Once merged, the merge base is the branch itself: only the record still
 	// knows what the task changed.
@@ -116,6 +116,23 @@ func Resolve(ctx context.Context, t *ent.Task) (*Work, error) {
 		return nil, err
 	}
 	return w, nil
+}
+
+// folder returns the task's worktree if it is there, else the project folder.
+func folder(t *ent.Task) (dir string, isWorktree bool) {
+	if t.WorktreePath != nil && isCheckout(*t.WorktreePath) {
+		return *t.WorktreePath, true
+	}
+	return t.Cwd, false
+}
+
+// Dir returns the folder git runs in for t, or ErrNoWork outside a repository.
+func Dir(ctx context.Context, t *ent.Task) (string, error) {
+	dir, _ := folder(t)
+	if !worktree.IsGitWorkTree(ctx, dir) {
+		return "", ErrNoWork
+	}
+	return dir, nil
 }
 
 func (w *Work) readWorktree(ctx context.Context) error {

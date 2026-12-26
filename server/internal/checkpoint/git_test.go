@@ -164,3 +164,61 @@ func TestDeleteCheckpointRefs(t *testing.T) {
 		t.Fatal("ref should be gone after delete")
 	}
 }
+
+// A snapshot leaves out untracked files under dist/ and node_modules/, so a
+// revert must neither lose the tracked ones there nor remove the untracked.
+func TestRestore_KeepsFilesUnderSkippedFolders(t *testing.T) {
+	dir := initRepo(t)
+	writeDeep(t, dir, ".gitignore", "*.cfg\n")
+	writeDeep(t, dir, "dist/t.js", "tracked")
+	writeDeep(t, dir, "local.cfg", "tracked although ignored")
+	writeDeep(t, dir, "main.go", "1")
+	git(t, dir, "add", "-A")
+	git(t, dir, "add", "-f", "local.cfg")
+	git(t, dir, "commit", "-m", "files")
+	writeDeep(t, dir, "dist/u.js", "untracked")
+	writeDeep(t, dir, "a/node_modules/p.js", "untracked")
+
+	snapshot, err := checkpoint.Snapshot(context.Background(), dir, "task-d", 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As snapshots were written before they started from the index.
+	old := git(t, dir, "rev-parse", "HEAD:main.go")
+	oldTree := gitIn(t, dir, "100644 blob "+old+"\tmain.go\n", "mktree")
+
+	for name, tree := range map[string]string{"snapshot": snapshot.TreeSHA, "snapshot of an earlier version": oldTree} {
+		t.Run(name, func(t *testing.T) {
+			writeDeep(t, dir, "main.go", "2")
+			writeDeep(t, dir, "neü.go", "new")
+			if tree != oldTree {
+				writeDeep(t, dir, "dist/t.js", "changed")
+			}
+			if err := checkpoint.Restore(context.Background(), dir, dir, tree); err != nil {
+				t.Fatal(err)
+			}
+			for file, want := range map[string]string{
+				"main.go": "1", "dist/t.js": "tracked", "dist/u.js": "untracked",
+				"a/node_modules/p.js": "untracked", "local.cfg": "tracked although ignored",
+			} {
+				if got, err := os.ReadFile(filepath.Join(dir, file)); err != nil || string(got) != want {
+					t.Errorf("%s = %q, %v, want %q", file, got, err, want)
+				}
+			}
+			if _, err := os.Stat(filepath.Join(dir, "neü.go")); err == nil {
+				t.Error("neü.go was added after the snapshot and should be gone")
+			}
+		})
+	}
+}
+
+func gitIn(t *testing.T, dir, stdin string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Stdin = strings.NewReader(stdin)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %s: %v", args, out, err)
+	}
+	return strings.TrimSpace(string(out))
+}

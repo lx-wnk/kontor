@@ -91,15 +91,23 @@ func forkBranchKey(branch string) string {
 	return "branch." + branch + ".gh-merge-base"
 }
 
+// createdKey marks a branch as made by AddWithNewBranch. gh-merge-base can't tell:
+// gh and the user set it too. Git drops both together with the branch.
+func createdKey(branch string) string {
+	return "branch." + branch + ".kontor-created"
+}
+
 // AddWithNewBranch creates branch from repoCwd's HEAD, checks it out in a new
-// worktree at path, and records which branch it was forked from. It returns
-// git's output and fails when the branch already exists.
+// worktree at path, and records that Kontor made it and which branch it was
+// forked from. It returns git's output and fails when the branch already exists.
 func (r *Runner) AddWithNewBranch(ctx context.Context, repoCwd, branch, path string) (string, error) {
 	forkedFrom, _ := r.Output(ctx, repoCwd, "symbolic-ref", "--short", "--quiet", "HEAD") // empty when detached
 	out, err := r.Combined(ctx, repoCwd, "worktree", "add", "-b", branch, path)
 	if err != nil {
 		return out, err
 	}
+	// Best-effort: a branch without the record is kept, never deleted.
+	_, _ = r.Combined(ctx, repoCwd, "config", createdKey(branch), "true")
 	if from := strings.TrimSpace(forkedFrom); from != "" {
 		// Best-effort: without the record, a pull request falls back to the repo's default branch.
 		_, _ = r.Combined(ctx, repoCwd, "config", forkBranchKey(branch), from)
@@ -111,6 +119,12 @@ func (r *Runner) AddWithNewBranch(ctx context.Context, repoCwd, branch, path str
 func (r *Runner) ForkBranch(ctx context.Context, cwd, branch string) string {
 	out, _ := r.Output(ctx, cwd, "config", "--get", forkBranchKey(branch))
 	return strings.TrimSpace(out)
+}
+
+// CreatedBranch reports whether AddWithNewBranch made branch, so that Kontor may delete it.
+func (r *Runner) CreatedBranch(ctx context.Context, cwd, branch string) bool {
+	out, _ := r.Output(ctx, cwd, "config", "--type=bool", "--get", createdKey(branch))
+	return strings.TrimSpace(out) == "true"
 }
 
 // WorktreeBranches returns a map of short branch name → worktree path for every

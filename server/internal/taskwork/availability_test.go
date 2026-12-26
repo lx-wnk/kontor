@@ -126,9 +126,7 @@ func TestAvailability(t *testing.T) {
 			enabled: followUp | merge | pullRequest | discard},
 		{name: "worktree gone, branch not Kontor's", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			removeWorktree(t, task)
-			git(t, task.Cwd, "config", "--unset", "branch.feat/task.gh-merge-base")
-			main := "main"
-			task.TargetBranch = &main
+			git(t, task.Cwd, "config", "--unset", "branch.feat/task.kontor-created")
 		}, enabled: followUp | merge | pullRequest, discard: "not created by Kontor"},
 		{name: "worktree gone, branch checked out", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			removeWorktree(t, task)
