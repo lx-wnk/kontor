@@ -654,10 +654,10 @@ func NewRouter(deps RouterDeps) http.Handler {
 		// auth), these are called by EditGateModal.vue with the session cookie.
 		r.Get("/api/hooks/pending", hooksHandler.Pending)
 		r.Post("/api/hooks/respond", hooksHandler.Respond)
-		// The two routes that release a tool call a human was asked about. Without a
-		// login, loopback and an Origin header any process can set would be all that
-		// guards them, and an agent could approve itself; pairing.Handler.Require
-		// closes that.
+		// The routes that release a tool call a human was asked about, and those that
+		// merge, publish or remove a task's work. Without a login, loopback and an
+		// Origin header any process can set would be all that guards them, and an
+		// agent could approve itself; pairing.Handler.Require closes that.
 		pairingHandler := pairing.NewHandler(deps.Pairing, !deps.Config.BypassAuth)
 		r.Get("/api/pairing", pairingHandler.Status)
 		r.Post("/api/pairing", pairingHandler.Pair)
@@ -665,6 +665,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 		answers.Post("/api/hooks/permission/respond", hooksHandler.PermissionRespond)
 		if deps.CapabilityAsker != nil {
 			answers.Post("/api/capabilities/decisions/respond", capabilities.New(deps.CapabilityAsker, deps.AuditEventRepo).Respond)
+		}
+		if deps.TaskHandler != nil {
+			deps.TaskHandler.MountLanding(answers)
 		}
 		// Writes the caller's own ~/.claude/settings.json, the same thing
 		// `kontor hooks install` does; the global same-origin check applies.

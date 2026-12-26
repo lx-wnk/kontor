@@ -55,6 +55,10 @@ type OrchestratorIface interface {
 	InvalidateConfigCache()
 	ClearStalePendingPermissions(ctx context.Context, taskID string)
 	EffectiveStageModel(ctx context.Context, stage string) string
+	FollowUp(ctx context.Context, taskID, prompt string) (*ent.StageRun, error)
+	MergeTask(ctx context.Context, taskID, expectedHead string) (*pipeline.LandingResult, error)
+	OpenPullRequest(ctx context.Context, taskID, expectedHead string) error
+	DiscardTask(ctx context.Context, taskID, expectedHead, expectedRevision string) (*pipeline.LandingResult, error)
 }
 
 // Handler handles task REST endpoints.
@@ -207,6 +211,12 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Get("/api/tasks/{id}/git-status", apierr.ErrorMiddleware(h.getGitStatusHandler))
 	r.Post("/api/tasks/{id}/git-action", apierr.ErrorMiddleware(h.gitActionHandler))
 	r.Post("/api/tasks/{id}/run", apierr.ErrorMiddleware(h.taskRunHandler))
+
+	// What the task changed, and asking for more. Landing it: MountLanding.
+	r.Get("/api/tasks/{id}/changes", apierr.ErrorMiddleware(h.getChanges))
+	r.Get("/api/tasks/{id}/changes/file", apierr.ErrorMiddleware(h.getChangedFile))
+	r.Get("/api/tasks/{id}/pull-request", apierr.ErrorMiddleware(h.getPullRequest))
+	r.Post("/api/tasks/{id}/follow-up", apierr.ErrorMiddleware(h.followUp))
 
 	// Per-turn checkpoints (list + revert). Mounted only when the service is wired.
 	if h.checkpointSvc != nil {

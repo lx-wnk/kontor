@@ -237,6 +237,7 @@ export interface PipelineTask {
   draftPrNumber?: number | null
   draftPrUrl?: string | null
   prError?: string | null
+  outcome?: 'merged' | 'discarded' | null
 }
 
 export interface AvailableAction {

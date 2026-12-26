@@ -466,7 +466,7 @@ func TestTaskActions_WireFormat(t *testing.T) {
 	client, r := newTestHandlerWithRepos(t)
 	taskRepo := repo.NewTaskRepo(client)
 
-	want := []string{"id", "slug", "title", "description", "cwd", "worktreePath", "sourceBranch", "targetBranch", "currentStage", "priority", "autonomy", "userId", "parentTaskId", "projectId", "spawnerId", "maxIterations", "tokenBudget", "costBudgetCents", "silverBullet", "planMode", "rank", "metadata", "createdAt", "updatedAt", "draftPrNumber", "draftPrUrl", "prError"}
+	want := []string{"id", "slug", "title", "description", "cwd", "worktreePath", "sourceBranch", "targetBranch", "currentStage", "priority", "autonomy", "userId", "parentTaskId", "projectId", "spawnerId", "maxIterations", "tokenBudget", "costBudgetCents", "silverBullet", "planMode", "rank", "metadata", "createdAt", "updatedAt", "draftPrNumber", "draftPrUrl", "prError", "outcome"}
 	forbidden := []string{"worktree_path", "source_branch", "target_branch", "current_stage", "parent_task_id", "project_id", "spawner_id", "max_iterations", "token_budget", "cost_budget_cents", "silver_bullet", "plan_mode", "user_id", "created_at", "updated_at", "edges", "stageTimeoutSeconds"}
 
 	newTask := func(t *testing.T, slug string) string {
@@ -665,7 +665,7 @@ func TestCreatePermissionRequestGated_WireFormat(t *testing.T) {
 // stageRunOrchestrator returns a populated *ent.StageRun from every
 // orchestrator call the stage-run action routes use, so tests reach the 2xx
 // path instead of the 409 conflict a nil stage run would produce.
-type stageRunOrchestrator struct{}
+type stageRunOrchestrator struct{ tasks.OrchestratorIface }
 
 func (stageRunOrchestrator) ProgressTask(_ context.Context, taskID string, _ *pipeline.ProgressOpts) (*ent.StageRun, error) {
 	return &ent.StageRun{ID: taskID + "-progress"}, nil
@@ -1141,6 +1141,15 @@ func TestTaskList_CarriesPrErrorWithoutMetadata(t *testing.T) {
 	require.Len(t, rows, 1)
 	require.Nil(t, rows[0]["metadata"])
 	require.Equal(t, "gh: not logged in", rows[0]["prError"])
+}
+
+func TestToTaskResponse_Outcome(t *testing.T) {
+	require.Nil(t, tasks.ToTaskResponse(&ent.Task{}).Outcome)
+	resp := tasks.ToTaskResponse(&ent.Task{Metadata: map[string]any{"landing": map[string]any{
+		"kind": "merged", "branch": "feat/x", "target": "main", "headSha": strings.Repeat("a", 40), "at": "2026-12-26T10:00:00Z",
+	}}})
+	require.NotNil(t, resp.Outcome)
+	require.Equal(t, "merged", *resp.Outcome)
 }
 
 func TestToTaskResponse_DropsNonHTTPPrURL(t *testing.T) {
