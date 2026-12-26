@@ -14,6 +14,10 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/taskwork"
 )
 
+// notInSubmodules keeps git out of the submodules of the project folder: with the
+// user's submodule.recurse, undoing a merge throws away the edits in them.
+const notInSubmodules = "submodule.recurse=false"
+
 // mergeBranch merges work's branch into its target, which has to be checked out
 // in dir. It returns the merge commit and the one the target was on before, both
 // "" when the target already had the work without a merge commit. What can be
@@ -71,7 +75,7 @@ func runMerge(ctx context.Context, dir, target string, work *taskwork.Work, notC
 
 	// The full ref, because a tag can have the branch's name; git would write that
 	// into its own message.
-	out, _ := gitWithHooks(ctx, top, "merge", "--no-ff", "--no-edit",
+	out, _ := gitWithHooks(ctx, top, "-c", notInSubmodules, "merge", "--no-ff", "--no-edit",
 		"-m", fmt.Sprintf("Merge branch '%s' into %s", work.Branch, work.Target), "refs/heads/"+work.Branch)
 	// Not the exit code: a hook can fail after the commit, and a --no-commit in
 	// the user's config ends without one.
@@ -103,7 +107,7 @@ func mergedElsewhere(ctx context.Context, dir string, work *taskwork.Work) *task
 	// unlike --hard, --keep spares local changes.
 	last, _ := landingGit(ctx, dir, "log", "--walk-reflogs", "-1", "--format=%H %gs", "HEAD")
 	if merge != "" && strings.HasPrefix(last, fmt.Sprintf("%s merge refs/heads/%s:", merge, work.Branch)) {
-		message += fmt.Sprintf(" This takes it back there: git reset --keep %s", onto)
+		message += fmt.Sprintf(" This takes it back there: git -c %s reset --keep %s", notInSubmodules, onto)
 	}
 	return &taskwork.Refusal{Code: taskwork.CodeWrongBranch, Message: message}
 }
@@ -121,7 +125,7 @@ func undoMerge(ctx context.Context, dir, top string, work *taskwork.Work, plan *
 	}
 	// Only our own merge: the user may have started one in the meantime.
 	if err == nil && left.mergeHead == work.HeadSHA && left.head == before.head && left.branch == before.branch && len(others) == 0 {
-		if out, abortErr := gitWithHooks(ctx, top, "merge", "--abort"); abortErr != nil {
+		if out, abortErr := gitWithHooks(ctx, top, "-c", notInSubmodules, "merge", "--abort"); abortErr != nil {
 			said += "\n" + gitSaid(out)
 		}
 		left, err = checkoutState(ctx, top)
@@ -182,13 +186,13 @@ func undoMerge(ctx context.Context, dir, top string, work *taskwork.Work, plan *
 // Undoing it would take others along, and git refuses to while edited differ
 // from what is staged.
 func nextStep(left *checkout, work *taskwork.Work, open, others bool, edited []string) string {
-	command := "git merge --abort"
+	command := "git -c " + notInSubmodules + " merge --abort"
 	switch {
 	case !open:
 		return "No merge is open there. Look at the changes with git status."
 	// Stopped before git wrote MERGE_HEAD, the merge is staged but can't be aborted.
 	case left.mergeHead == "":
-		command = "git reset --merge"
+		command = "git -c " + notInSubmodules + " reset --merge"
 	case left.mergeHead != work.HeadSHA:
 		return "Another merge is open there, so Kontor left it alone."
 	}

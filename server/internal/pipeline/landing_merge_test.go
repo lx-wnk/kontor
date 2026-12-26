@@ -34,6 +34,21 @@ func (l *landingLab) read(dir, name string) string {
 	return string(got)
 }
 
+// runNamed runs the command a refusal names after intro, as the user would.
+func (l *landingLab) runNamed(refusal *taskwork.Refusal, intro string) {
+	l.t.Helper()
+	_, command, ok := strings.Cut(refusal.Message, intro)
+	require.True(l.t, ok, refusal.Message)
+	command, _, ok = strings.Cut(command, " there.")
+	require.True(l.t, ok, refusal.Message)
+	for part := range strings.SplitSeq(command, ", then ") {
+		cmd := exec.Command("sh", "-c", part)
+		cmd.Dir = l.repoDir
+		out, err := cmd.CombinedOutput()
+		require.NoError(l.t, err, "%s: %s", part, out)
+	}
+}
+
 // requireNotLanded checks that the task can still be landed later.
 func (l *landingLab) requireNotLanded(task *ent.Task) {
 	l.t.Helper()
@@ -203,7 +218,7 @@ func TestMergeTask_LeavesTheMergeOpenWhenUndoingWouldTakeMore(t *testing.T) {
 			before := l.state(task)
 
 			_, err := l.merge(task)
-			refusal := requireRefusal(t, err, "dirty_checkout", "run git merge --abort")
+			refusal := requireRefusal(t, err, "dirty_checkout", "run git -c submodule.recurse=false merge --abort")
 			require.NotContains(t, refusal.Message, "is as before")
 			var names []string
 			for file, want := range tc.kept {
@@ -243,6 +258,52 @@ func TestMergeTask_ChangesInsideASubmodule(t *testing.T) {
 	require.Equal(t, "USER EDIT", l.read(lib, "inner.txt"))
 }
 
+// With submodule.recurse, a plain git merge --abort throws away edits in a submodule.
+func TestMergeTask_KeepsEditsInASubmoduleWithRecurse(t *testing.T) {
+	for _, moved := range []bool{false, true} {
+		for name, tc := range map[string]struct{ hook, code string }{
+			"undone":    {"exit 1", "unavailable"},
+			"left open": {"echo mine > mine.txt; git add mine.txt; exit 1", "dirty_checkout"},
+			"merged":    {"exit 0", ""},
+		} {
+			t.Run(fmt.Sprintf("%s, moved %v", name, moved), func(t *testing.T) {
+				l := newLandingLab(t)
+				source, lib := filepath.Join(t.TempDir(), "source"), filepath.Join(l.repoDir, "lib")
+				l.nestedRepo(source)
+				l.git(l.repoDir, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", source, "lib")
+				l.git(l.repoDir, "commit", "-q", "-m", "submodule")
+				l.git(l.repoDir, "config", "submodule.recurse", "true")
+				next := l.commit(lib, "next.txt", "next")
+				l.git(lib, "checkout", "-q", "HEAD~1")
+				task := l.task("task")
+				if moved {
+					l.git(*task.WorktreePath, "update-index", "--cacheinfo", "160000,"+next+",lib")
+					l.git(*task.WorktreePath, "commit", "-q", "-m", "move")
+				}
+				l.write(lib, "inner.txt", "USER EDIT")
+				l.write(lib, "build.out", "built")
+				l.hook("pre-merge-commit", tc.hook)
+				before := l.state(task)
+
+				_, err := l.merge(task)
+				require.Equal(t, "USER EDIT", l.read(lib, "inner.txt"))
+				require.Equal(t, "built", l.read(lib, "build.out"))
+				if tc.code == "" {
+					require.NoError(t, err)
+					return
+				}
+				refusal := requireRefusal(t, err, tc.code, "")
+				if tc.code == "dirty_checkout" {
+					require.Equal(t, []string{"mine.txt"}, refusal.Files)
+					l.runNamed(refusal, ", then run ")
+				}
+				require.Equal(t, before, l.state(task))
+				require.Equal(t, "USER EDIT", l.read(lib, "inner.txt"))
+			})
+		}
+	}
+}
+
 // Git undoes no merge while one of its files has changes that are not staged.
 func TestMergeTask_NamesFilesToRestoreBeforeUndoing(t *testing.T) {
 	for name, tc := range map[string]struct {
@@ -259,7 +320,7 @@ func TestMergeTask_NamesFilesToRestoreBeforeUndoing(t *testing.T) {
 			before := l.state(task)
 
 			_, err := l.merge(task)
-			refusal := requireRefusal(t, err, "dirty_checkout", "run git restore on work-task.txt, then git merge --abort there")
+			refusal := requireRefusal(t, err, "dirty_checkout", "run git restore on work-task.txt, then git -c submodule.recurse=false merge --abort there")
 			require.Equal(t, tc.files, refusal.Files)
 			require.Equal(t, "edit\n", l.read(l.repoDir, "work-task.txt"))
 			l.requireNotLanded(task)
@@ -278,7 +339,7 @@ func TestMergeTask_StagedJustBeforeTheMerge(t *testing.T) {
 			l := newLandingLab(t)
 			task := l.task("task")
 			head := l.work(task).HeadSHA
-			stubGit(t, `[ "$1 $2" = "merge --no-ff" ] && echo mine > `+file+` && $GIT add `+file)
+			stubGit(t, `case "$*" in *"merge --no-ff"*) echo mine > `+file+`; $GIT add `+file+` ;; esac`)
 
 			_, err := l.orch.MergeTask(context.Background(), task.ID, head)
 			refusal := requireRefusal(t, err, "dirty_checkout", "is not as it was before")
@@ -379,7 +440,7 @@ func TestMergeTask_OldGit(t *testing.T) {
 		l := newLandingLab(t)
 		task := l.task("task")
 		l.hook("pre-merge-commit", "echo mine > mine.txt; git add mine.txt; exit 1")
-		refusal := requireRefusal(t, merge(l, task), "dirty_checkout", "run git merge --abort")
+		refusal := requireRefusal(t, merge(l, task), "dirty_checkout", "run git -c submodule.recurse=false merge --abort")
 		require.Equal(t, []string{"mine.txt"}, refusal.Files)
 		require.Equal(t, "mine\n", l.read(l.repoDir, "mine.txt"))
 	})
@@ -393,7 +454,7 @@ func TestMergeTask_FinishesWhenTriedAgain(t *testing.T) {
 	head := l.work(task).HeadSHA
 	started := filepath.Join(t.TempDir(), "merged")
 	t.Run("check fails after the merge", func(t *testing.T) {
-		stubGit(t, `[ "$1 $2" = "merge --no-ff" ] && touch `+started+`; [ "$1" = merge-base ] && [ -e `+started+` ] && exit 128`)
+		stubGit(t, `case "$*" in *"merge --no-ff"*) touch `+started+` ;; esac; [ "$1" = merge-base ] && [ -e `+started+` ] && exit 128`)
 		_, err := l.orch.MergeTask(context.Background(), task.ID, head)
 		refusal := requireRefusal(t, err, "unavailable", "could not check whether feat/task is merged into main")
 		require.NotContains(t, refusal.Message, "failed")

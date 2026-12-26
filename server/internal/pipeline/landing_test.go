@@ -463,7 +463,7 @@ func TestMergeTask_HangingHookIsStopped(t *testing.T) {
 
 	_, err := l.orch.MergeTask(context.Background(), task.ID, head)
 	refusal := requireRefusal(t, err, "dirty_checkout", "Kontor stopped git after 2s")
-	require.Contains(t, refusal.Message, "To undo it, run git reset --merge there.")
+	require.Contains(t, refusal.Message, "To undo it, run git -c submodule.recurse=false reset --merge there.")
 	l.git(l.repoDir, "reset", "--merge")
 	require.Equal(t, before, l.state(task), "the named command must undo it")
 }
@@ -480,7 +480,7 @@ func TestMergeTask_LeavesAMergeStartedMeanwhileOpen(t *testing.T) {
 	require.NoError(t, err)
 	bin := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(fmt.Sprintf(
-		"#!/bin/sh\nif [ \"$1 $2\" = 'merge --no-ff' ]; then %[1]s merge -q --no-ff --no-commit mine; fi\nexec %[1]s \"$@\"\n", real)), 0o755))
+		"#!/bin/sh\ncase \"$*\" in *'merge --no-ff'*) %[1]s merge -q --no-ff --no-commit mine ;; esac\nexec %[1]s \"$@\"\n", real)), 0o755))
 	head := l.work(task).HeadSHA
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 
