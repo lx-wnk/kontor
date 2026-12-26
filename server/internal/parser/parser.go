@@ -661,9 +661,7 @@ func cachedStatSessionFiles(projectDir string) ([]sessionFileCandidate, error) {
 		now.Sub(entry.cachedAt) < SessionCacheTTL &&
 		entry.dirMtime.Equal(dirMtime) &&
 		len(entry.candidates) > 0 {
-		// entry.candidates is read/written here outside candidateCacheMu; safe only
-		// because the merger serializes resolution per projectDir (one goroutine per
-		// directory group). Parallel callers for the same projectDir would race.
+		// A stored entry never changes, so a parallel caller can go on reading it.
 		out := make([]sessionFileCandidate, len(entry.candidates))
 		copy(out, entry.candidates)
 		// Re-stat only the newest file to surface an append (dir mtime unchanged).
@@ -671,7 +669,7 @@ func cachedStatSessionFiles(projectDir string) ([]sessionFileCandidate, error) {
 			out[0].mtime = info.ModTime()
 			out[0].inode = inodeOf(info)
 			candidateCacheMu.Lock()
-			entry.candidates[0] = out[0]
+			candidateCache[projectDir] = &candidateCacheEntry{dirMtime: dirMtime, candidates: out, cachedAt: entry.cachedAt}
 			candidateCacheMu.Unlock()
 			return out, nil
 		}
