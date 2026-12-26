@@ -89,8 +89,11 @@ func TestAgentCostTrendRepo_ListSourceMtimes(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Second)
 	rows := []repo.AgentCostRow{
-		{SessionID: "sess-a", Model: "claude-sonnet-4-6", InputTokens: 10, OutputTokens: 5, CostUSD: 0.001, RecordedAt: now, SourceMtime: 111},
-		{SessionID: "sess-b", Model: "claude-haiku-4-5", InputTokens: 20, OutputTokens: 8, CostUSD: 0.002, RecordedAt: now, SourceMtime: 222},
+		{SessionID: "sess-a", Model: "claude-sonnet-4-6", InputTokens: 10, OutputTokens: 5, CostUSD: 0.001, RecordedAt: now, SourceMtime: 111, Days: []repo.AgentCostDay{{Day: "2026-12-23", InputTokens: 4, OutputTokens: 5}, {Day: "2026-12-24", InputTokens: 6}}},
+		{SessionID: "sess-b", Model: "claude-haiku-4-5", InputTokens: 20, OutputTokens: 8, CostUSD: 0.002, RecordedAt: now, SourceMtime: 222, Days: []repo.AgentCostDay{{Day: "2026-12-24", InputTokens: 20, OutputTokens: 8}}},
+		// Written by a version without days: the importer has to read them again.
+		{SessionID: "no-days", InputTokens: 20, RecordedAt: now, SourceMtime: 333},
+		{SessionID: "stale-days", InputTokens: 20, RecordedAt: now, SourceMtime: 444, Days: []repo.AgentCostDay{{Day: "2026-12-24", InputTokens: 9}}},
 	}
 	require.NoError(t, r.Upsert(t.Context(), rows))
 

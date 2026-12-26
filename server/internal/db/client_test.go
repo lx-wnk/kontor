@@ -1147,8 +1147,6 @@ func TestMigrateCostDays_KeepsOldRowsAndRescansOnce(t *testing.T) {
 
 	first, err := db.Open(path)
 	require.NoError(t, err)
-	_, err = first.DB.Exec(`DELETE FROM applied_migrations WHERE name = 'cost-days-v1'`)
-	require.NoError(t, err)
 	_, err = first.DB.Exec(`DROP TABLE agent_cost_days`)
 	require.NoError(t, err)
 	_, err = first.DB.Exec(`INSERT INTO agent_cost_trends
@@ -1186,12 +1184,18 @@ func TestMigrateCostDays_KeepsOldRowsAndRescansOnce(t *testing.T) {
 	require.Zero(t, mtime, "the importer must read every session once more")
 	_, err = second.DB.Exec(`UPDATE agent_cost_trends SET source_mtime = 42`)
 	require.NoError(t, err)
+	// A session an older version imported after a downgrade; it knows no days.
+	_, err = second.DB.Exec(`INSERT INTO agent_cost_trends (id, session_id, model, input_tokens, output_tokens, cost_usd, recorded_at, source_mtime)
+		VALUES ('c', 's3', 'm', 5, 1, 0.25, '2026-05-25T10:00:00Z', 7)`)
+	require.NoError(t, err)
 	require.NoError(t, second.Close())
 
 	third, err := db.Open(path)
 	require.NoError(t, err)
 	defer func() { _ = third.Close() }()
 	days, mtime = read(third)
-	require.Equal(t, want, days)
-	require.Equal(t, int64(42), mtime, "a second boot must be a no-op")
+	require.Equal(t, append(want, day{"s3", "2026-05-25", 5, 1, 0, 0.25, false}), days)
+	require.Equal(t, int64(42), mtime, "a second boot leaves sessions with days alone")
+	require.NoError(t, third.DB.QueryRow(`SELECT source_mtime FROM agent_cost_trends WHERE session_id = 's3'`).Scan(&mtime))
+	require.Zero(t, mtime)
 }

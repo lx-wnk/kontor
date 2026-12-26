@@ -213,7 +213,7 @@ func Open(path string) (*DBBundle, error) {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: mark legacy cost trends: %w", err)
 	}
-	if err := migrateCostDays(context.Background(), client, sqlDB); err != nil {
+	if err := migrateCostDays(context.Background(), client); err != nil {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: cost days: %w", err)
 	}
@@ -588,32 +588,29 @@ func migrateMarkLegacyCostTrends(db *sql.DB) error {
 	return store.Record(ctx, marker)
 }
 
-// migrateCostDays gives every session that predates agent_cost_days one day row,
-// the local day of its last activity, and has the importer read all sessions once
-// more to split them by day. A session whose log is gone keeps the one row.
+// migrateCostDays gives every session without days one day row, the local day of its
+// last activity, and has the importer read it once more to split it by day. A
+// session whose log is gone keeps the one row. It runs on every start: an older
+// version adds sessions without days after a downgrade.
 // Additive; the down path is to drop agent_cost_days.
-func migrateCostDays(ctx context.Context, client *ent.Client, db *sql.DB) error {
-	const marker = "cost-days-v1"
-	store := MarkerStore{DB: db}
-	done, err := store.Has(ctx, marker)
-	if err != nil {
-		return err
-	}
-	if done {
-		return nil
-	}
+func migrateCostDays(ctx context.Context, client *ent.Client) error {
 	tx, err := client.Tx(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }() // no-op once committed
-	// Of a run that failed before it recorded the marker.
-	if _, err := tx.AgentCostDay.Delete().Exec(ctx); err != nil {
-		return fmt.Errorf("clear days: %w", err)
+	noDays := func(s *entsql.Selector) {
+		s.Where(entsql.ExprP(`NOT EXISTS (SELECT 1 FROM agent_cost_days d WHERE d.session_id = agent_cost_trends.session_id)`))
 	}
-	rows, err := tx.AgentCostTrend.Query().All(ctx)
+	rows, err := tx.AgentCostTrend.Query().Where(noDays).All(ctx)
 	if err != nil {
 		return fmt.Errorf("query sessions: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	if err := tx.AgentCostTrend.Update().Where(noDays).SetSourceMtime(0).Exec(ctx); err != nil {
+		return fmt.Errorf("reset source_mtime: %w", err)
 	}
 	for _, r := range rows {
 		if err := tx.AgentCostDay.Create().
@@ -631,13 +628,7 @@ func migrateCostDays(ctx context.Context, client *ent.Client, db *sql.DB) error 
 			return fmt.Errorf("day of session %q: %w", r.SessionID, err)
 		}
 	}
-	if err := tx.AgentCostTrend.Update().SetSourceMtime(0).Exec(ctx); err != nil {
-		return fmt.Errorf("reset source_mtime: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-	return store.Record(ctx, marker)
+	return tx.Commit()
 }
 
 // migrateCopyAuditLogsToAuditEvents copies legacy audit_logs rows into audit_events

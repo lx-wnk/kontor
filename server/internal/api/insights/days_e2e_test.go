@@ -56,9 +56,6 @@ func TestImportedSessionIsSplitByLocalDay(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := old.DB.Exec(`DELETE FROM applied_migrations WHERE name = 'cost-days-v1'`); err != nil {
-		t.Fatal(err)
-	}
 	_ = old.Close()
 
 	bundle, err := db.Open(dbPath)

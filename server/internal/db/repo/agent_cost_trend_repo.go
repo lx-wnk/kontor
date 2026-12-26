@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/agentcostday"
@@ -63,7 +64,7 @@ type AgentCostDay struct {
 type AgentCostTrendRepo interface {
 	Upsert(ctx context.Context, rows []AgentCostRow) error
 	ListByTimeRange(ctx context.Context, from, to time.Time) ([]*ent.AgentCostTrend, error)
-	// ListSourceMtimes returns a map of session_id → source_mtime for every row.
+	// ListSourceMtimes returns a map of session_id → source_mtime for every row whose days add up to it.
 	// It is used by the importer to decide which files can be skipped (mtime unchanged).
 	ListSourceMtimes(ctx context.Context) (map[string]int64, error)
 }
@@ -173,8 +174,9 @@ func (r *entAgentCostTrendRepo) ListByTimeRange(ctx context.Context, from, to ti
 	return rows, nil
 }
 
-// ListSourceMtimes returns a session_id → source_mtime map for every row.
-// The importer uses this to determine which files are unchanged and can be skipped.
+// ListSourceMtimes returns a session_id → source_mtime map. The importer uses it to
+// skip unchanged files, so rows whose days are missing or do not add up to them are
+// left out: a version without agent_cost_days wrote them after a downgrade.
 func (r *entAgentCostTrendRepo) ListSourceMtimes(ctx context.Context) (map[string]int64, error) {
 	type sessionMtime struct {
 		SessionID   string `json:"session_id"`
@@ -182,6 +184,11 @@ func (r *entAgentCostTrendRepo) ListSourceMtimes(ctx context.Context) (map[strin
 	}
 	var results []sessionMtime
 	if err := r.client.AgentCostTrend.Query().
+		Where(func(s *entsql.Selector) {
+			s.Where(entsql.ExprP(`input_tokens + output_tokens + cache_read_tokens + cache_creation_tokens = (
+				SELECT SUM(d.input_tokens + d.output_tokens + d.cache_read_tokens + d.cache_creation_tokens)
+				FROM agent_cost_days d WHERE d.session_id = agent_cost_trends.session_id)`))
+		}).
 		Select(agentcosttrend.FieldSessionID, agentcosttrend.FieldSourceMtime).
 		Scan(ctx, &results); err != nil {
 		return nil, fmt.Errorf("agentcosttrend.ListSourceMtimes: %w", err)
