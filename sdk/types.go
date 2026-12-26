@@ -409,6 +409,12 @@ const (
 	SpawnerSourceEnv  = "env"
 )
 
+// Values of Agent.ManagedBy.
+const (
+	ManagedByPipeline = "pipeline"
+	ManagedByKontor   = "kontor"
+)
+
 // Agent is the unified view of a running Claude Code process.
 type Agent struct {
 	PID         int      `json:"pid"`
@@ -510,6 +516,9 @@ type Agent struct {
 	ErrorState          *ErrorState `json:"errorState"`
 	PipelineTaskID      string      `json:"pipelineTaskId,omitempty"`
 	PipelineTaskTitle   string      `json:"pipelineTaskTitle,omitempty"`
+	// ManagedBy names what ends this session when that is not the user directly
+	// (see ManagedBy*): stopping its process would look like a crash there.
+	ManagedBy string `json:"managedBy,omitempty"`
 	// SpawnerID/SpawnerName name the configured spawner this session belongs to,
 	// and SpawnerSource says how that was established (see SpawnerSource*).
 	// Empty when no spawner could be attributed.

@@ -608,3 +608,35 @@ func TestPipelineTaskEnricher_DeniedByDefault_IsPerTaskNotPerTool(t *testing.T) 
 	require.False(t, agents[1].PendingPermissions[0].DeniedByDefault,
 		"another task in the same tick must not inherit task-1's answer from the cache")
 }
+
+func TestPipelineTaskEnricher_MarksOnlyTheAgentOfALiveRun(t *testing.T) {
+	pid := 42
+	for name, tc := range map[string]struct {
+		run  ent.StageRun
+		want string
+	}{
+		"running stage":        {ent.StageRun{Status: "running", Pid: &pid}, sdk.ManagedByPipeline},
+		"stage without a pid":  {ent.StageRun{Status: "running"}, sdk.ManagedByPipeline},
+		"stage that has ended": {ent.StageRun{Status: "done", Pid: &pid}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := tc.run
+			run.TaskID, run.SessionID = "task-1", sessionPtr("sess-1")
+			enrich := NewPipelineTaskEnricher(fakeStageRuns{bySession: map[string]*ent.StageRun{"sess-1": &run}}, fakeTasks{}, nil, nil, nil, nil)
+			agents := []sdk.Agent{{PID: pid, SessionID: "sess-1"}}
+			enrich(context.Background(), agents)
+			require.Equal(t, tc.want, agents[0].ManagedBy)
+			require.Equal(t, "task-1", agents[0].PipelineTaskID)
+		})
+	}
+}
+
+func TestKontorSessionEnricher_MarksTheKontorSession(t *testing.T) {
+	agents := []sdk.Agent{{PID: 1}, {PID: 2}}
+	NewKontorSessionEnricher(func(context.Context) (int, bool, error) { return 0, false, errors.New("db down") })(context.Background(), agents)
+	NewKontorSessionEnricher(func(context.Context) (int, bool, error) { return 0, true, nil })(context.Background(), agents)
+	require.Empty(t, agents[0].ManagedBy+agents[1].ManagedBy)
+	NewKontorSessionEnricher(func(context.Context) (int, bool, error) { return 2, true, nil })(context.Background(), agents)
+	require.Empty(t, agents[0].ManagedBy)
+	require.Equal(t, sdk.ManagedByKontor, agents[1].ManagedBy)
+}

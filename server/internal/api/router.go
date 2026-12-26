@@ -134,6 +134,9 @@ type RouterDeps struct {
 	// GetAgents call below via the agentsAccessor closure. May be nil (no DB →
 	// no enrichment). The broadcast loop receives the same enricher separately.
 	Enricher merger.Enricher
+	// AgentTask names the pipeline task an agent works for, so that stopping it
+	// goes through the task. Nil without a database.
+	AgentTask agents.AgentTaskFn
 	// HookStore records per-event hook granularity. The same instance is read by
 	// the Enricher (via the agentbroadcast hook enricher) so events POSTed to
 	// /api/hooks/event surface on the matching agent. May be nil (recording off).
@@ -601,6 +604,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 		r.Get("/api/agents/{pid}/terminal", terminalHandler.Terminal)
 		answerQuestionHandler := agents.NewAnswerQuestionHandler(spawnMgr)
 		r.Post("/api/agents/{pid}/answer-question", answerQuestionHandler.AnswerQuestion)
+		controlHandler := agents.NewControlHandler(getAgents, spawnMgr, deps.AgentTask, rescan)
+		r.Post("/api/agents/{pid}/interrupt", ErrorMiddleware(controlHandler.Interrupt))
+		r.Post("/api/agents/{pid}/stop", ErrorMiddleware(controlHandler.Stop))
 		// Answers a held AskUserQuestion call. Same posture as answer-question
 		// above, which types the same answer into a terminal: mounted under
 		// DASHBOARD_AUTH=none too.

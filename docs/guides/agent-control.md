@@ -18,6 +18,30 @@ kontor live --resume <session-id>
 kontor live --yolo   # adds --dangerously-skip-permissions
 ```
 
+### Interrupting and stopping
+
+The agent's panel in Fleet and the agent dialog carry both controls. They cover Claude sessions that
+run on this machine, also ones you started by hand; a session on another machine or in the cloud has neither.
+
+- **Interrupt** presses `Esc` in the session's terminal: the current turn ends, the session stays. It shows
+  while the session works and Kontor can type into it (`kontor live`, sessions started from Kontor, tmux).
+  Elsewhere press `Esc` in its terminal yourself. If Claude had not answered yet, it puts your prompt back
+  into its input box; Kontor then empties the box (up to about 50 lines), so that your next message is not sent
+  together with it.
+  `Ctrl+Y` in the terminal brings the text back, also a draft you had typed there. An older Claude Code that
+  does not report whether it works keeps the text in the box. In vim mode the first `Esc` only leaves insert
+  mode: Kontor says that the session is still working, interrupt it again.
+- **Stop** ends the session's process with `SIGTERM`, after asking once. The conversation is kept and can be
+  resumed from **History**. A session that is still running five seconds later is reported as such; Kontor
+  sends nothing stronger, so end it in its terminal. End a background session (`claude --bg`) with
+  `claude stop <id>`.
+
+Both refuse when Kontor cannot tell for sure which session a process runs, for example an old Claude Code
+without a record of its own in a folder with several sessions. Use the session's terminal then.
+
+An agent that works on a pipeline task offers **Cancel task** instead, because the pipeline takes an agent that
+just disappears for a crash. The Kontor session is ended with its own **End** button.
+
 ## Spawning new agents
 
 Click **"+ New Agent"** in the header to open the spawn dialog.
