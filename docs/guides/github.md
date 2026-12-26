@@ -78,18 +78,30 @@ grant from above: git and the `gh` CLI run as you.
 
 **Merge** creates a merge commit in the project folder and never pushes. The folder has to have the target branch
 checked out, without changes to tracked files and without a merge or rebase in progress; Kontor never switches
-branches there. Your hooks and commit signing run, for at most 10 minutes. On a conflict, a failing hook or a failing
-signature the merge is undone and the folder is as before; if a hook left files behind, Kontor names them and removes
-nothing. Afterwards the worktree goes, and so does the branch if Kontor created it.
+branches there. Kontor refuses before it touches the folder if:
 
-**Open pull request** pushes the branch to `origin`, never by force, and opens a draft with `gh`, or updates the one
+- the merge would conflict (with git before 2.38, Kontor starts the merge and undoes it instead);
+- a file that git does not track is where the merge would put one. That includes ignored files such as `.env`, which
+  plain `git merge` overwrites without a word;
+- the merge changes a file whose changes you told git to overlook (`git update-index --assume-unchanged` or
+  `--skip-worktree`).
+
+Your hooks and commit signing run, for at most 10 minutes. If one fails, Kontor undoes the merge and compares the folder
+with its state before. It leaves the merge open if you staged something there in the meantime, because undoing would take
+that away too; it then names the files and the command. If you switched the folder to another branch during the merge, the
+work counts as merged only when the target has it.
+
+After a merge the worktree goes, and so does the branch if Kontor created it. A worktree that still holds files git does
+not track, such as `node_modules`, stays together with its branch.
+
+**Open pull request** pushes the branch to `origin`, without tags and never by force, and opens a draft with `gh`, or updates the one
 that is open. It works with `git.allowPush` off, because that setting governs what agents and the pipeline do unasked.
-If only `gh` fails, the branch stays pushed and you can try again after, for example, `gh auth login`.
+The default branch of `origin` is never pushed this way. If only `gh` fails, the branch stays pushed and you can try again after, for example, `gh auth login`.
 
 Both refuse a worktree with uncommitted files. Ignored files (`.env`, build output) go with the worktree.
 
-**Discard** saves a recovery copy first, with your commits and every uncommitted and untracked file, and removes nothing
-if that fails. Ignored files are **not** in the copy. A branch that existed before the task stays, with the agent's commits; a pushed
+**Discard** saves a recovery copy first, with the commits and every uncommitted and untracked file as it is on disk, and
+removes nothing if that fails. Not in the copy are ignored files, and a staged version that differs from the file on disk. A branch that existed before the task stays, with the agent's commits; a pushed
 branch and its pull request stay on GitHub. A worktree that contains another git repository, submodules included, is
 refused, because git would save only a pointer to it.
 
@@ -106,3 +118,16 @@ keeps them, and `git push` does not send them (`git push --mirror` does):
 git for-each-ref refs/kontor/discarded                                 # list
 git update-ref -d refs/kontor/discarded/my-task-1767225600             # delete one
 ```
+
+### If the worktree stayed
+
+Kontor says so when it could not remove the worktree after a merge or discard, and offers neither action again. Remove it
+with **Remove** under *Worktree* in the task's Overview, or with git in the project folder:
+
+```bash
+git worktree unlock ~/kontor-worktrees/my-task                         # only if it is locked
+git worktree remove --force ~/kontor-worktrees/my-task                 # deletes all files in it
+git branch -D feat/my-task                                             # its commits are merged or in the recovery copy
+```
+
+**Remove** does not unlock a worktree and does not delete the branch.
