@@ -19,34 +19,43 @@ import (
 // budgetSession writes a session log for cwd: 40 responses of 100k input tokens
 // (0.50 USD each), every one as two lines, with enough text that the last 32 KB
 // hold only a few of them.
-func budgetSession(t *testing.T, cwd, sessionID string, start time.Time) {
+func budgetSession(t *testing.T, cwd, sessionID, model string, start time.Time) string {
 	t.Helper()
 	dir, err := pipeline.ResolvedProjectDir(cwd)
 	require.NoError(t, err)
 	require.NoError(t, os.MkdirAll(dir, 0o755))
 	var b strings.Builder
 	for i := range 40 {
-		line := fmt.Sprintf(`{"type":"assistant","timestamp":%q,"message":{"id":"m%d","role":"assistant","model":"claude-opus-5","content":[{"type":"text","text":%q}],"usage":{"input_tokens":100000}}}`+"\n",
-			start.Add(time.Duration(i)*time.Second).UTC().Format(time.RFC3339Nano), i, strings.Repeat("x", 4000))
+		line := fmt.Sprintf(`{"type":"assistant","timestamp":%q,"message":{"id":"m%d","role":"assistant","model":%q,"content":[{"type":"text","text":%q}],"usage":{"input_tokens":100000}}}`+"\n",
+			start.Add(time.Duration(i)*time.Second).UTC().Format(time.RFC3339Nano), i, model, strings.Repeat("x", 4000))
 		b.WriteString(line + line)
 	}
-	require.NoError(t, os.WriteFile(filepath.Join(dir, sessionID+".jsonl"), []byte(b.String()), 0o600))
+	path := filepath.Join(dir, sessionID+".jsonl")
+	require.NoError(t, os.WriteFile(path, []byte(b.String()), 0o600))
+	return path
 }
 
 func setupBudgetRun(t *testing.T, name string, budgetCents int) (context.Context, *pipeline.PipelineOrchestrator, repo.StageRunRepo, *ent.StageRun) {
+	t.Helper()
+	ctx, orch, srRepo, run, _ := setupRun(t, name, "claude-opus-5", repo.UpdateTaskInput{CostBudgetCents: &budgetCents})
+	return ctx, orch, srRepo, run
+}
+
+func setupRun(t *testing.T, name, model string, budget repo.UpdateTaskInput) (context.Context, *pipeline.PipelineOrchestrator, repo.StageRunRepo, *ent.StageRun, string) {
 	t.Helper()
 	ctx := context.Background()
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	orch, taskRepo, srRepo := makeOrchestratorWithSRRepo(t)
 	task, run := makeRunningStageRunAtStage(t, ctx, taskRepo, srRepo, name, "implementation")
 	cwd := t.TempDir()
-	_, err := taskRepo.Update(ctx, task.ID, repo.UpdateTaskInput{CostBudgetCents: &budgetCents, WorktreePath: &cwd})
+	budget.WorktreePath = &cwd
+	_, err := taskRepo.Update(ctx, task.ID, budget)
 	require.NoError(t, err)
 	sid := "sess-" + name
 	run, err = srRepo.Update(ctx, run.ID, repo.UpdateStageRunInput{SessionID: &sid})
 	require.NoError(t, err)
-	budgetSession(t, cwd, sid, run.CreatedAt.Add(time.Second))
-	return ctx, orch, srRepo, run
+	path := budgetSession(t, cwd, sid, model, run.CreatedAt.Add(time.Second))
+	return ctx, orch, srRepo, run, path
 }
 
 func detect(kind string) func(*ent.StageRun, string, pipeline.CompletionDeps) (pipeline.CompletionResult, error) {
@@ -78,6 +87,51 @@ func TestBudget_AtTheLimitKeepsRunning(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "running", got.Status)
 	require.Equal(t, 2000, got.CostCents)
+}
+
+func TestBudget_CountsSubagents(t *testing.T) {
+	limit := 2499
+	ctx, orch, srRepo, run, path := setupRun(t, "sub", "claude-opus-5", repo.UpdateTaskInput{CostBudgetCents: &limit})
+	dir := filepath.Join(strings.TrimSuffix(path, ".jsonl"), "subagents")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	line := fmt.Sprintf(`{"type":"assistant","timestamp":%q,"message":{"id":"sub","role":"assistant","model":"claude-opus-5","usage":{"input_tokens":1000000}}}`+"\n",
+		run.CreatedAt.Add(time.Minute).UTC().Format(time.RFC3339Nano))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "agent-1.jsonl"), []byte(line), 0o600))
+	orch.SetCompletionDetector(detect("still_running"))
+	require.NoError(t, orch.FinalizeCompletedAsyncRunsForTest(ctx, []*ent.StageRun{run}))
+
+	got, err := srRepo.GetByID(ctx, run.ID)
+	require.NoError(t, err)
+	require.Equal(t, "failed", got.Status)
+	require.Equal(t, "cost budget exceeded: 2500 cents spent, limit 2499 cents", got.Output["error"])
+}
+
+// A budget that cannot be checked must not look as if it held.
+func TestBudget_ModelWithoutAPrice(t *testing.T) {
+	limit, tokens := 100_000, 5_000_000
+	for _, tc := range []struct {
+		name, status string
+		budget       repo.UpdateTaskInput
+		reason       any
+	}{
+		{"cost budget", "failed", repo.UpdateTaskInput{CostBudgetCents: &limit, TokenBudget: &tokens}, "cost budget cannot be checked: no known price for claude-future-9"},
+		{"token budget only", "running", repo.UpdateTaskInput{TokenBudget: &tokens}, nil},
+		{"no budget", "running", repo.UpdateTaskInput{}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, orch, srRepo, run, _ := setupRun(t, "unpriced", "claude-future-9", tc.budget)
+			orch.SetCompletionDetector(detect("still_running"))
+			for range 2 { // the second tick finds the usage unchanged
+				require.NoError(t, orch.FinalizeCompletedAsyncRunsForTest(ctx, []*ent.StageRun{run}))
+				got, err := srRepo.GetByID(ctx, run.ID)
+				require.NoError(t, err)
+				require.Equal(t, tc.status, got.Status)
+				require.Equal(t, tc.reason, got.Output["error"])
+				require.Equal(t, 4_000_000, got.TokensUsed)
+				run = got
+			}
+		})
+	}
 }
 
 // A resumed session stays attached to the first run, so the second run must find

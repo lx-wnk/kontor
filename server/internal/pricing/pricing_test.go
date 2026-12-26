@@ -74,7 +74,7 @@ func TestUnknownModelHasNoPrice(t *testing.T) {
 	usage := sdk.TokenUsage{InputTokens: 1_000_000, OutputTokens: 1_000_000}
 	require.False(t, pricing.HasPricing("claude-fictional-model"))
 	require.Zero(t, pricing.EstimateCost(usage, "claude-fictional-model"))
-	require.Equal(t, pricing.Cost{Unknown: true}, pricing.ResponseCost(usage, 0, "claude-fictional-model"))
+	require.Equal(t, pricing.Cost{Unknown: true, UnknownModel: "claude-fictional-model"}, pricing.ResponseCost(usage, 0, "claude-fictional-model"))
 	require.False(t, pricing.ResponseCost(sdk.TokenUsage{}, 0, "<synthetic>").Unknown, "a line without usage hides no cost")
 }
 

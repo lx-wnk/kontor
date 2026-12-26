@@ -4,6 +4,7 @@
 package pricing
 
 import (
+	"cmp"
 	"regexp"
 
 	"github.com/lx-wnk/kontor/sdk"
@@ -87,6 +88,7 @@ func HasPricing(model string) bool {
 type Cost struct {
 	Total, CacheCreate, CacheRead float64
 	Unknown                       bool
+	UnknownModel                  string // one of those models
 }
 
 // Add adds o to c.
@@ -95,6 +97,7 @@ func (c *Cost) Add(o Cost) {
 	c.CacheCreate += o.CacheCreate
 	c.CacheRead += o.CacheRead
 	c.Unknown = c.Unknown || o.Unknown
+	c.UnknownModel = cmp.Or(c.UnknownModel, o.UnknownModel)
 }
 
 // ResponseCost prices the usage of ONE response, which is what prices that depend
@@ -103,8 +106,11 @@ func (c *Cost) Add(o Cost) {
 func ResponseCost(usage sdk.TokenUsage, cacheWrite1h int, model string) Cost {
 	key := priceKey(model)
 	p, ok := modelPricing[key]
+	if !ok && usage == (sdk.TokenUsage{}) {
+		return Cost{} // the CLI's own messages, e.g. a login error
+	}
 	if !ok {
-		return Cost{Unknown: usage != sdk.TokenUsage{}}
+		return Cost{Unknown: true, UnknownModel: cmp.Or(model, "a model without a name")}
 	}
 	if long, tiered := longPromptPricing[key]; tiered &&
 		usage.InputTokens+usage.CacheReadTokens+usage.CacheCreationTokens > longPromptTokens {

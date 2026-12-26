@@ -549,6 +549,7 @@ func (o *PipelineOrchestrator) enforceBudget(
 	kind string, // "cost" or "token" — used in log lines and the failure reason
 	spentPhrase string, // e.g. "cents spent" or "tokens used"
 	unit string, // e.g. "cents" or "tokens"
+	unpriced string, // a model run used whose usage spent cannot include, or ""
 ) bool {
 	if run.Pid == nil || limit == nil || *limit <= 0 {
 		return false
@@ -558,16 +559,19 @@ func (o *PipelineOrchestrator) enforceBudget(
 		slog.Warn(fmt.Sprintf("orchestrator: %s budget sum failed — skipping enforcement this tick", kind),
 			"taskID", task.ID, "err", err)
 	}
+	reason := fmt.Sprintf("%s budget exceeded: %d %s, limit %d %s", kind, spent, spentPhrase, *limit, unit)
 	if spent <= int64(*limit) {
-		return false
+		if unpriced == "" {
+			return false
+		}
+		reason = fmt.Sprintf("%s budget cannot be checked: no known price for %s", kind, unpriced)
 	}
-	slog.Warn(fmt.Sprintf("orchestrator: task exceeded %s budget — killing agent", kind),
-		"taskID", task.ID, "spent", spent, "budget", *limit)
+	slog.Warn("orchestrator: killing agent", "taskID", task.ID, "reason", reason)
 	_ = syscallKill(*run.Pid)
 	fresh, _ := o.stageRuns.GetByID(ctx, run.ID)
 	if fresh != nil && fresh.Status == "running" {
 		if _, err := o.applyTransition(ctx, task, fresh, FailTransition{
-			Reason: fmt.Sprintf("%s budget exceeded: %d %s, limit %d %s", kind, spent, spentPhrase, *limit, unit),
+			Reason: reason,
 		}); err != nil {
 			slog.Error("finalizeCompletedAsyncRuns."+kind+"Budget", "err", err)
 		}
@@ -593,15 +597,16 @@ func (o *PipelineOrchestrator) enforceBudgetsAndTimeout(ctx context.Context, tas
 			}(run.ID, task.ID, cwd, *run.StartedAt)
 		}
 	}
+	unpriced := ""
 	if run.Pid != nil {
-		o.updateTokenUsage(ctx, run, cwd)
+		unpriced = o.updateTokenUsage(ctx, run, cwd)
 	}
 	// Cost budget enforcement (subprocess runs only — HTTP runs finalize atomically)
-	if o.enforceBudget(ctx, task, run, task.CostBudgetCents, o.stageRuns.SumCostCents, "cost", "cents spent", "cents") {
+	if o.enforceBudget(ctx, task, run, task.CostBudgetCents, o.stageRuns.SumCostCents, "cost", "cents spent", "cents", unpriced) {
 		return
 	}
 	// Token budget enforcement (subprocess runs only — HTTP runs finalize atomically)
-	if o.enforceBudget(ctx, task, run, task.TokenBudget, o.stageRuns.SumTokens, "token", "tokens used", "tokens") {
+	if o.enforceBudget(ctx, task, run, task.TokenBudget, o.stageRuns.SumTokens, "token", "tokens used", "tokens", "") {
 		return
 	}
 	// Stage timeout enforcement (subprocess runs only).
@@ -934,35 +939,36 @@ func (o *PipelineOrchestrator) tryAttachSessionID(ctx context.Context, stageRunI
 	}
 }
 
-// updateTokenUsage records what run has used so far, its subagents included.
-func (o *PipelineOrchestrator) updateTokenUsage(ctx context.Context, run *ent.StageRun, cwd string) {
+// updateTokenUsage records what run has used so far, its subagents included. It
+// returns a model run used that has no known price, or "".
+func (o *PipelineOrchestrator) updateTokenUsage(ctx context.Context, run *ent.StageRun, cwd string) string {
 	sessionID := o.usageSessionID(ctx, run, cwd)
 	if sessionID == "" {
-		return
+		return ""
 	}
 	path := findSessionFilePath(cwd, sessionID)
 	if path == "" {
-		return
+		return ""
 	}
 	// Several runs can share one session through --resume. A run is created after
 	// the one before it ended, so its own part is what followed its creation.
 	usage, cost, err := parser.SessionUsage(path, run.CreatedAt)
 	if err != nil {
 		slog.Warn("orchestrator: reading a run's usage failed", "runID", run.ID, "err", err)
-		return
+		return ""
 	}
 	tokens := usage.InputTokens + usage.OutputTokens + usage.CacheCreationTokens + usage.CacheReadTokens
 	cents := int(math.Round(cost.Total * 100))
-	if tokens == 0 || (tokens == run.TokensUsed && cents == run.CostCents) {
-		return
+	if cost.Total > 0 {
+		cents = max(cents, 1) // the UI reads tokens at 0 cents as an unknown cost
 	}
-	if cost.Unknown && run.TokensUsed == 0 {
-		slog.Warn("orchestrator: a run uses a model without a known price — its cost does not count toward the cost budget",
-			"runID", run.ID, "taskID", run.TaskID)
+	if tokens == 0 || (tokens == run.TokensUsed && cents == run.CostCents) {
+		return cost.UnknownModel
 	}
 	if _, err := o.stageRuns.Update(ctx, run.ID, repo.UpdateStageRunInput{TokensUsed: &tokens, CostCents: &cents}); err != nil {
 		slog.Warn("orchestrator: recording a run's usage failed", "runID", run.ID, "err", err)
 	}
+	return cost.UnknownModel
 }
 
 // usageSessionID returns the session run writes to. A resumed session stays
@@ -975,7 +981,7 @@ func (o *PipelineOrchestrator) usageSessionID(ctx context.Context, run *ent.Stag
 	if run.StartedAt == nil {
 		return ""
 	}
-	sid, err := FindNewestSessionID(cwd, run.StartedAt.Format("2006-01-02T15:04:05Z"))
+	sid, err := FindNewestSessionID(cwd, run.StartedAt.UTC().Format(time.RFC3339))
 	if err != nil || sid == "" {
 		return ""
 	}
