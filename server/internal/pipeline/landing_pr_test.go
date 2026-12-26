@@ -195,7 +195,14 @@ func TestOpenPullRequest_NeverPushesTheDefaultBranch(t *testing.T) {
 		arrange func(l *landingLab)
 		message string
 	}{
-		"no other branch known": {func(*landingLab) {}, "no other branch to open a pull request against"},
+		"no other branch known":               {func(*landingLab) {}, "no other branch to open a pull request against"},
+		"default branch only known to origin": {func(*landingLab) {}, "main is the default branch of origin"},
+		"default branch, origin fails": {func(l *landingLab) {
+			stubGit(l.t, `[ "$1" = ls-remote ] && echo "no route to host" >&2 && exit 128`)
+		}, "no route to host"},
+		"default branch, origin names none": {func(l *landingLab) {
+			l.git(l.origin, "symbolic-ref", "HEAD", "refs/heads/gone")
+		}, "which branch is the default of origin: origin named none"},
 		"default branch known": {func(l *landingLab) {
 			l.git(l.repoDir, "remote", "set-head", "origin", "main")
 		}, "main is the default branch of origin"},

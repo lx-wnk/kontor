@@ -376,7 +376,12 @@ func gitOutput(out string, err error) (string, error) {
 // gitWithHooks runs a git command that may start the user's hooks and signing,
 // and returns everything it printed.
 func gitWithHooks(ctx context.Context, dir string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, hookTimeout)
+	return gitDetached(ctx, hookTimeout, dir, args...)
+}
+
+// gitDetached runs git without Kontor's terminal and returns everything it printed.
+func gitDetached(ctx context.Context, timeout time.Duration, dir string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	// #nosec G204 -- fixed subcommands plus a branch as a full refs/heads/ name; no shell.
 	cmd := exec.CommandContext(ctx, "git", args...)
@@ -390,7 +395,7 @@ func gitWithHooks(ctx context.Context, dir string, args ...string) (string, erro
 	cmd.WaitDelay = 10 * time.Second
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
-		out = fmt.Appendf(out, "\nKontor stopped git after %s.", hookTimeout)
+		out = fmt.Appendf(out, "\nKontor stopped git after %s.", timeout)
 	}
 	return string(out), err
 }

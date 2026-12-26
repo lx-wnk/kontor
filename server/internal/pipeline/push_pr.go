@@ -134,10 +134,40 @@ func ProductionPushFn(ctx context.Context, task *ent.Task) error {
 	return nil
 }
 
+// askOriginTimeout bounds the question for origin's default branch.
+const askOriginTimeout = 15 * time.Second
+
+// refuseDefaultBranch asks origin whether work's branch is its default, which
+// must not move without a review. taskwork.Check has done that in a clone that
+// knows the default itself.
+func refuseDefaultBranch(ctx context.Context, work *taskwork.Work) error {
+	if _, err := landingGit(ctx, work.Dir, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"); err == nil {
+		return nil
+	}
+	out, err := gitDetached(ctx, askOriginTimeout, work.Dir, "ls-remote", "--symref", "origin", "HEAD")
+	if err == nil {
+		for line := range strings.Lines(out) {
+			ref, isRef := strings.CutPrefix(line, "ref: ")
+			if !isRef {
+				continue
+			}
+			if name, _, _ := strings.Cut(ref, "\t"); name == "refs/heads/"+work.Branch {
+				return refuseLanding("%s is the default branch of origin. A pull request needs a branch of its own.", work.Branch)
+			}
+			return nil
+		}
+		out = "origin named none."
+	}
+	return refuseLanding("%s was not pushed, because Kontor could not find out which branch is the default of origin: %s", work.Branch, gitSaid(out))
+}
+
 // publish pushes work's branch and opens a draft pull request for it, or returns
 // the open one. A failed gh call lands in pr_error; the push stays.
 func (o *PipelineOrchestrator) publish(ctx context.Context, task *ent.Task, work *taskwork.Work) (number int, url string, err error) {
 	ref := "refs/heads/" + work.Branch
+	if err := refuseDefaultBranch(ctx, work); err != nil {
+		return 0, "", err
+	}
 	// Only this branch, whatever the user's push settings add: a tag can start a release.
 	if out, err := gitWithHooks(ctx, work.Dir, "push", "--no-follow-tags", "--recurse-submodules=no", "-u", "origin", ref+":"+ref); err != nil {
 		return 0, "", &RemoteError{Message: fmt.Sprintf("Pushing %s failed: %s", work.Branch, gitSaid(out))}
