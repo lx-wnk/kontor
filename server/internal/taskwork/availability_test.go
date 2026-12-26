@@ -102,6 +102,9 @@ func TestAvailability(t *testing.T) {
 		{name: "changes in the project folder", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			write(t, task.Cwd, "first.txt", "mine")
 		}, enabled: followUp | pullRequest | discard, merge: "has 1 uncommitted change."},
+		{name: "ignored submodule moved in the project folder", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			addSubmodule(t, task.Cwd)
+		}, enabled: followUp | pullRequest | discard, merge: "has 1 uncommitted change."},
 		{name: "untracked file in the project folder", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			write(t, task.Cwd, "mine.txt", "mine")
 		}, enabled: followUp | merge | pullRequest | discard},

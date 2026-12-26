@@ -185,7 +185,7 @@ func mergeBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
 	if branch != w.Target {
 		return &Refusal{Code: CodeWrongBranch, Message: fmt.Sprintf("Switch %s to %s first.", t.Cwd, w.Target)}
 	}
-	changed, err := changedPaths(ctx, t.Cwd, "--untracked-files=no")
+	changed, err := changedPaths(ctx, t.Cwd, "--untracked-files=no", "--ignore-submodules=none")
 	if err != nil {
 		return checkFailed(err)
 	}
