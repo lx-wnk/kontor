@@ -1,3 +1,4 @@
+import type { TaskAutonomy } from '@/types'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -111,16 +112,15 @@ describe('taskOverviewTab — autonomy selector', () => {
   // AppSelect is a custom listbox (button trigger + teleported panel), not a
   // native <select> — the selected value is asserted via the trigger's
   // rendered label instead of select.value (see DashboardToolbar.test.ts).
-  it('renders the autonomy select with spec_gated when autonomy is undefined', () => {
-    const wrapper = mountTab()
-    const select = wrapper.find('[data-testid="task-autonomy-select"]')
-    expect(select.exists()).toBe(true)
-    expect(select.text()).toContain('Spec-gated')
-  })
-
-  it('reflects the task autonomy value', () => {
-    const wrapper = mountTab({ autonomy: 'manual' })
-    expect(wrapper.find('[data-testid="task-autonomy-select"]').text()).toContain('Manual')
+  // The server treats spec_gated and full alike, and a row without a value as manual.
+  it.each([
+    ['manual', 'Manual'],
+    ['spec_gated', 'Automatic'],
+    ['full', 'Automatic'],
+    ['', 'Manual'],
+  ])('shows the stored value %j as what it does', (autonomy, label) => {
+    const wrapper = mountTab({ autonomy: autonomy as TaskAutonomy })
+    expect(wrapper.get('[data-testid="task-autonomy-select"]').text()).toContain(label)
   })
 })
 

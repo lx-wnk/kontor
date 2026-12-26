@@ -12,8 +12,15 @@ export const TASK_PRIORITY_OPTIONS = [
   { value: 'low', label: 'Low' },
 ] as const satisfies readonly { value: TaskPriority, label: string }[]
 
+// Autonomy decides who answers tool requests; no value stops between stages.
+// 'full' is left out because the server treats it exactly like 'spec_gated' (IsAllowAll in
+// server/internal/taskcontrol/autonomy.go); shownAutonomy maps a stored one.
 export const TASK_AUTONOMY_OPTIONS = [
-  { value: 'manual', label: 'Manual — approve every stage' },
-  { value: 'spec_gated', label: 'Spec-gated — approve the spec, then autonomous' },
-  { value: 'full', label: 'Full — fully autonomous' },
+  { value: 'manual', label: 'Manual — you allow tools one by one' },
+  { value: 'spec_gated', label: 'Automatic — every built-in tool is allowed' },
 ] as const satisfies readonly { value: TaskAutonomy, label: string }[]
+
+/** The option a stored value shows as. Mirrors IsAllowAll: a row without a value asks for each tool. */
+export function shownAutonomy(stored: string | undefined): (typeof TASK_AUTONOMY_OPTIONS)[number]['value'] {
+  return stored === 'spec_gated' || stored === 'full' ? 'spec_gated' : 'manual'
+}
