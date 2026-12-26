@@ -268,14 +268,43 @@ func TestLanding_UnknownTargetNamesWhatHelps(t *testing.T) {
 	})
 }
 
-// A tag can start a release.
-func TestOpenPullRequest_PushesNoTags(t *testing.T) {
-	l := newLandingLab(t)
-	stubGH(t, ghCreates)
-	task := l.task("task")
-	l.git(l.repoDir, "config", "push.followTags", "true")
-	l.git(*task.WorktreePath, "tag", "-a", "v9.9.9", "-m", "x")
-	require.NoError(t, l.orch.OpenPullRequest(context.Background(), task.ID, l.work(task).HeadSHA))
-	require.NotContains(t, l.git(l.origin, "for-each-ref"), "refs/tags")
-	l.git(l.origin, "rev-parse", "--verify", "refs/heads/feat/task")
+// Neither the button nor the pipeline's own push follows push settings of the
+// user that send more: a tag can start a release.
+func TestPush_OnlyTheBranch(t *testing.T) {
+	for name, push := range map[string]func(l *landingLab, task *ent.Task) error{
+		"open pull request": func(l *landingLab, task *ent.Task) error {
+			return l.orch.OpenPullRequest(context.Background(), task.ID, l.work(task).HeadSHA)
+		},
+		"pipeline": func(_ *landingLab, task *ent.Task) error {
+			return pipeline.ProductionPushFn(context.Background(), task)
+		},
+	} {
+		t.Run(name+" without tags", func(t *testing.T) {
+			l := newLandingLab(t)
+			stubGH(t, ghCreates)
+			task := l.task("task")
+			l.git(l.repoDir, "config", "push.followTags", "true")
+			l.git(*task.WorktreePath, "tag", "-a", "v9.9.9", "-m", "x")
+			require.NoError(t, push(l, task))
+			require.NotContains(t, l.git(l.origin, "for-each-ref"), "refs/tags")
+			l.git(l.origin, "rev-parse", "--verify", "refs/heads/feat/task")
+		})
+		t.Run(name+" without submodules", func(t *testing.T) {
+			l := newLandingLab(t)
+			stubGH(t, ghCreates)
+			task := l.task("task")
+			lib, libOrigin := filepath.Join(*task.WorktreePath, "lib"), filepath.Join(t.TempDir(), "lib.git")
+			l.git(l.repoDir, "init", "-q", "--bare", "-b", "main", libOrigin)
+			l.nestedRepo(lib)
+			l.git(lib, "remote", "add", "origin", libOrigin)
+			l.git(lib, "push", "-q", "-u", "origin", "HEAD:main")
+			pushed := l.git(libOrigin, "for-each-ref")
+			l.commit(lib, "new.txt", "new") // git looks only at submodules with a remote branch
+			l.commit(*task.WorktreePath, ".gitmodules", "[submodule \"lib\"]\n\tpath = lib\n\turl = "+libOrigin+"\n")
+			l.git(l.repoDir, "config", "push.recurseSubmodules", "on-demand")
+			require.NoError(t, push(l, task))
+			require.Equal(t, pushed, l.git(libOrigin, "for-each-ref"))
+			l.git(l.origin, "rev-parse", "--verify", "refs/heads/feat/task")
+		})
+	}
 }

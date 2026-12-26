@@ -127,7 +127,7 @@ func ProductionPushFn(ctx context.Context, task *ent.Task) error {
 	if task.WorktreePath == nil || *task.WorktreePath == "" {
 		return fmt.Errorf("push: task has no worktree")
 	}
-	out, err := gitRunner.Combined(ctx, *task.WorktreePath, "push", "-u", "origin", "HEAD")
+	out, err := gitRunner.Combined(ctx, *task.WorktreePath, "push", "--no-follow-tags", "--recurse-submodules=no", "-u", "origin", "HEAD")
 	if err != nil {
 		return fmt.Errorf("git push: %s: %w", strings.TrimSpace(out), err)
 	}
