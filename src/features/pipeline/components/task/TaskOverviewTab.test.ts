@@ -107,6 +107,17 @@ function mountTab(taskOverrides: Record<string, unknown> = {}) {
   })
 }
 
+describe('taskOverviewTab — pull request notice', () => {
+  it('says why the draft pull request was not created', () => {
+    const notice = mountTab({ currentStage: 'done', prError: 'gh: not logged in' }).find('[data-testid="task-pr-error"]')
+    expect(notice.text()).toContain('gh: not logged in')
+  })
+
+  it('stays away without an error', () => {
+    expect(mountTab({ currentStage: 'done' }).find('[data-testid="task-pr-error"]').exists()).toBe(false)
+  })
+})
+
 describe('taskOverviewTab — autonomy selector', () => {
   // AppSelect is a custom listbox (button trigger + teleported panel), not a
   // native <select> — the selected value is asserted via the trigger's

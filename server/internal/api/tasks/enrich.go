@@ -50,6 +50,7 @@ type TaskResponse struct {
 	UpdatedAt       time.Time              `json:"updatedAt"`
 	DraftPrNumber   *int                   `json:"draftPrNumber"`
 	DraftPrUrl      *string                `json:"draftPrUrl"`
+	PrError         *string                `json:"prError"`
 }
 
 // ToTaskResponse maps a stored task onto the wire shape src/types.ts declares as
@@ -93,6 +94,9 @@ func ToTaskResponse(t *ent.Task) TaskResponse {
 		// pr_url is writable through task metadata; only an http(s) URL may reach an href.
 		if u, ok := t.Metadata["pr_url"].(string); ok && isHTTPURL(u) {
 			resp.DraftPrUrl = &u
+		}
+		if e, ok := t.Metadata["pr_error"].(string); ok && e != "" && resp.DraftPrUrl == nil {
+			resp.PrError = &e
 		}
 	}
 	return resp

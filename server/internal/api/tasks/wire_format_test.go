@@ -17,6 +17,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/sse"
+	"github.com/stretchr/testify/require"
 )
 
 // decodeRows decodes a JSON array response into raw maps so assertions run
@@ -465,7 +466,7 @@ func TestTaskActions_WireFormat(t *testing.T) {
 	client, r := newTestHandlerWithRepos(t)
 	taskRepo := repo.NewTaskRepo(client)
 
-	want := []string{"id", "slug", "title", "description", "cwd", "worktreePath", "sourceBranch", "targetBranch", "currentStage", "priority", "autonomy", "userId", "parentTaskId", "projectId", "spawnerId", "maxIterations", "tokenBudget", "costBudgetCents", "silverBullet", "planMode", "rank", "metadata", "createdAt", "updatedAt", "draftPrNumber", "draftPrUrl"}
+	want := []string{"id", "slug", "title", "description", "cwd", "worktreePath", "sourceBranch", "targetBranch", "currentStage", "priority", "autonomy", "userId", "parentTaskId", "projectId", "spawnerId", "maxIterations", "tokenBudget", "costBudgetCents", "silverBullet", "planMode", "rank", "metadata", "createdAt", "updatedAt", "draftPrNumber", "draftPrUrl", "prError"}
 	forbidden := []string{"worktree_path", "source_branch", "target_branch", "current_stage", "parent_task_id", "project_id", "spawner_id", "max_iterations", "token_budget", "cost_budget_cents", "silver_bullet", "plan_mode", "user_id", "created_at", "updated_at", "edges", "stageTimeoutSeconds"}
 
 	newTask := func(t *testing.T, slug string) string {
@@ -1116,6 +1117,29 @@ func TestTaskResponse_DraftPRFields(t *testing.T) {
 			t.Errorf("draftPrUrl = %v, want nil", row["draftPrUrl"])
 		}
 	})
+}
+
+// The list strips metadata, so the reason a pull request was not created has to
+// travel as its own field to reach the board.
+func TestTaskList_CarriesPrErrorWithoutMetadata(t *testing.T) {
+	client, r := newTestHandlerWithRepos(t)
+	owner := "user-1"
+	_, err := repo.NewTaskRepo(client).Create(testCtx(t), repo.CreateTaskInput{
+		UserID: &owner,
+		Slug:   "pr-error-wire", Title: "PR error wire", Cwd: t.TempDir(), MaxIterations: 5,
+		Priority: "normal", CurrentStage: "done",
+		Metadata: map[string]any{"pr_error": "gh: not logged in"},
+	})
+	require.NoError(t, err)
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, withAuth(t, httptest.NewRequest(http.MethodGet, "/api/tasks", nil)))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var rows []map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &rows))
+	require.Len(t, rows, 1)
+	require.Nil(t, rows[0]["metadata"])
+	require.Equal(t, "gh: not logged in", rows[0]["prError"])
 }
 
 func TestToTaskResponse_DropsNonHTTPPrURL(t *testing.T) {

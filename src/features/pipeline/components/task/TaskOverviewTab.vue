@@ -200,6 +200,19 @@ watch(
       <TaskPendingRequests />
     </div>
 
+    <div
+      v-if="task.prError"
+      class="bg-warning-soft border border-warning-line rounded-md px-3.5 py-3"
+      data-testid="task-pr-error"
+    >
+      <h3 class="text-[0.6875rem] uppercase tracking-[0.5px] text-warning-text font-semibold mb-1.5 flex items-center gap-1.5">
+        <span aria-hidden="true">⚠</span> Pull request not created
+      </h3>
+      <p class="text-[0.75rem] text-fg-soft leading-relaxed break-words">
+        The branch was pushed, but GitHub has no draft pull request for it: {{ task.prError }}
+      </p>
+    </div>
+
     <template v-if="task.currentStage === 'backlog'">
       <RefineStatusPanel
         :status="task.refineStatus ?? 'none'"
