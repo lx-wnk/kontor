@@ -281,3 +281,21 @@ func TestGetChanges_OutsideHome(t *testing.T) {
 	f.get("/api/tasks/"+task.ID+"/changes", http.StatusForbidden)
 	f.get("/api/tasks/"+task.ID+"/changes/file?path=a&base="+id+"&rev="+id, http.StatusForbidden)
 }
+
+func TestGetChanges_AnotherTaskUsesTheBranch(t *testing.T) {
+	f := newChangesFixture(t)
+	task, _ := f.task("first", "done", "pipeline", true)
+	taskRepo, branch := repo.NewTaskRepo(f.client), "feat/first"
+	other, err := taskRepo.Create(testCtx(t), repo.CreateTaskInput{Slug: "second", Title: "second", Cwd: f.repo, CurrentStage: "implementation", SourceBranch: &branch})
+	require.NoError(t, err)
+
+	for name, action := range f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)["actions"].(map[string]any) {
+		require.Equal(t, map[string]any{"enabled": false, "reason": "Another active task uses the branch feat/first. Wait until it has finished."}, action, name)
+	}
+
+	done := "done"
+	_, err = taskRepo.Update(testCtx(t), other.ID, repo.UpdateTaskInput{CurrentStage: &done})
+	require.NoError(t, err)
+	actions := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)["actions"].(map[string]any)
+	require.Equal(t, true, actions["discard"].(map[string]any)["enabled"])
+}

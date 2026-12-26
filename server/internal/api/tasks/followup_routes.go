@@ -36,7 +36,7 @@ func (h *Handler) followUp(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return fmt.Errorf("follow-up: %w", err)
 		}
-		if refusal := taskwork.Check(ctx, task, nil, hasRunIn(runs, "pending", "running")).FollowUp; refusal != nil {
+		if refusal := taskwork.Check(ctx, task, nil, hasRunIn(runs, "pending", "running"), 0).FollowUp; refusal != nil {
 			return jsonReply(w, http.StatusConflict, refusal)
 		}
 		pr, err := pipeline.LoadPullRequest(ctx, task)

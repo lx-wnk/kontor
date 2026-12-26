@@ -775,3 +775,29 @@ func TestDiscardTask_FailedCopyRemovesNothing(t *testing.T) {
 		})
 	}
 }
+
+// Its commits are half done, and a merge would record them as this task's.
+func TestLanding_RefusedWhileAnotherTaskUsesTheBranch(t *testing.T) {
+	ctx := context.Background()
+	l := newLandingLab(t)
+	task := l.task("shared")
+	other, err := l.tasks.Create(ctx, repo.CreateTaskInput{Slug: "other", Title: "other", Cwd: l.repoDir,
+		CurrentStage: "implementation", SourceBranch: task.SourceBranch})
+	require.NoError(t, err)
+	work, err := taskwork.Resolve(ctx, task)
+	require.NoError(t, err)
+
+	_, mergeErr := l.orch.MergeTask(ctx, task.ID, work.HeadSHA)
+	_, discardErr := l.orch.DiscardTask(ctx, task.ID, work.HeadSHA, work.Revision)
+	for name, err := range map[string]error{"merge": mergeErr, "discard": discardErr, "pull request": l.orch.OpenPullRequest(ctx, task.ID, work.HeadSHA)} {
+		var refusal *taskwork.Refusal
+		require.ErrorAs(t, err, &refusal, name)
+		require.Contains(t, refusal.Message, "Another active task uses the branch "+work.Branch, name)
+	}
+
+	done := "done"
+	_, err = l.tasks.Update(ctx, other.ID, repo.UpdateTaskInput{CurrentStage: &done})
+	require.NoError(t, err)
+	_, err = l.orch.MergeTask(ctx, task.ID, work.HeadSHA)
+	require.NoError(t, err)
+}

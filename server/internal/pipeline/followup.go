@@ -129,24 +129,19 @@ func (o *PipelineOrchestrator) reopenable(ctx context.Context, taskID string, ta
 	if err != nil {
 		return nil, nil, err
 	}
-	if refusal := taskwork.Check(ctx, task, nil, false).FollowUp; refusal != nil {
+	if refusal := taskwork.Check(ctx, task, nil, false, 0).FollowUp; refusal != nil {
 		return nil, nil, refusal
 	}
 	runs, err := stageRuns.ListForTask(ctx, taskID)
 	if err != nil {
 		return nil, nil, err
 	}
-	if o.stillWorking(task, runs) {
-		return nil, nil, taskwork.Check(ctx, task, nil, true).FollowUp
-	}
-	branch := worktree.CreateBranch(task.SourceBranch, task.Slug)
-	others, err := tasks.CountActiveBySourceBranch(ctx, branch, taskID)
+	others, err := tasks.CountActiveBySourceBranch(ctx, worktree.CreateBranch(task.SourceBranch, task.Slug), taskID)
 	if err != nil {
 		return nil, nil, err
 	}
-	if others > 0 {
-		return nil, nil, &taskwork.Refusal{Code: taskwork.CodeUnavailable,
-			Message: fmt.Sprintf("Another active task uses the branch %s. Wait until it has finished.", branch)}
+	if refusal := taskwork.Check(ctx, task, nil, o.stillWorking(task, runs), others).FollowUp; refusal != nil {
+		return nil, nil, refusal
 	}
 	return task, runs, nil
 }

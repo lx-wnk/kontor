@@ -56,21 +56,22 @@ type Blockers struct {
 
 // Availability says which actions are possible on t's work and why not. w is nil
 // when Resolve returned ErrNoWork. busy means an agent runs or is about to, or
-// the final push is under way.
-func Availability(ctx context.Context, t *ent.Task, w *Work, busy bool) Actions {
+// the final push is under way. others is the number of other active tasks on the
+// branch: what they have committed so far is not t's work.
+func Availability(ctx context.Context, t *ent.Task, w *Work, busy bool, others int) Actions {
 	action := func(r *Refusal) Action {
 		if r == nil {
 			return Action{Enabled: true}
 		}
 		return Action{Reason: r.Message}
 	}
-	b := Check(ctx, t, w, busy)
+	b := Check(ctx, t, w, busy, others)
 	return Actions{FollowUp: action(b.FollowUp), Merge: action(b.Merge), PullRequest: action(b.PullRequest), Discard: action(b.Discard)}
 }
 
 // Check is Availability with the refusals themselves, for the writes. It is the
 // only place for these rules.
-func Check(ctx context.Context, t *ent.Task, w *Work, busy bool) Blockers {
+func Check(ctx context.Context, t *ent.Task, w *Work, busy bool, others int) Blockers {
 	landing := LandingOf(t)
 	switch {
 	case t.Kind == kindJob:
@@ -79,6 +80,8 @@ func Check(ctx context.Context, t *ent.Task, w *Work, busy bool) Blockers {
 		return blockAll(unavailable("%s", discardedReason(ctx, t, landing)))
 	case busy:
 		return blockAll(&Refusal{Code: CodeBusy, Message: "An agent is working on this task or about to start. Stop it or wait until it has finished."})
+	case others > 0:
+		return blockAll(unavailable("Another active task uses the branch %s. Wait until it has finished.", worktree.CreateBranch(t.SourceBranch, t.Slug)))
 	}
 
 	b := Blockers{FollowUp: followUpBlocker(t)}

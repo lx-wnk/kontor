@@ -12,6 +12,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/apierr"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/taskwork"
+	"github.com/lx-wnk/kontor/server/internal/worktree"
 )
 
 // taskChanges is hand-kept in parity with TaskChanges in
@@ -71,6 +72,10 @@ func (h *Handler) getChanges(w http.ResponseWriter, r *http.Request) error {
 	// All runs: after a cancel the one still open belongs to an earlier stage. The
 	// final push needs no check of its own: its run stays "running" until it is over.
 	busy := hasRunIn(runs, "pending", "running")
+	others, err := h.taskRepo.CountActiveBySourceBranch(ctx, worktree.CreateBranch(task.SourceBranch, task.Slug), task.ID)
+	if err != nil {
+		return fmt.Errorf("changes: %w", err)
+	}
 
 	work, err := taskwork.Resolve(ctx, task)
 	if err != nil && !errors.Is(err, taskwork.ErrNoWork) {
@@ -78,7 +83,7 @@ func (h *Handler) getChanges(w http.ResponseWriter, r *http.Request) error {
 	}
 	res := taskChanges{
 		Commits: []taskwork.Commit{}, Files: []taskwork.ChangedFile{}, Dirty: []string{},
-		Actions: taskwork.Availability(ctx, task, work, busy),
+		Actions: taskwork.Availability(ctx, task, work, busy, others),
 		Outcome: taskwork.LandingOf(task).Outcome(ctx, task.Cwd),
 	}
 	if work == nil {

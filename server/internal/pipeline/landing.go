@@ -18,6 +18,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/sanitize"
 	"github.com/lx-wnk/kontor/server/internal/taskwork"
+	"github.com/lx-wnk/kontor/server/internal/worktree"
 )
 
 // LandingResult is a Landing plus what could not be cleaned up, as sentences.
@@ -155,11 +156,15 @@ func (o *PipelineOrchestrator) checkAndDo(ctx context.Context, task *ent.Task, e
 	if err != nil {
 		return nil, err
 	}
+	others, err := o.opts.TaskRepo.CountActiveBySourceBranch(ctx, worktree.CreateBranch(task.SourceBranch, task.Slug), task.ID)
+	if err != nil {
+		return nil, err
+	}
 	work, err := taskwork.Resolve(ctx, task)
 	if err != nil && !errors.Is(err, taskwork.ErrNoWork) {
 		return nil, refuseLanding("Kontor could not read this task's work: %s", err)
 	}
-	if refusal := blocker(taskwork.Check(ctx, task, work, busy)); refusal != nil {
+	if refusal := blocker(taskwork.Check(ctx, task, work, busy, others)); refusal != nil {
 		return nil, refusal
 	}
 	if work.HeadSHA != expectedHead {

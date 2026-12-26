@@ -203,7 +203,7 @@ func TestAvailability(t *testing.T) {
 			if err != nil && !errors.Is(err, taskwork.ErrNoWork) {
 				t.Fatalf("Resolve: %v", err)
 			}
-			got := taskwork.Availability(context.Background(), task, w, tc.busy)
+			got := taskwork.Availability(context.Background(), task, w, tc.busy, 0)
 			for _, a := range []struct {
 				name   string
 				bit    int
@@ -228,7 +228,7 @@ func TestCheck_CodesAndFiles(t *testing.T) {
 	task, _, _ := newTask(t)
 	addOrigin(t, task)
 	check := func() taskwork.Blockers {
-		return taskwork.Check(context.Background(), task, resolve(t, task), false)
+		return taskwork.Check(context.Background(), task, resolve(t, task), false, 0)
 	}
 	expect := func(r *taskwork.Refusal, code string, files ...string) {
 		t.Helper()
@@ -248,5 +248,5 @@ func TestCheck_CodesAndFiles(t *testing.T) {
 	}
 	git(t, *task.WorktreePath, "init", "nested")
 	expect(check().Discard, taskwork.CodeNestedRepo, "nested")
-	expect(taskwork.Check(context.Background(), task, nil, true).FollowUp, taskwork.CodeBusy)
+	expect(taskwork.Check(context.Background(), task, nil, true, 0).FollowUp, taskwork.CodeBusy)
 }
