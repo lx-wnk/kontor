@@ -347,6 +347,8 @@ func NewRouter(deps RouterDeps) http.Handler {
 		agentHandler := agents.NewHandler(getAgents, deps.AgentBroadcaster)
 		r.Get("/api/agents", ErrorMiddleware(agentHandler.List))
 		r.Get("/api/agents/stream", agentHandler.Stream)
+		// Topics of GET /api/stream, the one permanent connection a browser tab holds.
+		streamTopics := []sse.Topic{agentHandler.Topic()}
 		r.Get("/api/agents/{sessionId}/output", sessions.Output)
 
 		r.Get("/api/sessions", sessions.List)
@@ -359,6 +361,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 		if deps.PlanUsageHandler != nil {
 			r.Get("/api/plan-usage", deps.PlanUsageHandler.Summary)
 			r.Get("/api/plan-usage/stream", deps.PlanUsageHandler.Stream)
+			streamTopics = append(streamTopics, deps.PlanUsageHandler.Topic())
 		}
 		r.Get("/api/config", system.Config)        // frontend expects /api/config
 		r.Get("/api/system/config", system.Config) // keep old path for compatibility
@@ -397,6 +400,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 			projectsHandler := projects.NewHandler(deps.ProjectRepo, deps.ProjectFolderRepo, deps.TaskProjectOps, deps.ProjectBroadcaster, deps.Config.BypassAuth)
 			projectsHandler.Mount(r)
 			r.Get("/api/projects/stream", projectsHandler.Stream)
+			streamTopics = append(streamTopics, projectsHandler.Topic())
 		}
 
 		// Spawners — JWT only. Spawner CRUD lets the caller define arbitrary
@@ -410,6 +414,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 			// Read-only live stream — JWT-protected but not admin-gated.
 			streamHandler := spawners.NewHandler(deps.SpawnerRepo, deps.SpawnerBroadcaster)
 			r.Get("/api/spawners/stream", streamHandler.Stream)
+			streamTopics = append(streamTopics, streamHandler.Topic())
 		}
 
 		if deps.WebPushHandler != nil {
@@ -418,6 +423,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 		if deps.TaskHandler != nil {
 			deps.TaskHandler.Mount(r)
+			streamTopics = append(streamTopics, deps.TaskHandler.Topic())
 		}
 
 		if deps.CoordHandler != nil {
@@ -430,10 +436,13 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 		if deps.AttentionHandler != nil {
 			deps.AttentionHandler.Mount(r)
+			streamTopics = append(streamTopics, deps.AttentionHandler.Topic())
 		}
 		if deps.CloudSessionsHandler != nil {
 			deps.CloudSessionsHandler.Mount(r)
+			streamTopics = append(streamTopics, deps.CloudSessionsHandler.Topic())
 		}
+		r.Get("/api/stream", sse.FanIn(streamTopics))
 
 		if deps.CloudRoutinesHandler != nil {
 			deps.CloudRoutinesHandler.Mount(r)

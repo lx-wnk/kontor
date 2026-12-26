@@ -61,7 +61,7 @@ Shared-types Go module (`github.com/lx-wnk/agent-dashboard/sdk`). Defines `Agent
 
 Vue 3 + TypeScript SPA (unchanged structure from TypeScript-server era).
 
-- `src/composables/useAgents.ts` — SSE-first real-time updates via `/api/agents/stream` with polling fallback; view mode + search state
+- `src/composables/useAgents.ts` — SSE-first real-time updates via the `agents` topic of `/api/stream` with polling fallback; view mode + search state
 - `src/composables/useAgentPrompt.ts` — send prompts to agents (via channel or spawn/resume)
 - `src/composables/useTheme.ts` — dark/light theme with OS preference + localStorage
 - `src/composables/useNotificationConfig.ts` — fetch/persist notification preferences and channel config via `/api/notifications/*`
@@ -98,6 +98,6 @@ Vue 3 + TypeScript SPA (unchanged structure from TypeScript-server era).
 
 ## Data Flow
 
-Browser connects to `/api/agents/stream` (SSE) with polling fallback → Go backend scans processes (`ps`/`lsof`) → matches PIDs to `~/.claude/projects/{encoded_path}/{sessionId}.jsonl` → tail-reads JSONL + reads `~/.claude/usage-data/session-meta/{sessionId}.json` → merges, calculates cost/status → broadcasts `Agent[]` to SSE clients.
+Browser connects to `/api/stream` (SSE, one connection per visible tab for all topics) with polling fallback → Go backend scans processes (`ps`/`lsof`) → matches PIDs to `~/.claude/projects/{encoded_path}/{sessionId}.jsonl` → tail-reads JSONL + reads `~/.claude/usage-data/session-meta/{sessionId}.json` → merges, calculates cost/status → broadcasts `Agent[]` to SSE clients.
 
 **Agent status thresholds:** `activeThreshold` (30s) and `waitingThreshold` (5min) in `server/internal/merger/merger.go`; idle is the default case (no const) for activity older than `waitingThreshold`.

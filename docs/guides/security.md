@@ -435,7 +435,8 @@ REST plugin may read note content to evaluate the JsonLogic query, but
 neither search asks for it back). Both searches are vault-wide upstream, so every note and every
 link target is confined to `obsidian.vaultRoot` (`pathUnderRoot`) before it is
 returned; a note outside the root, and a link to or from one, never appears.
-The agent stream (`/api/agents/stream`) carries each agent's `recentNotes` —
+The agent stream (the `agents` topic of `/api/stream`, and `/api/agents/stream`)
+carries each agent's `recentNotes` —
 vault-relative paths of notes it read or wrote in the last ten minutes —
 without a `memory.read` check, because a capability grant is scoped
 (global/project), not per viewer, and the stream already carries the agents'

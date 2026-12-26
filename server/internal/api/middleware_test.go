@@ -58,12 +58,14 @@ func TestRouter_RequireAuth_Returns401WhenUnauthenticated(t *testing.T) {
 	}
 	router := api.NewRouter(deps)
 
-	req := httptest.NewRequest(http.MethodGet, "/api/agents", nil)
-	req.Host = "127.0.0.1:13120"
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
+	for _, path := range []string{"/api/agents", "/api/stream"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Host = "127.0.0.1:13120"
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
 
-	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code, path)
+	}
 }
 
 // stubOAuth implements authpkg.OAuthProvider with no-op stubs.

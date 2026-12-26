@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"io"
@@ -130,6 +131,19 @@ func (h *PlanUsageHandler) buildSummary() planUsageSummary {
 	}
 }
 
+func (h *PlanUsageHandler) snapshot(context.Context) []byte {
+	data, _ := json.Marshal(sse.PlanUsageEvent{
+		Type:    "plan_usage_updated",
+		Payload: h.buildSummary(),
+	})
+	return sse.DataFrame(data)
+}
+
+// Topic puts plan usage on the combined stream.
+func (h *PlanUsageHandler) Topic() sse.Topic {
+	return sse.Topic{Name: sse.TopicPlanUsage, Source: h.broadcaster, Snapshot: h.snapshot}
+}
+
 // Stream handles GET /api/plan-usage/stream (SSE).
 func (h *PlanUsageHandler) Stream(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
@@ -145,11 +159,7 @@ func (h *PlanUsageHandler) Stream(w http.ResponseWriter, r *http.Request) {
 	defer h.broadcaster.Unsubscribe(ch)
 
 	// Send initial state immediately.
-	initial, _ := json.Marshal(sse.PlanUsageEvent{
-		Type:    "plan_usage_updated",
-		Payload: h.buildSummary(),
-	})
-	_, _ = w.Write([]byte("data: " + string(initial) + "\n\n"))
+	_, _ = w.Write(h.snapshot(r.Context()))
 	flusher.Flush()
 
 	for {

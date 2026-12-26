@@ -23,6 +23,7 @@ var debugPaths = []string{
 	"/api/system",
 	"/api/agents/stream",
 	"/api/tasks/stream",
+	"/api/stream",
 }
 
 func isDebugPath(path string) bool {

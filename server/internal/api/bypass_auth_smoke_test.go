@@ -268,7 +268,7 @@ func bypassSkip(method, pattern string) bool {
 		return true
 	case strings.HasSuffix(pattern, "/replies"): // channel-reply read, bearer auth
 		return true
-	case pattern == "/api/agents/stream", pattern == "/api/tasks/stream",
+	case pattern == "/api/stream", pattern == "/api/agents/stream", pattern == "/api/tasks/stream",
 		pattern == "/api/spawners/stream", pattern == "/api/projects/stream",
 		pattern == "/api/cloud-sessions/stream": // long-lived SSE
 		return true
