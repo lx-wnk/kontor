@@ -395,7 +395,7 @@ func (o *PipelineOrchestrator) drainHTTPResults(ctx context.Context) {
 					slog.Info("orchestrator: HTTP spawn completed — session file recorded",
 						"stageRunID", res.stageRunID, "sessionFile", res.sessionFile)
 					if o.opts.OnTaskChanged != nil {
-						o.opts.OnTaskChanged(res.taskID, "async_running", nil)
+						o.opts.OnTaskChanged(res.taskID, "async_running")
 					}
 				}
 			}
@@ -905,7 +905,7 @@ func (o *PipelineOrchestrator) cascadeCancelDownstream(ctx context.Context, down
 
 func (o *PipelineOrchestrator) handleDependentTasks(ctx context.Context, taskID, newStage string) {
 	if o.opts.OnTaskChanged != nil {
-		o.opts.OnTaskChanged(taskID, "dependent_check", nil)
+		o.opts.OnTaskChanged(taskID, "dependent_check")
 	}
 	if o.opts.DepRepo == nil {
 		return
@@ -932,25 +932,25 @@ func (o *PipelineOrchestrator) handleDependentTasks(ctx context.Context, taskID,
 					continue
 				}
 				if o.opts.OnTaskChanged != nil {
-					o.opts.OnTaskChanged(downstreamID, "cancelled", nil)
+					o.opts.OnTaskChanged(downstreamID, "cancelled")
 				}
 				// recurse so multi-level chains cascade
 				o.handleDependentTasks(ctx, downstreamID, "cancelled")
 			case "start":
 				// upstream cancelled + start = treated as satisfied by the lazy gate; just refresh UI
 				if o.opts.OnTaskChanged != nil {
-					o.opts.OnTaskChanged(downstreamID, "dependent_check", nil)
+					o.opts.OnTaskChanged(downstreamID, "dependent_check")
 				}
 			default: // "on_hold" or anything else — leave state, refresh UI
 				if o.opts.OnTaskChanged != nil {
-					o.opts.OnTaskChanged(downstreamID, "dependent_check", nil)
+					o.opts.OnTaskChanged(downstreamID, "dependent_check")
 				}
 			}
 		} else {
 			// upstream reached its required stage (e.g. "done") — lazy picker will pick
 			// up the downstream on the next poll tick
 			if o.opts.OnTaskChanged != nil {
-				o.opts.OnTaskChanged(downstreamID, "dependent_check", nil)
+				o.opts.OnTaskChanged(downstreamID, "dependent_check")
 			}
 		}
 	}
@@ -968,7 +968,7 @@ func (o *PipelineOrchestrator) tryAttachSessionID(ctx context.Context, stageRunI
 		return
 	}
 	if o.opts.OnTaskChanged != nil {
-		o.opts.OnTaskChanged(taskID, "async_running", nil)
+		o.opts.OnTaskChanged(taskID, "async_running")
 	}
 }
 
@@ -1086,7 +1086,7 @@ func (o *PipelineOrchestrator) cancelOpenStageRuns(ctx context.Context, taskID s
 // call NotifyTaskTerminated, or the server stopped before it could.
 func (o *PipelineOrchestrator) reapTerminatedTask(ctx context.Context, taskID string) {
 	if o.cancelOpenStageRuns(ctx, taskID) && o.opts.OnTaskChanged != nil {
-		o.opts.OnTaskChanged(taskID, "cancelled", nil)
+		o.opts.OnTaskChanged(taskID, "cancelled")
 	}
 }
 

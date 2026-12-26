@@ -156,6 +156,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Retrying a run whose agent never answered keeps the message you sent with it.
 - A worktree with a checked-out submodule can be removed from the worktree panel; it used to end in "Failed to remove worktree".
 - Masking keeps compiler messages such as `token.go:42:5:` and also catches `AWS_SECRET_ACCESS_KEY`, fine-grained GitHub tokens and `Authorization: Bearer`.
+- An open page shows a task's new stage at once. The last update of a run carried the stage from before, so a finished task could stay in *Finalization* until the page was reloaded.
 - The first malformed answer of any later run gets the automatic second try, not only that of a task's first run.
 
 ## [0.3.0] - 2026-12-18

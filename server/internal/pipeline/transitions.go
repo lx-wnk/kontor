@@ -34,13 +34,8 @@ func (o *PipelineOrchestrator) applyTransition(ctx context.Context, task *ent.Ta
 		txSR := repo.NewStageRunRepo(tx.Client())
 		txTask := repo.NewTaskRepo(tx.Client())
 		txAudit := repo.NewAuditEventRepo(tx.Client())
-		txPerm := repo.NewPermissionRepo(tx.Client())
-		// applyTransitionWrites reads the enriched payload in-tx (sees uncommitted
-		// writes) and returns it alongside the stage run. The broadcast fires after
-		// tx.Commit() so clients receive a consistent post-commit snapshot.
-		var enrichedPayload any
 		var postCommit []func()
-		result, enrichedPayload, postCommit, retErr = o.applyTransitionWrites(ctx, task, sr, t, txSR, txTask, txAudit, txPerm)
+		result, postCommit, retErr = o.applyTransitionWrites(ctx, task, sr, t, txSR, txTask, txAudit)
 		if retErr != nil {
 			return nil, retErr
 		}
@@ -55,18 +50,15 @@ func (o *PipelineOrchestrator) applyTransition(ctx context.Context, task *ent.Ta
 		// Worktree removal runs a separate DB write; it must happen after the tx
 		// commits to avoid blocking on SQLite's single-writer lock.
 		o.afterCommitTerminalCleanup(ctx, task, t)
-		// Broadcast after successful commit — payload was already read in-tx.
+		// Last, because the listener reads the task: not before the commit and the cleanup.
 		if o.opts.OnTaskChanged != nil {
-			o.opts.OnTaskChanged(task.ID, transitionKindName(t), enrichedPayload)
+			o.opts.OnTaskChanged(task.ID, transitionKindName(t))
 		}
 		return result, nil
 	}
 	// No client available (e.g. in tests with mocked repos) — write without tx.
-	// permRepo is nil; buildEnrichedPayload is skipped; OnTaskChanged receives nil
-	// payload and falls back to a live read in the closure.
-	var enrichedPayload any
 	var postCommit []func()
-	result, enrichedPayload, postCommit, retErr = o.applyTransitionWrites(ctx, task, sr, t, o.opts.StageRunRepo, o.opts.TaskRepo, o.opts.AuditRepo, nil)
+	result, postCommit, retErr = o.applyTransitionWrites(ctx, task, sr, t, o.opts.StageRunRepo, o.opts.TaskRepo, o.opts.AuditRepo)
 	if retErr != nil {
 		return nil, retErr
 	}
@@ -76,7 +68,7 @@ func (o *PipelineOrchestrator) applyTransition(ctx context.Context, task *ent.Ta
 	}
 	o.afterCommitTerminalCleanup(ctx, task, t)
 	if o.opts.OnTaskChanged != nil {
-		o.opts.OnTaskChanged(task.ID, transitionKindName(t), enrichedPayload)
+		o.opts.OnTaskChanged(task.ID, transitionKindName(t))
 	}
 	return result, nil
 }
@@ -89,8 +81,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 	srRepo repo.StageRunRepo,
 	taskRepo repo.TaskRepo,
 	auditRepo repo.AuditEventRepo,
-	permRepo repo.PermissionRepo,
-) (*ent.StageRun, any, []func(), error) {
+) (*ent.StageRun, []func(), error) {
 	now := time.Now()
 	var updatedRunID string
 	var newRunID string
@@ -98,18 +89,18 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 
 	// Callers decide on a snapshot; a cancel that landed since then stands.
 	if run, err := srRepo.GetByID(ctx, sr.ID); err != nil {
-		return nil, nil, nil, fmt.Errorf("applyTransition.%s.getRun: %w", transitionKindName(t), err)
+		return nil, nil, fmt.Errorf("applyTransition.%s.getRun: %w", transitionKindName(t), err)
 	} else if run.Status == "cancelled" {
-		return nil, nil, nil, fmt.Errorf("applyTransition.%s: stage run %s is already cancelled", transitionKindName(t), sr.ID)
+		return nil, nil, fmt.Errorf("applyTransition.%s: stage run %s is already cancelled", transitionKindName(t), sr.ID)
 	}
 
 	if resumesWork(t) {
 		current, err := taskRepo.GetByID(ctx, task.ID)
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.%s.getTask: %w", transitionKindName(t), err)
+			return nil, nil, fmt.Errorf("applyTransition.%s.getTask: %w", transitionKindName(t), err)
 		}
 		if IsTerminalStage(current.CurrentStage) {
-			return nil, nil, nil, fmt.Errorf("applyTransition.%s: task %s is already %s", transitionKindName(t), task.ID, current.CurrentStage)
+			return nil, nil, fmt.Errorf("applyTransition.%s: task %s is already %s", transitionKindName(t), task.ID, current.CurrentStage)
 		}
 	}
 
@@ -120,7 +111,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 			EndedAt: &now,
 			Output:  tr.Output,
 		}); err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.next.updateRun: %w", err)
+			return nil, nil, fmt.Errorf("applyTransition.next.updateRun: %w", err)
 		}
 		taskUpdate := repo.UpdateTaskInput{CurrentStage: &tr.Stage}
 		if tr.MetaClear {
@@ -129,7 +120,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 			taskUpdate.Metadata = tr.MetadataPatch
 		}
 		if _, err := taskRepo.Update(ctx, task.ID, taskUpdate); err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.next.updateTask: %w", err)
+			return nil, nil, fmt.Errorf("applyTransition.next.updateTask: %w", err)
 		}
 		_ = auditRepo.RecordTaskAudit(ctx, task.ID, nil, "stage_transition", "task:"+task.ID,
 			map[string]any{"from": task.CurrentStage, "to": tr.Stage})
@@ -143,14 +134,14 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 		if _, err := srRepo.Update(ctx, sr.ID, repo.UpdateStageRunInput{
 			Status: strPtr("done"), EndedAt: &now, Output: tr.Output,
 		}); err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.done.updateRun: %w", err)
+			return nil, nil, fmt.Errorf("applyTransition.done.updateRun: %w", err)
 		}
 		current, err := taskRepo.GetByID(ctx, task.ID)
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.done.getTask: %w", err)
+			return nil, nil, fmt.Errorf("applyTransition.done.getTask: %w", err)
 		}
 		if IsTerminalStage(current.CurrentStage) {
-			return nil, nil, nil, fmt.Errorf("applyTransition.done: task %s is already %s", task.ID, current.CurrentStage)
+			return nil, nil, fmt.Errorf("applyTransition.done: task %s is already %s", task.ID, current.CurrentStage)
 		}
 		done := "done"
 		taskUpdate := repo.UpdateTaskInput{CurrentStage: &done}
@@ -161,7 +152,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 			taskUpdate.Metadata = merged
 		}
 		if _, err := taskRepo.Update(ctx, task.ID, taskUpdate); err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.done.updateTask: %w", err)
+			return nil, nil, fmt.Errorf("applyTransition.done.updateTask: %w", err)
 		}
 		_ = auditRepo.RecordTaskAudit(ctx, task.ID, nil, "task_done", "task:"+task.ID, nil)
 		updatedRunID = sr.ID
@@ -183,7 +174,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 		if _, err := srRepo.Update(ctx, sr.ID, repo.UpdateStageRunInput{
 			Status: strPtr("failed"), EndedAt: &now, Output: output,
 		}); err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.fail.updateRun: %w", err)
+			return nil, nil, fmt.Errorf("applyTransition.fail.updateRun: %w", err)
 		}
 		_ = auditRepo.RecordTaskAudit(ctx, task.ID, nil, "stage_failed", "task:"+task.ID,
 			map[string]any{"stage": sr.Stage, "iteration": sr.Iteration, "error": tr.Reason})
@@ -207,7 +198,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 			update.WaitReason = &tr.Reason
 		}
 		if _, err := srRepo.Update(ctx, sr.ID, update); err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.waitUser.updateRun: %w", err)
+			return nil, nil, fmt.Errorf("applyTransition.waitUser.updateRun: %w", err)
 		}
 		_ = auditRepo.RecordTaskAudit(ctx, task.ID, nil, "awaiting_user", "task:"+task.ID,
 			map[string]any{"reason": tr.Reason})
@@ -228,7 +219,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 			if _, err := srRepo.Update(ctx, sr.ID, repo.UpdateStageRunInput{
 				Status: strPtr("failed"), EndedAt: &now, Output: failOutput,
 			}); err != nil {
-				return nil, nil, nil, fmt.Errorf("applyTransition.iterate.limitFail: %w", err)
+				return nil, nil, fmt.Errorf("applyTransition.iterate.limitFail: %w", err)
 			}
 			_ = auditRepo.RecordTaskAudit(ctx, task.ID, nil, "iteration_limit_reached", "task:"+task.ID,
 				map[string]any{"maxIter": maxIter, "lastIteration": sr.Iteration})
@@ -242,7 +233,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 			if _, err := srRepo.Update(ctx, sr.ID, repo.UpdateStageRunInput{
 				Status: strPtr("done"), EndedAt: &now, Output: tr.Output,
 			}); err != nil {
-				return nil, nil, nil, fmt.Errorf("applyTransition.iterate.updateRun: %w", err)
+				return nil, nil, fmt.Errorf("applyTransition.iterate.updateRun: %w", err)
 			}
 			postCommit = append(postCommit, func() { o.stageRuns.releaseStageRun(ctx, sr.ID) })
 			newSR, err := srRepo.Create(ctx, repo.CreateStageRunInput{
@@ -254,7 +245,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 				PendingUserPrompt: unheardPrompt(sr),
 			})
 			if err != nil {
-				return nil, nil, nil, fmt.Errorf("applyTransition.iterate.createRun: %w", err)
+				return nil, nil, fmt.Errorf("applyTransition.iterate.createRun: %w", err)
 			}
 			updatedRunID = sr.ID
 			newRunID = newSR.ID
@@ -264,11 +255,11 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 		if _, err := srRepo.Update(ctx, sr.ID, repo.UpdateStageRunInput{
 			Status: strPtr("on_hold"), Output: tr.Output,
 		}); err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.onHold.updateRun: %w", err)
+			return nil, nil, fmt.Errorf("applyTransition.onHold.updateRun: %w", err)
 		}
 		onHold := "on_hold"
 		if _, err := taskRepo.Update(ctx, task.ID, repo.UpdateTaskInput{CurrentStage: &onHold}); err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.onHold.updateTask: %w", err)
+			return nil, nil, fmt.Errorf("applyTransition.onHold.updateTask: %w", err)
 		}
 		_ = auditRepo.RecordTaskAudit(ctx, task.ID, nil, "moved_on_hold", "task:"+task.ID,
 			map[string]any{"permissionRequestId": tr.PermissionRequestID})
@@ -297,7 +288,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 			update.SessionID = &tr.SessionID
 		}
 		if _, err := srRepo.Update(ctx, sr.ID, update); err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.asyncRunning.updateRun: %w", err)
+			return nil, nil, fmt.Errorf("applyTransition.asyncRunning.updateRun: %w", err)
 		}
 		_ = auditRepo.RecordTaskAudit(ctx, task.ID, nil, "agent_spawned", "task:"+task.ID,
 			map[string]any{"pid": tr.PID, "stage": sr.Stage})
@@ -317,7 +308,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 			NextRetryAt: &nextRetry,
 			Output:      output,
 		}); err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.requeue.updateRun: %w", err)
+			return nil, nil, fmt.Errorf("applyTransition.requeue.updateRun: %w", err)
 		}
 		_ = auditRepo.RecordTaskAudit(ctx, task.ID, nil, "stage_requeued", "task:"+task.ID,
 			map[string]any{"stage": sr.Stage, "attempt": tr.Attempt, "reason": tr.Reason})
@@ -343,7 +334,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 			NextRetryAt:         &nextRetry,
 			Output:              output,
 		}); err != nil {
-			return nil, nil, nil, fmt.Errorf("applyTransition.rateLimited.updateRun: %w", err)
+			return nil, nil, fmt.Errorf("applyTransition.rateLimited.updateRun: %w", err)
 		}
 		_ = auditRepo.RecordTaskAudit(ctx, task.ID, nil, "stage_rate_limited", "task:"+task.ID,
 			map[string]any{"stage": sr.Stage, "attempt": tr.Attempt, "reason": tr.Reason})
@@ -354,14 +345,6 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 		panic(fmt.Sprintf("orchestrator.applyTransition: unhandled transition type %T", t))
 	}
 
-	// Build the enriched task payload in-tx so the snapshot reflects the writes
-	// above (still uncommitted but visible within the same transaction). The
-	// broadcast itself happens after tx.Commit() in applyTransition.
-	var enrichedPayload any
-	if o.opts.OnTaskChanged != nil && o.opts.BuildTaskPayload != nil && permRepo != nil {
-		enrichedPayload = o.opts.BuildTaskPayload(ctx, task.ID, srRepo, permRepo)
-	}
-
 	targetID := updatedRunID
 	if newRunID != "" {
 		targetID = newRunID
@@ -369,11 +352,11 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 	// Use the tx-bound srRepo so the read is consistent with the writes above.
 	result, err := srRepo.GetByID(ctx, targetID)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("applyTransition.getResult: %w", err)
+		return nil, nil, fmt.Errorf("applyTransition.getResult: %w", err)
 	}
 	// postCommit is returned, not executed here — the caller (applyTransition)
 	// runs these closures only after the surrounding transaction commits.
-	return result, enrichedPayload, postCommit, nil
+	return result, postCommit, nil
 }
 
 func transitionKindName(t StageTransition) string {
