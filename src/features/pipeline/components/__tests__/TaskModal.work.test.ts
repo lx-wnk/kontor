@@ -797,3 +797,23 @@ describe('a refusal because the work changed', () => {
     }
   })
 })
+
+describe('request changes on a stopped task', () => {
+  it('stays with the message when the last comment is deleted, and when the message is emptied', async () => {
+    task = makeTask({ currentStage: 'self_review', latestStageRunStatus: 'failed' })
+    const w = await open()
+    await openFile(w)
+    await comment(w, 'new:1', 'A')
+    await click(w, 'Request changes')
+    await w.get('[data-testid="request-changes"] textarea').setValue('Mine')
+    await click(w, 'Delete')
+    expect(w.get<HTMLTextAreaElement>('[data-testid="request-changes"] textarea').element.value).toBe('Mine')
+    await w.get('[data-testid="request-changes"] textarea').setValue('')
+    expect(w.find('[data-testid="request-changes"]').exists()).toBe(true)
+
+    task = makeTask({ id: 't2', currentStage: 'self_review', latestStageRunStatus: 'failed' })
+    await w.setProps({ task })
+    await flushPromises()
+    expect(w.find('[data-testid="task-outcome-bar"]').exists()).toBe(false)
+  })
+})

@@ -76,9 +76,14 @@ const { activeTab, tabAttrs, panelAttrs, onKeydown, select } = useRovingTabList(
 const comments = useLineComments(task)
 const showsOutcome = computed(() => isTerminal.value && !isJob.value)
 // Stopped in a stage that writes or checks code: a change request can go out next to the usual actions.
+const hasRequest = ref(false)
+// Once begun it stays on offer, so that emptying the message does not take the field away.
+watch([() => props.task?.id, () => comments.count.value > 0 || comments.drafts.value.message !== ''], ([id, begun], prev) => {
+  hasRequest.value = begun || (hasRequest.value && id === prev[0])
+}, { immediate: true, flush: 'post' }) // after the drafts of a newly opened task were read
 const canRequestChanges = computed(() =>
   !isJob.value
-  && comments.count.value > 0
+  && hasRequest.value
   && ['implementation', 'self_review', 'finalization'].includes(task.value?.currentStage ?? '')
   && ['failed', 'awaiting_user'].includes(task.value?.latestStageRunStatus ?? ''),
 )
