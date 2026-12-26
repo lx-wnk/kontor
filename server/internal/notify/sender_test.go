@@ -327,7 +327,17 @@ func TestABurstBecomesOneSummary(t *testing.T) {
 		}
 		f.taskEvent(taskWith("d", "done", "done"))
 		f.pass(longEnough)
-		assert.Equal(t, []Message{{Event: EventSummary, Key: EventSummary, Title: "3 failed, 1 finished", Body: "Task a, Task b, Task c and 1 more"}}, f.taken())
+		first := f.taken()
+		require.Len(t, first, 1)
+		assert.Equal(t, Message{Event: EventSummary, Key: first[0].Key, Title: "3 failed, 1 finished", Body: "Task a, Task b, Task c and 1 more"}, first[0])
+
+		for _, id := range []string{"e", "f", "g", "h"} {
+			f.taskEvent(taskWith(id, "done", "done"))
+		}
+		f.pass(longEnough)
+		second := f.taken()
+		require.Len(t, second, 1)
+		assert.NotEqual(t, first[0].Key, second[0].Key, "a browser replaces a notification with the same tag")
 	})
 }
 

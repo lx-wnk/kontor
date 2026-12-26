@@ -64,7 +64,11 @@ describe('push notification handling', () => {
     })
     await Promise.all(waited)
 
-    expect(showNotification).toHaveBeenCalledWith('Approval needed', expect.objectContaining({ body: 'x: Bash', tag: 'permission-t1' }))
+    expect(showNotification).toHaveBeenCalledWith('Approval needed', expect.objectContaining({ body: 'x: Bash', tag: 'permission-t1', renotify: true }))
+
+    // renotify without a tag makes showNotification throw
+    listeners.push({ data: { json: () => ({ title: 'No tag' }) }, waitUntil: () => {} })
+    expect(showNotification).toHaveBeenLastCalledWith('No tag', expect.objectContaining({ tag: '', renotify: false }))
 
     vi.unstubAllGlobals()
   })

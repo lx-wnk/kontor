@@ -370,7 +370,8 @@ func summary(due []*entry) Message {
 		}
 	}
 	return Message{
-		Event: EventSummary, Key: EventSummary,
+		// Its own key: a browser replaces a notification with the same tag.
+		Event: EventSummary, Key: fmt.Sprintf("%s:%d", EventSummary, time.Now().UnixMilli()),
 		Title: strings.Join(parts, ", "),
 		Body:  fmt.Sprintf("%s and %d more", strings.Join(names, ", "), len(due)-maxSingle),
 	}
