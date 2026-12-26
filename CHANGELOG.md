@@ -38,7 +38,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Request changes** sends a finished or stopped task back to its agent with your message and line comments. It goes on in the same branch and, where the agent supports it, in the same session.
 - **Merge, publish or discard a finished task's work** from a paired browser. **Merge** goes into the task's target branch, runs your hooks and signing and never pushes; one that would conflict or replace files git does not track is refused before it starts. **Open pull request** opens a draft. **Discard** keeps a recovery copy of the commits and of uncommitted and untracked files, but not of ignored ones, and the task shows the command that brings it back. What is not possible says why. See [GitHub integration](docs/guides/github.md#merge-publish-or-discard-a-finished-task).
 - The task dialog shows the state and checks of the task's pull request, and can send the output of failing checks to the agent.
-- Finished tasks whose work is still only in a worktree are marked **Not merged** on the board.
+- Finished tasks without a pull request whose work is still only in a worktree are marked **Not merged** on the board.
 
 ### Changed
 
