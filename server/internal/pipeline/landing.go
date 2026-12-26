@@ -165,7 +165,7 @@ func (o *PipelineOrchestrator) checkAndDo(ctx context.Context, task *ent.Task, e
 			return nil, refuseLanding("Kontor could not read this task's work: %s", err)
 		}
 		if len(hidden) > 0 {
-			refusal := refuseLanding("Git is told to ignore changes to %d file(s) in the worktree, so they would be lost unseen. Run git update-index --no-assume-unchanged --no-skip-worktree on them in %s first.", len(hidden), work.Dir)
+			refusal := refuseLanding("Git is told to ignore changes to %d file(s) in the worktree, so they would be lost unseen. Run git update-index --no-assume-unchanged and git update-index --no-skip-worktree on them in %s first.", len(hidden), work.Dir)
 			refusal.Files = hidden
 			return nil, refusal
 		}

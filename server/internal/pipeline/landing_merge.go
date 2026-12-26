@@ -158,6 +158,16 @@ func (p *mergePlan) check(ctx context.Context, dir string) error {
 		return &taskwork.Refusal{Code: taskwork.CodeDirtyCheckout, Files: inTheWay, Message: fmt.Sprintf(
 			"The merge would replace %d file(s) or folder(s) in %s that git does not track. Move them elsewhere first.", len(inTheWay), dir)}
 	}
+	hidden, err := hiddenFiles(ctx, dir)
+	if err != nil {
+		return refuseLanding("Kontor could not check %s: %s", dir, err)
+	}
+	// Refusing to overwrite such a file, git resets it all the same.
+	hidden = slices.DeleteFunc(hidden, func(path string) bool { return !slices.Contains(p.changed, path) })
+	if len(hidden) > 0 {
+		return &taskwork.Refusal{Code: taskwork.CodeDirtyCheckout, Files: hidden, Message: fmt.Sprintf(
+			"Git is told to ignore changes to %d file(s) in %s that this merge changes, so your edits there would be lost. Run git update-index --no-assume-unchanged and git update-index --no-skip-worktree on them first.", len(hidden), dir)}
+	}
 	return nil
 }
 

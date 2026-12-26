@@ -98,3 +98,32 @@ func TestMergeTask_KeepsIgnoredFilesInTheWay(t *testing.T) {
 		require.Equal(t, "now a file", l.read(l.repoDir, "lib"))
 	})
 }
+
+// With assume-unchanged, a refused git merge resets the file it complains about.
+func TestMergeTask_KeepsEditsGitWasToldToOverlook(t *testing.T) {
+	for _, flag := range []string{"--assume-unchanged", "--skip-worktree"} {
+		t.Run(flag, func(t *testing.T) {
+			l := newLandingLab(t)
+			l.commit(l.repoDir, "local.cfg", "shipped")
+			task := l.task("task")
+			l.git(l.repoDir, "update-index", flag, "shared.txt", "local.cfg")
+			l.write(l.repoDir, "shared.txt", "USER LOCAL")
+			l.write(l.repoDir, "local.cfg", "USER LOCAL")
+			l.commit(*task.WorktreePath, "shared.txt", "task\n")
+
+			_, err := l.merge(task)
+			refusal := requireRefusal(t, err, "dirty_checkout", "git update-index --no-assume-unchanged and git update-index --no-skip-worktree")
+			require.Equal(t, "USER LOCAL", l.read(l.repoDir, "shared.txt"))
+			require.Equal(t, []string{"shared.txt"}, refusal.Files)
+			l.requireNotLanded(task)
+
+			// Only local.cfg is still marked, and the merge does not touch it.
+			l.git(l.repoDir, "update-index", "--no-assume-unchanged", "shared.txt")
+			l.git(l.repoDir, "update-index", "--no-skip-worktree", "shared.txt") // git ignores the second of two such flags
+			l.git(l.repoDir, "checkout", "-q", "--", "shared.txt")
+			_, err = l.merge(task)
+			require.NoError(t, err)
+			require.Equal(t, "USER LOCAL", l.read(l.repoDir, "local.cfg"))
+		})
+	}
+}
