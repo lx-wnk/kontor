@@ -163,6 +163,13 @@ func TestChanges_UnknownTargetShowsOnlyUncommitted(t *testing.T) {
 	if got := list(t, w); !slices.Equal(got, []string{"added new.txt +1 -0"}) {
 		t.Errorf("files = %q", got)
 	}
+	// Without a base the client names the head commit instead.
+	write(t, *task.WorktreePath, "work.txt", "work.txt\nmore\n")
+	w = resolve(t, task)
+	got, _, err := taskwork.Patch(context.Background(), w.Dir, w.HeadSHA, w.Revision, "work.txt", "")
+	if err != nil || !strings.Contains(got, "+more") {
+		t.Errorf("patch against the head = %q, %v", got, err)
+	}
 	if commits, err := w.Commits(context.Background()); err != nil || len(commits) != 0 {
 		t.Errorf("commits = %v, %v, want none", commits, err)
 	}

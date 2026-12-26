@@ -84,7 +84,7 @@ func (h *Handler) getChanges(w http.ResponseWriter, r *http.Request) error {
 	res := taskChanges{
 		Commits: []taskwork.Commit{}, Files: []taskwork.ChangedFile{}, Dirty: []string{},
 		Actions: taskwork.Availability(ctx, task, work, busy),
-		Outcome: taskwork.LandingOf(task).Outcome(),
+		Outcome: taskwork.LandingOf(task).Outcome(ctx, task.Cwd),
 	}
 	if work == nil {
 		res.Reason = noWorkReason(task, latest)

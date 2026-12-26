@@ -296,12 +296,38 @@ func TestResolve_FailingGitIsAnErrorNotClean(t *testing.T) {
 	}
 }
 
+func TestOutcome_RestoreCommandWorks(t *testing.T) {
+	for _, branchKept := range []bool{false, true} {
+		task, base, head := newTask(t)
+		ref := "refs/kontor/discarded/task-1"
+		git(t, task.Cwd, "update-ref", ref, head)
+		removeWorktree(t, task)
+		if !branchKept {
+			git(t, task.Cwd, "branch", "-D", "feat/task")
+		}
+		task.Metadata = landing(taskwork.KindDiscarded, base, head, ref)
+		command := taskwork.LandingOf(task).Outcome(context.Background(), task.Cwd).RestoreCommand
+		if command == nil {
+			t.Fatal("no command")
+		}
+		args := strings.Fields(*command)
+		git(t, task.Cwd, args[1:]...)
+		if got := git(t, task.Cwd, "rev-parse", args[2]); got != head {
+			t.Errorf("%s restored %s, want %s", *command, got, head)
+		}
+	}
+	merged := &ent.Task{Metadata: landing(taskwork.KindMerged, "", strings.Repeat("a", 40), "")}
+	if c := taskwork.LandingOf(merged).Outcome(context.Background(), t.TempDir()).RestoreCommand; c != nil {
+		t.Errorf("merged: command %q, want none", *c)
+	}
+}
+
 func TestLandingOf_RefusesValuesThatAreNotKontors(t *testing.T) {
 	sha := strings.Repeat("a", 40)
 	good := func() map[string]any {
 		return landing(taskwork.KindDiscarded, sha, sha, "refs/kontor/discarded/task-1")
 	}
-	if l := taskwork.LandingOf(&ent.Task{Metadata: good()}); l == nil || l.Outcome().RecoveryRef == nil {
+	if l := taskwork.LandingOf(&ent.Task{Metadata: good()}); l == nil || l.Outcome(context.Background(), t.TempDir()).RecoveryRef == nil {
 		t.Fatalf("valid landing = %+v", l)
 	}
 	// As the server holds it before the database has turned it into a map.

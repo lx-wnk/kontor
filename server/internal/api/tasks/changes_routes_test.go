@@ -207,6 +207,37 @@ func TestGetChanges_NotAvailable(t *testing.T) {
 	check(nested, "git repository without commits")
 }
 
+func TestGetChanges_UnknownTarget(t *testing.T) {
+	f := newChangesFixture(t)
+	task, _ := f.task("untargeted", "done", "pipeline", true)
+	changesGit(t, f.repo, "config", "--unset", "branch.feat/untargeted.gh-merge-base")
+	body := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)
+	require.Nil(t, body["target"])
+	require.Nil(t, body["base"])
+	require.Equal(t, []string{"new.txt"}, changedPaths(body))
+	// The client sends the head in place of the missing base.
+	q := url.Values{"path": {"new.txt"}, "base": {body["head"].(string)}, "rev": {body["revision"].(string)}}
+	require.Contains(t, f.get("/api/tasks/"+task.ID+"/changes/file?"+q.Encode(), http.StatusOK)["patch"], "+new\n")
+}
+
+func TestGetChanges_Discarded(t *testing.T) {
+	f := newChangesFixture(t)
+	task, wt := f.task("away", "done", "pipeline", true)
+	head := changesGit(t, wt, "rev-parse", "HEAD")
+	changesGit(t, f.repo, "update-ref", "refs/kontor/discarded/away-1", head)
+	changesGit(t, f.repo, "worktree", "remove", "--force", wt)
+	changesGit(t, f.repo, "branch", "-D", "feat/away")
+	_, err := repo.NewTaskRepo(f.client).Update(testCtx(t), task.ID, repo.UpdateTaskInput{ClearWorktreePath: true, Metadata: map[string]any{"landing": map[string]any{
+		"kind": "discarded", "branch": "feat/away", "target": "main", "baseSha": changesGit(t, f.repo, "rev-parse", "main"), "headSha": head,
+		"recoveryRef": "refs/kontor/discarded/away-1", "at": "2026-12-26T10:00:00Z",
+	}}})
+	require.NoError(t, err)
+	body := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)
+	require.Equal(t, []string{"work.txt"}, changedPaths(body))
+	require.Equal(t, map[string]any{"kind": "discarded", "branch": "feat/away", "target": "main", "at": "2026-12-26T10:00:00Z",
+		"recoveryRef": "refs/kontor/discarded/away-1", "restoreCommand": "git branch feat/away refs/kontor/discarded/away-1"}, body["outcome"])
+}
+
 func TestGetChanges_OutsideHome(t *testing.T) {
 	f := newChangesFixture(t)
 	task, _ := f.task("outside", "done", "pipeline", true)

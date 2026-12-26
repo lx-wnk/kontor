@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
@@ -260,26 +259,12 @@ func hasPullRequest(t *ent.Task) bool {
 	return t.Metadata["pr_number"] != nil
 }
 
-// discardedReason tells how to get the work back. A branch Kontor did not create
-// survived the discard, so its name is taken.
 func discardedReason(ctx context.Context, t *ent.Task, l *Landing) string {
-	if l.RecoveryRef == "" {
+	command := l.restoreCommand(ctx, t.Cwd)
+	if command == "" {
 		return "This work was discarded."
 	}
-	name := l.Branch
-	if sha, err := commitSHA(ctx, t.Cwd, "refs/heads/"+name); err == nil && sha != "" {
-		name += "-restored"
-	}
-	return fmt.Sprintf("This work was discarded. To get it back, run: git branch %s %s", shellWord(name), l.RecoveryRef)
-}
-
-var plainWordRE = regexp.MustCompile(`^[A-Za-z0-9._/@+-]+$`)
-
-func shellWord(s string) string {
-	if plainWordRE.MatchString(s) {
-		return s
-	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	return "This work was discarded. To get it back, run: " + command
 }
 
 func blockAll(r *Refusal) Blockers {

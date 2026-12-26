@@ -1,6 +1,7 @@
 package taskwork
 
 import (
+	"context"
 	"encoding/json"
 	"regexp"
 	"strings"
@@ -38,9 +39,12 @@ type Outcome struct {
 	Target      string    `json:"target"`
 	At          time.Time `json:"at"`
 	RecoveryRef *string   `json:"recoveryRef"`
+	// RestoreCommand brings discarded work back; nil when there is nothing to restore.
+	RestoreCommand *string `json:"restoreCommand"`
 }
 
-func (l *Landing) Outcome() *Outcome {
+// Outcome returns l as the client sees it. dir is any folder of the repository.
+func (l *Landing) Outcome(ctx context.Context, dir string) *Outcome {
 	if l == nil {
 		return nil
 	}
@@ -48,7 +52,32 @@ func (l *Landing) Outcome() *Outcome {
 	if l.RecoveryRef != "" {
 		o.RecoveryRef = &l.RecoveryRef
 	}
+	if command := l.restoreCommand(ctx, dir); command != "" {
+		o.RestoreCommand = &command
+	}
 	return o
+}
+
+// restoreCommand is what the user runs to get discarded work back. A branch
+// Kontor did not create survived the discard, so its name is taken.
+func (l *Landing) restoreCommand(ctx context.Context, dir string) string {
+	if l.Kind != KindDiscarded || l.RecoveryRef == "" {
+		return ""
+	}
+	name := l.Branch
+	if sha, err := commitSHA(ctx, dir, "refs/heads/"+name); err == nil && sha != "" {
+		name += "-restored"
+	}
+	return "git branch " + shellWord(name) + " " + l.RecoveryRef
+}
+
+var plainWordRE = regexp.MustCompile(`^[A-Za-z0-9._/@+-]+$`)
+
+func shellWord(s string) string {
+	if plainWordRE.MatchString(s) {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 var (
