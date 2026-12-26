@@ -131,7 +131,21 @@ func TestAvailability(t *testing.T) {
 			git(t, nested, "commit", "-m", "x")
 			git(t, *task.WorktreePath, "add", "-A")
 			git(t, *task.WorktreePath, "commit", "-m", "pointer")
-		}, enabled: followUp | merge | pullRequest, discard: "another git repository in nested."},
+		}, enabled: followUp, merge: "point to another git repository in nested, which", pullRequest: "point to another git repository in nested, which", discard: "another git repository in nested."},
+		{name: "pointer already in the target", arrange: func(t *testing.T, task *ent.Task, base, _ string) {
+			git(t, *task.WorktreePath, "update-index", "--add", "--cacheinfo", "160000,"+base+",old")
+			git(t, *task.WorktreePath, "commit", "-m", "pointer")
+			git(t, task.Cwd, "merge", "--ff-only", "feat/task")
+			commit(t, *task.WorktreePath, "more.txt")
+			if err := os.Mkdir(filepath.Join(*task.WorktreePath, "old"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}, enabled: followUp | merge | pullRequest | discard},
+		{name: "declared submodule", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			lib := addSubmodule(t, *task.WorktreePath)
+			git(t, *task.WorktreePath, "update-index", "--cacheinfo", "160000,"+git(t, lib, "rev-parse", "HEAD")+",lib")
+			git(t, *task.WorktreePath, "commit", "-m", "move submodule")
+		}, enabled: followUp | merge | pullRequest, discard: "another git repository in lib."},
 		{name: "worktree gone", arrange: func(t *testing.T, task *ent.Task, _, _ string) { removeWorktree(t, task) },
 			enabled: followUp | merge | pullRequest | discard},
 		{name: "worktree folder without .git", arrange: func(t *testing.T, task *ent.Task, _, _ string) {

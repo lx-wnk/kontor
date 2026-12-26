@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -283,6 +284,52 @@ func nestedRepos(ctx context.Context, dir string) ([]string, error) {
 		}
 	}
 	return nested, nil
+}
+
+// undeclaredPointers lists the pointers to other repositories that the task's
+// commits add or move and that .gitmodules does not name: nobody else can tell
+// where their commits come from. Without a base, all of them count as the task's.
+func undeclaredPointers(ctx context.Context, w *Work) ([]string, error) {
+	pointers, err := pointersIn(ctx, w.Dir, w.HeadSHA)
+	if err != nil || len(pointers) == 0 {
+		return nil, err
+	}
+	if w.BaseSHA != "" {
+		before, err := pointersIn(ctx, w.Dir, w.BaseSHA)
+		if err != nil {
+			return nil, err
+		}
+		maps.DeleteFunc(pointers, func(path, sha string) bool { return before[path] == sha })
+	}
+	declared := ""
+	modules, err := lookup(ctx, w.Dir, "rev-parse", "--verify", "--quiet", w.HeadSHA+":.gitmodules")
+	if err == nil && modules != "" {
+		declared, err = lookup(ctx, w.Dir, "config", "--blob", modules, "-z", "--get-regexp", `^submodule\..*\.path$`)
+	}
+	if err != nil {
+		return nil, err
+	}
+	for entry := range strings.SplitSeq(declared, "\x00") {
+		_, path, _ := strings.Cut(entry, "\n")
+		delete(pointers, path)
+	}
+	return slices.Sorted(maps.Keys(pointers)), nil
+}
+
+// pointersIn returns the commit each pointer to another repository has in rev, by path.
+func pointersIn(ctx context.Context, dir, rev string) (map[string]string, error) {
+	out, err := git(ctx, dir, "ls-tree", "-r", "-z", "--full-tree", rev)
+	if err != nil {
+		return nil, err
+	}
+	pointers := map[string]string{}
+	for entry := range strings.SplitSeq(out, "\x00") {
+		meta, path, _ := strings.Cut(entry, "\t")
+		if sha, ok := strings.CutPrefix(meta, "160000 commit "); ok {
+			pointers[path] = sha
+		}
+	}
+	return pointers, nil
 }
 
 // changedPaths lists what git status reports in dir, except untracked files under

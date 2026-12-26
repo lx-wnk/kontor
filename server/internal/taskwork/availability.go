@@ -107,8 +107,9 @@ func Check(ctx context.Context, t *ent.Task, w *Work, busy bool) Blockers {
 		b.PullRequest = b.Merge
 		return b
 	}
-	b.Merge = mergeBlocker(ctx, t, w)
-	b.PullRequest = pullRequestBlocker(ctx, t, w)
+	state := stateBlocker(ctx, w)
+	b.Merge = mergeBlocker(ctx, t, w, state)
+	b.PullRequest = pullRequestBlocker(ctx, t, w, state)
 	return b
 }
 
@@ -145,20 +146,29 @@ func branchBlocker(t *ent.Task, w *Work) *Refusal {
 	}
 }
 
-func dirtyBlocker(w *Work) *Refusal {
-	if w.DirtyCount == 0 {
-		return nil
+// stateBlocker says what keeps the work itself from leaving the worktree.
+func stateBlocker(ctx context.Context, w *Work) *Refusal {
+	if w.DirtyCount > 0 {
+		return &Refusal{Code: CodeDirtyWorktree, Files: w.Dirty,
+			Message: fmt.Sprintf("The worktree has %s. Commit or remove them first.", plural(w.DirtyCount, "uncommitted file"))}
 	}
-	return &Refusal{Code: CodeDirtyWorktree, Files: w.Dirty,
-		Message: fmt.Sprintf("The worktree has %s. Commit or remove them first.", plural(w.DirtyCount, "uncommitted file"))}
+	pointers, err := undeclaredPointers(ctx, w)
+	if err != nil {
+		return checkFailed(err)
+	}
+	if len(pointers) > 0 {
+		return &Refusal{Code: CodeNestedRepo, Files: pointers,
+			Message: fmt.Sprintf("The commits point to another git repository in %s, which only this worktree has. Take it out of the branch or add it as a submodule first.", strings.Join(pointers, ", "))}
+	}
+	return nil
 }
 
-func mergeBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
+func mergeBlocker(ctx context.Context, t *ent.Task, w *Work, state *Refusal) *Refusal {
 	if hasPullRequest(t) {
 		return unavailable("This task has a pull request. Merge it on GitHub.")
 	}
-	if r := dirtyBlocker(w); r != nil {
-		return r
+	if state != nil {
+		return state
 	}
 	if w.Target == "" {
 		return unavailable("Kontor does not know which branch this work should go into. Set a target branch on the task.")
@@ -196,9 +206,9 @@ func mergeBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
 	return nil
 }
 
-func pullRequestBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
-	if r := dirtyBlocker(w); r != nil {
-		return r
+func pullRequestBlocker(ctx context.Context, t *ent.Task, w *Work, state *Refusal) *Refusal {
+	if state != nil {
+		return state
 	}
 	origin, err := lookup(ctx, w.Dir, "config", "--get", "remote.origin.url")
 	if err != nil {
