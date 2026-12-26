@@ -365,3 +365,39 @@ func TestUpdate_NextRunFollowsTimezoneAndEnable(t *testing.T) {
 		}
 	}
 }
+
+func TestUnknownTimezone_RejectedOnWriteButStoredRowsStillLoad(t *testing.T) {
+	bundle, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	t.Cleanup(func() { _ = bundle.Client.Close() })
+	r := repo.NewTaskScheduleRepo(bundle.Client)
+	router := chi.NewRouter()
+	schedules.NewHandler(r, scheduler.NewNLCron(nil), nil, nil, nil, nil, true).Mount(router)
+	s, err := r.Create(t.Context(), repo.CreateTaskScheduleInput{
+		Name: "old", CronExpr: "0 9 * * *", Timezone: "Europe/Berln", SlugPrefix: "s", Title: "S", Cwd: "/tmp", MaxIterations: 20,
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	for _, step := range []struct {
+		method, path, body string
+		want               int
+	}{
+		{http.MethodPost, "", `{"name":"n","cronExpr":"0 9 * * *","slugPrefix":"n","title":"N","cwd":"/tmp","timezone":"Europe/Berln"}`, http.StatusBadRequest},
+		{http.MethodPatch, "/" + s.ID, `{"timezone":"Europe/Berln"}`, http.StatusBadRequest},
+		{http.MethodGet, "", "", http.StatusOK},
+		{http.MethodPatch, "/" + s.ID, `{"title":"New"}`, http.StatusOK},
+		{http.MethodPatch, "/" + s.ID, `{"timezone":"Europe/Berlin"}`, http.StatusOK},
+	} {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(step.method, "/api/schedules"+step.path, strings.NewReader(step.body)))
+		if rec.Code != step.want {
+			t.Fatalf("%s %s: status %d, want %d: %s", step.method, step.body, rec.Code, step.want, rec.Body)
+		}
+		if step.want == http.StatusBadRequest && !strings.Contains(rec.Body.String(), "unknown timezone") {
+			t.Fatalf("error does not name the cause: %s", rec.Body)
+		}
+	}
+}

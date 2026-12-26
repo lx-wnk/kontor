@@ -131,6 +131,9 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	if err := h.validateApplications(r.Context(), body.Applications); err != nil {
 		return err
 	}
+	if err := scheduler.CheckTimezone(body.Timezone); err != nil {
+		return apierr.NewAppError(http.StatusBadRequest, err.Error())
+	}
 	runMode := body.RunMode
 	if runMode == "" {
 		runMode = repo.RunModeJob
@@ -198,6 +201,9 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 	var body scheduleBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "invalid JSON body")
+	}
+	if err := scheduler.CheckTimezone(body.Timezone); err != nil {
+		return apierr.NewAppError(http.StatusBadRequest, err.Error())
 	}
 	in := repo.UpdateTaskScheduleInput{}
 	if body.RunMode != "" || body.Cwd != "" {

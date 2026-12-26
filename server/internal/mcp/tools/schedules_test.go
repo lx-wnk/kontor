@@ -242,3 +242,23 @@ func TestManageSchedule_NextRunFollowsTimezoneAndEnable(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 9, got.NextRunAt.UTC().Hour())
 }
+
+func TestManageSchedule_UnknownTimezoneFails(t *testing.T) {
+	registry, r := newScheduleRegistry(t)
+	ctx := context.Background()
+	_, err := registry["manage_schedule"].Handler(ctx, map[string]any{
+		"action": "create", "name": "s", "cronExpr": "0 9 * * *", "slugPrefix": "s", "title": "S", "cwd": "/tmp",
+		"timezone": "Europe/Berln",
+	})
+	require.ErrorContains(t, err, "unknown timezone")
+
+	s, err := r.Create(ctx, repo.CreateTaskScheduleInput{
+		Name: "s", CronExpr: "0 9 * * *", Timezone: "UTC", SlugPrefix: "s", Title: "S", Cwd: "/tmp", MaxIterations: 20,
+	})
+	require.NoError(t, err)
+	_, err = registry["manage_schedule"].Handler(ctx, map[string]any{"action": "update", "id": s.ID, "timezone": "Europe/Berln"})
+	require.ErrorContains(t, err, "unknown timezone")
+	got, err := r.GetByID(ctx, s.ID)
+	require.NoError(t, err)
+	require.Equal(t, "UTC", got.Timezone)
+}

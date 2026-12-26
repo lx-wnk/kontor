@@ -187,6 +187,9 @@ func manageScheduleCreate(ctx context.Context, d ScheduleDeps, args map[string]a
 		return nil, err
 	}
 	tz := mcp.OptionalString(args, "timezone")
+	if err := scheduler.CheckTimezone(tz); err != nil {
+		return nil, mcp.Fail(err.Error())
+	}
 	if tz == "" {
 		tz = "UTC"
 	}
@@ -297,6 +300,9 @@ func manageScheduleUpdate(ctx context.Context, d ScheduleDeps, args map[string]a
 		}
 	}
 	if v := mcp.OptionalString(args, "timezone"); v != "" {
+		if err := scheduler.CheckTimezone(v); err != nil {
+			return nil, mcp.Fail(err.Error())
+		}
 		in.Timezone = &v
 		tz = v
 	}
