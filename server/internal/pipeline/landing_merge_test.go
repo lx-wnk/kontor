@@ -1,6 +1,7 @@
 package pipeline_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -126,4 +127,88 @@ func TestMergeTask_KeepsEditsGitWasToldToOverlook(t *testing.T) {
 			require.Equal(t, "USER LOCAL", l.read(l.repoDir, "local.cfg"))
 		})
 	}
+}
+
+// A hook can take minutes, and the user goes on working in the project folder.
+func TestMergeTask_LeavesTheMergeOpenWhenUndoingWouldTakeMore(t *testing.T) {
+	for name, tc := range map[string]struct {
+		during string
+		kept   map[string]string
+	}{
+		"staged files": {"echo mine > mine.txt; echo edit > other.txt; git add mine.txt other.txt",
+			map[string]string{"mine.txt": "mine\n", "other.txt": "edit\n"}},
+		"staged edit of a merged file": {"echo edit > work-task.txt; git add work-task.txt",
+			map[string]string{"work-task.txt": "edit\n"}},
+		"ignored file where the merge removed one": {"echo mine > gone.ign", map[string]string{"gone.ign": "mine\n"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLandingLab(t)
+			l.commit(l.repoDir, "gone.ign", "tracked")
+			l.commit(l.repoDir, ".gitignore", "*.ign\n")
+			l.commit(l.repoDir, "other.txt", "other")
+			task := l.task("task")
+			l.git(*task.WorktreePath, "rm", "-q", "gone.ign")
+			l.git(*task.WorktreePath, "commit", "-q", "-m", "rm")
+			l.hook("pre-merge-commit", tc.during+"; exit 1")
+			before := l.state(task)
+
+			_, err := l.merge(task)
+			refusal := requireRefusal(t, err, "dirty_checkout", "run git merge --abort")
+			require.NotContains(t, refusal.Message, "is as before")
+			var names []string
+			for file, want := range tc.kept {
+				names = append(names, file)
+				require.Equal(t, want, l.read(l.repoDir, file))
+			}
+			require.ElementsMatch(t, names, refusal.Files)
+			l.requireNotLanded(task)
+
+			l.git(l.repoDir, "merge", "--abort")
+			require.Equal(t, before, l.state(task), "the named command must undo it")
+		})
+	}
+}
+
+// git before 2.38 can't predict a merge.
+func TestMergeTask_OldGit(t *testing.T) {
+	const old = `[ "$1" = merge-tree ] && exit 129`
+	merge := func(l *landingLab, task *ent.Task) error {
+		head := l.work(task).HeadSHA
+		stubGit(l.t, old)
+		_, err := l.orch.MergeTask(context.Background(), task.ID, head)
+		return err
+	}
+	t.Run("merge", func(t *testing.T) {
+		l := newLandingLab(t)
+		require.NoError(t, merge(l, l.task("task")))
+	})
+	t.Run("conflict is undone", func(t *testing.T) {
+		l := newLandingLab(t)
+		task := l.task("task")
+		l.commit(*task.WorktreePath, "shared.txt", "task\n")
+		l.commit(l.repoDir, "shared.txt", "main\n")
+		before := l.state(task)
+		refusal := requireRefusal(t, merge(l, task), "conflict", "is as before")
+		require.Equal(t, []string{"shared.txt"}, refusal.Files)
+		require.Equal(t, before, l.state(task))
+	})
+	t.Run("ignored file in the way", func(t *testing.T) {
+		l := newLandingLab(t)
+		l.commit(l.repoDir, ".gitignore", ".env\n")
+		task := l.task("task")
+		l.write(l.repoDir, ".env", "USER SECRET")
+		l.write(*task.WorktreePath, ".env", "agent")
+		l.git(*task.WorktreePath, "add", "-f", ".env")
+		l.git(*task.WorktreePath, "commit", "-q", "-m", "env")
+		requireRefusal(t, merge(l, task), "dirty_checkout", "does not track")
+		require.Equal(t, "USER SECRET", l.read(l.repoDir, ".env"))
+	})
+	t.Run("staged meanwhile", func(t *testing.T) {
+		l := newLandingLab(t)
+		task := l.task("task")
+		l.hook("pre-merge-commit", "echo mine > mine.txt; git add mine.txt; exit 1")
+		refusal := requireRefusal(t, merge(l, task), "dirty_checkout", "run git merge --abort")
+		require.Equal(t, []string{"mine.txt"}, refusal.Files)
+		require.Equal(t, "mine\n", l.read(l.repoDir, "mine.txt"))
+	})
 }

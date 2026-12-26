@@ -448,6 +448,7 @@ func TestMergeTask_SaysWhenTheFolderIsNotAsBefore(t *testing.T) {
 	_, err := l.merge(task)
 	refusal := requireRefusal(t, err, "dirty_checkout", "is not as it was before")
 	require.Equal(t, []string{"report.txt"}, refusal.Files)
+	require.NotContains(t, refusal.Message, "--abort", "there is no merge left to abort")
 	require.FileExists(t, filepath.Join(l.repoDir, "report.txt"))
 	require.DirExists(t, *task.WorktreePath)
 	require.Nil(t, taskwork.LandingOf(l.reload(task)))
@@ -462,7 +463,7 @@ func TestMergeTask_HangingHookIsStopped(t *testing.T) {
 
 	_, err := l.orch.MergeTask(context.Background(), task.ID, head)
 	refusal := requireRefusal(t, err, "dirty_checkout", "Kontor stopped git after 2s")
-	require.Contains(t, refusal.Message, "git reset --merge takes back")
+	require.Contains(t, refusal.Message, "To undo it, run git reset --merge there.")
 	l.git(l.repoDir, "reset", "--merge")
 	require.Equal(t, before, l.state(task), "the named command must undo it")
 }
@@ -485,7 +486,7 @@ func TestMergeTask_LeavesAMergeStartedMeanwhileOpen(t *testing.T) {
 
 	_, err = l.orch.MergeTask(context.Background(), task.ID, head)
 	requireRefusal(t, err, "dirty_checkout", "is not as it was before")
-	require.Contains(t, err.Error(), "git merge --abort ends")
+	require.Contains(t, err.Error(), "Another merge is open there")
 	require.Equal(t, mine, l.git(l.repoDir, "rev-parse", "MERGE_HEAD"))
 	require.FileExists(t, filepath.Join(l.repoDir, "mine.txt"))
 	require.DirExists(t, *task.WorktreePath)

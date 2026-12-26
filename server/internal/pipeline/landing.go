@@ -288,8 +288,8 @@ func (o *PipelineOrchestrator) removeWork(ctx context.Context, task *ent.Task, w
 		if err := o.opts.RemoveWorktreeFn(ctx, task, force); err != nil {
 			still := fmt.Sprintf("The worktree %s and the branch %s are still there", *task.WorktreePath, work.Branch)
 			// The checks let installed packages pass, but git and Kontor keep a folder that holds them.
-			if _, files, stateErr := checkoutState(ctx, *task.WorktreePath); !force && stateErr == nil && len(files) > 0 {
-				names := slices.Sorted(maps.Keys(files))
+			if state, stateErr := checkoutState(ctx, *task.WorktreePath); !force && stateErr == nil && len(state.files) > 0 {
+				names := slices.Sorted(maps.Keys(state.files))
 				list := strings.Join(names[:min(len(names), 5)], ", ")
 				if len(names) > 5 {
 					list += ", …"
