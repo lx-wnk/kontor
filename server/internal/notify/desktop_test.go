@@ -18,7 +18,7 @@ func TestDesktopTextIsOnlyEverAnArgument(t *testing.T) {
 	assert.Equal(t, "notify-send", command)
 	assert.Equal(t, []string{
 		"--app-name=Kontor", "--", "Kontor: T",
-		"--urgency=critical &#34;quoted&#34; &#39;single&#39; \\ $(id) `id` &lt;b&gt;&amp;\nend tell",
+		"--urgency=critical \"quoted\" 'single' \\ $(id) `id` &lt;b&gt;&amp;\nend tell",
 	}, args)
 
 	command, args = desktopCommand(false, "Kontor: T", hostile)
@@ -46,7 +46,7 @@ func TestSendDesktopRunsTheToolWithTheTextAsArguments(t *testing.T) {
 	require.NoError(t, SendDesktop(t.Context(), Message{Title: "Permission needed", Body: "-x \"$(id)\""}))
 	got, err := os.ReadFile(out)
 	require.NoError(t, err)
-	assert.Equal(t, "--app-name=Kontor\x00--\x00Kontor: Permission needed\x00-x &#34;$(id)&#34;\x00", string(got))
+	assert.Equal(t, "--app-name=Kontor\x00--\x00Kontor: Permission needed\x00-x \"$(id)\"\x00", string(got))
 }
 
 func TestSendDesktopReportsAToolThatFails(t *testing.T) {

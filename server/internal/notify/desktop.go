@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"html"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,8 +27,8 @@ var appleScript = []string{
 // is parsed any more: "--" for notify-send, the title for osascript.
 func desktopCommand(linux bool, title, body string) (string, []string) {
 	if linux {
-		// Notification servers read the body as markup.
-		return "notify-send", []string{"--app-name=Kontor", "--", title, html.EscapeString(body)}
+		// Notification servers read the body as markup, and GNOME shows an escaped quote as is.
+		return "notify-send", []string{"--app-name=Kontor", "--", title, escapeMarkup.Replace(body)}
 	}
 	return "osascript", append(append([]string{}, appleScript...), title, body)
 }

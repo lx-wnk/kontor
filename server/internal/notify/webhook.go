@@ -12,7 +12,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -27,14 +29,40 @@ const (
 	SignatureHeader = "X-Kontor-Signature"
 )
 
-// cgnatBlock is the 100.64.0.0/10 CGNAT range (RFC 6598).
-var cgnatBlock = net.IPNet{IP: net.IPv4(100, 64, 0, 0).To4(), Mask: net.CIDRMask(10, 32)}
+// notPublic lists what the IANA special-purpose registries reserve; of IPv6 only
+// 2000::/3 is handed out at all.
+var notPublic = prefixes("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
+	"192.0.0.0/24", "192.0.2.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/3",
+	"2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20")
+
+var (
+	publicIPv6 = netip.MustParsePrefix("2000::/3")
+	// nat64 is how an IPv6-only network reaches IPv4; the last four bytes are the real address.
+	nat64 = netip.MustParsePrefix("64:ff9b::/96")
+)
 
 var errNotPublic = errors.New("the address is private, local or reserved")
 
+func prefixes(all ...string) []netip.Prefix {
+	out := make([]netip.Prefix, len(all))
+	for i, p := range all {
+		out[i] = netip.MustParsePrefix(p)
+	}
+	return out
+}
+
 func publicAddress(ip net.IP) error {
-	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() ||
-		ip.IsMulticast() || cgnatBlock.Contains(ip) {
+	addr, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return errNotPublic
+	}
+	addr = addr.Unmap()
+	if nat64.Contains(addr) {
+		b := addr.As16()
+		addr = netip.AddrFrom4([4]byte(b[12:]))
+	}
+	if (addr.Is6() && !publicIPv6.Contains(addr)) ||
+		slices.ContainsFunc(notPublic, func(p netip.Prefix) bool { return p.Contains(addr) }) {
 		return errNotPublic
 	}
 	return nil
@@ -96,8 +124,9 @@ func webhookClient(allow func(net.IP) error) *http.Client {
 	}
 }
 
-// slackEscape neutralises <!channel>, <@user> and links in a name an agent chose.
-var slackEscape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+// escapeMarkup keeps a name an agent chose from being read as Slack markup
+// (<!channel>, <@user>, links) or as tags in a desktop notification.
+var escapeMarkup = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 // Send posts m, with one retry when trying again can help.
 func (h *Webhook) Send(ctx context.Context, m Message) error {
@@ -113,7 +142,7 @@ func (h *Webhook) Send(ctx context.Context, m Message) error {
 		"event":   m.Event,
 		"title":   m.Title,
 		"message": m.Body,
-		"text":    slackEscape.Replace(m.Title + "\n" + m.Body),
+		"text":    escapeMarkup.Replace(m.Title + "\n" + m.Body),
 		"url":     h.Link,
 	})
 	if err != nil {
