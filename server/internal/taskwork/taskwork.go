@@ -88,7 +88,7 @@ func Resolve(ctx context.Context, t *ent.Task) (*Work, error) {
 		if landing.BaseSHA != "" {
 			w.BaseSHA, err = commitSHA(ctx, w.Dir, landing.BaseSHA)
 		}
-	} else if w.Target = targetOf(ctx, t, w, taskBranch); w.Target != "" {
+	} else if w.Target, err = targetOf(ctx, t, w, taskBranch); err == nil && w.Target != "" {
 		w.BaseSHA, err = nearestBase(ctx, w.Dir, w.HeadSHA, w.Target)
 	}
 	if err != nil {
@@ -160,11 +160,14 @@ func (w *Work) readWorktree(ctx context.Context) error {
 
 // targetOf names the branch the work should go into: the task's target, else the
 // branch it was forked from, else origin's default branch. Never the branch itself.
-func targetOf(ctx context.Context, t *ent.Task, w *Work, taskBranch string) string {
-	var candidates []string
-	if t.TargetBranch != nil {
-		candidates = append(candidates, *t.TargetBranch)
+// Only the task's target may name a branch that does not exist: it is the user's
+// choice, while the record of a fork outlives the branch.
+func targetOf(ctx context.Context, t *ent.Task, w *Work, taskBranch string) (string, error) {
+	isTarget := func(c string) bool { return c != "" && c != w.Branch && c != taskBranch }
+	if t.TargetBranch != nil && isTarget(*t.TargetBranch) {
+		return *t.TargetBranch, nil
 	}
+	var candidates []string
 	if w.Branch != "" {
 		candidates = append(candidates, runner.ForkBranch(ctx, w.Dir, w.Branch))
 	}
@@ -174,18 +177,54 @@ func targetOf(ctx context.Context, t *ent.Task, w *Work, taskBranch string) stri
 		candidates = append(candidates, strings.TrimPrefix(ref, "refs/remotes/origin/"))
 	}
 	for _, c := range candidates {
-		if c != "" && c != w.Branch && c != taskBranch {
-			return c
+		if !isTarget(c) {
+			continue
+		}
+		if exists, err := branchExists(ctx, w.Dir, c); err != nil || exists {
+			return c, err
 		}
 	}
-	return ""
+	return "", nil
+}
+
+// branchExists reports whether there is a local branch of that name or one on origin.
+func branchExists(ctx context.Context, dir, branch string) (bool, error) {
+	for _, ref := range targetRefs(branch) {
+		if sha, err := commitSHA(ctx, dir, ref); err != nil || sha != "" {
+			return err == nil, err
+		}
+	}
+	return false, nil
+}
+
+func targetRefs(branch string) []string {
+	return []string{"refs/heads/" + branch, "refs/remotes/origin/" + branch}
+}
+
+// NoBaseReason says why there is no commit to compare the work with, although
+// the target is known. It is "" when there is one.
+func (w *Work) NoBaseReason(ctx context.Context) (string, error) {
+	if w.Target == "" || w.BaseSHA != "" {
+		return "", nil
+	}
+	exists, err := branchExists(ctx, w.Dir, w.Target)
+	switch {
+	case err != nil:
+		return "", err
+	case !exists:
+		return fmt.Sprintf("The target branch %s does not exist.", w.Target), nil
+	case w.Branch == "":
+		return fmt.Sprintf("The worktree and %s have no common history.", w.Target), nil
+	default:
+		return fmt.Sprintf("%s and %s have no common history.", w.Branch, w.Target), nil
+	}
 }
 
 // nearestBase returns the merge base of head with the local or the origin ref of
 // target, whichever leaves fewer commits, or "" when neither shares history.
 func nearestBase(ctx context.Context, dir, head, target string) (string, error) {
 	base, fewest := "", 0
-	for _, ref := range []string{"refs/heads/" + target, "refs/remotes/origin/" + target} {
+	for _, ref := range targetRefs(target) {
 		sha, err := commitSHA(ctx, dir, ref)
 		if err != nil {
 			return "", err

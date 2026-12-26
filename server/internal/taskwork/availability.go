@@ -150,6 +150,13 @@ func mergeBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
 	if w.Target == "" {
 		return unavailable("Kontor does not know which branch this work should go into. Set a target branch on the task.")
 	}
+	reason, err := w.NoBaseReason(ctx)
+	if err != nil {
+		return checkFailed(err)
+	}
+	if reason != "" {
+		return unavailable("%s", reason)
+	}
 
 	operation, err := operationInProgress(ctx, t.Cwd)
 	if err != nil {
@@ -172,9 +179,6 @@ func mergeBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
 	if len(changed) > 0 {
 		return &Refusal{Code: CodeDirtyCheckout, Files: changed[:min(len(changed), maxDirtyPaths)],
 			Message: fmt.Sprintf("%s has %s. Commit or stash them first.", t.Cwd, plural(len(changed), "uncommitted change"))}
-	}
-	if w.BaseSHA == "" {
-		return unavailable("%s and %s have no common history.", w.Branch, w.Target)
 	}
 	return nil
 }

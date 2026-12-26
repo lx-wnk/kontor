@@ -301,6 +301,22 @@ func TestResolve_NoWork(t *testing.T) {
 	}
 }
 
+func TestResolve_TargetThatNoLongerExists(t *testing.T) {
+	task, base, _ := newTask(t)
+	git(t, task.Cwd, "update-ref", "refs/remotes/origin/main", base)
+	git(t, task.Cwd, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	git(t, task.Cwd, "config", "branch.feat/task.gh-merge-base", "deleted")
+	if w := resolve(t, task); w.Target != "main" || w.BaseSHA != base {
+		t.Errorf("dead fork record: target %q, base %q, want main", w.Target, w.BaseSHA)
+	}
+	// A choice of the user is not replaced silently.
+	chosen := "typo"
+	task.TargetBranch = &chosen
+	if w := resolve(t, task); w.Target != "typo" || w.BaseSHA != "" {
+		t.Errorf("chosen target: target %q, base %q, want typo without a base", w.Target, w.BaseSHA)
+	}
+}
+
 func TestResolve_FailingGitIsAnErrorNotClean(t *testing.T) {
 	task, _, _ := newTask(t)
 	index := git(t, *task.WorktreePath, "rev-parse", "--git-path", "index")

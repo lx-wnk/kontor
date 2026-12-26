@@ -221,6 +221,20 @@ func TestGetChanges_UnknownTarget(t *testing.T) {
 	require.Contains(t, f.get("/api/tasks/"+task.ID+"/changes/file?"+q.Encode(), http.StatusOK)["patch"], "+new\n")
 }
 
+func TestGetChanges_TargetDoesNotExist(t *testing.T) {
+	f := newChangesFixture(t)
+	task, _ := f.task("typo", "done", "pipeline", true)
+	typo := "typo"
+	_, err := repo.NewTaskRepo(f.client).Update(testCtx(t), task.ID, repo.UpdateTaskInput{TargetBranch: &typo})
+	require.NoError(t, err)
+
+	body := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)
+	require.Equal(t, true, body["available"])
+	require.Equal(t, "typo", body["target"])
+	require.Nil(t, body["base"])
+	require.Equal(t, "The target branch typo does not exist. Only uncommitted changes are shown.", body["reason"])
+}
+
 func TestGetChanges_Discarded(t *testing.T) {
 	f := newChangesFixture(t)
 	task, wt := f.task("away", "done", "pipeline", true)

@@ -89,6 +89,10 @@ func TestAvailability(t *testing.T) {
 			git(t, task.Cwd, "checkout", "--orphan", orphan)
 			git(t, task.Cwd, "commit", "-m", "orphan")
 		}, enabled: followUp | pullRequest | discard, merge: "no common history"},
+		{name: "target that does not exist", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			typo := "typo"
+			task.TargetBranch = &typo
+		}, enabled: followUp | pullRequest | discard, merge: "The target branch typo does not exist."},
 		{name: "project folder on another branch", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			git(t, task.Cwd, "checkout", "-b", "mine")
 		}, enabled: followUp | pullRequest | discard, merge: "repo to main first"},

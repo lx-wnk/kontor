@@ -108,6 +108,12 @@ func (h *Handler) getChanges(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("changes: %w", err)
 	}
 	res.Available = true
+	if res.Reason, err = work.NoBaseReason(ctx); err != nil {
+		return fmt.Errorf("changes: %w", err)
+	}
+	if res.Reason != "" {
+		res.Reason += " Only uncommitted changes are shown."
+	}
 
 	if (busy || status == "awaiting_user") && work.HasWorktree &&
 		pipeline.ShouldCleanSettingsFile(filepath.Join(work.Dir, agentSettingsPath)) {
