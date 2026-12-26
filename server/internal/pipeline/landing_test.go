@@ -801,3 +801,27 @@ func TestLanding_RefusedWhileAnotherTaskUsesTheBranch(t *testing.T) {
 	_, err = l.orch.MergeTask(ctx, task.ID, work.HeadSHA)
 	require.NoError(t, err)
 }
+
+func TestLanding_EndsTheFailedPullRequest(t *testing.T) {
+	ctx := context.Background()
+	for name, land := range map[string]func(l *landingLab, task *ent.Task, work *taskwork.Work) error{
+		"merge": func(l *landingLab, task *ent.Task, work *taskwork.Work) error {
+			_, err := l.orch.MergeTask(ctx, task.ID, work.HeadSHA)
+			return err
+		},
+		"discard": func(l *landingLab, task *ent.Task, work *taskwork.Work) error {
+			_, err := l.orch.DiscardTask(ctx, task.ID, work.HeadSHA, work.Revision)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLandingLab(t)
+			task, err := l.tasks.Update(ctx, l.task("noted").ID, repo.UpdateTaskInput{Metadata: map[string]any{"pr_error": "gh: not logged in"}})
+			require.NoError(t, err)
+			work, err := taskwork.Resolve(ctx, task)
+			require.NoError(t, err)
+			require.NoError(t, land(l, task, work))
+			require.NotContains(t, l.reload(task).Metadata, "pr_error")
+		})
+	}
+}

@@ -321,7 +321,7 @@ func checkRecordable(l taskwork.Landing) error {
 }
 
 func (o *PipelineOrchestrator) recordLanding(ctx context.Context, taskID string, l taskwork.Landing) error {
-	_, err := o.updateMetadataKeys(ctx, taskID, map[string]any{taskwork.LandingKey: l})
+	_, err := o.updateMetadataKeys(ctx, taskID, map[string]any{taskwork.LandingKey: l}, "pr_error")
 	return err
 }
 
