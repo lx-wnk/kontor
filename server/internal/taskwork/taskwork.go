@@ -123,6 +123,16 @@ func Resolve(ctx context.Context, t *ent.Task) (*Work, error) {
 	return w, nil
 }
 
+// OwnBranch returns the name of the branch t was to work on, or "" when it works
+// in the project folder. Kontor stores the branch when it makes the worktree.
+func OwnBranch(t *ent.Task) string {
+	isSet := func(s *string) bool { return s != nil && *s != "" }
+	if t.Kind == kindJob || (!isSet(t.SourceBranch) && !isSet(t.WorktreePath) && !hasPullRequest(t)) {
+		return ""
+	}
+	return worktree.CreateBranch(t.SourceBranch, t.Slug)
+}
+
 // folder returns the task's worktree if it is there, else the project folder.
 func folder(ctx context.Context, t *ent.Task) (dir string, isWorktree bool) {
 	if t.WorktreePath != nil && isCheckout(*t.WorktreePath) && worktree.IsGitWorkTree(ctx, *t.WorktreePath) {

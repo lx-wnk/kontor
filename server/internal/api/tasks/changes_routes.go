@@ -127,13 +127,14 @@ func (h *Handler) getChanges(w http.ResponseWriter, r *http.Request) error {
 }
 
 func noWorkReason(task *ent.Task, latest *ent.StageRun) string {
+	branch := taskwork.OwnBranch(task)
 	switch {
 	case taskwork.LandingOf(task) != nil:
 		return "The commits of this task are no longer in the repository."
 	case latest == nil:
 		return "No agent has worked on this task yet."
-	case task.WorktreePath != nil || task.Metadata["pr_number"] != nil:
-		return "The branch of this task no longer exists, so Kontor can't show what it changed."
+	case branch != "":
+		return fmt.Sprintf("The branch %s does not exist, so Kontor can't show what this task changed.", branch)
 	default:
 		return fmt.Sprintf("This task worked directly in %s, so Kontor can't tell its changes from yours.", task.Cwd)
 	}

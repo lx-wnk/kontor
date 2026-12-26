@@ -93,6 +93,9 @@ func Check(ctx context.Context, t *ent.Task, w *Work, busy bool) Blockers {
 		rest = unavailable("%s is still there, but it is no longer a git worktree. Save what you need from it, then move or delete it.", *t.WorktreePath)
 	case w == nil:
 		rest = unavailable("This task has no branch of its own.")
+		if branch := OwnBranch(t); branch != "" {
+			rest = unavailable("The branch %s does not exist.", branch)
+		}
 	default:
 		rest = branchBlocker(t, w)
 	}

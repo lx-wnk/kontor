@@ -158,6 +158,12 @@ func TestAvailability(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, enabled: followUp, merge: "/wt is still there", pullRequest: "/wt is still there", discard: "/wt is still there"},
+		{name: "worktree and branch gone", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			removeWorktree(t, task)
+			git(t, task.Cwd, "branch", "-D", "feat/task")
+			source := "feat/task"
+			task.SourceBranch, task.WorktreePath = &source, nil
+		}, enabled: followUp, merge: "The branch feat/task does not exist", pullRequest: "The branch feat/task does not exist", discard: "The branch feat/task does not exist"},
 		{name: "worktree gone, branch not Kontor's", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			removeWorktree(t, task)
 			git(t, task.Cwd, "config", "--unset", "branch.feat/task.kontor-created")

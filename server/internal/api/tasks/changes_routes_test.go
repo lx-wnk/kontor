@@ -201,7 +201,14 @@ func TestGetChanges_NotAvailable(t *testing.T) {
 	f.run(gone, "finalization", "done")
 	changesGit(t, f.repo, "worktree", "remove", "--force", wt)
 	changesGit(t, f.repo, "branch", "-D", "feat/gone")
-	check(gone, "no longer exists")
+	check(gone, "The branch feat/gone does not exist")
+
+	source := "feat/deleted"
+	deleted, _ := f.task("deleted", "done", "pipeline", false)
+	_, err := repo.NewTaskRepo(f.client).Update(testCtx(t), deleted.ID, repo.UpdateTaskInput{SourceBranch: &source})
+	require.NoError(t, err)
+	f.run(deleted, "finalization", "completed")
+	check(deleted, "The branch feat/deleted does not exist")
 
 	nested, wt := f.task("nested", "done", "pipeline", true)
 	changesGit(t, wt, "init", "inner")
