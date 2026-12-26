@@ -38,6 +38,7 @@ import (
 	apiinsights "github.com/lx-wnk/kontor/server/internal/api/insights"
 	apikontorsession "github.com/lx-wnk/kontor/server/internal/api/kontorsession"
 	apimemory "github.com/lx-wnk/kontor/server/internal/api/memory"
+	"github.com/lx-wnk/kontor/server/internal/api/notifications"
 	apiobsidian "github.com/lx-wnk/kontor/server/internal/api/obsidian"
 	"github.com/lx-wnk/kontor/server/internal/api/onboarding"
 	planapi "github.com/lx-wnk/kontor/server/internal/api/plan"
@@ -187,6 +188,7 @@ type RouterDeps struct {
 	CloudSessionsHandler   *cloudsessions.Handler
 	CloudRoutinesHandler   *cloudroutines.Handler
 	WebPushHandler         *apiwp.Handler
+	NotificationsHandler   *notifications.Handler
 	RemotesHandler         *remotes.Handler
 	PresetsHandler         *presets.Handler
 	SystemPromptsHandler   *systemprompts.Handler
@@ -422,6 +424,10 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 		if deps.WebPushHandler != nil {
 			deps.WebPushHandler.Mount(r)
+		}
+
+		if deps.NotificationsHandler != nil {
+			deps.NotificationsHandler.Mount(r)
 		}
 
 		if deps.TaskHandler != nil {

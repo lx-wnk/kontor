@@ -63,8 +63,7 @@ GET /api/me
 GET /api/memory/entries
 GET /api/memory/injections
 GET /api/memory/spaces
-GET /api/notifications/config
-GET /api/notifications/preferences
+GET /api/notifications
 GET /api/obsidian/graph
 GET /api/obsidian/note
 GET /api/obsidian/references
@@ -89,7 +88,6 @@ GET /api/sessions
 GET /api/settings/api-keys
 GET /api/settings/permission-presets
 GET /api/settings/system-prompts
-GET /api/settings/webhook-hmac
 GET /api/settings/webpush/vapid
 GET /api/slash-commands
 GET /api/spawners
@@ -161,6 +159,7 @@ POST /api/kontor-session
 POST /api/kontor-session/renew
 POST /api/memory/entries
 POST /api/memory/spaces
+POST /api/notifications/test
 POST /api/obsidian/index
 POST /api/obsidian/open
 POST /api/permission-requests
@@ -177,8 +176,8 @@ POST /api/remotes
 POST /api/settings/api-keys
 POST /api/settings/api-keys/{id}/regenerate
 POST /api/settings/system-prompts
-POST /api/settings/webhook-hmac
 POST /api/settings/webpush/subscribe
+POST /api/settings/webpush/unsubscribe
 POST /api/settings/webpush/vapid
 POST /api/spawners
 POST /api/spawners/{id}/default
@@ -204,8 +203,6 @@ POST /api/tasks/{id}/worktree
 PUT /*
 PUT /api/attention/marks
 PUT /api/config/file
-PUT /api/notifications/config
-PUT /api/notifications/preferences/{eventType}
 PUT /api/pipeline/config
 PUT /api/plugins/{id}/proxy/*
 PUT /api/plugins/{id}/settings

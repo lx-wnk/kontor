@@ -263,7 +263,7 @@ func provideOrchestrator(
 					return
 				}
 				var ferr error
-				enriched, ferr = tasks.EnrichTask(ctx, t, srRepo, permRepo, nil)
+				enriched, ferr = tasks.EnrichTaskWithDeps(ctx, t, srRepo, permRepo, nil, repo.NewDependencyRepo(client), taskRepo)
 				if ferr != nil {
 					slog.Warn("OnTaskChanged: enrich failed", "taskID", taskID, "err", ferr)
 					return

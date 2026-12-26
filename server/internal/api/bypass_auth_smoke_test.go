@@ -25,6 +25,7 @@ import (
 	apiinsights "github.com/lx-wnk/kontor/server/internal/api/insights"
 	apikontorsession "github.com/lx-wnk/kontor/server/internal/api/kontorsession"
 	apimemory "github.com/lx-wnk/kontor/server/internal/api/memory"
+	"github.com/lx-wnk/kontor/server/internal/api/notifications"
 	apiobsidian "github.com/lx-wnk/kontor/server/internal/api/obsidian"
 	apiplugins "github.com/lx-wnk/kontor/server/internal/api/plugins"
 	"github.com/lx-wnk/kontor/server/internal/api/presets"
@@ -44,6 +45,7 @@ import (
 	histsvc "github.com/lx-wnk/kontor/server/internal/history"
 	"github.com/lx-wnk/kontor/server/internal/memory"
 	"github.com/lx-wnk/kontor/server/internal/merger"
+	"github.com/lx-wnk/kontor/server/internal/notify"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/plugin"
 	refinesvc "github.com/lx-wnk/kontor/server/internal/refine"
@@ -131,6 +133,7 @@ func buildBypassRouter(t *testing.T) http.Handler {
 			rawrepo.NewNotificationConfigRepo(rawDB),
 			rawrepo.NewPushSubscriptionRepo(rawDB),
 		)),
+		NotificationsHandler: notifications.NewHandler(notify.New(notify.Options{})),
 		RemotesHandler:       remotes.NewHandler(repo.NewRemoteRegistrationRepo(c)),
 		PresetsHandler:       presets.NewHandler(repo.NewPermissionPresetRepo(c)),
 		SystemPromptsHandler: systemprompts.NewHandler(repo.NewSystemPromptRepo(c)),
