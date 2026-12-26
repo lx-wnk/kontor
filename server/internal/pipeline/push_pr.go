@@ -127,7 +127,7 @@ func ProductionPushFn(ctx context.Context, task *ent.Task) error {
 	if task.WorktreePath == nil || *task.WorktreePath == "" {
 		return fmt.Errorf("push: task has no worktree")
 	}
-	out, err := gitRunner.Combined(ctx, *task.WorktreePath, "push", "--no-follow-tags", "--recurse-submodules=no", "-u", "origin", "HEAD")
+	out, err := gitRunner.Combined(ctx, *task.WorktreePath, "push", "--no-follow-tags", "-u", "origin", "HEAD")
 	if err != nil {
 		return fmt.Errorf("git push: %s: %w", strings.TrimSpace(out), err)
 	}
@@ -169,7 +169,7 @@ func (o *PipelineOrchestrator) publish(ctx context.Context, task *ent.Task, work
 		return 0, "", err
 	}
 	// Only this branch, whatever the user's push settings add: a tag can start a release.
-	if out, err := gitWithHooks(ctx, work.Dir, "push", "--no-follow-tags", "--recurse-submodules=no", "-u", "origin", ref+":"+ref); err != nil {
+	if out, err := gitWithHooks(ctx, work.Dir, "push", "--no-follow-tags", "--recurse-submodules=check", "-u", "origin", ref+":"+ref); err != nil {
 		return 0, "", &RemoteError{Message: fmt.Sprintf("Pushing %s failed: %s", work.Branch, gitSaid(out))}
 	}
 

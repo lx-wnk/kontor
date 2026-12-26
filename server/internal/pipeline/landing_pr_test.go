@@ -268,18 +268,10 @@ func TestLanding_UnknownTargetNamesWhatHelps(t *testing.T) {
 	})
 }
 
-// Neither the button nor the pipeline's own push follows push settings of the
-// user that send more: a tag can start a release.
-func TestPush_OnlyTheBranch(t *testing.T) {
-	for name, push := range map[string]func(l *landingLab, task *ent.Task) error{
-		"open pull request": func(l *landingLab, task *ent.Task) error {
-			return l.orch.OpenPullRequest(context.Background(), task.ID, l.work(task).HeadSHA)
-		},
-		"pipeline": func(_ *landingLab, task *ent.Task) error {
-			return pipeline.ProductionPushFn(context.Background(), task)
-		},
-	} {
-		t.Run(name+" without tags", func(t *testing.T) {
+// Neither the button nor the pipeline's own push sends tags along: a tag can start a release.
+func TestPush_NoTags(t *testing.T) {
+	for name, push := range pushes {
+		t.Run(name, func(t *testing.T) {
 			l := newLandingLab(t)
 			stubGH(t, ghCreates)
 			task := l.task("task")
@@ -289,7 +281,31 @@ func TestPush_OnlyTheBranch(t *testing.T) {
 			require.NotContains(t, l.git(l.origin, "for-each-ref"), "refs/tags")
 			l.git(l.origin, "rev-parse", "--verify", "refs/heads/feat/task")
 		})
-		t.Run(name+" without submodules", func(t *testing.T) {
+	}
+}
+
+var pushes = map[string]func(l *landingLab, task *ent.Task) error{
+	"open pull request": func(l *landingLab, task *ent.Task) error {
+		return l.orch.OpenPullRequest(context.Background(), task.ID, l.work(task).HeadSHA)
+	},
+	"pipeline": func(_ *landingLab, task *ent.Task) error {
+		return pipeline.ProductionPushFn(context.Background(), task)
+	},
+}
+
+// A branch that points to a submodule commit nobody else can get is broken for
+// everyone. The button always checks that; the pipeline does what the user set.
+func TestPush_SubmoduleCommitOnNoRemote(t *testing.T) {
+	for name, tc := range map[string]struct {
+		push, setting string
+		refused       bool
+	}{
+		"button":                    {"open pull request", "", true},
+		"button, set to push it":    {"open pull request", "on-demand", true},
+		"pipeline":                  {"pipeline", "", false},
+		"pipeline, set to check it": {"pipeline", "check", true},
+	} {
+		t.Run(name, func(t *testing.T) {
 			l := newLandingLab(t)
 			stubGH(t, ghCreates)
 			task := l.task("task")
@@ -297,13 +313,22 @@ func TestPush_OnlyTheBranch(t *testing.T) {
 			l.git(l.repoDir, "init", "-q", "--bare", "-b", "main", libOrigin)
 			l.nestedRepo(lib)
 			l.git(lib, "remote", "add", "origin", libOrigin)
-			l.git(lib, "push", "-q", "-u", "origin", "HEAD:main")
+			l.git(lib, "push", "-q", "-u", "origin", "HEAD:main") // git looks only at submodules with a remote branch
 			pushed := l.git(libOrigin, "for-each-ref")
-			l.commit(lib, "new.txt", "new") // git looks only at submodules with a remote branch
+			l.commit(lib, "new.txt", "new")
 			l.commit(*task.WorktreePath, ".gitmodules", "[submodule \"lib\"]\n\tpath = lib\n\turl = "+libOrigin+"\n")
-			l.git(l.repoDir, "config", "push.recurseSubmodules", "on-demand")
-			require.NoError(t, push(l, task))
+			if tc.setting != "" {
+				l.git(l.repoDir, "config", "push.recurseSubmodules", tc.setting)
+			}
+
+			err := pushes[tc.push](l, task)
 			require.Equal(t, pushed, l.git(libOrigin, "for-each-ref"))
+			if tc.refused {
+				require.ErrorContains(t, err, "not be found on any remote")
+				require.NotContains(t, l.git(l.origin, "for-each-ref"), "feat/task")
+				return
+			}
+			require.NoError(t, err)
 			l.git(l.origin, "rev-parse", "--verify", "refs/heads/feat/task")
 		})
 	}

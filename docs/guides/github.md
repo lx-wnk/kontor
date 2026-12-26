@@ -98,8 +98,9 @@ does not track, such as `node_modules`, stays together with its branch.
 **Open pull request** pushes the branch to `origin`, without tags and never by force, and opens a draft with `gh`, or
 updates the one that is open. It works with `git.allowPush` off, because that setting governs what agents and the
 pipeline do unasked. The default branch of `origin` is never pushed this way. If your clone does not know which one
-that is, Kontor asks `origin`, and pushes nothing without an answer. If only `gh` fails, the branch stays pushed and
-you can try again after, for example, `gh auth login`.
+that is, Kontor asks `origin`, and pushes nothing without an answer. Nothing is pushed either while the branch points to
+a commit of a checked-out submodule that is on no remote. If only `gh` fails, the branch stays pushed and you can try
+again after, for example, `gh auth login`.
 
 Kontor may not know the target of a branch that existed before the task. For a pull request, let git ask `origin` for
 its default branch; for a merge, name the target yourself. Run it in the project folder:
