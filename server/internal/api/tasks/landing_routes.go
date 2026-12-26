@@ -35,15 +35,15 @@ type landingReply struct {
 }
 
 func (h *Handler) mergeTask(w http.ResponseWriter, r *http.Request) error {
-	return h.land(w, r, func(ctx context.Context, id string, req landingRequest) error {
-		result, err := h.orchestrator.MergeTask(ctx, id, req.ExpectedHead)
-		return replyLanding(w, result, err)
+	return h.land(w, r, func(ctx context.Context, task *ent.Task, req landingRequest) error {
+		result, err := h.orchestrator.MergeTask(ctx, task.ID, req.ExpectedHead)
+		return replyLanding(ctx, w, task, result, err)
 	})
 }
 
 func (h *Handler) openPullRequest(w http.ResponseWriter, r *http.Request) error {
-	return h.land(w, r, func(ctx context.Context, id string, req landingRequest) error {
-		if err := h.orchestrator.OpenPullRequest(ctx, id, req.ExpectedHead); err != nil {
+	return h.land(w, r, func(ctx context.Context, task *ent.Task, req landingRequest) error {
+		if err := h.orchestrator.OpenPullRequest(ctx, task.ID, req.ExpectedHead); err != nil {
 			return err
 		}
 		return h.getOne(w, r)
@@ -51,26 +51,29 @@ func (h *Handler) openPullRequest(w http.ResponseWriter, r *http.Request) error 
 }
 
 func (h *Handler) discardTask(w http.ResponseWriter, r *http.Request) error {
-	return h.land(w, r, func(ctx context.Context, id string, req landingRequest) error {
-		result, err := h.orchestrator.DiscardTask(ctx, id, req.ExpectedHead, req.ExpectedRevision)
-		return replyLanding(w, result, err)
+	return h.land(w, r, func(ctx context.Context, task *ent.Task, req landingRequest) error {
+		result, err := h.orchestrator.DiscardTask(ctx, task.ID, req.ExpectedHead, req.ExpectedRevision)
+		return replyLanding(ctx, w, task, result, err)
 	})
 }
 
 // land decodes the request, runs act, tells the clients about the task and maps
 // the errors the three actions share.
-func (h *Handler) land(w http.ResponseWriter, r *http.Request, act func(context.Context, string, landingRequest) error) error {
+func (h *Handler) land(w http.ResponseWriter, r *http.Request, act func(context.Context, *ent.Task, landingRequest) error) error {
 	var req landingRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "invalid JSON")
 	}
-	id := chi.URLParam(r, "id")
-	err := act(r.Context(), id, req)
+	task, err := h.taskRepo.GetByID(r.Context(), chi.URLParam(r, "id"))
 	if ent.IsNotFound(err) {
 		return apierr.ErrNotFound
 	}
+	if err != nil {
+		return fmt.Errorf("tasks.land: %w", err)
+	}
+	err = act(r.Context(), task, req)
 	// After a failure too: a failed gh call is recorded on the task.
-	h.broadcastEnrichedUpdate(r.Context(), id)
+	h.broadcastEnrichedUpdate(r.Context(), task.ID)
 
 	var refusal *taskwork.Refusal
 	var remote *pipeline.RemoteError
@@ -85,7 +88,7 @@ func (h *Handler) land(w http.ResponseWriter, r *http.Request, act func(context.
 	return nil
 }
 
-func replyLanding(w http.ResponseWriter, result *pipeline.LandingResult, err error) error {
+func replyLanding(ctx context.Context, w http.ResponseWriter, task *ent.Task, result *pipeline.LandingResult, err error) error {
 	if err != nil {
 		return err
 	}
@@ -93,5 +96,5 @@ func replyLanding(w http.ResponseWriter, result *pipeline.LandingResult, err err
 	if kept == nil {
 		kept = []string{}
 	}
-	return jsonReply(w, http.StatusOK, landingReply{Outcome: result.Outcome(), Kept: kept})
+	return jsonReply(w, http.StatusOK, landingReply{Outcome: result.Outcome(ctx, task.Cwd), Kept: kept})
 }
