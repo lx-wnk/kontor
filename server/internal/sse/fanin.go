@@ -3,6 +3,7 @@ package sse
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	"net/http"
 	"reflect"
 )
@@ -35,7 +36,8 @@ type Topic struct {
 // host, so one stream per topic starves every other request of the page.
 //
 // Each topic keeps its own subscriber buffer: a burst on one topic drops only
-// that topic's frames when the client reads slowly.
+// that topic's frames when the client reads slowly. A topic's live frames wait
+// for its own snapshot, never for another topic's.
 func FanIn(topics []Topic) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		flusher, ok := w.(http.Flusher)
@@ -45,25 +47,23 @@ func FanIn(topics []Topic) http.HandlerFunc {
 		}
 
 		cases := make([]reflect.SelectCase, 0, len(topics)+1)
+		live := make([]reflect.Value, 0, len(topics))
 		for _, t := range topics {
 			ch := t.Source.Subscribe()
 			defer t.Source.Unsubscribe(ch)
-			cases = append(cases, reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(ch)})
+			live = append(live, reflect.ValueOf(ch))
+			cases = append(cases, reflect.SelectCase{Dir: reflect.SelectRecv, Chan: live[len(live)-1]})
 		}
 		cases = append(cases, reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(r.Context().Done())})
 
-		// Headers go out only once every topic is subscribed: the client refetches
-		// when the connection opens, and nothing after that may be missed.
+		// Headers go out only once every topic is subscribed: the client queries again
+		// on every open, the first included, and nothing after that may be missed.
 		WriteHeaders(w)
 		flusher.Flush()
 
-		for _, t := range topics {
-			if t.Snapshot == nil {
-				continue
-			}
-			if frame := t.Snapshot(r.Context()); frame != nil {
-				writeTopicFrame(w, t.Name, frame)
-				flusher.Flush()
+		for i, t := range topics {
+			if t.Snapshot != nil {
+				cases[i].Chan = reflect.ValueOf(startSnapshot(r.Context(), t))
 			}
 		}
 
@@ -72,10 +72,31 @@ func FanIn(topics []Topic) http.HandlerFunc {
 			if !ok { // client gone, or a broadcaster closed the subscription
 				return
 			}
-			writeTopicFrame(w, topics[i].Name, v.Bytes())
-			flusher.Flush()
+			if frame := v.Bytes(); frame != nil {
+				writeTopicFrame(w, topics[i].Name, frame)
+				flusher.Flush()
+			}
+			cases[i].Chan = live[i] // the first frame may have been the snapshot
 		}
 	}
+}
+
+// startSnapshot takes t's snapshot in the background, because it can be a full
+// process scan. The channel gets exactly one frame, nil when there is none.
+func startSnapshot(ctx context.Context, t Topic) <-chan []byte {
+	first := make(chan []byte, 1)
+	go func() {
+		var frame []byte
+		defer func() {
+			// The router's Recoverer does not cover this goroutine.
+			if rec := recover(); rec != nil {
+				slog.Error("sse: snapshot panicked", "topic", t.Name, "panic", rec)
+			}
+			first <- frame
+		}()
+		frame = t.Snapshot(ctx)
+	}()
+	return first
 }
 
 // writeTopicFrame names a data frame's topic; comment frames (heartbeats) pass unchanged.

@@ -67,6 +67,40 @@ func TestFanIn_SubscribesBeforeTheHeadersArrive(t *testing.T) {
 	require.Equal(t, "event: tasks\ndata: t1\n", next())
 }
 
+// Before the first tick the agents snapshot is a full process scan.
+func TestFanIn_SlowSnapshotHoldsBackOnlyItsOwnTopic(t *testing.T) {
+	agents, tasks := NewBroadcaster(), NewBroadcaster()
+	scan := make(chan struct{})
+	next, _ := openFanIn(t, []Topic{
+		{Name: "agents", Source: agents, Snapshot: func(ctx context.Context) []byte {
+			select {
+			case <-scan:
+			case <-ctx.Done():
+			}
+			return DataFrame([]byte("snap"))
+		}},
+		{Name: "tasks", Source: tasks},
+	})
+
+	agents.Broadcast([]byte("a1"))
+	for range 2 * subscriberBufferSize {
+		tasks.Broadcast([]byte("t"))
+		require.Equal(t, "event: tasks\ndata: t\n", next())
+	}
+	close(scan)
+	require.Equal(t, "event: agents\ndata: snap\n", next())
+	require.Equal(t, "event: agents\ndata: a1\n", next())
+}
+
+func TestFanIn_SnapshotPanicLeavesTheStreamRunning(t *testing.T) {
+	agents := NewBroadcaster()
+	next, _ := openFanIn(t, []Topic{
+		{Name: "agents", Source: agents, Snapshot: func(context.Context) []byte { panic("scan") }},
+	})
+	agents.Broadcast([]byte("a1"))
+	require.Equal(t, "event: agents\ndata: a1\n", next())
+}
+
 func TestFanIn_DisconnectReleasesEveryTopic(t *testing.T) {
 	before := runtime.NumGoroutine()
 	topics := []Topic{}
@@ -76,6 +110,7 @@ func TestFanIn_DisconnectReleasesEveryTopic(t *testing.T) {
 		sources = append(sources, b)
 		topics = append(topics, Topic{Name: name, Source: b})
 	}
+	topics[0].Snapshot = func(ctx context.Context) []byte { <-ctx.Done(); return nil }
 	// Its own server, so closing it takes every HTTP goroutine down as well.
 	srv := httptest.NewServer(FanIn(topics))
 	ctx, cancel := context.WithCancel(context.Background())
