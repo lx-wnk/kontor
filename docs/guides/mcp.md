@@ -56,9 +56,10 @@ Scopes are hierarchical — a higher scope implies all lower ones.
 
 **`keys:manage`** — `list_api_keys`, `create_api_key`, `revoke_api_key`
 
-`cancel_task` and `delete_task` stop the task's running agent. A worktree with uncommitted changes or
-unpushed commits stays on disk; one without is removed. `delete_task` leaves dependent tasks alone,
-`cancel_task` also cancels those set to follow.
+`cancel_task` and `delete_task` stop the task's running agent. The task's worktree stays on disk when it
+has uncommitted changes or unpushed commits, and is removed otherwise. `delete_task` leaves dependent
+tasks alone. `cancel_task` also cancels those set to follow and stops their agents, but always keeps
+their worktrees.
 
 The four `obsidian_*` tools reach the vault configured under **Settings → Integrations → Obsidian**
 (`server/internal/apps/obsidian`); when that vault is not fully configured (`obsidian.baseURL`,

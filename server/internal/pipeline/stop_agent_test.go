@@ -14,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
@@ -156,7 +157,7 @@ func TestCancelCascade_StopsTheDependentAgent(t *testing.T) {
 	c := openSharedBundle(t).Client
 	taskRepo, srRepo, depRepo := repo.NewTaskRepo(c), repo.NewStageRunRepo(c), repo.NewDependencyRepo(c)
 	orch, err := pipeline.NewOrchestrator(pipeline.OrchestratorOptions{
-		TaskRepo: taskRepo, StageRunRepo: srRepo, DepRepo: depRepo, Client: c,
+		TaskRepo: taskRepo, StageRunRepo: srRepo, DepRepo: depRepo, Client: db.WriteClient{Client: c},
 		PermissionRepo: repo.NewPermissionRepo(c), AuditRepo: repo.NewAuditEventRepo(c), ConfigRepo: repo.NewPipelineConfigRepo(c),
 	})
 	require.NoError(t, err)
@@ -181,7 +182,7 @@ func TestTick_BetweenCancelAndStop_CancelsTheRun(t *testing.T) {
 	taskRepo, srRepo := repo.NewTaskRepo(c), repo.NewStageRunRepo(c)
 	failed := 0
 	orch, err := pipeline.NewOrchestrator(pipeline.OrchestratorOptions{
-		TaskRepo: taskRepo, StageRunRepo: srRepo, Client: c,
+		TaskRepo: taskRepo, StageRunRepo: srRepo, Client: db.WriteClient{Client: c},
 		PermissionRepo: repo.NewPermissionRepo(c), AuditRepo: repo.NewAuditEventRepo(c), ConfigRepo: repo.NewPipelineConfigRepo(c),
 		OnStageFailed: func(string, pipeline.StageFailedInfo) { failed++ },
 	})
@@ -284,7 +285,7 @@ func TestStopTask_StopsTheAgentAndLeavesDependentsAlone(t *testing.T) {
 	c := openSharedBundle(t).Client
 	taskRepo, srRepo, depRepo := repo.NewTaskRepo(c), repo.NewStageRunRepo(c), repo.NewDependencyRepo(c)
 	orch, err := pipeline.NewOrchestrator(pipeline.OrchestratorOptions{
-		TaskRepo: taskRepo, StageRunRepo: srRepo, DepRepo: depRepo, Client: c,
+		TaskRepo: taskRepo, StageRunRepo: srRepo, DepRepo: depRepo, Client: db.WriteClient{Client: c},
 		PermissionRepo: repo.NewPermissionRepo(c), AuditRepo: repo.NewAuditEventRepo(c), ConfigRepo: repo.NewPipelineConfigRepo(c),
 	})
 	require.NoError(t, err)
@@ -332,7 +333,7 @@ func TestStopTask_KeepsAWorktreeWithUncommittedWork(t *testing.T) {
 	taskRepo := repo.NewTaskRepo(c)
 	wm := services.NewWorktreeManager(taskRepo)
 	orch, err := pipeline.NewOrchestrator(pipeline.OrchestratorOptions{
-		TaskRepo: taskRepo, StageRunRepo: repo.NewStageRunRepo(c), Client: c,
+		TaskRepo: taskRepo, StageRunRepo: repo.NewStageRunRepo(c), Client: db.WriteClient{Client: c},
 		PermissionRepo: repo.NewPermissionRepo(c), AuditRepo: repo.NewAuditEventRepo(c), ConfigRepo: repo.NewPipelineConfigRepo(c),
 		RemoveWorktreeFn: func(ctx context.Context, task *ent.Task, force bool) error {
 			return wm.RemoveWorktree(ctx, task.ID, force)

@@ -90,9 +90,26 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 		if task.SourceBranch == nil || *task.SourceBranch == "" {
 			upd.SourceBranch = &wtBranch
 		}
-		if task, err = o.opts.TaskRepo.Update(ctx, task.ID, upd); err != nil {
+		updated, err := o.opts.TaskRepo.Update(ctx, task.ID, upd)
+		if ent.IsNotFound(err) {
+			// Deleted while the worktree was being created: no task points to it any more.
+			task.WorktreePath = &wtPath
+			if o.opts.HasUnpushedWorkFn == nil || !o.opts.HasUnpushedWorkFn(ctx, task) {
+				if out, err := gitRunner.Combined(ctx, task.Cwd, "worktree", "remove", wtPath); err != nil {
+					slog.Warn("orchestrator: removing the worktree of a deleted task failed", "taskID", taskID, "path", wtPath, "err", err, "output", out)
+				}
+			}
+			return nil, nil
+		}
+		if err != nil {
 			return o.applyTransition(ctx, task, stageRun,
 				FailTransition{Reason: fmt.Sprintf("persisting worktree path failed: %v", err)})
+		}
+		task = updated
+		if IsTerminalStage(task.CurrentStage) {
+			// The cancel came before the path was recorded and found nothing to clean up.
+			o.cleanupTerminalWorktree(ctx, task, false)
+			return nil, nil
 		}
 		slog.Info("orchestrator: created worktree", "taskID", taskID, "path", wtPath, "branch", wtBranch)
 
@@ -114,9 +131,13 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 
 	now := time.Now()
 	stageRun, err = o.opts.StageRunRepo.Update(ctx, stageRun.ID, repo.UpdateStageRunInput{
+		IfStatus:  []string{stageRun.Status},
 		Status:    strPtr("running"),
 		StartedAt: &now,
 	})
+	if ent.IsNotFound(err) {
+		return nil, nil // cancelled or deleted meanwhile
+	}
 	if err != nil {
 		return nil, fmt.Errorf("orchestrator.updateStageRunRunning: %w", err)
 	}
@@ -246,9 +267,16 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 		transition = FailTransition{Reason: execErr.Error()}
 	}
 
+	spawned, isSpawn := transition.(AsyncRunningTransition)
+	if isSpawn && spawned.PID != 0 {
+		// Read right after the spawn and outside the transaction: later the pid could
+		// be another process's, and on macOS this runs ps, not to be done under the write lock.
+		spawned.PIDStart = startToken(spawned.PID)
+		transition = spawned
+	}
 	result, err := o.applyTransition(ctx, task, stageRun, transition)
-	if spawned, ok := transition.(AsyncRunningTransition); ok && err != nil {
-		o.abandonSpawn(ctx, task, stageRun, spawned.PID, err)
+	if isSpawn && err != nil {
+		o.abandonSpawn(ctx, task, stageRun, spawned, err)
 	}
 	return result, err
 }
@@ -277,21 +305,17 @@ func (o *PipelineOrchestrator) sweepApplyTransition(ctx context.Context, task *e
 // sweepMarkPending re-queues a stage_run under the task mutex. It mirrors
 // sweepApplyTransition's TryLock contract — never block the tick, defer to
 // progressTask instead — and reports locked=false when the task is busy.
-// The status is re-read inside the lock: the caller's check ran before the
-// TryLock, and a handler holding the mutex in that window can have moved the
-// run to a terminal status, which this must not resurrect to pending.
+// A run that left "running" since the caller's check is left alone, see MarkPending.
 func (o *PipelineOrchestrator) sweepMarkPending(ctx context.Context, taskID, runID string) (bool, error) {
 	mu := o.getTaskMutex(taskID)
 	if !mu.TryLock() {
 		return false, nil
 	}
 	defer mu.Unlock()
-	fresh, err := o.opts.StageRunRepo.GetByID(ctx, runID)
-	if err != nil || fresh == nil || fresh.Status != "running" {
+	if _, err := o.stageRuns.MarkPending(ctx, runID); err != nil && !ent.IsNotFound(err) {
 		return true, err
 	}
-	_, err = o.stageRuns.MarkPending(ctx, runID)
-	return true, err
+	return true, nil
 }
 
 // filePermissionRequest writes the row an agent's permission request needs and,

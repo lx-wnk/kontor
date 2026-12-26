@@ -27,16 +27,33 @@ func ownsProcess(run *ent.StageRun) bool {
 		return false
 	}
 	if run.PidStart != nil {
-		return *run.PidStart != "" && *run.PidStart == proc.StartToken(pid)
+		return *run.PidStart == proc.StartToken(pid)
 	}
-	// Spawned before pid_start existed. Such an agent leads its own process group
-	// and started right after the run did.
+	// Spawned before pid_start existed, or it was unreadable. An ended run has no
+	// agent left, so its pid is somebody else's.
+	if terminalStageRunStatuses[run.Status] {
+		return false
+	}
+	// Such an agent leads its own process group and started right after the run did.
 	pgid, err := syscall.Getpgid(pid)
 	if err != nil || pgid != pid || run.StartedAt == nil {
 		return false
 	}
 	started, err := proc.StartTime(pid)
 	return err == nil && started.Before(run.StartedAt.Add(unidentifiedSpawnWindow))
+}
+
+// startToken is proc.StartToken as pid_start stores it: nil when it cannot be
+// read, so that ownsProcess falls back to its rule for runs without one.
+func startToken(pid int) *string {
+	token := proc.StartToken(pid)
+	if token == "" {
+		if proc.IsPidAlive(pid) {
+			slog.Warn("orchestrator: start identity of a new agent is unreadable", "pid", pid)
+		}
+		return nil
+	}
+	return &token
 }
 
 // stopAgent ends run's agent process with everything in its process group and
@@ -95,11 +112,10 @@ func (s *httpSpawn) stop() {
 
 // abandonSpawn undoes a spawn whose run could not be recorded as running,
 // because the task was cancelled or deleted while the agent was starting.
-func (o *PipelineOrchestrator) abandonSpawn(ctx context.Context, task *ent.Task, run *ent.StageRun, pid int, cause error) {
+func (o *PipelineOrchestrator) abandonSpawn(ctx context.Context, task *ent.Task, run *ent.StageRun, agent AsyncRunningTransition, cause error) {
 	ctx = context.WithoutCancel(ctx)
 	spawned := *run
-	token := proc.StartToken(pid)
-	spawned.Pid, spawned.PidStart = &pid, &token
+	spawned.Pid, spawned.PidStart = &agent.PID, agent.PIDStart
 	o.stopRun(&spawned)
 	// The credentials were issued during the spawn, so after the cancel had already released the run.
 	o.stageRuns.releaseStageRun(ctx, run.ID)

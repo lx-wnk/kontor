@@ -833,6 +833,11 @@ func (o *PipelineOrchestrator) recoverRunningStageRuns(ctx context.Context) {
 			_, _ = o.stageRuns.MarkFailed(ctx, run.ID, map[string]any{"error": "orchestrator crashed before completion; no session to resume"})
 		}
 	}
+	// A cancel writes the status before it stops the agent; the server may have gone down in between.
+	cancelled, _ := o.stageRuns.ListByStatus(ctx, "cancelled")
+	for _, run := range cancelled {
+		o.stopRun(run)
+	}
 }
 
 // cascadeCancelDownstream cancels a downstream task under its per-task mutex so the
@@ -992,7 +997,8 @@ func (o *PipelineOrchestrator) StopTask(ctx context.Context, taskID string) erro
 		return fmt.Errorf("orchestrator.StopTask: %w", err)
 	}
 	if !IsTerminalStage(task.CurrentStage) {
-		if _, err := o.opts.TaskRepo.Update(ctx, taskID, repo.UpdateTaskInput{CurrentStage: strPtr("cancelled")}); err != nil {
+		// The returned row carries a worktree path recorded since the read above.
+		if task, err = o.opts.TaskRepo.Update(ctx, taskID, repo.UpdateTaskInput{CurrentStage: strPtr("cancelled")}); err != nil {
 			return fmt.Errorf("orchestrator.StopTask: %w", err)
 		}
 	}

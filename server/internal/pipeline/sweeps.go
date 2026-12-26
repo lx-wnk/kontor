@@ -82,12 +82,13 @@ func (o *PipelineOrchestrator) sweepRequeueableRuns(ctx context.Context) error {
 		slog.Info("orchestrator: requeue cooldown elapsed — promoting to pending",
 			"runID", run.ID, "stage", run.Stage, "retryCount", run.RetryCount)
 		if _, err := o.opts.StageRunRepo.Update(ctx, run.ID, repo.UpdateStageRunInput{
+			IfStatus:         cooldownStageRunStatuses, // a cancel may have landed since the list
 			Status:           strPtr("pending"),
 			PIDClear:         true,
 			StartedAtClear:   true,
 			NextRetryAtClear: true,
 			OutputClear:      true,
-		}); err != nil {
+		}); err != nil && !ent.IsNotFound(err) {
 			slog.Error("sweepRequeueableRuns.update", "runID", run.ID, "err", err)
 		}
 	}

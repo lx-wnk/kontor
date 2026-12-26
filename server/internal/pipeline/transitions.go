@@ -8,19 +8,19 @@ import (
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
-	"github.com/lx-wnk/kontor/server/internal/proc"
 )
 
 // applyTransition executes a stage transition. When a Client is available it
 // wraps all DB writes in a single SQLite transaction to prevent torn state on
-// mid-write crashes or context cancellations.
+// mid-write crashes or context cancellations. The transaction reads before it
+// writes, hence the write client; nothing inside it may write through another one.
 func (o *PipelineOrchestrator) applyTransition(ctx context.Context, task *ent.Task, sr *ent.StageRun, t StageTransition) (result *ent.StageRun, retErr error) {
 	if nt, ok := t.(NextTransition); ok {
 		if reason := StageKindViolation(task.Kind, nt.Stage); reason != "" {
 			t = FailTransition{Reason: reason}
 		}
 	}
-	if o.opts.Client != nil {
+	if o.opts.Client.Client != nil {
 		tx, err := o.opts.Client.Tx(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("applyTransition.beginTx: %w", err)
@@ -285,8 +285,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 		}
 		update := repo.UpdateStageRunInput{Status: strPtr("running"), Output: output}
 		if tr.PID != 0 {
-			token := proc.StartToken(tr.PID)
-			update.PID, update.PIDStart = &tr.PID, &token
+			update.PID, update.PIDStart = &tr.PID, tr.PIDStart
 		}
 		if tr.SessionID != "" {
 			update.SessionID = &tr.SessionID

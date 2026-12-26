@@ -37,8 +37,10 @@ Extracted as separate components to satisfy [ADR-0001](../docs/architecture/adr/
 `server/internal/pipeline/stop_agent.go` is the only place that signals an agent; the time limit, the budgets, the sweeps, the checkpoint revert, cancel, complete, delete and the dependent cascade all go through `stopAgent`/`stopRun`:
 
 - It signals the process group (SIGTERM, then SIGKILL for whatever is left once the agent has exited or after 3 s) and returns when the agent is gone. An HTTP/ACP adapter call has no recorded PID; it is stopped through its spawn context.
-- `ownsProcess` guards every signal: a PID is reused by the system, so `stage_runs.pid_start` (`proc.StartToken`, written with the PID) must still match. Runs from before that column are matched by process group and start time. Liveness for *status* still goes by PID alone (`proc.IsPidAlive`).
-- `cancelOpenStageRuns` writes `cancelled` on the runs **before** it stops the agents, so a tick that sees the exit leaves the run alone. `applyTransitionWrites` refuses to overwrite a `cancelled` run and to record a started agent on a terminal or deleted task; `abandonSpawn` then stops that agent.
+- `ownsProcess` guards every signal: a PID is reused by the system, so `stage_runs.pid_start` (`proc.StartToken`, written with the PID) must still match. A run without it (from before that column, or unreadable at the spawn) is matched by process group and start time, and only while it has not ended. Liveness for *status* still goes by PID alone (`proc.IsPidAlive`).
+- `cancelOpenStageRuns` writes `cancelled` on the runs **before** it stops the agents, so a tick that sees the exit leaves the run alone. `applyTransitionWrites` refuses to overwrite a `cancelled` run and to record a started agent on a terminal or deleted task; `abandonSpawn` then stops that agent. Every other status promotion that works from a snapshot is conditional (`UpdateStageRunInput.IfStatus`).
+- `recoverRunningStageRuns` stops an own agent that is still alive on a `cancelled` run: the server went down between the write and the stop.
+- `applyTransition` reads before it writes, so `OrchestratorOptions.Client` is the write client (BEGIN IMMEDIATE). On the ordinary one any concurrent commit fails the transaction (SQLITE_BUSY_SNAPSHOT), and a failed "running" transition costs a healthy agent.
 - Cancel and complete go through `NotifyTaskTerminated`; delete through `StopTask`, which cancels the task first but does not cascade to dependents.
 
 ## Run Sessions

@@ -53,6 +53,9 @@ func (o *PipelineOrchestrator) UpdateTokenUsageForTest(ctx context.Context, stag
 	o.updateTokenUsage(ctx, stageRunID, cwd, sessionID)
 }
 
+// RecoverForTest runs the startup recovery.
+func (o *PipelineOrchestrator) RecoverForTest(ctx context.Context) { o.recoverRunningStageRuns(ctx) }
+
 // TickForTest runs one orchestrator tick.
 func (o *PipelineOrchestrator) TickForTest(ctx context.Context) error { return o.tick(ctx) }
 

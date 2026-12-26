@@ -5,6 +5,7 @@ import (
 	"time"
 
 	sdk "github.com/lx-wnk/kontor/sdk"
+	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/heldquestion"
@@ -53,6 +54,7 @@ type OnHoldTransition struct {
 
 type AsyncRunningTransition struct {
 	PID         int
+	PIDStart    *string // see startToken; set by the orchestrator, not by handlers
 	SessionID   string
 	SessionFile string // path to synthetic JSONL; empty for Claude (discovered normally)
 	Output      map[string]any
@@ -280,7 +282,7 @@ func StageKindViolation(kind, stage string) string {
 // OrchestratorOptions configures the PipelineOrchestrator.
 type OrchestratorOptions struct {
 	PollInterval     time.Duration
-	Client           *ent.Client
+	Client           db.WriteClient // see applyTransition
 	TaskRepo         repo.TaskRepo
 	StageRunRepo     repo.StageRunRepo
 	PermissionRepo   repo.PermissionRepo

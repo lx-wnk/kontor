@@ -49,6 +49,10 @@ type CreateStageRunInput struct {
 }
 
 type UpdateStageRunInput struct {
+	// IfStatus, when set, writes only while the run has one of these statuses;
+	// otherwise the update fails like one for a missing run (ent.IsNotFound).
+	IfStatus []string
+
 	Status *string
 	PID    *int
 	// PIDStart is proc.StartToken(PID), written along with PID.
@@ -198,6 +202,9 @@ func (r *entStageRunRepo) ListPending(ctx context.Context) ([]*ent.StageRun, err
 
 func (r *entStageRunRepo) Update(ctx context.Context, id string, in UpdateStageRunInput) (*ent.StageRun, error) {
 	q := r.client.StageRun.UpdateOneID(id)
+	if len(in.IfStatus) > 0 {
+		q = q.Where(stagerun.StatusIn(in.IfStatus...))
+	}
 	if in.Status != nil {
 		q = q.SetStatus(*in.Status)
 	}
