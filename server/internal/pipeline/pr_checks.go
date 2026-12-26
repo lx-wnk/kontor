@@ -18,6 +18,7 @@ import (
 
 	"github.com/lx-wnk/kontor/server/internal/apps/github"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/sanitize"
 	"github.com/lx-wnk/kontor/server/internal/taskwork"
 )
@@ -185,7 +186,7 @@ func (pr *PullRequest) loadChecks(ctx context.Context) error {
 	}
 	summary := github.CheckSummary{State: github.CheckStateSuccess}
 	fail := func(name, url string, check FailedCheck) {
-		check.Name, _ = sanitize.ForDisplayCapped(name, maxCheckNameChars)
+		check.Name, _ = sanitize.ForDisplayCapped(parser.ScrubKnownSecrets(name), maxCheckNameChars)
 		if url != "" {
 			check.URL = &url
 		}
@@ -301,10 +302,11 @@ var (
 	lineBreaks     = strings.NewReplacer("\r\n", "\n", "\r", "\n")
 )
 
-// cleanOutput removes colours and hidden characters.
+// cleanOutput removes colours and hidden characters and masks secrets. Cut its
+// result, not its input: half a secret is not recognised.
 func cleanOutput(s string) string {
 	s = ansiRE.ReplaceAllString(strings.ToValidUTF8(s, "?"), "")
-	return sanitize.ForStorage(lineBreaks.Replace(s))
+	return parser.ScrubKnownSecrets(sanitize.ForStorage(lineBreaks.Replace(s)))
 }
 
 // logExcerpt returns the lines up to the last error of a GitHub Actions log.

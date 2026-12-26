@@ -227,3 +227,21 @@ func TestFailingChecks_WithoutALog(t *testing.T) {
 	require.Contains(t, inside, "Check: ci/old\nBuild failed\n")
 	require.Contains(t, inside, "Check: ci/mute\nlog not available\n")
 }
+
+// GitHub masks only what is registered as a secret of the workflow. The text goes
+// to the model provider, the database and the session file.
+func TestFailingChecks_MasksSecrets(t *testing.T) {
+	key := "sk-ant-" + strings.Repeat("a1", 20)
+	scanner := checkRun(2, "deploy TOKEN="+key, "completed", "failure")
+	scanner["app"] = map[string]any{"slug": "scanner"}
+	scanner["output"] = map[string]any{"title": "leak", "summary": strings.Repeat("x", 2<<10-20) + " " + key}
+	answers := githubAnswers(t, map[string]any{"state": "open"}, []map[string]any{checkRun(1, "job", "completed", "failure"), scanner}, nil)
+	path := "/home/runner/work/repo/repo/src/features/pipeline/components/task/TaskFooter/index"
+	answers["repos/o/r/actions/jobs/1/logs"] = "using " + key + "\nDEPLOY_PASSWORD=hunter2\nat " + path + " in " + prHead + "\n##[error]failed\n"
+
+	_, inside := failingChecks(t, answers)
+
+	require.NotContains(t, inside, "sk-ant-")
+	require.NotContains(t, inside, "hunter2")
+	require.Contains(t, inside, "at "+path+" in "+prHead+"\n##[error]failed\n", "paths and commits are what the agent needs")
+}
