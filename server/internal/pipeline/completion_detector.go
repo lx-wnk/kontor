@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/proc"
@@ -247,12 +248,16 @@ func DetectCompletion(sr *ent.StageRun, cwd string, deps CompletionDeps) (Comple
 	sessionID := ""
 	if sr.SessionID != nil {
 		sessionID = *sr.SessionID
+		// A resumed session still ends in the previous run's answer until this agent writes.
+		if sr.StartedAt != nil && sessionUntouchedSince(cwd, sessionID, *sr.StartedAt) {
+			return CompletionResult{Kind: "failed", Error: "the agent exited before it wrote to its session " + sessionID, Infra: true}, nil
+		}
 	}
 	if sessionID == "" {
 		if sr.StartedAt == nil {
 			return CompletionResult{Kind: "failed", Error: "stage_run never started — cannot locate session", Infra: true}, nil
 		}
-		found, err := findSessionFn(cwd, sr.StartedAt.Format("2006-01-02T15:04:05Z"))
+		found, err := findSessionFn(cwd, sr.StartedAt.UTC().Format(time.RFC3339))
 		if err != nil {
 			return CompletionResult{Kind: "failed", Error: fmt.Sprintf("session lookup error: %s", err), Infra: true}, nil
 		}

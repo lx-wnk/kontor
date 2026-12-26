@@ -74,10 +74,6 @@ function refreshCountdown() {
 const retryChipInfo = computed(() => props.task.autoRetryCount == null
   ? null
   : retryChip(props.task.latestStageRunStatus, props.task.autoRetryCount, retrySecondsLeft.value))
-const prError = computed(() => {
-  const value = props.task.metadata?.pr_error
-  return typeof value === 'string' && value !== '' ? value : null
-})
 
 useIntervalFn(refreshCountdown, 1000, { immediate: true })
 
@@ -273,7 +269,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
           PR #{{ task.draftPrNumber }}
         </AppChip>
       </a>
-      <AppChip v-if="prError" tone="warning" :title="prError" data-testid="task-card-pr-error">
+      <AppChip v-if="task.prError" tone="warning" :title="task.prError" data-testid="task-card-pr-error">
         &#9888; PR not created
       </AppChip>
       <AppChip v-if="task.parentTaskId" tone="info" mono title="Follow-up task">

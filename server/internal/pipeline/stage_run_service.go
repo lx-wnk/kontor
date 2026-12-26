@@ -114,9 +114,10 @@ func (s *stageRunService) SumTokens(ctx context.Context, taskID string) (int64, 
 // reaper. Clearing started_at instead is not an option: RequeueForUser
 // documents that a pending run with a nil started_at never spawns and is never
 // reaped, which trades a premature kill for a permanent zombie.
+// Only a running run is reset: one that was cancelled meanwhile stays cancelled.
 func (s *stageRunService) MarkPending(ctx context.Context, id string) (*ent.StageRun, error) {
 	now := time.Now()
-	return s.repo.Update(ctx, id, repo.UpdateStageRunInput{Status: strPtr("pending"), PIDClear: true, StartedAt: &now})
+	return s.repo.Update(ctx, id, repo.UpdateStageRunInput{IfStatus: []string{"running"}, Status: strPtr("pending"), PIDClear: true, StartedAt: &now})
 }
 
 // MarkFailed marks a stage_run failed with an end timestamp and the given

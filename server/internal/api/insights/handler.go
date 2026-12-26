@@ -35,7 +35,8 @@ var sortExprs = map[string]string{ // #nosec G101 -- SQL column names, no creden
 
 // Handler serves the /api/insights/* endpoints.
 type Handler struct {
-	db *sql.DB
+	db      *sql.DB
+	preview PreviewFn // nil: sessions the importer has not stored yet stay untitled
 }
 
 // NewHandler returns a Handler backed by db. db may be nil; every endpoint
@@ -88,6 +89,7 @@ type sessionRow struct {
 	LinesAdded          int                `json:"linesAdded"`
 	LinesRemoved        int                `json:"linesRemoved"`
 	ModelCosts          map[string]float64 `json:"modelCosts"`
+	sourceMtime         int64              // transcript mtime at import, unix nanoseconds; 0 when unknown
 }
 
 type sessionsResponse struct {
@@ -235,10 +237,13 @@ func intParam(v string, def, lo, hi int) (int, bool) {
 }
 
 // querySessions lists the sessions that were used in the range, each with the
-// values of the whole session.
+// values of the whole session. The zero range lists every session.
 func (h *Handler) querySessions(ctx context.Context, p rangeParams, sortExpr, order string, limit, offset int) ([]sessionRow, int, error) {
-	where, args := apicost.RangeWhere(p.from, p.to, p.project)
-	where = `session_id IN (SELECT d.session_id FROM ` + apicost.FromDays + ` WHERE ` + where + `)`
+	where, args := "1 = 1", []any(nil)
+	if p != (rangeParams{}) {
+		where, args = apicost.RangeWhere(p.from, p.to, p.project)
+		where = `session_id IN (SELECT d.session_id FROM ` + apicost.FromDays + ` WHERE ` + where + `)`
+	}
 	var total int
 	//nolint:gosec // G202: where is a fixed clause from RangeWhere; values are bound
 	if err := h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM agent_cost_trends WHERE `+where, args...).Scan(&total); err != nil {
@@ -252,7 +257,7 @@ SELECT session_id, COALESCE(title, ''), COALESCE(NULLIF(project_path, ''), 'unkn
        COALESCE(cost_unknown_model, 0), COALESCE(agent_ms, 0), COALESCE(agent_time_source, ''),
        COALESCE(input_tokens, 0), COALESCE(output_tokens, 0), COALESCE(cache_read_tokens, 0),
        COALESCE(cache_creation_tokens, 0), COALESCE(turns, 0), COALESCE(lines_added, 0),
-       COALESCE(lines_removed, 0), model_costs
+       COALESCE(lines_removed, 0), model_costs, COALESCE(source_mtime, 0)
 FROM agent_cost_trends
 WHERE ` + where + `
 ORDER BY ` + sortExpr + ` ` + order + `, session_id ASC
@@ -263,14 +268,14 @@ LIMIT ? OFFSET ?`
 	}
 	defer rs.Close()
 
-	out := make([]sessionRow, 0, limit)
+	out := make([]sessionRow, 0, max(limit, 0)) // SQLite reads LIMIT -1 as no limit
 	for rs.Next() {
 		var s sessionRow
 		var started, recorded, costs any
 		if err := rs.Scan(&s.SessionID, &s.Title, &s.ProjectPath, &s.ProjectName, &s.Model, &started, &recorded,
 			&s.CostUSD, &s.CostSource, &s.CostUnknownModel, &s.AgentMs, &s.AgentTimeSource, &s.InputTokens,
 			&s.OutputTokens, &s.CacheReadTokens, &s.CacheCreationTokens, &s.Turns, &s.LinesAdded,
-			&s.LinesRemoved, &costs); err != nil {
+			&s.LinesRemoved, &costs, &s.sourceMtime); err != nil {
 			return nil, 0, err
 		}
 		s.StartedAt = rfc3339Ptr(started)

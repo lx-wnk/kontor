@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { slugify } from '../../src/utils/validation'
-import { openListboxOptions, selectListboxOption, stubAgents, stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { openListboxOptions, selectListboxOption, stubAgents, stubAuthDisabled, stubJson } from './helpers'
 
 // ---------------------------------------------------------------------------
 // Backlog / "New Task" create form — single-screen flow.
@@ -77,9 +77,7 @@ async function stubCreateAndRefineFlow(page: Page, title: string, slug: string, 
   await stubAuthDisabled(page)
   await stubAgents(page)
   await stubJson(page, '/api/projects', [project()])
-  await stubEmptyStream(page, '/api/projects/stream')
   await stubJson(page, '/api/spawners', [])
-  await stubEmptyStream(page, '/api/spawners/stream')
   await stubJson(page, `/api/projects/${PROJECT_ID}/folders/suggest`, [
     { id: 'e2e-folder-1', projectId: PROJECT_ID, path: '/tmp', label: undefined, isDefault: true, createdAt: '2026-01-01T00:00:00Z' },
   ])

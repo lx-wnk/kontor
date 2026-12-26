@@ -73,18 +73,29 @@ func SessionFileExists(cwd, sessionID string) bool {
 // session JSONL, plus clock granularity.
 const findCutoffToleranceMs = 5_000
 
+// sessionUntouchedSince reports whether the session file exists but was last
+// written before start.
+func sessionUntouchedSince(cwd, sessionID string, start time.Time) bool {
+	path := findSessionFilePath(cwd, sessionID)
+	if path == "" {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.ModTime().UnixMilli() < start.UnixMilli()-findCutoffToleranceMs
+}
+
 // FindNewestSessionID returns the newest session JSONL under cwd's project dir.
+// Any session in the folder qualifies, the user's own included, so it serves only
+// runs spawned before runs named their own session.
 // When afterISO is non-empty it excludes sessions last modified before that
 // cutoff (minus a small tolerance) — without this, a re-iterated stage whose
 // freshly-spawned agent dies before writing its own session would resurrect the
-// PRIOR iteration's session and mis-validate stale output. afterISO is parsed in
-// the local zone because callers format it with a literal "Z" over local clock
-// values (StartedAt.Format("2006-01-02T15:04:05Z")), not as a real UTC offset.
+// PRIOR iteration's session and mis-validate stale output. afterISO is RFC 3339.
 func FindNewestSessionID(cwd, afterISO string) (string, error) {
 	hasCutoff := false
 	var cutoffMs int64
 	if afterISO != "" {
-		if t, perr := time.ParseInLocation("2006-01-02T15:04:05Z", afterISO, time.Local); perr == nil {
+		if t, perr := time.Parse(time.RFC3339, afterISO); perr == nil {
 			cutoffMs = t.UnixMilli() - findCutoffToleranceMs
 			hasCutoff = true
 		}

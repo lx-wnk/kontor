@@ -14,6 +14,16 @@ export const PENDING_PERMISSIONS: InjectionKey<ReturnType<typeof usePendingPermi
 // App.vue ranks once per tick and provides the list; every queue and the hub core read it.
 export const NEEDS_YOU: InjectionKey<ComputedRef<NextThing[]>> = Symbol('needsYou')
 
+// Whether that list is complete. An empty list means "all clear" only when it is 'ready'.
+export type NeedsYouState = 'loading' | 'failed' | 'ready'
+export const NEEDS_YOU_LOAD: InjectionKey<{ state: Ref<NeedsYouState>, retry: () => void }> = Symbol('needsYouLoad')
+
+/** What stands in for "all clear" while it cannot be claimed. */
+export const NEEDS_YOU_UNKNOWN: Record<Exclude<NeedsYouState, 'ready'>, string> = {
+  loading: 'Checking what needs you…',
+  failed: 'Could not load everything that may need you.',
+}
+
 // App.vue owns the key handler and provides the focused needs-you key; the queue reads it to highlight the row.
 export const NEEDS_YOU_FOCUS: InjectionKey<Ref<string | null>> = Symbol('needsYouFocus')
 

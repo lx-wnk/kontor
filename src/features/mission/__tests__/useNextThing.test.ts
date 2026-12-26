@@ -2,6 +2,7 @@ import type { PermissionItem } from '@/composables/usePendingPermissions'
 import type { PendingCapabilityDecision } from '@/sdk.generated'
 import type { Agent, PermissionRequest, PipelineTask } from '@/types'
 import { describe, expect, it } from 'vitest'
+import { visibleNextThings } from '../composables/useAttentionMarks'
 import { DOCKED_KINDS, KIND_RANK, outcomeKey, rankNextThings, WHY } from '../composables/useNextThing'
 
 function task(id: string, over: Partial<PipelineTask> = {}): PipelineTask {
@@ -266,6 +267,146 @@ describe('rankNextThings', () => {
 
     it('builds outcome keys with the same function the ranking uses', () => {
       expect(outcomeKey('failed', 's9')).toBe('failed:s9')
+    })
+  })
+
+  describe('pipeline tasks that wait or failed', () => {
+    const at = '2026-12-26T09:00:00Z'
+    const kinds = (tasks: PipelineTask[], agents: Agent[] = [], items: PermissionItem[] = []) => rankNextThings(items, tasks, agents).map(n => n.key)
+
+    it('lists a failed task with its reason, the time it failed and the retry the server offers', () => {
+      const out = rankNextThings([], [task('t1', {
+        needsUser: true,
+        latestStageRunStatus: 'failed',
+        failReason: 'finalization: git push failed',
+        needsUserSince: at,
+        updatedAt: '2026-12-26T08:00:00Z',
+        availableActions: [{ action: 'retry', enabled: true, primary: true }],
+      })])
+      expect(out).toHaveLength(1)
+      expect(out[0]).toMatchObject({ kind: 'task_failed', key: 'task:t1', since: at, taskId: 't1', title: 'task t1', detail: 'Failed: finalization: git push failed', action: 'retry', stage: 'Implementation', projectName: 'Repo' })
+    })
+
+    it('lists a task that waits for input with the reason in words and resume', () => {
+      const out = rankNextThings([], [task('t1', {
+        needsUser: true,
+        latestStageRunStatus: 'awaiting_user',
+        waitReason: 'review cycle limit (3) reached',
+        availableActions: [{ action: 'resume', enabled: true, primary: true }, { action: 'retry', enabled: false, primary: false }],
+      })])
+      expect(out[0]).toMatchObject({ kind: 'task_waiting', detail: 'Needs input: review cycle limit (3) reached', action: 'resume' })
+    })
+
+    it('lists a held task and one whose dependency can never be met', () => {
+      const out = rankNextThings([], [
+        task('held', { needsUser: true, currentStage: 'on_hold' }),
+        task('stuck', { currentStage: 'ready', isUnsatisfiable: true, blockingUpstreams: [{ slug: 'up', stage: 'cancelled', unsatisfiable: true }] }),
+      ])
+      expect(out.map(n => [n.key, n.detail, n.action])).toEqual([['task:held', 'Paused until you resume it', undefined], ['task:stuck', 'Unsatisfiable: up (cancelled)', undefined]])
+    })
+
+    it('leaves out tasks that go on by themselves and closed ones', () => {
+      expect(kinds([
+        task('run', { latestStageRunStatus: 'running' }),
+        task('limit', { latestStageRunStatus: 'rate_limited' }),
+        task('blocked', { isBlocked: true }),
+        task('done', { currentStage: 'done', isUnsatisfiable: true }),
+        task('cancelled', { currentStage: 'cancelled', needsUser: true }),
+      ])).toEqual([])
+    })
+
+    it('lists a task once: a listed permission, plan or question stands for it', () => {
+      const waiting = { needsUser: true, latestStageRunStatus: 'awaiting_user' } as const
+      expect(kinds([task('p', { ...waiting, hasPendingPermissions: true })], [], [item('p', [req('r1', at)])])).toEqual(['permission:r1'])
+      expect(kinds([task('plan', { ...waiting, currentStage: 'plan_review' })])).toEqual(['plan:plan'])
+      expect(kinds([task('q', waiting)], [agent(1, { pipelineTaskId: 'q', pendingQuestion: colourQuestion } as Partial<Agent>)])).toEqual(['question:s-1'])
+    })
+
+    it('lists a task and its agent once, but keeps an agent whose task needs nothing', () => {
+      const failed = task('t1', { needsUser: true, latestStageRunStatus: 'failed' })
+      const own = agent(1, { pipelineTaskId: 't1', status: 'finished' } as Partial<Agent>)
+      const other = agent(2, { pipelineTaskId: 't2', status: 'finished' } as Partial<Agent>)
+      expect(kinds([failed, task('t2')], [own, other])).toEqual(['task:t1', 'finished:s-2'])
+    })
+
+    // The requests are fetched per task; until they are here, the task itself says that it waits.
+    it('lists a task whose permission requests are not loaded', () => {
+      const out = rankNextThings([], [task('p', { needsUser: true, hasPendingPermissions: true, latestStageRunStatus: 'awaiting_user' })])
+      expect(out[0]).toMatchObject({ kind: 'task_waiting', key: 'task:p', detail: 'Needs permission' })
+    })
+
+    it('lists a failed scheduled job, but only its newest ended run', () => {
+      const job = (id: string, createdAt: string, over: Partial<PipelineTask>) => task(id, { kind: 'job', routineId: 'r', currentStage: 'job' as never, createdAt, ...over })
+      const failed = { needsUser: true, latestStageRunStatus: 'failed' } as const
+      expect(rankNextThings([], [job('a', at, failed)])[0]).toMatchObject({ kind: 'task_failed', stage: 'Scheduled run' })
+      expect(kinds([job('a', at, failed), job('b', '2026-12-26T10:00:00Z', failed)])).toEqual(['task:b'])
+      expect(kinds([job('a', at, failed), job('b', '2026-12-26T10:00:00Z', { currentStage: 'done' })])).toEqual([])
+      expect(kinds([job('a', at, failed), job('b', '2026-12-26T10:00:00Z', { latestStageRunStatus: 'running' })])).toEqual(['task:a'])
+    })
+
+    it('uses keys the server accepts', () => {
+      const out = rankNextThings([], [task('0b9f3f0e-6a51-4b0e-9d5e-2f1f5a7c0d11', { needsUser: true, latestStageRunStatus: 'failed' })])
+      expect(out[0]!.key).toMatch(/^[a-z]{1,31}:[\w.-]{1,128}$/)
+    })
+  })
+
+  // The request outlives the run that asked; put away, it must not hide that the run failed.
+  it('moves the since of a permission when its task fails', () => {
+    const asked = '2026-12-26T09:00:00Z'
+    const failedAt = '2026-12-26T11:00:00Z'
+    const rank = (over: Partial<PipelineTask>) => rankNextThings([item('t1', [req('r1', asked)])], [task('t1', { needsUser: true, ...over })])
+    expect(rank({ latestStageRunStatus: 'awaiting_user', needsUserSince: failedAt })[0]!.since).toBe(asked)
+    const failed = rank({ latestStageRunStatus: 'failed', needsUserSince: failedAt })
+    expect(failed.map(n => n.key)).toEqual(['permission:r1'])
+    expect(visibleNextThings(failed, new Map([['permission:r1', asked]]), null)).toEqual(failed)
+  })
+
+  describe('an agent stopped at a permission prompt', () => {
+    const at = '2026-12-26T09:00:00Z'
+    const held = (id: string, over = {}) => ({ id, tool: 'Bash', pattern: 'npm publish', requestedAt: at, ...over })
+    const rank = (over: object, items: PermissionItem[] = [], tasks: PipelineTask[] = []) => rankNextThings(items, tasks, [agent(1, { lastActivity: '2026-12-26T08:59:00Z', ...over } as Partial<Agent>)])
+
+    it('is one item that carries the held call', () => {
+      const out = rank({ heldPermissions: [held('h1'), held('h2', { pattern: 'ls', requestedAt: '2026-12-26T09:01:00Z' })] })
+      expect(out).toHaveLength(1)
+      expect(out[0]).toMatchObject({ kind: 'blocked', key: 'blocked:s-1', sessionId: 's-1', title: 'Bash(npm publish)', detail: '1 more call waits after this one.', since: '2026-12-26T09:01:00Z' })
+      expect(out[0]!.held?.id).toBe('h1')
+    })
+
+    it('says what cannot be seen or allowed here', () => {
+      expect(rank({ heldPermissions: [held('h1', { patternElided: 12, deniedBy: 'Bash(npm *)' })] })[0])
+        .toMatchObject({ title: 'Bash(npm publish…)', detail: '12 characters cut off. Denied by your rule Bash(npm *).' })
+    })
+
+    it('names the tool of a terminal prompt only when the prompt is known to be about it', () => {
+      const pendingToolUse = { id: 'tu1', tool: 'Bash', pattern: 'raw', patternDisplay: 'make deploy' }
+      expect(rank({ awaitingTerminalPermission: true, terminalPermissionAt: at, terminalPermissionToolUseId: 'tu1', pendingToolUse })[0])
+        .toMatchObject({ kind: 'blocked', title: 'Bash(make deploy)', detail: 'Answer the permission prompt in its terminal.', since: at })
+      const other = rank({ awaitingTerminalPermission: true, terminalPermissionAt: at, pendingToolUse })[0]!
+      expect(other.title).toBe('Permission prompt in its terminal')
+      expect(other.held).toBeUndefined()
+    })
+
+    it('stays one item per agent and task', () => {
+      const run = { heldPermissions: [held('h1')], pipelineTaskId: 't1' }
+      expect(rank({ ...run, awaitingTerminalDialog: true }).map(n => n.kind)).toEqual(['blocked'])
+      expect(rank({ ...run, pendingQuestion: colourQuestion }).map(n => n.kind)).toEqual(['question'])
+      expect(rank(run, [], [task('t1', { needsUser: true, latestStageRunStatus: 'awaiting_user' })]).map(n => n.kind)).toEqual(['blocked'])
+      // A stored request stands for its task, and a put-away one comes back when the agent stops again.
+      const both = rank(run, [item('t1', [req('r1', '2026-12-26T08:00:00Z')])], [task('t1')])
+      expect(both.map(n => [n.key, n.since])).toEqual([['permission:r1', at]])
+    })
+
+    // The server learns that a prompt opened, not that it was answered; work after it is no new prompt.
+    it('stays put away while the session works on, until the next prompt', () => {
+      const marks = new Map([['blocked:s-1', at]])
+      const shown = (over: object) => visibleNextThings(rank({ awaitingTerminalPermission: true, ...over }), marks, null)
+      expect(shown({ terminalPermissionAt: at, lastActivity: '2026-12-26T09:05:00Z' })).toEqual([])
+      expect(shown({ terminalPermissionAt: '2026-12-26T09:06:00Z' })).toHaveLength(1)
+    })
+
+    it('leaves out an agent that is only silent', () => {
+      expect(rank({ pendingToolUse: { id: 'tu1', tool: 'Bash', pattern: 'x' } })).toEqual([])
     })
   })
 

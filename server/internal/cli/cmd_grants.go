@@ -18,8 +18,7 @@ import (
 )
 
 func newGrantsCmd() *cobra.Command {
-	cmd := &cobra.Command{Use: "grants", Short: "Manage capability grants directly in the DB (direct DB access)"}
-	cmd.PersistentFlags().String("db", "", "Path to the dashboard SQLite DB (default: $DASHBOARD_DB_PATH or ~/.claude/dashboard-tasks.db)")
+	cmd := newDBCmd("grants", "Manage capability grants directly in the DB (direct DB access)")
 
 	add := &cobra.Command{Use: "add <capability>", Short: "Create a grant for a capability", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		opts := grantAddOpts{}

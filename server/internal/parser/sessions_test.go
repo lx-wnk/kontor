@@ -22,12 +22,7 @@ func TestBuildSessionInfo_CapturesCwdWithoutModel(t *testing.T) {
 	line := `{"type":"user","cwd":"/Users/me/projects/myproject","message":{"role":"user","content":"hi"}}` + "\n"
 	require.NoError(t, os.WriteFile(path, []byte(line), 0o644))
 
-	info := buildSessionInfo(jsonlFileEntry{
-		sessionID:         sessID,
-		filePath:          path,
-		projectDirEncoded: "-Users-me-projects-myproject",
-		mtime:             time.Unix(0, 0),
-	}, nil)
+	info := buildSessionInfo(SessionFile{SessionID: sessID, Path: path, ModTime: time.Unix(0, 0)}, false)
 
 	require.Equal(t, "/Users/me/projects/myproject", info.ProjectPath)
 	require.Equal(t, "myproject", info.ProjectName)
@@ -49,12 +44,7 @@ func TestBuildSessionInfo_RecoversModelFromTail(t *testing.T) {
 	b.WriteString(`{"type":"assistant","cwd":"/Users/me/projects/deepmodel","message":{"role":"assistant","model":"claude-opus-4-8","content":[]}}` + "\n")
 	require.NoError(t, os.WriteFile(path, []byte(b.String()), 0o644))
 
-	info := buildSessionInfo(jsonlFileEntry{
-		sessionID:         sessID,
-		filePath:          path,
-		projectDirEncoded: "-enc",
-		mtime:             time.Unix(0, 0),
-	}, nil)
+	info := buildSessionInfo(SessionFile{SessionID: sessID, Path: path, ModTime: time.Unix(0, 0)}, false)
 
 	require.NotNil(t, info.Model, "model should be recovered from tail")
 	require.Equal(t, "claude-opus-4-8", *info.Model)
@@ -298,4 +288,34 @@ func TestLocateTranscript_IgnoresDirectories(t *testing.T) {
 	require.NoError(t, os.MkdirAll(decoy, 0o755))
 
 	require.Empty(t, locateTranscript(sessionID))
+}
+
+// One agent in a project must not mark that project's other sessions as running.
+func TestGetSessions_RunningPerSession(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", root)
+	t.Setenv("DASHBOARD_CLAUDE_CONFIG_DIRS", root)
+	const live, past = "66666666-6666-6666-6666-666666666666", "77777777-7777-7777-7777-777777777777"
+	dir := filepath.Join(root, "projects", "-work-acme")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	for _, id := range []string{live, past} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, id+".jsonl"), []byte(`{"cwd":"/work/acme"}`+"\n"), 0o644))
+	}
+
+	got := map[string]bool{}
+	for _, s := range GetSessions(map[string]bool{live: true}) {
+		got[s.SessionID] = s.IsRunning
+	}
+	require.Equal(t, map[string]bool{live: true, past: false}, got)
+}
+
+// The folder a session started in wins over a later cd, and sits past the 8KB head window here.
+func TestSessionCWD_FirstFolderPastALargeFirstLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	raw := `{"type":"attachment","pad":"` + strings.Repeat("x", 100_000) + `"}` + "\n" +
+		`{"type":"user","cwd":"/work/acme"}` + "\n" + `{"type":"user","cwd":"/work/acme/sub"}` + "\n"
+	require.NoError(t, os.WriteFile(path, []byte(raw), 0o644))
+	require.Equal(t, "/work/acme", SessionCWD(path))
+	require.Empty(t, SessionCWD(path+".missing"))
+	require.Equal(t, "/work/acme", buildSessionInfo(SessionFile{SessionID: "s", Path: path}, false).ProjectPath)
 }

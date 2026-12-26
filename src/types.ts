@@ -199,6 +199,10 @@ export interface PipelineTask {
   blockingUpstreams?: Array<{ slug: string, stage: string, unsatisfiable?: boolean }> | null
   // Human-readable reason from the stage run output (e.g. "Plan review: awaiting user approval").
   waitReason?: string | null
+  // Error of a failed run on the current stage, cut to 300 characters by the server.
+  failReason?: string | null
+  // When the task last stopped for the user; set only while needsUser is.
+  needsUserSince?: string | null
   // True when the latest stage_run on the current stage is terminal
   // (done/failed) OR a zombie awaiting_user (dead PID), AND it still has
   // unresolved permission_requests. The orchestrator's lingering-pending
@@ -232,6 +236,7 @@ export interface PipelineTask {
   } | null
   draftPrNumber?: number | null
   draftPrUrl?: string | null
+  prError?: string | null
 }
 
 export interface AvailableAction {

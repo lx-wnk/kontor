@@ -1,7 +1,5 @@
 package config
 
-import "os"
-
 // AdapterConfig selects which LLM adapter to use per stage.
 //
 // Deprecated: AdapterConfig has been retired in favor of per-row Spawner rows
@@ -38,10 +36,13 @@ type OpenAIConfig struct {
 	DefaultModel string `koanf:"default_model"`
 }
 
-// SpawnCommandFromEnv returns the value of DASHBOARD_SPAWN_COMMAND, or "".
+// SpawnCommandFromEnv returns the value of KONTOR_SPAWN_COMMAND, or "".
 //
-// Deprecated: DASHBOARD_SPAWN_COMMAND no longer has any runtime effect. The
+// Deprecated: KONTOR_SPAWN_COMMAND no longer has any runtime effect. The
 // boot migration reads this once to seed an "imported-custom" Spawner row;
 // going forward custom spawners are configured via the spawners table /
 // /api/spawners REST endpoint.
-func SpawnCommandFromEnv() string { return os.Getenv("DASHBOARD_SPAWN_COMMAND") }
+func SpawnCommandFromEnv() string {
+	cmd, _ := LookupEnv("SPAWN_COMMAND")
+	return cmd
+}

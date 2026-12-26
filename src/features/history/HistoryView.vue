@@ -1,29 +1,65 @@
 <script setup lang="ts">
-import type { SessionInfo } from '@/composables/useSessions'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import type { HistorySessionRow, HistorySessionsPage } from './historyApi'
+import { onUnmounted, ref, watch } from 'vue'
 import SessionDetailModal from '@/components/SessionDetailModal.vue'
+import TablePager from '@/components/ui/TablePager.vue'
 import { useServerConfig } from '@/composables/useServerConfig'
-import { useSessions } from '@/composables/useSessions'
-import { COST_UNKNOWN_TITLE, formatCost, formatRelativeThenDate } from '@/utils/format'
-import { filterSessions, sessionOutcome, sessionWhere } from './historyRows'
+import { useVisibilityPolling } from '@/composables/useVisibilityPolling'
+import { estimateMark } from '@/features/insights'
+import { errorMessage } from '@/utils/errorMessage'
+import { formatCost, formatRelativeThenDate, formatUptime } from '@/utils/format'
+import { fetchHistorySessions } from './historyApi'
+
+const REFRESH_MS = 15_000
+const SEARCH_DEBOUNCE_MS = 250
 
 const { homedir: homeDir } = useServerConfig()
-const { sessions, loading: isLoading, refetch: loadSessions } = useSessions()
 
 const search = ref('')
-const selectedSession = ref<SessionInfo | null>(null)
+const query = ref('')
+const offset = ref(0)
+const page = ref<HistorySessionsPage | null>(null)
+const error = ref<string | null>(null)
+const selectedSession = ref<HistorySessionRow | null>(null)
 
-const filtered = computed(() => filterSessions(sessions.value, search.value))
+let controller: AbortController | null = null
+async function load() {
+  controller?.abort()
+  const { signal } = controller = new AbortController()
+  try {
+    const next = await fetchHistorySessions(query.value, offset.value, signal)
+    if (next.rows.length === 0 && next.offset > 0) {
+      offset.value = 0 // the list shrank below this page; the watcher loads the first one
+      return
+    }
+    page.value = next
+    error.value = null
+  }
+  catch (e) {
+    if (!signal.aborted)
+      error.value = errorMessage(e, 'unknown error')
+  }
+}
 
-let refreshInterval: ReturnType<typeof setInterval> | null = null
-onMounted(() => {
-  loadSessions()
-  refreshInterval = setInterval(loadSessions, 15_000)
+let debounce: ReturnType<typeof setTimeout> | undefined
+watch(search, (value) => {
+  clearTimeout(debounce)
+  debounce = setTimeout(() => {
+    query.value = value.trim()
+    offset.value = 0
+  }, SEARCH_DEBOUNCE_MS)
 })
+watch([query, offset], load)
+useVisibilityPolling(load, REFRESH_MS)
 onUnmounted(() => {
-  if (refreshInterval)
-    clearInterval(refreshInterval)
+  clearTimeout(debounce)
+  controller?.abort()
 })
+
+const costMark = (s: HistorySessionRow) => estimateMark(s.costSource, s.costUnknownModel)
+const timeMark = (s: HistorySessionRow) => estimateMark(s.agentTimeSource)
+const hasCost = (s: HistorySessionRow) => s.costSource !== ''
+const hasAgentTime = (s: HistorySessionRow) => hasCost(s) && s.agentTimeSource !== 'legacy'
 </script>
 
 <template>
@@ -39,75 +75,85 @@ onUnmounted(() => {
       >
     </label>
 
-    <p v-if="isLoading && sessions.length === 0" class="small muted" role="status">
+    <p v-if="error" class="small text-danger-text" role="alert" data-testid="history-error">
+      Couldn’t load the sessions ({{ error }}). Kontor tries again every few seconds.
+    </p>
+    <p v-else-if="!page" class="small muted" role="status">
       Loading sessions…
     </p>
 
-    <div v-else class="k-card p-2 overflow-x-auto">
-      <table class="w-full border-collapse">
-        <thead>
-          <tr class="label muted text-left">
-            <th scope="col" class="px-4 py-2 border-b border-line">
-              Session
-            </th>
-            <th scope="col" class="px-4 py-2 border-b border-line max-sm:hidden">
-              Project
-            </th>
-            <th scope="col" class="px-4 py-2 border-b border-line max-lg:hidden">
-              Where
-            </th>
-            <th scope="col" class="px-4 py-2 border-b border-line max-sm:hidden">
-              Ended
-            </th>
-            <th scope="col" class="px-4 py-2 border-b border-line text-right">
-              Cost
-            </th>
-            <th scope="col" class="px-4 py-2 border-b border-line">
-              Outcome
-            </th>
-          </tr>
-        </thead>
-        <tbody class="[&>tr:first-child>td]:border-t-0">
-          <tr v-if="filtered.length === 0">
-            <td colspan="6" class="text-center text-fg-soft p-8" data-testid="history-empty">
-              <template v-if="search.trim()">
-                No past sessions match “{{ search.trim() }}”. Clear the search to see all.
-              </template>
-              <template v-else>
-                No past sessions yet.
-              </template>
-            </td>
-          </tr>
-          <tr v-for="s in filtered" :key="s.sessionId" class="hover:bg-raised">
-            <td class="px-4 py-2 border-t border-line font-medium max-w-[28rem]">
-              <button
-                type="button"
-                data-testid="history-open"
-                class="text-left max-w-full truncate rounded focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
-                :title="s.sessionId"
-                @click="selectedSession = s"
-              >
-                {{ s.firstPrompt || s.projectName }}
-              </button>
-            </td>
-            <td class="px-4 py-2 border-t border-line max-sm:hidden">
-              {{ s.projectName }}
-            </td>
-            <td class="px-4 py-2 border-t border-line max-lg:hidden">
-              <span class="k-where">{{ sessionWhere(s) }}</span>
-            </td>
-            <td class="px-4 py-2 border-t border-line small muted max-sm:hidden">
-              {{ formatRelativeThenDate(s.lastModified) }}
-            </td>
-            <td class="px-4 py-2 border-t border-line k-mono small text-right" :title="s.costUnknown ? COST_UNKNOWN_TITLE : undefined">
-              {{ formatCost(s.costEstimate, s.costUnknown) }}
-            </td>
-            <td class="px-4 py-2 border-t border-line">
-              <span class="k-pill" :class="`k-pill--${sessionOutcome(s).tone}`">{{ sessionOutcome(s).label }}</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-if="page">
+      <div class="k-card p-2 overflow-x-auto">
+        <table class="w-full border-collapse">
+          <thead>
+            <tr class="label muted text-left">
+              <th scope="col" class="px-4 py-2 border-b border-line">
+                Session
+              </th>
+              <th scope="col" class="px-4 py-2 border-b border-line max-sm:hidden">
+                Project
+              </th>
+              <th scope="col" class="px-4 py-2 border-b border-line max-sm:hidden">
+                Ended
+              </th>
+              <th scope="col" class="px-4 py-2 border-b border-line text-right whitespace-nowrap max-lg:hidden">
+                Agent time
+              </th>
+              <th scope="col" class="px-4 py-2 border-b border-line text-right">
+                Cost
+              </th>
+            </tr>
+          </thead>
+          <tbody class="[&>tr:first-child>td]:border-t-0">
+            <tr v-if="page.rows.length === 0">
+              <td colspan="5" class="text-center text-fg-soft p-8" data-testid="history-empty">
+                <template v-if="query">
+                  No past sessions match “{{ query }}”. Clear the search to see all.
+                </template>
+                <template v-else>
+                  No past sessions yet.
+                </template>
+              </td>
+            </tr>
+            <tr v-for="s in page.rows" :key="s.sessionId" class="hover:bg-raised">
+              <td class="px-4 py-2 border-t border-line font-medium w-full max-w-0">
+                <button
+                  type="button"
+                  data-testid="history-open"
+                  class="block text-left max-w-full truncate rounded focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+                  :title="s.title || s.sessionId"
+                  @click="selectedSession = s"
+                >
+                  {{ s.title || s.sessionId }}
+                </button>
+              </td>
+              <td class="px-4 py-2 border-t border-line max-w-[14rem] truncate max-sm:hidden" :title="s.projectPath">
+                {{ s.projectName || '—' }}
+              </td>
+              <td class="px-4 py-2 border-t border-line small muted whitespace-nowrap max-sm:hidden">
+                {{ formatRelativeThenDate(s.recordedAt) }}
+              </td>
+              <td class="px-4 py-2 border-t border-line k-mono small text-right whitespace-nowrap max-lg:hidden" :title="timeMark(s).title">
+                <template v-if="hasAgentTime(s)">
+                  {{ timeMark(s).prefix }}<span v-if="timeMark(s).srLabel" class="sr-only">{{ timeMark(s).srLabel }}</span>{{ formatUptime(Math.floor(s.agentMs / 1000)) }}
+                </template>
+                <template v-else>
+                  —
+                </template>
+              </td>
+              <td class="px-4 py-2 border-t border-line k-mono small text-right whitespace-nowrap" :title="hasCost(s) ? costMark(s).title : 'No cost recorded yet'">
+                <template v-if="hasCost(s)">
+                  {{ costMark(s).prefix }}<span v-if="costMark(s).srLabel" class="sr-only">{{ costMark(s).srLabel }}</span>{{ formatCost(s.costUsd, s.costUnknownModel) }}
+                </template>
+                <template v-else>
+                  —
+                </template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <TablePager :total="page.total" :limit="page.limit" :offset="page.offset" @page="offset = $event" />
     </div>
   </section>
 
@@ -116,6 +162,6 @@ onUnmounted(() => {
     :session="selectedSession"
     :home-dir="homeDir"
     @close="selectedSession = null"
-    @resumed="selectedSession = null; loadSessions()"
+    @resumed="selectedSession = null; load()"
   />
 </template>

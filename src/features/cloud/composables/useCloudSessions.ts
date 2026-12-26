@@ -115,10 +115,9 @@ function handleSseMessage(data: string): void {
 }
 
 const sse = createSseResource({
-  streamUrl: '/api/cloud-sessions/stream',
+  topic: 'cloud-sessions',
   fetchInitial: fetchSessions,
   onMessage: handleSseMessage,
-  onConnected: fetchSessions,
 })
 
 interface ErrorBody {

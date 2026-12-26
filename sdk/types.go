@@ -517,6 +517,9 @@ type Agent struct {
 	// lapsed before anyone decided, or the session is not armed. Set from the
 	// Notification hook's typed notification_type, never from its prose.
 	AwaitingTerminalPermission bool `json:"awaitingTerminalPermission,omitempty"`
+	// TerminalPermissionAt is when that prompt opened (RFC 3339). Nothing reports
+	// when it is answered, so later activity does not mean a new prompt.
+	TerminalPermissionAt string `json:"terminalPermissionAt,omitempty"`
 	// TerminalPermissionToolUseID names the tool call that terminal prompt is
 	// about, when the bridge held that call and the hold lapsed. Empty for a
 	// session the bridge never held, because the Notification payload carries no

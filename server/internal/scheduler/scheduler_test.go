@@ -171,16 +171,8 @@ func TestTick_SkipWhileRunWaitsForHuman(t *testing.T) {
 func TestTick_CatchupNoneSkipsMissedWindow(t *testing.T) {
 	now := time.Date(2026, 6, 18, 12, 0, 0, 0, time.UTC)
 	h := newHarness(t, now)
-	past := now.Add(-time.Minute)
-	s := mkSchedule(t, h.schedules, repo.CreateTaskScheduleInput{NextRunAt: &past, Catchup: "none"})
-	// Mark as previously fired so the due tick is a genuine missed window.
-	last := now.Add(-48 * time.Hour)
-	taskID := "old"
-	if _, err := h.schedules.UpdateFireState(context.Background(), s.ID, repo.FireStateInput{
-		LastRunAt: last, LastTaskID: &taskID, NextRunAt: &past,
-	}); err != nil {
-		t.Fatalf("seed fire state: %v", err)
-	}
+	missed := now.Add(-3 * time.Hour) // the 09:00 window, slept through
+	s := mkSchedule(t, h.schedules, repo.CreateTaskScheduleInput{NextRunAt: &missed, Catchup: "none"})
 
 	h.sched.tick(context.Background(), now)
 
@@ -190,6 +182,103 @@ func TestTick_CatchupNoneSkipsMissedWindow(t *testing.T) {
 	got, _ := h.schedules.GetByID(context.Background(), s.ID)
 	if got.NextRunAt == nil || !got.NextRunAt.After(now) {
 		t.Fatalf("next_run_at must advance on skip: %v", got.NextRunAt)
+	}
+	if got.SkippedCount != 1 || got.LastSkippedAt == nil {
+		t.Fatalf("missed window must be recorded: count %d, at %v", got.SkippedCount, got.LastSkippedAt)
+	}
+}
+
+// TestTick_CatchupNoneFiresEveryOnTimeWindow drives a schedule through three
+// daily windows, each picked up by a tick just after it.
+func TestTick_CatchupNoneFiresEveryOnTimeWindow(t *testing.T) {
+	ctx := context.Background()
+	first := time.Date(2026, 6, 18, 9, 0, 0, 0, time.UTC)
+	h := newHarness(t, first)
+	s := mkSchedule(t, h.schedules, repo.CreateTaskScheduleInput{NextRunAt: &first, Catchup: "none"})
+
+	for day := range 3 {
+		h.sched.tick(ctx, first.AddDate(0, 0, day).Add(29*time.Second))
+		if len(*h.created) != day+1 {
+			t.Fatalf("day %d: created %d runs, want %d", day, len(*h.created), day+1)
+		}
+		finishTask(t, h, (*h.created)[day])
+	}
+	got, _ := h.schedules.GetByID(ctx, s.ID)
+	if got.SkippedCount != 0 {
+		t.Fatalf("on-time windows must not count as skipped, got %d", got.SkippedCount)
+	}
+}
+
+// TestTick_CatchupNoneFiresCurrentWindowAfterDowntime: the app comes back just
+// as a window is due. Yesterday's window is skipped, today's is not.
+func TestTick_CatchupNoneFiresCurrentWindowAfterDowntime(t *testing.T) {
+	now := time.Date(2026, 6, 18, 9, 0, 10, 0, time.UTC)
+	h := newHarness(t, now)
+	yesterday := time.Date(2026, 6, 17, 9, 0, 0, 0, time.UTC)
+	s := mkSchedule(t, h.schedules, repo.CreateTaskScheduleInput{NextRunAt: &yesterday, Catchup: "none"})
+
+	h.sched.tick(context.Background(), now)
+
+	if len(*h.created) != 1 {
+		t.Fatalf("today's on-time window must fire, created %d", len(*h.created))
+	}
+	got, _ := h.schedules.GetByID(context.Background(), s.ID)
+	if got.SkippedCount != 1 {
+		t.Fatalf("yesterday's missed window must be recorded, got %d", got.SkippedCount)
+	}
+}
+
+// TestTick_FiresOnceAtItsOwnTimeInAnyZone ticks from an hour before the window
+// to an hour after it, with the host and the schedule in different zones.
+func TestTick_FiresOnceAtItsOwnTimeInAnyZone(t *testing.T) {
+	for _, zones := range [][2]string{
+		{"Europe/Berlin", "UTC"},
+		{"UTC", "America/New_York"},
+		{"UTC", "Asia/Tokyo"},
+		{"America/New_York", "Asia/Kathmandu"},
+	} {
+		t.Run(zones[0]+" host, "+zones[1]+" schedule", func(t *testing.T) {
+			host, err := time.LoadLocation(zones[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			loc, err := time.LoadLocation(zones[1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			due := time.Date(2026, 6, 18, 9, 0, 0, 0, loc)
+			h := newHarness(t, due)
+			s := mkSchedule(t, h.schedules, repo.CreateTaskScheduleInput{Timezone: zones[1], Catchup: "once"})
+
+			for now := due.Add(-time.Hour); !now.After(due.Add(time.Hour)); now = now.Add(5 * time.Minute) {
+				h.sched.tick(context.Background(), now.In(host))
+				want := 0
+				if !now.Before(due) {
+					want = 1
+				}
+				if len(*h.created) != want {
+					t.Fatalf("%v from the window: %d runs, want %d", now.Sub(due), len(*h.created), want)
+				}
+				if want == 1 {
+					finishTask(t, h, (*h.created)[0])
+				}
+			}
+			got, err := h.schedules.GetByID(context.Background(), s.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := due.AddDate(0, 0, 1); !got.NextRunAt.Equal(want) {
+				t.Fatalf("next_run_at = %v, want %v", got.NextRunAt, want)
+			}
+		})
+	}
+}
+
+func finishTask(t *testing.T, h *testHarness, id string) {
+	t.Helper()
+	done := "done"
+	if _, err := h.tasks.Update(context.Background(), id, repo.UpdateTaskInput{CurrentStage: &done}); err != nil {
+		t.Fatalf("finish task: %v", err)
 	}
 }
 
@@ -225,5 +314,23 @@ func TestRunNow_FiresImmediately(t *testing.T) {
 	got, _ := h.schedules.GetByID(context.Background(), s.ID)
 	if got.NextRunAt == nil || !got.NextRunAt.Equal(future) {
 		t.Fatalf("RunNow must not change next_run_at: %v", got.NextRunAt)
+	}
+}
+
+func TestRunNow_KeepsAutomaticRuns(t *testing.T) {
+	ctx := context.Background()
+	due := time.Date(2026, 6, 18, 9, 0, 0, 0, time.UTC)
+	h := newHarness(t, due.Add(-time.Hour))
+	s := mkSchedule(t, h.schedules, repo.CreateTaskScheduleInput{NextRunAt: &due, Catchup: "none"})
+
+	taskID, err := h.sched.RunNow(ctx, s.ID)
+	if err != nil {
+		t.Fatalf("RunNow: %v", err)
+	}
+	finishTask(t, h, taskID)
+	h.sched.tick(ctx, due.Add(10*time.Second))
+
+	if len(*h.created) != 2 {
+		t.Fatalf("the automatic run after Run now must fire, created %d", len(*h.created))
 	}
 }

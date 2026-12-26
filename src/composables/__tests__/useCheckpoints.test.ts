@@ -1,6 +1,7 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
+import { MockEventSource } from '@/test/mockEventSource'
 import { useCheckpoints } from '../useCheckpoints'
 
 const errorSpy = vi.fn()
@@ -30,6 +31,31 @@ afterEach(() => {
 })
 
 describe('useCheckpoints', () => {
+  it('adds a checkpoint from the tasks topic and reloads after missed events', async () => {
+    MockEventSource.instances = []
+    vi.stubGlobal('EventSource', MockEventSource)
+    const cp = (id: string, taskId = 'task-1') => ({ id, taskId, seq: 1 })
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => [cp('a')] })
+    vi.stubGlobal('fetch', fetchMock)
+    const { result, wrapper } = withSetup(() => useCheckpoints(ref('task-1')))
+    await flushPromises()
+
+    const es = MockEventSource.instances[0]
+    es.connect()
+    await flushPromises()
+    es.emit('tasks', { type: 'checkpoint_added', payload: cp('b') })
+    es.emit('tasks', { type: 'checkpoint_added', payload: cp('c', 'other-task') })
+    expect(result.checkpoints.value.map(c => c.id)).toEqual(['b', 'a'])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    es.fail(MockEventSource.CONNECTING)
+    es.connect()
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    wrapper.unmount()
+    expect(MockEventSource.open).toHaveLength(0)
+  })
+
   it('toasts an error when the list fetch fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }))
     const taskId = ref<string | null>('task-1')

@@ -58,12 +58,7 @@ func (m *SpawnManager) SpawnSession(ctx context.Context, opts SessionSpawnOption
 		args = append(append(args, "--allowedTools"), opts.AllowedTools...)
 	}
 	args = append(args, "--mcp-config", opts.MCPConfigPath, "--strict-mcp-config")
-	if opts.Prompt != "" {
-		// "--" stops claude from parsing a flag-shaped prompt (e.g. one
-		// starting with "-") as an option, which could otherwise override
-		// the pinned --permission-mode auto.
-		args = append(args, "--", opts.Prompt)
-	}
+	args = appendPrompt(args, opts.Prompt)
 
 	pid, watch, err := m.launchPTY(binary, args, resolveSpawnEnv(row), opts.Cwd, "")
 	if err != nil {

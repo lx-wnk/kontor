@@ -43,7 +43,7 @@ To re-trigger the first-run onboarding flow (e.g. to test it) once you've alread
 ```bash
 pnpm build          # build the Vue SPA (embedded into the binary via go:embed)
 task build          # compile → bin/kontor
-DASHBOARD_JWT_SECRET=<32+ chars> ./bin/agent-dashboard serve
+KONTOR_JWT_SECRET=<32+ chars> ./bin/kontor serve
 ```
 
 Build the SPA **before** the binary — `go:embed` bakes the compiled frontend into `bin/kontor`, so the result is self-contained (no Node.js at runtime). Deploy by copying the binary. End users do not build from source; see [docs/guides/install.md](docs/guides/install.md) for binary and Docker installs.

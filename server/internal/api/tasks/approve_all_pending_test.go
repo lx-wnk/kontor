@@ -34,6 +34,7 @@ func (c *requeueCapture) RequeueForUser(_ context.Context, taskID, _ string) (*e
 	c.taskID = taskID
 	return &ent.StageRun{ID: taskID + "-requeued"}, nil
 }
+func (c *requeueCapture) StopTask(context.Context, string) error                   { return nil }
 func (c *requeueCapture) NotifyTaskTerminated(_ context.Context, _, _ string)      {}
 func (c *requeueCapture) InvalidateConfigCache()                                   {}
 func (c *requeueCapture) ClearStalePendingPermissions(_ context.Context, _ string) {}

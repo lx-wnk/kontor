@@ -189,6 +189,11 @@ describe('agentTriageBand all-clear state', () => {
     expect(line.classes().join(' ')).not.toMatch(/bg-success-soft|border-success-line/)
   })
 
+  it('claims nothing when something outside the band waits or is not loaded', () => {
+    const w = mount(AgentTriageBand, { props: { agents: [], permissionItems: [], hideAllClear: true } })
+    expect(w.find('[data-testid="triage-all-clear"]').exists()).toBe(false)
+  })
+
   it('drops the all-clear line as soon as an agent needs attention', () => {
     const w = mountBand(makeAgent({ pendingToolUse: toolUse({ tool: 'Bash', pattern: 'ls', id: 'tu_1' }) }))
     expect(w.find('[data-testid="triage-all-clear"]').exists()).toBe(false)

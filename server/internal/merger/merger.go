@@ -318,6 +318,22 @@ func (m *Merger) GetAgents(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent
 	return agents, err
 }
 
+// RunningSessionIDs returns the sessions a live process holds right now; a
+// finished agent's card is not one of them.
+func (m *Merger) RunningSessionIDs(ctx context.Context) (map[string]bool, error) {
+	agents, err := m.GetAgents(ctx, GetAgentsOpts{})
+	if err != nil {
+		return nil, err
+	}
+	ids := make(map[string]bool, len(agents))
+	for _, a := range agents {
+		if a.Status != sdk.AgentStatusFinished {
+			ids[a.SessionID] = true
+		}
+	}
+	return ids, nil
+}
+
 // roster builds the agents and, per session id, the session's raw note touches.
 func (m *Merger) roster(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent, map[string][]parser.NoteTouch, error) {
 	processes, err := m.scan(ctx)

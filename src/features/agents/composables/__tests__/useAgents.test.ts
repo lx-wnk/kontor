@@ -1,22 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
-
-// Minimal EventSource stub to prevent actual network calls.
-class MockEventSource {
-  static instances: MockEventSource[] = []
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 0
-
-  constructor(public url: string) {
-    MockEventSource.instances.push(this)
-  }
-
-  close() {
-    this.readyState = 2
-  }
-}
+import { MockEventSource } from '@/test/mockEventSource'
 
 // Provide a minimal localStorage stub.
 const store: Record<string, string> = {}
@@ -123,7 +108,7 @@ describe('useAgents costTrend', () => {
     const { result, wrapper } = withSetup(() => useAgents.useAgents({ autoStart: true }))
     await flushPromises()
     const es = MockEventSource.instances[0]
-    const frame = (...agents: object[]) => es.onmessage?.({ data: JSON.stringify({ agents: agents.map(a => ({ tokenUsage: {}, ...a })) }) } as MessageEvent)
+    const frame = (...agents: object[]) => es.emit('agents', { agents: agents.map(a => ({ tokenUsage: {}, ...a })) })
     frame({ sessionId: 'a', costEstimate: 5 }, { sessionId: 'b', costEstimate: 1 })
     frame({ sessionId: 'a', costEstimate: 0, costUnknown: true }, { sessionId: 'b', costEstimate: 2 })
     frame({ sessionId: 'a', costEstimate: 0, costUnknown: true }, { sessionId: 'b', costEstimate: 2 })
@@ -154,7 +139,7 @@ describe('useAgents pendingCapabilityDecisions', () => {
     result.pendingCapabilityDecisions.value = [{ id: 'cap-1' } as any]
 
     const es = MockEventSource.instances[0]
-    es.onmessage?.({ data: JSON.stringify({ agents: [], trend: [] }) } as MessageEvent)
+    es.emit('agents', { agents: [], trend: [] })
 
     expect(result.pendingCapabilityDecisions.value).toEqual([])
     wrapper.unmount()

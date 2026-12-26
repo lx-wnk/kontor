@@ -65,7 +65,8 @@ vi.mock('@/composables/useSpawners', () => ({
   useSpawners: () => ({ spawners: ref([]) }),
 }))
 
-vi.mock('@/features/pipeline/composables/useTasks', () => ({
+vi.mock('@/features/pipeline/composables/useTasks', async () => ({
+  taskSyncs: (await import('vue')).ref(0),
   fetchStageRuns: vi.fn().mockResolvedValue([]),
   fetchTaskPermissions: vi.fn().mockResolvedValue([]),
   fetchPendingPermissionRequests: vi.fn().mockResolvedValue([]),

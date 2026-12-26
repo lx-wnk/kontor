@@ -48,6 +48,12 @@ func (o *PipelineOrchestrator) SweepRequeueableRunsForTest(ctx context.Context) 
 	return o.sweepRequeueableRuns(ctx)
 }
 
+// RecoverForTest runs the startup recovery.
+func (o *PipelineOrchestrator) RecoverForTest(ctx context.Context) { o.recoverRunningStageRuns(ctx) }
+
+// TickForTest runs one orchestrator tick.
+func (o *PipelineOrchestrator) TickForTest(ctx context.Context) error { return o.tick(ctx) }
+
 // SweepOrphanRunsForTest exposes sweepOrphanRuns for testing.
 func (o *PipelineOrchestrator) SweepOrphanRunsForTest(ctx context.Context, allRunning []*ent.StageRun) error {
 	return o.sweepOrphanRuns(ctx, allRunning)

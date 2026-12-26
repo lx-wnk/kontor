@@ -90,6 +90,11 @@ func Pid(v int) predicate.StageRun {
 	return predicate.StageRun(sql.FieldEQ(FieldPid, v))
 }
 
+// PidStart applies equality check predicate on the "pid_start" field. It's identical to PidStartEQ.
+func PidStart(v string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldEQ(FieldPidStart, v))
+}
+
 // Status applies equality check predicate on the "status" field. It's identical to StatusEQ.
 func Status(v string) predicate.StageRun {
 	return predicate.StageRun(sql.FieldEQ(FieldStatus, v))
@@ -483,6 +488,81 @@ func PidIsNil() predicate.StageRun {
 // PidNotNil applies the NotNil predicate on the "pid" field.
 func PidNotNil() predicate.StageRun {
 	return predicate.StageRun(sql.FieldNotNull(FieldPid))
+}
+
+// PidStartEQ applies the EQ predicate on the "pid_start" field.
+func PidStartEQ(v string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldEQ(FieldPidStart, v))
+}
+
+// PidStartNEQ applies the NEQ predicate on the "pid_start" field.
+func PidStartNEQ(v string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldNEQ(FieldPidStart, v))
+}
+
+// PidStartIn applies the In predicate on the "pid_start" field.
+func PidStartIn(vs ...string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldIn(FieldPidStart, vs...))
+}
+
+// PidStartNotIn applies the NotIn predicate on the "pid_start" field.
+func PidStartNotIn(vs ...string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldNotIn(FieldPidStart, vs...))
+}
+
+// PidStartGT applies the GT predicate on the "pid_start" field.
+func PidStartGT(v string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldGT(FieldPidStart, v))
+}
+
+// PidStartGTE applies the GTE predicate on the "pid_start" field.
+func PidStartGTE(v string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldGTE(FieldPidStart, v))
+}
+
+// PidStartLT applies the LT predicate on the "pid_start" field.
+func PidStartLT(v string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldLT(FieldPidStart, v))
+}
+
+// PidStartLTE applies the LTE predicate on the "pid_start" field.
+func PidStartLTE(v string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldLTE(FieldPidStart, v))
+}
+
+// PidStartContains applies the Contains predicate on the "pid_start" field.
+func PidStartContains(v string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldContains(FieldPidStart, v))
+}
+
+// PidStartHasPrefix applies the HasPrefix predicate on the "pid_start" field.
+func PidStartHasPrefix(v string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldHasPrefix(FieldPidStart, v))
+}
+
+// PidStartHasSuffix applies the HasSuffix predicate on the "pid_start" field.
+func PidStartHasSuffix(v string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldHasSuffix(FieldPidStart, v))
+}
+
+// PidStartIsNil applies the IsNil predicate on the "pid_start" field.
+func PidStartIsNil() predicate.StageRun {
+	return predicate.StageRun(sql.FieldIsNull(FieldPidStart))
+}
+
+// PidStartNotNil applies the NotNil predicate on the "pid_start" field.
+func PidStartNotNil() predicate.StageRun {
+	return predicate.StageRun(sql.FieldNotNull(FieldPidStart))
+}
+
+// PidStartEqualFold applies the EqualFold predicate on the "pid_start" field.
+func PidStartEqualFold(v string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldEqualFold(FieldPidStart, v))
+}
+
+// PidStartContainsFold applies the ContainsFold predicate on the "pid_start" field.
+func PidStartContainsFold(v string) predicate.StageRun {
+	return predicate.StageRun(sql.FieldContainsFold(FieldPidStart, v))
 }
 
 // StatusEQ applies the EQ predicate on the "status" field.

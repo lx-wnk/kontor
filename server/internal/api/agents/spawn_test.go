@@ -603,6 +603,8 @@ func TestSpawn_CustomAdapter_ChannelArgOverride(t *testing.T) {
 	if captured == nil {
 		t.Fatal("execStart not invoked")
 	}
+	assert.Equal(t, []string{"--", "do thing"}, captured.Args[len(captured.Args)-2:],
+		"flags after the -- terminator would be read as prompt text, got args %v", captured.Args)
 	// The flag name from adapter_config["channel_arg"] should be present
 	// immediately before the config path.
 	found := false
@@ -763,6 +765,10 @@ func TestSpawn_AdditionalDirs_InjectedForMultiFolderProject(t *testing.T) {
 		"expected --add-dir %s in args %v", shared, captured.Args)
 	assert.True(t, containsFlag(captured.Args, "--add-dir", docs),
 		"expected --add-dir %s in args %v", docs, captured.Args)
+
+	// --add-dir takes several values, so without a terminator it swallows the prompt.
+	assert.Equal(t, []string{"--", "do thing"}, captured.Args[len(captured.Args)-2:],
+		"the prompt must follow a -- terminator, got args %v", captured.Args)
 
 	// cwd itself must NOT appear as --add-dir
 	for i := 0; i+1 < len(captured.Args); i++ {
@@ -1404,9 +1410,7 @@ func TestBuildSpawnArgs_InteractivePositionalPrompt(t *testing.T) {
 			t.Fatal("must not pass -p (interactive mode)")
 		}
 	}
-	if args[len(args)-1] != "hello world" {
-		t.Errorf("last arg = %q, want the prompt positional", args[len(args)-1])
-	}
+	assert.NotContains(t, args, "hello world", "the caller appends the prompt after its own flags")
 }
 
 // A fresh spawn must name its own session. Without it, a second agent in a

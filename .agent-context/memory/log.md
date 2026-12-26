@@ -20,3 +20,4 @@
 - (2026-12-16) AskUserQuestion answer card (ACP form elicitation + armed PreToolUse hook, ADR-0018) and the sha256-verified claude-agent-acp binary installer shipped on claude/friendly-bardeen-gtex0s.
 - (2026-12-16) Before v0.1.0: hooks installable from Settings (questions-only bridge under auth=none), daily update check + installer self-update (ADR-0019), release notes from CHANGELOG.md via scripts/release-notes.sh.
 - (2026-12-16) Reviewed 13 shared app/UI videos (3 region-blocked); rules saved as skill `app-quality-rules`; applied upload byte sniffing and dvh heights.
+- (2026-12-26) v0.4.0-rc.3 work: seven reviewed streams (config, history, time, pipeline, cost, streams, needs-you) after the full review and competitor test; ADR-0023 to ADR-0027. rc.4 = act from one list, rc.5 = the way after a run.

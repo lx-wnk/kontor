@@ -49,8 +49,14 @@ type CreateStageRunInput struct {
 }
 
 type UpdateStageRunInput struct {
-	Status              *string
-	PID                 *int
+	// IfStatus, when set, writes only while the run has one of these statuses;
+	// otherwise the update fails like one for a missing run (ent.IsNotFound).
+	IfStatus []string
+
+	Status *string
+	PID    *int
+	// PIDStart is proc.StartToken(PID), written along with PID.
+	PIDStart            *string
 	PIDClear            bool
 	SessionID           *string
 	Output              map[string]any
@@ -115,7 +121,8 @@ func (r *entStageRunRepo) GetByID(ctx context.Context, id string) (*ent.StageRun
 func (r *entStageRunRepo) GetBySessionID(ctx context.Context, sessionID string) (*ent.StageRun, error) {
 	sr, err := r.client.StageRun.Query().
 		Where(stagerun.SessionID(sessionID)).
-		Only(ctx)
+		Order(stagerun.ByCreatedAt(sql.OrderDesc())).
+		First(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("stagerun.GetBySessionID: %w", err)
 	}
@@ -128,6 +135,7 @@ func (r *entStageRunRepo) ListBySessionIDs(ctx context.Context, sessionIDs []str
 	}
 	runs, err := r.client.StageRun.Query().
 		Where(stagerun.SessionIDIn(sessionIDs...)).
+		Order(stagerun.ByCreatedAt()).
 		All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("stagerun.ListBySessionIDs: %w", err)
@@ -194,13 +202,21 @@ func (r *entStageRunRepo) ListPending(ctx context.Context) ([]*ent.StageRun, err
 
 func (r *entStageRunRepo) Update(ctx context.Context, id string, in UpdateStageRunInput) (*ent.StageRun, error) {
 	q := r.client.StageRun.UpdateOneID(id)
+	if len(in.IfStatus) > 0 {
+		q = q.Where(stagerun.StatusIn(in.IfStatus...))
+	}
 	if in.Status != nil {
 		q = q.SetStatus(*in.Status)
 	}
 	if in.PIDClear {
-		q = q.ClearPid()
+		q = q.ClearPid().ClearPidStart()
 	} else if in.PID != nil {
 		q = q.SetPid(*in.PID)
+		if in.PIDStart != nil {
+			q = q.SetPidStart(*in.PIDStart)
+		} else {
+			q = q.ClearPidStart() // a pid without its token must not keep the previous one
+		}
 	}
 	if in.SessionID != nil {
 		q = q.SetSessionID(*in.SessionID)

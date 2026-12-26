@@ -1,12 +1,14 @@
 package merger
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
 
 	"github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/parser"
+	"github.com/lx-wnk/kontor/server/internal/scanner"
 )
 
 func newTestTracker(sessions map[string]*parser.SessionData) *staleTracker {
@@ -114,5 +116,22 @@ func TestStaleTracker_FinishedAgentCarriesRecentNotes(t *testing.T) {
 	stale := tr.buildStale(map[int]bool{}, 0, rootRelative, nil)
 	if len(stale) != 1 || len(stale[0].RecentNotes) != 1 || stale[0].RecentNotes[0].Path != "a.md" {
 		t.Fatalf("want one finished agent carrying a.md, got %+v", stale)
+	}
+}
+
+func TestRunningSessionIDs_LeavesOutFinishedAgents(t *testing.T) {
+	const live = "11111111-2222-3333-4444-555555555555"
+	m := New(WithScanFn(func(context.Context) ([]scanner.ProcessInfo, error) {
+		return []scanner.ProcessInfo{{PID: 7, CWD: t.TempDir(), Command: "claude --session-id " + live}}, nil
+	}))
+	m.tracker = newTestTracker(map[string]*parser.SessionData{"/p/s1.jsonl": {SessionID: "s1", LastActivity: time.Now()}})
+	m.tracker.record(42, liveSnapshot{sessionID: "s1", path: "/p/s1.jsonl"})
+
+	ids, err := m.RunningSessionIDs(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 1 || !ids[live] {
+		t.Fatalf("running = %v, want only %s", ids, live)
 	}
 }

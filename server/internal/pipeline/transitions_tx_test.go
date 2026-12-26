@@ -11,6 +11,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/stretchr/testify/require"
 
+	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
@@ -74,7 +75,7 @@ func TestApplyTransition_CommitFails_PostCommitEffectsDoNotFire(t *testing.T) {
 		PermissionRepo: repo.NewPermissionRepo(c),
 		AuditRepo:      repo.NewAuditEventRepo(c),
 		ConfigRepo:     repo.NewPipelineConfigRepo(c),
-		Client:         faultyClient,
+		Client:         db.WriteClient{Client: faultyClient},
 		OnTaskChanged:  events.record,
 	})
 	require.NoError(t, err)
@@ -141,7 +142,7 @@ func TestApplyTransition_CommitSucceeds_ClosuresRunAfterCommitBeforeBroadcast(t 
 		AuditRepo:      repo.NewAuditEventRepo(c),
 		ConfigRepo:     repo.NewPipelineConfigRepo(c),
 		DepRepo:        depRepo,
-		Client:         c,
+		Client:         db.WriteClient{Client: c},
 		OnTaskChanged:  events.record,
 	})
 	require.NoError(t, err)
@@ -275,7 +276,7 @@ func TestApplyTransition_DoneCommits_RevokesTheCompletedRun(t *testing.T) {
 		PermissionRepo:    repo.NewPermissionRepo(c),
 		AuditRepo:         repo.NewAuditEventRepo(c),
 		ConfigRepo:        repo.NewPipelineConfigRepo(c),
-		Client:            c,
+		Client:            db.WriteClient{Client: c},
 		RevokeTaskAPIKeys: revokes.revoke,
 	})
 	require.NoError(t, err)
@@ -327,7 +328,7 @@ func TestApplyTransition_CommitFails_DoesNotRevoke(t *testing.T) {
 		PermissionRepo:    repo.NewPermissionRepo(c),
 		AuditRepo:         repo.NewAuditEventRepo(c),
 		ConfigRepo:        repo.NewPipelineConfigRepo(c),
-		Client:            faultyClient,
+		Client:            db.WriteClient{Client: faultyClient},
 		RevokeTaskAPIKeys: revokes.revoke,
 	})
 	require.NoError(t, err)

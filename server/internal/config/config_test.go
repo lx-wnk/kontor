@@ -1,10 +1,16 @@
 package config
 
 import (
+	"bytes"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
+	"regexp"
+	"strings"
 	"testing"
 
+	"github.com/joho/godotenv"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -65,7 +71,7 @@ func TestLoad_JWTSecretTooShort(t *testing.T) {
 
 	_, err := Load("")
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "DASHBOARD_JWT_SECRET must be at least 32 characters")
+	assert.Contains(t, err.Error(), "KONTOR_JWT_SECRET must be at least 32 characters")
 }
 
 func TestLoad_JWTSecretExactly32Chars(t *testing.T) {
@@ -108,8 +114,8 @@ func TestLoad_NonLoopbackHost_RefusesBootWithoutOptIn(t *testing.T) {
 
 	_, err := Load("")
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "DASHBOARD_HOST=")
-	assert.Contains(t, err.Error(), "DASHBOARD_REMOTES_ENABLED=true")
+	assert.Contains(t, err.Error(), "KONTOR_HOST=")
+	assert.Contains(t, err.Error(), "KONTOR_REMOTES_ENABLED=true")
 }
 
 func TestLoad_NonLoopbackHost_AllowsBootWhenOptedIn(t *testing.T) {
@@ -251,4 +257,131 @@ func TestDefaults_KeepsAnExistingDatabaseUnderItsOldName(t *testing.T) {
 	require.NoError(t, os.WriteFile(old, []byte("not really sqlite"), 0o600))
 	assert.Equal(t, old, Defaults().DBPath,
 		"an existing database keeps being used under the name it already has")
+}
+
+// loadDotEnvFile writes content as .env into a fresh working directory with a
+// fresh HOME, runs Load there, and unsets what godotenv put into the process.
+func loadDotEnvFile(t *testing.T, content string) (Config, string) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Chdir(t.TempDir())
+	require.NoError(t, os.WriteFile(".env", []byte(content), 0o600))
+	vars, err := godotenv.Unmarshal(content)
+	require.NoError(t, err)
+	for name := range vars {
+		t.Setenv(name, "") // restores the previous state after the test
+		require.NoError(t, os.Unsetenv(name))
+	}
+
+	cfg, err := Load("")
+	require.NoError(t, err)
+	return cfg, home
+}
+
+// The guide's first step is `cp .env.dist .env`: unchanged, that file must leave
+// every default in place, and every variable in it must be one the server reads.
+func TestLoad_EnvDist(t *testing.T) {
+	raw, err := os.ReadFile("../../../.env.dist")
+	require.NoError(t, err)
+
+	t.Run("copied as is", func(t *testing.T) {
+		vars, err := godotenv.Unmarshal(string(raw))
+		require.NoError(t, err)
+		assert.Empty(t, vars, "every value in the template is optional and must be commented out")
+
+		cfg, home := loadDotEnvFile(t, string(raw))
+		assert.Equal(t, filepath.Join(home, ".claude", "kontor-tasks.db"), cfg.DBPath)
+	})
+
+	t.Run("every value uncommented", func(t *testing.T) {
+		all := regexp.MustCompile(`(?m)^# ([A-Z_]+=)`).ReplaceAllString(string(raw), "$1")
+		cfg, home := loadDotEnvFile(t, all)
+		assert.Equal(t, "127.0.0.1", cfg.Host)
+		assert.Equal(t, 13120, cfg.Port)
+		assert.Equal(t, filepath.Join(home, ".claude", "kontor-tasks.db"), cfg.DBPath)
+		assert.Equal(t, filepath.Join(home, "kontor-worktrees"), cfg.WorktreeRoot)
+
+		read := map[string]bool{
+			// Read outside Config: secretbox.MasterKeyEnv and the LookupEnv callers.
+			"KONTOR_SECRET_KEY": true, "KONTOR_CLAUDE_CONFIG_DIRS": true, "KONTOR_ANTHROPIC_SPAWNER_CMD": true,
+			"VITE_GITHUB_ORG": true,
+		}
+		for _, f := range reflect.VisibleFields(reflect.TypeFor[Config]()) {
+			read[EnvPrefix+strings.ToUpper(f.Tag.Get("koanf"))] = true
+		}
+		vars, err := godotenv.Unmarshal(all)
+		require.NoError(t, err)
+		require.NotEmpty(t, vars)
+		for name := range vars {
+			assert.True(t, read[name], "%s is in .env.dist but nothing reads it", name)
+		}
+	})
+}
+
+func TestLoad_ExpandsTildeInPathSettings(t *testing.T) {
+	cfg, home := loadDotEnvFile(t, "KONTOR_DB_PATH=~/x/tasks.db\nKONTOR_PLUGIN_DIR=~/plugins\nKONTOR_PROVIDER_DIR=~/providers\nKONTOR_WORKTREE_ROOT=~/wt\n")
+	assert.Equal(t, filepath.Join(home, "x", "tasks.db"), cfg.DBPath)
+	assert.Equal(t, filepath.Join(home, "plugins"), cfg.PluginDir)
+	assert.Equal(t, filepath.Join(home, "providers"), cfg.ProviderDir)
+	assert.Equal(t, filepath.Join(home, "wt"), cfg.WorktreeRoot)
+}
+
+// An empty path would make SQLite open a temporary database and lose everything
+// written to it on exit.
+func TestLoad_EmptyDBPathMeansDefault(t *testing.T) {
+	cfg, home := loadDotEnvFile(t, "DASHBOARD_DB_PATH=\n")
+	assert.Equal(t, filepath.Join(home, ".claude", "kontor-tasks.db"), cfg.DBPath)
+}
+
+// An empty KONTOR_DB_PATH is "not set": the next source decides.
+func TestLoad_EmptyDBPathDoesNotHideOtherSources(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	t.Setenv("KONTOR_DB_PATH", "")
+	require.NoError(t, os.WriteFile("c.json", []byte(`{"db_path":"/from/file.db"}`), 0o600))
+
+	cfg, err := Load("c.json")
+	require.NoError(t, err)
+	assert.Equal(t, "/from/file.db", cfg.DBPath)
+
+	t.Setenv("DASHBOARD_DB_PATH", "/from/old-prefix.db")
+	cfg, err = Load("")
+	require.NoError(t, err)
+	assert.Equal(t, "/from/old-prefix.db", cfg.DBPath)
+}
+
+// Earlier versions created ./~/.claude/dashboard-tasks.db from the old
+// .env.dist. The database there must be reported and left alone.
+func TestLoad_WarnsAboutDatabaseInLiteralTildeFolder(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	t.Setenv("DASHBOARD_DB_PATH", "~/.claude/dashboard-tasks.db")
+	stray := filepath.Join("~", ".claude", "dashboard-tasks.db")
+	require.NoError(t, os.MkdirAll(filepath.Dir(stray), 0o700))
+	require.NoError(t, os.WriteFile(stray, []byte("tasks"), 0o600))
+
+	var log bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	_, err := Load("")
+	require.NoError(t, err)
+	abs, err := filepath.Abs(stray)
+	require.NoError(t, err)
+	assert.Contains(t, log.String(), abs)
+	kept, err := os.ReadFile(stray)
+	require.NoError(t, err)
+	assert.Equal(t, "tasks", string(kept))
+}
+
+func TestLookupEnv_PrefersKontorPrefixAndFallsBackToDashboard(t *testing.T) {
+	t.Setenv("DASHBOARD_CLAUDE_CONFIG_DIRS", "old")
+	v, ok := LookupEnv("CLAUDE_CONFIG_DIRS")
+	assert.True(t, ok)
+	assert.Equal(t, "old", v)
+	t.Setenv("KONTOR_CLAUDE_CONFIG_DIRS", "new")
+	v, _ = LookupEnv("CLAUDE_CONFIG_DIRS")
+	assert.Equal(t, "new", v)
 }

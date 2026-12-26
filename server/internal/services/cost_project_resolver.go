@@ -105,6 +105,9 @@ func (r *CostProjectResolver) Resolve(ctx context.Context, cwd string) (string, 
 	if cwd == "" {
 		return "", ""
 	}
+	// The result is cached for the process: a caller that gives up (an aborted
+	// request) must not turn into a wrong project for everyone after it.
+	ctx = context.WithoutCancel(ctx)
 
 	r.mu.Lock()
 	if v, ok := r.cache[cwd]; ok {
@@ -112,29 +115,32 @@ func (r *CostProjectResolver) Resolve(ctx context.Context, cwd string) (string, 
 		return v[0], v[1]
 	}
 	r.ensureFoldersLocked(ctx)
-	folders := r.folders0
+	folders, complete := r.folders0, r.loaded
 	r.mu.Unlock()
 
 	path, name := resolveUncached(ctx, cwd, folders)
 
-	r.mu.Lock()
-	r.cache[cwd] = [2]string{path, name}
-	r.mu.Unlock()
+	if complete { // without the folder list this may be the wrong tier
+		r.mu.Lock()
+		r.cache[cwd] = [2]string{path, name}
+		r.mu.Unlock()
+	}
 	return path, name
 }
 
-// ensureFoldersLocked loads the dashboard folder list once. Caller holds r.mu.
+// ensureFoldersLocked loads the dashboard folder list once; a failed load is
+// tried again on the next call. Caller holds r.mu.
 func (r *CostProjectResolver) ensureFoldersLocked(ctx context.Context) {
 	if r.loaded || r.folders == nil {
 		r.loaded = true
 		return
 	}
-	r.loaded = true
 	rows, err := r.folders.ListAll(ctx)
 	if err != nil {
 		return // leave folders0 empty; resolution falls through to git/basename
 	}
 	r.folders0 = NewProjectFolderIndex(rows)
+	r.loaded = true
 }
 
 // resolveUncached applies the three-tier precedence for a single cwd.

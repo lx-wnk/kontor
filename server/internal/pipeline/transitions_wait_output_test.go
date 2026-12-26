@@ -3,6 +3,7 @@ package pipeline_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -129,4 +130,40 @@ func TestWaitUserTransition_LeavingAwaitingUserClearsWaitReason(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "failed", got.Status)
 	require.Nil(t, got.WaitReason, "a run that left awaiting_user must not keep its wait reason")
+}
+
+// The needs-you list shows since when a task waits. Without an end time only the
+// start of the run is known, so a two-hour review read as two hours of waiting.
+func TestWaitUserTransition_RecordsWhenTheAgentStopped(t *testing.T) {
+	ctx := context.Background()
+	orch, taskRepo, srRepo := makeOrchestratorFull(t)
+
+	for _, agentDone := range []bool{true, false} {
+		slug := "wait-ended"
+		if !agentDone {
+			slug = "wait-alive"
+		}
+		task, err := taskRepo.Create(ctx, repo.CreateTaskInput{
+			Slug: slug, Title: "t", Cwd: "/tmp", CurrentStage: "self_review",
+			Priority: "medium", MaxIterations: 3,
+		})
+		require.NoError(t, err)
+		sr, err := srRepo.Create(ctx, repo.CreateStageRunInput{TaskID: task.ID, Stage: "self_review", SessionName: slug})
+		require.NoError(t, err)
+		started := time.Now().Add(-2 * time.Hour)
+		sr, err = srRepo.Update(ctx, sr.ID, repo.UpdateStageRunInput{Status: strPtr("running"), StartedAt: &started})
+		require.NoError(t, err)
+
+		_, err = orch.ApplyTransitionForTest(ctx, task, sr, pipeline.WaitUserTransition{Reason: "review cycle limit (3) reached", AgentDone: agentDone})
+		require.NoError(t, err)
+
+		got, err := srRepo.GetByID(ctx, sr.ID)
+		require.NoError(t, err)
+		if !agentDone {
+			require.Nil(t, got.EndedAt, "a live agent has not ended")
+			continue
+		}
+		require.NotNil(t, got.EndedAt)
+		require.WithinDuration(t, time.Now(), *got.EndedAt, time.Minute)
+	}
 }

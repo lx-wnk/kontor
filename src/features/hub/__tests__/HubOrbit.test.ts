@@ -47,7 +47,6 @@ function mountOrbit(level: HubLevel, { showSectorNames = true, sectorPoints = DE
       agents: ORBIT_AGENTS,
       level,
       running: 3,
-      waiting: 1,
       needsYou: 2,
       coreTitle: 'Open Kontor (idle)',
       coreDisabled,
@@ -69,7 +68,8 @@ describe('hubOrbit', () => {
   it('draws the core, one button per agent and one per sector at the overview level', async () => {
     const w = mountOrbit(0)
     const core = w.get('[data-testid="hub-core"]')
-    expect(core.text()).toContain('3 running · 1 need you')
+    // One needs-you number, the queue's: a second count of agents alone contradicted it.
+    expect(core.text()).toMatch(/3 running\s*2 in the needs-you queue/)
     expect(w.get('[data-testid="hub-core-needs-you"]').text()).toContain('2')
     expect(core.attributes('style')).toContain('translate(500px, 500px)')
     expect(w.get('[data-testid="hub-agent-1"]').attributes('aria-label')).toBe('Kontor Hub, Working')

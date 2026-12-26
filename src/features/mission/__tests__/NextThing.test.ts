@@ -2,11 +2,13 @@ import type { NextThing as NextThingItem } from '../composables/useNextThing'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { runAction } from '@/composables/useRunAction'
 import { useAgents, useCapabilityDecisions } from '@/features/agents'
 import { resolvePermissionRequest } from '@/features/pipeline'
 import { sendQuestionAnswer } from '@/utils/answerQuestion'
 import NextThing from '../components/NextThing.vue'
 
+vi.mock('@/composables/useRunAction', () => ({ runAction: vi.fn() }))
 vi.mock('@/features/pipeline', () => ({ resolvePermissionRequest: vi.fn() }))
 vi.mock('@/utils/answerQuestion', () => ({ sendQuestionAnswer: vi.fn() }))
 vi.mock('@/features/agents', () => ({
@@ -356,4 +358,117 @@ describe('nextThing row variant', () => {
     expect(w.emitted('open')).toEqual([['t1']])
     expect(w.get('[data-testid="mission-open"]').text()).toBe('Review plan')
   })
+})
+
+describe('a pipeline task that stopped', () => {
+  const failed: NextThingItem = {
+    kind: 'task_failed',
+    key: 'task:t1',
+    since: '2026-12-26T09:00:00Z',
+    taskId: 't1',
+    taskTitle: 'Ship it',
+    projectName: 'Repo',
+    stage: 'Finalization',
+    title: 'Ship it',
+    detail: 'Failed: git push failed',
+    action: 'retry',
+    why: 'w',
+  }
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  for (const variant of ['row', undefined] as const) {
+    it(`shows the reason and retries through the existing action (${variant ?? 'full'})`, async () => {
+      vi.mocked(runAction).mockReset().mockResolvedValue()
+      const w = mount(NextThing, { props: { next: failed, variant }, global: { stubs } })
+      expect(w.get('[data-testid="mission-detail"]').text()).toBe('Failed: git push failed')
+      expect(w.get('[data-testid="needs-you-put-away"]').attributes('aria-label')).toBe('Put away until the task stops again')
+      await w.get('[data-testid="mission-task-action"]').trigger('click')
+      expect(runAction).not.toHaveBeenCalled() // still guarded
+      await vi.advanceTimersByTimeAsync(500)
+      await w.get('[data-testid="mission-task-action"]').trigger('click')
+      expect(runAction).toHaveBeenCalledWith('t1', 'retry')
+      expect(w.emitted('resolved')).toHaveLength(1)
+      await w.get('[data-testid="mission-open"]').trigger('click')
+      expect(w.emitted('open')).toEqual([['t1']])
+      w.unmount()
+    })
+  }
+
+  it('says why when the server refuses, and offers only Open task without an action', async () => {
+    vi.mocked(runAction).mockReset().mockRejectedValue(new Error('task could not progress'))
+    const w = mount(NextThing, { props: { next: failed, variant: 'row' }, global: { stubs } })
+    await vi.advanceTimersByTimeAsync(500)
+    await w.get('[data-testid="mission-task-action"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(w.get('[data-testid="mission-problem"]').text()).toBe('task could not progress')
+    expect(w.emitted('resolved')).toBeUndefined()
+    await w.setProps({ next: { ...failed, action: undefined } })
+    expect(w.find('[data-testid="mission-task-action"]').exists()).toBe(false)
+    expect(w.get('[data-testid="mission-open"]').text()).toBe('Open task')
+    w.unmount()
+  })
+})
+
+describe('an agent stopped at a permission prompt', () => {
+  const held = (id: string, over = {}) => ({ id, tool: 'Bash', pattern: 'npm publish', requestedAt: '2026-12-26T09:00:00Z', ...over })
+  const blocked: NextThingItem = {
+    kind: 'blocked',
+    key: 'blocked:s1',
+    since: '2026-12-26T09:00:00Z',
+    taskId: '',
+    taskTitle: 'Repo',
+    projectName: 'Repo',
+    stage: '',
+    sessionId: 's1',
+    held: held('h1'),
+    title: 'Bash(npm publish)',
+    why: 'w',
+  }
+  const fetchMock = vi.fn()
+  beforeEach(() => {
+    vi.useFakeTimers()
+    fetchMock.mockReset().mockResolvedValue({ ok: true, status: 200 })
+    vi.stubGlobal('fetch', fetchMock)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  for (const variant of ['row', undefined] as const) {
+    it(`answers the held call, and guards the one that takes its place (${variant ?? 'full'})`, async () => {
+      const w = mount(NextThing, { props: { next: blocked, variant }, global: { stubs } })
+      await vi.advanceTimersByTimeAsync(500)
+      await w.get('[data-testid="mission-held-allow"]').trigger('click')
+      expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ id: 'h1', decision: 'allow' })
+      await vi.advanceTimersByTimeAsync(0)
+      await w.setProps({ next: { ...blocked, held: held('h2') } })
+      await w.get('[data-testid="mission-held-allow"]').trigger('click')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(500)
+      await w.get('[data-testid="mission-held-deny"]').trigger('click')
+      expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).toEqual({ id: 'h2', decision: 'deny' })
+      w.unmount()
+    })
+
+    it(`offers no Allow against the user's own deny rule (${variant ?? 'full'})`, () => {
+      const w = mount(NextThing, { props: { next: { ...blocked, held: held('h1', { deniedBy: 'Bash(npm *)' }) }, variant }, global: { stubs } })
+      expect(w.find('[data-testid="mission-held-allow"]').exists()).toBe(false)
+      expect(w.find('[data-testid="mission-held-deny"]').exists()).toBe(true)
+      w.unmount()
+    })
+
+    it(`only opens the agent when the prompt is in its terminal (${variant ?? 'full'})`, async () => {
+      const selectAgent = vi.fn()
+      const a = { sessionId: 's1' }
+      vi.mocked(useAgents).mockReturnValue({ agents: ref([a]), selectAgent } as never)
+      const w = mount(NextThing, { props: { next: { ...blocked, held: undefined }, variant }, global: { stubs } })
+      expect(w.find('[data-testid="mission-held-allow"]').exists()).toBe(false)
+      expect(w.find('[data-testid="mission-held-deny"]').exists()).toBe(false)
+      await w.get('[data-testid="mission-open-agent"]').trigger('click')
+      expect(selectAgent).toHaveBeenCalledWith(a)
+      w.unmount()
+    })
+  }
 })

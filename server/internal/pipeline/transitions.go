@@ -13,14 +13,15 @@ import (
 
 // applyTransition executes a stage transition. When a Client is available it
 // wraps all DB writes in a single SQLite transaction to prevent torn state on
-// mid-write crashes or context cancellations.
+// mid-write crashes or context cancellations. The transaction reads before it
+// writes, hence the write client; nothing inside it may write through another one.
 func (o *PipelineOrchestrator) applyTransition(ctx context.Context, task *ent.Task, sr *ent.StageRun, t StageTransition) (result *ent.StageRun, retErr error) {
 	if nt, ok := t.(NextTransition); ok {
 		if reason := StageKindViolation(task.Kind, nt.Stage); reason != "" {
 			t = FailTransition{Reason: reason}
 		}
 	}
-	if o.opts.Client != nil {
+	if o.opts.Client.Client != nil {
 		tx, err := o.opts.Client.Tx(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("applyTransition.beginTx: %w", err)
@@ -94,6 +95,13 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 	var updatedRunID string
 	var newRunID string
 	var postCommit []func()
+
+	// Callers decide on a snapshot; a cancel that landed since then stands.
+	if run, err := srRepo.GetByID(ctx, sr.ID); err != nil {
+		return nil, nil, nil, fmt.Errorf("applyTransition.%s.getRun: %w", transitionKindName(t), err)
+	} else if run.Status == "cancelled" {
+		return nil, nil, nil, fmt.Errorf("applyTransition.%s: stage run %s is already cancelled", transitionKindName(t), sr.ID)
+	}
 
 	if resumesWork(t) {
 		current, err := taskRepo.GetByID(ctx, task.ID)
@@ -192,6 +200,9 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 			Output:   tr.Output,
 			PIDClear: tr.AgentDone, // clear dead PID so the awaiting_user reaper does not immediately re-fail
 		}
+		if tr.AgentDone {
+			update.EndedAt = &now
+		}
 		if tr.Reason != "" {
 			update.WaitReason = &tr.Reason
 		}
@@ -278,7 +289,7 @@ func (o *PipelineOrchestrator) applyTransitionWrites(
 		}
 		update := repo.UpdateStageRunInput{Status: strPtr("running"), Output: output}
 		if tr.PID != 0 {
-			update.PID = &tr.PID
+			update.PID, update.PIDStart = &tr.PID, tr.PIDStart
 		}
 		if tr.SessionID != "" {
 			update.SessionID = &tr.SessionID
@@ -388,12 +399,12 @@ func transitionKindName(t StageTransition) string {
 	}
 }
 
-// resumesWork reports whether t moves the task to another stage or queues a
-// further run. Fail and the run-only transitions stay allowed on a terminal
-// task: the external-cancel path fails its run deliberately.
+// resumesWork reports whether t moves the task to another stage, queues a further
+// run or records a started agent, none of which a terminal task may get. Fail and
+// the other run-only transitions stay allowed: they only end the run.
 func resumesWork(t StageTransition) bool {
 	switch t.(type) {
-	case NextTransition, OnHoldTransition, IterateTransition, RequeueTransition:
+	case NextTransition, OnHoldTransition, IterateTransition, RequeueTransition, AsyncRunningTransition:
 		return true
 	default:
 		return false

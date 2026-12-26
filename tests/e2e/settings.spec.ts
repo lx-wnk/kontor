@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { selectListboxOption, stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { selectListboxOption, stubAuthDisabled, stubJson, stubStream } from './helpers'
 
 function apiKeyFixture() {
   return {
@@ -64,7 +64,7 @@ test.describe('Settings dialog', () => {
   test.beforeEach(async ({ page }) => {
     await stubAuthDisabled(page)
     await stubJson(page, '/api/agents', [])
-    await stubEmptyStream(page, '/api/agents/stream')
+    await stubStream(page)
     await stubJson(page, '/api/config', { mcpServerName: 'agent-dashboard', mcpEndpoint: '/api/mcp' })
     await stubJson(page, '/api/spawners', [spawnerFixture()])
   })

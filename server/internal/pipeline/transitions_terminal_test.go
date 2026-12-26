@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 )
@@ -34,7 +35,7 @@ func TestApplyTransition_TaskTerminatedMeanwhile_LeavesTaskTerminal(t *testing.T
 				PermissionRepo: repo.NewPermissionRepo(c),
 				AuditRepo:      repo.NewAuditEventRepo(c),
 				ConfigRepo:     repo.NewPipelineConfigRepo(c),
-				Client:         c,
+				Client:         db.WriteClient{Client: c},
 			})
 			require.NoError(t, err)
 

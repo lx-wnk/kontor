@@ -24,6 +24,8 @@ const (
 	FieldSessionName = "session_name"
 	// FieldPid holds the string denoting the pid field in the database.
 	FieldPid = "pid"
+	// FieldPidStart holds the string denoting the pid_start field in the database.
+	FieldPidStart = "pid_start"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
 	// FieldIteration holds the string denoting the iteration field in the database.
@@ -82,6 +84,7 @@ var Columns = []string{
 	FieldSessionID,
 	FieldSessionName,
 	FieldPid,
+	FieldPidStart,
 	FieldStatus,
 	FieldIteration,
 	FieldOutput,
@@ -156,6 +159,11 @@ func BySessionName(opts ...sql.OrderTermOption) OrderOption {
 // ByPid orders the results by the pid field.
 func ByPid(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPid, opts...).ToFunc()
+}
+
+// ByPidStart orders the results by the pid_start field.
+func ByPidStart(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPidStart, opts...).ToFunc()
 }
 
 // ByStatus orders the results by the status field.

@@ -14,7 +14,7 @@ macOS and Linux. `server/internal/platform/` provides `IS_LINUX` constant. CPU m
 
 ## Data Flow
 
-Browser subscribes to `/api/agents/stream` (SSE) → Go backend scans processes (`ps`/`lsof`) → matches PIDs to `~/.claude/projects/{encoded_path}/{sessionId}.jsonl` → tail-reads JSONL + reads session-meta JSON → merges, calculates cost/status → broadcasts `Agent[]` to SSE clients.
+Browser holds one SSE connection per visible tab, `/api/stream`, with one event name per topic (agents, tasks, …; the single-topic `/api/*/stream` endpoints stay for other clients) → Go backend scans processes (`ps`/`lsof`) → matches PIDs to `~/.claude/projects/{encoded_path}/{sessionId}.jsonl` → tail-reads JSONL + reads session-meta JSON → merges, calculates cost/status → broadcasts `Agent[]` to SSE clients.
 
 Non-Claude agents (Codex, Gemini) resolve their JSONL under each provider's own config dir instead of the Claude session path, dispatched per provider in the parser; cost is reported as unknown until a real foreign session schema lands.
 

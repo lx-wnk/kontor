@@ -146,7 +146,7 @@ func TestBudget_ResumedSessionIsSplitBetweenItsRuns(t *testing.T) {
 	second, err := srRepo.Create(ctx, repo.CreateStageRunInput{TaskID: first.TaskID, Stage: "implementation", Iteration: 1})
 	require.NoError(t, err)
 	pid, now := -1, time.Now()
-	second, err = srRepo.Update(ctx, second.ID, repo.UpdateStageRunInput{Status: strPtr("running"), PID: &pid, StartedAt: &now})
+	second, err = srRepo.Update(ctx, second.ID, repo.UpdateStageRunInput{Status: strPtr("running"), PID: &pid, StartedAt: &now, SessionID: first.SessionID})
 	require.NoError(t, err)
 	// The log's 40 responses are one second apart, the first of them a second after the first run.
 	second.CreatedAt = first.CreatedAt.Add(30*time.Second + 500*time.Millisecond)

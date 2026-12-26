@@ -104,7 +104,7 @@ func seedSpawners(ctx context.Context, spawnerRepo repo.SpawnerRepo) error {
 // migrateAdapterConfigToSpawners imports legacy adapter-config.json entries into
 // the spawners table. Each non-claude adapter with a non-zero config becomes a
 // new Spawner row (idempotent — uses GetBySlug first). The legacy
-// DASHBOARD_SPAWN_COMMAND env var, when set, is migrated to a "custom" row.
+// KONTOR_SPAWN_COMMAND env var, when set, is migrated to a "custom" row.
 //
 // Note on the legacy "default" key: the dashboard no longer has a global
 // default adapter — selection is per-task / per-project via spawner_id. We
@@ -138,7 +138,7 @@ func migrateAdapterConfigToSpawners(ctx context.Context, cfg config.Config, spaw
 		}
 	}
 
-	// DASHBOARD_SPAWN_COMMAND — migrate to a custom-adapter row. The row's
+	// KONTOR_SPAWN_COMMAND — migrate to a custom-adapter row. The row's
 	// top-level command column carries the legacy env value; adapter_config
 	// stays empty because the custom adapter has no structured config keys.
 	if cmd := config.SpawnCommandFromEnv(); cmd != "" { //nolint:staticcheck // boot migration reads deprecated env once
@@ -225,7 +225,7 @@ func ensureImportedSpawner(
 	return nil
 }
 
-// ensureImportedCustomSpawner migrates DASHBOARD_SPAWN_COMMAND to a Spawner row
+// ensureImportedCustomSpawner migrates KONTOR_SPAWN_COMMAND to a Spawner row
 // of adapter_type=custom. The legacy command value is stored in the row's
 // command column (the custom adapter exec contract uses it directly).
 func ensureImportedCustomSpawner(ctx context.Context, spawnerRepo repo.SpawnerRepo, command string) error {

@@ -2,23 +2,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import ApplicationSettings from '@/features/settings/components/ApplicationSettings.vue'
+import { MockEventSource } from '@/test/mockEventSource'
 
 const spawnersRef = vi.hoisted(() => ({ current: null as unknown as { value: unknown[] } }))
 vi.mock('@/composables/useSpawners', () => ({
   useSpawners: () => ({ spawners: spawnersRef.current }),
 }))
-
-class MockEventSource {
-  static instances: MockEventSource[] = []
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 0
-  static CONNECTING = 0
-  static OPEN = 1
-  static CLOSED = 2
-  constructor(public url: string) { MockEventSource.instances.push(this) }
-  close() { this.readyState = 2 }
-}
 
 function spawner(id: string, name: string, adapterType: string, env: Record<string, string> = {}) {
   return { id, name, slug: id, command: 'claude', args: [], env, adapterType, adapterConfig: {}, builtIn: false, isDefault: false, createdAt: '', updatedAt: '' }
@@ -381,7 +370,7 @@ describe('applicationSettings', () => {
     const driftCallsBefore = calls.filter(c => (c.init?.method ?? 'GET') === 'GET' && c.url === '/api/applications/drift').length
     expect(driftCallsBefore).toBe(1)
 
-    MockEventSource.instances[0].onmessage?.({ data: JSON.stringify({ type: 'applications_changed' }) } as MessageEvent)
+    MockEventSource.instances[0].emit('tasks', { type: 'applications_changed' })
     await flushPromises()
 
     const driftCallsAfter = calls.filter(c => (c.init?.method ?? 'GET') === 'GET' && c.url === '/api/applications/drift').length

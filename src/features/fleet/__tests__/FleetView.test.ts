@@ -2,8 +2,9 @@ import type { CloudAccount, CloudSessionView, RemoteCloudAccount, RemoteCloudSes
 import type { Agent, Spawner } from '@/types'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import { fleetFocusKey } from '@/composables/crossLinks'
+import { NEEDS_YOU, NEEDS_YOU_LOAD } from '@/composables/openTask'
 import { useViewState } from '@/composables/useViewState'
 import FleetView from '../FleetView.vue'
 
@@ -29,8 +30,8 @@ const showArchived = ref(false)
 const remoteLoaded = ref(true)
 
 vi.mock('@/features/agents', () => ({
-  useAgents: () => ({ agents, attentionAgents: ref([]), pendingCapabilityDecisions: ref([]), isLoading: agentsLoading, dismissAgent: vi.fn() }),
-  AgentTriageBand: { name: 'AgentTriageBand', template: '<div data-testid="triage-band" />' },
+  useAgents: () => ({ agents, pendingCapabilityDecisions: ref([]), isLoading: agentsLoading, dismissAgent: vi.fn() }),
+  AgentTriageBand: { name: 'AgentTriageBand', props: ['agents', 'hideAllClear'], template: '<div data-testid="triage-band" />' },
 }))
 vi.mock('@/features/cloud', async () => ({
   useCloudSessions: () => ({ sessions, error: sessionsError, refetch: state.refetch }),
@@ -112,7 +113,7 @@ function makeRemote(id: string, overrides: Partial<RemoteCloudSession> = {}): Re
 const account: CloudAccount = { configDir: '/home/a/.claude', spawners: [{ id: 'sp1', name: 'Claude Code' }], auth: null, ready: true, loginHint: 'claude auth login' }
 
 function mountView() {
-  return mount(FleetView, { props: { permissionItems: [], focusedSessionId: null }, global: { stubs }, attachTo: document.body })
+  return mount(FleetView, { props: { bandAgents: [], permissionItems: [], focusedSessionId: null }, global: { stubs }, attachTo: document.body })
 }
 
 const question = { header: 'h', question: 'Which?', multiSelect: false, options: [{ index: 1, label: 'A' }], typeSomethingIndex: 2, chatAboutIndex: 3 }
@@ -496,5 +497,38 @@ describe('fleetView account lookups', () => {
     await flushPromises()
     expect(state.refetchAccounts).not.toHaveBeenCalled()
     wrapper.unmount()
+  })
+})
+
+describe('the all-clear claim', () => {
+  const retry = vi.fn()
+  const claim = async (things: object[], state: string) => {
+    const w = mount(FleetView, {
+      props: { bandAgents: [], permissionItems: [], focusedSessionId: null },
+      global: { stubs, provide: { [NEEDS_YOU as symbol]: computed(() => things), [NEEDS_YOU_LOAD as symbol]: { state: ref(state), retry } } },
+    })
+    const line = w.find('[data-testid="triage-not-clear"]')
+    const button = w.find('[data-testid="triage-retry"]')
+    if (button.exists())
+      await button.trigger('click')
+    const out = [w.getComponent({ name: 'AgentTriageBand' }).props('hideAllClear'), line.exists() ? line.text().replace(/\s+/g, ' ') : null]
+    w.unmount()
+    return out
+  }
+  const failed = { kind: 'task_failed', key: 'task:t1', taskId: 't1' }
+
+  it('is left to the band only when the whole needs-you list is loaded and empty', async () => {
+    expect(await claim([], 'ready')).toEqual([false, null])
+    expect(await claim([failed], 'ready')).toEqual([true, null])
+    expect(await claim([], 'loading')).toEqual([true, 'Checking what needs you…'])
+    expect(retry).not.toHaveBeenCalled()
+  })
+
+  it('gives way to the failure and a way to try again, unless the strip above says so', async () => {
+    const text = 'Could not load everything that may need you. Try again'
+    expect(await claim([], 'failed')).toEqual([true, text])
+    expect(retry).toHaveBeenCalledOnce()
+    expect(await claim([{ kind: 'blocked', key: 'blocked:s1', taskId: '' }], 'failed')).toEqual([true, text])
+    expect(await claim([failed], 'failed')).toEqual([true, null])
   })
 })

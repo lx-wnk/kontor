@@ -67,15 +67,6 @@ beforeEach(() => {
       return Promise.resolve({ ok: true, json: async () => ({ pid: 12345, status: 'running' }) })
     return Promise.resolve({ ok: true, json: async () => [] })
   }))
-  vi.stubGlobal('EventSource', class {
-    static CONNECTING = 0
-    static OPEN = 1
-    static CLOSED = 2
-    onmessage: ((e: MessageEvent) => void) | null = null
-    onerror: ((e: Event) => void) | null = null
-    readyState = 0
-    close() {}
-  })
 })
 afterEach(() => {
   vi.unstubAllGlobals()

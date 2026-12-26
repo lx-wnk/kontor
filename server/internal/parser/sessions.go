@@ -1,7 +1,7 @@
 package parser
 
 import (
-	"context"
+	"bufio"
 	"encoding/json"
 	"io"
 	"os"
@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/lx-wnk/kontor/sdk"
-	"github.com/lx-wnk/kontor/server/internal/scanner"
 )
 
 const (
@@ -48,27 +47,27 @@ type OutputMessage struct {
 	Queued       bool    `json:"queued,omitempty"`
 }
 
-type jsonlFileEntry struct {
-	sessionID         string
-	filePath          string
-	projectDirEncoded string
-	mtime             time.Time
+// SessionFile is the transcript of one main session on disk.
+type SessionFile struct {
+	SessionID string
+	Path      string
+	ModTime   time.Time
 }
 
-// GetSessions scans all known Claude config directories and returns the 100 most
-// recently modified sessions enriched with token counts, model, and first/last content.
-func GetSessions(ctx context.Context) ([]SessionInfo, error) {
-	// Collect all .jsonl files
-	seenSessions := make(map[string]bool) // deduplicate by sessionID
-	var allFiles []jsonlFileEntry
+// IsSessionID reports whether id has the shape of a main session's ID.
+func IsSessionID(id string) bool { return uuidRE.MatchString(id) }
 
+// SessionFiles lists the main-session transcripts of all known Claude config
+// directories, newest first and one per session ID, without opening them.
+func SessionFiles() []SessionFile {
+	seen := make(map[string]bool)
+	var out []SessionFile
 	for _, configDir := range allClaudeConfigDirs() {
 		projectsDir := filepath.Join(configDir, "projects")
 		projectDirs, err := os.ReadDir(projectsDir)
 		if err != nil {
 			continue
 		}
-
 		for _, dirEntry := range projectDirs {
 			if !dirEntry.IsDir() {
 				continue
@@ -83,51 +82,58 @@ func GetSessions(ctx context.Context) ([]SessionInfo, error) {
 					continue
 				}
 				sessionID := strings.TrimSuffix(f.Name(), ".jsonl")
-				if !uuidRE.MatchString(sessionID) || seenSessions[sessionID] {
+				if !uuidRE.MatchString(sessionID) || seen[sessionID] {
 					continue
 				}
-				seenSessions[sessionID] = true
-				fullPath := filepath.Join(dirPath, f.Name())
+				seen[sessionID] = true
 				info, err := f.Info()
 				if err != nil {
 					continue
 				}
-				allFiles = append(allFiles, jsonlFileEntry{
-					sessionID:         sessionID,
-					filePath:          fullPath,
-					projectDirEncoded: dirEntry.Name(),
-					mtime:             info.ModTime(),
-				})
+				out = append(out, SessionFile{SessionID: sessionID, Path: filepath.Join(dirPath, f.Name()), ModTime: info.ModTime()})
 			}
 		}
-	} // end configDir loop
-
-	// Sort newest first, cap at maxSessions
-	sort.Slice(allFiles, func(i, j int) bool {
-		return allFiles[i].mtime.After(allFiles[j].mtime)
-	})
-	if len(allFiles) > maxSessions {
-		allFiles = allFiles[:maxSessions]
 	}
-
-	// Determine running CWD set
-	runningEncoded := make(map[string]bool)
-	if procs, err := scanner.ScanProcesses(ctx); err == nil {
-		for _, p := range procs {
-			runningEncoded[EncodePath(p.CWD)] = true
-		}
-	}
-
-	sessions := make([]SessionInfo, 0, len(allFiles))
-	for _, entry := range allFiles {
-		si := buildSessionInfo(entry, runningEncoded)
-		sessions = append(sessions, si)
-	}
-	return sessions, nil
+	sort.Slice(out, func(i, j int) bool { return out[i].ModTime.After(out[j].ModTime) })
+	return out
 }
 
-func buildSessionInfo(entry jsonlFileEntry, runningEncoded map[string]bool) SessionInfo {
-	meta := loadSessionMeta(entry.sessionID)
+// SessionCWD returns the folder the session was started in, the only one
+// `claude --resume` finds it from; "" when the transcript names none.
+func SessionCWD(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	// The first lines can carry large hook output; same line cap as the history importer.
+	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	for sc.Scan() {
+		var e headEntry
+		if json.Unmarshal(sc.Bytes(), &e) == nil && e.CWD != "" {
+			return e.CWD
+		}
+	}
+	return ""
+}
+
+// GetSessions returns the 100 most recently modified sessions enriched with token
+// counts, model, and first/last content. running holds the session IDs of live agents.
+func GetSessions(running map[string]bool) []SessionInfo {
+	files := SessionFiles()
+	if len(files) > maxSessions {
+		files = files[:maxSessions]
+	}
+	sessions := make([]SessionInfo, 0, len(files))
+	for _, f := range files {
+		sessions = append(sessions, buildSessionInfo(f, running[f.SessionID]))
+	}
+	return sessions
+}
+
+func buildSessionInfo(entry SessionFile, running bool) SessionInfo {
+	meta := loadSessionMeta(entry.SessionID)
 
 	var model *string
 	var projectPath string
@@ -140,7 +146,7 @@ func buildSessionInfo(entry jsonlFileEntry, runningEncoded map[string]bool) Sess
 	// So capture cwd independently of model (do NOT gate cwd on model),
 	// otherwise a deep-model session falls back to the encoded dir path
 	// and loses its real project name + cost.
-	if headRaw, err := headRead(entry.filePath); err == nil {
+	if headRaw, err := headRead(entry.Path); err == nil {
 		m, cwd := extractHeadInfoRaw(headRaw)
 		if m != "" {
 			model = &m
@@ -150,10 +156,13 @@ func buildSessionInfo(entry jsonlFileEntry, runningEncoded map[string]bool) Sess
 		}
 	}
 	if projectPath == "" {
-		projectPath = entry.projectDirEncoded
+		projectPath = SessionCWD(entry.Path) // a large first line hides the cwd from the head read
+	}
+	if projectPath == "" {
+		projectPath = filepath.Base(filepath.Dir(entry.Path))
 	}
 
-	if tailRaw, err := TailRead(entry.filePath); err == nil {
+	if tailRaw, err := TailRead(entry.Path); err == nil {
 		if resp := extractLastAssistantText(tailRaw); resp != "" {
 			scrubbed := ScrubSecrets(resp)
 			lastResponse = &scrubbed
@@ -189,10 +198,10 @@ func buildSessionInfo(entry jsonlFileEntry, runningEncoded map[string]bool) Sess
 	}
 
 	return SessionInfo{
-		SessionID:         entry.sessionID,
+		SessionID:         entry.SessionID,
 		ProjectPath:       projectPath,
 		ProjectName:       filepath.Base(projectPath),
-		LastModified:      entry.mtime.UTC().Format(time.RFC3339),
+		LastModified:      entry.ModTime.UTC().Format(time.RFC3339),
 		Model:             model,
 		FirstPrompt:       firstPrompt,
 		LastResponse:      lastResponse,
@@ -200,7 +209,7 @@ func buildSessionInfo(entry jsonlFileEntry, runningEncoded map[string]bool) Sess
 		TotalOutputTokens: outputTokens,
 		CostEstimate:      costEstimate,
 		CostUnknown:       costUnknown,
-		IsRunning:         runningEncoded[entry.projectDirEncoded],
+		IsRunning:         running,
 	}
 }
 

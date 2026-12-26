@@ -87,6 +87,7 @@ func provideMCPHandler(
 		DepRepo:          depRepo,
 		ProjectRepo:      projectRepo,
 		SpawnerRepo:      spawnerRepo,
+		StopTask:         orch.StopTask,
 		Broadcast:        broadcast,
 		BroadcastDeleted: broadcastDeleted,
 		// Same broadcaster the projects HTTP handler writes to, so an

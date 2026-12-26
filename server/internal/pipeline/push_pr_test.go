@@ -241,19 +241,39 @@ func TestResolveBase(t *testing.T) {
 	}
 	ctx := context.Background()
 	repoDir := t.TempDir()
-	out, err := exec.Command("git", "-C", repoDir, "init", "-q").CombinedOutput()
-	require.NoError(t, err, string(out))
+	git := func(args ...string) {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", repoDir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...).CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	git("init", "-q", "-b", "develop")
+	git("commit", "-q", "--allow-empty", "-m", "init")
 
-	t.Run("no origin HEAD falls back to source branch", func(t *testing.T) {
-		require.Equal(t, "feat/x", pipeline.ResolveBaseForTest(ctx, repoDir, &ent.Task{SourceBranch: ptr("feat/x")}))
+	own := "feat/x"
+	task := &ent.Task{Slug: "x", Cwd: repoDir, SourceBranch: &own}
+	wt, branch, err := pipeline.EnsureTaskWorktree(ctx, task, filepath.Join(t.TempDir(), "wt"))
+	require.NoError(t, err)
+	require.Equal(t, own, branch)
+
+	t.Run("no origin HEAD falls back to the branch the worktree was forked from", func(t *testing.T) {
+		require.Equal(t, "develop", pipeline.ResolveBaseForTest(ctx, wt, branch, task))
 	})
-	t.Run("nothing known leaves base empty", func(t *testing.T) {
-		require.Equal(t, "", pipeline.ResolveBaseForTest(ctx, repoDir, &ent.Task{}))
+	t.Run("a worktree without a recorded fork leaves the base to gh, never the own branch", func(t *testing.T) {
+		require.Empty(t, pipeline.ResolveBaseForTest(ctx, repoDir, "feat/older", &ent.Task{SourceBranch: ptr("feat/older")}))
 	})
 	t.Run("origin HEAD names the default branch", func(t *testing.T) {
-		out, err := exec.Command("git", "-C", repoDir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk").CombinedOutput()
-		require.NoError(t, err, string(out))
-		require.Equal(t, "trunk", pipeline.ResolveBaseForTest(ctx, repoDir, &ent.Task{SourceBranch: ptr("feat/x")}))
+		git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+		require.Equal(t, "trunk", pipeline.ResolveBaseForTest(ctx, wt, branch, task))
+	})
+	t.Run("the task's target branch wins", func(t *testing.T) {
+		withTarget := *task
+		withTarget.TargetBranch = ptr("release/2")
+		require.Equal(t, "release/2", pipeline.ResolveBaseForTest(ctx, wt, branch, &withTarget))
+	})
+	t.Run("a target branch equal to the own branch is skipped", func(t *testing.T) {
+		withTarget := *task
+		withTarget.TargetBranch = &own
+		require.Equal(t, "trunk", pipeline.ResolveBaseForTest(ctx, wt, branch, &withTarget))
 	})
 }
 

@@ -10,11 +10,8 @@ import (
 )
 
 // blockedKeys are never forwarded to spawned processes regardless of what a
-// custom spawner declares in its env map. Mirrors the stage handler policy.
-var blockedKeys = map[string]struct{}{
-	"DASHBOARD_JWT_SECRET":   {},
-	"DASHBOARD_HOOKS_SECRET": {},
-}
+// custom spawner declares in its env map. Same set as the stage spawner.
+var blockedKeys = envsec.DeniedSecretEnvKeys
 
 // mergeEnv applies precedence: custom spawner env first, then dashboard
 // process env overlays and always wins. Blocked keys are stripped at the end.

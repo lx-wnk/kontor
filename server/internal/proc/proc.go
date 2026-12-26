@@ -4,12 +4,14 @@
 package proc
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/platform"
 )
@@ -47,6 +49,49 @@ func IsPidAlive(pid int) bool {
 		return true
 	}
 	return false
+}
+
+// StartToken identifies the process behind pid by when it started, so a pid the
+// system has handed to another process is not taken for the first one. Opaque:
+// compare tokens for equality only. "" when there is no such process.
+func StartToken(pid int) string {
+	if !platform.IsLinux {
+		started, err := StartTime(pid)
+		if err != nil {
+			return ""
+		}
+		return started.UTC().Format(time.RFC3339)
+	}
+	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	if err != nil {
+		return ""
+	}
+	boot, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	if err != nil {
+		return ""
+	}
+	// Field 22 is the start time in clock ticks since boot. Field 2, the command
+	// name, may itself hold spaces and parentheses, so count from its closing one.
+	fields := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
+	if len(fields) < 20 {
+		return ""
+	}
+	return strings.TrimSpace(string(boot)) + ":" + fields[19]
+}
+
+// StartTime returns when pid's process started, to the second.
+func StartTime(pid int) (time.Time, error) {
+	cmd := exec.Command("ps", "-o", "lstart=", "-p", strconv.Itoa(pid)) //nolint:gosec
+	cmd.Env = append(os.Environ(), "LC_ALL=C", "TZ=UTC")
+	out, err := cmd.Output()
+	if err != nil {
+		return time.Time{}, fmt.Errorf("proc: StartTime(%d): %w", pid, err)
+	}
+	started, err := time.Parse(time.ANSIC, strings.TrimSpace(string(out)))
+	if err != nil {
+		return time.Time{}, fmt.Errorf("proc: StartTime(%d): %w", pid, err)
+	}
+	return started, nil
 }
 
 // ParentPID returns pid's parent process id via `ps -o ppid=`, which BSD

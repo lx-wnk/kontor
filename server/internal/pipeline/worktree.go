@@ -43,7 +43,7 @@ func ensureTaskWorktree(ctx context.Context, task *ent.Task, worktreeRoot string
 	}
 
 	// Try creating a new branch + worktree from HEAD.
-	out, cmdErr := gitRunner.Combined(ctx, task.Cwd, "worktree", "add", "-b", branch, worktreePath)
+	out, cmdErr := gitRunner.AddWithNewBranch(ctx, task.Cwd, branch, worktreePath)
 	if cmdErr != nil {
 		// Branch already exists — check it out in the worktree without -b.
 		out2, err2 := gitRunner.Combined(ctx, task.Cwd, "worktree", "add", worktreePath, branch)

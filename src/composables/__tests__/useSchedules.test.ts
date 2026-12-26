@@ -2,24 +2,7 @@ import type { ScheduleView } from '../useSchedules'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
-
-class MockEventSource {
-  static instances: MockEventSource[] = []
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 0
-  static CONNECTING = 0
-  static OPEN = 1
-  static CLOSED = 2
-
-  constructor(public url: string) {
-    MockEventSource.instances.push(this)
-  }
-
-  close() {
-    this.readyState = 2
-  }
-}
+import { MockEventSource } from '@/test/mockEventSource'
 
 let mod: typeof import('../useSchedules')
 
@@ -88,11 +71,11 @@ describe('useSchedules', () => {
     wrapper.unmount()
   })
 
-  it('opens an EventSource on /api/tasks/stream', async () => {
+  it('opens the shared stream', async () => {
     const { wrapper } = withSetup(() => mod.useSchedules())
     await nextTick()
     expect(MockEventSource.instances).toHaveLength(1)
-    expect(MockEventSource.instances[0].url).toBe('/api/tasks/stream')
+    expect(MockEventSource.instances[0].url).toBe('/api/stream')
     wrapper.unmount()
   })
 
@@ -110,9 +93,7 @@ describe('useSchedules', () => {
     expect(result.schedules.value).toHaveLength(1)
 
     const es = MockEventSource.instances[0]
-    es.onmessage?.(new MessageEvent('message', {
-      data: JSON.stringify({ type: 'schedule_changed' }),
-    }))
+    es.emit('tasks', { type: 'schedule_changed' })
 
     await Promise.resolve()
     await Promise.resolve()
@@ -267,9 +248,7 @@ describe('useSchedules', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    es.onmessage?.(new MessageEvent('message', {
-      data: JSON.stringify({ type: 'schedule_changed' }),
-    }))
+    es.emit('tasks', { type: 'schedule_changed' })
     await Promise.resolve()
     await Promise.resolve()
     await nextTick()
@@ -302,9 +281,7 @@ describe('useSchedules', () => {
 
     const updated = makeSchedule('s1', 'Daily Updated', { updatedAt: '2026-06-01T00:00:00Z' })
     const es = MockEventSource.instances[0]
-    es.onmessage?.(new MessageEvent('message', {
-      data: JSON.stringify({ type: 'schedule_changed', taskId: 's1', payload: updated }),
-    }))
+    es.emit('tasks', { type: 'schedule_changed', taskId: 's1', payload: updated })
 
     await nextTick()
 
@@ -327,9 +304,7 @@ describe('useSchedules', () => {
     vi.stubGlobal('fetch', fetchRefetch)
 
     const es = MockEventSource.instances[0]
-    es.onmessage?.(new MessageEvent('message', {
-      data: JSON.stringify({ type: 'schedule_changed', taskId: 'foreign', payload: makeSchedule('foreign', 'Not mine') }),
-    }))
+    es.emit('tasks', { type: 'schedule_changed', taskId: 'foreign', payload: makeSchedule('foreign', 'Not mine') })
 
     await Promise.resolve()
     await Promise.resolve()

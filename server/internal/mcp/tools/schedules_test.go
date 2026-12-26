@@ -4,6 +4,7 @@ import (
 	"context"
 	"os/exec"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -215,4 +216,49 @@ func TestManageSchedule_TimezoneOnlyUpdatePersists(t *testing.T) {
 	got, err := r.GetByID(ctx, s.ID)
 	require.NoError(t, err)
 	require.Equal(t, "Europe/Berlin", got.Timezone)
+}
+
+func TestManageSchedule_NextRunFollowsTimezoneAndEnable(t *testing.T) {
+	registry, r := newScheduleRegistry(t)
+	ctx := context.Background()
+	stale, disabled := time.Now().AddDate(0, 0, -7), false
+	s, err := r.Create(ctx, repo.CreateTaskScheduleInput{
+		Name: "s", CronExpr: "0 9 * * *", Timezone: "Asia/Tokyo", SlugPrefix: "s", Title: "S", Cwd: "/tmp",
+		MaxIterations: 20, Enabled: &disabled, NextRunAt: &stale,
+	})
+	require.NoError(t, err)
+
+	_, err = registry["manage_schedule"].Handler(ctx, map[string]any{"action": "enable", "id": s.ID})
+	require.NoError(t, err)
+	got, err := r.GetByID(ctx, s.ID)
+	require.NoError(t, err)
+	require.True(t, got.Enabled)
+	require.True(t, got.NextRunAt.After(time.Now()), "windows passed while disabled must not be due")
+	require.Equal(t, 0, got.NextRunAt.UTC().Hour(), "09:00 in Tokyo")
+
+	_, err = registry["manage_schedule"].Handler(ctx, map[string]any{"action": "update", "id": s.ID, "timezone": "UTC"})
+	require.NoError(t, err)
+	got, err = r.GetByID(ctx, s.ID)
+	require.NoError(t, err)
+	require.Equal(t, 9, got.NextRunAt.UTC().Hour())
+}
+
+func TestManageSchedule_UnknownTimezoneFails(t *testing.T) {
+	registry, r := newScheduleRegistry(t)
+	ctx := context.Background()
+	_, err := registry["manage_schedule"].Handler(ctx, map[string]any{
+		"action": "create", "name": "s", "cronExpr": "0 9 * * *", "slugPrefix": "s", "title": "S", "cwd": "/tmp",
+		"timezone": "Europe/Berln",
+	})
+	require.ErrorContains(t, err, "unknown timezone")
+
+	s, err := r.Create(ctx, repo.CreateTaskScheduleInput{
+		Name: "s", CronExpr: "0 9 * * *", Timezone: "UTC", SlugPrefix: "s", Title: "S", Cwd: "/tmp", MaxIterations: 20,
+	})
+	require.NoError(t, err)
+	_, err = registry["manage_schedule"].Handler(ctx, map[string]any{"action": "update", "id": s.ID, "timezone": "Europe/Berln"})
+	require.ErrorContains(t, err, "unknown timezone")
+	got, err := r.GetByID(ctx, s.ID)
+	require.NoError(t, err)
+	require.Equal(t, "UTC", got.Timezone)
 }

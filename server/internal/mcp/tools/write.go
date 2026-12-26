@@ -13,14 +13,19 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/validation"
 )
 
+// autonomyDescription states what taskcontrol.IsAllowAll does with each value.
+const autonomyDescription = "Who answers the agent's tool requests: manual=the user allows them one by one; spec_gated and full=every built-in tool is allowed without asking (both behave the same). Application tools always need their own grant, and git push stays off unless the user allows it. No value pauses the task between stages."
+
 // WriteDeps holds the repositories required by the write tools.
 type WriteDeps struct {
-	TaskRepo         repo.TaskRepo
-	PermRepo         repo.PermissionRepo
-	AuditRepo        repo.AuditEventRepo
-	DepRepo          repo.DependencyRepo
-	ProjectRepo      repo.ProjectRepo
-	SpawnerRepo      repo.SpawnerRepo
+	TaskRepo    repo.TaskRepo
+	PermRepo    repo.PermissionRepo
+	AuditRepo   repo.AuditEventRepo
+	DepRepo     repo.DependencyRepo
+	ProjectRepo repo.ProjectRepo
+	SpawnerRepo repo.SpawnerRepo
+	// StopTask ends the task's agent; delete_task calls it before the row goes.
+	StopTask         func(ctx context.Context, taskID string) error
 	Broadcast        func(ctx context.Context, eventType, taskID string)
 	BroadcastDeleted func(taskID string)
 	// May be nil — see safeBroadcastProject.
@@ -185,7 +190,7 @@ func registerCreateTask(registry mcp.ToolRegistry, d WriteDeps) {
 				"template":           map[string]any{"type": "string", "description": "Predefined permission template name"},
 				"permissions":        map[string]any{"type": "array"},
 				"inheritPermissions": map[string]any{"type": "boolean"},
-				"autonomy":           map[string]any{"type": "string", "enum": []string{"manual", "spec_gated", "full"}, "description": "Permission gate level: manual=human-gated, spec_gated=auto-approve all requests (human gates the spec), full=allow-all"},
+				"autonomy":           map[string]any{"type": "string", "enum": []string{"manual", "spec_gated", "full"}, "description": autonomyDescription},
 				"projectId":          map[string]any{"type": "string", "description": "Optional project ID to associate the task with. Mutually exclusive with projectSlug."},
 				"projectSlug":        map[string]any{"type": "string", "description": "Optional project slug, resolved to its ID. Mutually exclusive with projectId; the project must already exist — create one with create_project."},
 				"spawnerId":          map[string]any{"type": "string", "description": "Optional spawner ID overriding the project default"},
@@ -394,7 +399,7 @@ func registerUpdateTask(registry mcp.ToolRegistry, d WriteDeps) {
 				"tokenBudget":     tokenBudgetSchema,
 				"costBudgetCents": costBudgetSchema,
 				"metadata":        map[string]any{"type": "object"},
-				"autonomy":        map[string]any{"type": "string", "enum": []string{"manual", "spec_gated", "full"}, "description": "Permission gate level: manual=human-gated, spec_gated=auto-approve all requests (human gates the spec), full=allow-all"},
+				"autonomy":        map[string]any{"type": "string", "enum": []string{"manual", "spec_gated", "full"}, "description": autonomyDescription},
 			},
 			"required": []string{"id"},
 		},
@@ -468,7 +473,7 @@ func registerUpdateTask(registry mcp.ToolRegistry, d WriteDeps) {
 func registerDeleteTask(registry mcp.ToolRegistry, d WriteDeps) {
 	registry.Register(&mcp.ToolDef{
 		Name:        "delete_task",
-		Description: "Permanently delete a task by ID.",
+		Description: "Permanently delete a task by ID. Stops its running agent first. A worktree with uncommitted or unpushed work stays on disk; one without is removed.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -484,6 +489,9 @@ func registerDeleteTask(registry mcp.ToolRegistry, d WriteDeps) {
 			_, err = d.TaskRepo.GetByID(ctx, id)
 			if err != nil {
 				return nil, mcp.Fail("Task not found: " + id)
+			}
+			if err := d.StopTask(ctx, id); err != nil {
+				return nil, mcp.Fail("delete_task: " + err.Error())
 			}
 			if err := d.TaskRepo.Delete(ctx, id); err != nil {
 				return nil, mcp.Fail("delete_task: " + err.Error())

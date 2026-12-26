@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { stubAuthDisabled, stubJson, stubStream } from './helpers'
 
 // ---------------------------------------------------------------------------
 // Cost Analytics view + the refinement chat overlay opened from a
@@ -11,7 +11,7 @@ test.describe('Cost analytics', () => {
   test.beforeEach(async ({ page }) => {
     await stubAuthDisabled(page)
     await stubJson(page, '/api/agents', [])
-    await stubEmptyStream(page, '/api/agents/stream')
+    await stubStream(page)
     await stubJson(page, '/api/cost/summary', {
       byModel: [],
       byProject: [],
@@ -96,13 +96,10 @@ function backlogTask() {
 async function stubPipelineWithBacklogTask(page: Page) {
   await stubAuthDisabled(page)
   await stubJson(page, '/api/agents', [])
-  await stubEmptyStream(page, '/api/agents/stream')
+  await stubStream(page)
   await stubJson(page, '/api/tasks', [backlogTask()])
-  await stubEmptyStream(page, '/api/tasks/stream')
   await stubJson(page, '/api/projects', [])
-  await stubEmptyStream(page, '/api/projects/stream')
   await stubJson(page, '/api/spawners', [])
-  await stubEmptyStream(page, '/api/spawners/stream')
   await stubJson(page, `/api/refine/${TASK_ID}/turns`, [])
   await stubJson(page, `/api/refine/${TASK_ID}/status`, { status: 'none' })
 }

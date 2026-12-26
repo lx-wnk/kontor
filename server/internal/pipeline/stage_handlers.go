@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"cmp"
 	"context"
 
 	"fmt"
@@ -221,6 +222,7 @@ func (h *agentStageHandler) Execute(ctx *StageContext) (StageTransition, error) 
 		}
 	}
 
+	sessionID := cmp.Or(ctx.ResumeSessionID, newSessionID(ctx.StageRun))
 	result, err := h.spawnFn(SpawnAgentOptions{
 		Task:            ctx.Task,
 		StageRun:        ctx.StageRun,
@@ -229,6 +231,7 @@ func (h *agentStageHandler) Execute(ctx *StageContext) (StageTransition, error) 
 		Permissions:     ctx.Permissions,
 		EnableChannel:   true,
 		ResumeSessionID: ctx.ResumeSessionID,
+		SessionID:       sessionID,
 		MCPToken:        ctx.MCPToken,
 		MCPUrl:          ctx.MCPUrl,
 		TaskAPIToken:    taskAPIToken,
@@ -254,7 +257,7 @@ func (h *agentStageHandler) Execute(ctx *StageContext) (StageTransition, error) 
 		"resumedSessionId": ctx.ResumeSessionID,
 	})
 
-	return AsyncRunningTransition{PID: result.PID}, nil
+	return AsyncRunningTransition{PID: result.PID, SessionID: sessionID}, nil
 }
 
 // buildAllowedToolsList returns the allow-list strings for the given context,

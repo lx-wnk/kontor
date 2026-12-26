@@ -20,6 +20,7 @@ import (
 
 	"github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/claudeconfig"
+	"github.com/lx-wnk/kontor/server/internal/config"
 	"github.com/lx-wnk/kontor/server/internal/pathutil"
 	"github.com/lx-wnk/kontor/server/internal/pricing"
 	"github.com/lx-wnk/kontor/server/internal/sanitize"
@@ -137,7 +138,7 @@ func claudeConfigDir() string {
 
 // allClaudeConfigDirs returns all candidate Claude config directories to search.
 // Priority order:
-//  1. DASHBOARD_CLAUDE_CONFIG_DIRS — explicit comma-separated list (highest priority)
+//  1. KONTOR_CLAUDE_CONFIG_DIRS — explicit comma-separated list (highest priority)
 //  2. claudeConfigDir() — the claude.configDir setting or the server's CLAUDE_CONFIG_DIR
 //  3. Default ~/.claude
 //  4. Common custom variants that exist on disk (~/.claude-personal, etc.)
@@ -158,9 +159,9 @@ func allClaudeConfigDirs() []string {
 		}
 	}
 	// 1. Explicit dashboard config — overrides auto-detection for teams/multi-user setups.
-	if val := os.Getenv("DASHBOARD_CLAUDE_CONFIG_DIRS"); val != "" {
+	if val, _ := config.LookupEnv("CLAUDE_CONFIG_DIRS"); val != "" {
 		for _, p := range strings.Split(val, ",") {
-			add(p)
+			add(pathutil.ExpandLeadingTilde(strings.TrimSpace(p)))
 		}
 	}
 	// 2. claude.configDir setting or server process CLAUDE_CONFIG_DIR.

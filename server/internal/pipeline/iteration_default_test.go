@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 )
@@ -18,7 +19,7 @@ func TestIterate_StoredZeroLimitMeansTheDefault(t *testing.T) {
 	taskRepo, srRepo := repo.NewTaskRepo(c), repo.NewStageRunRepo(c)
 	orch, err := pipeline.NewOrchestrator(pipeline.OrchestratorOptions{
 		TaskRepo: taskRepo, StageRunRepo: srRepo, PermissionRepo: repo.NewPermissionRepo(c),
-		AuditRepo: repo.NewAuditEventRepo(c), ConfigRepo: repo.NewPipelineConfigRepo(c), Client: c,
+		AuditRepo: repo.NewAuditEventRepo(c), ConfigRepo: repo.NewPipelineConfigRepo(c), Client: db.WriteClient{Client: c},
 	})
 	require.NoError(t, err)
 	task, err := taskRepo.Create(ctx, repo.CreateTaskInput{

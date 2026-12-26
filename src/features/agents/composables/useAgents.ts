@@ -93,16 +93,15 @@ function handleSseMessage(data: string) {
   catch { /* ignore parse errors */ }
 }
 
-// Agents update frequently → faster fallback cadence + leading poll. The tab is
-// paused while hidden, and the first frame after each (re)connect drains any
-// offline-queued messages (Background Sync fallback).
+// Agents update frequently → faster fallback cadence + leading poll. Each
+// (re)connect drains any offline-queued messages (Background Sync fallback).
 const sse = createSseResource({
-  streamUrl: '/api/agents/stream',
+  topic: 'agents',
   fetchInitial: fetchAgents,
   onMessage: handleSseMessage,
   fallbackPollMs: AGENTS_POLL_MS,
-  pauseWhenHidden: true,
   pollLeading: true,
+  snapshotOnConnect: true,
   onConnected: () => void drainPendingMessages(),
 })
 
@@ -207,6 +206,7 @@ export function useAgents(options?: { autoStart?: boolean }) {
     selectedAgent,
     isLoading,
     error,
+    refetch: fetchAgents,
     searchQuery,
     selectAgent,
     dismissAgent,

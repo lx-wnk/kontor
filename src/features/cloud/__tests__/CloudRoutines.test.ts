@@ -6,16 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import { selectOptionsById } from '@/utils/testSelect'
 
-class MockEventSource {
-  static CLOSED = 2
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 0
-  close() {
-    this.readyState = MockEventSource.CLOSED
-  }
-}
-
 const spawners = shallowRef<Spawner[]>([])
 
 vi.mock('@/composables/useSpawners', () => ({
@@ -148,7 +138,6 @@ beforeEach(() => {
   routines = [makeRoutine('r1')]
   override = null
   spawners.value = [makeSpawner('sp1', 'claude'), makeSpawner('sp2', 'ollama')]
-  vi.stubGlobal('EventSource', MockEventSource)
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => respond(url, init)))
   vi.resetModules()
 })

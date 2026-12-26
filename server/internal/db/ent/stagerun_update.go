@@ -110,6 +110,26 @@ func (_u *StageRunUpdate) ClearPid() *StageRunUpdate {
 	return _u
 }
 
+// SetPidStart sets the "pid_start" field.
+func (_u *StageRunUpdate) SetPidStart(v string) *StageRunUpdate {
+	_u.mutation.SetPidStart(v)
+	return _u
+}
+
+// SetNillablePidStart sets the "pid_start" field if the given value is not nil.
+func (_u *StageRunUpdate) SetNillablePidStart(v *string) *StageRunUpdate {
+	if v != nil {
+		_u.SetPidStart(*v)
+	}
+	return _u
+}
+
+// ClearPidStart clears the value of the "pid_start" field.
+func (_u *StageRunUpdate) ClearPidStart() *StageRunUpdate {
+	_u.mutation.ClearPidStart()
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *StageRunUpdate) SetStatus(v string) *StageRunUpdate {
 	_u.mutation.SetStatus(v)
@@ -473,6 +493,12 @@ func (_u *StageRunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.PidCleared() {
 		_spec.ClearField(stagerun.FieldPid, field.TypeInt)
 	}
+	if value, ok := _u.mutation.PidStart(); ok {
+		_spec.SetField(stagerun.FieldPidStart, field.TypeString, value)
+	}
+	if _u.mutation.PidStartCleared() {
+		_spec.ClearField(stagerun.FieldPidStart, field.TypeString)
+	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(stagerun.FieldStatus, field.TypeString, value)
 	}
@@ -691,6 +717,26 @@ func (_u *StageRunUpdateOne) AddPid(v int) *StageRunUpdateOne {
 // ClearPid clears the value of the "pid" field.
 func (_u *StageRunUpdateOne) ClearPid() *StageRunUpdateOne {
 	_u.mutation.ClearPid()
+	return _u
+}
+
+// SetPidStart sets the "pid_start" field.
+func (_u *StageRunUpdateOne) SetPidStart(v string) *StageRunUpdateOne {
+	_u.mutation.SetPidStart(v)
+	return _u
+}
+
+// SetNillablePidStart sets the "pid_start" field if the given value is not nil.
+func (_u *StageRunUpdateOne) SetNillablePidStart(v *string) *StageRunUpdateOne {
+	if v != nil {
+		_u.SetPidStart(*v)
+	}
+	return _u
+}
+
+// ClearPidStart clears the value of the "pid_start" field.
+func (_u *StageRunUpdateOne) ClearPidStart() *StageRunUpdateOne {
+	_u.mutation.ClearPidStart()
 	return _u
 }
 
@@ -1086,6 +1132,12 @@ func (_u *StageRunUpdateOne) sqlSave(ctx context.Context) (_node *StageRun, err 
 	}
 	if _u.mutation.PidCleared() {
 		_spec.ClearField(stagerun.FieldPid, field.TypeInt)
+	}
+	if value, ok := _u.mutation.PidStart(); ok {
+		_spec.SetField(stagerun.FieldPidStart, field.TypeString, value)
+	}
+	if _u.mutation.PidStartCleared() {
+		_spec.ClearField(stagerun.FieldPidStart, field.TypeString)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(stagerun.FieldStatus, field.TypeString, value)

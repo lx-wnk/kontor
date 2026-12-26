@@ -27797,6 +27797,7 @@ type StageRunMutation struct {
 	session_name               *string
 	pid                        *int
 	addpid                     *int
+	pid_start                  *string
 	status                     *string
 	iteration                  *int
 	additeration               *int
@@ -28169,6 +28170,55 @@ func (m *StageRunMutation) ResetPid() {
 	m.pid = nil
 	m.addpid = nil
 	delete(m.clearedFields, stagerun.FieldPid)
+}
+
+// SetPidStart sets the "pid_start" field.
+func (m *StageRunMutation) SetPidStart(s string) {
+	m.pid_start = &s
+}
+
+// PidStart returns the value of the "pid_start" field in the mutation.
+func (m *StageRunMutation) PidStart() (r string, exists bool) {
+	v := m.pid_start
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPidStart returns the old "pid_start" field's value of the StageRun entity.
+// If the StageRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StageRunMutation) OldPidStart(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPidStart is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPidStart requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPidStart: %w", err)
+	}
+	return oldValue.PidStart, nil
+}
+
+// ClearPidStart clears the value of the "pid_start" field.
+func (m *StageRunMutation) ClearPidStart() {
+	m.pid_start = nil
+	m.clearedFields[stagerun.FieldPidStart] = struct{}{}
+}
+
+// PidStartCleared returns if the "pid_start" field was cleared in this mutation.
+func (m *StageRunMutation) PidStartCleared() bool {
+	_, ok := m.clearedFields[stagerun.FieldPidStart]
+	return ok
+}
+
+// ResetPidStart resets all changes to the "pid_start" field.
+func (m *StageRunMutation) ResetPidStart() {
+	m.pid_start = nil
+	delete(m.clearedFields, stagerun.FieldPidStart)
 }
 
 // SetStatus sets the "status" field.
@@ -28981,7 +29031,7 @@ func (m *StageRunMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *StageRunMutation) Fields() []string {
-	fields := make([]string, 0, 19)
+	fields := make([]string, 0, 20)
 	if m.task != nil {
 		fields = append(fields, stagerun.FieldTaskID)
 	}
@@ -28996,6 +29046,9 @@ func (m *StageRunMutation) Fields() []string {
 	}
 	if m.pid != nil {
 		fields = append(fields, stagerun.FieldPid)
+	}
+	if m.pid_start != nil {
+		fields = append(fields, stagerun.FieldPidStart)
 	}
 	if m.status != nil {
 		fields = append(fields, stagerun.FieldStatus)
@@ -29057,6 +29110,8 @@ func (m *StageRunMutation) Field(name string) (ent.Value, bool) {
 		return m.SessionName()
 	case stagerun.FieldPid:
 		return m.Pid()
+	case stagerun.FieldPidStart:
+		return m.PidStart()
 	case stagerun.FieldStatus:
 		return m.Status()
 	case stagerun.FieldIteration:
@@ -29104,6 +29159,8 @@ func (m *StageRunMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldSessionName(ctx)
 	case stagerun.FieldPid:
 		return m.OldPid(ctx)
+	case stagerun.FieldPidStart:
+		return m.OldPidStart(ctx)
 	case stagerun.FieldStatus:
 		return m.OldStatus(ctx)
 	case stagerun.FieldIteration:
@@ -29175,6 +29232,13 @@ func (m *StageRunMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPid(v)
+		return nil
+	case stagerun.FieldPidStart:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPidStart(v)
 		return nil
 	case stagerun.FieldStatus:
 		v, ok := value.(string)
@@ -29388,6 +29452,9 @@ func (m *StageRunMutation) ClearedFields() []string {
 	if m.FieldCleared(stagerun.FieldPid) {
 		fields = append(fields, stagerun.FieldPid)
 	}
+	if m.FieldCleared(stagerun.FieldPidStart) {
+		fields = append(fields, stagerun.FieldPidStart)
+	}
 	if m.FieldCleared(stagerun.FieldOutput) {
 		fields = append(fields, stagerun.FieldOutput)
 	}
@@ -29432,6 +29499,9 @@ func (m *StageRunMutation) ClearField(name string) error {
 	case stagerun.FieldPid:
 		m.ClearPid()
 		return nil
+	case stagerun.FieldPidStart:
+		m.ClearPidStart()
+		return nil
 	case stagerun.FieldOutput:
 		m.ClearOutput()
 		return nil
@@ -29475,6 +29545,9 @@ func (m *StageRunMutation) ResetField(name string) error {
 		return nil
 	case stagerun.FieldPid:
 		m.ResetPid()
+		return nil
+	case stagerun.FieldPidStart:
+		m.ResetPidStart()
 		return nil
 	case stagerun.FieldStatus:
 		m.ResetStatus()

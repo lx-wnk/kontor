@@ -3,7 +3,6 @@ package tasks
 import (
 	"fmt"
 	"net/http"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/lx-wnk/kontor/server/internal/apierr"
+	"github.com/lx-wnk/kontor/server/internal/config"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/proc"
@@ -42,11 +42,11 @@ func buildAnalysisPrompt(task *ent.Task, errorSummary string, sessionLogPaths []
 		desc = "\n## Description\n" + *task.Description
 	}
 	host := "127.0.0.1"
-	if v := os.Getenv("DASHBOARD_HOST"); v != "" {
+	if v, _ := config.LookupEnv("HOST"); v != "" {
 		host = v
 	}
 	port := "13120"
-	if v := os.Getenv("DASHBOARD_PORT"); v != "" {
+	if v, _ := config.LookupEnv("PORT"); v != "" {
 		port = v
 	}
 	return strings.Join([]string{
