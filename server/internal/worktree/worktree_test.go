@@ -75,8 +75,8 @@ func TestRunnerSlowOutputOutlastsTheReadLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := &Runner{bin: bin, readTimeout: 100 * time.Millisecond, mutationTimeout: time.Minute}
-	if _, err := r.Output(t.Context(), t.TempDir()); err == nil {
-		t.Error("Output ignored its limit")
+	if _, err := r.Output(t.Context(), t.TempDir()); err == nil || !strings.Contains(err.Error(), "took too long") {
+		t.Errorf("Output past its limit = %v", err)
 	}
 	if out, err := r.SlowOutput(t.Context(), t.TempDir()); err != nil || out != "done\n" {
 		t.Errorf("SlowOutput = %q, %v", out, err)

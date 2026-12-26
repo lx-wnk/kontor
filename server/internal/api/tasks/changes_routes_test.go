@@ -299,3 +299,21 @@ func TestGetChanges_AnotherTaskUsesTheBranch(t *testing.T) {
 	actions := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)["actions"].(map[string]any)
 	require.Equal(t, true, actions["discard"].(map[string]any)["enabled"])
 }
+
+func TestGetChanges_SaysWhatGitSaid(t *testing.T) {
+	f := newChangesFixture(t)
+	task, wt := f.task("broken", "done", "pipeline", true)
+	base, head := changesGit(t, wt, "rev-parse", "HEAD~1"), changesGit(t, wt, "rev-parse", "HEAD")
+	blob := changesGit(t, wt, "rev-parse", "HEAD:work.txt")
+	require.NoError(t, os.Remove(filepath.Join(f.repo, ".git/objects", blob[:2], blob[2:])))
+	changesWrite(t, wt, "work.txt", "other\n") // git would read the file instead of the object
+	body := f.get("/api/tasks/"+task.ID+"/changes/file?path=work.txt&base="+base+"&rev="+head, http.StatusInternalServerError)
+	require.Contains(t, body["error"], "Kontor could not read this task's work: ")
+	require.Contains(t, body["error"], blob)
+
+	index := changesGit(t, wt, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	require.NoError(t, os.WriteFile(index, []byte("garbage, longer than the header of an index"), 0o600))
+	body = f.get("/api/tasks/"+task.ID+"/changes", http.StatusInternalServerError)
+	require.Contains(t, body["error"], "Kontor could not read this task's work: ")
+	require.Contains(t, body["error"], "index file")
+}

@@ -3,6 +3,7 @@ package tasks
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -50,7 +51,7 @@ func (h *Handler) taskForGit(r *http.Request) (*ent.Task, error) {
 	if errors.Is(err, taskwork.ErrNoWork) {
 		dir = task.Cwd
 	} else if err != nil {
-		return nil, fmt.Errorf("find task folder: %w", err)
+		return nil, gitFailed(err)
 	}
 	if err := confineToHome(dir); err != nil {
 		return nil, err
@@ -79,7 +80,7 @@ func (h *Handler) getChanges(w http.ResponseWriter, r *http.Request) error {
 
 	work, err := taskwork.Resolve(ctx, task)
 	if err != nil && !errors.Is(err, taskwork.ErrNoWork) {
-		return fmt.Errorf("changes: %w", err)
+		return gitFailed(err)
 	}
 	res := taskChanges{
 		Commits: []taskwork.Commit{}, Files: []taskwork.ChangedFile{}, Dirty: []string{},
@@ -98,23 +99,29 @@ func (h *Handler) getChanges(w http.ResponseWriter, r *http.Request) error {
 		res.Dirty, res.DirtyCount = work.Dirty, work.DirtyCount
 	}
 	if res.Commits, err = work.Commits(ctx); err != nil {
-		return fmt.Errorf("changes: %w", err)
+		return gitFailed(err)
 	}
 	if work.Revision == "" {
 		res.Reason = "The worktree contains a git repository without commits, which git can't compare. Commit something in it or move it elsewhere."
 		return jsonReply(w, http.StatusOK, res)
 	}
 	if res.Files, res.Truncated, err = work.Files(ctx); err != nil {
-		return fmt.Errorf("changes: %w", err)
+		return gitFailed(err)
 	}
 	res.Available = true
 	if res.Reason, err = work.NoBaseReason(ctx); err != nil {
-		return fmt.Errorf("changes: %w", err)
+		return gitFailed(err)
 	}
 	if res.Reason != "" {
 		res.Reason += " Only uncommitted changes are shown."
 	}
 	return jsonReply(w, http.StatusOK, res)
+}
+
+// gitFailed answers with what git said: the user can act on a timeout or a broken repository.
+func gitFailed(err error) error {
+	slog.Error("reading a task's work failed", "err", err)
+	return apierr.NewAppError(http.StatusInternalServerError, fmt.Sprintf("Kontor could not read this task's work: %s", err))
 }
 
 func hasRunIn(runs []*ent.StageRun, statuses ...string) bool {
@@ -162,7 +169,7 @@ func (h *Handler) getChangedFile(w http.ResponseWriter, r *http.Request) error {
 	}
 	patch, tooLarge, err := taskwork.Patch(r.Context(), dir, base, rev, path, oldPath)
 	if err != nil {
-		return fmt.Errorf("changes_file: %w", err)
+		return gitFailed(err)
 	}
 	return jsonReply(w, http.StatusOK, map[string]any{"patch": patch, "tooLarge": tooLarge})
 }

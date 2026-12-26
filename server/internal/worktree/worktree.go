@@ -6,6 +6,8 @@ package worktree
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -99,11 +101,14 @@ func (r *Runner) run(ctx context.Context, cwd string, timeout time.Duration, com
 	cmd.Dir = cwd
 	// No terminal: a credential prompt would otherwise hang until the timeout.
 	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
+	output := cmd.Output
 	if combined {
-		out, err := cmd.CombinedOutput()
-		return string(out), err
+		output = cmd.CombinedOutput
 	}
-	out, err := cmd.Output()
+	out, err := output()
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		err = fmt.Errorf("git took too long and was stopped: %w", err) // else just "signal: killed"
+	}
 	return string(out), err
 }
 

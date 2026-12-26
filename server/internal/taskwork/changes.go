@@ -182,7 +182,7 @@ func Patch(ctx context.Context, dir, base, rev, path, oldPath string) (patch str
 		_ = cmd.Wait() // killed on purpose
 		return "", true, nil
 	}
-	if err := errors.Join(readErr, cmd.Wait()); err != nil {
+	if err := errors.Join(readErr, cmd.Wait(), ctx.Err()); err != nil {
 		return "", false, fmt.Errorf("git diff-tree: %s: %w", strings.TrimSpace(stderr.String()), err)
 	}
 	return string(out), false, nil
