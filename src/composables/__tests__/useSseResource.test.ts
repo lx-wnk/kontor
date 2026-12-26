@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MockEventSource } from '@/test/mockEventSource'
 import { SSE_FALLBACK_POLL_MS, SSE_RETRY_DELAY_MS } from '../../utils/sse'
+import { reconnectSse } from '../sseConnection'
 import { createSseResource } from '../useSseResource'
 
 const lastSource = () => MockEventSource.instances.at(-1)!
@@ -236,5 +237,30 @@ describe('createSseResource', () => {
     setHidden(true)
     await vi.advanceTimersByTimeAsync(2 * SSE_RETRY_DELAY_MS)
     expect(MockEventSource.open).toHaveLength(0)
+  })
+
+  it('reconnectSse opens a refused or stuck stream at once and leaves an open one alone', () => {
+    start()
+    lastSource().fail(MockEventSource.CLOSED)
+    reconnectSse()
+    expect(MockEventSource.open).toHaveLength(1)
+
+    reconnectSse() // still connecting
+    expect(MockEventSource.instances).toHaveLength(3)
+    expect(MockEventSource.open).toHaveLength(1)
+
+    lastSource().connect()
+    reconnectSse()
+    vi.advanceTimersByTime(SSE_RETRY_DELAY_MS)
+    expect(MockEventSource.instances).toHaveLength(3)
+  })
+
+  it('reconnectSse opens nothing for a hidden tab or without a subscriber', () => {
+    reconnectSse()
+    start()
+    setHidden(true)
+    reconnectSse()
+    expect(MockEventSource.open).toHaveLength(0)
+    expect(MockEventSource.instances).toHaveLength(1)
   })
 })

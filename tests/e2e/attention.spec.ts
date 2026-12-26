@@ -388,3 +388,19 @@ test.describe('pipeline tasks that wait or failed', () => {
     await expect(page.getByTestId('triage-all-clear')).toHaveCount(0)
   })
 })
+
+test('without the stream nothing reads as all clear, and Try again brings it back', async ({ page }) => {
+  await stubPermissions(page, [])
+  await page.route('/api/stream', route => route.fulfill({ status: 503 }))
+  await page.goto('/')
+  await expect(page.getByTestId('zentrale-hero')).toHaveText('Could not check what needs you')
+  await expect(page.getByTestId('needs-you-empty')).toHaveCount(0)
+  await page.getByTestId('nav-item-fleet').click()
+  await expect(page.getByTestId('triage-not-clear')).toBeVisible()
+
+  await stubStream(page, () => [])
+  await page.getByTestId('triage-retry').click()
+  await expect(page.getByTestId('triage-all-clear')).toBeVisible()
+  await page.getByTestId('nav-item-zentrale').click()
+  await expect(page.getByTestId('zentrale-hero')).toHaveText('Nothing needs you')
+})

@@ -1,3 +1,4 @@
+import type { NeedsYouState } from '@/composables/openTask'
 import type { PendingCapabilityDecision } from '@/sdk.generated'
 import type { Agent } from '@/types'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
@@ -21,6 +22,10 @@ const TREND_RETENTION_MS = 10 * 60 * 1000
 
 const agents = shallowRef<Agent[]>([])
 const pendingCapabilityDecisions = shallowRef<PendingCapabilityDecision[]>([])
+// Decisions come only with a stream frame, so the list request cannot vouch for them.
+const decisionsState = ref<NeedsYouState>('loading')
+const DECISIONS_TIMEOUT_MS = 10_000
+let decisionsTimer: ReturnType<typeof setTimeout> | null = null
 const costTrend = ref<TrendPoint[]>([])
 let knownCosts = new Map<string, number>() // sessionId → last known cost
 const selectedAgent = ref<Agent | null>(null)
@@ -32,7 +37,8 @@ const debouncedQuery = ref('')
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
 // Sentinel for "this caller cannot know the current pending-decisions set"
-// (the plain GET /api/agents poll response has no such field at all) — kept
+// (the plain GET /api/agents poll response and the frame that opens a stream
+// before the server's first scan tick have no such field at all) — kept
 // distinct from an SSE frame that carries the field and just says "empty",
 // so a future caller can't collapse "none" and "unknown" back into one `?? []`.
 const DECISIONS_UNKNOWN = 'unknown' as const
@@ -40,8 +46,10 @@ type DecisionsUpdate = PendingCapabilityDecision[] | typeof DECISIONS_UNKNOWN
 
 function handleAgentData(data: Agent[], _trend: TrendPoint[] | undefined, decisions: DecisionsUpdate) {
   agents.value = data
-  if (decisions !== DECISIONS_UNKNOWN)
+  if (decisions !== DECISIONS_UNKNOWN) {
     pendingCapabilityDecisions.value = decisions
+    decisionsState.value = 'ready'
+  }
 
   // Build the cost trend client-side: the backend streams an empty trend, but
   // every frame carries the running agents, so we sample total cost/tokens here.
@@ -88,7 +96,7 @@ async function fetchAgents() {
 function handleSseMessage(data: string) {
   try {
     const payload = JSON.parse(data)
-    handleAgentData(payload.agents, payload.trend, payload.pendingCapabilityDecisions ?? [])
+    handleAgentData(payload.agents, payload.trend, payload.pendingCapabilityDecisions ?? DECISIONS_UNKNOWN)
   }
   catch { /* ignore parse errors */ }
 }
@@ -103,7 +111,29 @@ const sse = createSseResource({
   pollLeading: true,
   snapshotOnConnect: true,
   onConnected: () => void drainPendingMessages(),
+  onDropped: () => {
+    decisionsState.value = 'failed'
+  },
 })
+
+// A stream that hangs reports no drop. A hidden tab holds no stream, so its wait starts over.
+function awaitDecisions() {
+  decisionsTimer = setTimeout(() => {
+    decisionsTimer = null
+    if (decisionsState.value !== 'loading')
+      return
+    if (document.hidden)
+      awaitDecisions()
+    else
+      decisionsState.value = 'failed'
+  }, DECISIONS_TIMEOUT_MS)
+}
+
+function startStream() {
+  sse.startStream()
+  if (!decisionsTimer && decisionsState.value === 'loading')
+    awaitDecisions()
+}
 
 const filteredAgents = computed(() => {
   const q = debouncedQuery.value.toLowerCase().trim()
@@ -144,7 +174,7 @@ watch(searchQuery, (q) => {
 export function useAgents(options?: { autoStart?: boolean }) {
   const owns = options?.autoStart !== false
   if (owns)
-    sse.startStream()
+    startStream()
   // Only a caller that started the stream may stop it. A consumer passing
   // autoStart: false never incremented the shared subscriber count, so an
   // unconditional teardown would decrement a count it never raised and, at
@@ -199,6 +229,7 @@ export function useAgents(options?: { autoStart?: boolean }) {
   return {
     agents,
     pendingCapabilityDecisions,
+    decisionsState,
     costTrend,
     filteredAgents,
     attentionAgents,
@@ -211,6 +242,6 @@ export function useAgents(options?: { autoStart?: boolean }) {
     selectAgent,
     dismissAgent,
     selectAgentWhenAvailable,
-    startStream: sse.startStream,
+    startStream,
   }
 }

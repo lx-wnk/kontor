@@ -71,7 +71,7 @@ export async function stubStream(page: Page, agents?: () => unknown[]): Promise<
   await page.route('/api/stream', route => route.fulfill({
     status: 200,
     contentType: 'text/event-stream',
-    body: agents ? `event: agents\ndata: ${JSON.stringify({ agents: agents() })}\n\n` : '',
+    body: agents ? `event: agents\ndata: ${JSON.stringify({ agents: agents(), pendingCapabilityDecisions: [] })}\n\n` : '',
   }))
 }
 
