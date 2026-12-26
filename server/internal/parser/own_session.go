@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"strings"
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/proc"
@@ -14,10 +15,17 @@ const ownRecordSlack = 5 * time.Second
 func ownRecord(pid int, configDir string, started time.Time) *PidSession {
 	rec, ok := ReadPidSession(pid, candidateConfigDirs(configDir))
 	// A killed process leaves its record behind, and its pid gets used again.
-	if !ok || time.UnixMilli(rec.StartedAt).Before(started.Add(-ownRecordSlack)) {
-		return nil
+	// The start in ticks tells for sure. The start time does not: on Linux it is
+	// counted from the present clock and moves with every correction of it.
+	if ok && (sameTicks(rec, pid) || !time.UnixMilli(rec.StartedAt).Before(started.Add(-ownRecordSlack))) {
+		return rec
 	}
-	return rec
+	return nil
+}
+
+func sameTicks(rec *PidSession, pid int) bool {
+	ticks := proc.StartTicks(pid)
+	return ticks != "" && strings.Trim(string(rec.ProcStart), `"`) == ticks
 }
 
 // RecordedSession returns what the scanned process recorded about its session,
@@ -27,14 +35,17 @@ func RecordedSession(req SessionRequest) *PidSession {
 }
 
 // OwnSession returns what the running process pid itself says about its session:
-// its record, else only the session ID its command line names. ok is false when
-// it says nothing. Unlike ResolveSessionForProcess it never guesses, so it is
+// its record, or without any record only the session ID its command line names,
+// which a forked session shares with its original. ok is false when it says nothing. Unlike ResolveSessionForProcess it never guesses, so it is
 // what an action on the process has to ask.
 func OwnSession(pid int, configDir string) (session PidSession, ok bool) {
-	if started, err := proc.StartTime(pid); err == nil {
-		if rec := ownRecord(pid, configDir, started); rec != nil {
-			return *rec, true
+	if _, recorded := ReadPidSession(pid, candidateConfigDirs(configDir)); recorded {
+		if started, err := proc.StartTime(pid); err == nil {
+			if rec := ownRecord(pid, configDir, started); rec != nil {
+				return *rec, true
+			}
 		}
+		return PidSession{}, false
 	}
 	id := SessionIDFromArgs(proc.Args(pid))
 	return PidSession{PID: pid, SessionID: id}, id != ""

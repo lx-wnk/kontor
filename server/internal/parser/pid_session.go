@@ -30,6 +30,9 @@ type PidSession struct {
 	StatusUpdatedAt int64 `json:"statusUpdatedAt"`
 	// StartedAt is when the process started, in Unix milliseconds.
 	StartedAt int64 `json:"startedAt"`
+	// ProcStart is proc.StartTicks of the process on Linux. Raw, because what
+	// other systems write there is unknown and must not spoil the record.
+	ProcStart json.RawMessage `json:"procStart"`
 	// JobID is what `claude stop` takes; only a background session has one.
 	JobID string `json:"jobId"`
 }

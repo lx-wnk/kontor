@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/lx-wnk/kontor/sdk"
+	"github.com/lx-wnk/kontor/server/internal/platform"
+	"github.com/lx-wnk/kontor/server/internal/proc"
 )
 
 func TestRecordedSession_ReportedStatus(t *testing.T) {
@@ -69,10 +71,13 @@ func TestOwnSession(t *testing.T) {
 	const sid = "7a5a54b3-af51-45d1-ab31-460d6842c2eb"
 	for name, tc := range map[string]struct {
 		started time.Time
+		ticks   string
 		want    bool
 	}{
-		"its own record":           {time.Now(), true},
-		"left by a killed process": {time.Now().Add(-time.Hour), false},
+		"its own record":               {time.Now(), `"0"`, true},
+		"left by a killed process":     {time.Now().Add(-time.Hour), `"0"`, false},
+		"another form of ticks":        {time.Now(), `{"a":1}`, true},
+		"own, the clock was set since": {time.Now().Add(-time.Hour), `"` + proc.StartTicks(os.Getpid()) + `"`, platform.IsLinux},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -81,7 +86,7 @@ func TestOwnSession(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(dir, "sessions"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			record := fmt.Sprintf(`{"sessionId":%q,"startedAt":%d}`, sid, tc.started.UnixMilli())
+			record := fmt.Sprintf(`{"sessionId":%q,"startedAt":%d,"procStart":%s}`, sid, tc.started.UnixMilli(), tc.ticks)
 			if err := os.WriteFile(filepath.Join(dir, "sessions", fmt.Sprintf("%d.json", os.Getpid())), []byte(record), 0o600); err != nil {
 				t.Fatal(err)
 			}
