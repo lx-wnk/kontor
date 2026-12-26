@@ -322,6 +322,43 @@ func (r FollowUpRequest) Prompt(checks string) (string, error) {
 	return prompt, nil
 }
 
+// withLaterRequests adds what the user asked for since the task was written, as the
+// implementation runs hold it, newest last. A resumed session has it and gets
+// ResumeNote in place of UserPrompt.
+func withLaterRequests(ctx *StageContext, bundle PromptBundle) PromptBundle {
+	var requests []string
+	for _, run := range ctx.AllStageRuns {
+		if run.Stage != "implementation" || run.PendingUserPrompt == nil {
+			continue
+		}
+		// An unread request is repeated at the start of the next one.
+		if last := len(requests) - 1; last >= 0 && strings.HasPrefix(*run.PendingUserPrompt+"\n\n", requests[last]+"\n\n") {
+			requests = requests[:last]
+		}
+		if run.ID != ctx.StageRun.ID { // its own follows as the additional prompt
+			requests = append(requests, *run.PendingUserPrompt)
+		}
+	}
+	if len(requests) == 0 {
+		return bundle
+	}
+
+	left, from := maxPendingPromptBytes-len(ctx.UserAdditionalPrompt), len(requests)
+	for from > 0 && len(requests[from-1]) <= left {
+		from--
+		left -= len(requests[from])
+	}
+	text := "\n\n## What the user asked for later\n\nThese requests came after the task description, the newest last. They are requirements too, and where they differ from the description, they count."
+	if from > 0 {
+		text += fmt.Sprintf(" Not all fit in here: the oldest are left out (%d).", from)
+	}
+	for _, request := range requests[from:] {
+		text += "\n\n### Request\n\n" + strings.TrimSpace(strings.ReplaceAll(request, followUpOpening, ""))
+	}
+	bundle.UserPrompt += text
+	return bundle
+}
+
 // fenceFor returns a code fence that text can't close.
 func fenceFor(text string) string {
 	longest, run := 2, 0

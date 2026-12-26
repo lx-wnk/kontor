@@ -55,6 +55,7 @@ A resumed `self_review` or `finalization` would judge the work it already saw, s
 `FollowUp` (`server/internal/pipeline/followup.go`) reopens a `done` task, or one whose latest run failed, cools down or waits for the user: back to `implementation` with a new pending run that carries the request.
 
 - Stage, metadata, run and audit event are one transaction, which checks the preconditions again. Otherwise a tick in between starts a run without the request or cancels the run of a task that still reads as done.
+- Unread text of the run before comes along (`withUnheard`, up to 64 KB). Self-review, finalization and an implementation without a session to resume get all requests of the implementation runs (`withLaterRequests`, 64 KB in all, the oldest go first).
 - The cleanup of the finished run may come late. `cancelOpenStageRuns` and `cleanupTerminalWorktree` read the task again and leave a reopened one alone; `lockWorktree` keeps cleanup and follow-up apart. Lock order: task mutex, then worktree lock.
 - With a pull request on record the branch is fast-forwarded from origin first, in a worktree only when it is clean. A failure is logged and stops nothing.
 - A request on a run that never got a session was read by nobody; the next run takes it over (`unheardPrompt`).

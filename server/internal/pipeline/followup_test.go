@@ -713,3 +713,99 @@ func TestFollowUpRequest_Limits(t *testing.T) {
 	_, err := many.Prompt("")
 	require.ErrorContains(t, err, "60 KB")
 }
+
+// The stages after a follow-up judge the work, and without the request they would
+// take what it asked for as something nobody wanted.
+func TestFollowUp_TheOtherStagesKnowTheRequests(t *testing.T) {
+	first := pipeline.FollowUpRequest{Message: "rename the button"}
+	second := pipeline.FollowUpRequest{Message: "and the menu"}
+	for name, tc := range map[string]struct {
+		stage     string
+		iteration int
+	}{
+		"self-review":                           {"self_review", 1},
+		"finalization":                          {"finalization", 1},
+		"next implementation without a session": {"implementation", 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			f := newFollowUpFixture(t, nil)
+			task := f.finishedTask(t, "known", nil)
+			for _, request := range []pipeline.FollowUpRequest{first, second} {
+				prompt, err := request.Prompt("")
+				require.NoError(t, err)
+				run, err := f.orch.FollowUp(ctx, task.ID, prompt)
+				require.NoError(t, err)
+				_, err = f.runs.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: ptr("done"), TokensUsed: ptr(1)})
+				require.NoError(t, err)
+				setStage(t, f.tasks, task.ID, "done")
+			}
+			dir, err := pipeline.ResolvedProjectDir(*task.WorktreePath)
+			require.NoError(t, err)
+			require.NoError(t, os.RemoveAll(dir))
+			setStage(t, f.tasks, task.ID, tc.stage)
+			_, err = f.runs.Create(ctx, repo.CreateStageRunInput{TaskID: task.ID, Stage: tc.stage, Iteration: tc.iteration})
+			require.NoError(t, err)
+
+			require.NoError(t, f.orch.TickForTest(ctx))
+
+			argument := promptArgument(t, f.capture.capturedOpts())
+			require.Regexp(t, `(?s)every requirement of the task.*rename the button.*and the menu`, argument)
+			require.NotContains(t, argument, "submit a new result", "that sentence is for the run the request was made to")
+		})
+	}
+}
+
+func TestFollowUp_WithoutASessionTheEarlierRequestsComeAlong(t *testing.T) {
+	big := strings.Repeat("b", 50<<10)
+	for name, tc := range map[string]struct {
+		earlier  []string
+		unread   bool // the last one before
+		want     []string
+		dropped  string
+		wantOnce string
+	}{
+		"both":                      {earlier: []string{"rename the button"}, want: []string{"rename the button"}},
+		"unread one is not doubled": {earlier: []string{"rename the button"}, unread: true, wantOnce: "rename the button"},
+		"oldest goes first":         {earlier: []string{"the very first", big, "rename the button"}, want: []string{big, "rename the button", "the oldest are left out (1)"}, dropped: "the very first"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			f := newFollowUpFixture(t, nil)
+			task := f.finishedTask(t, "along", nil)
+			for i, text := range tc.earlier {
+				run, err := f.orch.FollowUp(ctx, task.ID, text)
+				require.NoError(t, err)
+				status, tokens := "failed", 1
+				if tc.unread && i == len(tc.earlier)-1 {
+					tokens = 0
+				}
+				_, err = f.runs.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: &status, SessionID: &run.ID, TokensUsed: &tokens})
+				require.NoError(t, err)
+			}
+			dir, err := pipeline.ResolvedProjectDir(*task.WorktreePath)
+			require.NoError(t, err)
+			require.NoError(t, os.RemoveAll(dir))
+			last := "and the menu"
+			if tc.dropped != "" {
+				last += strings.Repeat("m", 14<<10-30)
+			}
+			_, err = f.orch.FollowUp(ctx, task.ID, last)
+			require.NoError(t, err)
+			require.NoError(t, f.orch.TickForTest(ctx))
+
+			argument := promptArgument(t, f.capture.capturedOpts())
+			require.Equal(t, 1, strings.Count(argument, "and the menu"))
+			for _, want := range tc.want {
+				require.Contains(t, argument, want)
+			}
+			if tc.dropped != "" {
+				require.NotContains(t, argument, tc.dropped)
+			}
+			if tc.wantOnce != "" {
+				require.Equal(t, 1, strings.Count(argument, tc.wantOnce))
+			}
+			require.Less(t, len(argument), 128<<10)
+		})
+	}
+}

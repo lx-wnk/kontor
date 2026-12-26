@@ -436,15 +436,15 @@ func implementationBuilder(ctx *StageContext) PromptBundle {
 	}
 	conceptOutput := map[string]any{}
 	maps.Copy(conceptOutput, ctx.Task.Metadata)
-	return ImplementationPrompt(ctx.Task, conceptOutput, feedback, ctx.AllowGitPush)
+	return withLaterRequests(ctx, ImplementationPrompt(ctx.Task, conceptOutput, feedback, ctx.AllowGitPush))
 }
 
 func selfReviewBuilder(ctx *StageContext) PromptBundle {
-	return SelfReviewPrompt(ctx.Task, ctx.PreviousOutput)
+	return withLaterRequests(ctx, SelfReviewPrompt(ctx.Task, ctx.PreviousOutput))
 }
 
 func finalizationBuilder(ctx *StageContext) PromptBundle {
-	return FinalizationPrompt(ctx.Task, ctx.AllStageRuns)
+	return withLaterRequests(ctx, FinalizationPrompt(ctx.Task, ctx.AllStageRuns))
 }
 
 func jobBuilder(ctx *StageContext) PromptBundle {
