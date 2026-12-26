@@ -103,7 +103,7 @@ onMounted(() => {
   void loadServerConfig()
 })
 
-const { agents, costTrend, attentionAgents, pendingCapabilityDecisions, selectedAgent, isLoading, error, selectAgent, selectAgentWhenAvailable, startStream: startAgents } = useAgents({ autoStart: false })
+const { agents, costTrend, attentionAgents, pendingCapabilityDecisions, selectedAgent, isLoading, error, refetch: refetchAgents, selectAgent, selectAgentWhenAvailable, startStream: startAgents } = useAgents({ autoStart: false })
 const { tasks, selectedTask, selectTask, isLoading: tasksLoading, error: tasksError, refetch: refetchTasks, startStream: startTasks } = useTasks({ autoStart: false })
 // The one usePendingPermissions(tasks) instance — provided below so every
 // consumer (the needs-you queue, the title count) reads the same cache.
@@ -116,7 +116,9 @@ const { todayUsd, start: startTodayCost } = useTodayCost()
 
 const { marks, baseline, failed: marksFailed, refetch: refetchMarks, start: startMarks } = useAttentionMarks()
 // Ranked once per tick and provided, so every queue and the hub core share one ranking instead of re-ranking per SSE tick.
-const needsYou = computed(() => visibleNextThings(rankNextThings(permissionItems.value, tasks.value, agents.value, pendingCapabilityDecisions.value), marks.value, baseline.value))
+const ranked = computed(() => rankNextThings(permissionItems.value, tasks.value, agents.value, pendingCapabilityDecisions.value))
+const needsYou = computed(() => visibleNextThings(ranked.value, marks.value, baseline.value))
+const fleetBand = computed(() => bandAgents(attentionAgents.value, ranked.value))
 watch(
   () => selectedAgent.value && `${selectedAgent.value.sessionId}|${selectedAgent.value.lastActivity}|${agentOutcome(selectedAgent.value)}`,
   () => {
@@ -133,6 +135,7 @@ provide(NEEDS_YOU_LOAD, {
     return isLoading.value || tasksLoading.value || baseline.value === null ? 'loading' : 'ready'
   }),
   retry: () => {
+    void refetchAgents()
     void refetchTasks()
     void refetchMarks()
   },
@@ -274,7 +277,7 @@ const kbResolving = ref(false)
 
 // Fleet: through the triage band's agents, then the task rows above it.
 function focusNextAttention() {
-  const band = bandAgents(attentionAgents.value, needsYou.value).map(a => a.sessionId)
+  const band = fleetBand.value.map(a => a.sessionId)
   const stops = [...band, ...triageList.value.map(t => t.key)]
   if (!stops.length)
     return
@@ -511,6 +514,7 @@ onMounted(() => usageComposable.start())
         <ZentraleView v-else-if="activeView === 'zentrale'" />
         <FleetView
           v-else-if="activeView === 'fleet'"
+          :band-agents="fleetBand"
           :permission-items="permissionItems"
           :focused-session-id="focusedSessionId"
           @approve="(taskId, ids, remember) => approvePermission(taskId, ids, remember)"

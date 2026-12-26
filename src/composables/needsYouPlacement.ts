@@ -10,14 +10,16 @@ export interface NeedsYouPlacement {
 }
 
 // error: the error line replaces the page, and with it the hub or the triage band.
-// fleet: its triage band shows what agents ask, not what pipeline tasks wait for.
 // zentrale: its own Needs you card lists every kind.
 // pageHasHub: the hub docks the queue itself
+/** What Fleet's strip lists: its triage band shows the agents, not what pipeline tasks wait for. */
+export const FLEET_KINDS: readonly NextKind[] = ['task_waiting', 'plan', 'task_failed']
+
 export function needsYouPlacement({ view, pageHasHub, error }: { view: ActiveView, pageHasHub: boolean, error: boolean }): NeedsYouPlacement {
   if (error)
     return { strip: true }
   if (view === 'fleet')
-    return { strip: true, kinds: ['task_waiting', 'plan', 'task_failed'] }
+    return { strip: true, kinds: FLEET_KINDS }
   if (view === 'zentrale')
     return { strip: false }
   return pageHasHub ? { strip: false, kinds: DOCKED_KINDS } : { strip: true }
@@ -29,9 +31,12 @@ export function triageListFor(needsYou: readonly NextThing[], placement: NeedsYo
   return kinds ? needsYou.filter(t => kinds.includes(t.kind)) : [...needsYou]
 }
 
-/** The agents Fleet's triage band shows: a failed or silent agent whose task is already listed above it is left out. */
-export function bandAgents(agents: readonly Agent[], needsYou: readonly NextThing[]): Agent[] {
-  const listed = new Set(needsYou.filter(t => t.kind === 'task_waiting' || t.kind === 'task_failed').map(t => t.taskId))
+/**
+ * The agents Fleet's triage band shows: a failed or silent agent whose task is a needs-you item is left out.
+ * Takes the ranking before put-away marks, so putting the task away does not bring its agent back.
+ */
+export function bandAgents(agents: readonly Agent[], ranked: readonly NextThing[]): Agent[] {
+  const listed = new Set(ranked.filter(t => t.kind === 'task_waiting' || t.kind === 'task_failed').map(t => t.taskId))
   return agents.filter(a => !a.pipelineTaskId || !listed.has(a.pipelineTaskId) || attentionFor(a, null)?.kind === 'permission')
 }
 

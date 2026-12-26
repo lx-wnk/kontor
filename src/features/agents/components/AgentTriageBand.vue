@@ -2,7 +2,7 @@
 import type { PermissionItem } from '@/composables/usePendingPermissions'
 import type { PermissionDecision } from '@/features/pipeline'
 import type { PendingCapabilityDecision } from '@/sdk.generated'
-import type { Agent, PendingPermission, PermissionRequest } from '@/types'
+import type { Agent, PendingPermission } from '@/types'
 import type { AnswerIntent } from '@/utils/answerKeys'
 import type { HeldQuestionOutcome } from '@/utils/answerQuestion'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -10,6 +10,7 @@ import ConfirmCard from '@/components/ConfirmCard.vue'
 import HeldQuestionCard from '@/components/HeldQuestionCard.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import { answerHeldPermission, permissionLabel } from '@/composables/heldPermission'
 import { useCapabilityDecisions } from '@/composables/useCapabilityDecisions'
 import { useNow } from '@/composables/useNow'
 import { folderName } from '@/composables/usePendingPermissions'
@@ -28,8 +29,8 @@ const props = defineProps<{
   permissionItems: PermissionItem[]
   capabilityDecisions?: PendingCapabilityDecision[]
   focusedSessionId?: string | null
-  /** Replaces the all-clear line when something else waits or is not loaded; '' leaves it out. */
-  notClear?: string
+  /** Something outside the band waits or is not loaded, so an empty band is no all clear. */
+  hideAllClear?: boolean
 }>()
 const emit = defineEmits<{
   select: [agent: Agent]
@@ -183,10 +184,6 @@ function toolUseLabel(agent: Agent): string {
   return t.patternDisplay ? `${t.tool}(${t.patternDisplay})` : t.tool
 }
 
-function permissionLabel(p: PendingPermission | PermissionRequest): string {
-  return p.pattern ? `${p.tool}(${p.pattern})` : p.tool
-}
-
 // permissionLabel stays a single string for aria-labels, toasts and the live
 // announcement, none of which can carry markup. The two card renderings that
 // show a pattern to a human split it here instead, so the truncation marker
@@ -337,38 +334,10 @@ const deciding = ref<Record<string, boolean>>({})
 // The request id is captured where the control was rendered, not re-derived at
 // click time: an SSE tick between paint and click can reorder or replace the
 // list, and re-deriving would answer a request the user was never shown.
-async function decidePermission(agent: Agent, request: PendingPermission, decision: 'allow' | 'deny') {
+async function decidePermission(request: PendingPermission, decision: 'allow' | 'deny') {
   deciding.value[request.id] = true
-  try {
-    const res = await fetch('/api/hooks/permission/respond', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: request.id, decision }),
-    })
-    if (res.status === 409) {
-      // The hold lapsed while the card was on screen: the session has already
-      // fallen back to asking in its own terminal.
-      toast.info('Too late — that run is now asking in its terminal')
-      return
-    }
-    if (res.status === 403) {
-      // A rule appeared between paint and click, or something posted past the
-      // hidden button. Either way the server is the gate, not this template.
-      toast.error('Your own permission rules deny this — answer it in the terminal')
-      return
-    }
-    if (!res.ok)
-      throw new Error(`HTTP ${res.status}`)
-    toast.success(decision === 'allow'
-      ? `Allowed ${permissionLabel(request)}`
-      : `Denied ${permissionLabel(request)}`)
-  }
-  catch (e) {
-    toast.error(`Could not answer the prompt: ${e instanceof Error ? e.message : String(e)}`)
-  }
-  finally {
-    deciding.value[request.id] = false
-  }
+  await answerHeldPermission(request, decision)
+  deciding.value[request.id] = false
 }
 
 // A capability ask self-denies on the server after 25s; the SSE tick that
@@ -619,14 +588,11 @@ watch(() => props.focusedSessionId, (id) => {
          the band look equally loud whether or not anything needed attention. -->
     <template v-if="isClear">
       <p
-        v-if="notClear === undefined"
+        v-if="!hideAllClear"
         data-testid="triage-all-clear"
         class="flex items-center gap-1.5 px-0.5 py-1 text-[0.6875rem] text-fg-faint"
       >
         <span aria-hidden="true">✓</span>All clear — nothing is waiting on you.
-      </p>
-      <p v-else-if="notClear" data-testid="triage-not-clear" class="px-0.5 py-1 text-[0.6875rem] text-fg-mute">
-        {{ notClear }}
       </p>
     </template>
 
@@ -1057,7 +1023,7 @@ watch(() => props.focusedSessionId, (id) => {
                     :aria-busy="deciding[request.id] ? 'true' : undefined"
                     :aria-label="`Allow ${permissionLabel(request)} once for ${friendlyProjectName(agent.projectName)} — the run continues immediately`"
                     data-testid="permission-decide-allow"
-                    @click="decidePermission(agent, request, 'allow')"
+                    @click="decidePermission(request, 'allow')"
                   >
                     Allow
                   </AppButton>
@@ -1068,7 +1034,7 @@ watch(() => props.focusedSessionId, (id) => {
                     :aria-busy="deciding[request.id] ? 'true' : undefined"
                     :aria-label="`Deny ${permissionLabel(request)} for ${friendlyProjectName(agent.projectName)} — the session is told no and carries on`"
                     data-testid="permission-decide-deny"
-                    @click="decidePermission(agent, request, 'deny')"
+                    @click="decidePermission(request, 'deny')"
                   >
                     Deny
                   </AppButton>
