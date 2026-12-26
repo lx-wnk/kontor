@@ -198,7 +198,8 @@ func mergeBlocker(ctx context.Context, t *ent.Task, w *Work, state *Refusal) *Re
 	if branch != w.Target {
 		return &Refusal{Code: CodeWrongBranch, Message: fmt.Sprintf("Switch %s to %s first.", t.Cwd, w.Target)}
 	}
-	changed, err := changedPaths(ctx, t.Cwd, "--untracked-files=no", "--ignore-submodules=none")
+	// A merge moves a submodule's pointer, but touches no file inside it.
+	changed, err := changedPaths(ctx, t.Cwd, "--untracked-files=no", "--ignore-submodules=dirty")
 	if err != nil {
 		return checkFailed(err)
 	}

@@ -108,6 +108,13 @@ func TestAvailability(t *testing.T) {
 		{name: "ignored submodule moved in the project folder", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			addSubmodule(t, task.Cwd)
 		}, enabled: followUp | pullRequest | discard, merge: "has 1 uncommitted change."},
+		{name: "changes inside a submodule of the project folder", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			lib := addSubmodule(t, task.Cwd)
+			git(t, task.Cwd, "update-index", "--cacheinfo", "160000,"+git(t, lib, "rev-parse", "HEAD")+",lib")
+			git(t, task.Cwd, "commit", "-m", "move submodule")
+			write(t, lib, "build.out", "untracked")
+			git(t, task.Cwd, "config", "submodule.lib.ignore", "dirty")
+		}, enabled: followUp | merge | pullRequest | discard},
 		{name: "untracked file in the project folder", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			write(t, task.Cwd, "mine.txt", "mine")
 		}, enabled: followUp | merge | pullRequest | discard},

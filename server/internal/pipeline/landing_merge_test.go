@@ -219,6 +219,30 @@ func TestMergeTask_LeavesTheMergeOpenWhenUndoingWouldTakeMore(t *testing.T) {
 	}
 }
 
+// Build output in a submodule can't be committed from the project folder.
+func TestMergeTask_ChangesInsideASubmodule(t *testing.T) {
+	l := newLandingLab(t)
+	lib := filepath.Join(l.repoDir, "lib")
+	l.nestedRepo(lib)
+	l.write(l.repoDir, ".gitmodules", "[submodule \"lib\"]\n\tpath = lib\n\turl = ../lib\n\tignore = dirty\n")
+	l.commit(l.repoDir, "with-lib.txt", "x")
+	l.write(lib, "build.out", "built")
+	l.write(lib, "inner.txt", "USER EDIT")
+	task := l.task("task")
+	before := l.state(task)
+
+	l.hook("pre-merge-commit", "exit 1")
+	_, err := l.merge(task)
+	requireRefusal(t, err, "unavailable", "is as before")
+	require.Equal(t, before, l.state(task))
+
+	l.hook("pre-merge-commit", "exit 0")
+	_, err = l.merge(task)
+	require.NoError(t, err)
+	require.Equal(t, "built", l.read(lib, "build.out"))
+	require.Equal(t, "USER EDIT", l.read(lib, "inner.txt"))
+}
+
 // Git undoes no merge while one of its files has changes that are not staged.
 func TestMergeTask_NamesFilesToRestoreBeforeUndoing(t *testing.T) {
 	for name, tc := range map[string]struct {
