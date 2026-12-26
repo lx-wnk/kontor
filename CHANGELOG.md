@@ -54,7 +54,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Pipeline and routine runs start Claude with their own session ID. A run's session is known from the start, and a retry continues only that task's own session.
 - Usage is booked on the local day it happened. A session that runs over several days counts on each of them, and going on with it no longer moves its earlier usage to today. A forked session is the exception: it counts the responses it copied from the original again, on the days they came from. Kontor reads all session logs once more after the update; a session whose log is gone keeps its old figure on its last day.
 - 7d, 30d and 90d mean that many local days, today included. Days without usage are shown as 0.
-- Budgets now hold. A task's cost or token budget counts the full usage of every run, subagents, running and cancelled runs included, and stops the agent once it is exceeded. A cost budget also stops a run whose model has no known price, because it could not be checked; use a token budget for such models.
+- Budgets now hold. A task's cost or token budget counts the full usage of every run, subagents, running and cancelled runs included, and stops the agent once it is exceeded. A cost budget also stops a run whose model has no known price, because it could not be checked; use a token budget for such models. Budgets apply to runs whose session log Kontor reads, so not to runs of ACP and other adapter spawners.
 - Tasks without a budget have no limit besides iterations and stage time. Kontor used to give every task a budget of $5 and 15M tokens without showing the cost one. New tasks no longer get them, and the update removes budgets of exactly these amounts from open tasks once. If you set one of these amounts yourself, set it again.
 
 ### Removed
@@ -109,7 +109,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - The task card and overview show why a draft pull request was not created.
 - Starting an agent in a project with several folders no longer loses the prompt.
 - Fleet, Schedules and Insights no longer hang: a tab now holds one live connection instead of five or six, which had left no room for any other request in the browser.
-- Several Kontor tabs load side by side. A hidden tab releases its live connection and catches up when you return to it; its needs-you count in the title refreshes once a minute.
+- Several Kontor tabs load side by side. A hidden tab releases its live connection and catches up when you return to it; its needs-you count in the title refreshes once a minute for tasks, and for agents when you return.
 - A schedule with an unknown timezone is refused instead of silently running in UTC.
 - An open task no longer closes when the live connection comes back and the task list omits it.
 - A second permission request on a task that already waits for one shows up in *Needs you* at once.

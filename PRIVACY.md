@@ -24,7 +24,7 @@ The dashboard reads the following data from your local filesystem at runtime. No
 
 When a provider is enabled, the dashboard additionally performs a local `GET http://localhost:11434/api/tags` request to Ollama (when reachable) to classify local models and report them at $0 cost. This request stays on your machine; no data leaves it.
 
-Custom provider descriptors placed in `DASHBOARD_PROVIDER_DIR` are trusted configuration: a descriptor's `configDir` and `sessionGlob` can direct the dashboard to read files anywhere your user account can access. Only add descriptors you trust, the same way you would trust any local config file.
+Custom provider descriptors placed in `KONTOR_PROVIDER_DIR` are trusted configuration: a descriptor's `configDir` and `sessionGlob` can direct the dashboard to read files anywhere your user account can access. Only add descriptors you trust, the same way you would trust any local config file.
 
 **Important:** JSONL session files may contain sensitive information — API keys typed into prompts, file contents, credentials pasted during a session, or other PII. The dashboard does not sanitize or redact these files. You are responsible for protecting them using standard host-OS file permissions (e.g. `chmod 700 ~/.claude/projects/`).
 
@@ -64,7 +64,7 @@ An MCP application whose preset isolates its home (today `imap-mcp-server`) runs
 
 ### Hooks secret
 
-Set via the `DASHBOARD_HOOKS_SECRET` environment variable. The secret is **always required** — if you do not set it explicitly, one is auto-generated and persisted on first boot (see `config.Load`). `hooks.New` panics at startup if a secret cannot be supplied, so there is no unauthenticated hook path.
+Set via the `KONTOR_HOOKS_SECRET` environment variable. The secret is **always required** — if you do not set it explicitly, one is auto-generated and persisted on first boot (see `config.Load`). `hooks.New` panics at startup if a secret cannot be supplied, so there is no unauthenticated hook path.
 
 ### VAPID private key
 
@@ -159,7 +159,7 @@ The notification-config API accepts and persists `webhook_url` (with HMAC authen
 - Tokens are stored encrypted at rest (AES-GCM secretbox) in the SQLite database and masked in the settings UI (**Settings → Integrations → Tracker**).
 - **Transfer basis:** GitHub Inc. is a US entity covered by the EU–US Data Privacy Framework (DPF). Jira Cloud's transfer basis depends on your Atlassian tenant's data-residency region — you are responsible for confirming it meets your compliance requirements.
 
-### Remote dashboard proxy (`DASHBOARD_REMOTES`)
+### Remote dashboard proxy (`KONTOR_REMOTES`)
 
 - If you configure remote instances, the local dashboard acts as a proxy and aggregates session data from those instances over your network.
 - No data flows to a third-party service — only between self-hosted instances you control.
@@ -194,7 +194,7 @@ If you run this dashboard on a shared machine (e.g. a shared CI runner or team s
 
 ### Multi-machine mode
 
-When using `DASHBOARD_REMOTES` to aggregate agents across machines:
+When using `KONTOR_REMOTES` to aggregate agents across machines:
 
 - Session data (transcripts, tokens, costs) from remote instances is fetched and displayed locally.
 - Remote instances must only be reachable via a VPN or SSH tunnel — never via a public IP or by binding to `0.0.0.0`.
