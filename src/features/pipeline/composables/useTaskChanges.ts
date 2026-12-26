@@ -33,6 +33,13 @@ export function parseDiffLines(patch: string): DiffLine[] {
   }))
 }
 
+/** "2 commits", or null when the server could not tell where the branch started. The server lists at most 100. */
+export function commitCount({ base, commits: { length } }: TaskChanges): string | null {
+  if (base === null)
+    return null
+  return length === 100 ? '100 or more commits' : `${length} commit${length === 1 ? '' : 's'}`
+}
+
 export async function fetchFilePatch(
   taskId: string,
   changes: TaskChanges,

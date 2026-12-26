@@ -611,3 +611,19 @@ describe('the state the user looked at', () => {
     expect(document.activeElement).toBe(field)
   })
 })
+
+describe('work whose start is not known', () => {
+  it('is not said to have no commits', async () => {
+    changes = makeChanges({ base: null, commits: [], reason: 'The branch old no longer exists. Only uncommitted changes are shown.' })
+    const w = await open()
+    await click(w, 'Discard…')
+    expect(w.get('[data-testid="discard-panel"]').text()).toContain('with all its commits')
+    await openChanges(w)
+    expect(w.text()).not.toContain('0 commits')
+    expect(w.get('[data-testid="task-changes"]').text()).toContain('The branch old no longer exists.')
+
+    changes = makeChanges({ base: null, commits: [] })
+    await click(w, 'Refresh')
+    expect(w.get('[data-testid="task-changes"]').text()).toContain('only uncommitted changes are shown')
+  })
+})

@@ -8,6 +8,7 @@ import { useClipboardCopy } from '@/composables/useCopyId'
 import { postDecision, usePairing } from '@/composables/usePairing'
 import { toast } from '@/composables/useToast'
 import { useInjectedTask, useInjectedTaskDetails, useInjectedTaskWork } from '@/features/pipeline/composables/taskModalContext'
+import { commitCount } from '@/features/pipeline/composables/useTaskChanges'
 import { refreshTask } from '@/features/pipeline/composables/useTasks'
 import { errorMessage } from '@/utils/errorMessage'
 import { formatDateTime } from '@/utils/format'
@@ -254,10 +255,6 @@ async function discard(): Promise<void> {
 }
 
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
-const commitCount = computed(() => {
-  const n = discarding.value?.commits.length ?? 0
-  return n === 100 ? '100 or more commits' : plural(n, 'commit')
-})
 </script>
 
 <template>
@@ -364,10 +361,10 @@ const commitCount = computed(() => {
       </p>
       <ul class="flex list-disc flex-col gap-1 pl-4 text-fg-soft">
         <li v-if="discarding.branchIsKontors">
-          The branch <code class="break-all font-mono">{{ discarding.branch }}</code> goes, with {{ commitCount }}.
+          The branch <code class="break-all font-mono">{{ discarding.branch }}</code> goes, with {{ commitCount(discarding) ?? 'all its commits' }}.
         </li>
         <li v-else>
-          The branch <code class="break-all font-mono">{{ discarding.branch }}</code> existed before the task, so it stays, with {{ commitCount }}.
+          The branch <code class="break-all font-mono">{{ discarding.branch }}</code> existed before the task, so it stays, with {{ commitCount(discarding) ?? 'all its commits' }}.
         </li>
         <li v-if="discarding.hasWorktree">
           The worktree goes, with {{ plural(discarding.dirtyCount, 'uncommitted file') + (discarding.dirtyCount ? ':' : '') }}

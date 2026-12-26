@@ -5,6 +5,7 @@ import AppButton from '@/components/ui/AppButton.vue'
 import DiffComment from '@/features/pipeline/components/task/DiffComment.vue'
 import DiffFile from '@/features/pipeline/components/task/DiffFile.vue'
 import { useInjectedTaskWork } from '@/features/pipeline/composables/taskModalContext'
+import { commitCount } from '@/features/pipeline/composables/useTaskChanges'
 
 const props = defineProps<{ taskId: string }>()
 
@@ -12,10 +13,6 @@ const { changes: { changes, loading, error, refresh, markSeen }, comments } = us
 
 onMounted(markSeen)
 
-const commitCount = computed(() => {
-  const n = changes.value?.commits.length ?? 0
-  return n === 100 ? '100 or more commits' : `${n} commit${n === 1 ? '' : 's'}`
-})
 // Comments whose file is no longer among the changes.
 const orphans = computed(() => changes.value
   ? comments.drafts.value.comments.filter(c => !changes.value!.files.some(f => f.path === c.path))
@@ -28,7 +25,7 @@ const orphanLabel = (c: DraftComment) => `${c.path}, ${c.side === 'old' ? 'remov
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <template v-if="changes?.available">
         <span class="break-all font-mono text-fg">{{ changes.branch }}<template v-if="changes.target"> → {{ changes.target }}</template></span>
-        <span class="text-fg-mute">{{ commitCount }}</span>
+        <span v-if="commitCount(changes)" class="text-fg-mute">{{ commitCount(changes) }}</span>
         <span :class="changes.dirtyCount ? 'text-warning-text' : 'text-fg-mute'">{{ changes.dirtyCount }} uncommitted file{{ changes.dirtyCount === 1 ? '' : 's' }}</span>
       </template>
       <AppButton size="sm" variant="outline" class="ml-auto" :disabled="loading" @click="refresh">
@@ -66,8 +63,8 @@ const orphanLabel = (c: DraftComment) => `${c.path}, ${c.side === 'old' ? 'remov
       {{ changes.reason }}
     </p>
     <template v-else-if="changes">
-      <p v-if="!changes.target" class="text-fg-mute">
-        {{ changes.reason || 'The target branch is not known, so only uncommitted changes are shown.' }}
+      <p v-if="changes.base === null" class="text-fg-mute">
+        {{ changes.reason || 'It is not known where this branch started, so only uncommitted changes are shown.' }}
       </p>
       <p v-if="!changes.files.length" class="text-fg-soft">
         No changes.
