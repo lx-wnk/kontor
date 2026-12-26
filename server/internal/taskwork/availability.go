@@ -88,6 +88,9 @@ func Check(ctx context.Context, t *ent.Task, w *Work, busy bool) Blockers {
 		rest = unavailable("This work was already merged into %s.", landing.Target)
 	case t.CurrentStage != "done" && t.CurrentStage != "cancelled":
 		rest = unavailable("This task has not finished yet.")
+	case (w == nil || !w.HasWorktree) && worktreeFolderLeft(t):
+		// Its files are not in what Kontor shows, and nobody may take them for saved.
+		rest = unavailable("%s is still there, but it is no longer a git worktree. Save what you need from it, then move or delete it.", *t.WorktreePath)
 	case w == nil:
 		rest = unavailable("This task has no branch of its own.")
 	default:
@@ -107,6 +110,16 @@ func Check(ctx context.Context, t *ent.Task, w *Work, busy bool) Blockers {
 	b.Merge = mergeBlocker(ctx, t, w)
 	b.PullRequest = pullRequestBlocker(ctx, t, w)
 	return b
+}
+
+// worktreeFolderLeft reports whether something is at the worktree's path. A
+// failing look at it counts as yes: it does not show that the folder is gone.
+func worktreeFolderLeft(t *ent.Task) bool {
+	if t.WorktreePath == nil || *t.WorktreePath == "" {
+		return false
+	}
+	_, err := os.Lstat(*t.WorktreePath)
+	return !errors.Is(err, os.ErrNotExist)
 }
 
 func followUpBlocker(t *ent.Task) *Refusal {
