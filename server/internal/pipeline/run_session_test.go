@@ -116,10 +116,10 @@ func TestSpawnPath_ResumedRunRecordsTheResumedSession(t *testing.T) {
 
 func TestBuildSpawnArgs_PinsTheRunsOwnSession(t *testing.T) {
 	run := &ent.StageRun{ID: "7d4b3c1e-1111-4222-8333-444455556666"}
-	fresh := pipeline.BuildSpawnArgs(pipeline.SpawnAgentOptions{Task: &ent.Task{}, StageRun: run, Prompt: "p"})
+	fresh := pipeline.BuildSpawnArgs(pipeline.SpawnAgentOptions{Task: &ent.Task{}, StageRun: run, Prompt: "p", SessionID: run.ID})
 	require.Equal(t, []string{"--session-id", run.ID}, fresh[:2])
 
-	resumed := pipeline.BuildSpawnArgs(pipeline.SpawnAgentOptions{Task: &ent.Task{}, StageRun: run, Prompt: "p", ResumeSessionID: "abc"})
+	resumed := pipeline.BuildSpawnArgs(pipeline.SpawnAgentOptions{Task: &ent.Task{}, StageRun: run, Prompt: "p", SessionID: run.ID, ResumeSessionID: "abc"})
 	require.Equal(t, []string{"--resume", "abc"}, resumed[:2])
 	require.NotContains(t, resumed, "--session-id", "claude refuses both together")
 }

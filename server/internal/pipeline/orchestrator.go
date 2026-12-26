@@ -476,8 +476,8 @@ func (o *PipelineOrchestrator) createNextPendingRun(ctx context.Context, task *e
 
 // resolveResumeSessionID returns the newest session JSONL still on disk for the
 // task's current stage, walking stage_runs newest-first. Returns "" when none is found.
-// Only sessions Kontor named itself count (they carry the id of one of the task's
-// runs): an older row may hold a guess, which can be the user's own session.
+// Only sessions Kontor named itself count (see newSessionID): an older row may hold
+// a guess, which can be the user's own session.
 func (o *PipelineOrchestrator) resolveResumeSessionID(ctx context.Context, task *ent.Task) string {
 	cwd := task.Cwd
 	if task.WorktreePath != nil && *task.WorktreePath != "" {
@@ -493,7 +493,7 @@ func (o *PipelineOrchestrator) resolveResumeSessionID(ctx context.Context, task 
 	}
 	for i := len(runs) - 1; i >= 0; i-- {
 		run := runs[i]
-		if run.Stage != task.CurrentStage || run.SessionID == nil || !own[*run.SessionID] {
+		if run.Stage != task.CurrentStage || run.SessionID == nil || (!own[*run.SessionID] && !isRespawnSessionID(*run.SessionID)) {
 			continue
 		}
 		if SessionFileExists(cwd, *run.SessionID) {

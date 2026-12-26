@@ -205,3 +205,32 @@ func TestProgressTask_EndedWhileTheWorktreeIsCreated(t *testing.T) {
 		})
 	}
 }
+
+// The first attempt used the run's id as its session id. claude refuses it a
+// second time, so a respawn that cannot resume needs a new one, every time.
+func TestSpawnPath_RespawnWithoutASessionFileUsesANewSessionID(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	capture := &captureSpawnFn{}
+	orch, taskRepo, srRepo, _ := makeOrchWithCaptureSpawn(t, capture)
+	cwd := t.TempDir()
+	taskID := seedJob(t, taskRepo, "job-respawn", cwd)
+	seen, last := map[string]bool{}, ""
+	for range 3 {
+		run, err := orch.ProgressTask(ctx, taskID, nil)
+		require.NoError(t, err)
+		args := pipeline.BuildSpawnArgs(*capture.capturedOpts())
+		require.Equal(t, "--session-id", args[0])
+		require.Equal(t, args[1], *run.SessionID, "the run must record the session it was started with")
+		require.False(t, seen[args[1]], "session id %s used twice", args[1])
+		seen[args[1]] = true
+		_, err = srRepo.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: ptr("pending"), PIDClear: true})
+		require.NoError(t, err)
+		last = *run.SessionID
+	}
+
+	writeRunSession(t, cwd, last, "half done", time.Now())
+	_, err := orch.ProgressTask(ctx, taskID, nil)
+	require.NoError(t, err)
+	require.Equal(t, last, capture.capturedOpts().ResumeSessionID, "a renamed session is still the run's own")
+}

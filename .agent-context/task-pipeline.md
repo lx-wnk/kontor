@@ -45,7 +45,7 @@ Extracted as separate components to satisfy [ADR-0001](../docs/architecture/adr/
 
 ## Run Sessions
 
-A native Claude run names its session up front: `--session-id <stage_run id>`, recorded as `session_id` together with the PID. Never look for "the newest session in the folder": a job runs in the project folder itself, so that file may be the user's own conversation. A later run of the same stage continues the newest session on disk with `--resume <id>` and records that ID, but only when it is the ID of one of the task's own runs (`resolveResumeSessionID`); several runs can therefore share one `session_id`, the newest one owns it (`GetBySessionID`), and `updateTokenUsage` charges each only for its own share. HTTP/ACP/custom adapters get no such flag.
+A native Claude run names its session up front: `--session-id <stage_run id>`, recorded as `session_id` together with the PID. A respawn of the same row that finds no session to resume gets a new ID (`newSessionID`, UUID version 5), because claude refuses one already in use. Never look for "the newest session in the folder": a job runs in the project folder itself, so that file may be the user's own conversation. A later run of the same stage continues the newest session on disk with `--resume <id>` and records that ID, but only when Kontor named it: the ID of one of the task's runs, or a version 5 one (`resolveResumeSessionID`); several runs can therefore share one `session_id`, the newest one owns it (`GetBySessionID`), and `updateTokenUsage` charges each only for its own share. HTTP/ACP/custom adapters get no such flag.
 
 ## Pluggable LLM Adapters (ADR-0005)
 

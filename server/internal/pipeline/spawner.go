@@ -55,8 +55,10 @@ type SpawnAgentOptions struct {
 	Permissions     []*ent.TaskPermission
 	EnableChannel   bool
 	ResumeSessionID string
-	MCPToken        string
-	MCPUrl          string
+	// SessionID names a fresh session; ignored when ResumeSessionID is set.
+	SessionID string
+	MCPToken  string
+	MCPUrl    string
 	// TaskAPIToken is the stage-run credential the agent presents to the
 	// dashboard's own MCP endpoint. Empty means the config gets no such entry
 	// and the agent reaches no task API at all — the user-scope registration
@@ -279,8 +281,8 @@ func BuildSpawnArgs(opts SpawnAgentOptions) []string {
 	// Name the session up front: the newest session file in the folder may be the user's own.
 	if opts.ResumeSessionID != "" {
 		args = append(args, "--resume", opts.ResumeSessionID)
-	} else if opts.StageRun.ID != "" {
-		args = append(args, "--session-id", opts.StageRun.ID)
+	} else if opts.SessionID != "" {
+		args = append(args, "--session-id", opts.SessionID)
 	}
 	args = append(args, "-p", opts.Prompt)
 	// Only force --permission-mode default when the spawner has not declared its
