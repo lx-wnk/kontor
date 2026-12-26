@@ -20,6 +20,11 @@ func (o *PipelineOrchestrator) sweepAwaitingUserRuns(ctx context.Context, allRun
 		if run.Status != "awaiting_user" {
 			continue
 		}
+		// The user may have answered since the tick listed the run.
+		run, err := o.opts.StageRunRepo.GetByID(ctx, run.ID)
+		if err != nil || run.Status != "awaiting_user" {
+			continue
+		}
 		task, err := o.opts.TaskRepo.GetByID(ctx, run.TaskID)
 		if err != nil {
 			continue

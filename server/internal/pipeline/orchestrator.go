@@ -581,6 +581,10 @@ func (o *PipelineOrchestrator) enforceBudget(
 	o.stopRun(ctx, run)
 	fresh, _ := o.stageRuns.GetByID(ctx, run.ID)
 	if fresh != nil && (fresh.Status == "running" || fresh.Status == "awaiting_user") {
+		// Any answer to a request left open would start the agent again, past the budget.
+		if _, err := o.opts.PermissionRepo.ExpirePendingForStageRun(ctx, run.ID); err != nil {
+			slog.Error("enforceBudget: closing open permission requests failed", "runID", run.ID, "err", err)
+		}
 		if _, err := o.applyTransition(ctx, task, fresh, FailTransition{
 			Reason: reason,
 		}); err != nil {
