@@ -101,7 +101,6 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Schedules with catch-up "None", the default, run at every scheduled time again. Before, they ran once and then never again. **After the update such schedules start running automatically; disable the ones you no longer want.** Runs missed while Kontor was not running count as skipped in the schedule list.
 - "Run now" no longer stops a schedule's automatic runs.
 - Changing only a schedule's timezone, or enabling a disabled schedule, updates its next run.
-- The cost heatmap loads again.
 - Cancelling, completing or deleting a task now stops its running agent, including the agents of dependent tasks that are cancelled with it. Before, the agent kept running and kept spending. A worktree with uncommitted or unpushed work stays on disk.
 - Kontor no longer ends an unrelated process that has been given a finished agent's process ID.
 - A job or routine no longer mistakes your own Claude session in the same folder for its own, and no longer continues it on a retry.
