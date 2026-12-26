@@ -8,6 +8,7 @@ import { useClipboardCopy } from '@/composables/useCopyId'
 import { postDecision, usePairing } from '@/composables/usePairing'
 import { toast } from '@/composables/useToast'
 import { useInjectedTask, useInjectedTaskDetails, useInjectedTaskWork } from '@/features/pipeline/composables/taskModalContext'
+import { textOf } from '@/features/pipeline/composables/useLineComments'
 import { commitCount } from '@/features/pipeline/composables/useTaskChanges'
 import { refreshTask } from '@/features/pipeline/composables/useTasks'
 import { errorMessage } from '@/utils/errorMessage'
@@ -158,7 +159,7 @@ async function sendRequest(): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       message: sent.message.trim(),
-      comments: sent.comments.map(({ path, line, side, quote, text }) => ({ path, line, side, quote, text })),
+      comments: sent.comments.filter(textOf).map(c => ({ path: c.path, line: c.line, side: c.side, quote: c.quote, text: textOf(c) })),
       includeChecks: sendsChecks.value,
     } satisfies FollowUpRequest),
   }))

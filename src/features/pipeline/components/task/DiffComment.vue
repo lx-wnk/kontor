@@ -1,67 +1,57 @@
 <script setup lang="ts">
 import type { DraftComment } from '@/features/pipeline/composables/useLineComments'
-import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, useTemplateRef } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import { useInjectedTaskWork } from '@/features/pipeline/composables/taskModalContext'
 
 const props = defineProps<{
-  /** An empty text means it is being written for the first time. */
+  taskId: string
   comment: DraftComment
   label: string
   /** Shown with the label and the quoted line, for a comment that is not under its line. */
   detached?: boolean
   outdated?: boolean
 }>()
-const emit = defineEmits<{ save: [text: string], cancel: [], remove: [] }>()
+/** The field or the comment is gone, and the focus with it. */
+const emit = defineEmits<{ closed: [] }>()
 
-const editing = ref(!props.comment.text)
-const text = ref(props.comment.text)
+const { comments } = useInjectedTaskWork()
 const field = useTemplateRef<HTMLTextAreaElement>('field')
 
-const isDirty = () => !!text.value.trim() && text.value.trim() !== props.comment.text
+const isEditing = computed(() => props.comment.draft !== undefined)
+// Stored on every key, so that neither a reload nor a closed dialog costs the text.
+const text = computed({
+  get: () => props.comment.draft ?? '',
+  set: draft => comments.put(props.taskId, { ...props.comment, draft }),
+})
 
 async function edit(): Promise<void> {
   text.value = props.comment.text
-  editing.value = true
   await nextTick()
   field.value?.focus()
 }
 
-function save(): void {
-  if (!text.value.trim())
-    return
-  editing.value = false
-  emit('save', text.value.trim())
+function close(result: string): void {
+  if (result)
+    comments.put(props.taskId, { ...props.comment, text: result, draft: undefined })
+  else
+    comments.remove(props.taskId, props.comment.id)
+  emit('closed')
 }
-
-function cancel(): void {
-  editing.value = false
-  emit('cancel')
+function save(): void {
+  if (text.value.trim())
+    close(text.value.trim())
 }
 
 // Escape would close the whole dialog; it ends the field only when that loses nothing.
 function onEscape(): void {
-  if (!isDirty())
-    cancel()
+  if (!text.value.trim() || text.value.trim() === props.comment.text)
+    close(props.comment.text)
 }
-
-onMounted(() => {
-  if (editing.value)
-    field.value?.focus()
-})
-
-// Another tab, a closed dialog or a reloaded diff must not cost the text.
-onBeforeUnmount(() => {
-  if (!editing.value)
-    return
-  if (isDirty())
-    emit('save', text.value.trim())
-  else
-    emit('cancel')
-})
 </script>
 
 <template>
-  <div class="flex flex-col gap-1.5 rounded-md border border-line-strong bg-card px-3 py-2 font-sans text-xs" data-testid="diff-comment">
+  <div class="flex flex-col gap-1.5 rounded-md border border-line-strong bg-card px-3 py-2 font-sans text-xs" :data-comment="comment.id" data-testid="diff-comment">
     <div v-if="detached" class="flex flex-col gap-1">
       <p class="font-mono text-[0.6875rem] text-fg-mute break-all">
         {{ label }}
@@ -71,7 +61,7 @@ onBeforeUnmount(() => {
       </p>
       <code class="block overflow-x-auto whitespace-pre font-mono text-[0.6875rem] text-fg-soft">{{ comment.quote }}</code>
     </div>
-    <template v-if="editing">
+    <template v-if="isEditing">
       <textarea
         ref="field"
         v-model="text"
@@ -88,7 +78,7 @@ onBeforeUnmount(() => {
         <AppButton size="sm" variant="primary" :disabled="!text.trim()" @click="save">
           Save
         </AppButton>
-        <AppButton size="sm" variant="ghost" @click="cancel">
+        <AppButton size="sm" variant="ghost" @click="close(comment.text)">
           Cancel
         </AppButton>
       </div>
@@ -101,7 +91,7 @@ onBeforeUnmount(() => {
         <AppButton size="sm" variant="ghost" :aria-label="`Edit: ${label}`" @click="edit">
           Edit
         </AppButton>
-        <AppButton size="sm" variant="ghost" :aria-label="`Delete: ${label}`" @click="emit('remove')">
+        <AppButton size="sm" variant="ghost" :aria-label="`Delete: ${label}`" @click="close('')">
           Delete
         </AppButton>
       </div>

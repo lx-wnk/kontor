@@ -5,10 +5,16 @@ import { useEventListener } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import { toast } from '@/composables/useToast'
 
-/** A comment not sent yet, with the revision of the diff it was written on. */
-export interface DraftComment extends LineComment { id: string, revision: string }
+/**
+ * A comment not sent yet, with the revision of the diff it was written on. While its field is open, `draft` holds
+ * what is typed there and `text` what Cancel returns to, empty for a new comment.
+ */
+export interface DraftComment extends LineComment { id: string, revision: string, draft?: string }
 
 export interface Drafts { message: string, comments: DraftComment[] }
+
+/** What would be sent for a comment; an open field left empty does not count. */
+export const textOf = (c: DraftComment) => c.draft?.trim() || c.text
 
 const storageKey = (taskId: string) => `task-comments:${taskId}`
 
@@ -31,8 +37,12 @@ export function useLineComments(task: Ref<PipelineTask | null>) {
   // Another tab of this browser may write for the same task.
   useEventListener(window, 'storage', (e) => {
     const id = currentId()
-    if (id && e.key === storageKey(id))
-      drafts.value = read(id)
+    if (!id || e.key !== storageKey(id))
+      return
+    const stored = read(id)
+    // A field opened here and still empty is in no storage.
+    const empty = drafts.value.comments.filter(c => !textOf(c) && !stored.comments.some(s => s.id === c.id))
+    drafts.value = { ...stored, comments: [...stored.comments, ...empty] }
   })
 
   // Takes the task's id because a request or an open field can outlive the modal.
@@ -40,9 +50,10 @@ export function useLineComments(task: Ref<PipelineTask | null>) {
     const next = change(taskId === currentId() ? drafts.value : read(taskId))
     if (taskId === currentId())
       drafts.value = next
+    const comments = next.comments.filter(textOf)
     try {
-      if (next.message || next.comments.length)
-        localStorage.setItem(storageKey(taskId), JSON.stringify(next))
+      if (next.message || comments.length)
+        localStorage.setItem(storageKey(taskId), JSON.stringify({ ...next, comments }))
       else
         localStorage.removeItem(storageKey(taskId))
     }
@@ -53,7 +64,7 @@ export function useLineComments(task: Ref<PipelineTask | null>) {
 
   return {
     drafts,
-    count: computed(() => drafts.value.comments.length),
+    count: computed(() => drafts.value.comments.filter(textOf).length),
     setMessage: (taskId: string, message: string) => update(taskId, d => ({ ...d, message })),
     put: (taskId: string, comment: DraftComment) => update(taskId, d => ({
       ...d,
@@ -65,7 +76,7 @@ export function useLineComments(task: Ref<PipelineTask | null>) {
     /** Drops what was sent; what was written or edited meanwhile stays. */
     dropSent: (taskId: string, sent: Drafts) => update(taskId, d => ({
       message: d.message === sent.message ? '' : d.message,
-      comments: d.comments.filter(c => !sent.comments.some(s => s.id === c.id && s.text === c.text)),
+      comments: d.comments.filter(c => !sent.comments.some(s => s.id === c.id && textOf(s) === textOf(c))),
     })),
   }
 }

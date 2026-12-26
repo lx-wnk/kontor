@@ -5,9 +5,10 @@ import AppButton from '@/components/ui/AppButton.vue'
 import DiffComment from '@/features/pipeline/components/task/DiffComment.vue'
 import DiffFile from '@/features/pipeline/components/task/DiffFile.vue'
 import { useInjectedTaskWork } from '@/features/pipeline/composables/taskModalContext'
+import { textOf } from '@/features/pipeline/composables/useLineComments'
 import { commitCount } from '@/features/pipeline/composables/useTaskChanges'
 
-const props = defineProps<{ taskId: string }>()
+defineProps<{ taskId: string }>()
 
 const { changes: { changes, loading, error, refresh, markSeen }, comments } = useInjectedTaskWork()
 
@@ -15,7 +16,7 @@ onMounted(markSeen)
 
 // Comments whose file is no longer among the changes.
 const orphans = computed(() => changes.value
-  ? comments.drafts.value.comments.filter(c => !changes.value!.files.some(f => f.path === c.path))
+  ? comments.drafts.value.comments.filter(c => textOf(c) && !changes.value!.files.some(f => f.path === c.path))
   : [])
 const orphanLabel = (c: DraftComment) => `${c.path}, ${c.side === 'old' ? 'removed ' : ''}line ${c.line}`
 </script>
@@ -49,10 +50,9 @@ const orphanLabel = (c: DraftComment) => `${c.path}, ${c.side === 'old' ? 'remov
         :key="c.id"
         :comment="c"
         :label="orphanLabel(c)"
+        :task-id="taskId"
         detached
         outdated
-        @save="text => comments.put(props.taskId, { ...c, text })"
-        @remove="comments.remove(props.taskId, c.id)"
       />
     </div>
 

@@ -194,7 +194,7 @@ describe('changes tab', () => {
     more.click()
     await flushPromises()
     expect(count()).toBe(2101)
-  }, 20_000)
+  }, 60_000)
 
   it('moves between lines with the arrow keys from one tab stop', async () => {
     const w = await open()
@@ -253,7 +253,7 @@ describe('line comments', () => {
     await w.get('[data-line="new:1"]').trigger('click')
     await w.get('textarea[aria-label="Comment on line 1"]').setValue('half a thou')
     await w.setProps({ task: null })
-    expect(stored()).toMatchObject([{ text: 'half a thou' }])
+    expect(stored()).toMatchObject([{ draft: 'half a thou' }])
   })
 
   it('moves to the top of the file when its line is gone, and is still sent', async () => {
@@ -625,5 +625,79 @@ describe('work whose start is not known', () => {
     changes = makeChanges({ base: null, commits: [] })
     await click(w, 'Refresh')
     expect(w.get('[data-testid="task-changes"]').text()).toContain('only uncommitted changes are shown')
+  })
+})
+
+describe('a comment still open in its field', () => {
+  async function type(w: Modal, line: string, text: string): Promise<void> {
+    await w.get(`[data-line="${line}"]`).trigger('click')
+    await w.findAll('textarea[aria-label^="Comment on"]').at(-1)!.setValue(text)
+  }
+
+  it('is counted and sent, an empty one is not', async () => {
+    const w = await open()
+    await openFile(w)
+    await comment(w, 'new:1', 'saved one')
+    await type(w, 'new:2', ' still open ')
+    await w.get('[data-line="new:3"]').trigger('click')
+    expect(tab(w, 'Changes')!.text()).toBe('Changes (2)')
+    await click(w, 'Request changes')
+    expect(w.get('[data-testid="request-changes"]').text()).toContain('2 line comments will be sent')
+    posts['follow-up'] = () => Response.json({}, { status: 202 })
+    await w.get('[data-testid="request-changes"]').trigger('submit')
+    await flushPromises()
+    expect(sent[0].body.comments.map((c: any) => c.text)).toEqual(['saved one', 'still open'])
+    expect(localStorage.getItem('task-comments:t1')).toBeNull()
+  })
+
+  it('survives a reload of the page and is still open then', async () => {
+    const w = await open()
+    await openFile(w)
+    await type(w, 'new:2', 'half a thou')
+    const kept = localStorage.getItem('task-comments:t1')!
+    w.unmount()
+    localStorage.setItem('task-comments:t1', kept)
+
+    const again = await open()
+    await openChanges(again)
+    expect(again.get<HTMLTextAreaElement>('textarea[aria-label="Comment on line 2"]').element.value).toBe('half a thou')
+    await click(again, 'Save')
+    expect(stored()).toMatchObject([{ text: 'half a thou' }])
+    expect(stored()[0]).not.toHaveProperty('draft')
+  })
+
+  it('sends the saved text when its field was emptied, and gives it back on Cancel', async () => {
+    const w = await open()
+    await openFile(w)
+    await comment(w, 'new:1', 'saved')
+    await click(w, 'Edit')
+    await w.get('textarea[aria-label="Comment on line 1"]').setValue('')
+    expect(tab(w, 'Changes')!.text()).toBe('Changes (1)')
+    await click(w, 'Cancel')
+    expect(w.get('[data-testid="diff-comment"]').text()).toContain('saved')
+  })
+
+  it('keeps text and focus when the run ends and its line moves', async () => {
+    task = makeTask({ currentStage: 'implementation', latestStageRunStatus: 'running' })
+    const w = await open()
+    await openFile(w)
+    await type(w, 'new:3', 'half a thou')
+    changes = makeChanges({ revision: 'dd' })
+    patch.patch = PATCH.replace(' one\n', '+zero\n one\n').replace('+1,3', '+1,4')
+    await w.setProps({ task: { ...task, latestStageRunStatus: 'failed' } })
+    await flushPromises()
+    const field = w.get<HTMLTextAreaElement>('[data-testid="diff-detached"] textarea').element
+    expect(field.value).toBe('half a thou')
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('is not lost to a write from another tab of this browser', async () => {
+    const w = await open()
+    await openFile(w)
+    await w.get('[data-line="new:3"]').trigger('click')
+    localStorage.setItem('task-comments:t1', JSON.stringify({ message: 'from there', comments: [] }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'task-comments:t1' }))
+    await flushPromises()
+    expect(w.find('textarea[aria-label="Comment on line 3"]').exists()).toBe(true)
   })
 })

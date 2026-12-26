@@ -8,6 +8,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import { useClipboardCopy } from '@/composables/useCopyId'
 import DiffComment from '@/features/pipeline/components/task/DiffComment.vue'
 import { useInjectedTaskWork } from '@/features/pipeline/composables/taskModalContext'
+import { textOf } from '@/features/pipeline/composables/useLineComments'
 import { fetchFilePatch, parseDiffLines } from '@/features/pipeline/composables/useTaskChanges'
 import { errorMessage } from '@/utils/errorMessage'
 
@@ -33,10 +34,33 @@ const LINE_CLASS: Record<DiffLine['kind'], string> = {
 }
 const SIGN: Record<DiffLine['kind'], string> = { add: '+', del: '-', context: '', meta: '' }
 
-const saved = computed(() => comments.drafts.value.comments.filter(c => c.path === props.file.path))
+const items = computed(() => comments.drafts.value.comments.filter(c => c.path === props.file.path))
+const count = computed(() => items.value.filter(textOf).length)
 // A file with comments opens by itself, so none is overlooked.
-const open = ref(saved.value.length > 0)
+const open = ref(items.value.length > 0)
 const panelId = useId()
+
+const table = useTemplateRef<HTMLTableElement>('table')
+const toggle = useTemplateRef<HTMLElement>('toggle')
+const panel = useTemplateRef<HTMLElement>('panel')
+
+function fieldOf(id: string): HTMLTextAreaElement | null | undefined {
+  return [...panel.value?.querySelectorAll<HTMLElement>('[data-comment]') ?? []].find(el => el.dataset.comment === id)?.querySelector('textarea')
+}
+/** Changes what is shown; a field that is being typed in keeps the focus when it moves with its comment. */
+async function keepingFocus(change: () => void): Promise<void> {
+  const field = document.activeElement
+  const id = field instanceof HTMLTextAreaElement && panel.value?.contains(field) && field.closest<HTMLElement>('[data-comment]')?.dataset.comment
+  const at = id ? field.selectionStart : 0
+  change()
+  if (!id)
+    return
+  await nextTick()
+  if (!field.isConnected) {
+    fieldOf(id)?.focus()
+    fieldOf(id)?.setSelectionRange(at, at)
+  }
+}
 
 const lines = shallowRef<DiffLine[]>([])
 const tooLarge = ref(false)
@@ -52,13 +76,15 @@ async function load(): Promise<void> {
     const parsed = parseDiffLines(body.patch)
     if (call !== latest)
       return
-    lines.value = parsed
-    tooLarge.value = body.tooLarge
-    loaded.value = true
+    await keepingFocus(() => {
+      lines.value = parsed
+      tooLarge.value = body.tooLarge
+      loaded.value = true
+    })
   }
   catch (e) {
     if (call === latest)
-      error.value = errorMessage(e)
+      await keepingFocus(() => error.value = errorMessage(e))
   }
 }
 
@@ -66,10 +92,6 @@ watch([open, () => props.changes.revision, () => props.changes.base], () => {
   if (open.value && !props.file.binary)
     void load()
 }, { immediate: true })
-
-// Fields opened but not saved yet.
-const started = ref<DraftComment[]>([])
-const items = computed(() => [...saved.value, ...started.value.filter(s => !saved.value.some(c => c.id === s.id))])
 
 /** Where a line's comments belong: a removed line has only an old number. */
 function anchor(line: DiffLine): { side: 'old' | 'new', line: number } | null {
@@ -109,8 +131,6 @@ const shown = computed(() =>
 )
 
 // One tab stop per file; the arrow keys move between its lines.
-const table = useTemplateRef<HTMLTableElement>('table')
-const toggle = useTemplateRef<HTMLElement>('toggle')
 const current = ref<number | null>(null)
 const tabStop = computed(() => {
   if (current.value !== null && shown.value[current.value] && anchor(shown.value[current.value]))
@@ -125,29 +145,16 @@ function move(event: KeyboardEvent, by: 1 | -1): void {
 
 function start(line: DiffLine): void {
   const at = anchor(line)!
-  if (started.value.some(s => s.side === at.side && s.line === at.line))
-    return
-  started.value = [...started.value, {
-    ...at,
-    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-    path: props.file.path,
-    quote: quoteOf(line),
-    text: '',
-    revision: props.changes.revision,
-  }]
+  const quote = quoteOf(line)
+  const begun = items.value.find(c => !c.text && c.side === at.side && c.line === at.line && c.quote === quote)
+  const id = begun?.id ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  if (!begun)
+    comments.put(props.taskId, { ...at, id, path: props.file.path, quote, text: '', draft: '', revision: props.changes.revision })
+  void nextTick(() => fieldOf(id)?.focus())
 }
 
-function close(comment: DraftComment): void {
-  started.value = started.value.filter(s => s.id !== comment.id)
+function focusLine(comment: DraftComment): void {
   void nextTick(() => (table.value?.querySelector<HTMLElement>(`[data-line="${comment.side}:${comment.line}"]`) ?? toggle.value)?.focus())
-}
-function save(comment: DraftComment, text: string): void {
-  comments.put(props.taskId, { ...comment, text })
-  close(comment)
-}
-function remove(comment: DraftComment): void {
-  comments.remove(props.taskId, comment.id)
-  close(comment)
 }
 </script>
 
@@ -163,7 +170,7 @@ function remove(comment: DraftComment): void {
     >
       <AppIcon name="chevron" class="text-fg-mute transition-transform" :class="open ? 'rotate-90' : ''" />
       <span class="min-w-0 flex-1 break-all font-mono text-fg"><span v-if="file.oldPath" class="text-fg-mute">{{ file.oldPath }} → </span>{{ file.path }}</span>
-      <span v-if="saved.length" class="k-count" :aria-label="`${saved.length} comment${saved.length === 1 ? '' : 's'}`">{{ saved.length }}</span>
+      <span v-if="count" class="k-count" :aria-label="`${count} comment${count === 1 ? '' : 's'}`">{{ count }}</span>
       <span class="shrink-0 text-[0.6875rem]" :class="STATUS[file.status].tone">{{ STATUS[file.status].label }}</span>
       <span v-if="!file.binary" class="shrink-0 font-mono text-[0.6875rem]">
         <span class="text-success-text">+{{ file.additions }}</span>
@@ -171,7 +178,7 @@ function remove(comment: DraftComment): void {
       </span>
     </button>
 
-    <div v-if="open" :id="panelId" class="border-t border-line">
+    <div v-if="open" :id="panelId" ref="panel" class="border-t border-line">
       <div v-if="detached.length" class="flex flex-col gap-2 border-b border-line p-3" data-testid="diff-detached">
         <DiffComment
           v-for="c in detached"
@@ -179,10 +186,9 @@ function remove(comment: DraftComment): void {
           :comment="c"
           :label="label(c)"
           detached
+          :task-id="taskId"
           :outdated="c.revision !== changes.revision"
-          @save="text => save(c, text)"
-          @cancel="close(c)"
-          @remove="remove(c)"
+          @closed="focusLine(c)"
         />
       </div>
 
@@ -244,9 +250,8 @@ function remove(comment: DraftComment): void {
                       :key="c.id"
                       :comment="c"
                       :label="label(c)"
-                      @save="text => save(c, text)"
-                      @cancel="close(c)"
-                      @remove="remove(c)"
+                      :task-id="taskId"
+                      @closed="focusLine(c)"
                     />
                   </div>
                 </td>
