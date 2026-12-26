@@ -59,6 +59,12 @@ const failedRun = `{"id":5,"name":"unit","status":"completed","conclusion":"fail
 
 func followUpTask(t *testing.T, orch *followUpRecorder, prURL string) (*chi.Mux, string) {
 	t.Helper()
+	_, router, path := followUpTaskWithDB(t, orch, prURL)
+	return router, path
+}
+
+func followUpTaskWithDB(t *testing.T, orch *followUpRecorder, prURL string) (*ent.Client, *chi.Mux, string) {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	client, router := newRetryHandler(t, orch)
@@ -68,7 +74,7 @@ func followUpTask(t *testing.T, orch *followUpRecorder, prURL string) (*chi.Mux,
 	}
 	task, err := repo.NewTaskRepo(client).Create(testCtx(t), in)
 	require.NoError(t, err)
-	return router, "/api/tasks/" + task.ID
+	return client, router, "/api/tasks/" + task.ID
 }
 
 func request(t *testing.T, router http.Handler, method, path, body string) (int, map[string]any) {
@@ -132,6 +138,24 @@ func TestFollowUpRoute_Refusals(t *testing.T) {
 	router, _ := followUpTask(t, &followUpRecorder{}, "")
 	code, _ := request(t, router, http.MethodPost, "/api/tasks/none/follow-up", `{"message":"x"}`)
 	require.Equal(t, http.StatusNotFound, code)
+}
+
+// Loading the logs takes several calls to GitHub, for nothing when the answer is no anyway.
+func TestFollowUpRoute_ABusyTaskIsRefusedBeforeGitHubIsAsked(t *testing.T) {
+	client, router, path := followUpTaskWithDB(t, &followUpRecorder{}, goodPR)
+	calls := stubPullRequest(t, failedRun)
+	runs := repo.NewStageRunRepo(client)
+	run, err := runs.Create(testCtx(t), repo.CreateStageRunInput{TaskID: strings.TrimPrefix(path, "/api/tasks/"), Stage: "implementation"})
+	require.NoError(t, err)
+	running := "running"
+	_, err = runs.Update(testCtx(t), run.ID, repo.UpdateStageRunInput{Status: &running})
+	require.NoError(t, err)
+
+	code, body := request(t, router, http.MethodPost, path+"/follow-up", `{"includeChecks":true}`)
+
+	require.Equal(t, http.StatusConflict, code)
+	require.Equal(t, "busy", body["code"])
+	require.NoFileExists(t, calls)
 }
 
 func TestPullRequestRoute(t *testing.T) {

@@ -31,6 +31,14 @@ func (h *Handler) followUp(w http.ResponseWriter, r *http.Request) error {
 	}
 	checks := ""
 	if body.IncludeChecks {
+		// The orchestrator decides, but loading the logs of a busy task would be for nothing.
+		runs, err := h.srRepo.ListForTask(ctx, task.ID)
+		if err != nil {
+			return fmt.Errorf("follow-up: %w", err)
+		}
+		if refusal := taskwork.Check(ctx, task, nil, hasRunIn(runs, "pending", "running")).FollowUp; refusal != nil {
+			return jsonReply(w, http.StatusConflict, refusal)
+		}
 		pr, err := pipeline.LoadPullRequest(ctx, task)
 		switch {
 		case errors.Is(err, pipeline.ErrNoPullRequest):
