@@ -41,8 +41,15 @@ func writePidSessionFile(t *testing.T, configDir string, pid int, sessionID, cwd
 		"cwd":        cwd,
 		"entrypoint": "cli",
 		"status":     "busy",
+		"startedAt":  time.Now().UnixMilli(),
 	})
 	require.NoError(t, os.WriteFile(filepath.Join(dir, jsonName(pid)), b, 0o644))
+}
+
+// resolveRecorded resolves a process the way the merger does.
+func resolveRecorded(req SessionRequest, claimed map[string]bool) (*SessionData, error) {
+	req.Recorded = RecordedSession(req)
+	return ResolveSessionForProcess(req, claimed)
 }
 
 func jsonName(pid int) string { return itoa(pid) + ".json" }
@@ -155,9 +162,9 @@ func TestResolveSessionForProcess_DistinctPerPID(t *testing.T) {
 	writePidSessionFile(t, cfg, 200, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", cwd)
 
 	claimed := map[string]bool{}
-	a, err := ResolveSessionForProcess(SessionRequest{CWD: cwd, PID: 100, Command: "claude", UptimeSeconds: 120}, claimed)
+	a, err := resolveRecorded(SessionRequest{CWD: cwd, PID: 100, Command: "claude", UptimeSeconds: 120}, claimed)
 	require.NoError(t, err)
-	b, err := ResolveSessionForProcess(SessionRequest{CWD: cwd, PID: 200, Command: "claude", UptimeSeconds: 120}, claimed)
+	b, err := resolveRecorded(SessionRequest{CWD: cwd, PID: 200, Command: "claude", UptimeSeconds: 120}, claimed)
 	require.NoError(t, err)
 
 	require.Equal(t, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", a.SessionID, "pid 100 must resolve to its own session")
@@ -178,9 +185,9 @@ func TestResolveSessionForProcess_FallbackDistinct(t *testing.T) {
 	writeSessionJSONL(t, projectDir, "dddddddd-dddd-dddd-dddd-dddddddddddd", 5*time.Second)
 
 	claimed := map[string]bool{}
-	a, err := ResolveSessionForProcess(SessionRequest{CWD: cwd, PID: 300, Command: "claude", UptimeSeconds: 120}, claimed)
+	a, err := resolveRecorded(SessionRequest{CWD: cwd, PID: 300, Command: "claude", UptimeSeconds: 120}, claimed)
 	require.NoError(t, err)
-	b, err := ResolveSessionForProcess(SessionRequest{CWD: cwd, PID: 400, Command: "claude", UptimeSeconds: 120}, claimed)
+	b, err := resolveRecorded(SessionRequest{CWD: cwd, PID: 400, Command: "claude", UptimeSeconds: 120}, claimed)
 	require.NoError(t, err)
 
 	require.NotEqual(t, a.SessionID, b.SessionID, "two bare-claude pids must not collide on the same session")

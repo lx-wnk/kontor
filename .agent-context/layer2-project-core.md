@@ -10,7 +10,7 @@
 
 - Server MUST bind to `127.0.0.1` — never `0.0.0.0` (reads sensitive Claude session data)
 - Subagents discovered from `~/.claude/projects/{encoded_path}/{sessionId}/subagents/*.jsonl`
-- Agent status: what the session reports (`ReadSessionStatus`) wins; the file is no documented interface, so anything unexpected in it must fall back to the thresholds `activeThreshold` (30s) and `waitingThreshold` (5min) in `server/internal/merger/merger.go` (`CalculateStatus`); idle is the default case beyond `waitingThreshold` (no const)
+- Agent status: what the session reports (`ReportedStatus`) wins; the file is no documented interface, so anything unexpected in it must fall back to the thresholds `activeThreshold` (30s) and `waitingThreshold` (5min) in `server/internal/merger/merger.go` (`CalculateStatus`); idle is the default case beyond `waitingThreshold` (no const)
 - **Keep project docs current with code.** Whenever a change adds, removes, or alters a user-facing feature, dependency, command, config, or workflow, update the affected docs in the SAME change — at minimum `README.md`, `CHANGELOG.md` (Keep a Changelog headings), and `CONTRIBUTING.md`, plus any other touched file (`docs/`, `PRIVACY.md`, `SECURITY.md`); third-party notices are generated at release time by `scripts/gen-licenses.sh`, never committed. Stale docs are a defect, not a follow-up. Verify every doc claim against actual code before writing it. Append to the existing `### Added` / `### Changed` / `### Fixed` subsections under `[Unreleased]` — never create a second `### Heading` in the same release section; `task changelog:check` (`scripts/check-changelog-headings.sh`) enforces this as a local gate and in CI.
 
 ## Single Source of Truth (SSOT)
@@ -35,8 +35,8 @@
 | Stored time form, always UTC (Go) | `server/internal/db/utctime.go` | `timeParams`, `migrateTimesToUTC` — bind `time.Time` in raw SQL, never a formatted string |
 | Server validation (Go) | `server/internal/validation/slug.go` | `SlugRE`, `SlugPatternMessage`, `IsValidSlug` |
 | Isolated application home (Go) | `server/internal/mcpapps/home.go` | `HomeRootUnder`, `IsolatedHomeEnv`, `WithIsolatedHome`, `RemoveIsolatedHome` |
-| Which process holds which session: recorded, named on the command line, else guessed (Go) | `server/internal/merger/merger.go`, `server/internal/parser/pid_session.go` | `pairing`, `RecordedSessionID` — a guess never takes a recorded session |
-| Session status as Claude Code reports it: busy/waiting/idle/shell and what it waits for (Go) | `server/internal/parser/pid_session.go` | `ReadSessionStatus`, `SessionStatus` — the only reader of `status` and `waitingFor` |
+| Which process holds which session: recorded, named on the command line, else guessed (Go) | `server/internal/parser/own_session.go`, `server/internal/merger/merger.go` | `ownRecord` (the only rule for trusting a record; behind `RecordedSession` for the scan and `OwnSession` for an action), `showsBefore` (a session open in two terminals has one row) |
+| Session status as Claude Code reports it: busy/waiting/idle/shell and what it waits for (Go) | `server/internal/parser/pid_session.go` | `ReportedStatus`, `SessionStatus` — the only reader of `status` and `waitingFor` |
 | Agent status words, incl. what a session waits for (client) | `src/utils/statusColors.ts` | `agentDisplayStatus`, `statusLabel` (`waits_permission`, `waits_question`, `waits_terminal`) |
 | What stops an agent on the user (client) | `src/utils/attention.ts` | `attentionFor`, `blocksOnOperator`, `answerableQuestion` (answered here or only in its terminal) |
 | Server status thresholds without a report (Go) | `server/internal/merger/merger.go` | `activeThreshold`, `waitingThreshold` |

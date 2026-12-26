@@ -59,7 +59,7 @@ func TestGetAgents_ReportedStatus(t *testing.T) {
 			if tc.record != "" {
 				dir := filepath.Join(fs.Home, ".claude", "sessions")
 				require.NoError(t, os.MkdirAll(dir, 0o755))
-				rec := fmt.Sprintf(`{"pid":%d,"sessionId":%q,"statusUpdatedAt":%d,%s}`, ag.PID, ag.SessionID, since.UnixMilli(), tc.record)
+				rec := fmt.Sprintf(`{"pid":%d,"sessionId":%q,"startedAt":%d,"statusUpdatedAt":%d,%s}`, ag.PID, ag.SessionID, time.Now().UnixMilli(), since.UnixMilli(), tc.record)
 				require.NoError(t, os.WriteFile(filepath.Join(dir, fmt.Sprintf("%d.json", ag.PID)), []byte(rec), 0o600))
 			}
 

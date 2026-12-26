@@ -28,6 +28,10 @@ type PidSession struct {
 	WaitingFor string `json:"waitingFor"`
 	// StatusUpdatedAt is when Status last changed, in Unix milliseconds.
 	StatusUpdatedAt int64 `json:"statusUpdatedAt"`
+	// StartedAt is when the process started, in Unix milliseconds.
+	StartedAt int64 `json:"startedAt"`
+	// JobID is what `claude stop` takes; only a background session has one.
+	JobID string `json:"jobId"`
 }
 
 // ReadPidSession reads <configDir>/sessions/{pid}.json from the first config
@@ -49,14 +53,6 @@ func ReadPidSession(pid int, configDirs []string) (*PidSession, bool) {
 	return nil, false
 }
 
-// RecordedSessionID returns the session the process itself recorded, or "".
-func RecordedSessionID(req SessionRequest) string {
-	if ps, ok := ReadPidSession(req.PID, candidateConfigDirs(req.ClaudeConfigDir)); ok {
-		return ps.SessionID
-	}
-	return ""
-}
-
 // SessionStatus is what a session reports about itself. Status is active (a turn
 // runs), waiting (WaitingFor says for what) or idle (the turn is over).
 type SessionStatus struct {
@@ -65,25 +61,14 @@ type SessionStatus struct {
 	Since      time.Time
 }
 
-// pidRecordSlack covers the whole-second process uptime and the scan's own duration.
-const pidRecordSlack = 5 * time.Second
-
-// ReadSessionStatus returns what the process reports about sessionID in its
-// per-process record. The record is no documented interface, so anything
-// unexpected answers ok=false and the caller falls back to the session log: no
-// record, an unknown status, another session, or a status from before the
-// process started, which a killed process left under a reused PID.
-func ReadSessionStatus(req SessionRequest, sessionID string) (SessionStatus, bool) {
-	ps, ok := ReadPidSession(req.PID, candidateConfigDirs(req.ClaudeConfigDir))
-	if !ok || ps.SessionID != sessionID {
+// ReportedStatus returns what the record says the session does. The record is no
+// documented interface, so anything unexpected answers ok=false and the caller
+// falls back to the session log.
+func (ps *PidSession) ReportedStatus() (SessionStatus, bool) {
+	if ps == nil || ps.StatusUpdatedAt == 0 {
 		return SessionStatus{}, false
 	}
-	since := time.UnixMilli(ps.StatusUpdatedAt)
-	started := time.Now().Add(-time.Duration(req.UptimeSeconds) * time.Second)
-	if since.Before(started.Add(-pidRecordSlack)) {
-		return SessionStatus{}, false
-	}
-	st := SessionStatus{Since: since}
+	st := SessionStatus{Since: time.UnixMilli(ps.StatusUpdatedAt)}
 	switch ps.Status {
 	case "busy":
 		st.Status = sdk.AgentStatusActive
@@ -174,12 +159,15 @@ type SessionRequest struct {
 	Command         string // full process command line (argv), used for --resume
 	UptimeSeconds   int64
 	ClaudeConfigDir string // value of CLAUDE_CONFIG_DIR from the process env, or ""
+	// Recorded is what the process recorded about itself (RecordedSession), or nil.
+	Recorded *PidSession
 }
 
 // ResolveSessionForProcess returns the SessionData bound to a specific process.
 //
 // Precedence:
-//  1. <configDir>/sessions/{pid}.json — authoritative PID→session mapping.
+//  1. req.Recorded — authoritative PID→session mapping. Never replaced by a guess:
+//     without a transcript of that session it is an error.
 //  2. --resume / --session-id in the process args.
 //  3. directory mtime heuristic, excluding any session ID already in `claimed`.
 //
@@ -188,15 +176,14 @@ type SessionRequest struct {
 // a distinct session. This is the fix for "every session in a folder shows the
 // same content": resolution is now per-PID, not per-directory.
 func ResolveSessionForProcess(req SessionRequest, claimed map[string]bool) (*SessionData, error) {
-	forcedID := RecordedSessionID(req)
-	if forcedID == "" {
-		forcedID = SessionIDFromArgs(req.Command)
-	}
-	// A forced ID already claimed by another process means our pid file is stale
-	// or two processes name the same session; drop the hint and let the
+	forcedID := SessionIDFromArgs(req.Command)
+	// Two processes name the same session: drop the hint and let the
 	// claimed-aware heuristic pick a distinct file instead.
-	if forcedID != "" && claimed[forcedID] {
+	if claimed[forcedID] {
 		forcedID = ""
+	}
+	if req.Recorded != nil {
+		forcedID = req.Recorded.SessionID
 	}
 
 	data, err := findSessionForProjectFiltered(req.CWD, req.PID, req.UptimeSeconds, req.ClaudeConfigDir, claimed, forcedID)

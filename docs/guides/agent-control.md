@@ -85,6 +85,9 @@ updates it the moment its state changes. Kontor reads it with every scan (every 
 | Any other dialog, such as `/model` or a sandbox request | *Waits in the terminal*, and an item in the needs-you list |
 | The turn is over, also while a background command it started still runs | The session is yours to continue |
 
+A session open in two terminals has one row. It shows the terminal that waits for you, else the one at
+work, else the one opened last. If both wait, the other prompt shows up once the first is answered.
+
 The item goes away with the first scan after you answered. The file is not a documented interface of
 Claude Code. When it is missing or says something Kontor does not know (an old Claude Code, another agent
 CLI), Kontor guesses as before: from the age of the last log line (active under 30 seconds, quiet under
