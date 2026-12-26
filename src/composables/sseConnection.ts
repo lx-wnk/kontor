@@ -9,7 +9,7 @@ export interface SseSubscriber {
   topic: SseTopic
   /** Raw SSE `event.data`; the subscriber parses and applies. */
   onMessage: (data: string) => void
-  /** The connection is open. `missed`: events may have been lost while it was not. */
+  /** The connection is open. `missed`: events may have been lost before it was, so query again. */
   onUp?: (missed: boolean) => void
   /** No connection: refused by the server (retried after a delay), or released because the tab is hidden. */
   onDown?: (reason: 'dropped' | 'hidden') => void
@@ -24,7 +24,6 @@ export interface SseSubscriber {
 const subscribers = new Set<SseSubscriber>()
 let source: EventSource | null = null
 let retryTimer: ReturnType<typeof setTimeout> | null = null
-let missed = false
 
 function connect(): void {
   retryTimer = null
@@ -38,13 +37,10 @@ function connect(): void {
     })
   }
   source.onopen = () => {
-    const wasMissed = missed
-    missed = false
     for (const s of subscribers)
-      s.onUp?.(wasMissed)
+      s.onUp?.(true)
   }
   source.onerror = () => {
-    missed = true
     // Any other state is a transient error; the EventSource reconnects by itself.
     if (source?.readyState !== EventSource.CLOSED)
       return
@@ -65,7 +61,6 @@ function disconnect(): void {
 
 function handleVisibilityChange(): void {
   disconnect()
-  missed = true
   if (!document.hidden) {
     connect()
     return
@@ -76,25 +71,18 @@ function handleVisibilityChange(): void {
 
 /** Adds a subscriber, opening the connection for the first one. Returns the unsubscribe function. */
 export function subscribeSse(subscriber: SseSubscriber): () => void {
-  if (subscribers.size === 0) {
-    missed = false
+  if (subscribers.size === 0)
     document.addEventListener('visibilitychange', handleVisibilityChange)
-  }
   subscribers.add(subscriber)
 
-  if (document.hidden) {
-    missed = true
+  if (document.hidden)
     subscriber.onDown?.('hidden')
-  }
-  else if (retryTimer) {
+  else if (retryTimer)
     subscriber.onDown?.('dropped')
-  }
-  else if (!source) {
+  else if (!source)
     connect()
-  }
-  else if (source.readyState === EventSource.OPEN) {
+  else if (source.readyState === EventSource.OPEN)
     subscriber.onUp?.(false)
-  }
 
   return () => {
     if (!subscribers.delete(subscriber) || subscribers.size > 0)

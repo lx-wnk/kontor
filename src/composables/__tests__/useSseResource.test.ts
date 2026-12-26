@@ -1,4 +1,5 @@
 import type { SseResource } from '../useSseResource'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MockEventSource } from '@/test/mockEventSource'
 import { SSE_FALLBACK_POLL_MS, SSE_RETRY_DELAY_MS } from '../../utils/sse'
@@ -38,6 +39,41 @@ afterEach(() => {
 })
 
 describe('createSseResource', () => {
+  // The server subscribes when the stream opens; what happened since the initial query is only in a new one.
+  it('refetches on the first open, but not for a topic that joins an open connection', async () => {
+    const tasks = start()
+    const agents = start({ topic: 'agents', snapshotOnConnect: true })
+    await flushPromises()
+    lastSource().connect()
+    expect(tasks.fetchInitial).toHaveBeenCalledTimes(2)
+    expect(agents.fetchInitial).toHaveBeenCalledTimes(1)
+
+    const late = start({ topic: 'projects' })
+    expect(late.fetchInitial).toHaveBeenCalledTimes(1)
+  })
+
+  it('a fetch does not overwrite what arrived while it was running', async () => {
+    let state = ''
+    const answers: ((s: string) => void)[] = []
+    start({
+      fetchInitial: async () => { state = await new Promise<string>(resolve => answers.push(resolve)) },
+      onMessage: (data) => { state = JSON.parse(data) },
+    })
+    lastSource().connect()
+    lastSource().emit('tasks', 'new')
+    expect(state).toBe('new') // not held back
+
+    // The query sent before the stream opened may miss events, so its answer is followed by one more.
+    answers[0]('old')
+    await flushPromises()
+    expect(answers).toHaveLength(2)
+    lastSource().emit('tasks', 'newer')
+    answers[1]('new')
+    await flushPromises()
+    expect(state).toBe('newer')
+    expect(answers).toHaveLength(2)
+  })
+
   it('shares one connection between topics and delivers each frame to its own topic only', () => {
     const tasks = start({ topic: 'tasks' })
     const schedules = start({ topic: 'tasks' })
@@ -76,13 +112,10 @@ describe('createSseResource', () => {
     expect(MockEventSource.open).toHaveLength(0)
   })
 
-  it('opens a new connection after everything stopped, without counting it as a reconnect', () => {
+  it('opens a new connection after everything stopped', () => {
     start().res.stopStream()
-    const { fetchInitial } = start()
+    start()
     expect(MockEventSource.open).toHaveLength(1)
-
-    lastSource().connect()
-    expect(fetchInitial).toHaveBeenCalledTimes(1)
   })
 
   it('fires onConnected on every connect, and at once for a topic that joins an open connection', () => {
@@ -98,88 +131,94 @@ describe('createSseResource', () => {
     expect(MockEventSource.instances).toHaveLength(1)
   })
 
-  it('leaves a transient error to the browser and refetches when the connection is back', () => {
+  it('leaves a transient error to the browser and refetches when the connection is back', async () => {
     const tasks = start()
     const agents = start({ topic: 'agents', snapshotOnConnect: true })
     lastSource().connect()
-    expect(tasks.fetchInitial).toHaveBeenCalledTimes(1)
+    await flushPromises()
+    expect(tasks.fetchInitial).toHaveBeenCalledTimes(2)
 
     lastSource().fail(MockEventSource.CONNECTING)
-    vi.advanceTimersByTime(SSE_FALLBACK_POLL_MS)
-    expect(tasks.fetchInitial).toHaveBeenCalledTimes(1) // no polling started
+    await vi.advanceTimersByTimeAsync(SSE_FALLBACK_POLL_MS)
+    expect(tasks.fetchInitial).toHaveBeenCalledTimes(2) // no polling started
     expect(MockEventSource.instances).toHaveLength(1)
 
     lastSource().connect()
-    expect(tasks.fetchInitial).toHaveBeenCalledTimes(2)
+    await flushPromises()
+    expect(tasks.fetchInitial).toHaveBeenCalledTimes(3)
     expect(agents.fetchInitial).toHaveBeenCalledTimes(1) // the server sends its snapshot
   })
 
-  it('polls after a permanent drop until a retry connects, then refetches once', () => {
+  it('polls after a permanent drop until a retry connects, then refetches once', async () => {
     const { fetchInitial } = start({ fallbackPollMs: SSE_RETRY_DELAY_MS - 1 })
     lastSource().fail(MockEventSource.CLOSED)
     expect(fetchInitial).toHaveBeenCalledTimes(1)
 
-    vi.advanceTimersByTime(SSE_RETRY_DELAY_MS)
+    await vi.advanceTimersByTimeAsync(SSE_RETRY_DELAY_MS)
     expect(fetchInitial).toHaveBeenCalledTimes(2)
     expect(MockEventSource.instances).toHaveLength(2)
 
     lastSource().connect()
+    await flushPromises()
     expect(fetchInitial).toHaveBeenCalledTimes(3)
-    vi.advanceTimersByTime(SSE_FALLBACK_POLL_MS)
+    await vi.advanceTimersByTimeAsync(SSE_FALLBACK_POLL_MS)
     expect(fetchInitial).toHaveBeenCalledTimes(3)
   })
 
-  it('a cadence longer than the retry delay still polls while every retry fails', () => {
+  it('a cadence longer than the retry delay still polls while every retry fails', async () => {
     const { fetchInitial } = start()
     lastSource().fail(MockEventSource.CLOSED)
-    vi.advanceTimersByTime(SSE_RETRY_DELAY_MS)
+    await vi.advanceTimersByTimeAsync(SSE_RETRY_DELAY_MS)
     lastSource().fail(MockEventSource.CLOSED)
-    vi.advanceTimersByTime(SSE_RETRY_DELAY_MS)
+    await vi.advanceTimersByTimeAsync(SSE_RETRY_DELAY_MS)
     expect(fetchInitial).toHaveBeenCalledTimes(2)
   })
 
-  it('a topic that starts during the outage polls instead of opening a second connection', () => {
+  it('a topic that starts during the outage polls instead of opening a second connection', async () => {
     start()
     lastSource().fail(MockEventSource.CLOSED)
 
     const late = start({ topic: 'agents', pollLeading: true })
+    await flushPromises()
     expect(late.fetchInitial).toHaveBeenCalledTimes(2) // initial + leading poll
     expect(MockEventSource.open).toHaveLength(0)
   })
 
-  it('releases the connection while the tab is hidden and catches up when it is shown', () => {
+  it('releases the connection while the tab is hidden and catches up when it is shown', async () => {
     const tasks = start()
     const agents = start({ topic: 'agents', snapshotOnConnect: true })
     lastSource().connect()
 
     setHidden(true)
     expect(MockEventSource.open).toHaveLength(0)
-    vi.advanceTimersByTime(10 * SSE_FALLBACK_POLL_MS)
-    expect(tasks.fetchInitial).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(10 * SSE_FALLBACK_POLL_MS)
+    expect(tasks.fetchInitial).toHaveBeenCalledTimes(2)
 
     setHidden(false)
     expect(MockEventSource.open).toHaveLength(1)
     lastSource().connect()
-    expect(tasks.fetchInitial).toHaveBeenCalledTimes(2)
+    await flushPromises()
+    expect(tasks.fetchInitial).toHaveBeenCalledTimes(3)
     expect(agents.fetchInitial).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps polling a pollWhenHidden topic while hidden and stops once connected', () => {
+  it('keeps polling a pollWhenHidden topic while hidden and stops once connected', async () => {
     const { fetchInitial } = start({ pollWhenHidden: true })
     lastSource().connect()
 
     setHidden(true)
-    vi.advanceTimersByTime(2 * SSE_FALLBACK_POLL_MS)
-    expect(fetchInitial).toHaveBeenCalledTimes(3)
+    await vi.advanceTimersByTimeAsync(2 * SSE_FALLBACK_POLL_MS)
+    expect(fetchInitial).toHaveBeenCalledTimes(4)
 
     setHidden(false)
     lastSource().connect()
-    expect(fetchInitial).toHaveBeenCalledTimes(4)
-    vi.advanceTimersByTime(2 * SSE_FALLBACK_POLL_MS)
-    expect(fetchInitial).toHaveBeenCalledTimes(4)
+    await flushPromises()
+    expect(fetchInitial).toHaveBeenCalledTimes(5)
+    await vi.advanceTimersByTimeAsync(2 * SSE_FALLBACK_POLL_MS)
+    expect(fetchInitial).toHaveBeenCalledTimes(5)
   })
 
-  it('a tab opened in the background holds no connection until it is shown', () => {
+  it('a tab opened in the background holds no connection until it is shown', async () => {
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
     const { fetchInitial } = start()
     expect(MockEventSource.instances).toHaveLength(0)
@@ -187,14 +226,15 @@ describe('createSseResource', () => {
     setHidden(false)
     expect(MockEventSource.open).toHaveLength(1)
     lastSource().connect()
+    await flushPromises()
     expect(fetchInitial).toHaveBeenCalledTimes(2)
   })
 
-  it('hiding the tab during an outage cancels the retry', () => {
+  it('hiding the tab during an outage cancels the retry', async () => {
     start()
     lastSource().fail(MockEventSource.CLOSED)
     setHidden(true)
-    vi.advanceTimersByTime(2 * SSE_RETRY_DELAY_MS)
+    await vi.advanceTimersByTimeAsync(2 * SSE_RETRY_DELAY_MS)
     expect(MockEventSource.open).toHaveLength(0)
   })
 })

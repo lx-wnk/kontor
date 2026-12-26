@@ -42,15 +42,16 @@ describe('useCheckpoints', () => {
 
     const es = MockEventSource.instances[0]
     es.connect()
+    await flushPromises()
     es.emit('tasks', { type: 'checkpoint_added', payload: cp('b') })
     es.emit('tasks', { type: 'checkpoint_added', payload: cp('c', 'other-task') })
     expect(result.checkpoints.value.map(c => c.id)).toEqual(['b', 'a'])
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
 
     es.fail(MockEventSource.CONNECTING)
     es.connect()
     await flushPromises()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     wrapper.unmount()
     expect(MockEventSource.open).toHaveLength(0)
   })

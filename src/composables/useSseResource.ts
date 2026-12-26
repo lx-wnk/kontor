@@ -15,7 +15,7 @@ export interface CreateSseResourceOptions {
   pollWhenHidden?: boolean
   /** Run an immediate fetch when polling starts (don't wait one interval). */
   pollLeading?: boolean
-  /** The server opens every connection with this topic's current state, so a reconnect needs no fetch. */
+  /** The server opens every connection with this topic's current state, so an open needs no fetch. */
   snapshotOnConnect?: boolean
   /** Fires on every (re)connect — e.g. drain queued messages. */
   onConnected?: () => void
@@ -29,7 +29,7 @@ export interface SseResource {
 /**
  * One topic's lifecycle for SSE-first composables: ref-counted subscribers on
  * the shared connection, a fallback poll while it is down, and a refetch when it
- * is back. The caller keeps its own reactive state and supplies `fetchInitial`
+ * opens. The caller keeps its own reactive state and supplies `fetchInitial`
  * (load/poll) + `onMessage` (apply a live frame).
  */
 export function createSseResource(opts: CreateSseResourceOptions): SseResource {
@@ -47,14 +47,37 @@ export function createSseResource(opts: CreateSseResourceOptions): SseResource {
   let pollTimer: ReturnType<typeof setInterval> | null = null
   let subscriberCount = 0
   let unsubscribe: (() => void) | null = null
+  let fetching = false
+  let fetchAgain = false
+  let arrived: string[] = []
+
+  // The answer to a query can be older than an event that arrives while it runs:
+  // queries go one after another, and such events are applied again on top.
+  async function sync(): Promise<void> {
+    fetchAgain = fetching
+    if (fetching)
+      return
+    fetching = true
+    try {
+      do {
+        fetchAgain = false
+        arrived = []
+        await fetchInitial()
+      } while (fetchAgain)
+    }
+    finally {
+      fetching = false
+      arrived.forEach(onMessage)
+    }
+  }
 
   function startPolling(): void {
     if (pollTimer)
       return
     if (pollLeading)
-      void fetchInitial()
+      void sync()
     pollTimer = setInterval(() => {
-      void fetchInitial()
+      void sync()
     }, fallbackPollMs)
   }
 
@@ -69,14 +92,18 @@ export function createSseResource(opts: CreateSseResourceOptions): SseResource {
     subscriberCount++
     if (subscriberCount > 1)
       return
-    void fetchInitial()
+    void sync()
     unsubscribe = subscribeSse({
       topic,
-      onMessage,
+      onMessage(data) {
+        if (fetching)
+          arrived.push(data)
+        onMessage(data)
+      },
       onUp(missed) {
         stopPolling()
         if (missed && !snapshotOnConnect)
-          void fetchInitial()
+          void sync()
         onConnected?.()
       },
       onDown(reason) {

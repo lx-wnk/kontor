@@ -11,6 +11,8 @@ const pipelineTasks = computed(() => tasks.value.filter(t => t.kind !== 'job'))
 const selectedTask = ref<PipelineTask | null>(null)
 const isLoading = ref(true)
 const error = ref<string | null>(null)
+/** Counts full reads of the list. Whoever keeps data that task events announce reads it again too. */
+export const taskSyncs = ref(0)
 
 export interface TaskEvent {
   type: 'task_created' | 'task_updated' | 'task_deleted' | 'stage_run_updated' | 'permission_request' | 'checkpoint_added'
@@ -114,6 +116,7 @@ async function fetchTasks() {
     if (!res.ok)
       throw new Error(`HTTP ${res.status}`)
     tasks.value = await res.json() as PipelineTask[]
+    taskSyncs.value++
     isLoading.value = false
     error.value = null
   }
@@ -123,8 +126,16 @@ async function fetchTasks() {
   }
 }
 
+function removeTask(taskId: string): void {
+  tasks.value = tasks.value.filter(t => t.id !== taskId)
+  if (selectedTask.value?.id === taskId)
+    selectedTask.value = null
+}
+
 export async function refreshTask(taskId: string): Promise<void> {
   const res = await fetch(`/api/tasks/${taskId}`)
+  if (res.status === 404)
+    removeTask(taskId)
   if (!res.ok)
     return
   const task = await res.json() as PipelineTask
@@ -159,17 +170,15 @@ function handleSseMessage(data: string) {
   }
 }
 
-// Initial load, and the catch-up after missed events. The list omits metadata,
-// so an open task is read on its own.
+// Initial load, and the catch-up after missed events. The list omits metadata
+// and, with a login, tasks of no user, so an open task is read on its own.
 async function syncTasks(): Promise<void> {
   await fetchTasks()
   const open = selectedTask.value
   if (!open || error.value)
     return
-  if (tasks.value.some(t => t.id === open.id))
-    await refreshTask(open.id)
-  else
-    selectedTask.value = null
+  // Unreachable server: the open task stays as it is until the next sync.
+  await refreshTask(open.id).catch(() => {})
 }
 
 // The needs-you count in the tab title comes from the tasks, so a hidden tab keeps polling them.
@@ -198,9 +207,7 @@ export function applyEvent(event: TaskEvent) {
       break
     }
     case 'task_deleted': {
-      tasks.value = tasks.value.filter(t => t.id !== event.taskId)
-      if (selectedTask.value?.id === event.taskId)
-        selectedTask.value = null
+      removeTask(event.taskId)
       break
     }
     case 'stage_run_updated':

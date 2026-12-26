@@ -72,27 +72,78 @@ describe('useTasks', () => {
   })
 
   // Events are lost while a tab is hidden or the server restarts; the list omits metadata.
-  it('after a reconnect reloads the open task in full, and closes it when it is gone', async () => {
-    const listed = { id: 't1', title: 'new title' }
-    const full = { ...listed, metadata: '{"spec":"s"}' }
-    let list = [listed]
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: async () => url === '/api/tasks/t1' ? full : list })))
+  // With a login, the list also omits tasks the user does not own (MCP-created ones).
+  it('after a reconnect reloads the open task in full, and closes it only when the server says it is gone', async () => {
+    const full = { id: 't1', title: 'new title', metadata: '{"spec":"s"}' }
+    let list = [{ id: 't1', title: 'new title' }]
+    let status = 200
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/tasks/t1'
+      ? { ok: status === 200, status, json: async () => full }
+      : { ok: true, status: 200, json: async () => list }))
     const { result, wrapper } = withSetup(() => useTasks())
     await flushPromises()
     result.selectTask({ id: 't1', title: 'old title' } as any)
 
     const es = MockEventSource.instances[0]
-    es.connect()
-    es.fail(MockEventSource.CONNECTING)
-    es.connect()
-    await flushPromises()
+    const reconnect = async () => {
+      es.fail(MockEventSource.CONNECTING)
+      es.connect()
+      await flushPromises()
+    }
+    await reconnect()
     expect(result.selectedTask.value).toEqual(full)
 
     list = []
+    await reconnect()
+    expect(result.selectedTask.value).toEqual(full)
+
+    status = 500
+    await reconnect()
+    expect(result.selectedTask.value).toEqual(full)
+
+    status = 404
+    await reconnect()
+    expect(result.selectedTask.value).toBeNull()
+    expect(result.tasks.value).toEqual([])
+    wrapper.unmount()
+  })
+
+  // Hidden tab: request A is answered and B asked, so the task awaits a decision before and after.
+  it('after missed events, needs-you and the open task show the request that is pending now', async () => {
+    const { usePendingPermissions } = await import('@/composables/usePendingPermissions')
+    const { useTaskDetails } = await import('@/features/pipeline/composables/useTaskDetails')
+    const task = { id: 't1', title: 'T', cwd: '/repo', currentStage: 'implementation', hasPendingPermissions: true }
+    let pending = 'A'
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        if (url === '/api/tasks/t1')
+          return task
+        if (url === '/api/tasks/t1/permission-requests')
+          return [{ id: pending, stageRunId: 'r1', outcome: null }]
+        return url.startsWith('/api/tasks?') ? [task] : []
+      },
+    })))
+    const { result, wrapper } = withSetup(() => {
+      const { tasks, selectedTask, selectTask } = useTasks()
+      selectTask(task as any)
+      return { queue: usePendingPermissions(tasks), modal: useTaskDetails(selectedTask) }
+    })
+    const shown = () => ({
+      queue: result.queue.items.value.flatMap(i => i.requests.map(r => r.id)),
+      modal: result.modal.pendingRequests.value.map(r => r.id),
+    })
+    const es = MockEventSource.instances[0]
+    es.connect()
+    await flushPromises()
+    expect(shown()).toEqual({ queue: ['A'], modal: ['A'] })
+
+    pending = 'B'
     es.fail(MockEventSource.CONNECTING)
     es.connect()
     await flushPromises()
-    expect(result.selectedTask.value).toBeNull()
+    expect(shown()).toEqual({ queue: ['B'], modal: ['B'] })
     wrapper.unmount()
   })
 

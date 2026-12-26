@@ -8,6 +8,7 @@ import {
   fetchStageRuns,
   fetchTaskFeedback,
   fetchTaskPermissions,
+  taskSyncs,
 } from '@/features/pipeline/composables/useTasks'
 
 export interface PendingGroup { stageRunId: string, requests: PermissionRequest[] }
@@ -119,6 +120,7 @@ export function useTaskDetails(task: Ref<PipelineTask | null>) {
       // Poll the JSONL directly so the pane shows output before the agent
       // scanner links the PID to a live stream.
       void fetchSessionText(latest)
+      stopRunningPoll() // a second load may have started one meanwhile
       runningOutputPoll = setInterval(() => {
         void fetchSessionText(latest)
       }, 5000)
@@ -147,8 +149,9 @@ export function useTaskDetails(task: Ref<PipelineTask | null>) {
 
   onUnmounted(stopRunningPoll)
 
-  // Single refresh trigger: a new task id OR an SSE push to a tracked field
-  // (stage / iteration / run status / active session) re-fetches detail state.
+  // Single refresh trigger: a new task id, an SSE push to a tracked field (stage /
+  // iteration / run status / active session) OR a catch-up after missed events
+  // (taskSyncs) re-fetches detail state.
   // loadDetails() resets poll + session text internally, so both cases share it.
   watch(
     () => [
@@ -157,6 +160,7 @@ export function useTaskDetails(task: Ref<PipelineTask | null>) {
       task.value?.currentIteration,
       task.value?.latestStageRunStatus,
       task.value?.activeSessionId,
+      taskSyncs.value,
     ] as const,
     (curr, prev) => {
       const id = curr[0]

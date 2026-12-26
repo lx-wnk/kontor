@@ -9,7 +9,8 @@ const { fetchPendingMock, bulkResolveMock } = vi.hoisted(() => ({
   bulkResolveMock: vi.fn(),
 }))
 
-vi.mock('@/features/pipeline/composables/useTasks', () => ({
+vi.mock('@/features/pipeline/composables/useTasks', async () => ({
+  taskSyncs: (await import('vue')).ref(0),
   fetchPendingPermissionRequests: fetchPendingMock,
   bulkResolvePermissionRequests: bulkResolveMock,
 }))
