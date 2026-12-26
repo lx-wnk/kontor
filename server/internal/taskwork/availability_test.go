@@ -146,8 +146,6 @@ func TestAvailability(t *testing.T) {
 			git(t, *task.WorktreePath, "update-index", "--cacheinfo", "160000,"+git(t, lib, "rev-parse", "HEAD")+",lib")
 			git(t, *task.WorktreePath, "commit", "-m", "move submodule")
 		}, enabled: followUp | merge | pullRequest, discard: "another git repository in lib."},
-		{name: "worktree gone", arrange: func(t *testing.T, task *ent.Task, _, _ string) { removeWorktree(t, task) },
-			enabled: followUp | merge | pullRequest | discard},
 		{name: "worktree folder without .git", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			if err := os.Remove(filepath.Join(*task.WorktreePath, ".git")); err != nil {
 				t.Fatal(err)
@@ -164,6 +162,13 @@ func TestAvailability(t *testing.T) {
 			source := "feat/task"
 			task.SourceBranch, task.WorktreePath = &source, nil
 		}, enabled: followUp, merge: "The branch feat/task does not exist", pullRequest: "The branch feat/task does not exist", discard: "The branch feat/task does not exist"},
+		{name: "worktree gone", arrange: func(t *testing.T, task *ent.Task, _, _ string) { removeWorktree(t, task) },
+			enabled: followUp | merge | pullRequest | discard},
+		{name: "worktree folder deleted by hand", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			if err := os.RemoveAll(*task.WorktreePath); err != nil {
+				t.Fatal(err)
+			}
+		}, enabled: followUp | merge | pullRequest | discard},
 		{name: "worktree gone, branch not Kontor's", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			removeWorktree(t, task)
 			git(t, task.Cwd, "config", "--unset", "branch.feat/task.kontor-created")

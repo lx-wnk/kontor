@@ -244,7 +244,8 @@ func discardBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
 		if err != nil {
 			return checkFailed(err)
 		}
-		if at != "" {
+		// Git goes on listing a worktree whose folder was deleted by hand.
+		if _, err := os.Stat(at); at != "" && !errors.Is(err, os.ErrNotExist) {
 			return &Refusal{Code: CodeWrongBranch, Message: fmt.Sprintf("%s is checked out in %s. Switch that folder to another branch first.", w.Branch, at)}
 		}
 		return nil
