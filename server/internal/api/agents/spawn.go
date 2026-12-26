@@ -274,7 +274,8 @@ func (m *SpawnManager) resolveSpawner(body map[string]any, req *spawnRequest) (*
 }
 
 // buildSpawnArgs assembles the binary path and full argument list for the
-// claude process. Order: spawner args first, canonical args last.
+// claude process, without the prompt (see appendPrompt). Order: spawner args
+// first, canonical args last.
 func (m *SpawnManager) buildSpawnArgs(req *spawnRequest, spawnerRow *ent.Spawner) (binary string, args []string, err error) {
 	binary = claudeBin
 	var spawnerArgs []string
@@ -335,13 +336,20 @@ func (m *SpawnManager) buildSpawnArgs(req *spawnRequest, spawnerRow *ent.Spawner
 	}
 
 	// Order: spawner args first, canonical args last so user-supplied flags win.
-	// The prompt is passed as a trailing positional argument (no -p) so claude
-	// starts an interactive session seeded with it instead of one-shot print mode.
 	args = append(spawnerArgs, canonicalArgs...)
-	if req.prompt != "" {
-		args = append(args, req.prompt)
-	}
 	return binary, args, nil
+}
+
+// appendPrompt adds the prompt as a trailing positional argument (no -p), so
+// claude starts an interactive session seeded with it instead of one-shot print
+// mode. It must come after every flag: the "--" keeps a variadic one
+// (--add-dir, --mcp-config, --allowedTools) from swallowing the prompt, and a
+// prompt that looks like a flag from being read as one.
+func appendPrompt(args []string, prompt string) []string {
+	if prompt == "" {
+		return args
+	}
+	return append(args, "--", prompt)
 }
 
 // nativeClaudeAdapter reports whether the resolved spawner runs the claude CLI
@@ -397,6 +405,7 @@ func (m *SpawnManager) Spawn(sub string, body map[string]any) (int, error) {
 			args = append(args, channelArg, cfgPath)
 		}
 	}
+	args = appendPrompt(args, req.prompt)
 
 	env := resolveSpawnEnv(spawnerRow)
 	pid, watch, err := m.launchInteractive(binary, args, env, req.cwd, channelCfgPath)
@@ -431,7 +440,7 @@ func (m *SpawnManager) launchInteractive(binary string, args, env []string, cwd,
 	switch selectHeadlessTransport(lookTmuxPath()) {
 	case transportTmux:
 		session := "claude-spawn-" + newSpawnID()
-		// #nosec G204 -- the executed binary is the literal "tmux"; the child binary is claudeBin unless a spawner row passed services.ValidateSpawnerCommand in buildSpawnArgs, and request-derived values are separate argv elements of tmux's multi-arg form (execvp, no shell) — but req.prompt is appended as a bare trailing positional with no "--" terminator, so a prompt starting with "--" reaches the child as a flag; that grants nothing today because bypassPermissions is already an accepted permissionMode.
+		// #nosec G204 -- the executed binary is the literal "tmux"; the child binary is claudeBin unless a spawner row passed services.ValidateSpawnerCommand in buildSpawnArgs, and request-derived values are separate argv elements of tmux's multi-arg form (execvp, no shell); req.prompt follows a "--" terminator, so the child never reads it as a flag.
 		cmd := exec.Command("tmux", buildTmuxArgs(session, env, binary, args)...)
 		cmd.Dir = cwd
 		var buf bytes.Buffer
