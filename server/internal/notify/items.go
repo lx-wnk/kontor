@@ -1,8 +1,6 @@
 package notify
 
 import (
-	"slices"
-
 	sdk "github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/agentbroadcast"
 	"github.com/lx-wnk/kontor/server/internal/sanitize"
@@ -28,9 +26,9 @@ type item struct {
 	key   string
 	title string
 	body  string
-	// refs name the requests behind the item. An item whose refs all changed is a
-	// new one, even when no frame showed the gap between the two.
-	refs []string
+	// session marks an item seen in a scan of the sessions, which can miss one.
+	session bool
+	wait    wait
 }
 
 // task is the part of an enriched task (api/tasks.EnrichedTask on the wire) the rule reads.
@@ -84,47 +82,73 @@ func frameItems(f agentbroadcast.Frame) map[string]item {
 	}
 	for _, d := range f.PendingCapabilityDecisions {
 		out["capability:"+d.ID] = item{
-			event: EventNeedsYou, key: "capability:" + d.ID, refs: []string{d.ID},
+			event: EventNeedsYou, key: "capability:" + d.ID,
 			title: "Permission needed", body: name(d.Capability),
 		}
 	}
 	return out
 }
 
+// dialogOpen stands in for the text of a dialog, which has none.
+const dialogOpen = "\x00dialog"
+
 func agentItem(a *sdk.Agent) (item, bool) {
 	who := a.PipelineTaskTitle
 	if who == "" {
 		who = a.ProjectName
 	}
-	it := item{event: EventNeedsYou, body: name(who)}
-	kind := ""
+	it := item{event: EventNeedsYou, key: "session:" + a.SessionID, body: name(who), session: true}
+	if a.PipelineTaskID != "" {
+		it.key = taskKey(a.PipelineTaskID)
+	}
+	running := a.Status != sdk.AgentStatusFinished
 	switch {
-	case a.HeldQuestion != nil:
-		kind, it.title, it.refs = "question", "Question waiting", []string{a.HeldQuestion.ID}
-	case a.PendingQuestion != nil, a.PendingConfirm != nil:
-		kind, it.title = "question", "Question waiting"
-	case a.Status != sdk.AgentStatusFinished && len(a.HeldPermissions) > 0:
-		kind, it.title = "blocked", "Permission needed"
+	case a.HeldQuestion != nil, a.PendingQuestion != nil, a.PendingConfirm != nil:
+		it.title = "Question waiting"
+	case running && len(a.HeldPermissions) > 0:
+		it.title = "Permission needed"
 		it.body += ": " + name(a.HeldPermissions[0].Tool)
-		for _, p := range a.HeldPermissions {
-			it.refs = append(it.refs, p.ID)
-		}
-	case a.Status != sdk.AgentStatusFinished && a.AwaitingTerminalPermission:
-		kind, it.title, it.refs = "blocked", "Permission needed", []string{a.TerminalPermissionAt}
+	case running && a.AwaitingTerminalPermission:
+		it.title = "Permission needed"
 		// Any other open call may not be the one the prompt is about.
 		if call := a.PendingToolUse; call != nil && call.ID == a.TerminalPermissionToolUseID {
 			it.body += ": " + name(call.Tool)
 		}
 	case a.AwaitingTerminalDialog:
-		kind, it.title = "dialog", "A dialog is open in a terminal"
+		it.title = "A dialog is open in a terminal"
 	default:
 		return item{}, false
 	}
-	it.key = kind + ":" + a.SessionID
-	if a.PipelineTaskID != "" {
-		it.key = taskKey(a.PipelineTaskID)
-	}
+	it.wait = waitOf(a)
 	return it, true
+}
+
+func waitOf(a *sdk.Agent) wait {
+	w := wait{notice: a.TerminalPermissionAt}
+	held := func(id, at string) {
+		w.ids = append(w.ids, id)
+		if w.asked == "" || at < w.asked {
+			w.asked = at
+		}
+	}
+	if q := a.HeldQuestion; q != nil {
+		held(q.ID, q.RequestedAt)
+		for _, item := range q.Questions {
+			w.texts = append(w.texts, item.Question)
+		}
+	}
+	for _, p := range a.HeldPermissions {
+		held(p.ID, p.RequestedAt)
+	}
+	if q := a.PendingQuestion; q != nil {
+		w.texts = append(w.texts, q.Question)
+	} else if a.AwaitingTerminalDialog {
+		w.texts = append(w.texts, dialogOpen)
+	}
+	if w.notice < w.asked {
+		w.notice = "" // left over from an earlier prompt
+	}
+	return w
 }
 
 // name makes a title, project or tool name safe to show: agents choose them.
@@ -134,9 +158,4 @@ func name(s string) string {
 		kept += "…"
 	}
 	return kept
-}
-
-// sameRequest reports whether b can be the item a already was.
-func sameRequest(a, b []string) bool {
-	return len(a) == 0 || len(b) == 0 || slices.ContainsFunc(b, func(r string) bool { return slices.Contains(a, r) })
 }

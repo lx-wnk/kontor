@@ -1,5 +1,5 @@
 // Package notify tells the user about things that wait for them, a failed task
-// or a finished one while no browser tab is open.
+// or a finished one, whether or not a browser tab is open.
 package notify
 
 import (
@@ -25,6 +25,10 @@ const (
 	waitBeforeSend = 5 * time.Second
 	// gather is how long a batch stays open for items that came just after its first one.
 	gather = time.Second
+	// goneGrace is how long a session's prompt may be missing and still be the
+	// same one: longer than a background scan that failed, and than the terminal
+	// takes to show a prompt that was held until it lapsed.
+	goneGrace = agentbroadcast.BackgroundInterval + 5*time.Second
 	// maxSingle is how many items of one batch get a notification each; more become one summary.
 	maxSingle = 3
 )
@@ -131,6 +135,8 @@ type entry struct {
 	// settled items need no notification (any more): sent, there before the
 	// watch began, or their event is off.
 	settled bool
+	// goneAt is when a session's settled item went missing, zero while it is there.
+	goneAt time.Time
 }
 
 // watcher is the state of one Run; only its goroutine touches it.
@@ -281,18 +287,20 @@ func (w *watcher) sync(baseline bool) {
 	}
 	maps.Copy(now, w.agents) // knows what the session waits for, so it wins over its task
 
-	for key := range w.known {
-		if _, ok := now[key]; !ok {
+	for key, old := range w.known {
+		_, there := now[key]
+		switch {
+		case !there && old.session && old.settled && old.goneAt.IsZero():
+			old.goneAt = time.Now()
+		case !there && !old.session, !there && !old.settled, !old.goneAt.IsZero() && time.Since(old.goneAt) > goneGrace:
 			delete(w.known, key)
 		}
 	}
 	for key, it := range now {
 		old, ok := w.known[key]
-		if ok && sameRequest(old.refs, it.refs) {
-			if len(it.refs) == 0 {
-				it.refs = old.refs
-			}
-			old.item = it
+		if ok && (old.goneAt.IsZero() || it.session) && old.wait.continues(it.wait) {
+			it.wait = old.wait.merge(it.wait)
+			old.item, old.goneAt = it, time.Time{}
 			continue
 		}
 		w.known[key] = &entry{item: it, since: time.Now(), settled: baseline || !w.s.opts.Enabled(it.event)}

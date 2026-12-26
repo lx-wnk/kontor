@@ -133,6 +133,39 @@ func held(session string, ids ...string) sdk.Agent {
 	return a
 }
 
+// at is a time within one hour, in the form the agent fields carry.
+func at(minute, second int) string {
+	return time.Date(2026, 1, 1, 10, minute, second, 0, time.UTC).Format(time.RFC3339)
+}
+
+// asked is a session with one held permission per ID, all requested at the given time.
+func asked(when string, ids ...string) sdk.Agent {
+	a := held("s1", ids...)
+	for i := range a.HeldPermissions {
+		a.HeldPermissions[i].RequestedAt = when
+	}
+	return a
+}
+
+// prompting adds the notice that the session's terminal asks for a permission.
+func prompting(a sdk.Agent, when string) sdk.Agent {
+	a.AwaitingTerminalPermission, a.TerminalPermissionAt = true, when
+	return a
+}
+
+func onScreen(question string) sdk.Agent {
+	return sdk.Agent{SessionID: "s1", ProjectName: "kontor", PendingQuestion: &sdk.DetectedQuestion{Question: question}}
+}
+
+func heldQuestion(id, when string, questions ...string) sdk.Agent {
+	a := question("s1", id)
+	a.HeldQuestion.RequestedAt = when
+	for _, q := range questions {
+		a.HeldQuestion.Questions = append(a.HeldQuestion.Questions, sdk.HeldQuestionItem{Question: q})
+	}
+	return a
+}
+
 const longEnough = waitBeforeSend + gather + time.Second
 
 func TestWhatWasThereAtTheStartSendsNothing(t *testing.T) {
@@ -156,7 +189,7 @@ func TestANewItemSendsOnceAfterTheWait(t *testing.T) {
 		f.pass(waitBeforeSend - time.Second)
 		assert.Empty(t, f.taken(), "still inside the wait")
 		f.pass(gather + 2*time.Second)
-		assert.Equal(t, []Message{{Event: EventNeedsYou, Key: "blocked:s1", Title: "Permission needed", Body: "kontor: Bash"}}, f.taken())
+		assert.Equal(t, []Message{{Event: EventNeedsYou, Key: "session:s1", Title: "Permission needed", Body: "kontor: Bash"}}, f.taken())
 		f.agentFrame(held("s1", "p1"))
 		f.pass(time.Minute)
 		assert.Empty(t, f.taken(), "the same item again")
@@ -197,6 +230,92 @@ func TestTheNextRequestIsNewEvenWhenNoFrameShowedTheGap(t *testing.T) {
 		f.agentFrame(held("s1", "p3"))
 		f.pass(longEnough)
 		assert.Len(t, f.taken(), 1)
+	})
+}
+
+// One waiting prompt is one notification, whichever fields carry it and in
+// whichever order they come and go; a new prompt of the same session is another.
+func TestOneWaitingPromptIsOneNotification(t *testing.T) {
+	idle := sdk.Agent{SessionID: "s1", ProjectName: "kontor"}
+	p1, p2 := asked(at(0, 0), "p1"), asked(at(1, 0), "p2")
+	for name, tc := range map[string]struct {
+		frames []sdk.Agent
+		want   int
+	}{
+		"held, then only in the terminal":     {[]sdk.Agent{p1, prompting(idle, at(0, 25))}, 1},
+		"held, gap, then in the terminal":     {[]sdk.Agent{p1, idle, prompting(idle, at(0, 25))}, 1},
+		"held and in the terminal at once":    {[]sdk.Agent{p1, prompting(p1, at(0, 6)), p1, prompting(idle, at(0, 6))}, 1},
+		"in the terminal, then held too":      {[]sdk.Agent{prompting(idle, at(0, 6)), prompting(p1, at(0, 6)), p1}, 1},
+		"in the terminal, then only held":     {[]sdk.Agent{prompting(idle, at(0, 6)), p1}, 1},
+		"answered, the notice stays":          {[]sdk.Agent{prompting(p1, at(0, 6)), prompting(idle, at(0, 6)), idle}, 1},
+		"the next one held, old notice stays": {[]sdk.Agent{prompting(p1, at(0, 6)), prompting(p2, at(0, 6)), prompting(p2, at(1, 6)), prompting(idle, at(1, 6))}, 2},
+		"terminal, then a later one held":     {[]sdk.Agent{prompting(idle, at(0, 6)), prompting(p2, at(0, 6))}, 2},
+		"the next one held at once":           {[]sdk.Agent{p1, p2}, 2},
+		"the next one held after a gap":       {[]sdk.Agent{p1, idle, p2}, 2},
+		"two terminal prompts":                {[]sdk.Agent{prompting(idle, at(0, 6)), prompting(idle, at(1, 6))}, 2},
+		"two terminal prompts, gap":           {[]sdk.Agent{prompting(idle, at(0, 6)), idle, prompting(idle, at(1, 6))}, 2},
+
+		"question held, then on screen":         {[]sdk.Agent{heldQuestion("q1", at(0, 0), "Which  one,\nA or B?", "Sure?"), onScreen("A or B?"), onScreen("Sure?")}, 1},
+		"question held, then a terminal notice": {[]sdk.Agent{heldQuestion("q1", at(0, 0), "A?"), prompting(idle, at(0, 6))}, 1},
+		"question answered, the notice stays":   {[]sdk.Agent{prompting(onScreen("A?"), at(0, 6)), prompting(idle, at(0, 6))}, 1},
+		"another question on screen":            {[]sdk.Agent{onScreen("A?"), onScreen("B?")}, 2},
+		"the same question asked again":         {[]sdk.Agent{heldQuestion("q1", at(0, 0), "A?"), heldQuestion("q2", at(1, 0), "A?")}, 2},
+		"a question after a permission":         {[]sdk.Agent{prompting(p1, at(0, 6)), prompting(onScreen("A?"), at(0, 6))}, 2},
+		"a permission after a dialog":           {[]sdk.Agent{{SessionID: "s1", AwaitingTerminalDialog: true}, prompting(idle, at(0, 6))}, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run(t, nil, Events, func(f *fixture) {
+				f.agentFrame()
+				sent := 0
+				for _, a := range tc.frames {
+					f.agentFrame(a)
+					f.pass(longEnough)
+					sent += len(f.taken())
+				}
+				assert.Equal(t, tc.want, sent)
+			})
+		})
+	}
+}
+
+func TestAScanThatMissesTheSessionsSendsNothingAgain(t *testing.T) {
+	dialog := sdk.Agent{SessionID: "s1", AwaitingTerminalDialog: true}
+	for name, a := range map[string]sdk.Agent{"permission": held("s1", "p1"), "question": onScreen("A?"), "dialog": dialog} {
+		t.Run(name, func(t *testing.T) {
+			run(t, nil, Events, func(f *fixture) {
+				f.agentFrame()
+				f.agentFrame(a)
+				f.pass(longEnough)
+				require.Len(t, f.taken(), 1)
+
+				f.agentFrame() // e.g. lsof failed because one of the processes had just ended
+				f.pass(agentbroadcast.BackgroundInterval)
+				f.agentFrame(a)
+				f.pass(longEnough)
+				assert.Empty(t, f.taken())
+
+				f.agentFrame()
+				f.pass(time.Minute)
+				f.agentFrame(a)
+				f.pass(longEnough)
+				assert.Len(t, f.taken(), 1, "gone for a minute, so it was answered")
+			})
+		})
+	}
+}
+
+func TestATaskThatStopsAgainAfterASessionPromptIsNew(t *testing.T) {
+	run(t, nil, Events, func(f *fixture) {
+		f.agentFrame()
+		a := held("s1", "p1")
+		a.PipelineTaskID = "a"
+		f.agentFrame(a)
+		f.pass(longEnough)
+		require.Len(t, f.taken(), 1)
+		f.agentFrame()
+		f.taskEvent(taskWith("a", "on_hold", "on_hold", "needsUser"))
+		f.pass(longEnough)
+		assert.Equal(t, []string{"Task on hold"}, titles(f.taken()))
 	})
 }
 
@@ -315,10 +434,10 @@ func TestAgentItems(t *testing.T) {
 		agent sdk.Agent
 		want  string
 	}{
-		"terminal prompt":           {sdk.Agent{SessionID: "s", ProjectName: "p", AwaitingTerminalPermission: true, PendingToolUse: call}, "blocked:s|p"},
-		"terminal prompt, its call": {sdk.Agent{SessionID: "s", ProjectName: "p", AwaitingTerminalPermission: true, PendingToolUse: call, TerminalPermissionToolUseID: "t1"}, "blocked:s|p: Write"},
-		"question on screen":        {sdk.Agent{SessionID: "s", ProjectName: "p", PendingQuestion: &sdk.DetectedQuestion{Question: "Use the token abc?"}, AwaitingTerminalPermission: true}, "question:s|p"},
-		"dialog":                    {sdk.Agent{SessionID: "s", ProjectName: "p", AwaitingTerminalDialog: true}, "dialog:s|p"},
+		"terminal prompt":           {sdk.Agent{SessionID: "s", ProjectName: "p", AwaitingTerminalPermission: true, PendingToolUse: call}, "session:s|p"},
+		"terminal prompt, its call": {sdk.Agent{SessionID: "s", ProjectName: "p", AwaitingTerminalPermission: true, PendingToolUse: call, TerminalPermissionToolUseID: "t1"}, "session:s|p: Write"},
+		"question on screen":        {sdk.Agent{SessionID: "s", ProjectName: "p", PendingQuestion: &sdk.DetectedQuestion{Question: "Use the token abc?"}, AwaitingTerminalPermission: true}, "session:s|p"},
+		"dialog":                    {sdk.Agent{SessionID: "s", ProjectName: "p", AwaitingTerminalDialog: true}, "session:s|p"},
 		"ended session":             {sdk.Agent{SessionID: "s", ProjectName: "p", Status: sdk.AgentStatusFinished, AwaitingTerminalPermission: true}, "|"},
 		"working":                   {sdk.Agent{SessionID: "s", ProjectName: "p", PendingToolUse: call}, "|"},
 	} {
