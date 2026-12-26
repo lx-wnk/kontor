@@ -1,28 +1,15 @@
 <script setup lang="ts">
 import type { OutputMessage } from '../types'
+import type { HistorySessionRow } from '@/features/history/historyApi'
 import { nextTick, onUnmounted, ref, watch } from 'vue'
 import { toast } from '../composables/useToast'
 import { errorMessage } from '../utils/errorMessage'
 import { formatCost, formatRelativeThenDate, homeRelative, shortModel } from '../utils/format'
 import AppModal from './ui/AppModal.vue'
 
-interface SessionInfo {
-  sessionId: string
-  projectPath: string
-  projectName: string
-  lastModified: string
-  model: string | null
-  firstPrompt: string | null
-  lastResponse: string | null
-  totalInputTokens: number
-  totalOutputTokens: number
-  costEstimate: number
-  isRunning: boolean
-}
-
 const props = defineProps<{
   open: boolean
-  session: SessionInfo | null
+  session: HistorySessionRow | null
   homeDir: string
 }>()
 
@@ -85,7 +72,8 @@ watch(
       resumePrompt.value = ''
       statusMsg.value = ''
       statusIsError.value = false
-      fetchMessages(sessionId)
+      if (props.session?.hasTranscript)
+        fetchMessages(sessionId)
     }
     else {
       abortCtrl?.abort()
@@ -121,7 +109,7 @@ async function resumeSession() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         prompt: resumePrompt.value.trim(),
-        cwd: props.session.projectPath,
+        cwd: props.session.cwd,
         resumeSessionId: props.session.sessionId,
         enableChannel: true,
       }),
@@ -157,13 +145,13 @@ async function resumeSession() {
     <header class="flex justify-between items-start px-5 py-4 border-b border-line shrink-0 gap-3">
       <div class="min-w-0 flex-1">
         <h2 id="session-detail-title" class="text-sm font-semibold text-fg leading-snug line-clamp-2 mb-1.5">
-          {{ session?.firstPrompt ?? session?.projectName ?? 'Session' }}
+          {{ session?.title || session?.sessionId || 'Session' }}
         </h2>
         <div class="flex flex-wrap items-center gap-1.5">
-          <code class="font-mono text-[0.6875rem] text-fg-mute truncate max-w-[280px]">{{ session ? shortenPath(session.projectPath) : '' }}</code>
+          <code class="font-mono text-[0.6875rem] text-fg-mute truncate max-w-[280px]">{{ session ? shortenPath(session.cwd || session.projectPath) : '' }}</code>
           <span v-if="session?.model" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute uppercase tracking-wide font-mono">{{ shortModel(session.model) }}</span>
-          <span v-if="session && session.costEstimate > 0" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-success-text font-mono">{{ formatCost(session.costEstimate) }}</span>
-          <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute">{{ formatRelativeThenDate(session.lastModified) }}</span>
+          <span v-if="session && session.costUsd > 0" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-success-text font-mono">{{ formatCost(session.costUsd) }}</span>
+          <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute">{{ formatRelativeThenDate(session.recordedAt) }}</span>
           <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute font-mono" :title="session.sessionId">{{ session.sessionId.slice(0, 8) }}</span>
         </div>
       </div>
@@ -179,7 +167,10 @@ async function resumeSession() {
 
     <!-- Body: message list -->
     <div ref="scrollContainer" class="flex-1 min-h-0 overflow-y-auto px-4 py-3">
-      <div v-if="isLoading" class="text-center py-12 text-fg-mute text-sm">
+      <div v-if="session && !session.hasTranscript" data-testid="transcript-gone" class="text-center py-12 text-fg-mute text-sm">
+        The transcript is no longer on this computer, so this session can’t be read or resumed.
+      </div>
+      <div v-else-if="isLoading" class="text-center py-12 text-fg-mute text-sm">
         Loading transcript...
       </div>
       <div v-else-if="messages.length === 0" class="text-center py-12 text-fg-mute text-sm">
@@ -210,7 +201,7 @@ async function resumeSession() {
     </div>
 
     <!-- Footer: resume prompt -->
-    <footer class="shrink-0 border-t border-line px-4 py-3">
+    <footer v-if="session?.hasTranscript" class="shrink-0 border-t border-line px-4 py-3">
       <div class="flex gap-1.5">
         <input
           v-model="resumePrompt"

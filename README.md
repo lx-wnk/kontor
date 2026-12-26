@@ -106,7 +106,7 @@ The queue docked in the Ops board hub leaves out finished agents, so idle ones d
 
 **Know-how** — your Obsidian vault's notes by folder, with search; a note shows its rendered body, linked notes and the agents that read or wrote it (from their Read/Edit/Write tool calls and Kontor's own vault tools), plus *Edit with Kontor session* and *Open in Obsidian*. See [Obsidian](docs/guides/obsidian.md).
 
-**History** — every recorded session as a searchable table (title or project), with resume.
+**History** — every past Claude Code session on this machine, newest first, with project, agent time and cost from the same data as Insights; the search covers titles and projects of all sessions, not only the page you see. A session that is still running is in Fleet and joins History when it ends; its cost follows with the next cost scan (five minutes by default). A row opens the transcript and resumes the session in the folder it started in; when Claude Code has deleted the transcript, the row stays but can't be read or resumed.
 
 **Search** — `Cmd+K` lists pages and actions (New agent, Open Kontor session, Open settings, Run setup again) and searches tasks, agents and notes; a note opens in Know-how.
 

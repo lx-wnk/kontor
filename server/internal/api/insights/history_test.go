@@ -1,0 +1,139 @@
+package insights
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/lx-wnk/kontor/server/internal/db"
+	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/history"
+)
+
+func sid(n int) string { return fmt.Sprintf("11111111-2222-3333-4444-%012d", n) }
+
+// historySetup serves /api/history/sessions over rows and a config dir of its own.
+func historySetup(t *testing.T, live map[string]bool, liveErr error, rows ...repo.AgentCostRow) (h http.Handler, projects string) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", home)
+	t.Setenv("DASHBOARD_CLAUDE_CONFIG_DIRS", home)
+	bundle, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = bundle.Close() })
+	costRepo := repo.NewAgentCostTrendRepo(bundle.Client)
+	if err := costRepo.Upsert(t.Context(), rows); err != nil {
+		t.Fatalf("Upsert: %v", err)
+	}
+	r := chi.NewRouter()
+	NewHandler(bundle.DB).WithPreview(history.NewImporter(costRepo).Preview).
+		MountHistory(r, func(context.Context) (map[string]bool, error) { return live, liveErr })
+	return r, filepath.Join(home, "projects")
+}
+
+func writeTranscript(t *testing.T, projects, id, raw string, mtime time.Time) {
+	t.Helper()
+	path := filepath.Join(projects, "-work-acme", id+".jsonl")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, mtime, mtime); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func historyIDs(t *testing.T, h http.Handler, query string) ([]string, historyResponse) {
+	t.Helper()
+	var got historyResponse
+	if c := get(t, h, "/api/history/sessions?"+query, &got); c != http.StatusOK {
+		t.Fatalf("%q: status %d", query, c)
+	}
+	ids := []string{}
+	for _, r := range got.Rows {
+		ids = append(ids, r.SessionID)
+	}
+	return ids, got
+}
+
+func TestHistory_RunningSessionHidesOnlyItself(t *testing.T) {
+	h, _ := historySetup(t, map[string]bool{sid(1): true}, nil, row(sid(1), "2026-10-20", 1), row(sid(2), "2026-10-19", 1))
+	if ids, got := historyIDs(t, h, ""); fmt.Sprint(ids) != fmt.Sprint([]string{sid(2)}) || got.Total != 1 {
+		t.Fatalf("ids = %v, total %d", ids, got.Total)
+	}
+}
+
+func TestHistory_UnknownLiveAgentsKeepTheList(t *testing.T) {
+	h, _ := historySetup(t, nil, errors.New("ps failed"), row(sid(1), "2026-10-20", 1))
+	if ids, _ := historyIDs(t, h, ""); len(ids) != 1 {
+		t.Fatalf("ids = %v", ids)
+	}
+}
+
+func TestHistory_SearchesAndPagesEverySession(t *testing.T) {
+	var rows []repo.AgentCostRow
+	for i := range 150 {
+		r := row(sid(i), "2026-10-20", 1)
+		r.RecordedAt = r.RecordedAt.Add(-time.Duration(i) * time.Hour)
+		rows = append(rows, r)
+	}
+	rows[149].Title = "Über-Seite neu bauen"
+	rows[148].ProjectName = "Homepage"
+	h, _ := historySetup(t, nil, nil, rows...)
+
+	ids, got := historyIDs(t, h, "limit=50&offset=100")
+	if got.Total != 150 || len(ids) != 50 || ids[0] != sid(100) || ids[49] != sid(149) {
+		t.Fatalf("total %d, %d rows, %v", got.Total, len(ids), ids)
+	}
+	for q, want := range map[string]string{"ÜBER-seite": sid(149), " homepage ": sid(148), sid(7): sid(7)} {
+		if ids, got := historyIDs(t, h, "q="+url.QueryEscape(q)); len(ids) != 1 || ids[0] != want || got.Total != 1 {
+			t.Errorf("q=%q: %v (total %d), want %s", q, ids, got.Total, want)
+		}
+	}
+	if ids, _ := historyIDs(t, h, "offset=500"); len(ids) != 0 {
+		t.Errorf("past the end: %v", ids)
+	}
+	for _, q := range []string{"limit=0", "limit=201", "offset=-1", "limit=x"} {
+		if c := get(t, h, "/api/history/sessions?"+q, nil); c != http.StatusBadRequest {
+			t.Errorf("%q: status %d, want 400", q, c)
+		}
+	}
+}
+
+func TestHistory_ShowsASessionTheImporterHasNotRead(t *testing.T) {
+	h, projects := historySetup(t, nil, nil, row(sid(1), "2026-10-20", 1), row("agent-abc", "2026-10-21", 1))
+	writeTranscript(t, projects, sid(2), `{"type":"user","timestamp":"2026-10-22T10:00:00Z","cwd":"/work/acme","message":{"role":"user","content":"Fix the router"}}
+{"type":"assistant","timestamp":"2026-10-22T10:00:05Z","cwd":"/work/acme/sub","message":{"role":"assistant","model":"m","usage":{"input_tokens":1,"output_tokens":1}}}
+`, day("2026-10-22"))
+
+	ids, got := historyIDs(t, h, "")
+	if fmt.Sprint(ids) != fmt.Sprint([]string{sid(2), sid(1)}) {
+		t.Fatalf("ids = %v", ids)
+	}
+	fresh, gone := got.Rows[0], got.Rows[1]
+	if fresh.Title != "Fix the router" || fresh.CostSource != "" || !fresh.HasTranscript || fresh.RecordedAt != "2026-10-22T10:00:00Z" {
+		t.Errorf("fresh = %+v", fresh)
+	}
+	// Resume needs the folder the session started in, not the one it last moved to.
+	if fresh.Cwd != "/work/acme" {
+		t.Errorf("cwd = %q", fresh.Cwd)
+	}
+	if gone.HasTranscript || gone.Cwd != "" || gone.CostSource == "" {
+		t.Errorf("gone = %+v", gone)
+	}
+	if ids, _ := historyIDs(t, h, "q=ROUTER"); len(ids) != 1 || ids[0] != sid(2) {
+		t.Errorf("search: %v", ids)
+	}
+}

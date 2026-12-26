@@ -1065,7 +1065,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	var insightsHandler *apiinsights.Handler
 	if bundle != nil {
 		costHandler = apicost.NewHandler(bundle.DB)
-		insightsHandler = apiinsights.NewHandler(bundle.DB)
+		insightsHandler = apiinsights.NewHandler(bundle.DB).WithPreview(histImporter.Preview)
 	}
 
 	// Build optional handlers that previously lived inside provideRouterDeps.

@@ -536,6 +536,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 		}
 		if deps.InsightsHandler != nil {
 			deps.InsightsHandler.Mount(r)
+			deps.InsightsHandler.MountHistory(r, deps.Merger.RunningSessionIDs)
 		}
 
 		// Eval metrics and drift alerts.

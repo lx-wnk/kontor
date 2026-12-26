@@ -35,7 +35,8 @@ var sortExprs = map[string]string{ // #nosec G101 -- SQL column names, no creden
 
 // Handler serves the /api/insights/* endpoints.
 type Handler struct {
-	db *sql.DB
+	db      *sql.DB
+	preview PreviewFn // nil: sessions the importer has not stored yet stay untitled
 }
 
 // NewHandler returns a Handler backed by db. db may be nil; every endpoint
@@ -257,7 +258,7 @@ LIMIT ? OFFSET ?`
 	}
 	defer rs.Close()
 
-	out := make([]sessionRow, 0, limit)
+	out := make([]sessionRow, 0, max(limit, 0)) // SQLite reads LIMIT -1 as no limit
 	for rs.Next() {
 		var s sessionRow
 		var started, recorded, costs any
