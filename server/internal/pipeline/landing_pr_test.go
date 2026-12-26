@@ -186,3 +186,15 @@ func TestOpenPullRequest_KeepsAWorktreeWithInstalledPackages(t *testing.T) {
 	require.FileExists(t, filepath.Join(*task.WorktreePath, "node_modules/pkg/index.js"))
 	require.NotNil(t, l.reload(task).WorktreePath)
 }
+
+// A tag can start a release.
+func TestOpenPullRequest_PushesNoTags(t *testing.T) {
+	l := newLandingLab(t)
+	stubGH(t, ghCreates)
+	task := l.task("task")
+	l.git(l.repoDir, "config", "push.followTags", "true")
+	l.git(*task.WorktreePath, "tag", "-a", "v9.9.9", "-m", "x")
+	require.NoError(t, l.orch.OpenPullRequest(context.Background(), task.ID, l.work(task).HeadSHA))
+	require.NotContains(t, l.git(l.origin, "for-each-ref"), "refs/tags")
+	l.git(l.origin, "rev-parse", "--verify", "refs/heads/feat/task")
+}

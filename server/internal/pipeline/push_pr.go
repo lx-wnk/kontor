@@ -138,7 +138,8 @@ func ProductionPushFn(ctx context.Context, task *ent.Task) error {
 // the open one. A failed gh call lands in pr_error; the push stays.
 func (o *PipelineOrchestrator) publish(ctx context.Context, task *ent.Task, work *taskwork.Work) (number int, url string, err error) {
 	ref := "refs/heads/" + work.Branch
-	if out, err := gitWithHooks(ctx, work.Dir, "push", "-u", "origin", ref+":"+ref); err != nil {
+	// Only this branch, whatever the user's push settings add: a tag can start a release.
+	if out, err := gitWithHooks(ctx, work.Dir, "push", "--no-follow-tags", "--recurse-submodules=no", "-u", "origin", ref+":"+ref); err != nil {
 		return 0, "", &RemoteError{Message: fmt.Sprintf("Pushing %s failed: %s", work.Branch, gitSaid(out))}
 	}
 
