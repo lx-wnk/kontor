@@ -43,6 +43,8 @@ type Scheduler struct {
 	materializer *Materializer
 	// now is injected so tests drive time deterministically. Defaults to time.Now.
 	now func() time.Time
+	// interval is the tick cadence Run started with.
+	interval time.Duration
 	// onChange broadcasts a schedule-changed event after a fire-state update.
 	// May be nil.
 	onChange func(scheduleID string)
@@ -70,6 +72,7 @@ func New(o Options) *Scheduler {
 		cfg:          o.Config,
 		materializer: o.Materializer,
 		now:          now,
+		interval:     defaultTickIntervalMs * time.Millisecond,
 		onChange:     o.OnChange,
 	}
 }
@@ -77,9 +80,9 @@ func New(o Options) *Scheduler {
 // Run drives the tick loop until ctx is cancelled. It returns nil on cancellation
 // so it composes with errgroup alongside the other long-lived workers.
 func (s *Scheduler) Run(ctx context.Context) error {
-	interval := s.tickInterval(ctx)
-	slog.Info("scheduler: starting", "tickIntervalMs", interval.Milliseconds())
-	ticker := time.NewTicker(interval)
+	s.interval = s.tickInterval(ctx)
+	slog.Info("scheduler: starting", "tickIntervalMs", s.interval.Milliseconds())
+	ticker := time.NewTicker(s.interval)
 	defer ticker.Stop()
 	for {
 		select {
@@ -168,12 +171,16 @@ func (s *Scheduler) fireOne(ctx context.Context, sched *ent.TaskSchedule, now ti
 	if catchup == "" {
 		catchup = globalCatchup
 	}
-	// catchup=none skips the missed window entirely; catchup=once fires a single
-	// catch-up run. Either way next_run_at advances to the next cron boundary.
-	if catchup != catchupOnce {
-		// A schedule whose next_run_at was only just initialized (last_run_at nil)
-		// must not be treated as a "missed window" skip on its very first due tick.
-		if sched.LastRunAt != nil {
+	// A window is missed when it is older than onTimeSince: the app was not
+	// running, or the machine slept. catchup=once fires a single catch-up run;
+	// catchup=none records the skip and only fires if a later window is due now.
+	onTimeSince := now.Add(-max(2*s.interval, time.Minute))
+	if catchup != catchupOnce && sched.NextRunAt.Before(onTimeSince) {
+		slog.Info("scheduler: skip missed window", "schedule", sched.ID, "missed", sched.NextRunAt)
+		if _, err := s.schedules.RecordSkip(ctx, sched.ID, now); err != nil {
+			slog.Warn("scheduler: record missed window", "schedule", sched.ID, "err", err)
+		}
+		if latest, err := nextAfter(sched.CronExpr, sched.Timezone, onTimeSince); err != nil || latest.After(now) {
 			s.advance(ctx, sched, next)
 			return
 		}
@@ -214,7 +221,6 @@ func (s *Scheduler) RunNow(ctx context.Context, scheduleID string) (string, erro
 	if _, err := s.schedules.UpdateFireState(ctx, scheduleID, repo.FireStateInput{
 		LastRunAt:  now,
 		LastTaskID: &taskID,
-		NextRunAt:  sched.NextRunAt,
 	}); err != nil {
 		return taskID, err
 	}

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/proc"
@@ -252,7 +253,7 @@ func DetectCompletion(sr *ent.StageRun, cwd string, deps CompletionDeps) (Comple
 		if sr.StartedAt == nil {
 			return CompletionResult{Kind: "failed", Error: "stage_run never started — cannot locate session", Infra: true}, nil
 		}
-		found, err := findSessionFn(cwd, sr.StartedAt.Format("2006-01-02T15:04:05Z"))
+		found, err := findSessionFn(cwd, sr.StartedAt.UTC().Format(time.RFC3339))
 		if err != nil {
 			return CompletionResult{Kind: "failed", Error: fmt.Sprintf("session lookup error: %s", err), Infra: true}, nil
 		}

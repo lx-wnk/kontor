@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"time"
+	_ "time/tzdata" // schedules need zone names on hosts without a zoneinfo directory
 
 	"golang.org/x/sync/errgroup"
 

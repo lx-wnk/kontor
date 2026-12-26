@@ -426,3 +426,35 @@ func TestStageRunBulkRepo_WaitReason(t *testing.T) {
 		t.Errorf("LatestPerTask: want WaitReason=%q, got %v", reason, got)
 	}
 }
+
+// TestAnalyticsRepo_TimesInAnyZone stores sessions with times in two zones and
+// reads them by window and by UTC weekday and hour.
+func TestAnalyticsRepo_TimesInAnyZone(t *testing.T) {
+	bundle := openTestDB(t)
+	ctx := context.Background()
+	at := time.Date(2026, 12, 26, 23, 30, 0, 0, time.UTC) // a Saturday
+	tokyo, newYork := time.FixedZone("JST", 9*3600), time.FixedZone("EST", -5*3600)
+	if err := repo.NewAgentCostTrendRepo(bundle.Client).Upsert(ctx, []repo.AgentCostRow{
+		{SessionID: "before", Model: "m", CostUSD: 1, RecordedAt: at.Add(-time.Minute).In(tokyo)},
+		{SessionID: "after", Model: "m", CostUSD: 2, RecordedAt: at.Add(time.Minute).In(newYork)},
+	}); err != nil {
+		t.Fatalf("Upsert: %v", err)
+	}
+	analytics := rawrepo.NewAnalyticsRepo(bundle.DB)
+
+	samples, err := analytics.GetCostSince(ctx, at.In(tokyo))
+	if err != nil {
+		t.Fatalf("GetCostSince: %v", err)
+	}
+	if len(samples) != 1 || samples[0].CostUSD != 2 {
+		t.Fatalf("GetCostSince = %+v, want only the session after the cutoff", samples)
+	}
+
+	points, err := analytics.GetHeatmap(ctx)
+	if err != nil {
+		t.Fatalf("GetHeatmap: %v", err)
+	}
+	if len(points) != 1 || points[0] != (rawrepo.HeatmapPoint{DOW: 6, Hour: 23, Cost: 3}) {
+		t.Fatalf("GetHeatmap = %+v, want 3 USD on Saturday 23h", points)
+	}
+}

@@ -77,14 +77,12 @@ const findCutoffToleranceMs = 5_000
 // When afterISO is non-empty it excludes sessions last modified before that
 // cutoff (minus a small tolerance) — without this, a re-iterated stage whose
 // freshly-spawned agent dies before writing its own session would resurrect the
-// PRIOR iteration's session and mis-validate stale output. afterISO is parsed in
-// the local zone because callers format it with a literal "Z" over local clock
-// values (StartedAt.Format("2006-01-02T15:04:05Z")), not as a real UTC offset.
+// PRIOR iteration's session and mis-validate stale output. afterISO is RFC 3339.
 func FindNewestSessionID(cwd, afterISO string) (string, error) {
 	hasCutoff := false
 	var cutoffMs int64
 	if afterISO != "" {
-		if t, perr := time.ParseInLocation("2006-01-02T15:04:05Z", afterISO, time.Local); perr == nil {
+		if t, perr := time.Parse(time.RFC3339, afterISO); perr == nil {
 			cutoffMs = t.UnixMilli() - findCutoffToleranceMs
 			hasCutoff = true
 		}
