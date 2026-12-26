@@ -1,0 +1,302 @@
+package taskwork
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/worktree"
+)
+
+// kindJob mirrors pipeline.TaskKindJob; pipeline imports this package.
+const kindJob = "job"
+
+// Refusal codes.
+const (
+	CodeBusy          = "busy"
+	CodeStale         = "stale"
+	CodeDirtyWorktree = "dirty_worktree"
+	CodeDirtyCheckout = "dirty_checkout"
+	CodeWrongBranch   = "wrong_branch"
+	CodeConflict      = "conflict"
+	CodeNestedRepo    = "nested_repo"
+	CodeUnavailable   = "unavailable"
+)
+
+// Refusal is why an action on a task's work was not done. It is the body of the
+// 409 answer as it is.
+type Refusal struct {
+	Code    string   `json:"code"`
+	Message string   `json:"error"`
+	Files   []string `json:"files,omitempty"`
+}
+
+func (r *Refusal) Error() string { return r.Message }
+
+type Action struct {
+	Enabled bool   `json:"enabled"`
+	Reason  string `json:"reason"`
+}
+
+type Actions struct {
+	FollowUp    Action `json:"followUp"`
+	Merge       Action `json:"merge"`
+	PullRequest Action `json:"pullRequest"`
+	Discard     Action `json:"discard"`
+}
+
+// Blockers holds what stands in the way of each action; nil means it is possible.
+type Blockers struct {
+	FollowUp, Merge, PullRequest, Discard *Refusal
+}
+
+// Availability says which actions are possible on t's work and why not. w is nil
+// when Resolve returned ErrNoWork. busy means an agent runs or is about to, or
+// the final push is under way.
+func Availability(ctx context.Context, t *ent.Task, w *Work, busy bool) Actions {
+	action := func(r *Refusal) Action {
+		if r == nil {
+			return Action{Enabled: true}
+		}
+		return Action{Reason: r.Message}
+	}
+	b := Check(ctx, t, w, busy)
+	return Actions{FollowUp: action(b.FollowUp), Merge: action(b.Merge), PullRequest: action(b.PullRequest), Discard: action(b.Discard)}
+}
+
+// Check is Availability with the refusals themselves, for the writes. It is the
+// only place for these rules.
+func Check(ctx context.Context, t *ent.Task, w *Work, busy bool) Blockers {
+	landing := LandingOf(t)
+	switch {
+	case t.Kind == kindJob:
+		return blockAll(unavailable("This was a single agent run without a branch of its own."))
+	case landing != nil && landing.Kind == KindDiscarded:
+		return blockAll(unavailable("%s", discardedReason(ctx, t, landing)))
+	case busy:
+		return blockAll(&Refusal{Code: CodeBusy, Message: "An agent is working on this task or about to start. Stop it or wait until it has finished."})
+	}
+
+	b := Blockers{FollowUp: followUpBlocker(t)}
+	var rest *Refusal
+	switch {
+	case landing != nil:
+		rest = unavailable("This work was already merged into %s.", landing.Target)
+	case t.CurrentStage != "done" && t.CurrentStage != "cancelled":
+		rest = unavailable("This task has not finished yet.")
+	case w == nil:
+		rest = unavailable("This task has no branch of its own.")
+	default:
+		rest = branchBlocker(t, w)
+	}
+	if rest != nil {
+		b.Merge, b.PullRequest, b.Discard = rest, rest, rest
+		return b
+	}
+
+	b.Discard = discardBlocker(ctx, t, w)
+	if t.CurrentStage == "cancelled" {
+		b.Merge = unavailable("This task was cancelled.")
+		b.PullRequest = b.Merge
+		return b
+	}
+	b.Merge = mergeBlocker(ctx, t, w)
+	b.PullRequest = pullRequestBlocker(ctx, t, w)
+	return b
+}
+
+func followUpBlocker(t *ent.Task) *Refusal {
+	switch t.CurrentStage {
+	case "done", "implementation", "self_review", "finalization":
+		return nil
+	case "cancelled":
+		return unavailable("This task was cancelled. Create a new task to go on.")
+	default:
+		return unavailable("Changes can be requested once an agent has worked on this task.")
+	}
+}
+
+func branchBlocker(t *ent.Task, w *Work) *Refusal {
+	want := worktree.CreateBranch(t.SourceBranch, t.Slug)
+	switch w.Branch {
+	case want:
+		return nil
+	case "":
+		return &Refusal{Code: CodeWrongBranch, Message: fmt.Sprintf("The worktree is not on a branch. Check out %s in %s first.", want, w.Dir)}
+	default:
+		return &Refusal{Code: CodeWrongBranch, Message: fmt.Sprintf("The worktree is on %s, not on the task's branch %s. Check out %s in %s first.", w.Branch, want, want, w.Dir)}
+	}
+}
+
+func dirtyBlocker(w *Work) *Refusal {
+	if w.DirtyCount == 0 {
+		return nil
+	}
+	return &Refusal{Code: CodeDirtyWorktree, Files: w.Dirty,
+		Message: fmt.Sprintf("The worktree has %s. Commit or remove them first.", plural(w.DirtyCount, "uncommitted file"))}
+}
+
+func mergeBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
+	if hasPullRequest(t) {
+		return unavailable("This task has a pull request. Merge it on GitHub.")
+	}
+	if r := dirtyBlocker(w); r != nil {
+		return r
+	}
+	if w.Target == "" {
+		return unavailable("Kontor does not know which branch this work should go into. Set a target branch on the task.")
+	}
+
+	operation, err := operationInProgress(ctx, t.Cwd)
+	if err != nil {
+		return checkFailed(err)
+	}
+	if operation != "" {
+		return &Refusal{Code: CodeDirtyCheckout, Message: fmt.Sprintf("A %s is in progress in %s. Finish or abort it first.", operation, t.Cwd)}
+	}
+	branch, err := currentBranch(ctx, t.Cwd)
+	if err != nil {
+		return checkFailed(err)
+	}
+	if branch != w.Target {
+		return &Refusal{Code: CodeWrongBranch, Message: fmt.Sprintf("Switch %s to %s first.", t.Cwd, w.Target)}
+	}
+	changed, err := changedPaths(ctx, t.Cwd, "--untracked-files=no")
+	if err != nil {
+		return checkFailed(err)
+	}
+	if len(changed) > 0 {
+		return &Refusal{Code: CodeDirtyCheckout, Files: changed[:min(len(changed), maxDirtyPaths)],
+			Message: fmt.Sprintf("%s has %s. Commit or stash them first.", t.Cwd, plural(len(changed), "uncommitted change"))}
+	}
+	if w.BaseSHA == "" {
+		return unavailable("%s and %s have no common history.", w.Branch, w.Target)
+	}
+	return nil
+}
+
+func pullRequestBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
+	if r := dirtyBlocker(w); r != nil {
+		return r
+	}
+	origin, err := lookup(ctx, w.Dir, "config", "--get", "remote.origin.url")
+	if err != nil {
+		return checkFailed(err)
+	}
+	if origin == "" {
+		return unavailable("This repository has no remote named origin.")
+	}
+	if w.BaseSHA != "" && w.BaseSHA == w.HeadSHA {
+		return unavailable("%s has no commits that %s does not have.", w.Branch, w.Target)
+	}
+	if hasPullRequest(t) {
+		pushed, err := commitSHA(ctx, w.Dir, "refs/remotes/origin/"+w.Branch)
+		if err != nil {
+			return checkFailed(err)
+		}
+		if pushed == w.HeadSHA {
+			return unavailable("The pull request already has the latest commit.")
+		}
+	}
+	return nil
+}
+
+func discardBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
+	if !w.HasWorktree {
+		if !w.CreatedByKontor {
+			return unavailable("There is nothing to remove: the worktree is gone, and %s was not created by Kontor.", w.Branch)
+		}
+		at, err := worktree.BranchCheckedOutAt(ctx, t.Cwd, w.Branch)
+		if err != nil {
+			return checkFailed(err)
+		}
+		if at != "" {
+			return &Refusal{Code: CodeWrongBranch, Message: fmt.Sprintf("%s is checked out in %s. Switch that folder to another branch first.", w.Branch, at)}
+		}
+		return nil
+	}
+	nested, err := nestedRepos(ctx, w.Dir)
+	if err != nil {
+		return checkFailed(err)
+	}
+	if len(nested) > 0 {
+		return &Refusal{Code: CodeNestedRepo, Files: nested,
+			Message: fmt.Sprintf("The worktree contains another git repository in %s. Its files can't be saved in the recovery copy, so move it elsewhere first.", strings.Join(nested, ", "))}
+	}
+	return nil
+}
+
+// operationInProgress names the merge, rebase or similar that is open in dir.
+func operationInProgress(ctx context.Context, dir string) (string, error) {
+	for _, op := range []struct{ file, name string }{
+		{"MERGE_HEAD", "merge"},
+		{"rebase-merge", "rebase"},
+		{"rebase-apply", "rebase"},
+		{"CHERRY_PICK_HEAD", "cherry-pick"},
+		{"REVERT_HEAD", "revert"},
+	} {
+		path, err := git(ctx, dir, "rev-parse", "--git-path", op.file)
+		if err != nil {
+			return "", err
+		}
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(dir, path)
+		}
+		if _, err := os.Stat(path); err == nil {
+			return op.name, nil
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+	}
+	return "", nil
+}
+
+func hasPullRequest(t *ent.Task) bool {
+	return t.Metadata["pr_number"] != nil
+}
+
+// discardedReason tells how to get the work back. A branch Kontor did not create
+// survived the discard, so its name is taken.
+func discardedReason(ctx context.Context, t *ent.Task, l *Landing) string {
+	if l.RecoveryRef == "" {
+		return "This work was discarded."
+	}
+	name := l.Branch
+	if sha, err := commitSHA(ctx, t.Cwd, "refs/heads/"+name); err == nil && sha != "" {
+		name += "-restored"
+	}
+	return fmt.Sprintf("This work was discarded. To get it back, run: git branch %s %s", shellWord(name), l.RecoveryRef)
+}
+
+var plainWordRE = regexp.MustCompile(`^[A-Za-z0-9._/@+-]+$`)
+
+func shellWord(s string) string {
+	if plainWordRE.MatchString(s) {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+func blockAll(r *Refusal) Blockers {
+	return Blockers{FollowUp: r, Merge: r, PullRequest: r, Discard: r}
+}
+
+func unavailable(format string, args ...any) *Refusal {
+	return &Refusal{Code: CodeUnavailable, Message: fmt.Sprintf(format, args...)}
+}
+
+func checkFailed(err error) *Refusal {
+	return unavailable("Kontor could not check this: %s", err)
+}
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
