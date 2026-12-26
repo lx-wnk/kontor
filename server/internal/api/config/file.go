@@ -157,7 +157,9 @@ func (h *Handler) editableFiles(scope cmdscope.Scope) map[string]string {
 		if path == "" || !cmdscope.IsEditableSource(source) {
 			return
 		}
-		if c, err := canonical(path); err == nil {
+		// Every editable file is Markdown. A symlink in a project, which an agent
+		// can create, must not turn another file (a key, Kontor's own secrets) into one.
+		if c, err := canonical(path); err == nil && filepath.Ext(c) == ".md" {
 			out[c] = source
 		}
 	}

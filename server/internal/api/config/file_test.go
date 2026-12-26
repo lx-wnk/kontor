@@ -75,6 +75,27 @@ func TestFileRead_RejectsSymlinkEscape(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, rec.Code)
 }
 
+// A project's context file may be a symlink (AGENTS.md is often one), and an
+// agent that can only write in its project can make it point anywhere.
+func TestFileRead_ContextFileSymlinkServesOnlyMarkdown(t *testing.T) {
+	cfg, elsewhere := t.TempDir(), t.TempDir()
+	secret := filepath.Join(cfg, "kontor-pairing-secret")
+	writeFile(t, secret, "top secret")
+	notes := filepath.Join(elsewhere, "shared.md")
+	writeFile(t, notes, "shared rules")
+	require.NoError(t, os.Symlink(secret, filepath.Join(cfg, "CLAUDE.md")))
+	require.NoError(t, os.Symlink(notes, filepath.Join(cfg, "AGENTS.md")))
+
+	h := handlerWithConfigDir(t, cfg)
+	for _, path := range []string{filepath.Join(cfg, "CLAUDE.md"), secret} {
+		rec := getFile(t, h, path)
+		require.Equal(t, http.StatusForbidden, rec.Code, path)
+		require.NotContains(t, rec.Body.String(), "top secret")
+	}
+	require.Equal(t, http.StatusForbidden, putFile(t, h, filePutRequest{Path: secret, Content: "known"}).Code)
+	require.Equal(t, http.StatusOK, getFile(t, h, filepath.Join(cfg, "AGENTS.md")).Code)
+}
+
 func TestFileRead_RejectsPlugin(t *testing.T) {
 	cfg := t.TempDir()
 	// Plugin command: <cfg>/plugins/cache/<marketplace>/<plugin>/commands/x.md
