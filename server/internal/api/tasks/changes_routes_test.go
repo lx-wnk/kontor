@@ -273,6 +273,12 @@ func TestGetChanges_Discarded(t *testing.T) {
 func TestGetChanges_OutsideHome(t *testing.T) {
 	f := newChangesFixture(t)
 	task, _ := f.task("outside", "done", "pipeline", true)
+
+	// The project on a second disk, the worktree in the home directory: git runs in the worktree.
+	t.Setenv("HOME", filepath.Join(f.home, "wt"))
+	body := f.get("/api/tasks/"+task.ID+"/changes", http.StatusOK)
+	require.Equal(t, true, body["available"])
+
 	t.Setenv("HOME", t.TempDir())
 	id := strings.Repeat("a", 40)
 	f.get("/api/tasks/"+task.ID+"/changes", http.StatusForbidden)

@@ -242,4 +242,6 @@ Two rules follow, and both have been violated before:
 
 Finalization opens the draft pull request against `task.TargetBranch`, else origin's default branch, else that recorded fork branch, never the task's own branch (`resolveBase` in `push_pr.go`; empty lets `gh` choose). A failed creation does not block `done`: the reason lands in `metadata.pr_error` and reaches the client as `prError` (card chip and task dialog).
 
+Merge, pull request and discard of a finished task (`landing.go`) run under one lock over all tasks plus the task's mutex and read the task, `taskwork.Resolve` and `taskwork.Check` again there; what the request says is only compared. The landing record (`metadata.landing`) is written before the worktree and branch go, and what could not be removed is returned as `Kept`. A discard first writes the full state to `refs/kontor/discarded/<slug>-<unix time>`. These paths never remove a worktree by force without that copy.
+
 Worktree paths are stored on `task.WorktreePath`. When set, the path overrides `task.Cwd` as the working directory for agent spawns, ensuring stages run within the isolated worktree context.

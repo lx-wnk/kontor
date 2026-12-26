@@ -85,7 +85,16 @@ func TestAvailability(t *testing.T) {
 		}, enabled: followUp | merge | discard, pullRequest: "no commits that main does not have"},
 		{name: "unknown target", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			git(t, task.Cwd, "config", "--unset", "branch.feat/task.gh-merge-base")
-		}, enabled: followUp | pullRequest | discard, merge: "does not know which branch"},
+		}, enabled: followUp | discard, merge: "git config branch.feat/task.gh-merge-base <branch>", pullRequest: "git remote set-head origin --auto"},
+		{name: "unknown target of a branch the shell would run", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			odd := "x;touch${IFS}pwned"
+			task.SourceBranch = &odd
+			git(t, *task.WorktreePath, "branch", "-m", odd)
+			git(t, task.Cwd, "config", "--unset", "branch."+odd+".gh-merge-base")
+		}, enabled: followUp | discard, merge: "run git config 'branch.x;touch${IFS}pwned.gh-merge-base' <branch>", pullRequest: "no other branch"},
+		{name: "on the default branch", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			git(t, task.Cwd, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/feat/task")
+		}, enabled: followUp | merge | discard, pullRequest: "feat/task is the default branch of origin"},
 		{name: "target without common history", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			orphan := "orphan"
 			task.TargetBranch = &orphan
@@ -105,6 +114,13 @@ func TestAvailability(t *testing.T) {
 		{name: "ignored submodule moved in the project folder", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			addSubmodule(t, task.Cwd)
 		}, enabled: followUp | pullRequest | discard, merge: "has 1 uncommitted change."},
+		{name: "changes inside a submodule of the project folder", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			lib := addSubmodule(t, task.Cwd)
+			git(t, task.Cwd, "update-index", "--cacheinfo", "160000,"+git(t, lib, "rev-parse", "HEAD")+",lib")
+			git(t, task.Cwd, "commit", "-m", "move submodule")
+			write(t, lib, "build.out", "untracked")
+			git(t, task.Cwd, "config", "submodule.lib.ignore", "dirty")
+		}, enabled: followUp | merge | pullRequest | discard},
 		{name: "untracked file in the project folder", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			write(t, task.Cwd, "mine.txt", "mine")
 		}, enabled: followUp | merge | pullRequest | discard},

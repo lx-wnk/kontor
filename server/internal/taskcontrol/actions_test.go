@@ -113,7 +113,7 @@ func TestComputeActions(t *testing.T) {
 		{
 			name:  "done — terminal, no enabled actions",
 			state: taskcontrol.FromFields("done", "", "", 0, false),
-			// Terminal — no enabled actions at all (open_pr may be present but disabled)
+			// Terminal — no enabled actions at all
 			wantPrimary:  "",
 			wantEnabled:  []string{},
 			wantDisabled: []string{"cancel", "retry", "advance", "resume"},

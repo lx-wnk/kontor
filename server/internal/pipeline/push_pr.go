@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/taskwork"
 	"github.com/lx-wnk/kontor/server/internal/worktree"
 )
 
@@ -126,11 +127,77 @@ func ProductionPushFn(ctx context.Context, task *ent.Task) error {
 	if task.WorktreePath == nil || *task.WorktreePath == "" {
 		return fmt.Errorf("push: task has no worktree")
 	}
-	out, err := gitRunner.Combined(ctx, *task.WorktreePath, "push", "-u", "origin", "HEAD")
+	out, err := gitRunner.Combined(ctx, *task.WorktreePath, "push", "--no-follow-tags", "-u", "origin", "HEAD")
 	if err != nil {
 		return fmt.Errorf("git push: %s: %w", strings.TrimSpace(out), err)
 	}
 	return nil
+}
+
+// askOriginTimeout bounds the question for origin's default branch.
+const askOriginTimeout = 15 * time.Second
+
+// refuseDefaultBranch asks origin whether work's branch is its default, which
+// must not move without a review. taskwork.Check has done that in a clone that
+// knows the default itself.
+func refuseDefaultBranch(ctx context.Context, work *taskwork.Work) error {
+	if _, err := landingGit(ctx, work.Dir, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"); err == nil {
+		return nil
+	}
+	out, err := gitDetached(ctx, askOriginTimeout, work.Dir, "ls-remote", "--symref", "origin", "HEAD")
+	if err == nil {
+		for line := range strings.Lines(out) {
+			ref, isRef := strings.CutPrefix(line, "ref: ")
+			if !isRef {
+				continue
+			}
+			if name, _, _ := strings.Cut(ref, "\t"); name == "refs/heads/"+work.Branch {
+				return refuseLanding("%s is the default branch of origin. A pull request needs a branch of its own.", work.Branch)
+			}
+			return nil
+		}
+		out = "origin named none."
+	}
+	return refuseLanding("%s was not pushed, because Kontor could not find out which branch is the default of origin: %s", work.Branch, gitSaid(out))
+}
+
+// publish pushes work's branch and opens a draft pull request for it, or returns
+// the open one. A failed gh call lands in pr_error; the push stays.
+func (o *PipelineOrchestrator) publish(ctx context.Context, task *ent.Task, work *taskwork.Work) (number int, url string, err error) {
+	ref := "refs/heads/" + work.Branch
+	if err := refuseDefaultBranch(ctx, work); err != nil {
+		return 0, "", err
+	}
+	// Only this branch, whatever the user's push settings add: a tag can start a release.
+	if out, err := gitWithHooks(ctx, work.Dir, "push", "--no-follow-tags", "--recurse-submodules=check", "-u", "origin", ref+":"+ref); err != nil {
+		return 0, "", &RemoteError{Message: fmt.Sprintf("Pushing %s failed: %s", work.Branch, gitSaid(out))}
+	}
+
+	var finOutput map[string]any
+	finRun, err := o.stageRuns.GetLatestByTaskAndStage(ctx, task.ID, "finalization")
+	if err != nil && !ent.IsNotFound(err) {
+		slog.Warn("open pull request: finalization lookup failed; it omits its summary", "taskID", task.ID, "err", err)
+	}
+	if finRun != nil {
+		finOutput = finRun.Output
+	}
+	selfRun, err := o.stageRuns.GetLatestByTaskAndStage(ctx, task.ID, "self_review")
+	if err != nil && !ent.IsNotFound(err) {
+		slog.Warn("open pull request: self_review lookup failed; it omits its findings", "taskID", task.ID, "err", err)
+	}
+	title, prBody := buildFinalizationPRArgs(task, finOutput, selfRun)
+	base := resolveBase(ctx, work.Dir, work.Branch, task)
+	// The worktree is on the branch; the project folder, used once the worktree is gone, usually isn't.
+	checkedOut, _ := landingGit(ctx, work.Dir, "symbolic-ref", "--quiet", "HEAD")
+
+	number, url, err = createDraftPR(ctx, work.Dir, work.Branch, base, title, prBody, checkedOut != ref)
+	if err != nil {
+		if _, saveErr := o.updateMetadataKeys(ctx, task.ID, map[string]any{"pr_error": err.Error()}); saveErr != nil {
+			slog.Warn("open pull request: recording the error failed", "taskID", task.ID, "err", saveErr)
+		}
+		return 0, "", &RemoteError{Message: fmt.Sprintf("%s was pushed, but the pull request failed: %s", work.Branch, err)}
+	}
+	return number, url, nil
 }
 
 // ghPRListEntry decodes one row of `gh pr list --json number,url`.
@@ -143,6 +210,12 @@ type ghPRListEntry struct {
 // OrchestratorOptions.CreateDraftPRFn. It is idempotent: an already-open PR
 // for branch is returned as-is instead of creating a duplicate.
 func ProductionCreateDraftPRFn(ctx context.Context, worktreePath, branch, base, title, prBody string) (int, string, error) {
+	return createDraftPR(ctx, worktreePath, branch, base, title, prBody, false)
+}
+
+// createDraftPR passes --head only when asked to: with it, gh no longer finds
+// out itself whether the branch was pushed to a fork.
+func createDraftPR(ctx context.Context, worktreePath, branch, base, title, prBody string, withHead bool) (int, string, error) {
 	if number, url, ok := findExistingPR(ctx, worktreePath, branch); ok {
 		return number, url, nil
 	}
@@ -150,6 +223,9 @@ func ProductionCreateDraftPRFn(ctx context.Context, worktreePath, branch, base, 
 	args := []string{"pr", "create", "--draft", "--title", title, "--body", prBody}
 	if base != "" {
 		args = append(args, "--base", base)
+	}
+	if withHead {
+		args = append(args, "--head", branch)
 	}
 	out, err := runGH(ctx, worktreePath, args...)
 	if err != nil {

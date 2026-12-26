@@ -61,14 +61,7 @@ func removeTaskWorktree(ctx context.Context, cwd, worktreePath string) error {
 	if worktreePath == "" {
 		return nil
 	}
-	out, err := gitRunner.Combined(ctx, cwd, "worktree", "remove", "--force", worktreePath)
-	if err != nil {
-		// Directory already gone — prune stale metadata and treat as success.
-		lower := strings.ToLower(out)
-		if strings.Contains(lower, "is not a working tree") || strings.Contains(lower, "no such file") {
-			_, _ = gitRunner.Combined(ctx, cwd, "worktree", "prune")
-			return nil
-		}
+	if out, err := gitRunner.Remove(ctx, cwd, worktreePath, true); err != nil {
 		return fmt.Errorf("removeTaskWorktree: %s: %w", strings.TrimSpace(out), err)
 	}
 	return nil
