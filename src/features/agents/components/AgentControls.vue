@@ -54,7 +54,7 @@ async function interrupt() {
   busy.value = true
   try {
     await post('interrupt')
-    toast.success(`Sent Esc to ${name.value}.`)
+    toast.success(`Interrupted ${name.value}.`)
     // The button goes away with the turn; keep the keyboard user here.
     stopButton.value?.focus()
   }

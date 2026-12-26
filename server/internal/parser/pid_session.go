@@ -19,6 +19,12 @@ type PidSession struct {
 	Entrypoint string `json:"entrypoint"`
 	Status     string `json:"status"`
 	Version    string `json:"version"`
+	// StatusUpdatedAt is when Status last changed, in Unix milliseconds.
+	StatusUpdatedAt int64 `json:"statusUpdatedAt"`
+	// StartedAt is when the process started, in Unix milliseconds.
+	StartedAt int64 `json:"startedAt"`
+	// JobID is what `claude stop` takes; only a background session has one.
+	JobID string `json:"jobId"`
 }
 
 // ReadPidSession reads <configDir>/sessions/{pid}.json from the first config

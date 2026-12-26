@@ -6,11 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -53,7 +56,10 @@ type controlFixture struct {
 
 func newControl(t *testing.T, agents ...sdk.Agent) *controlFixture {
 	t.Helper()
-	sessionHome(t)
+	home := sessionHome(t)
+	for _, a := range agents {
+		writeRecord(t, home, a.PID, map[string]any{"sessionId": a.SessionID, "status": "busy", "statusUpdatedAt": 1})
+	}
 	f := &controlFixture{}
 	f.ControlHandler = NewControlHandler(
 		func(context.Context) ([]sdk.Agent, error) { return agents, nil },
@@ -62,6 +68,21 @@ func newControl(t *testing.T, agents ...sdk.Agent) *controlFixture {
 		func() { f.rescans++ },
 	)
 	return f
+}
+
+// writeRecord writes what Claude Code keeps about its own process pid. The file
+// gets replaced as a whole: the handler polls it.
+func writeRecord(t *testing.T, home string, pid int, fields map[string]any) {
+	t.Helper()
+	rec := map[string]any{"pid": pid, "startedAt": time.Now().UnixMilli()}
+	maps.Copy(rec, fields)
+	data, err := json.Marshal(rec)
+	require.NoError(t, err)
+	dir := filepath.Join(home, ".claude", "sessions")
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	file := filepath.Join(dir, strconv.Itoa(pid)+".json")
+	require.NoError(t, os.WriteFile(file+".tmp", data, 0o600))
+	require.NoError(t, os.Rename(file+".tmp", file))
 }
 
 func localAgent(pid int) sdk.Agent {
@@ -79,7 +100,11 @@ func callControl(t *testing.T, h apierr.HandlerFunc, pid int, sessionID string) 
 	return rec.Code, body
 }
 
-const sleeperScript = "echo ready; exec sleep 60"
+const (
+	sleeperScript = "echo ready; exec sleep 60"
+	// bridgedScript is a session with a child that stands in for its channel bridge.
+	bridgedScript = "sleep 60 & echo ready; wait"
+)
 
 func TestStop_EndsAForeignSessionButNotItsProcessGroup(t *testing.T) {
 	// The shell stands in for a wrapper around the session; only the session is ours to end.
@@ -112,6 +137,7 @@ func TestStop_EndsAnOwnSpawnWithItsProcessGroup(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = syscall.Kill(-pid, syscall.SIGKILL) })
 	h.getAgents = func(context.Context) ([]sdk.Agent, error) { return []sdk.Agent{localAgent(pid)}, nil }
+	writeRecord(t, os.Getenv("HOME"), pid, map[string]any{"sessionId": controlSession})
 
 	code, body := callControl(t, h.Stop, pid, controlSession)
 
@@ -165,10 +191,8 @@ func TestControl_RefusesWhatTheScanDoesNotConfirm(t *testing.T) {
 // The scan names the pid, then its process ends and the system hands the number
 // to another one before the signal goes out.
 func TestControl_NeverTouchesAReusedPid(t *testing.T) {
-	pid := startSession(t, sleeperScript)
-	agent := localAgent(pid)
-	agent.LiveInjectable = true
-	h := newControl(t, agent)
+	pid := startSession(t, bridgedScript)
+	h := newControl(t, localAgent(pid))
 	calls := recordTmux(t, pid)
 	scanned := false
 	list := h.getAgents
@@ -233,12 +257,88 @@ func TestStop_ReportsASessionThatIgnoresSIGTERM(t *testing.T) {
 	require.True(t, proc.IsPidAlive(pid), "nothing stronger than SIGTERM may follow")
 }
 
-// recordTmux gives pid a tmux pane and records what would be typed into it.
+// Several processes share a folder and one has no record of its own: the scan
+// pairs them by file time and may put a session on the wrong process.
+func TestControl_RefusesAPairingTheProcessDoesNotConfirm(t *testing.T) {
+	const uuid = "9dbb8e1d-0000-4000-8000-000000000001"
+	cases := map[string]struct {
+		record  map[string]any
+		script  string
+		session string
+		want    int
+	}{
+		"its record names another session":        {map[string]any{"sessionId": "other"}, sleeperScript, controlSession, http.StatusConflict},
+		"it has no record, like claude mcp serve": {nil, sleeperScript, controlSession, http.StatusConflict},
+		"its record is from an earlier process with this pid": {
+			map[string]any{"sessionId": controlSession, "startedAt": time.Now().Add(-time.Hour).UnixMilli()}, sleeperScript, controlSession, http.StatusConflict,
+		},
+		"no record, but its command line names the session":       {nil, namedScript(uuid), uuid, http.StatusOK},
+		"no record, and its command line names another session":   {nil, namedScript(uuid), controlSession, http.StatusConflict},
+		"its record wins over the command line, say after /clear": {map[string]any{"sessionId": "other"}, namedScript(uuid), uuid, http.StatusConflict},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			pid := startSession(t, tc.script)
+			h := newControl(t)
+			agent := localAgent(pid)
+			agent.SessionID = tc.session
+			h.getAgents = func(context.Context) ([]sdk.Agent, error) { return []sdk.Agent{agent}, nil }
+			if tc.record != nil {
+				writeRecord(t, os.Getenv("HOME"), pid, tc.record)
+			}
+			if tc.want != http.StatusOK {
+				calls := recordTmux(t, pid)
+				code, body := callControl(t, h.Interrupt, pid, tc.session)
+				require.Equal(t, tc.want, code, body)
+				require.Empty(t, *calls)
+			}
+
+			code, body := callControl(t, h.Stop, pid, tc.session)
+
+			require.Equal(t, tc.want, code, body)
+			require.Equal(t, tc.want != http.StatusOK, proc.IsPidAlive(pid))
+		})
+	}
+}
+
+// namedScript is a process whose command line carries --session-id.
+func namedScript(id string) string {
+	return "echo ready; exec sh -c 'exec 1>&-; sleep 60; :' claude --session-id " + id
+}
+
+// The session moves on, say with /clear, between the scan and the signal.
+func TestStop_ReadsTheRecordAgainRightBeforeTheSignal(t *testing.T) {
+	pid := startSession(t, sleeperScript)
+	h := newControl(t, localAgent(pid))
+	h.agentTask = func(context.Context, sdk.Agent) (string, error) {
+		writeRecord(t, os.Getenv("HOME"), pid, map[string]any{"sessionId": "next"})
+		return "", nil
+	}
+	code, _ := callControl(t, h.Stop, pid, controlSession)
+	require.Equal(t, http.StatusConflict, code)
+	require.True(t, proc.IsPidAlive(pid))
+}
+
+func TestStop_PointsToClaudeStopForABackgroundSession(t *testing.T) {
+	pid := startSession(t, sleeperScript)
+	agent := localAgent(pid)
+	agent.InternalProcess = true
+	h := newControl(t, agent)
+	writeRecord(t, os.Getenv("HOME"), pid, map[string]any{"sessionId": controlSession, "jobId": "b45a1540"})
+	code, body := callControl(t, h.Stop, pid, controlSession)
+	require.Equal(t, http.StatusConflict, code)
+	require.Contains(t, body["error"], "claude stop b45a1540")
+}
+
+// recordTmux gives pid a tmux pane, confirmed by a bridge when pid has a child,
+// and records what would be typed into it.
 func recordTmux(t *testing.T, pid int) *[][]string {
 	t.Helper()
+	out, _ := exec.Command("pgrep", "-P", strconv.Itoa(pid)).Output()
+	bridge, _ := strconv.Atoi(strings.TrimSpace(string(out)))
 	home := os.Getenv("HOME")
 	require.NoError(t, os.MkdirAll(filepath.Join(home, channelconfig.DiscoveryDir), 0o700))
-	require.NoError(t, os.WriteFile(channelconfig.DiscoveryFile(home, pid), []byte(`{"tmuxPane":"%3"}`), 0o600))
+	require.NoError(t, os.WriteFile(channelconfig.DiscoveryFile(home, pid), fmt.Appendf(nil, `{"tmuxPane":"%%3","channelPid":%d}`, bridge), 0o600))
 	calls := &[][]string{}
 	run, look := tmuxRunner, tmuxLookPath
 	t.Cleanup(func() { tmuxRunner, tmuxLookPath = run, look })
@@ -250,37 +350,111 @@ func recordTmux(t *testing.T, pid int) *[][]string {
 	return calls
 }
 
-func TestInterrupt_PressesEscapeInTheSessionsPane(t *testing.T) {
-	pid := startSession(t, sleeperScript)
+var (
+	escapeCall = []string{"send-keys", "-t", "%3", "Escape"}
+	clearCalls = func() [][]string {
+		line := []string{"send-keys", "-t", "%3", "-l", "--", strings.Repeat("\x15", 20)}
+		return [][]string{line, line, line, line, line, {"send-keys", "-t", "%3", "-l", "--", "\x0b"}}
+	}()
+)
+
+// onEscape runs what Claude Code does when it reads the key.
+func onEscape(do func()) {
+	next := tmuxRunner
+	tmuxRunner = func(ctx context.Context, args ...string) error {
+		if slices.Equal(args, escapeCall) {
+			defer do()
+		}
+		return next(ctx, args...)
+	}
+}
+
+func TestInterrupt_EndsTheTurnAndEmptiesTheInputBox(t *testing.T) {
+	pid := startSession(t, bridgedScript)
 	h := newControl(t, localAgent(pid))
 	calls := recordTmux(t, pid)
+	onEscape(func() {
+		require.Len(t, *calls, 1, "the box is only cleared once the turn has ended")
+		writeRecord(t, os.Getenv("HOME"), pid, map[string]any{"sessionId": controlSession, "status": "idle", "statusUpdatedAt": 2})
+	})
 
 	code, body := callControl(t, h.Interrupt, pid, controlSession)
 
 	require.Equal(t, http.StatusOK, code, body)
-	require.Equal(t, [][]string{{"send-keys", "-t", "%3", "Escape"}}, *calls)
+	require.Equal(t, append([][]string{escapeCall}, clearCalls...), *calls)
 	require.True(t, proc.IsPidAlive(pid))
 	require.Equal(t, 1, h.rescans)
+
+	// A second press on the idle session would open Claude's Rewind menu.
+	*calls = nil
+	code, body = callControl(t, h.Interrupt, pid, controlSession)
+	require.Equal(t, http.StatusConflict, code)
+	require.Contains(t, body["error"], "not working")
+	require.Empty(t, *calls)
 }
 
-func TestInterrupt_WritesEscapeToThePtyBroker(t *testing.T) {
+func TestInterrupt_LeavesTheInputBoxToAQueuedMessage(t *testing.T) {
+	pid := startSession(t, bridgedScript)
+	h := newControl(t, localAgent(pid))
+	calls := recordTmux(t, pid)
+	onEscape(func() {
+		writeRecord(t, os.Getenv("HOME"), pid, map[string]any{"sessionId": controlSession, "status": "busy", "statusUpdatedAt": 2})
+	})
+	code, body := callControl(t, h.Interrupt, pid, controlSession)
+	require.Equal(t, http.StatusOK, code, body)
+	require.Equal(t, [][]string{escapeCall}, *calls)
+}
+
+// In vim mode the first Escape only leaves insert mode.
+func TestInterrupt_SaysWhenTheTurnGoesOn(t *testing.T) {
+	pid := startSession(t, bridgedScript)
+	h := newControl(t, localAgent(pid))
+	h.grace = 100 * time.Millisecond
+	calls := recordTmux(t, pid)
+	code, body := callControl(t, h.Interrupt, pid, controlSession)
+	require.Equal(t, http.StatusConflict, code)
+	require.Contains(t, body["error"], "still working")
+	require.Equal(t, [][]string{escapeCall}, *calls)
+}
+
+func TestInterrupt_WithoutAReportedStatusGoesByTheScan(t *testing.T) {
+	pid := startSession(t, bridgedScript)
+	agent := localAgent(pid)
+	h := newControl(t, agent)
+	h.getAgents = func(context.Context) ([]sdk.Agent, error) { return []sdk.Agent{agent}, nil }
+	writeRecord(t, os.Getenv("HOME"), pid, map[string]any{"sessionId": controlSession})
+	calls := recordTmux(t, pid)
+
+	code, _ := callControl(t, h.Interrupt, pid, controlSession)
+	require.Equal(t, http.StatusConflict, code)
+	require.Empty(t, *calls)
+
+	agent.Working = true
+	code, body := callControl(t, h.Interrupt, pid, controlSession)
+	require.Equal(t, http.StatusOK, code, body)
+	require.Equal(t, [][]string{escapeCall}, *calls)
+}
+
+func TestInterrupt_WritesToThePtyBroker(t *testing.T) {
 	pid := startSession(t, sleeperScript)
 	h := newControl(t, localAgent(pid))
-	got := make(chan string, 1)
-	broker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b, _ := bufio.NewReader(r.Body).ReadString(0)
-		got <- r.URL.Path + " " + b
+	home := os.Getenv("HOME")
+	var got []string
+	broker := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, r.URL.Path+" "+string(b))
+		writeRecord(t, home, pid, map[string]any{"sessionId": controlSession, "status": "idle", "statusUpdatedAt": 2})
 	}))
 	t.Cleanup(broker.Close)
 	port := broker.URL[strings.LastIndexByte(broker.URL, ':')+1:]
-	home := os.Getenv("HOME")
 	require.NoError(t, os.MkdirAll(filepath.Join(home, channelconfig.DiscoveryDir), 0o700))
 	require.NoError(t, os.WriteFile(channelconfig.DiscoveryPtyFile(home, pid), []byte(`{"port":`+port+`,"token":"x"}`), 0o600))
 
 	code, body := callControl(t, h.Interrupt, pid, controlSession)
 
 	require.Equal(t, http.StatusOK, code, body)
-	require.Equal(t, "/keys \x1b", <-got)
+	line := "/keys " + strings.Repeat("\x15", 20)
+	require.Equal(t, []string{"/keys \x1b", line, line, line, line, line, "/keys \x0b"}, got)
 }
 
 func TestInterrupt_RefusesASessionItCannotTypeInto(t *testing.T) {
@@ -289,6 +463,12 @@ func TestInterrupt_RefusesASessionItCannotTypeInto(t *testing.T) {
 	code, body := callControl(t, h.Interrupt, pid, controlSession)
 	require.Equal(t, http.StatusConflict, code)
 	require.Contains(t, body["error"], "terminal")
+
+	// A crashed bridge leaves its file behind, and the pane in it may be anybody's by now.
+	calls := recordTmux(t, pid)
+	code, _ = callControl(t, h.Interrupt, pid, controlSession)
+	require.Equal(t, http.StatusConflict, code)
+	require.Empty(t, *calls)
 }
 
 func TestControl_RejectsABadRequest(t *testing.T) {

@@ -108,3 +108,12 @@ func ParentPID(pid int) (int, error) {
 	}
 	return ppid, nil
 }
+
+// Args returns pid's command line as one string, "" when it cannot be read.
+func Args(pid int) string {
+	out, err := exec.Command("ps", "-ww", "-o", "args=", "-p", strconv.Itoa(pid)).Output() //nolint:gosec
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}

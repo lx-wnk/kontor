@@ -8,11 +8,15 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/apierr"
+	"github.com/lx-wnk/kontor/server/internal/claudeconfig"
+	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/proc"
 )
 
@@ -22,7 +26,17 @@ const (
 	// controlGrace is how long a stopped session may take to exit on SIGTERM.
 	controlGrace = 5 * time.Second
 	controlPoll  = 50 * time.Millisecond
+	// inputSettle gives Claude Code time to draw the prompt it puts back.
+	inputSettle = 150 * time.Millisecond
 )
+
+// clearInputKeys empties Claude Code's input box, does nothing in an empty one,
+// and Ctrl+Y brings the text back. One Ctrl+U deletes one line or one line break,
+// so this covers 50 lines; more than about 60 at once are taken for a paste.
+var clearInputKeys = func() []string {
+	lines := strings.Repeat("\x15", 20)
+	return []string{lines, lines, lines, lines, lines, "\x0b"} // Ctrl+K: what is behind the cursor
+}()
 
 // AgentTaskFn returns the task whose running stage agent works for, "" when it
 // is not a pipeline agent. Production uses pipeline.AgentTaskID.
@@ -36,6 +50,8 @@ type ControlHandler struct {
 	rescan     func()
 	startToken func(pid int) string
 	grace      time.Duration
+	// interrupting lets one Escape finish before the next is considered.
+	interrupting sync.Mutex
 }
 
 // NewControlHandler creates a ControlHandler. getAgents must scan afresh, and
@@ -48,7 +64,7 @@ func NewControlHandler(getAgents GetAgentsFn, manager *SpawnManager, agentTask A
 }
 
 // Interrupt handles POST /api/agents/{pid}/interrupt: it presses Escape in the
-// session's terminal.
+// session's terminal and empties the input box once the turn has ended.
 func (h *ControlHandler) Interrupt(w http.ResponseWriter, r *http.Request) error {
 	return h.control(w, r, h.interrupt)
 }
@@ -59,11 +75,27 @@ func (h *ControlHandler) Stop(w http.ResponseWriter, r *http.Request) error {
 	return h.control(w, r, h.stop)
 }
 
+// target is the process a request acts on.
+type target struct {
+	agent sdk.Agent
+	// session is what the process itself says about its session, read now.
+	session func() (parser.PidSession, bool)
+	// sameProcess reports whether the pid still names the process the scan saw.
+	sameProcess func() bool
+}
+
+// confirmed reports whether the process is still the one the scan saw and itself
+// says that it runs the session. The scan's own pairing is a guess when several
+// processes share a folder. Ask it right before touching the process.
+func (t target) confirmed() bool {
+	own, ok := t.session()
+	return ok && own.SessionID == t.agent.SessionID && t.sameProcess()
+}
+
 // control resolves the session named in the body and runs act on it. The pid in
 // the path only says which process the client saw: act runs when a scan made now
-// finds that session in that process. same reports whether the pid still names
-// the process the scan saw; act must ask it right before it touches the process.
-func (h *ControlHandler) control(w http.ResponseWriter, r *http.Request, act func(ctx context.Context, agent sdk.Agent, same func() bool) error) error {
+// finds that session in that process.
+func (h *ControlHandler) control(w http.ResponseWriter, r *http.Request, act func(context.Context, target) error) error {
 	pid, err := strconv.Atoi(r.PathValue("pid"))
 	if err != nil || pid <= 1 {
 		return apierr.NewAppError(http.StatusBadRequest, "invalid pid")
@@ -93,8 +125,24 @@ func (h *ControlHandler) control(w http.ResponseWriter, r *http.Request, act fun
 	if agent == nil {
 		return apierr.NewAppError(http.StatusNotFound, "This session is not running any more.")
 	}
+	t := target{
+		agent: *agent,
+		session: func() (parser.PidSession, bool) {
+			return parser.OwnSession(pid, claudeconfig.SessionDir(agent.ClaudeConfigDir, agent.ClaudeConfigDirKnown))
+		},
+		sameProcess: func() bool { return token != "" && h.startToken(pid) == token },
+	}
+	if agent.InternalProcess {
+		// Its background service would start a signalled session again.
+		if own, _ := t.session(); own.JobID != "" {
+			return apierr.NewAppError(http.StatusConflict, "This is a background session. End it with: claude stop "+own.JobID)
+		}
+	}
 	if agent.Provider != sdk.ProviderClaude || agent.InternalProcess {
 		return apierr.NewAppError(http.StatusConflict, "Kontor can only control Claude sessions.")
+	}
+	if !t.confirmed() {
+		return errUnconfirmed
 	}
 	if h.agentTask != nil {
 		taskID, err := h.agentTask(r.Context(), *agent)
@@ -109,32 +157,72 @@ func (h *ControlHandler) control(w http.ResponseWriter, r *http.Request, act fun
 			return nil
 		}
 	}
-	same := func() bool { return token != "" && h.startToken(pid) == token }
-	if err := act(r.Context(), *agent, same); err != nil {
+	if err := act(r.Context(), t); err != nil {
 		return err
 	}
 	apierr.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	return nil
 }
 
-var errProcessChanged = apierr.NewAppError(http.StatusConflict, "The session's process changed in the meantime. Nothing was sent to it.")
+var errUnconfirmed = apierr.NewAppError(http.StatusConflict,
+	"Kontor can't tell for sure that this process runs this session, so it sent nothing. Use the session's terminal.")
 
-func (h *ControlHandler) interrupt(ctx context.Context, agent sdk.Agent, same func() bool) error {
-	if !same() {
-		return errProcessChanged
+func (h *ControlHandler) interrupt(ctx context.Context, t target) error {
+	h.interrupting.Lock()
+	defer h.interrupting.Unlock()
+	pid := t.agent.PID
+	errNoChannel := apierr.NewAppError(http.StatusConflict, "Kontor can't type into this session. Press Esc in its terminal.")
+	if namesTmuxPane(pid) && !bridgeConfirmsParent(pid) {
+		return errNoChannel // a crashed bridge's file: the pane may be another session's by now
 	}
-	_, err := h.manager.SendAnswerKeys(ctx, agent.PID, []string{escapeKey})
+	before, _ := t.session()
+	if before.Status == "idle" || before.Status == "" && !t.agent.Working {
+		// Escape on an idle session opens Claude Code's Rewind menu.
+		return apierr.NewAppError(http.StatusConflict, "This session is not working, so there is nothing to interrupt.")
+	}
+	if !t.confirmed() {
+		return errUnconfirmed
+	}
+	_, err := h.manager.SendAnswerKeys(ctx, pid, []string{escapeKey})
 	if errors.Is(err, ErrNoAnswerChannel) {
-		return apierr.NewAppError(http.StatusConflict, "Kontor can't type into this session. Press Esc in its terminal.")
+		return errNoChannel
 	}
 	if err != nil {
 		return apierr.NewAppError(http.StatusBadGateway, "Could not interrupt the session: "+err.Error())
 	}
+	if before.Status == "" {
+		return nil // an older Claude Code, which does not report when its turn ends
+	}
+
+	after := before
+	for deadline := time.Now().Add(h.grace); after.Status == before.Status && after.StatusUpdatedAt == before.StatusUpdatedAt; {
+		if time.Now().After(deadline) {
+			return apierr.NewAppError(http.StatusConflict, "Esc was sent, but the session is still working. Interrupt it again, or look at its terminal.")
+		}
+		time.Sleep(controlPoll)
+		if now, _ := t.session(); now.Status != "" { // not while the record is being written
+			after = now
+		}
+	}
+	if after.Status != "idle" {
+		return nil // a message queued in the terminal has started the next turn
+	}
+	// A prompt Claude had not answered yet is back in the input box, and the next
+	// message from Kontor would be sent along with it.
+	time.Sleep(inputSettle)
+	if !t.confirmed() {
+		return nil
+	}
+	for _, keys := range clearInputKeys {
+		if _, err := h.manager.SendAnswerKeys(ctx, pid, []string{keys}); err != nil {
+			return apierr.NewAppError(http.StatusBadGateway, "The turn was interrupted, but its prompt may still be in the session's input box: "+err.Error())
+		}
+	}
 	return nil
 }
 
-func (h *ControlHandler) stop(_ context.Context, agent sdk.Agent, same func() bool) error {
-	pid := agent.PID
+func (h *ControlHandler) stop(_ context.Context, t target) error {
+	pid := t.agent.PID
 	own := h.manager.OwnsLiveSession(pid)
 	// On Linux the handle pins the process, so a pid reused after the check is not hit either.
 	process, err := os.FindProcess(pid)
@@ -142,15 +230,15 @@ func (h *ControlHandler) stop(_ context.Context, agent sdk.Agent, same func() bo
 		return fmt.Errorf("agent control: find pid %d: %w", pid, err)
 	}
 	defer process.Release() //nolint:errcheck // only frees the handle
-	if !same() {
-		return errProcessChanged
+	if !t.confirmed() {
+		return errUnconfirmed
 	}
 	if own {
-		err = h.manager.TerminateSession(pid)
+		err = terminateGroup(pid)
 	} else {
 		err = process.Signal(syscall.SIGTERM)
 	}
-	running := func() bool { return proc.IsPidAlive(pid) && same() }
+	running := func() bool { return proc.IsPidAlive(pid) && t.sameProcess() }
 	if err != nil && running() {
 		return apierr.NewAppError(http.StatusBadGateway, "Could not stop the session: "+err.Error())
 	}
