@@ -187,6 +187,42 @@ func TestOpenPullRequest_KeepsAWorktreeWithInstalledPackages(t *testing.T) {
 	require.NotNil(t, l.reload(task).WorktreePath)
 }
 
+// The click asks for a draft; it must never move the default branch.
+func TestOpenPullRequest_NeverPushesTheDefaultBranch(t *testing.T) {
+	for name, tc := range map[string]struct {
+		arrange func(l *landingLab)
+		message string
+	}{
+		"no other branch known": {func(*landingLab) {}, "no other branch to open a pull request against"},
+		"default branch known": {func(l *landingLab) {
+			l.git(l.repoDir, "remote", "set-head", "origin", "main")
+		}, "main is the default branch of origin"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLandingLab(t)
+			stubGH(t, ghCreates)
+			l.git(l.repoDir, "checkout", "-q", "-b", "dev")
+			tc.arrange(l)
+			in := repo.CreateTaskInput{Slug: "task", Title: "t", Cwd: l.repoDir, CurrentStage: "done", Priority: "medium", SourceBranch: ptr("main")}
+			if strings.HasPrefix(name, "default") {
+				in.TargetBranch = ptr("dev")
+			}
+			task, err := l.tasks.Create(context.Background(), in)
+			require.NoError(t, err)
+			path, _, err := pipeline.EnsureTaskWorktree(context.Background(), task, l.wtRoot)
+			require.NoError(t, err)
+			task, err = l.tasks.Update(context.Background(), task.ID, repo.UpdateTaskInput{WorktreePath: &path})
+			require.NoError(t, err)
+			l.commit(path, "work.txt", "work")
+			before := l.git(l.origin, "for-each-ref")
+
+			err = l.orch.OpenPullRequest(context.Background(), task.ID, l.work(task).HeadSHA)
+			requireRefusal(t, err, "unavailable", tc.message)
+			require.Equal(t, before, l.git(l.origin, "for-each-ref"))
+		})
+	}
+}
+
 // A tag can start a release.
 func TestOpenPullRequest_PushesNoTags(t *testing.T) {
 	l := newLandingLab(t)

@@ -85,7 +85,10 @@ func TestAvailability(t *testing.T) {
 		}, enabled: followUp | merge | discard, pullRequest: "no commits that main does not have"},
 		{name: "unknown target", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			git(t, task.Cwd, "config", "--unset", "branch.feat/task.gh-merge-base")
-		}, enabled: followUp | pullRequest | discard, merge: "does not know which branch"},
+		}, enabled: followUp | discard, merge: "does not know which branch", pullRequest: "no other branch to open a pull request against"},
+		{name: "on the default branch", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			git(t, task.Cwd, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/feat/task")
+		}, enabled: followUp | merge | discard, pullRequest: "feat/task is the default branch of origin"},
 		{name: "target without common history", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			orphan := "orphan"
 			task.TargetBranch = &orphan

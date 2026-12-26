@@ -220,6 +220,17 @@ func pullRequestBlocker(ctx context.Context, t *ent.Task, w *Work, state *Refusa
 	if origin == "" {
 		return unavailable("This repository has no remote named origin.")
 	}
+	// Pushing the default branch would publish the work without a review.
+	defaultBranch, err := lookup(ctx, w.Dir, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
+	if err != nil {
+		return checkFailed(err)
+	}
+	if defaultBranch == "refs/remotes/origin/"+w.Branch {
+		return unavailable("%s is the default branch of origin. A pull request needs a branch of its own.", w.Branch)
+	}
+	if w.Target == "" {
+		return unavailable("Kontor knows no other branch to open a pull request against. Set a target branch on the task.")
+	}
 	if w.BaseSHA != "" && w.BaseSHA == w.HeadSHA {
 		return unavailable("%s has no commits that %s does not have.", w.Branch, w.Target)
 	}
