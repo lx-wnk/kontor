@@ -38,7 +38,7 @@ const (
 // followUpFetchTimeout bounds the fetch before a follow-up.
 var followUpFetchTimeout = 30 * time.Second
 
-const followUpOpening = "The earlier run of this task has ended. What follows is a new request on the same branch, not another try at the old one; the earlier work is already in this folder. Do what is asked here, commit it, and submit a new result."
+const followUpOpening = "The earlier run of this task has ended. What follows is a new request that builds on its work, not another try at the old one. Check with git first that the earlier work is in this folder and on the current branch; if it is not, say so in your result instead of starting over. Do what is asked here, commit it, and submit a new result."
 
 // FollowUp reopens a task whose agent has finished or stopped: it goes back to
 // implementation with prompt. A *taskwork.Refusal says why that is not possible.
@@ -176,6 +176,8 @@ func lastRunOf(runs []*ent.StageRun, stage string) *ent.StageRun {
 
 // lockWorktree keeps the cleanup of a finished run and a follow-up apart. Take it
 // after the task mutex: the cleanup may run with that one held.
+// shortcut: the locks are never dropped, a few bytes per task and server run; drop
+// them with the task when that adds up.
 func (o *PipelineOrchestrator) lockWorktree(taskID string) (unlock func()) {
 	stored, _ := o.worktreeLocks.LoadOrStore(taskID, &sync.Mutex{})
 	mu := stored.(*sync.Mutex)
