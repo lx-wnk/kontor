@@ -95,6 +95,7 @@ GET /api/slash-commands
 GET /api/spawners
 GET /api/spawners/stream
 GET /api/spawners/{id}
+GET /api/stream
 GET /api/system
 GET /api/system/config
 GET /api/system/health

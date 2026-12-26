@@ -60,10 +60,8 @@ function handleSseMessage(data: string): void {
   }
 }
 
-// NOTE: /api/projects/stream SSE endpoint pending — the CLOSED→poll fallback
-// keeps the list fresh until the backend stream ships.
 const sse = createSseResource({
-  streamUrl: '/api/projects/stream',
+  topic: 'projects',
   fetchInitial: fetchProjects,
   onMessage: handleSseMessage,
 })

@@ -1,22 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
-
-// Minimal EventSource stub to prevent actual network calls.
-class MockEventSource {
-  static instances: MockEventSource[] = []
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 0
-
-  constructor(public url: string) {
-    MockEventSource.instances.push(this)
-  }
-
-  close() {
-    this.readyState = 2
-  }
-}
+import { MockEventSource } from '@/test/mockEventSource'
 
 // Provide a minimal localStorage stub.
 const store: Record<string, string> = {}
@@ -140,7 +125,7 @@ describe('useAgents pendingCapabilityDecisions', () => {
     result.pendingCapabilityDecisions.value = [{ id: 'cap-1' } as any]
 
     const es = MockEventSource.instances[0]
-    es.onmessage?.({ data: JSON.stringify({ agents: [], trend: [] }) } as MessageEvent)
+    es.emit('agents', { agents: [], trend: [] })
 
     expect(result.pendingCapabilityDecisions.value).toEqual([])
     wrapper.unmount()

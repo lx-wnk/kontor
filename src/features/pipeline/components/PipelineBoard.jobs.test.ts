@@ -1,17 +1,8 @@
 import type { PipelineTask } from '@/types'
 import { flushPromises, shallowMount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import PipelineBoard from '@/features/pipeline/components/PipelineBoard.vue'
 import SortableTaskList from '@/features/pipeline/components/SortableTaskList.vue'
-
-// Minimal EventSource stub — useTasks() starts the SSE stream as soon as
-// PipelineBoard mounts (it owns the stream by default).
-class MockEventSource {
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 0
-  close() { this.readyState = 2 }
-}
 
 vi.mock('@/composables/useProjects', () => ({
   useProjects: () => ({ projects: { value: [] } }),
@@ -49,10 +40,6 @@ function makeTask(id: string, overrides: Partial<PipelineTask> = {}): PipelineTa
     ...overrides,
   }
 }
-
-beforeEach(() => {
-  vi.stubGlobal('EventSource', MockEventSource)
-})
 
 afterEach(() => {
   vi.unstubAllGlobals()

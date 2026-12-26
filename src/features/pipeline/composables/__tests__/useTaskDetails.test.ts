@@ -16,7 +16,8 @@ vi.mock('@/features/agents/composables/useAgents', () => ({
   useAgents: vi.fn(),
 }))
 
-vi.mock('@/features/pipeline/composables/useTasks', () => ({
+vi.mock('@/features/pipeline/composables/useTasks', async () => ({
+  taskSyncs: (await import('vue')).ref(0),
   fetchStageRuns: vi.fn(),
   fetchTaskPermissions: vi.fn(),
   fetchPendingPermissionRequests: vi.fn(),
@@ -417,5 +418,20 @@ describe('useTaskDetails — session text + running poll', () => {
     wrapper.unmount()
     await vi.advanceTimersByTimeAsync(10000)
     expect(fetchStageRunAgentOutput).toHaveBeenCalledTimes(2)
+  })
+
+  it('two overlapping loads leave one poll, not two', async () => {
+    const task = ref<PipelineTask | null>(makeTask())
+    const { result, wrapper } = withSetup(() => useTaskDetails(task))
+    await flushPromises()
+
+    vi.mocked(fetchStageRuns).mockResolvedValue([makeStageRun({ status: 'running', output: null })])
+    vi.useFakeTimers()
+
+    await Promise.all([result.loadDetails(), result.loadDetails()])
+    vi.mocked(fetchStageRunAgentOutput).mockClear()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(fetchStageRunAgentOutput).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 })

@@ -1,6 +1,7 @@
 import type { NextKind, NextThing } from '../composables/useNextThing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { watch } from 'vue'
+import { MockEventSource } from '@/test/mockEventSource'
 import { isPutAway, visibleNextThings } from '../composables/useAttentionMarks'
 
 type Marks = typeof import('../composables/useAttentionMarks')
@@ -15,18 +16,6 @@ vi.mock('@/composables/useToast', () => ({ toast: { error: toastError } }))
 
 function item(kind: NextKind, key: string, since: string): NextThing {
   return { kind, key, since } as NextThing
-}
-
-class MockEventSource {
-  static instances: MockEventSource[] = []
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 1
-  constructor(public url: string) {
-    MockEventSource.instances.push(this)
-  }
-
-  close() {}
 }
 
 const T = '2026-11-19T10:00:00Z'
@@ -148,9 +137,7 @@ describe('newest mark wins', () => {
   })
 
   function emit(key: string, seenThrough: string) {
-    MockEventSource.instances.at(-1)!.onmessage?.({
-      data: JSON.stringify({ type: 'attention_marked', mark: { key, seenThrough } }),
-    } as MessageEvent)
+    MockEventSource.instances.at(-1)!.emit('attention', { type: 'attention_marked', mark: { key, seenThrough } })
   }
 
   it('keeps a mark for another key that arrived while a PUT failed', async () => {
@@ -237,9 +224,7 @@ describe('stream', () => {
     start()
     await vi.waitFor(() => expect(baseline.value).toBe(T))
     expect(marks.value.get('seed:1')).toBe(T)
-    MockEventSource.instances.at(-1)!.onmessage?.({
-      data: JSON.stringify({ type: 'attention_marked', mark: { key: 'k:1', seenThrough: '2026-11-19T11:00:00Z' } }),
-    } as MessageEvent)
+    MockEventSource.instances.at(-1)!.emit('attention', { type: 'attention_marked', mark: { key: 'k:1', seenThrough: '2026-11-19T11:00:00Z' } })
     expect(marks.value.get('k:1')).toBe('2026-11-19T11:00:00Z')
   })
 
@@ -256,8 +241,8 @@ describe('stream', () => {
     await vi.waitFor(() => expect(baseline.value).toBe(T))
     const initial = fetchMock.mock.calls.length
     const stream = MockEventSource.instances.at(-1)!
-    stream.onmessage?.({ data: JSON.stringify({ type: 'attention_ready' }) } as MessageEvent)
-    stream.onmessage?.({ data: JSON.stringify({ type: 'attention_ready' }) } as MessageEvent)
+    stream.emit('attention', { type: 'attention_ready' })
+    stream.emit('attention', { type: 'attention_ready' })
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(initial + 2))
   })
 

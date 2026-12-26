@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openListboxOptions, selectListboxOption, stubAgents, stubEmptyStream, stubJson } from './helpers'
+import { openListboxOptions, selectListboxOption, stubAgents, stubJson } from './helpers'
 
 // ---------------------------------------------------------------------------
 // Helpers — mirrored from shell.spec.ts
@@ -127,7 +127,6 @@ test.describe('fleet cloud rows', () => {
     await stubAuthDisabled(page)
     await stubAgents(page)
     await stubJson(page, '/api/cloud-sessions', [])
-    await stubEmptyStream(page, '/api/cloud-sessions/stream')
     await stubJson(page, '/api/cloud-accounts', [{ configDir: '/home/me/.claude-work', spawners: [{ id: 'sp1', name: 'Claude Code' }], auth: null, ready: true, loginHint: '' }])
     const remote = (id: string, title: string, environmentKind: string) => ({
       id,

@@ -2,24 +2,7 @@ import type { Project } from '../../types'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
-
-class MockEventSource {
-  static instances: MockEventSource[] = []
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 0
-  static CONNECTING = 0
-  static OPEN = 1
-  static CLOSED = 2
-
-  constructor(public url: string) {
-    MockEventSource.instances.push(this)
-  }
-
-  close() {
-    this.readyState = 2
-  }
-}
+import { MockEventSource } from '@/test/mockEventSource'
 
 let useProjectsMod: typeof import('../useProjects')
 
@@ -83,11 +66,11 @@ describe('useProjects', () => {
     wrapper.unmount()
   })
 
-  it('opens an EventSource on /api/projects/stream', async () => {
+  it('opens the shared stream', async () => {
     const { wrapper } = withSetup(() => useProjectsMod.useProjects())
     await nextTick()
     expect(MockEventSource.instances).toHaveLength(1)
-    expect(MockEventSource.instances[0].url).toBe('/api/projects/stream')
+    expect(MockEventSource.instances[0].url).toBe('/api/stream')
     wrapper.unmount()
   })
 
@@ -97,9 +80,7 @@ describe('useProjects', () => {
 
     const es = MockEventSource.instances[0]
     const newProject = makeProject('p2', 'beta')
-    es.onmessage?.(new MessageEvent('message', {
-      data: JSON.stringify({ type: 'project_created', projectId: 'p2', payload: newProject }),
-    }))
+    es.emit('projects', { type: 'project_created', projectId: 'p2', payload: newProject })
 
     expect(result.projects.value).toHaveLength(2)
     expect(result.projects.value[0].id).toBe('p2')
@@ -112,9 +93,7 @@ describe('useProjects', () => {
 
     const es = MockEventSource.instances[0]
     const renamed = makeProject('p1', 'alpha', { name: 'Renamed' })
-    es.onmessage?.(new MessageEvent('message', {
-      data: JSON.stringify({ type: 'project_updated', projectId: 'p1', payload: renamed }),
-    }))
+    es.emit('projects', { type: 'project_updated', projectId: 'p1', payload: renamed })
 
     expect(result.projects.value).toHaveLength(1)
     expect(result.projects.value[0].name).toBe('Renamed')
@@ -126,9 +105,7 @@ describe('useProjects', () => {
     await vi.waitFor(() => expect(result.projects.value).toHaveLength(1))
 
     const es = MockEventSource.instances[0]
-    es.onmessage?.(new MessageEvent('message', {
-      data: JSON.stringify({ type: 'project_deleted', projectId: 'p1' }),
-    }))
+    es.emit('projects', { type: 'project_deleted', projectId: 'p1' })
 
     expect(result.projects.value).toHaveLength(0)
     wrapper.unmount()

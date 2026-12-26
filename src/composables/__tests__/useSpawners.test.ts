@@ -2,24 +2,7 @@ import type { Spawner } from '../../types'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
-
-class MockEventSource {
-  static instances: MockEventSource[] = []
-  onmessage: ((e: MessageEvent) => void) | null = null
-  onerror: ((e: Event) => void) | null = null
-  readyState = 0
-  static CONNECTING = 0
-  static OPEN = 1
-  static CLOSED = 2
-
-  constructor(public url: string) {
-    MockEventSource.instances.push(this)
-  }
-
-  close() {
-    this.readyState = 2
-  }
-}
+import { MockEventSource } from '@/test/mockEventSource'
 
 let useSpawnersMod: typeof import('../useSpawners')
 
@@ -82,11 +65,11 @@ describe('useSpawners', () => {
     wrapper.unmount()
   })
 
-  it('opens an EventSource on /api/spawners/stream', async () => {
+  it('opens the shared stream', async () => {
     const { wrapper } = withSetup(() => useSpawnersMod.useSpawners())
     await nextTick()
     expect(MockEventSource.instances).toHaveLength(1)
-    expect(MockEventSource.instances[0].url).toBe('/api/spawners/stream')
+    expect(MockEventSource.instances[0].url).toBe('/api/stream')
     wrapper.unmount()
   })
 
@@ -97,9 +80,7 @@ describe('useSpawners', () => {
 
     const es = MockEventSource.instances[0]
     const newSpawner = makeSpawner('s2', 'custom')
-    es.onmessage?.(new MessageEvent('message', {
-      data: JSON.stringify({ type: 'spawner_created', spawnerId: 's2', payload: newSpawner }),
-    }))
+    es.emit('spawners', { type: 'spawner_created', spawnerId: 's2', payload: newSpawner })
 
     expect(result.spawners.value).toHaveLength(2)
     expect(result.spawners.value[0].id).toBe('s2')
@@ -113,9 +94,7 @@ describe('useSpawners', () => {
 
     const es = MockEventSource.instances[0]
     const renamed = makeSpawner('s1', 'claude-default', { name: 'Renamed', builtIn: true })
-    es.onmessage?.(new MessageEvent('message', {
-      data: JSON.stringify({ type: 'spawner_updated', spawnerId: 's1', payload: renamed }),
-    }))
+    es.emit('spawners', { type: 'spawner_updated', spawnerId: 's1', payload: renamed })
 
     expect(result.spawners.value).toHaveLength(1)
     expect(result.spawners.value[0].name).toBe('Renamed')
@@ -128,9 +107,7 @@ describe('useSpawners', () => {
     await nextTick()
 
     const es = MockEventSource.instances[0]
-    es.onmessage?.(new MessageEvent('message', {
-      data: JSON.stringify({ type: 'spawner_deleted', spawnerId: 's1' }),
-    }))
+    es.emit('spawners', { type: 'spawner_deleted', spawnerId: 's1' })
 
     expect(result.spawners.value).toHaveLength(0)
     wrapper.unmount()

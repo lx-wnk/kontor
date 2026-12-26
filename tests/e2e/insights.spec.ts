@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { stubAuthDisabled, stubJson, stubStream } from './helpers'
 
 const ROW = {
   sessionId: 'sess-1',
@@ -28,7 +28,7 @@ test.describe('Insights', () => {
   test.beforeEach(async ({ page }) => {
     await stubAuthDisabled(page)
     await stubJson(page, '/api/agents', [])
-    await stubEmptyStream(page, '/api/agents/stream')
+    await stubStream(page)
     await stubJson(page, '/api/insights/summary', {
       from: '2026-09-30',
       to: '2026-10-30',

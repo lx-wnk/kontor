@@ -1,5 +1,6 @@
 import type { DriftAlert, EvalMetricSnapshot, MetricKey } from '@/types'
 import { onUnmounted, ref, shallowRef } from 'vue'
+import { subscribeSse } from '@/composables/sseConnection'
 import { MAX_LOOKBACK_HOURS, METRIC_KEYS } from '@/utils/evalMetrics'
 
 const POLL_INTERVAL_MS = 60_000
@@ -17,7 +18,7 @@ export function useEvalMetrics() {
 
   let intervalId: ReturnType<typeof setInterval> | null = null
   let aborter: AbortController | null = null
-  let driftEventSource: EventSource | null = null
+  let unsubscribeDrift: (() => void) | null = null
   let active = true
 
   function emptySnapshots(): Record<MetricKey, EvalMetricSnapshot[]> {
@@ -101,31 +102,27 @@ export function useEvalMetrics() {
   }
 
   function startDriftStream(): void {
-    if (driftEventSource)
-      return
-    // EventSource is absent in non-browser environments (jsdom/SSR); the 60s poll covers data freshness there.
-    if (typeof EventSource === 'undefined')
-      return
-    driftEventSource = new EventSource('/api/tasks/stream')
-    driftEventSource.onmessage = (e) => {
-      try {
-        const event = JSON.parse(e.data as string) as { type: string }
-        if (event.type === 'eval_drift')
+    // While the stream is down the 60 s setInterval poll in start() keeps data fresh.
+    unsubscribeDrift ??= subscribeSse({
+      topic: 'tasks',
+      onMessage(data) {
+        try {
+          const event = JSON.parse(data) as { type: string }
+          if (event.type === 'eval_drift')
+            void fetchAlertsOnly()
+        }
+        catch { /* ignore malformed frames */ }
+      },
+      onUp(missed) {
+        if (missed)
           void fetchAlertsOnly()
-      }
-      catch { /* ignore malformed frames */ }
-    }
-    driftEventSource.onerror = () => {
-      if (driftEventSource?.readyState === EventSource.CLOSED) {
-        driftEventSource = null
-        // SSE dropped — the 60 s setInterval poll in start() keeps data fresh
-      }
-    }
+      },
+    })
   }
 
   function stopDriftStream(): void {
-    driftEventSource?.close()
-    driftEventSource = null
+    unsubscribeDrift?.()
+    unsubscribeDrift = null
   }
 
   async function acknowledge(id: string): Promise<void> {

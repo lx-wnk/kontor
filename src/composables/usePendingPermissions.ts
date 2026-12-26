@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 import type { Agent, PermissionRequest, PipelineTask } from '../types'
 import type { PermissionDecision } from '@/features/pipeline/composables/useTasks'
 import { computed, ref, watch } from 'vue'
-import { bulkResolvePermissionRequests, fetchPendingPermissionRequests } from '@/features/pipeline/composables/useTasks'
+import { bulkResolvePermissionRequests, fetchPendingPermissionRequests, taskSyncs } from '@/features/pipeline/composables/useTasks'
 import { friendlyProjectName } from '../utils/friendlyProjectName'
 
 export interface PermissionItem {
@@ -64,8 +64,9 @@ export function usePendingPermissions(tasks: Ref<PipelineTask[]>, agents: Ref<Ag
     cache.value = next
   }
 
+  // taskSyncs: after missed events the same task can wait on another request.
   watch(
-    () => tasks.value.filter(awaitsDecision).map(t => t.id).join(','),
+    [() => tasks.value.filter(awaitsDecision).map(t => t.id).join(','), taskSyncs],
     () => { void refresh() },
     { immediate: true },
   )

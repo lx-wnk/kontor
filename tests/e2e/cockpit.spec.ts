@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { landOnOpsBoard, stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { landOnOpsBoard, stubAuthDisabled, stubJson, stubStream } from './helpers'
 
 const PANEL_STATES = ['loading', 'notAsked', 'denied', 'empty', 'failed']
 
@@ -26,8 +26,7 @@ test.describe('cockpit panels', () => {
   test.beforeEach(async ({ page }) => {
     await stubAuthDisabled(page)
     await stubJson(page, '/api/agents', [])
-    await stubEmptyStream(page, '/api/agents/stream')
-    await stubEmptyStream(page, '/api/tasks/stream')
+    await stubStream(page)
     await stubJson(page, '/api/config', { mcpServerName: 'agent-dashboard', mcpEndpoint: '/api/mcp' })
     await stubJson(page, '/api/spawners', [])
   })

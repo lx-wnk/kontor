@@ -1267,6 +1267,11 @@ func (h *Handler) resolvePermissionRequest(w http.ResponseWriter, r *http.Reques
 	return jsonReply(w, http.StatusOK, toPermissionRequestResponse(resolved))
 }
 
+// Topic puts task events on the combined stream.
+func (h *Handler) Topic() sse.Topic {
+	return sse.Topic{Name: sse.TopicTasks, Source: h.broadcaster}
+}
+
 func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {

@@ -1,19 +1,23 @@
-import { SSE_FALLBACK_POLL_MS, SSE_RETRY_DELAY_MS } from '../utils/sse'
+import type { SseTopic } from './sseConnection'
+import { SSE_FALLBACK_POLL_MS } from '../utils/sse'
+import { subscribeSse } from './sseConnection'
 
 export interface CreateSseResourceOptions {
-  /** SSE endpoint, e.g. '/api/tasks/stream'. */
-  streamUrl: string
-  /** Initial load + poll body. Owns its own state/loading/error. */
+  /** Topic on the tab's shared stream. */
+  topic: SseTopic
+  /** Initial load + poll body, also the catch-up after missed events. Owns its own state/loading/error. */
   fetchInitial: () => void | Promise<void>
   /** Raw SSE `event.data`; caller parses and applies. */
   onMessage: (data: string) => void
-  /** Poll cadence after a permanent SSE drop. Default {@link SSE_FALLBACK_POLL_MS}. */
+  /** Poll cadence while the stream is down. Default {@link SSE_FALLBACK_POLL_MS}. */
   fallbackPollMs?: number
-  /** Stop the stream while the tab is hidden, resume on re-show. */
-  pauseWhenHidden?: boolean
+  /** Keep polling while the tab is hidden, for state that shows outside the page (the title count). */
+  pollWhenHidden?: boolean
   /** Run an immediate fetch when polling starts (don't wait one interval). */
   pollLeading?: boolean
-  /** Fires once per (re)connect, on the first frame — e.g. drain queued messages. */
+  /** The server opens every connection with this topic's current state, so an open needs no fetch. */
+  snapshotOnConnect?: boolean
+  /** Fires on every (re)connect — e.g. drain queued messages. */
   onConnected?: () => void
 }
 
@@ -23,64 +27,47 @@ export interface SseResource {
 }
 
 /**
- * Connection-lifecycle factory shared by SSE-first composables. Owns the
- * EventSource, ref-counted subscriber tracking, the CLOSED→poll→retry fallback,
- * and optional visibility pause. The caller keeps its own reactive state and
- * supplies `fetchInitial` (load/poll) + `onMessage` (apply a live frame).
+ * One topic's lifecycle for SSE-first composables: ref-counted subscribers on
+ * the shared connection, a fallback poll while it is down, and a refetch when it
+ * opens. The caller keeps its own reactive state and supplies `fetchInitial`
+ * (load/poll) + `onMessage` (apply a live frame).
  */
 export function createSseResource(opts: CreateSseResourceOptions): SseResource {
   const {
-    streamUrl,
+    topic,
     fetchInitial,
     onMessage,
     fallbackPollMs = SSE_FALLBACK_POLL_MS,
-    pauseWhenHidden = false,
+    pollWhenHidden = false,
     pollLeading = false,
+    snapshotOnConnect = false,
     onConnected,
   } = opts
 
-  let eventSource: EventSource | null = null
   let pollTimer: ReturnType<typeof setInterval> | null = null
-  let sseRetryTimer: ReturnType<typeof setTimeout> | null = null
   let subscriberCount = 0
-  let visibilityListenerAttached = false
+  let unsubscribe: (() => void) | null = null
+  let fetching = false
+  let fetchAgain = false
+  let arrived: string[] = []
 
-  function startSSE(): void {
-    if (subscriberCount <= 0)
+  // The answer to a query can be older than an event that arrives while it runs:
+  // queries go one after another, and such events are applied again on top.
+  async function sync(): Promise<void> {
+    fetchAgain = fetching
+    if (fetching)
       return
-    if (pauseWhenHidden && typeof document !== 'undefined' && document.hidden)
-      return
-    if (eventSource)
-      stopSSE()
-    eventSource = new EventSource(streamUrl)
-
-    let connected = false
-    eventSource.onmessage = (e) => {
-      onMessage(e.data)
-      // First frame after (re)connect — drain hook for offline-queued work.
-      if (!connected) {
-        connected = true
-        onConnected?.()
-      }
+    fetching = true
+    try {
+      do {
+        fetchAgain = false
+        arrived = []
+        await fetchInitial()
+      } while (fetchAgain)
     }
-    eventSource.onerror = () => {
-      if (eventSource?.readyState === EventSource.CLOSED) {
-        // Permanent failure — fall back to polling, retry SSE after a delay.
-        stopSSE()
-        startPolling()
-        sseRetryTimer = setTimeout(() => {
-          stopPolling()
-          startSSE()
-        }, SSE_RETRY_DELAY_MS)
-      }
-      // Transient error — EventSource reconnects automatically.
-    }
-  }
-
-  function stopSSE(): void {
-    if (eventSource) {
-      eventSource.close()
-      eventSource = null
+    finally {
+      fetching = false
+      arrived.forEach(onMessage)
     }
   }
 
@@ -88,9 +75,9 @@ export function createSseResource(opts: CreateSseResourceOptions): SseResource {
     if (pollTimer)
       return
     if (pollLeading)
-      void fetchInitial()
+      void sync()
     pollTimer = setInterval(() => {
-      void fetchInitial()
+      void sync()
     }, fallbackPollMs)
   }
 
@@ -101,48 +88,42 @@ export function createSseResource(opts: CreateSseResourceOptions): SseResource {
     }
   }
 
-  function clearRetry(): void {
-    if (sseRetryTimer) {
-      clearTimeout(sseRetryTimer)
-      sseRetryTimer = null
-    }
-  }
-
-  function handleVisibilityChange(): void {
-    if (document.hidden) {
-      stopSSE()
-      stopPolling()
-      clearRetry()
-    }
-    else {
-      startSSE()
-    }
-  }
-
   function startStream(): void {
     subscriberCount++
     if (subscriberCount > 1)
       return
-    void fetchInitial()
-    startSSE()
-    if (pauseWhenHidden && !visibilityListenerAttached && typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', handleVisibilityChange)
-      visibilityListenerAttached = true
-    }
+    void sync()
+    unsubscribe = subscribeSse({
+      topic,
+      onMessage(data) {
+        if (fetching)
+          arrived.push(data)
+        onMessage(data)
+      },
+      onUp(missed) {
+        stopPolling()
+        if (missed && !snapshotOnConnect)
+          void sync()
+        onConnected?.()
+      },
+      onDown(reason) {
+        if (reason === 'hidden' && !pollWhenHidden)
+          stopPolling()
+        else
+          startPolling()
+      },
+    })
   }
 
   function stopStream(): void {
+    if (subscriberCount === 0)
+      return
     subscriberCount--
-    if (subscriberCount <= 0) {
-      stopSSE()
-      stopPolling()
-      clearRetry()
-      if (visibilityListenerAttached && typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', handleVisibilityChange)
-        visibilityListenerAttached = false
-      }
-      subscriberCount = 0
-    }
+    if (subscriberCount > 0)
+      return
+    unsubscribe?.()
+    unsubscribe = null
+    stopPolling()
   }
 
   return { startStream, stopStream }

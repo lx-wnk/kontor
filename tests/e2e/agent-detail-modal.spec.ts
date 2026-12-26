@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { parkPointerOffNav, stubAuthDisabled, stubEmptyStream, stubJson } from './helpers'
+import { parkPointerOffNav, stubAuthDisabled, stubJson, stubStream } from './helpers'
 
 function agentWithTools() {
   return {
@@ -32,7 +32,7 @@ function agentWithTools() {
 
 async function stubAgents(page: Page) {
   await stubJson(page, '/api/agents', [agentWithTools()])
-  await stubEmptyStream(page, '/api/agents/stream')
+  await stubStream(page)
 }
 
 test.describe('fleet detail panel', () => {

@@ -39,15 +39,6 @@ vi.mock('@/features/pipeline/composables/useRefinementChat', () => ({
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => [] })))
-  vi.stubGlobal('EventSource', class {
-    static CONNECTING = 0
-    static OPEN = 1
-    static CLOSED = 2
-    onmessage: ((e: MessageEvent) => void) | null = null
-    onerror: ((e: Event) => void) | null = null
-    readyState = 0
-    close() {}
-  })
 })
 
 afterEach(() => {

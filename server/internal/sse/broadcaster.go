@@ -2,7 +2,6 @@
 package sse
 
 import (
-	"fmt"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -127,7 +126,7 @@ func send(s *subscriber, data []byte) {
 // Subscribers are snapshotted under RLock; iteration happens without lock. (F-PERF-018)
 func (b *Broadcaster) Broadcast(payload []byte) {
 	b.lastFrame.Store(&payload)
-	frame := fmt.Appendf(nil, "data: %s\n\n", payload)
+	frame := DataFrame(payload)
 	for _, s := range b.snapshot() {
 		send(s, frame)
 	}

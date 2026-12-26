@@ -106,8 +106,8 @@ on which door the caller used. Set it in the UI under **Settings → Agents → 
 itself: the text is deliberately never put on the wire, because those strings routinely carry
 registry tokens and `tasks:read` is enough to call `list_projects`.
 
-A successful `create_project` publishes a `project_created` event on `/api/projects/stream`, the
-same channel `POST /api/projects` uses, so the dashboard picks the new project up without a reload.
+A successful `create_project` publishes a `project_created` event on the `projects` topic of
+`/api/stream` (and on `/api/projects/stream`), the same channel `POST /api/projects` uses, so the dashboard picks the new project up without a reload.
 
 It is also attributed: an audit event (`project_created`, target `project:<id>`, metadata
 `{slug, source: "mcp_create_project"}`) is written, and a `mcp: project created` line is logged with
