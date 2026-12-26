@@ -60,7 +60,7 @@ A separate Go module that compiles the `dashboard-channel` MCP stdio binary. Thi
 ## Data flow
 
 1. **Process scanning** — `ps aux` + `lsof` (macOS) or `/proc/<pid>/cwd` (Linux) find running `claude` processes and their working directories.
-2. **Session matching** — PIDs are matched to JSONL session files in `~/.claude/projects/{encoded_path}/`.
+2. **Session matching** — PIDs are matched to JSONL session files in `~/.claude/projects/{encoded_path}/`. A process that recorded its session (`<config dir>/sessions/<pid>.json`) or names it on the command line comes first; the rest get the newest file nobody has claimed. `claude mcp serve` is no session and is not listed.
 3. **Log parsing** — tail-reads the last 32 KB of each session file for tokens, tools, tasks, and model info; a full read happens when the agent modal opens.
 4. **Cost estimation** — the `MODEL_PRICING` table in `server/internal/merger/` calculates API-equivalent costs.
 5. **Status classification** — active (< 30 s), waiting (< 5 min), idle (> 5 min) since last activity.

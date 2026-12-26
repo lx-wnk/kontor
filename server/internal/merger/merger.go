@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -251,6 +252,15 @@ func ChainEnrichers(enrichers ...Enricher) Enricher {
 	}
 }
 
+// pairing is how certain it is which session a process holds, least first.
+type pairing int
+
+const (
+	pairingGuessed pairing = iota
+	pairingNamed
+	pairingRecorded
+)
+
 // GetAgentsOpts carries optional settings for a single GetAgents call.
 type GetAgentsOpts struct {
 	// BaselinePerSessionCostUSD is the average per-session cost over the past 7 days,
@@ -363,6 +373,23 @@ func (m *Merger) roster(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent, m
 		groups[k] = append(groups[k], i)
 	}
 
+	// Which session a process holds is known when it wrote a record or names the
+	// session on its command line; for the rest it is a guess by file time. The
+	// guess comes last and never takes a session that some process has recorded.
+	certainty := make([]pairing, len(processes))
+	recorded := make(map[string]bool)
+	for i, proc := range processes {
+		if proc.Provider != "" && proc.Provider != sdk.ProviderClaude {
+			continue
+		}
+		if id := parser.RecordedSessionID(sessionRequest(proc)); id != "" {
+			certainty[i] = pairingRecorded
+			recorded[id] = true
+		} else if parser.SessionIDFromArgs(proc.Command) != "" {
+			certainty[i] = pairingNamed
+		}
+	}
+
 	// One session-listing cache for the whole tick so non-Claude providers walk
 	// each config tree once, not once per process. Shared read-mostly across the
 	// parallel groups; SessionScan guards its own state.
@@ -377,15 +404,24 @@ func (m *Merger) roster(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent, m
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			// Resolve youngest process first so a freshly-started agent claims
-			// the freshest session in the fallback path; deterministic ordering
-			// keeps the UI stable across ticks.
+			// Among equally certain ones, resolve the youngest process first so a
+			// freshly-started agent claims the freshest session in the fallback
+			// path; deterministic ordering keeps the UI stable across ticks.
 			sort.SliceStable(idxs, func(a, b int) bool {
+				if ca, cb := certainty[idxs[a]], certainty[idxs[b]]; ca != cb {
+					return ca > cb
+				}
 				return processes[idxs[a]].Uptime < processes[idxs[b]].Uptime
 			})
 			claimed := make(map[string]bool)
 			for _, i := range idxs {
 				proc := processes[i]
+				if certainty[i] == pairingGuessed {
+					if scanner.IsMCPServer(proc.Command) {
+						continue
+					}
+					maps.Copy(claimed, recorded)
+				}
 				session, extra, err := m.resolveSession(proc, claimed, scan)
 				if err != nil {
 					session = provisionalSession(proc, claimed)
@@ -459,13 +495,7 @@ type resolveExtra struct {
 // use the pid-session-aware path; other providers resolve via the registry.
 func (m *Merger) resolveSession(proc scanner.ProcessInfo, claimed map[string]bool, scan *provider.SessionScan) (*parser.SessionData, resolveExtra, error) {
 	if proc.Provider == "" || proc.Provider == sdk.ProviderClaude {
-		s, err := parser.ResolveSessionForProcess(parser.SessionRequest{
-			CWD:             proc.CWD,
-			PID:             proc.PID,
-			Command:         proc.Command,
-			UptimeSeconds:   proc.Uptime,
-			ClaudeConfigDir: claudeconfig.SessionDir(proc.ClaudeConfigDir, proc.ClaudeConfigDirKnown),
-		}, claimed)
+		s, err := parser.ResolveSessionForProcess(sessionRequest(proc), claimed)
 		return s, resolveExtra{}, err
 	}
 	if m.registry == nil {
@@ -473,6 +503,16 @@ func (m *Merger) resolveSession(proc scanner.ProcessInfo, claimed map[string]boo
 	}
 	s, inFileProvider, inFileCost, err := m.registry.ResolveSessionScan(proc.Provider, proc.CWD, claimed, scan)
 	return s, resolveExtra{inFileProvider: inFileProvider, inFileCost: inFileCost}, err
+}
+
+func sessionRequest(proc scanner.ProcessInfo) parser.SessionRequest {
+	return parser.SessionRequest{
+		CWD:             proc.CWD,
+		PID:             proc.PID,
+		Command:         proc.Command,
+		UptimeSeconds:   proc.Uptime,
+		ClaudeConfigDir: claudeconfig.SessionDir(proc.ClaudeConfigDir, proc.ClaudeConfigDirKnown),
+	}
 }
 
 // buildAgent assembles an sdk.Agent from a scanned process and its resolved

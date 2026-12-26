@@ -65,6 +65,22 @@ func IsInternalProcess(comm string) bool {
 	return false
 }
 
+// IsMCPServer reports whether comm is `claude mcp serve`, which offers Claude
+// Code's tools to another program and holds no conversation. Only flags may
+// follow, because a prompt can begin with the same words.
+func IsMCPServer(comm string) bool {
+	tokens := strings.Fields(comm)
+	if len(tokens) < 3 || tokens[1] != "mcp" || tokens[2] != "serve" {
+		return false
+	}
+	for _, t := range tokens[3:] {
+		if !strings.HasPrefix(t, "-") {
+			return false
+		}
+	}
+	return true
+}
+
 // hasPrefix reports whether tokens begins with the exact sequence prefix.
 func hasPrefix(tokens, prefix []string) bool {
 	if len(tokens) < len(prefix) {

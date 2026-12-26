@@ -117,6 +117,14 @@ type SessionRequest struct {
 	ClaudeConfigDir string // value of CLAUDE_CONFIG_DIR from the process env, or ""
 }
 
+// RecordedSessionID returns the session the process itself recorded, or "".
+func RecordedSessionID(req SessionRequest) string {
+	if ps, ok := ReadPidSession(req.PID, candidateConfigDirs(req.ClaudeConfigDir)); ok {
+		return ps.SessionID
+	}
+	return ""
+}
+
 // ResolveSessionForProcess returns the SessionData bound to a specific process.
 //
 // Precedence:
@@ -129,10 +137,7 @@ type SessionRequest struct {
 // a distinct session. This is the fix for "every session in a folder shows the
 // same content": resolution is now per-PID, not per-directory.
 func ResolveSessionForProcess(req SessionRequest, claimed map[string]bool) (*SessionData, error) {
-	forcedID := ""
-	if ps, ok := ReadPidSession(req.PID, candidateConfigDirs(req.ClaudeConfigDir)); ok {
-		forcedID = ps.SessionID
-	}
+	forcedID := RecordedSessionID(req)
 	if forcedID == "" {
 		forcedID = SessionIDFromArgs(req.Command)
 	}
