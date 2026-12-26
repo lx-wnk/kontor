@@ -104,6 +104,8 @@ GET /api/tasks/export
 GET /api/tasks/stream
 GET /api/tasks/{id}
 GET /api/tasks/{id}/audit
+GET /api/tasks/{id}/changes
+GET /api/tasks/{id}/changes/file
 GET /api/tasks/{id}/cost-breakdown
 GET /api/tasks/{id}/dependencies
 GET /api/tasks/{id}/dependents
@@ -111,6 +113,7 @@ GET /api/tasks/{id}/feedback
 GET /api/tasks/{id}/git-status
 GET /api/tasks/{id}/permission-requests
 GET /api/tasks/{id}/permissions
+GET /api/tasks/{id}/pull-request
 GET /api/tasks/{id}/stage-runs
 GET /api/tasks/{id}/stage-runs/{runId}/agent-output
 GET /api/tasks/{id}/worktree
@@ -190,12 +193,16 @@ POST /api/tasks/{id}/approve-all-pending
 POST /api/tasks/{id}/cancel
 POST /api/tasks/{id}/complete
 POST /api/tasks/{id}/dependencies
+POST /api/tasks/{id}/discard
+POST /api/tasks/{id}/follow-up
 POST /api/tasks/{id}/git-action
 POST /api/tasks/{id}/hold
+POST /api/tasks/{id}/merge
 POST /api/tasks/{id}/permission-requests/{reqID}/resolve
 POST /api/tasks/{id}/permissions
 POST /api/tasks/{id}/permissions/bulk
 POST /api/tasks/{id}/progress
+POST /api/tasks/{id}/pull-request
 POST /api/tasks/{id}/rank
 POST /api/tasks/{id}/resume
 POST /api/tasks/{id}/resume-stage

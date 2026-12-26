@@ -269,6 +269,14 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
           PR #{{ task.draftPrNumber }}
         </AppChip>
       </a>
+      <AppChip
+        v-if="task.currentStage === 'done' && task.worktreePath && !task.outcome && !task.draftPrUrl"
+        tone="warning"
+        title="The finished work is only in its worktree. Open the task to merge it, open a pull request or discard it."
+        data-testid="task-not-merged"
+      >
+        Not merged
+      </AppChip>
       <AppChip v-if="task.prError" tone="warning" :title="task.prError" data-testid="task-card-pr-error">
         &#9888; PR not created
       </AppChip>

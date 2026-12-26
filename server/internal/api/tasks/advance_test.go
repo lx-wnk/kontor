@@ -14,6 +14,7 @@ import (
 // advanceOrchestrator is a test stub that tracks which Advance-dispatcher
 // branches were exercised. All methods satisfy OrchestratorIface.
 type advanceOrchestrator struct {
+	tasks.OrchestratorIface
 	requeueCalled  bool
 	resumeCalled   bool
 	progressCalled bool

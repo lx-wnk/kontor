@@ -6,8 +6,16 @@ import (
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/taskcontrol"
 )
+
+// AdvanceOrchestrator is what Advance needs of the pipeline orchestrator.
+type AdvanceOrchestrator interface {
+	ApproveAllRequeuer
+	ProgressTask(ctx context.Context, taskID string, opts *pipeline.ProgressOpts) (*ent.StageRun, error)
+	ResumeFromUser(ctx context.Context, taskID, userPrompt string) (*ent.StageRun, error)
+}
 
 // AdvanceDeps carries everything the shared Advance dispatcher needs.
 type AdvanceDeps struct {
@@ -15,7 +23,7 @@ type AdvanceDeps struct {
 	SRRepo       repo.StageRunRepo
 	PermRepo     repo.PermissionRepo
 	AuditRepo    repo.AuditEventRepo
-	Orchestrator OrchestratorIface
+	Orchestrator AdvanceOrchestrator
 	// RefineReader lets Advance compute the same primary the enrich layer shows
 	// (refine status discriminates concept-stage actions). May be nil.
 	RefineReader RefineStatusReader

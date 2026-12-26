@@ -25,10 +25,10 @@ vi.mock('@/features/pipeline/composables/useTasks', () => ({
 }))
 
 vi.mock('@/components/AgentChatStream.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('@/components/GitStatusPanel.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('@/components/GitStatusPanel.vue', () => ({ default: { template: '<div data-testid="git-status" />' } }))
 vi.mock('@/features/pipeline/components/RefineStatusPanel.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/features/pipeline/components/StageOutputView.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('@/components/WorktreeCommandRunner.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('@/components/WorktreeCommandRunner.vue', () => ({ default: { template: '<div data-testid="command-runner" />' } }))
 vi.mock('@/components/WorktreePanel.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/components/ui/AppButton.vue', () => ({
   default: {
@@ -130,6 +130,21 @@ describe('taskOverviewTab — pull request notice', () => {
 
   it('stays away without an error', () => {
     expect(mountTab({ currentStage: 'done' }).find('[data-testid="task-pr-error"]').exists()).toBe(false)
+  })
+})
+
+describe('taskOverviewTab — git', () => {
+  const has = (w: ReturnType<typeof mountTab>, id: string) => w.find(`[data-testid="${id}"]`).exists()
+
+  it('shows status and commands only for a worktree', () => {
+    const w = mountTab({ worktreePath: '/wt/my-task', sourceBranch: 'feat/x' })
+    expect([has(w, 'git-status'), has(w, 'command-runner'), has(w, 'task-branch')]).toEqual([true, true, false])
+  })
+
+  it('names the branch instead when there is no worktree', () => {
+    const w = mountTab({ sourceBranch: 'feat/x' })
+    expect([has(w, 'git-status'), has(w, 'command-runner')]).toEqual([false, false])
+    expect(w.get('[data-testid="task-branch"]').text()).toContain('feat/x')
   })
 })
 

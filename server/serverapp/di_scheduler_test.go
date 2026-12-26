@@ -12,7 +12,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/sse"
 )
 
-type idleOrchestrator struct{}
+type idleOrchestrator struct{ tasks.OrchestratorIface }
 
 func (idleOrchestrator) ProgressTask(context.Context, string, *pipeline.ProgressOpts) (*ent.StageRun, error) {
 	return nil, nil

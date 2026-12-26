@@ -236,7 +236,7 @@ Two rules follow, and both have been violated before:
 `server/internal/pipeline/worktree.go` manages git worktrees for tasks:
 
 - `ensureTaskWorktree()` creates a worktree at `<worktreeRoot>/<slug>`, idempotent. When `task.SourceBranch` is nil, falls back to `feat/<slug>` as the branch name. Returns the worktree path and the branch name used.
-- A new branch records the branch it was forked from in git's own `branch.<name>.gh-merge-base` config (`worktree.Runner.AddWithNewBranch`, also used by the manual create in `services/worktree_manager.go`).
+- A new branch records the branch it was forked from in git's own `branch.<name>.gh-merge-base` config (`worktree.Runner.AddWithNewBranch`, also used by the manual create in `services/worktree_manager.go`), and the ID of the task it was made for in `branch.<name>.kontor-created`. Only that task may delete the branch (`Runner.CreatedBranch`): `gh` and the user set the first one too.
 - `removeTaskWorktree()` runs `git worktree remove --force` and prunes stale metadata. Non-fatal by design — called after terminal transitions.
 - `cleanupTerminalWorktree()` keeps a worktree with uncommitted changes or unpushed commits, on cancel, complete and delete alike (delete also removes without `--force`). After a delete no task points at it any more; the user removes it with `git worktree remove`.
 

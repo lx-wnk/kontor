@@ -3,12 +3,15 @@ package checkpoint_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
+	"github.com/lx-wnk/kontor/server/internal/apierr"
 	"github.com/lx-wnk/kontor/server/internal/checkpoint"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
@@ -199,6 +202,36 @@ func TestService_Revert_RestoresAndParks(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "b.go")); err == nil {
 		t.Fatal("b.go added after snapshot must be removed by revert")
+	}
+}
+
+func TestService_Revert_StopsWhenItCouldNotBeUndone(t *testing.T) {
+	dir := initRepo(t)
+	fr := &fakeCheckpointRepo{}
+	svc := checkpoint.NewService(checkpoint.ServiceOptions{Repo: fr, MaxPerTask: 50})
+	if err := svc.TakeSnapshot(context.Background(), "task-un", dir); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dir, "work.go", "package work")
+	git(t, dir, "init", "nested") // git can't store a repository without commits
+
+	if err := svc.TakeSnapshot(context.Background(), "task-un", dir); err != nil {
+		t.Errorf("an automatic snapshot stays best-effort: %v", err)
+	}
+	err := svc.Revert(context.Background(), "task-un", fr.rows[0].ID, dir)
+	var appErr *apierr.AppError
+	if !errors.As(err, &appErr) || appErr.Status != http.StatusConflict || !strings.Contains(appErr.Message, "Nothing was reverted") {
+		t.Errorf("Revert = %v, want a refusal that says nothing was reverted", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "work.go")); err != nil {
+		t.Errorf("the agent's work is gone: %v", err)
+	}
+	// The next revert works again.
+	if err := os.RemoveAll(filepath.Join(dir, "nested")); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Revert(context.Background(), "task-un", fr.rows[0].ID, dir); err != nil {
+		t.Error(err)
 	}
 }
 
