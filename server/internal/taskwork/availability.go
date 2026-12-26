@@ -174,7 +174,7 @@ func mergeBlocker(ctx context.Context, t *ent.Task, w *Work, state *Refusal) *Re
 		return state
 	}
 	if w.Target == "" {
-		return unavailable("Kontor does not know which branch this work should go into. Set a target branch on the task.")
+		return unavailable("Kontor does not know which branch this work should go into. To name it, run git config branch.%s.gh-merge-base <branch> in %s.", w.Branch, t.Cwd)
 	}
 	reason, err := w.NoBaseReason(ctx)
 	if err != nil {
@@ -230,7 +230,7 @@ func pullRequestBlocker(ctx context.Context, t *ent.Task, w *Work, state *Refusa
 		return unavailable("%s is the default branch of origin. A pull request needs a branch of its own.", w.Branch)
 	}
 	if w.Target == "" {
-		return unavailable("Kontor knows no other branch to open a pull request against. Set a target branch on the task.")
+		return unavailable("Kontor knows no other branch to open a pull request against. To ask origin for its default branch, run git fetch origin && git remote set-head origin --auto in %s.", t.Cwd)
 	}
 	if w.BaseSHA != "" && w.BaseSHA == w.HeadSHA {
 		return unavailable("%s has no commits that %s does not have.", w.Branch, w.Target)

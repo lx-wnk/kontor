@@ -69,7 +69,7 @@ func newLandingLab(t *testing.T) *landingLab {
 	require.NoError(t, os.Mkdir(l.repoDir, 0o755))
 	l.git(l.repoDir, "init", "-q", "-b", "main")
 	l.commit(l.repoDir, "shared.txt", "one\n")
-	l.git(l.repoDir, "init", "-q", "--bare", l.origin)
+	l.git(l.repoDir, "init", "-q", "--bare", "-b", "main", l.origin)
 	l.git(l.repoDir, "remote", "add", "origin", l.origin)
 	l.git(l.repoDir, "push", "-q", "origin", "main")
 	return l

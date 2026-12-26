@@ -85,7 +85,7 @@ func TestAvailability(t *testing.T) {
 		}, enabled: followUp | merge | discard, pullRequest: "no commits that main does not have"},
 		{name: "unknown target", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			git(t, task.Cwd, "config", "--unset", "branch.feat/task.gh-merge-base")
-		}, enabled: followUp | discard, merge: "does not know which branch", pullRequest: "no other branch to open a pull request against"},
+		}, enabled: followUp | discard, merge: "git config branch.feat/task.gh-merge-base <branch>", pullRequest: "git remote set-head origin --auto"},
 		{name: "on the default branch", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			git(t, task.Cwd, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/feat/task")
 		}, enabled: followUp | merge | discard, pullRequest: "feat/task is the default branch of origin"},

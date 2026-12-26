@@ -10,8 +10,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
+	"github.com/lx-wnk/kontor/server/internal/taskwork"
 )
 
 // stubGH puts a gh in PATH that runs script and returns the file it logs its arguments to.
@@ -221,6 +223,42 @@ func TestOpenPullRequest_NeverPushesTheDefaultBranch(t *testing.T) {
 			require.Equal(t, before, l.git(l.origin, "for-each-ref"))
 		})
 	}
+}
+
+// Nothing in Kontor sets the target of a finished task, so the refusal has to name what does.
+func TestLanding_UnknownTargetNamesWhatHelps(t *testing.T) {
+	follow := func(l *landingLab, refusal *taskwork.Refusal) {
+		_, command, ok := strings.Cut(refusal.Message, " run ")
+		require.True(l.t, ok, refusal.Message)
+		command, dir, ok := strings.Cut(strings.TrimSuffix(command, "."), " in ")
+		require.True(l.t, ok, refusal.Message)
+		require.Equal(l.t, l.repoDir, dir)
+		out, err := exec.Command("sh", "-c", "cd "+dir+" && "+strings.ReplaceAll(command, "<branch>", "main")).CombinedOutput()
+		require.NoError(l.t, err, string(out))
+	}
+	lab := func(t *testing.T) (*landingLab, *ent.Task) {
+		l := newLandingLab(t)
+		task := l.task("task")
+		l.git(l.repoDir, "config", "--unset", "branch.feat/task.gh-merge-base")
+		return l, task
+	}
+	t.Run("merge", func(t *testing.T) {
+		l, task := lab(t)
+		l.git(l.repoDir, "remote", "remove", "origin") // a merge needs none
+		_, err := l.merge(task)
+		follow(l, requireRefusal(t, err, "unavailable", "does not know which branch"))
+		_, err = l.merge(task)
+		require.NoError(t, err)
+	})
+	t.Run("pull request", func(t *testing.T) {
+		l, task := lab(t)
+		stubGH(t, ghCreates)
+		l.git(l.repoDir, "update-ref", "-d", "refs/remotes/origin/main") // never fetched
+		head := l.work(task).HeadSHA
+		err := l.orch.OpenPullRequest(context.Background(), task.ID, head)
+		follow(l, requireRefusal(t, err, "unavailable", "no other branch"))
+		require.NoError(t, l.orch.OpenPullRequest(context.Background(), task.ID, head))
+	})
 }
 
 // A tag can start a release.
