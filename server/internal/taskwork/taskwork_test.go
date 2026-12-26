@@ -59,7 +59,7 @@ func newTask(t *testing.T) (task *ent.Task, base, head string) {
 	git(t, repo, "init", "-b", "main")
 	base = commit(t, repo, "first.txt")
 	wt := filepath.Join(t.TempDir(), "wt")
-	if out, err := worktree.NewRunner().AddWithNewBranch(context.Background(), repo, "feat/task", wt); err != nil {
+	if out, err := worktree.NewRunner().AddWithNewBranch(context.Background(), repo, "feat/task", wt, "1"); err != nil {
 		t.Fatalf("add worktree: %s: %v", out, err)
 	}
 	head = commit(t, wt, "work.txt")
@@ -169,11 +169,27 @@ func TestResolve_CreatedByKontor(t *testing.T) {
 			t.Errorf("work = %+v, want target main and not Kontor's", w)
 		}
 	})
+	t.Run("made for another task", func(t *testing.T) {
+		task, _, _ := newTask(t)
+		removeWorktree(t, task)
+		source := "feat/task"
+		onIt := &ent.Task{ID: "2", Slug: "second", Kind: "pipeline", CurrentStage: "done", Cwd: task.Cwd, SourceBranch: &source}
+		sameSlug := *task
+		sameSlug.ID = "3"
+		for _, other := range []*ent.Task{onIt, &sameSlug} {
+			if resolve(t, other).CreatedByKontor {
+				t.Errorf("task %s may delete the branch of task %s", other.ID, task.ID)
+			}
+		}
+		if !resolve(t, task).CreatedByKontor {
+			t.Error("the first task lost its branch")
+		}
+	})
 	t.Run("forked from a detached HEAD", func(t *testing.T) {
 		task, _, _ := newTask(t)
 		git(t, task.Cwd, "checkout", "--detach")
 		wt := filepath.Join(t.TempDir(), "wt")
-		if out, err := worktree.NewRunner().AddWithNewBranch(context.Background(), task.Cwd, "feat/detached", wt); err != nil {
+		if out, err := worktree.NewRunner().AddWithNewBranch(context.Background(), task.Cwd, "feat/detached", wt, task.ID); err != nil {
 			t.Fatalf("add worktree: %s: %v", out, err)
 		}
 		task.Slug, task.WorktreePath = "detached", &wt

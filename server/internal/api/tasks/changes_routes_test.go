@@ -60,19 +60,20 @@ func newChangesFixture(t *testing.T) *changesFixture {
 // task creates a task; with a worktree it has one commit and one uncommitted file.
 func (f *changesFixture) task(slug, stage, kind string, withWorktree bool) (*ent.Task, string) {
 	f.t.Helper()
-	in := repo.CreateTaskInput{Slug: slug, Title: slug, Cwd: f.repo, MaxIterations: 5, Priority: "normal", CurrentStage: stage, Kind: kind}
+	taskRepo := repo.NewTaskRepo(f.client)
+	task, err := taskRepo.Create(testCtx(f.t), repo.CreateTaskInput{Slug: slug, Title: slug, Cwd: f.repo, MaxIterations: 5, Priority: "normal", CurrentStage: stage, Kind: kind})
+	require.NoError(f.t, err)
 	wt := filepath.Join(f.home, "wt", slug)
 	if withWorktree {
-		out, err := worktree.NewRunner().AddWithNewBranch(testCtx(f.t), f.repo, "feat/"+slug, wt)
+		out, err := worktree.NewRunner().AddWithNewBranch(testCtx(f.t), f.repo, "feat/"+slug, wt, task.ID)
 		require.NoError(f.t, err, out)
 		changesWrite(f.t, wt, "work.txt", "work\n")
 		changesGit(f.t, wt, "add", "-A")
 		changesGit(f.t, wt, "commit", "-m", "work")
 		changesWrite(f.t, wt, "new.txt", "new\n")
-		in.WorktreePath = &wt
+		task, err = taskRepo.Update(testCtx(f.t), task.ID, repo.UpdateTaskInput{WorktreePath: &wt})
+		require.NoError(f.t, err)
 	}
-	task, err := repo.NewTaskRepo(f.client).Create(testCtx(f.t), in)
-	require.NoError(f.t, err)
 	return task, wt
 }
 

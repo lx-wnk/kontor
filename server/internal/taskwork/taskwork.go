@@ -29,7 +29,7 @@ type Work struct {
 	Dir             string // worktree, else the project folder
 	HasWorktree     bool
 	Branch          string // the branch checked out in the worktree, "" when detached
-	CreatedByKontor bool   // creation record present: Kontor may delete the branch
+	CreatedByKontor bool   // made for this task: Kontor may delete the branch
 	Target          string // "" = unknown
 	BaseSHA         string // "" = unknown
 	HeadSHA         string
@@ -78,7 +78,7 @@ func Resolve(ctx context.Context, t *ent.Task) (*Work, error) {
 			return nil, ErrNoWork
 		}
 	}
-	w.CreatedByKontor = w.Branch != "" && runner.CreatedBranch(ctx, w.Dir, w.Branch)
+	w.CreatedByKontor = w.Branch != "" && runner.CreatedBranch(ctx, w.Dir, w.Branch, t.ID)
 
 	// Once merged, the merge base is the branch itself: only the record still
 	// knows what the task changed.
