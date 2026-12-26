@@ -747,8 +747,11 @@ func (o *PipelineOrchestrator) handleFailedResult(ctx context.Context, task *ent
 	}
 
 	if result.Retryable {
-		// Schema rejection retry logic: iter 0 → iterate; iter >= 1 → wait_user
-		if fresh.Iteration == 0 {
+		// One automatic second try, then the user. It is the second one when the run
+		// before ended "done" with a validation_error; a run the user started after
+		// two of them follows a "failed" one and counts anew.
+		prior, _ := o.stageRuns.GetByTaskStageIteration(ctx, task.ID, fresh.Stage, fresh.Iteration-1)
+		if prior == nil || prior.Status != "done" || prior.Output["validation_error"] == nil {
 			if _, err := o.applyTransition(ctx, task, fresh, IterateTransition{Output: map[string]any{
 				"validation_error": result.Error,
 				"rejected_output":  result.Output,

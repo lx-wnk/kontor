@@ -890,3 +890,26 @@ func TestFollowUp_CheckingOutThePushedCommits(t *testing.T) {
 		require.Equal(t, "done", f.task(t, task.ID).CurrentStage)
 	})
 }
+
+// Every follow-up gets the automatic second try after a malformed answer, not only the task's first run.
+func TestFollowUp_StartsTheCountOfMalformedAnswersAnew(t *testing.T) {
+	ctx := context.Background()
+	f := newFollowUpFixture(t, nil)
+	f.orch.SetCompletionDetector(func(*ent.StageRun, string, pipeline.CompletionDeps) (pipeline.CompletionResult, error) {
+		return pipeline.CompletionResult{Kind: "failed", Error: "missing field: summary", Retryable: true}, nil
+	})
+	task := f.finishedTask(t, "malformed", nil)
+	finish := func() (status string) {
+		runs := f.runsOf(t, task.ID, "implementation")
+		run, err := f.runs.Update(ctx, runs[len(runs)-1].ID, repo.UpdateStageRunInput{Status: ptr("running"), PID: ptr(-1), StartedAt: ptr(time.Now())})
+		require.NoError(t, err)
+		require.NoError(t, f.orch.FinalizeCompletedAsyncRunsForTest(ctx, []*ent.StageRun{run}))
+		return mustRun(t, f.runs, run.ID).Status
+	}
+	for range 2 {
+		_, err := f.orch.FollowUp(ctx, task.ID, "more")
+		require.NoError(t, err)
+		require.Equal(t, "done", finish(), "the first malformed answer gets a second try")
+		require.Equal(t, "awaiting_user", finish(), "the second one stops")
+	}
+}
