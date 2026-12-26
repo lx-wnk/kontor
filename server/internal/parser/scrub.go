@@ -5,8 +5,9 @@ import "regexp"
 // secretPatterns is the list of regexes used to redact secrets from session
 // content before it is surfaced in API responses.
 var secretPatterns = []*regexp.Regexp{
-	// Common key/token/secret/password assignment patterns (case-insensitive).
-	regexp.MustCompile(`(?i)(api[_-]?key|token|secret|password|passwd|bearer|authorization)[^\n]{0,5}[=:]\s*\S+`),
+	// Common key/token/secret/password assignment patterns (case-insensitive). No dot
+	// before the sign, or "token.go:42:" in a compiler message would count as one.
+	regexp.MustCompile(`(?i)(api[_-]?key|token|secret|password|passwd|bearer|authorization)[^\n.]{0,12}[=:][ \t]*["']?(?:bearer[ \t]+|basic[ \t]+)?\S+`),
 	// OpenAI-style secret keys (sk-…).
 	regexp.MustCompile(`sk-[a-zA-Z0-9]{32,}`),
 	// Anthropic API keys (sk-ant-…).
@@ -15,6 +16,8 @@ var secretPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`ghp_[a-zA-Z0-9]{36}`),
 	// Other GitHub token types (gho_, ghs_, ghu_, ghr_, ghp_).
 	regexp.MustCompile(`gh[ospru]_[a-zA-Z0-9]{36}`),
+	// Fine-grained GitHub personal access tokens.
+	regexp.MustCompile(`github_pat_[A-Za-z0-9_]{50,}`),
 	// GitLab personal access tokens.
 	regexp.MustCompile(`glpat-[a-zA-Z0-9_\-]{20}`),
 	// Slack tokens.
