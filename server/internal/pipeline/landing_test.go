@@ -779,33 +779,41 @@ func TestDiscardTask_FailedCopyRemovesNothing(t *testing.T) {
 // Its commits are half done, and a merge would record them as this task's.
 func TestLanding_WhileAnotherTaskUsesTheBranch(t *testing.T) {
 	ctx := context.Background()
-	other := func(l *landingLab, task *ent.Task, cwd string) {
-		_, err := l.tasks.Create(ctx, repo.CreateTaskInput{Slug: "other", Title: "Other", Cwd: cwd, CurrentStage: "implementation", SourceBranch: task.SourceBranch})
+	other := func(l *landingLab, task *ent.Task) *ent.Task {
+		o, err := l.tasks.Create(ctx, repo.CreateTaskInput{Slug: "other", Title: "Other", Cwd: l.repoDir, CurrentStage: "implementation", SourceBranch: task.SourceBranch})
 		require.NoError(t, err)
+		return o
 	}
-	t.Run("holds it", func(t *testing.T) {
-		l := newLandingLab(t)
-		task := l.task("shared")
-		work, err := taskwork.Resolve(ctx, task)
-		require.NoError(t, err)
-		other(l, task, l.repoDir)
-		runGit(t, l.repoDir, "worktree", "remove", "--force", *task.WorktreePath)
-		runGit(t, l.repoDir, "worktree", "add", filepath.Join(t.TempDir(), "other"), work.Branch)
+	for name, detached := range map[string]bool{"holds it": false, "holds it in a rebase": true} {
+		t.Run(name, func(t *testing.T) {
+			l := newLandingLab(t)
+			task := l.task("shared")
+			work, err := taskwork.Resolve(ctx, task)
+			require.NoError(t, err)
+			runGit(t, l.repoDir, "worktree", "remove", "--force", *task.WorktreePath)
+			dir := filepath.Join(t.TempDir(), "other")
+			runGit(t, l.repoDir, "worktree", "add", dir, work.Branch)
+			if detached {
+				runGit(t, dir, "checkout", "--detach")
+			}
+			_, err = l.tasks.Update(ctx, other(l, task).ID, repo.UpdateTaskInput{WorktreePath: &dir})
+			require.NoError(t, err)
 
-		_, mergeErr := l.orch.MergeTask(ctx, task.ID, work.HeadSHA)
-		for name, err := range map[string]error{"merge": mergeErr, "pull request": l.orch.OpenPullRequest(ctx, task.ID, work.HeadSHA)} {
-			var refusal *taskwork.Refusal
-			require.ErrorAs(t, err, &refusal, name)
-			require.Equal(t, `The task "Other" uses the branch `+work.Branch+` too. Wait until it has finished, or cancel it.`, refusal.Message, name)
-		}
-	})
+			_, mergeErr := l.orch.MergeTask(ctx, task.ID, work.HeadSHA)
+			for name, err := range map[string]error{"merge": mergeErr, "pull request": l.orch.OpenPullRequest(ctx, task.ID, work.HeadSHA)} {
+				var refusal *taskwork.Refusal
+				require.ErrorAs(t, err, &refusal, name)
+				require.Equal(t, `The task "Other" uses the branch `+work.Branch+` too. Wait until it has finished, or cancel it.`, refusal.Message, name)
+			}
+		})
+	}
 	// It can't start before this one's worktree is gone, so waiting for it would never end.
 	t.Run("waits for it", func(t *testing.T) {
 		l := newLandingLab(t)
 		task := l.task("shared")
 		work, err := taskwork.Resolve(ctx, task)
 		require.NoError(t, err)
-		other(l, task, l.repoDir)
+		other(l, task)
 		_, err = l.orch.MergeTask(ctx, task.ID, work.HeadSHA)
 		require.NoError(t, err)
 	})

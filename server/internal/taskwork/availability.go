@@ -115,9 +115,10 @@ func Check(ctx context.Context, t *ent.Task, w *Work, busy bool, other *ent.Task
 		return b
 	}
 	if other != nil {
-		// Only from a checkout of its own can the other task have added commits.
+		// A task that only waits for the branch has neither a checkout nor a
+		// worktree. In the middle of a rebase git names no branch for the worktree.
 		at, refusal := checkedOutElsewhere(ctx, t, w)
-		if refusal == nil && at != "" {
+		if refusal == nil && (at != "" || !w.HasWorktree && other.WorktreePath != nil) {
 			refusal = branchTaken(t, other)
 		}
 		if refusal != nil {
