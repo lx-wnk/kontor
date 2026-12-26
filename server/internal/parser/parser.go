@@ -302,6 +302,13 @@ type toolUseBlock struct {
 type toolResultBlock struct {
 	Type      string `json:"type"`
 	ToolUseID string `json:"tool_use_id"`
+	Text      string `json:"text"`
+}
+
+// isInterruptMarker recognises the user message Claude Code writes when the user
+// stops a turn: "[Request interrupted by user]", for a tool call "… for tool use]".
+func isInterruptMarker(blocks []toolResultBlock) bool {
+	return len(blocks) == 1 && blocks[0].Type == "text" && strings.HasPrefix(blocks[0].Text, "[Request interrupted by user")
 }
 
 // pendingToolInput extracts the human-readable pattern for Bash/Edit/Write calls.
@@ -875,6 +882,7 @@ func ParseSessionFile(path string) (*SessionData, error) {
 	scanner := bufio.NewScanner(bytes.NewReader([]byte(content)))
 	var lastEntryType string
 	var lastAssistantStopReason string
+	var interrupted bool // the last entry says that the user stopped the turn
 	seenResponses := make(map[string]bool)
 	// Track tool_use blocks with run_in_background:true that have no tool_result.
 	backgroundToolUseIDs := make(map[string]bool)
@@ -889,6 +897,7 @@ func ParseSessionFile(path string) (*SessionData, error) {
 		}
 		if entry.Type == "user" || entry.Type == "assistant" || entry.Type == "message" {
 			lastEntryType = entry.Type
+			interrupted = false
 		}
 		// compact_boundary lines carry no per-message usage and no tool/model/
 		// activity data the tail parse needs — skip them. Token totals come from
@@ -905,6 +914,7 @@ func ParseSessionFile(path string) (*SessionData, error) {
 			if err := json.Unmarshal(entry.Message, &msg); err == nil && msg.Role == "user" {
 				var blocks []toolResultBlock
 				if err := json.Unmarshal(msg.Content, &blocks); err == nil {
+					interrupted = isInterruptMarker(blocks)
 					for _, b := range blocks {
 						if b.Type == "tool_result" && b.ToolUseID != "" {
 							resolvedToolUseIDs[b.ToolUseID] = true
@@ -1025,9 +1035,9 @@ func ParseSessionFile(path string) (*SessionData, error) {
 	}
 
 	// TurnOpen: the trailing entry is a user message, a tool_use is unresolved, or the
-	// last assistant message stopped for tool_use/pause_turn.
-	data.TurnOpen = lastEntryType == "user" || data.PendingToolUse != nil ||
-		(lastEntryType == "assistant" && stopReasonContinuesTurn(lastAssistantStopReason))
+	// last assistant message stopped for tool_use/pause_turn. An interrupt ends it.
+	data.TurnOpen = !interrupted && (lastEntryType == "user" || data.PendingToolUse != nil ||
+		(lastEntryType == "assistant" && stopReasonContinuesTurn(lastAssistantStopReason)))
 	data.HasPendingBackground = len(backgroundToolUseIDs) > 0
 
 	if err := scanner.Err(); err != nil {
