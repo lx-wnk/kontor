@@ -1,10 +1,17 @@
 package tasks
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/lx-wnk/kontor/server/internal/apierr"
+	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/pipeline"
+	"github.com/lx-wnk/kontor/server/internal/taskwork"
 )
 
 // MountLanding registers the routes that merge, publish or remove a task's work.
@@ -15,14 +22,76 @@ func (h *Handler) MountLanding(r chi.Router) {
 	r.Post("/api/tasks/{id}/discard", apierr.ErrorMiddleware(h.discardTask))
 }
 
-func (h *Handler) mergeTask(http.ResponseWriter, *http.Request) error {
-	return apierr.NewAppError(http.StatusNotImplemented, "not implemented yet")
+// landingRequest is the state the user was looking at. It is only compared.
+type landingRequest struct {
+	ExpectedHead     string `json:"expectedHead"`
+	ExpectedRevision string `json:"expectedRevision"`
 }
 
-func (h *Handler) openPullRequest(http.ResponseWriter, *http.Request) error {
-	return apierr.NewAppError(http.StatusNotImplemented, "not implemented yet")
+// landingReply is LandingReply in src/features/pipeline/taskWork.ts.
+type landingReply struct {
+	Outcome *taskwork.Outcome `json:"outcome"`
+	Kept    []string          `json:"kept"`
 }
 
-func (h *Handler) discardTask(http.ResponseWriter, *http.Request) error {
-	return apierr.NewAppError(http.StatusNotImplemented, "not implemented yet")
+func (h *Handler) mergeTask(w http.ResponseWriter, r *http.Request) error {
+	return h.land(w, r, func(ctx context.Context, id string, req landingRequest) error {
+		result, err := h.orchestrator.MergeTask(ctx, id, req.ExpectedHead)
+		return replyLanding(w, result, err)
+	})
+}
+
+func (h *Handler) openPullRequest(w http.ResponseWriter, r *http.Request) error {
+	return h.land(w, r, func(ctx context.Context, id string, req landingRequest) error {
+		if err := h.orchestrator.OpenPullRequest(ctx, id, req.ExpectedHead); err != nil {
+			return err
+		}
+		return h.getOne(w, r)
+	})
+}
+
+func (h *Handler) discardTask(w http.ResponseWriter, r *http.Request) error {
+	return h.land(w, r, func(ctx context.Context, id string, req landingRequest) error {
+		result, err := h.orchestrator.DiscardTask(ctx, id, req.ExpectedHead, req.ExpectedRevision)
+		return replyLanding(w, result, err)
+	})
+}
+
+// land decodes the request, runs act, tells the clients about the task and maps
+// the errors the three actions share.
+func (h *Handler) land(w http.ResponseWriter, r *http.Request, act func(context.Context, string, landingRequest) error) error {
+	var req landingRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return apierr.NewAppError(http.StatusBadRequest, "invalid JSON")
+	}
+	id := chi.URLParam(r, "id")
+	err := act(r.Context(), id, req)
+	if ent.IsNotFound(err) {
+		return apierr.ErrNotFound
+	}
+	// After a failure too: a failed gh call is recorded on the task.
+	h.broadcastEnrichedUpdate(r.Context(), id)
+
+	var refusal *taskwork.Refusal
+	var remote *pipeline.RemoteError
+	switch {
+	case errors.As(err, &refusal):
+		return jsonReply(w, http.StatusConflict, refusal)
+	case errors.As(err, &remote):
+		return apierr.NewAppError(http.StatusBadGateway, remote.Message)
+	case err != nil:
+		return fmt.Errorf("tasks.land: %w", err)
+	}
+	return nil
+}
+
+func replyLanding(w http.ResponseWriter, result *pipeline.LandingResult, err error) error {
+	if err != nil {
+		return err
+	}
+	kept := result.Kept
+	if kept == nil {
+		kept = []string{}
+	}
+	return jsonReply(w, http.StatusOK, landingReply{Outcome: result.Outcome(), Kept: kept})
 }

@@ -1,0 +1,192 @@
+package pipeline_test
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/pipeline"
+)
+
+// stubGH puts a gh in PATH that runs script and returns the file it logs its arguments to.
+func stubGH(t *testing.T, script string) (log string) {
+	t.Helper()
+	dir := t.TempDir()
+	log = filepath.Join(dir, "log")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "gh"), []byte("#!/bin/sh\necho \"$(pwd): $*\" >> "+log+"\n"+script+"\n"), 0o755))
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	return log
+}
+
+const (
+	ghCreates = `case "$2" in list) echo '[]' ;; create) echo https://github.com/o/r/pull/12 ;; esac`
+	ghReuses  = `case "$2" in list) echo '[{"number":7,"url":"https://github.com/o/r/pull/7"}]' ;; *) echo unexpected >&2; exit 1 ;; esac`
+)
+
+func requireRemoteError(t *testing.T, err error, message string) {
+	t.Helper()
+	var remote *pipeline.RemoteError
+	require.ErrorAs(t, err, &remote)
+	require.Contains(t, remote.Message, message)
+}
+
+// The lab leaves AllowGitPush off, so every case here also shows that git.allowPush does not govern the button.
+func TestOpenPullRequest(t *testing.T) {
+	l := newLandingLab(t)
+	log := stubGH(t, ghCreates)
+	task := l.task("task")
+	ctx := context.Background()
+	for stage, output := range map[string]map[string]any{
+		"finalization": {"summary": "What it does."},
+		"self_review":  {"findings": []any{map[string]any{"severity": "high", "description": "no validation"}}},
+	} {
+		run, err := l.runs.Create(ctx, repo.CreateStageRunInput{TaskID: task.ID, Stage: stage, SessionName: stage})
+		require.NoError(t, err)
+		_, err = l.runs.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: ptr("done"), Output: output})
+		require.NoError(t, err)
+	}
+	_, err := l.tasks.Update(ctx, task.ID, repo.UpdateTaskInput{Metadata: map[string]any{"pr_error": "old", "other": "stays"}})
+	require.NoError(t, err)
+	head := l.work(task).HeadSHA
+
+	require.NoError(t, l.orch.OpenPullRequest(ctx, task.ID, head))
+	require.Equal(t, head, l.git(l.origin, "rev-parse", "refs/heads/feat/task"))
+	fresh := l.reload(task)
+	require.InDelta(t, 12, fresh.Metadata["pr_number"], 0)
+	require.Equal(t, "https://github.com/o/r/pull/12", fresh.Metadata["pr_url"])
+	require.NotContains(t, fresh.Metadata, "pr_error")
+	require.Equal(t, "stays", fresh.Metadata["other"])
+	require.NoDirExists(t, *task.WorktreePath, "nothing in it is unpushed")
+	require.Nil(t, fresh.WorktreePath)
+	require.True(t, l.hasBranch("feat/task"), "a follow-up needs the branch")
+
+	calls, err := os.ReadFile(log)
+	require.NoError(t, err)
+	require.Contains(t, string(calls), "pr create --draft --title feat: add task")
+	require.Contains(t, string(calls), "What it does.")
+	require.Contains(t, string(calls), "[high] no validation")
+	require.Contains(t, string(calls), "--base main")
+	require.NotContains(t, strings.Split(string(calls), "pr create")[1], "--head")
+
+	requireRefusal(t, l.orch.OpenPullRequest(ctx, task.ID, head), "unavailable", "already has the latest commit")
+	_, err = l.orch.MergeTask(ctx, task.ID, head)
+	requireRefusal(t, err, "unavailable", "Merge it on GitHub")
+}
+
+func TestOpenPullRequest_UpdatesTheOpenOne(t *testing.T) {
+	l := newLandingLab(t)
+	log := stubGH(t, ghReuses)
+	task := l.task("task")
+	l.git(*task.WorktreePath, "push", "-q", "-u", "origin", "feat/task")
+	_, err := l.tasks.Update(context.Background(), task.ID, repo.UpdateTaskInput{Metadata: map[string]any{"pr_number": 7, "pr_url": "https://github.com/o/r/pull/7"}})
+	require.NoError(t, err)
+	head := l.commit(*task.WorktreePath, "more.txt", "more")
+
+	require.NoError(t, l.orch.OpenPullRequest(context.Background(), task.ID, head))
+	require.Equal(t, head, l.git(l.origin, "rev-parse", "refs/heads/feat/task"))
+	require.InDelta(t, 7, l.reload(task).Metadata["pr_number"], 0)
+	calls, err := os.ReadFile(log)
+	require.NoError(t, err)
+	require.NotContains(t, string(calls), "pr create")
+}
+
+func TestOpenPullRequest_WorktreeGone(t *testing.T) {
+	for name, deleted := range map[string]func(l *landingLab, path string){
+		"removed":         func(l *landingLab, path string) { l.git(l.repoDir, "worktree", "remove", path) },
+		"deleted by hand": func(l *landingLab, path string) { require.NoError(l.t, os.RemoveAll(path)) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLandingLab(t)
+			log := stubGH(t, ghCreates)
+			task := l.task("task")
+			deleted(l, *task.WorktreePath)
+			head := l.work(task).HeadSHA
+
+			require.NoError(t, l.orch.OpenPullRequest(context.Background(), task.ID, head))
+			require.Equal(t, head, l.git(l.origin, "rev-parse", "refs/heads/feat/task"))
+			require.Equal(t, "refs/heads/main", l.git(l.repoDir, "symbolic-ref", "HEAD"))
+			calls, err := os.ReadFile(log)
+			require.NoError(t, err)
+			require.Contains(t, string(calls), l.repoDir+": pr create")
+			require.Contains(t, string(calls), "--head feat/task")
+		})
+	}
+}
+
+func TestOpenPullRequest_GHFails(t *testing.T) {
+	for name, tc := range map[string]struct {
+		gh      func(t *testing.T)
+		message string
+	}{
+		"not logged in": {func(t *testing.T) { stubGH(t, "echo 'run gh auth login first' >&2; exit 4") }, "gh auth login"},
+		"not installed": {func(t *testing.T) {
+			// A PATH with git and the shell but without gh.
+			dir := t.TempDir()
+			for _, tool := range []string{"git", "sh"} {
+				path, err := exec.LookPath(tool)
+				require.NoError(t, err)
+				require.NoError(t, os.Symlink(path, filepath.Join(dir, tool)))
+			}
+			t.Setenv("PATH", dir)
+		}, "executable file not found"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLandingLab(t)
+			task := l.task("task")
+			head := l.work(task).HeadSHA
+			tc.gh(t)
+
+			err := l.orch.OpenPullRequest(context.Background(), task.ID, head)
+			requireRemoteError(t, err, tc.message)
+			require.Equal(t, head, l.git(l.origin, "rev-parse", "refs/heads/feat/task"), "the push stays")
+			fresh := l.reload(task)
+			require.Contains(t, fresh.Metadata["pr_error"], tc.message)
+			require.NotContains(t, fresh.Metadata, "pr_number")
+			require.DirExists(t, *task.WorktreePath)
+
+			// The button stays, and works once gh does.
+			stubGH(t, ghCreates)
+			require.NoError(t, l.orch.OpenPullRequest(context.Background(), task.ID, head))
+			require.NotContains(t, l.reload(task).Metadata, "pr_error")
+		})
+	}
+}
+
+func TestOpenPullRequest_RejectedPushIsNotForced(t *testing.T) {
+	l := newLandingLab(t)
+	log := stubGH(t, ghCreates)
+	task := l.task("task")
+	// Someone else pushed to the branch, and this repository has not fetched it.
+	other := filepath.Join(t.TempDir(), "other")
+	l.git(l.repoDir, "clone", "-q", l.origin, other)
+	theirs := l.commit(other, "theirs.txt", "theirs")
+	l.git(other, "push", "-q", "origin", "HEAD:refs/heads/feat/task")
+	before := l.state(task)
+
+	err := l.orch.OpenPullRequest(context.Background(), task.ID, l.work(task).HeadSHA)
+	requireRemoteError(t, err, "rejected")
+	require.Equal(t, theirs, l.git(l.origin, "rev-parse", "refs/heads/feat/task"))
+	require.Equal(t, before, l.state(task))
+	require.NoFileExists(t, log, "no pull request without the push")
+}
+
+// git keeps only a pointer to the inner repository, so its files are pushed nowhere.
+func TestOpenPullRequest_KeepsAWorktreeWithANestedRepository(t *testing.T) {
+	l := newLandingLab(t)
+	stubGH(t, ghCreates)
+	task := l.task("task")
+	nested := filepath.Join(*task.WorktreePath, "nested")
+	l.nestedRepo(nested)
+	l.git(*task.WorktreePath, "add", "-A")
+	l.git(*task.WorktreePath, "commit", "-q", "-m", "pointer")
+
+	require.NoError(t, l.orch.OpenPullRequest(context.Background(), task.ID, l.work(task).HeadSHA))
+	require.FileExists(t, filepath.Join(nested, "inner.txt"))
+	require.NotNil(t, l.reload(task).WorktreePath)
+}

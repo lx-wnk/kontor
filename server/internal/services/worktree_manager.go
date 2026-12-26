@@ -240,7 +240,7 @@ func (m *WorktreeManager) RemoveWorktree(ctx context.Context, taskID string, for
 		if strings.Contains(lower, "is not a working tree") || strings.Contains(lower, "no such file") {
 			_, _ = m.runner.Combined(ctx, task.Cwd, "worktree", "prune")
 		} else {
-			return fmt.Errorf("remove_worktree: git worktree remove: %w", gitErr)
+			return fmt.Errorf("remove_worktree: git worktree remove: %s: %w", strings.TrimSpace(out), gitErr)
 		}
 	}
 
