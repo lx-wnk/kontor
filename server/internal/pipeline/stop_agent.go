@@ -3,10 +3,13 @@ package pipeline
 import (
 	"context"
 	"log/slog"
+	"path/filepath"
 	"syscall"
 	"time"
 
+	"github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/proc"
 )
 
@@ -43,6 +46,60 @@ func ownsProcess(run *ent.StageRun) bool {
 	return err == nil && started.Before(run.StartedAt.Add(unidentifiedSpawnWindow))
 }
 
+// RunHoldsAgent reports whether pid, a process working in run's session, is the
+// agent run waits for. False for a session somebody resumed by hand: the run has
+// ended by then, or names another process.
+func RunHoldsAgent(run *ent.StageRun, pid int) bool {
+	if terminalStageRunStatuses[run.Status] {
+		return false
+	}
+	if run.Pid == nil {
+		return run.Status == "running" // an HTTP or ACP adapter, which records no pid
+	}
+	return *run.Pid == pid
+}
+
+// AgentTaskID returns the task whose running stage agent works for, "" when it is
+// not a pipeline agent. Its process must be ended through that task: the pipeline
+// takes an agent that just disappears for a crash and retries or fails the stage.
+func AgentTaskID(ctx context.Context, runs repo.StageRunRepo, tasks repo.TaskRepo, agent sdk.Agent) (string, error) {
+	active, err := runs.ListByStatus(ctx, "running", "awaiting_user", "on_hold")
+	if err != nil {
+		return "", err
+	}
+	var withoutPid []string
+	for _, run := range active {
+		if !RunHoldsAgent(run, agent.PID) {
+			continue
+		}
+		if run.Pid != nil {
+			if ownsProcess(run) {
+				return run.TaskID, nil
+			}
+			continue
+		}
+		if run.SessionID != nil && *run.SessionID == agent.SessionID {
+			return run.TaskID, nil
+		}
+		withoutPid = append(withoutPid, run.TaskID)
+	}
+	// Such a run learns its session only at the end; until then the folder tells.
+	candidates, err := tasks.ListByIDs(ctx, withoutPid)
+	if err != nil {
+		return "", err
+	}
+	for _, task := range candidates {
+		dir := workDir(task)
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			dir = real // the scan reports resolved paths
+		}
+		if dir == agent.CWD {
+			return task.ID, nil
+		}
+	}
+	return "", nil
+}
+
 // startToken is proc.StartToken as pid_start stores it: nil when it cannot be
 // read, so that ownsProcess falls back to its rule for runs without one.
 func startToken(pid int) *string {
@@ -59,7 +116,7 @@ func startToken(pid int) *string {
 // stopAgent ends run's agent process with everything in its process group and
 // returns once the agent is gone: SIGTERM, then SIGKILL for whatever is left when
 // the agent has exited or stopGracePeriod is over. It is the only place that
-// signals an agent. No process, or one that is not ours, is a no-op.
+// signals a pipeline agent. No process, or one that is not ours, is a no-op.
 func stopAgent(run *ent.StageRun) error {
 	if !ownsProcess(run) {
 		return nil

@@ -14,6 +14,7 @@ const bySession = shallowRef(new Map<string, Array<{ path: string, sessionId: st
 
 vi.mock('@/features/agents', () => ({
   useAgents: () => ({ dismissAgent }),
+  AgentControls: { name: 'AgentControls', props: ['agent'], template: '<div data-testid="agent-controls" />' },
   AgentSessionPane: { name: 'AgentSessionPane', props: ['agent'], template: '<div data-testid="session-pane">{{ agent.sessionId }}</div>' },
 }))
 vi.mock('@/features/knowhow/noteRefs', () => ({ useNoteRefs: () => ({ bySession }) }))
@@ -85,6 +86,10 @@ describe('fleetDetail for a local agent', () => {
     const wrapper = mount(FleetDetail, { props: { row: agentRow(makeAgent(), 5) }, attachTo: document.body, global: { stubs: { FleetCloudActions: { template: '<div />' } } } })
     expect(document.activeElement).toBe(wrapper.get('h2').element)
     wrapper.unmount()
+  })
+
+  it('offers the controls that interrupt and stop the agent', () => {
+    expect(mountDetail(agentRow(makeAgent(), 5)).findComponent({ name: 'AgentControls' }).props('agent').sessionId).toBe('sess-1')
   })
 
   it('embeds the agent session pane as its last lines', () => {
@@ -185,6 +190,7 @@ describe('fleetDetail for a cloud session', () => {
     expect(wrapper.get('[data-testid="fleet-detail-facts"]').text()).not.toContain('Cost')
     expect(wrapper.find('[data-testid="session-pane"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="cloud-actions"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="agent-controls"]').exists()).toBe(false)
   })
 
   it('renders no link for a url outside https://claude.ai/code/', () => {

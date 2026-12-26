@@ -1025,11 +1025,16 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// leaves it nil → no enrichment. Threaded into BOTH GetAgents call sites
 	// (the SSE broadcast loop below and the router's request-scoped accessor) so
 	// the crossing is applied consistently.
-	var pipelineEnricher, projectFolderEnricher merger.Enricher
+	var pipelineEnricher, projectFolderEnricher, kontorSessionEnricher merger.Enricher
+	var agentTask agents.AgentTaskFn
 	if entClient != nil {
 		// Chained before pipelineEnricher so a task's own project wins.
 		projectFolderEnricher = agentbroadcast.NewProjectFolderEnricher(projectFolderRepo)
 		pipelineEnricher = agentbroadcast.NewPipelineTaskEnricher(repo.NewStageRunRepo(entClient), taskRepoForResolver, repo.NewPermissionRepo(entClient), repo.NewGrantRepo(entClient), repo.NewCapabilityRepo(entClient), projectRepo)
+		kontorSessionEnricher = agentbroadcast.NewKontorSessionEnricher(mcppkg.KontorSessionKeyIssuer{Keys: repo.NewApiKeyRepo(entClient)}.Current)
+		agentTask = func(ctx context.Context, agent sdk.Agent) (string, error) {
+			return pipeline.AgentTaskID(ctx, repo.NewStageRunRepo(entClient), taskRepoForResolver, agent)
+		}
 	}
 
 	// Hook-event store + enricher: the opt-in receiver records per-event hook
@@ -1056,6 +1061,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	agentEnricher := merger.ChainEnrichers(
 		projectFolderEnricher,
 		pipelineEnricher,
+		kontorSessionEnricher,
 		spawnerEnricher,
 		agentbroadcast.NewHookEventEnricher(hookStore),
 		agentbroadcast.NewPermissionBridgeEnricher(hookEnforcer),
@@ -1200,6 +1206,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		AgentBroadcaster:       broadcaster,
 		Merger:                 agentMerger,
 		Enricher:               agentEnricher,
+		AgentTask:              agentTask,
 		HookStore:              hookStore,
 		HookEnforcer:           hookEnforcer,
 		Questions:              questions,

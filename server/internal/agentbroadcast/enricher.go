@@ -12,6 +12,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 	"github.com/lx-wnk/kontor/server/internal/merger"
+	"github.com/lx-wnk/kontor/server/internal/pipeline"
 )
 
 // NewPipelineTaskEnricher returns a merger.Enricher that annotates each agent
@@ -126,6 +127,9 @@ func NewPipelineTaskEnricher(stageRuns repo.StageRunRepo, tasks repo.TaskRepo, p
 				continue
 			}
 			agents[i].PipelineTaskID = sr.TaskID
+			if pipeline.RunHoldsAgent(sr, agents[i].PID) {
+				agents[i].ManagedBy = sdk.ManagedByPipeline
+			}
 
 			task, hasTask := taskByID[sr.TaskID]
 			if hasTask {

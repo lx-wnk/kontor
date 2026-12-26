@@ -360,9 +360,12 @@ describe('fleetView detail', () => {
   it('drops the detail when the session disappears', async () => {
     const wrapper = mountView()
     await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('click')
+    wrapper.get<HTMLElement>('[data-testid="fleet-detail"] button').element.focus()
     agents.value = []
     await nextTick()
+    await nextTick()
     expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="fleet-list"]').element)
     wrapper.unmount()
   })
 })

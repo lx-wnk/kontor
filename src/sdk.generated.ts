@@ -431,6 +431,12 @@ export const SpawnerSourceEnv = 'env'
  * Changing a value here means changing it there.
  */
 export type SpawnerSource = typeof SpawnerSourceTask | typeof SpawnerSourceEnv
+export const ManagedByPipeline = 'pipeline'
+export const ManagedByKontor = 'kontor'
+/**
+ * Values of Agent.ManagedBy.
+ */
+export type ManagedBy = typeof ManagedByPipeline | typeof ManagedByKontor
 /**
  * Agent is the unified view of a running Claude Code process.
  */
@@ -543,6 +549,11 @@ export interface Agent {
   errorState?: ErrorState
   pipelineTaskId?: string
   pipelineTaskTitle?: string
+  /**
+   * ManagedBy names what ends this session when that is not the user directly
+   * (see ManagedBy*): stopping its process would look like a crash there.
+   */
+  managedBy?: string
   /**
    * SpawnerID/SpawnerName name the configured spawner this session belongs to,
    * and SpawnerSource says how that was established (see SpawnerSource*).

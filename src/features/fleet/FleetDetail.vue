@@ -5,7 +5,7 @@ import { openNote } from '@/composables/crossLinks'
 import { useKontorDock } from '@/composables/kontorDock'
 import { usePermissionResolve } from '@/composables/usePermissionResolve'
 import { toast } from '@/composables/useToast'
-import { AgentSessionPane, useAgents } from '@/features/agents'
+import { AgentControls, AgentSessionPane, useAgents } from '@/features/agents'
 import { isCloudUrl } from '@/features/cloud'
 import { useNoteRefs } from '@/features/knowhow'
 import { useHooksBridge } from '@/features/settings'
@@ -174,6 +174,7 @@ async function toggleArmed() {
       >
         {{ agent.permissionBridgeArmed ? 'Hand prompts back to terminal' : 'Answer prompts here' }}
       </button>
+      <AgentControls v-if="agent" :agent="agent" />
       <button v-if="agent && isFinished" type="button" class="k-btn k-btn--ghost" data-testid="fleet-detail-dismiss" @click="dismiss">
         Dismiss
       </button>
