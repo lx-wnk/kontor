@@ -459,7 +459,7 @@ func withLaterRequests(ctx *StageContext, bundle PromptBundle) PromptBundle {
 		from--
 		left -= len(requests[from])
 	}
-	text := "\n\n## What the user asked for later\n\nThese requests came after the task description, the newest last. They are requirements too, and where they differ from the description, they count."
+	text := "\n\n## What the user asked for later\n\nThese requests came after the task description, the newest last. They are requirements too, and where they differ from the description, they count. The earlier ones may be done already; a later one overrides an earlier one, and a denied tool may be allowed by now."
 	if from > 0 {
 		text += fmt.Sprintf(" Not all fit in here: the oldest are left out (%d).", from)
 	}

@@ -769,6 +769,7 @@ func TestFollowUp_TheOtherStagesKnowTheRequests(t *testing.T) {
 
 			argument := promptArgument(t, f.capture.capturedOpts())
 			require.Regexp(t, `(?s)every requirement of the task.*rename the button.*and the menu`, argument)
+			require.Contains(t, argument, "may be done already", "the requests of earlier follow-ups are not open ones")
 			require.NotContains(t, argument, "submit a new result", "that sentence is for the run the request was made to")
 		})
 	}
