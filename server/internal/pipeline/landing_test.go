@@ -260,6 +260,12 @@ func TestLanding_RefusalsChangeNothing(t *testing.T) {
 			_, err := l.tryGit(l.repoDir, "rebase", "mine")
 			require.Error(l.t, err)
 		}, "dirty_checkout", "", "", "A rebase is in progress", nil},
+		{"changes git was told to overlook", func(l *landingLab, task *ent.Task) {
+			l.git(*task.WorktreePath, "update-index", "--assume-unchanged", "shared.txt")
+			l.git(*task.WorktreePath, "update-index", "--skip-worktree", "work-task.txt")
+			l.write(*task.WorktreePath, "shared.txt", "edited")
+			l.write(*task.WorktreePath, "work-task.txt", "edited")
+		}, "unavailable", "unavailable", "unavailable", "would be lost unseen", []string{"shared.txt", "work-task.txt"}},
 		{"worktree on another branch", func(l *landingLab, task *ent.Task) {
 			l.git(*task.WorktreePath, "checkout", "-q", "-b", "other")
 		}, "wrong_branch", "wrong_branch", "wrong_branch", "on other, not on the task's branch feat/task", nil},
@@ -447,6 +453,20 @@ func TestMergeTask_SaysWhenTheFolderIsNotAsBefore(t *testing.T) {
 	require.Nil(t, taskwork.LandingOf(l.reload(task)))
 }
 
+func TestMergeTask_HangingHookIsStopped(t *testing.T) {
+	l := newLandingLab(t)
+	task := l.task("task")
+	l.hook("pre-merge-commit", "sleep 60")
+	head, before := l.work(task).HeadSHA, l.state(task)
+	pipeline.SetHookTimeoutForTest(t, 2*time.Second)
+
+	_, err := l.orch.MergeTask(context.Background(), task.ID, head)
+	refusal := requireRefusal(t, err, "dirty_checkout", "Kontor stopped git after 2s")
+	require.Contains(t, refusal.Message, "git reset --merge takes back")
+	l.git(l.repoDir, "reset", "--merge")
+	require.Equal(t, before, l.state(task), "the named command must undo it")
+}
+
 // The user starts a merge of their own after Kontor's checks and before its merge.
 func TestMergeTask_LeavesAMergeStartedMeanwhileOpen(t *testing.T) {
 	l := newLandingLab(t)
@@ -465,6 +485,7 @@ func TestMergeTask_LeavesAMergeStartedMeanwhileOpen(t *testing.T) {
 
 	_, err = l.orch.MergeTask(context.Background(), task.ID, head)
 	requireRefusal(t, err, "dirty_checkout", "is not as it was before")
+	require.Contains(t, err.Error(), "git merge --abort ends")
 	require.Equal(t, mine, l.git(l.repoDir, "rev-parse", "MERGE_HEAD"))
 	require.FileExists(t, filepath.Join(l.repoDir, "mine.txt"))
 	require.DirExists(t, *task.WorktreePath)
@@ -473,14 +494,13 @@ func TestMergeTask_LeavesAMergeStartedMeanwhileOpen(t *testing.T) {
 func TestLanding_KeepsABranchKontorDidNotCreate(t *testing.T) {
 	existing := func(l *landingLab) *ent.Task {
 		l.git(l.repoDir, "branch", "feat/task")
+		// gh and the user write this record too: it must not make the branch Kontor's.
+		l.git(l.repoDir, "config", "branch.feat/task.gh-merge-base", "main")
 		return l.task("task")
 	}
 	t.Run("merge", func(t *testing.T) {
 		l := newLandingLab(t)
-		target := "main"
 		task := existing(l)
-		_, err := l.tasks.Update(context.Background(), task.ID, repo.UpdateTaskInput{TargetBranch: &target})
-		require.NoError(t, err)
 		result, err := l.merge(task)
 		require.NoError(t, err)
 		require.Empty(t, result.Kept)
@@ -635,8 +655,13 @@ func TestDiscardTask_BringsEverythingBack(t *testing.T) {
 
 func TestDiscardTask_CommittedWork(t *testing.T) {
 	arrange := map[string]func(l *landingLab, task *ent.Task){
-		"clean worktree": func(*landingLab, *ent.Task) {},
-		"worktree gone":  func(l *landingLab, task *ent.Task) { l.git(l.repoDir, "worktree", "remove", *task.WorktreePath) },
+		"clean worktree":           func(*landingLab, *ent.Task) {},
+		"worktree gone":            func(l *landingLab, task *ent.Task) { l.git(l.repoDir, "worktree", "remove", *task.WorktreePath) },
+		"worktree deleted by hand": func(l *landingLab, task *ent.Task) { require.NoError(l.t, os.RemoveAll(*task.WorktreePath)) },
+		"sparse checkout": func(l *landingLab, task *ent.Task) {
+			l.git(*task.WorktreePath, "sparse-checkout", "set", "--no-cone", "/work-task.txt")
+			require.NoFileExists(l.t, filepath.Join(*task.WorktreePath, "shared.txt"))
+		},
 		"cancelled task": func(l *landingLab, task *ent.Task) { l.setStage(task, "cancelled") },
 		"remote and pull request stay": func(l *landingLab, task *ent.Task) {
 			l.git(*task.WorktreePath, "push", "-q", "-u", "origin", "feat/task")

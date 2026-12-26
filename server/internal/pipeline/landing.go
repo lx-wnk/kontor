@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -32,7 +33,7 @@ type RemoteError struct{ Message string }
 func (e *RemoteError) Error() string { return e.Message }
 
 // hookTimeout bounds a git command that runs the user's own hooks and signing.
-const hookTimeout = 10 * time.Minute
+var hookTimeout = 10 * time.Minute // a variable for tests
 
 // landingLock serialises merge, pull request and discard over all tasks: they
 // share the project folder and its refs.
@@ -158,7 +159,39 @@ func (o *PipelineOrchestrator) checkAndDo(ctx context.Context, task *ent.Task, e
 	if work.HeadSHA != expectedHead {
 		return nil, staleWork()
 	}
+	if work.HasWorktree {
+		hidden, err := hiddenFiles(ctx, work.Dir)
+		if err != nil {
+			return nil, refuseLanding("Kontor could not read this task's work: %s", err)
+		}
+		if len(hidden) > 0 {
+			refusal := refuseLanding("Git is told to ignore changes to %d file(s) in the worktree, so they would be lost unseen. Run git update-index --no-assume-unchanged --no-skip-worktree on them in %s first.", len(hidden), work.Dir)
+			refusal.Files = hidden
+			return nil, refusal
+		}
+	}
 	return do(ctx, task, work)
+}
+
+// hiddenFiles lists the files in dir marked assume-unchanged or skip-worktree.
+// git status, git add and git worktree remove all pass over changes to them.
+func hiddenFiles(ctx context.Context, dir string) ([]string, error) {
+	out, err := landingGit(ctx, dir, "ls-files", "-v", "-z")
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, entry := range nulFields(out) {
+		tag, name, _ := strings.Cut(entry, " ")
+		if tag != "S" && tag == strings.ToUpper(tag) {
+			continue
+		}
+		// A sparse checkout marks the files it leaves out.
+		if _, err := os.Lstat(filepath.Join(dir, name)); !errors.Is(err, os.ErrNotExist) {
+			files = append(files, name)
+		}
+	}
+	return files, nil
 }
 
 // hasWriter reports whether an agent or the final push may still write to the
@@ -209,14 +242,20 @@ func mergeBranch(ctx context.Context, dir string, work *taskwork.Work) (string, 
 	unmerged, _ := landingGit(ctx, dir, "diff", "--name-only", "--no-relative", "--diff-filter=U", "-z")
 	conflicts := nulFields(unmerged)
 	// Only our own merge: the user may have started one in the meantime.
-	if open, err := landingGit(ctx, dir, "rev-parse", "--verify", "--quiet", "MERGE_HEAD"); err == nil && open == work.HeadSHA {
+	open, _ := landingGit(ctx, dir, "rev-parse", "--verify", "--quiet", "MERGE_HEAD")
+	if open == work.HeadSHA {
 		_, _ = gitWithHooks(ctx, dir, "merge", "--abort")
 	}
 
 	headAfter, filesAfter, err := checkoutState(ctx, dir)
 	if err != nil || headAfter != headBefore || !maps.Equal(filesAfter, filesBefore) {
+		// Stopped before git wrote MERGE_HEAD, the merge is staged but can't be aborted.
+		undo := "git reset --merge takes back what the merge staged"
+		if open != "" {
+			undo = "git merge --abort ends the merge that is open there"
+		}
 		refusal := &taskwork.Refusal{Code: taskwork.CodeDirtyCheckout, Message: fmt.Sprintf(
-			"The merge failed, and %s is not as it was before. Kontor left it alone. Run git status there; git merge --abort ends a merge that is still open. Git said: %s", dir, gitSaid(out))}
+			"The merge failed, and %s is not as it was before. Kontor left it alone. Look at it with git status; %s. Git said: %s", dir, undo, gitSaid(out))}
 		for file, state := range filesAfter {
 			if filesBefore[file] != state {
 				refusal.Files = append(refusal.Files, file)
@@ -408,6 +447,9 @@ func gitWithHooks(ctx context.Context, dir string, args ...string) (string, erro
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
 	cmd.WaitDelay = 10 * time.Second
 	out, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		out = fmt.Appendf(out, "\nKontor stopped git after %s.", hookTimeout)
+	}
 	return string(out), err
 }
 
