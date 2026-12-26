@@ -701,3 +701,21 @@ describe('a comment still open in its field', () => {
     expect(w.find('textarea[aria-label="Comment on line 3"]').exists()).toBe(true)
   })
 })
+
+describe('a message begun earlier', () => {
+  beforeEach(() => localStorage.setItem('task-comments:t1', JSON.stringify({ message: 'begun', comments: [] })))
+
+  it('opens its form only where changes can be requested', async () => {
+    expect((await open()).find('[data-testid="request-changes"]').exists()).toBe(true)
+
+    const gone = off('This work was discarded.')
+    changes = makeChanges({ actions: { followUp: gone, merge: gone, pullRequest: gone, discard: gone }, outcome: { kind: 'discarded', branch: 'feat/my-task', target: 'main', at: '2026-12-26T12:00:00Z', recoveryRef: null, restoreCommand: null } })
+    expect((await open()).find('[data-testid="request-changes"]').exists()).toBe(false)
+
+    task = makeTask({ currentStage: 'cancelled' })
+    changes = makeChanges({ actions: { ...makeChanges().actions, followUp: off('cancelled') } })
+    const w = await open()
+    expect(w.find('[data-testid="request-changes"]').exists()).toBe(false)
+    expect(w.get('[data-testid="action-reason"]').element.parentElement!.className).not.toContain('hidden')
+  })
+})

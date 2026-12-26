@@ -73,7 +73,15 @@ const describedBy = (name: TaskWorkAction) => reasons.value.find(r => r.names.in
 
 const running = ref<TaskWorkAction | null>(null)
 // A message begun earlier is shown again, not left behind unseen.
-const panel = ref<'followUp' | 'discard' | null>(comments.drafts.value.message ? 'followUp' : null)
+const openedPanel = ref<'followUp' | 'discard' | null>(comments.drafts.value.message ? 'followUp' : null)
+/** The open panel, as long as its action is there to be used. */
+const panel = computed({
+  get: () => {
+    const name = openedPanel.value
+    return name && offered.value.includes(name) && (name === 'discard' || actions.value?.followUp.enabled) ? name : null
+  },
+  set: (name) => { openedPanel.value = name },
+})
 const failure = ref<{ code: string, message: string, files: string[] } | null>(null)
 const kept = ref<string[]>([])
 
@@ -251,8 +259,10 @@ async function discard(): Promise<void> {
   const answer = await run('discard', () => postDecision(`/api/tasks/${taskId}/discard`, { expectedHead: head, expectedRevision: revision }))
   if (answer)
     await landed(answer, 'Discarded')
-  else if (failure.value?.code === 'stale')
+  else if (failure.value?.code === 'stale' && actions.value?.discard.enabled)
     discarding.value = changes.value
+  else if (failure.value?.code === 'stale')
+    closeDiscard()
 }
 
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
@@ -387,7 +397,7 @@ const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
         </li>
       </ul>
       <div class="flex gap-2">
-        <AppButton size="sm" variant="danger" :disabled="!!running || !discarding.actions.discard.enabled" @click="discard">
+        <AppButton size="sm" variant="danger" :disabled="!!running" @click="discard">
           Discard this work
         </AppButton>
         <AppButton ref="keepButton" size="sm" variant="secondary" :disabled="!!running" @click="closeDiscard">
