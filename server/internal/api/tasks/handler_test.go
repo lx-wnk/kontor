@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -118,6 +120,30 @@ func TestDeleteTask_StopsTheAgentBeforeTheRowGoes(t *testing.T) {
 	_, err = taskRepo.GetByID(testCtx(t), task.ID)
 	require.True(t, ent.IsNotFound(err))
 	require.Equal(t, http.StatusNotFound, del(task.ID))
+}
+
+// Another session in the task's folder, such as the user's own, is not this run's output.
+func TestStageRunAgentOutput_NoSessionShowsNoForeignText(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	client, r := newTestHandlerWithRepos(t)
+	cwd := t.TempDir()
+	task, err := repo.NewTaskRepo(client).Create(testCtx(t), repo.CreateTaskInput{
+		Slug: "no-session", Title: "t", Cwd: cwd, MaxIterations: 1, Priority: "normal", CurrentStage: "implementation",
+	})
+	require.NoError(t, err)
+	run, err := repo.NewStageRunRepo(client).Create(testCtx(t), repo.CreateStageRunInput{TaskID: task.ID, Stage: "implementation"})
+	require.NoError(t, err)
+	dir, err := pipeline.ResolvedProjectDir(cwd)
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "users-own.jsonl"),
+		[]byte(`{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"private chat"}]}}`+"\n"), 0o600))
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, withAuth(t, httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID+"/stage-runs/"+run.ID+"/agent-output", nil)))
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.NotContains(t, w.Body.String(), "private chat")
 }
 
 // newTestHandlerWithBroadcaster creates a Handler against the provided client

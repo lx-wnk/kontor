@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"cmp"
 	"context"
 
 	"fmt"
@@ -254,7 +255,8 @@ func (h *agentStageHandler) Execute(ctx *StageContext) (StageTransition, error) 
 		"resumedSessionId": ctx.ResumeSessionID,
 	})
 
-	return AsyncRunningTransition{PID: result.PID}, nil
+	// A fresh session carries the run's own id, see BuildSpawnArgs.
+	return AsyncRunningTransition{PID: result.PID, SessionID: cmp.Or(ctx.ResumeSessionID, ctx.StageRun.ID)}, nil
 }
 
 // buildAllowedToolsList returns the allow-list strings for the given context,

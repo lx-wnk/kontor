@@ -117,7 +117,8 @@ func (r *entStageRunRepo) GetByID(ctx context.Context, id string) (*ent.StageRun
 func (r *entStageRunRepo) GetBySessionID(ctx context.Context, sessionID string) (*ent.StageRun, error) {
 	sr, err := r.client.StageRun.Query().
 		Where(stagerun.SessionID(sessionID)).
-		Only(ctx)
+		Order(stagerun.ByCreatedAt(sql.OrderDesc())).
+		First(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("stagerun.GetBySessionID: %w", err)
 	}
@@ -130,6 +131,7 @@ func (r *entStageRunRepo) ListBySessionIDs(ctx context.Context, sessionIDs []str
 	}
 	runs, err := r.client.StageRun.Query().
 		Where(stagerun.SessionIDIn(sessionIDs...)).
+		Order(stagerun.ByCreatedAt()).
 		All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("stagerun.ListBySessionIDs: %w", err)

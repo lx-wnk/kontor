@@ -276,8 +276,11 @@ func spawnToolLists(opts SpawnAgentOptions, allowGitPush bool) (allow, deny []st
 
 func BuildSpawnArgs(opts SpawnAgentOptions) []string {
 	var args []string
+	// Name the session up front: the newest session file in the folder may be the user's own.
 	if opts.ResumeSessionID != "" {
 		args = append(args, "--resume", opts.ResumeSessionID)
+	} else if opts.StageRun.ID != "" {
+		args = append(args, "--session-id", opts.StageRun.ID)
 	}
 	args = append(args, "-p", opts.Prompt)
 	// Only force --permission-mode default when the spawner has not declared its

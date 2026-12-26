@@ -244,6 +244,32 @@ func TestStageRunRepo_Update_RetryFields(t *testing.T) {
 	require.Nil(t, reloaded2.NextRetryAt)
 }
 
+// A resumed run shares the session of the run it continues; the session then
+// belongs to the newest of them.
+func TestStageRunRepo_SharedSession_NewestRunWins(t *testing.T) {
+	client := openDB(t)
+	ctx := context.Background()
+	sr := repo.NewStageRunRepo(client)
+	taskID := createTask(t, repo.NewTaskRepo(client), "sr-shared-session")
+	sess := "sess-shared"
+	var newest string
+	for i := range 3 {
+		run, err := sr.Create(ctx, repo.CreateStageRunInput{TaskID: taskID, Stage: "job", Iteration: i})
+		require.NoError(t, err)
+		_, err = sr.Update(ctx, run.ID, repo.UpdateStageRunInput{SessionID: &sess})
+		require.NoError(t, err)
+		newest = run.ID
+	}
+
+	got, err := sr.GetBySessionID(ctx, sess)
+	require.NoError(t, err)
+	require.Equal(t, newest, got.ID)
+	list, err := sr.ListBySessionIDs(ctx, []string{sess})
+	require.NoError(t, err)
+	require.Len(t, list, 3)
+	require.Equal(t, newest, list[2].ID, "callers keep the last entry per session")
+}
+
 func TestStageRunRepo_ListBySessionIDs(t *testing.T) {
 	client := openDB(t)
 	ctx := context.Background()

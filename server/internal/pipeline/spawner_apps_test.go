@@ -72,7 +72,7 @@ func resolveMailApp(t *testing.T, entry string) mcpapps.RunApplications {
 // --disallowedTools values, and the permissions.deny of the settings file.
 func spawnDenyCarriers(t *testing.T, apps mcpapps.RunApplications) (flagDeny, settingsDeny []string) {
 	t.Helper()
-	opts := SpawnAgentOptions{Task: &ent.Task{Autonomy: "spec_gated"}, Applications: apps}
+	opts := SpawnAgentOptions{Task: &ent.Task{Autonomy: "spec_gated"}, StageRun: &ent.StageRun{}, Applications: apps}
 	allow, deny := spawnToolLists(opts, false)
 
 	args := buildSpawnArgsWithChannelConfig(opts, "", allow, deny)

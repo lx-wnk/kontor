@@ -476,6 +476,8 @@ func (o *PipelineOrchestrator) createNextPendingRun(ctx context.Context, task *e
 
 // resolveResumeSessionID returns the newest session JSONL still on disk for the
 // task's current stage, walking stage_runs newest-first. Returns "" when none is found.
+// Only sessions Kontor named itself count (they carry the id of one of the task's
+// runs): an older row may hold a guess, which can be the user's own session.
 func (o *PipelineOrchestrator) resolveResumeSessionID(ctx context.Context, task *ent.Task) string {
 	cwd := task.Cwd
 	if task.WorktreePath != nil && *task.WorktreePath != "" {
@@ -485,9 +487,13 @@ func (o *PipelineOrchestrator) resolveResumeSessionID(ctx context.Context, task 
 	if err != nil {
 		return ""
 	}
+	own := make(map[string]bool, len(runs))
+	for _, run := range runs {
+		own[run.ID] = true
+	}
 	for i := len(runs) - 1; i >= 0; i-- {
 		run := runs[i]
-		if run.Stage != task.CurrentStage || run.SessionID == nil || *run.SessionID == "" {
+		if run.Stage != task.CurrentStage || run.SessionID == nil || !own[*run.SessionID] {
 			continue
 		}
 		if SessionFileExists(cwd, *run.SessionID) {
@@ -583,6 +589,7 @@ func (o *PipelineOrchestrator) enforceBudget(
 // CQ-04: extracted from finalizeCompletedAsyncRuns.
 func (o *PipelineOrchestrator) enforceBudgetsAndTimeout(ctx context.Context, task *ent.Task, run *ent.StageRun, cwd string) {
 	// Try to attach session_id for live cross-link banner (subprocess runs only).
+	// Only a run spawned before runs named their own session still needs this guess.
 	// F-PERF-008: dedupe inflight goroutines via attachInFlight sync.Map.
 	if run.Pid != nil && run.SessionID == nil && run.StartedAt != nil {
 		if _, loaded := o.attachInFlight.LoadOrStore(run.ID, struct{}{}); !loaded {
@@ -941,6 +948,17 @@ func (o *PipelineOrchestrator) updateTokenUsage(ctx context.Context, stageRunID,
 		CacheReadTokens:     summary.CacheReadTokens,
 	}, summary.Model)
 	costCents := int(costUsd * 100)
+	// The file covers the whole conversation; the runs this one resumed already account for their part.
+	if run, err := o.stageRuns.GetByID(ctx, stageRunID); err == nil {
+		others, _ := o.stageRuns.ListForTask(ctx, run.TaskID)
+		for _, other := range others {
+			if other.ID != stageRunID && other.SessionID != nil && *other.SessionID == sessionID {
+				total -= other.TokensUsed
+				costCents -= other.CostCents
+			}
+		}
+		total, costCents = max(total, 0), max(costCents, 0)
+	}
 	_, _ = o.stageRuns.Update(ctx, stageRunID, repo.UpdateStageRunInput{
 		TokensUsed: &total,
 		CostCents:  &costCents,

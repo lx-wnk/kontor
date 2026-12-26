@@ -48,6 +48,11 @@ func (o *PipelineOrchestrator) SweepRequeueableRunsForTest(ctx context.Context) 
 	return o.sweepRequeueableRuns(ctx)
 }
 
+// UpdateTokenUsageForTest exposes updateTokenUsage for testing.
+func (o *PipelineOrchestrator) UpdateTokenUsageForTest(ctx context.Context, stageRunID, cwd, sessionID string) {
+	o.updateTokenUsage(ctx, stageRunID, cwd, sessionID)
+}
+
 // TickForTest runs one orchestrator tick.
 func (o *PipelineOrchestrator) TickForTest(ctx context.Context) error { return o.tick(ctx) }
 
