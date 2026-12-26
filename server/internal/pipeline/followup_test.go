@@ -949,6 +949,19 @@ func TestFollowUp_CheckingOutThePushedCommits(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, run)
 	})
+	t.Run("stops halfway, and the cooldown of the parked run ends", func(t *testing.T) {
+		f, task, _ := stopHalfway(t, "implementation", "rate_limited")
+		parked := f.runsOf(t, task.ID, "implementation")[1]
+		_, err := f.runs.Update(context.Background(), parked.ID, repo.UpdateStageRunInput{NextRetryAt: ptr(time.Now().Add(-time.Minute))})
+		require.NoError(t, err)
+
+		require.NoError(t, f.orch.TickForTest(context.Background()))
+		require.Nil(t, f.capture.capturedOpts(), "an agent was started")
+		parked, err = f.runs.GetByID(context.Background(), parked.ID)
+		require.NoError(t, err)
+		require.Equal(t, "failed", parked.Status)
+		require.Contains(t, fmt.Sprint(parked.Output), "reset --hard")
+	})
 	t.Run("git is killed before it wrote a file", func(t *testing.T) {
 		f := newFollowUpFixture(t, nil)
 		task := f.finishedTask(t, "killed", map[string]any{"pr_number": 7})

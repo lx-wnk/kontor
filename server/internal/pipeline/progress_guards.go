@@ -68,6 +68,9 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 	}
 
 	if handler.RequiresAgent() && !hasLiveProcess(stageRun) {
+		if err := o.refuseHalfCheckout(ctx, task); err != nil {
+			return o.applyTransition(ctx, task, stageRun, FailTransition{Reason: err.Error()})
+		}
 		if err := o.checkApplicationsUpFront(ctx, task); err != nil {
 			return o.applyTransition(ctx, task, stageRun, FailTransition{Reason: "MCP applications: " + err.Error()})
 		}
