@@ -232,6 +232,7 @@ export interface PipelineTask {
   } | null
   draftPrNumber?: number | null
   draftPrUrl?: string | null
+  prError?: string | null
 }
 
 export interface AvailableAction {

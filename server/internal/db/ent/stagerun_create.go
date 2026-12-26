@@ -79,6 +79,20 @@ func (_c *StageRunCreate) SetNillablePid(v *int) *StageRunCreate {
 	return _c
 }
 
+// SetPidStart sets the "pid_start" field.
+func (_c *StageRunCreate) SetPidStart(v string) *StageRunCreate {
+	_c.mutation.SetPidStart(v)
+	return _c
+}
+
+// SetNillablePidStart sets the "pid_start" field if the given value is not nil.
+func (_c *StageRunCreate) SetNillablePidStart(v *string) *StageRunCreate {
+	if v != nil {
+		_c.SetPidStart(*v)
+	}
+	return _c
+}
+
 // SetStatus sets the "status" field.
 func (_c *StageRunCreate) SetStatus(v string) *StageRunCreate {
 	_c.mutation.SetStatus(v)
@@ -442,6 +456,10 @@ func (_c *StageRunCreate) createSpec() (*StageRun, *sqlgraph.CreateSpec) {
 		_spec.SetField(stagerun.FieldPid, field.TypeInt, value)
 		_node.Pid = &value
 	}
+	if value, ok := _c.mutation.PidStart(); ok {
+		_spec.SetField(stagerun.FieldPidStart, field.TypeString, value)
+		_node.PidStart = &value
+	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(stagerun.FieldStatus, field.TypeString, value)
 		_node.Status = value
@@ -652,6 +670,24 @@ func (u *StageRunUpsert) AddPid(v int) *StageRunUpsert {
 // ClearPid clears the value of the "pid" field.
 func (u *StageRunUpsert) ClearPid() *StageRunUpsert {
 	u.SetNull(stagerun.FieldPid)
+	return u
+}
+
+// SetPidStart sets the "pid_start" field.
+func (u *StageRunUpsert) SetPidStart(v string) *StageRunUpsert {
+	u.Set(stagerun.FieldPidStart, v)
+	return u
+}
+
+// UpdatePidStart sets the "pid_start" field to the value that was provided on create.
+func (u *StageRunUpsert) UpdatePidStart() *StageRunUpsert {
+	u.SetExcluded(stagerun.FieldPidStart)
+	return u
+}
+
+// ClearPidStart clears the value of the "pid_start" field.
+func (u *StageRunUpsert) ClearPidStart() *StageRunUpsert {
+	u.SetNull(stagerun.FieldPidStart)
 	return u
 }
 
@@ -1018,6 +1054,27 @@ func (u *StageRunUpsertOne) UpdatePid() *StageRunUpsertOne {
 func (u *StageRunUpsertOne) ClearPid() *StageRunUpsertOne {
 	return u.Update(func(s *StageRunUpsert) {
 		s.ClearPid()
+	})
+}
+
+// SetPidStart sets the "pid_start" field.
+func (u *StageRunUpsertOne) SetPidStart(v string) *StageRunUpsertOne {
+	return u.Update(func(s *StageRunUpsert) {
+		s.SetPidStart(v)
+	})
+}
+
+// UpdatePidStart sets the "pid_start" field to the value that was provided on create.
+func (u *StageRunUpsertOne) UpdatePidStart() *StageRunUpsertOne {
+	return u.Update(func(s *StageRunUpsert) {
+		s.UpdatePidStart()
+	})
+}
+
+// ClearPidStart clears the value of the "pid_start" field.
+func (u *StageRunUpsertOne) ClearPidStart() *StageRunUpsertOne {
+	return u.Update(func(s *StageRunUpsert) {
+		s.ClearPidStart()
 	})
 }
 
@@ -1589,6 +1646,27 @@ func (u *StageRunUpsertBulk) UpdatePid() *StageRunUpsertBulk {
 func (u *StageRunUpsertBulk) ClearPid() *StageRunUpsertBulk {
 	return u.Update(func(s *StageRunUpsert) {
 		s.ClearPid()
+	})
+}
+
+// SetPidStart sets the "pid_start" field.
+func (u *StageRunUpsertBulk) SetPidStart(v string) *StageRunUpsertBulk {
+	return u.Update(func(s *StageRunUpsert) {
+		s.SetPidStart(v)
+	})
+}
+
+// UpdatePidStart sets the "pid_start" field to the value that was provided on create.
+func (u *StageRunUpsertBulk) UpdatePidStart() *StageRunUpsertBulk {
+	return u.Update(func(s *StageRunUpsert) {
+		s.UpdatePidStart()
+	})
+}
+
+// ClearPidStart clears the value of the "pid_start" field.
+func (u *StageRunUpsertBulk) ClearPidStart() *StageRunUpsertBulk {
+	return u.Update(func(s *StageRunUpsert) {
+		s.ClearPidStart()
 	})
 }
 

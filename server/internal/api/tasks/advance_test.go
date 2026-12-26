@@ -31,6 +31,7 @@ func (a *advanceOrchestrator) ProgressTask(_ context.Context, _ string, _ *pipel
 	a.progressCalled = true
 	return &ent.StageRun{ID: "progressed"}, nil
 }
+func (a *advanceOrchestrator) StopTask(context.Context, string) error                   { return nil }
 func (a *advanceOrchestrator) NotifyTaskTerminated(_ context.Context, _, _ string)      {}
 func (a *advanceOrchestrator) InvalidateConfigCache()                                   {}
 func (a *advanceOrchestrator) ClearStalePendingPermissions(_ context.Context, _ string) {}

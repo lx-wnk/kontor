@@ -15,12 +15,14 @@ import (
 
 // WriteDeps holds the repositories required by the write tools.
 type WriteDeps struct {
-	TaskRepo         repo.TaskRepo
-	PermRepo         repo.PermissionRepo
-	AuditRepo        repo.AuditEventRepo
-	DepRepo          repo.DependencyRepo
-	ProjectRepo      repo.ProjectRepo
-	SpawnerRepo      repo.SpawnerRepo
+	TaskRepo    repo.TaskRepo
+	PermRepo    repo.PermissionRepo
+	AuditRepo   repo.AuditEventRepo
+	DepRepo     repo.DependencyRepo
+	ProjectRepo repo.ProjectRepo
+	SpawnerRepo repo.SpawnerRepo
+	// StopTask ends the task's agent; delete_task calls it before the row goes.
+	StopTask         func(ctx context.Context, taskID string) error
 	Broadcast        func(ctx context.Context, eventType, taskID string)
 	BroadcastDeleted func(taskID string)
 	// May be nil — see safeBroadcastProject.
@@ -463,7 +465,7 @@ func registerUpdateTask(registry mcp.ToolRegistry, d WriteDeps) {
 func registerDeleteTask(registry mcp.ToolRegistry, d WriteDeps) {
 	registry.Register(&mcp.ToolDef{
 		Name:        "delete_task",
-		Description: "Permanently delete a task by ID.",
+		Description: "Permanently delete a task by ID. Stops its running agent first. A worktree with uncommitted or unpushed work stays on disk; one without is removed.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -479,6 +481,9 @@ func registerDeleteTask(registry mcp.ToolRegistry, d WriteDeps) {
 			_, err = d.TaskRepo.GetByID(ctx, id)
 			if err != nil {
 				return nil, mcp.Fail("Task not found: " + id)
+			}
+			if err := d.StopTask(ctx, id); err != nil {
+				return nil, mcp.Fail("delete_task: " + err.Error())
 			}
 			if err := d.TaskRepo.Delete(ctx, id); err != nil {
 				return nil, mcp.Fail("delete_task: " + err.Error())

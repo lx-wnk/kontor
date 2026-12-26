@@ -56,6 +56,7 @@ type OrchestratorIface interface {
 	ResumeFromUser(ctx context.Context, taskID, userPrompt string) (*ent.StageRun, error)
 	RequeueForUser(ctx context.Context, taskID, userPrompt string) (*ent.StageRun, error)
 	NotifyTaskTerminated(ctx context.Context, taskID, stage string)
+	StopTask(ctx context.Context, taskID string) error
 	InvalidateConfigCache()
 	ClearStalePendingPermissions(ctx context.Context, taskID string)
 	EffectiveStageModel(ctx context.Context, stage string) string
@@ -787,7 +788,11 @@ func (h *Handler) rankTask(w http.ResponseWriter, r *http.Request) error {
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) error {
 	id := chi.URLParam(r, "id")
-	if err := h.taskRepo.Delete(r.Context(), id); err != nil {
+	err := h.orchestrator.StopTask(r.Context(), id)
+	if err == nil {
+		err = h.taskRepo.Delete(r.Context(), id)
+	}
+	if err != nil {
 		if ent.IsNotFound(err) {
 			return apierr.ErrNotFound
 		}

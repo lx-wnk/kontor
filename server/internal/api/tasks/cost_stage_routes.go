@@ -66,24 +66,15 @@ func (h *Handler) getStageRunAgentOutput(w http.ResponseWriter, r *http.Request)
 		return apierr.ErrNotFound
 	}
 
-	// Resolve session ID: prefer the one stored on the run; fall back to newest-by-mtime.
+	if sr.SessionID == nil {
+		return jsonReply(w, http.StatusOK, map[string]any{"rawText": "", "output": nil})
+	}
 	task, err := h.taskRepo.GetByID(r.Context(), taskID)
 	if err != nil {
 		return fmt.Errorf("stage_run_output: get task: %w", err)
 	}
 
-	sessionID := ""
-	if sr.SessionID != nil {
-		sessionID = *sr.SessionID
-	} else {
-		sessionID, _ = pipeline.FindNewestSessionID(task.Cwd, "")
-	}
-
-	if sessionID == "" {
-		return jsonReply(w, http.StatusOK, map[string]any{"rawText": "", "output": nil})
-	}
-
-	result, err := pipeline.ReadLastStageJsonOutput(task.Cwd, sessionID)
+	result, err := pipeline.ReadLastStageJsonOutput(task.Cwd, *sr.SessionID)
 	if err != nil {
 		return fmt.Errorf("stage_run_output: read: %w", err)
 	}

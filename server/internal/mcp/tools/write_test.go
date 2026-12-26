@@ -137,6 +137,30 @@ func newWriteDepsForTest(t *testing.T) WriteDeps {
 	}
 }
 
+func TestDeleteTask_StopsTheAgentBeforeTheRowGoes(t *testing.T) {
+	ctx := context.Background()
+	deps := newWriteDepsForTest(t)
+	task, err := deps.TaskRepo.Create(ctx, repo.CreateTaskInput{
+		Slug: "mcp-delete-stops", Title: "t", Cwd: t.TempDir(), MaxIterations: 1, Priority: "medium", CurrentStage: "implementation",
+	})
+	require.NoError(t, err)
+	var stopped []string
+	deps.StopTask = func(ctx context.Context, id string) error {
+		_, err := deps.TaskRepo.GetByID(ctx, id)
+		stopped = append(stopped, id)
+		return err
+	}
+	registry := mcp.ToolRegistry{}
+	RegisterWriteTools(registry, deps)
+
+	_, err = registry["delete_task"].Handler(ctx, map[string]any{"id": task.ID})
+
+	require.NoError(t, err)
+	require.Equal(t, []string{task.ID}, stopped)
+	_, err = deps.TaskRepo.GetByID(ctx, task.ID)
+	require.Error(t, err)
+}
+
 // toolResultJSON unmarshals the first content block text from a ToolResult.
 func toolResultJSON(t *testing.T, result *mcp.ToolResult) map[string]any {
 	t.Helper()

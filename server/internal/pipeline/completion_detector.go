@@ -248,6 +248,10 @@ func DetectCompletion(sr *ent.StageRun, cwd string, deps CompletionDeps) (Comple
 	sessionID := ""
 	if sr.SessionID != nil {
 		sessionID = *sr.SessionID
+		// A resumed session still ends in the previous run's answer until this agent writes.
+		if sr.StartedAt != nil && sessionUntouchedSince(cwd, sessionID, *sr.StartedAt) {
+			return CompletionResult{Kind: "failed", Error: "the agent exited before it wrote to its session " + sessionID, Infra: true}, nil
+		}
 	}
 	if sessionID == "" {
 		if sr.StartedAt == nil {

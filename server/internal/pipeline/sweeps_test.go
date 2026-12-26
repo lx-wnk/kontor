@@ -149,7 +149,7 @@ func TestSweepOrphanRuns_RequeuedRunOnParkedTask_Reaped(t *testing.T) {
 
 	updated, err := srRepo.GetByID(ctx, sr.ID)
 	require.NoError(t, err)
-	require.Equal(t, "failed", updated.Status, "requeued run on parked task must be reaped to failed")
+	require.Equal(t, "cancelled", updated.Status, "requeued run on a cancelled task must be reaped")
 }
 
 // makeRunningRun creates a task + "running" stage_run with the given PID (nil

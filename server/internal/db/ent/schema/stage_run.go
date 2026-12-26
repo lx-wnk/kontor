@@ -20,6 +20,9 @@ func (StageRun) Fields() []ent.Field {
 		field.String("session_id").Optional().Nillable(),
 		field.String("session_name").Optional().Nillable(),
 		field.Int("pid").Optional().Nillable(),
+		// Start identity of the process behind pid (proc.StartToken), so a recycled
+		// pid is never mistaken for the agent. NULL on runs from before the column.
+		field.String("pid_start").Optional().Nillable(),
 		field.String("status").Default("pending"),
 		field.Int("iteration").Default(0),
 		field.JSON("output", map[string]any{}).Optional(),

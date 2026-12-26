@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"testing"
+	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/proc"
 	"github.com/stretchr/testify/require"
@@ -42,4 +43,30 @@ func TestIsPidAlive_DeadPID(t *testing.T) {
 
 func TestIsPidAlive_BogusPID(t *testing.T) {
 	require.False(t, proc.IsPidAlive(1<<30))
+}
+
+func TestStartToken_TellsProcessesApart(t *testing.T) {
+	sleeper := exec.Command("sleep", "5")
+	require.NoError(t, sleeper.Start())
+	t.Cleanup(func() { _ = sleeper.Process.Kill(); _ = sleeper.Wait() })
+
+	own := proc.StartToken(os.Getpid())
+	require.NotEmpty(t, own)
+	require.Equal(t, own, proc.StartToken(os.Getpid()), "the token must be stable")
+	require.NotEqual(t, proc.StartToken(1), own)
+	require.NotEmpty(t, proc.StartToken(sleeper.Process.Pid))
+	require.Empty(t, proc.StartToken(1<<30))
+}
+
+func TestStartTime(t *testing.T) {
+	sleeper := exec.Command("sleep", "5")
+	require.NoError(t, sleeper.Start())
+	t.Cleanup(func() { _ = sleeper.Process.Kill(); _ = sleeper.Wait() })
+
+	started, err := proc.StartTime(sleeper.Process.Pid)
+	require.NoError(t, err)
+	require.WithinDuration(t, time.Now(), started, 5*time.Second)
+
+	_, err = proc.StartTime(1 << 30)
+	require.Error(t, err)
 }

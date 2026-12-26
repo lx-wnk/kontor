@@ -11,6 +11,7 @@ import (
 
 	"github.com/lx-wnk/kontor/server/internal/api/tasks"
 	"github.com/lx-wnk/kontor/server/internal/config"
+	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/heldquestion"
@@ -103,6 +104,7 @@ func provideOrchestrator(
 	cfg config.Config,
 	settingsSvc *settings.Service,
 	client *ent.Client,
+	writeClient db.WriteClient,
 	tb *sse.TaskBroadcaster,
 	systemPromptRepo repo.SystemPromptRepo,
 	spawnerResolver services.SpawnerResolver,
@@ -151,7 +153,7 @@ func provideOrchestrator(
 
 	orch, err := pipeline.NewOrchestrator(pipeline.OrchestratorOptions{
 		Questions:        questions,
-		Client:           client,
+		Client:           writeClient,
 		TaskRepo:         taskRepo,
 		StageRunRepo:     srRepo,
 		PermissionRepo:   permRepo,

@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 )
@@ -25,7 +26,7 @@ func newReleaseOrch(t *testing.T, revokes *recordedRevokes) (*pipeline.PipelineO
 		PermissionRepo:    repo.NewPermissionRepo(c),
 		AuditRepo:         repo.NewAuditEventRepo(c),
 		ConfigRepo:        repo.NewPipelineConfigRepo(c),
-		Client:            c,
+		Client:            db.WriteClient{Client: c},
 		RevokeTaskAPIKeys: revokes.revoke,
 	})
 	require.NoError(t, err)
@@ -154,7 +155,7 @@ func TestSpawnCleanup_RunsWhenTheRunIsReleased(t *testing.T) {
 		PermissionRepo:    repo.NewPermissionRepo(c),
 		AuditRepo:         repo.NewAuditEventRepo(c),
 		ConfigRepo:        repo.NewPipelineConfigRepo(c),
-		Client:            c,
+		Client:            db.WriteClient{Client: c},
 		RevokeTaskAPIKeys: revokes.revoke,
 	})
 	require.NoError(t, err)
@@ -210,7 +211,7 @@ func TestCascadeCancel_ReleasesTheDownstreamRun(t *testing.T) {
 		AuditRepo:         repo.NewAuditEventRepo(c),
 		ConfigRepo:        repo.NewPipelineConfigRepo(c),
 		DepRepo:           depRepo,
-		Client:            c,
+		Client:            db.WriteClient{Client: c},
 		RevokeTaskAPIKeys: revokes.revoke,
 	})
 	require.NoError(t, err)

@@ -199,8 +199,10 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		return nil, err
 	}
 	var entClient *ent.Client
+	var writeClient db.WriteClient
 	if bundle != nil {
 		entClient = bundle.Client
+		writeClient = bundle.WriteClient
 	}
 
 	var webPushHandler *apiwp.Handler
@@ -724,7 +726,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// enricher and the router read and answer them.
 	questions := heldquestion.New(nil)
 
-	orch, err = provideOrchestrator(cfg, settingsSvc, entClient, taskBroadcaster, systemPromptRepo, spawnerResolver, cpStart, cpStop, memRepo, memRetriever, grantUsageRepo, repo.NewApplicationSecretRepo(entClient, box),
+	orch, err = provideOrchestrator(cfg, settingsSvc, entClient, writeClient, taskBroadcaster, systemPromptRepo, spawnerResolver, cpStart, cpStop, memRepo, memRetriever, grantUsageRepo, repo.NewApplicationSecretRepo(entClient, box),
 		planUsageStore,
 		func() int { return settingsSvc.Int("usageGate.fiveHourPct") },
 		func() int { return settingsSvc.Int("usageGate.sevenDayPct") },

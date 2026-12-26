@@ -29,13 +29,13 @@ import (
 var gitPushRE = regexp.MustCompile(`(?i)\bgit push\b`)
 
 // syntheticSpawnPID is the PID returned by syntheticSpawn. No real process
-// owns this value, so IsPidAlive is false and syscallKill is a no-op.
+// owns this value, so IsPidAlive is false and stopAgent is a no-op.
 const syntheticSpawnPID = 2147483647
 
 // syntheticSpawn is the default SpawnFunc used when no real spawner is wired
 // (all tests, the package-level HandlersByStage registry). It returns a
 // SpawnResult whose PID no real process owns, so IsPidAlive is false and
-// syscallKill is a harmless no-op.
+// stopAgent is a harmless no-op.
 func syntheticSpawn(opts SpawnAgentOptions) (SpawnResult, error) {
 	cwd := opts.Task.Cwd
 	if opts.Task.WorktreePath != nil && *opts.Task.WorktreePath != "" {
@@ -55,8 +55,10 @@ type SpawnAgentOptions struct {
 	Permissions     []*ent.TaskPermission
 	EnableChannel   bool
 	ResumeSessionID string
-	MCPToken        string
-	MCPUrl          string
+	// SessionID names a fresh session; ignored when ResumeSessionID is set.
+	SessionID string
+	MCPToken  string
+	MCPUrl    string
 	// TaskAPIToken is the stage-run credential the agent presents to the
 	// dashboard's own MCP endpoint. Empty means the config gets no such entry
 	// and the agent reaches no task API at all — the user-scope registration
@@ -276,8 +278,11 @@ func spawnToolLists(opts SpawnAgentOptions, allowGitPush bool) (allow, deny []st
 
 func BuildSpawnArgs(opts SpawnAgentOptions) []string {
 	var args []string
+	// Name the session up front: the newest session file in the folder may be the user's own.
 	if opts.ResumeSessionID != "" {
 		args = append(args, "--resume", opts.ResumeSessionID)
+	} else if opts.SessionID != "" {
+		args = append(args, "--session-id", opts.SessionID)
 	}
 	args = append(args, "-p", opts.Prompt)
 	// Only force --permission-mode default when the spawner has not declared its

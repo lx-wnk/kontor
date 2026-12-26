@@ -73,7 +73,20 @@ func SessionFileExists(cwd, sessionID string) bool {
 // session JSONL, plus clock granularity.
 const findCutoffToleranceMs = 5_000
 
+// sessionUntouchedSince reports whether the session file exists but was last
+// written before start.
+func sessionUntouchedSince(cwd, sessionID string, start time.Time) bool {
+	path := findSessionFilePath(cwd, sessionID)
+	if path == "" {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.ModTime().UnixMilli() < start.UnixMilli()-findCutoffToleranceMs
+}
+
 // FindNewestSessionID returns the newest session JSONL under cwd's project dir.
+// Any session in the folder qualifies, the user's own included, so it serves only
+// runs spawned before runs named their own session.
 // When afterISO is non-empty it excludes sessions last modified before that
 // cutoff (minus a small tolerance) — without this, a re-iterated stage whose
 // freshly-spawned agent dies before writing its own session would resurrect the
