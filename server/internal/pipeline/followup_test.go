@@ -223,7 +223,10 @@ func TestFollowUp_AfterAMergeStartsANewBranch(t *testing.T) {
 	}})
 	require.NoError(t, err)
 
-	_, err = f.orch.FollowUp(ctx, task.ID, "more")
+	run, err := f.orch.FollowUp(ctx, task.ID, "more")
+	require.NoError(t, err)
+	setRunStatus(t, f.runs, run.ID, "rate_limited") // before it could start
+	_, err = f.orch.FollowUp(ctx, task.ID, "and more")
 	require.NoError(t, err)
 	require.NoError(t, f.orch.TickForTest(ctx))
 
@@ -488,6 +491,21 @@ func TestFollowUp_DependentsThatHaveNotStartedWaitAgain(t *testing.T) {
 	require.Equal(t, "implementation", f.task(t, dependent.ID).CurrentStage)
 }
 
+// pushToOrigin gives the repository an origin on which branch is ahead by what commit adds.
+func (f *followUpFixture) pushToOrigin(t *testing.T, branch string, commit func(dir string)) (head string) {
+	t.Helper()
+	origin := filepath.Join(t.TempDir(), "origin.git")
+	runGit(t, f.repoDir, "clone", "--bare", f.repoDir, origin)
+	runGit(t, f.repoDir, "remote", "add", "origin", origin)
+	other := filepath.Join(t.TempDir(), "other")
+	runGit(t, f.repoDir, "clone", "-b", branch, origin, other)
+	runGit(t, other, "config", "user.name", "t")
+	runGit(t, other, "config", "user.email", "t@t")
+	commit(other)
+	runGit(t, other, "push", "origin", "HEAD")
+	return gitOutput(t, other, "rev-parse", "HEAD")
+}
+
 func TestFollowUp_TakesOverWhatWasPushedToThePullRequest(t *testing.T) {
 	for name, tc := range map[string]struct {
 		noPR     bool
@@ -520,15 +538,7 @@ func TestFollowUp_TakesOverWhatWasPushedToThePullRequest(t *testing.T) {
 				metadata = nil
 			}
 			task := f.finishedTask(t, "pushed", metadata)
-			origin := filepath.Join(t.TempDir(), "origin.git")
-			runGit(t, f.repoDir, "clone", "--bare", f.repoDir, origin)
-			runGit(t, f.repoDir, "remote", "add", "origin", origin)
-			other := filepath.Join(t.TempDir(), "other")
-			runGit(t, f.repoDir, "clone", "-b", "feat/pushed", origin, other)
-			runGit(t, other, "config", "user.name", "t")
-			runGit(t, other, "config", "user.email", "t@t")
-			pushed := commitFile(t, other, "reviewer.txt")
-			runGit(t, other, "push", "origin", "HEAD")
+			pushed := f.pushToOrigin(t, "feat/pushed", func(dir string) { commitFile(t, dir, "reviewer.txt") })
 			if tc.arrange != nil {
 				tc.arrange(t, f, task)
 			}
@@ -808,4 +818,40 @@ func TestFollowUp_WithoutASessionTheEarlierRequestsComeAlong(t *testing.T) {
 			require.Less(t, len(argument), 128<<10)
 		})
 	}
+}
+
+// Starting over on a new branch would leave the agent without the work it is told to go on with.
+func TestFollowUp_RefusedWhenTheBranchIsGone(t *testing.T) {
+	removeBranch := func(t *testing.T, f *followUpFixture, task *ent.Task) {
+		runGit(t, f.repoDir, "worktree", "remove", *task.WorktreePath)
+		runGit(t, f.repoDir, "branch", "-D", *task.SourceBranch)
+		_, err := f.tasks.Update(context.Background(), task.ID, repo.UpdateTaskInput{ClearWorktreePath: true})
+		require.NoError(t, err)
+	}
+	for name, metadata := range map[string]map[string]any{"without a pull request": nil, "origin does not have it either": {"pr_number": 7}} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			f := newFollowUpFixture(t, nil)
+			task := f.finishedTask(t, "gone", metadata)
+			removeBranch(t, f, task)
+
+			_, err := f.orch.FollowUp(ctx, task.ID, "more")
+			var refusal *taskwork.Refusal
+			require.ErrorAs(t, err, &refusal)
+			require.Equal(t, taskwork.CodeUnavailable, refusal.Code)
+			require.Contains(t, refusal.Message, "git fetch origin feat/gone:feat/gone")
+			require.Equal(t, "done", f.task(t, task.ID).CurrentStage)
+		})
+	}
+	t.Run("no agent has worked on it yet", func(t *testing.T) {
+		ctx := context.Background()
+		f := newFollowUpFixture(t, nil)
+		task, err := f.tasks.Create(ctx, repo.CreateTaskInput{Slug: "fresh", Title: "fresh", Cwd: f.repoDir, CurrentStage: "implementation", SourceBranch: ptr("feat/fresh")})
+		require.NoError(t, err)
+		run, err := f.runs.Create(ctx, repo.CreateStageRunInput{TaskID: task.ID, Stage: "implementation"})
+		require.NoError(t, err)
+		setRunStatus(t, f.runs, run.ID, "failed")
+		_, err = f.orch.FollowUp(ctx, task.ID, "more")
+		require.NoError(t, err)
+	})
 }

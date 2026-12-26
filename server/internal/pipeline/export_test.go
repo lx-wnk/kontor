@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"testing"
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
@@ -197,4 +198,11 @@ func (o *PipelineOrchestrator) RegisterSpawnCleanupForTest(stageRunID string, cl
 // PermissionRepoForTest exposes the permission repository the orchestrator was built with.
 func (o *PipelineOrchestrator) PermissionRepoForTest() repo.PermissionRepo {
 	return o.opts.PermissionRepo
+}
+
+// SetFollowUpFetchTimeoutForTest shortens the time a follow-up waits for origin.
+func SetFollowUpFetchTimeoutForTest(t *testing.T, d time.Duration) {
+	old := followUpFetchTimeout
+	followUpFetchTimeout = d
+	t.Cleanup(func() { followUpFetchTimeout = old })
 }

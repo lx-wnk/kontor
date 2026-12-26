@@ -35,8 +35,8 @@ const (
 	maxPendingPromptBytes = maxFollowUpPromptBytes + 4<<10
 )
 
-// followUpFetchTimeout bounds the fetch and fast-forward before a follow-up.
-const followUpFetchTimeout = 30 * time.Second
+// followUpFetchTimeout bounds the fetch before a follow-up.
+var followUpFetchTimeout = 30 * time.Second
 
 const followUpOpening = "The earlier run of this task has ended. What follows is a new request on the same branch, not another try at the old one; the earlier work is already in this folder. Do what is asked here, commit it, and submit a new result."
 
@@ -57,7 +57,9 @@ func (o *PipelineOrchestrator) FollowUp(ctx context.Context, taskID, prompt stri
 	for _, run := range runs {
 		o.stopRun(ctx, run)
 	}
-	o.prepareFollowUpBranch(ctx, task)
+	if err := o.prepareFollowUpBranch(ctx, task, runs); err != nil {
+		return nil, err
+	}
 
 	var created, replaced *ent.StageRun
 	// One transaction: a tick between two writes would start a run without the
@@ -183,8 +185,8 @@ func (o *PipelineOrchestrator) lockWorktree(taskID string) (unlock func()) {
 
 // prepareFollowUpBranch forgets a worktree whose folder is gone, so that the next
 // run gets a new one, and takes over what was pushed to the pull request since.
-// Nothing here stops the follow-up.
-func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *ent.Task) {
+// It refuses when there is nothing left to go on with.
+func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *ent.Task, runs []*ent.StageRun) error {
 	dir := ""
 	if task.WorktreePath != nil && *task.WorktreePath != "" {
 		dir = *task.WorktreePath
@@ -195,12 +197,31 @@ func (o *PipelineOrchestrator) prepareFollowUpBranch(ctx context.Context, task *
 			dir = ""
 		}
 	}
-	if task.Metadata["pr_number"] == nil {
-		return
+	branch := worktree.CreateBranch(task.SourceBranch, task.Slug)
+	if task.Metadata["pr_number"] != nil {
+		if err := fastForwardFromOrigin(ctx, task.Cwd, dir, branch); err != nil {
+			slog.Warn("follow-up: the branch was not updated from origin", "taskID", task.ID, "err", err)
+		}
 	}
-	if err := fastForwardFromOrigin(ctx, task.Cwd, dir, worktree.CreateBranch(task.SourceBranch, task.Slug)); err != nil {
-		slog.Warn("follow-up: the branch was not updated from origin", "taskID", task.ID, "err", err)
+
+	// The next worktree would get a new branch of this name, without the earlier work.
+	// That is right only after a local merge, or when no agent has started yet: a
+	// follow-up after a merge that still waits for one has dropped the record.
+	landing := taskwork.LandingOf(task)
+	last := lastRunOf(runs, "implementation")
+	if dir != "" || strOrEmpty(task.SourceBranch) == "" || last == nil || last.SessionID == nil || (landing != nil && landing.Kind == taskwork.KindMerged) {
+		return nil
 	}
+	ref := "refs/heads/" + branch
+	found, err := gitRunner.Output(ctx, task.Cwd, "for-each-ref", "--format=%(refname)", ref)
+	if err != nil {
+		return fmt.Errorf("git for-each-ref: %w", err)
+	}
+	if strings.TrimSpace(found) != ref {
+		return &taskwork.Refusal{Code: taskwork.CodeUnavailable, Message: fmt.Sprintf(
+			"The branch %[1]s no longer exists here, so there is nothing to continue on. Bring it back with \"git fetch origin %[1]s:%[1]s\" (if GitHub deleted it too, restore it on the pull request first), or create a new task.", branch)}
+	}
+	return nil
 }
 
 // fastForwardFromOrigin moves branch to where origin has it, unless that needs a
