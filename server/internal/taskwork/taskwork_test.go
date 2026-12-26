@@ -150,6 +150,39 @@ func TestResolve_OtherOrNoBranchInWorktree(t *testing.T) {
 	}
 }
 
+// Kontor may delete only a branch it has made itself; gh-merge-base says where
+// a branch was forked, but gh and the user set it as well.
+func TestResolve_CreatedByKontor(t *testing.T) {
+	t.Run("made by Kontor", func(t *testing.T) {
+		task, _, _ := newTask(t)
+		if !resolve(t, task).CreatedByKontor {
+			t.Error("the record was not read")
+		}
+	})
+	t.Run("only gh-merge-base", func(t *testing.T) {
+		task, _, _ := newTask(t)
+		git(t, task.Cwd, "branch", "mine")
+		git(t, task.Cwd, "config", "branch.mine.gh-merge-base", "main")
+		mine := "mine"
+		task.SourceBranch, task.WorktreePath = &mine, nil
+		if w := resolve(t, task); w.CreatedByKontor || w.Target != "main" {
+			t.Errorf("work = %+v, want target main and not Kontor's", w)
+		}
+	})
+	t.Run("forked from a detached HEAD", func(t *testing.T) {
+		task, _, _ := newTask(t)
+		git(t, task.Cwd, "checkout", "--detach")
+		wt := filepath.Join(t.TempDir(), "wt")
+		if out, err := worktree.NewRunner().AddWithNewBranch(context.Background(), task.Cwd, "feat/detached", wt); err != nil {
+			t.Fatalf("add worktree: %s: %v", out, err)
+		}
+		task.Slug, task.WorktreePath = "detached", &wt
+		if w := resolve(t, task); !w.CreatedByKontor || w.Target != "" {
+			t.Errorf("work = %+v, want Kontor's and no target", w)
+		}
+	})
+}
+
 func TestResolve_Target(t *testing.T) {
 	task, base, _ := newTask(t)
 	repo := task.Cwd
@@ -181,7 +214,7 @@ func TestResolve_Target(t *testing.T) {
 	t.Run("origin's default branch without a fork record", func(t *testing.T) {
 		git(t, repo, "config", "--unset", "branch.feat/task.gh-merge-base")
 		git(t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-		if w := resolve(t, task); w.Target != "main" || w.CreatedByKontor {
+		if w := resolve(t, task); w.Target != "main" {
 			t.Errorf("work = %+v", w)
 		}
 		git(t, repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
@@ -263,12 +296,38 @@ func TestResolve_FailingGitIsAnErrorNotClean(t *testing.T) {
 	}
 }
 
+func TestOutcome_RestoreCommandWorks(t *testing.T) {
+	for _, branchKept := range []bool{false, true} {
+		task, base, head := newTask(t)
+		ref := "refs/kontor/discarded/task-1"
+		git(t, task.Cwd, "update-ref", ref, head)
+		removeWorktree(t, task)
+		if !branchKept {
+			git(t, task.Cwd, "branch", "-D", "feat/task")
+		}
+		task.Metadata = landing(taskwork.KindDiscarded, base, head, ref)
+		command := taskwork.LandingOf(task).Outcome(context.Background(), task.Cwd).RestoreCommand
+		if command == nil {
+			t.Fatal("no command")
+		}
+		args := strings.Fields(*command)
+		git(t, task.Cwd, args[1:]...)
+		if got := git(t, task.Cwd, "rev-parse", args[2]); got != head {
+			t.Errorf("%s restored %s, want %s", *command, got, head)
+		}
+	}
+	merged := &ent.Task{Metadata: landing(taskwork.KindMerged, "", strings.Repeat("a", 40), "")}
+	if c := taskwork.LandingOf(merged).Outcome(context.Background(), t.TempDir()).RestoreCommand; c != nil {
+		t.Errorf("merged: command %q, want none", *c)
+	}
+}
+
 func TestLandingOf_RefusesValuesThatAreNotKontors(t *testing.T) {
 	sha := strings.Repeat("a", 40)
 	good := func() map[string]any {
 		return landing(taskwork.KindDiscarded, sha, sha, "refs/kontor/discarded/task-1")
 	}
-	if l := taskwork.LandingOf(&ent.Task{Metadata: good()}); l == nil || l.Outcome().RecoveryRef == nil {
+	if l := taskwork.LandingOf(&ent.Task{Metadata: good()}); l == nil || l.Outcome(context.Background(), t.TempDir()).RecoveryRef == nil {
 		t.Fatalf("valid landing = %+v", l)
 	}
 	// As the server holds it before the database has turned it into a map.

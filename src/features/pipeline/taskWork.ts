@@ -10,6 +10,8 @@ export interface TaskOutcome {
   target: string
   at: string
   recoveryRef: string | null
+  /** The command that brings discarded work back. */
+  restoreCommand: string | null
 }
 
 export interface ChangedFile {
