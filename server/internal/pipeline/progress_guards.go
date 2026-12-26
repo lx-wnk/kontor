@@ -327,6 +327,8 @@ func (o *PipelineOrchestrator) sweepMarkPending(ctx context.Context, taskID, run
 func (o *PipelineOrchestrator) filePermissionRequest(
 	ctx context.Context, task *ent.Task, stageRunID, tool, pattern, reason string,
 ) *ent.PermissionRequest {
+	// The HTTP request that started the stage is usually answered, and its ctx cancelled, by now.
+	ctx = context.WithoutCancel(ctx)
 	pat := (*string)(nil)
 	if pattern != "" {
 		pat = &pattern

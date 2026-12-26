@@ -118,6 +118,7 @@ func provideOrchestrator(
 	usageGateFiveHourPct func() int,
 	usageGateSevenDayPct func() int,
 	questions *heldquestion.Broker,
+	onPermissionRequest func(taskID string, req *ent.PermissionRequest),
 ) (*pipeline.PipelineOrchestrator, error) {
 	if client == nil {
 		return nil, nil
@@ -223,6 +224,7 @@ func provideOrchestrator(
 			}
 			return planusage.RetryResetAfter429(&sample, time.Now(), float64(usageGateFiveHourPct()), float64(usageGateSevenDayPct()))
 		},
+		OnPermissionRequest: onPermissionRequest,
 		// BuildTaskPayload is called inside applyTransitionWrites, bound to the
 		// active transaction, so the returned snapshot reflects the just-applied
 		// writes before tx.Commit(). The result is forwarded to OnTaskChanged
