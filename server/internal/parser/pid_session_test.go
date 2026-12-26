@@ -121,6 +121,23 @@ func TestReadPidSession(t *testing.T) {
 // TestResolveSessionForProcess_DistinctPerPID is the regression test for the
 // reported bug: two processes in the SAME folder must resolve to their OWN
 // session, not the single newest-mtime file shared by both.
+// The record is copied from a Claude Code 2.1.358 session at a permission prompt.
+func TestReadPidSessionWaitReason(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "sessions"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := `{"pid":21396,"sessionId":"7a5a54b3-af51-45d1-ab31-460d6842c2eb","kind":"interactive","entrypoint":"cli",` +
+		`"status":"waiting","updatedAt":1798306107155,"statusUpdatedAt":1798306107155,"waitingFor":"permission prompt"}`
+	if err := os.WriteFile(filepath.Join(dir, "sessions", "21396.json"), []byte(rec), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ps, ok := ReadPidSession(21396, []string{dir})
+	if !ok || ps.Status != "waiting" || ps.WaitingFor != "permission prompt" || ps.StatusUpdatedAt != 1798306107155 {
+		t.Fatalf("got %+v, ok=%v", ps, ok)
+	}
+}
+
 func TestResolveSessionForProcess_DistinctPerPID(t *testing.T) {
 	cfg := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", cfg)

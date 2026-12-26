@@ -19,6 +19,12 @@ type PidSession struct {
 	Entrypoint string `json:"entrypoint"`
 	Status     string `json:"status"`
 	Version    string `json:"version"`
+	// WaitingFor names what a session with Status "waiting" waits for:
+	// "permission prompt", "input needed", "dialog open", ... Claude Code
+	// writes it since 2.1.162; Status itself is older.
+	WaitingFor string `json:"waitingFor"`
+	// StatusUpdatedAt is when Status last changed, in Unix milliseconds.
+	StatusUpdatedAt int64 `json:"statusUpdatedAt"`
 }
 
 // ReadPidSession reads <configDir>/sessions/{pid}.json from the first config
