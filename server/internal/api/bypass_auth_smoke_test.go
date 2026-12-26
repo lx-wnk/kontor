@@ -2,6 +2,9 @@ package api
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	obsidianapp "github.com/lx-wnk/kontor/server/internal/apps/obsidian"
@@ -442,15 +445,22 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 		t.Fatal(err)
 	}
 	pair := send(router, http.MethodPost, "/api/pairing", `{"code":"`+code+`"}`, nil)
-	var body struct{ Token string }
+	var body struct{ Pairing, Key string }
 	if err := json.Unmarshal(pair.Body.Bytes(), &body); err != nil || pair.Code != http.StatusOK {
 		t.Fatalf("pairing = %d %s", pair.Code, pair.Body)
 	}
-	cookie := pair.Result().Cookies()[0]
-	paired := func(r *http.Request) {
-		r.AddCookie(cookie)
-		r.Header.Set(pairing.TokenHeader, body.Token)
+	var status struct{ Nonce string }
+	if err := json.Unmarshal(send(router, http.MethodGet, "/api/pairing", "", nil).Body.Bytes(), &status); err != nil || status.Nonce == "" {
+		t.Fatalf("no nonce: %v", err)
 	}
+	// What the page sends, see usePairing.ts.
+	proof := func(path, decision string) string {
+		h := hmac.New(sha256.New, []byte(body.Key))
+		h.Write([]byte("proof|" + status.Nonce + "\nPOST " + path + "\n" + decision))
+		return body.Pairing + "." + hex.EncodeToString(h.Sum(nil))
+	}
+	const allow = `{"id":"x","decision":"allow"}`
+	paired := func(r *http.Request) { r.Header.Set(pairing.ProofHeader, proof(r.URL.Path, allow)) }
 
 	refused := map[string]struct {
 		edit func(*http.Request)
@@ -458,14 +468,21 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 	}{
 		"nothing":         {nil, http.StatusUnauthorized},
 		"the hook secret": {func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+testHooksSecret) }, http.StatusUnauthorized},
-		"the cookie only": {func(r *http.Request) { r.AddCookie(cookie) }, http.StatusUnauthorized},
-		"the token only":  {func(r *http.Request) { r.Header.Set(pairing.TokenHeader, body.Token) }, http.StatusUnauthorized},
-		"no Origin":       {func(r *http.Request) { paired(r); r.Header.Del("Origin") }, http.StatusForbidden},
-		"another Origin":  {func(r *http.Request) { paired(r); r.Header.Set("Origin", "http://127.0.0.1:4444") }, http.StatusForbidden},
+		"a bare key":      {func(r *http.Request) { r.Header.Set(pairing.ProofHeader, body.Pairing+"."+body.Key) }, http.StatusUnauthorized},
+		"a deny's proof": {func(r *http.Request) {
+			r.Header.Set(pairing.ProofHeader, proof(r.URL.Path, `{"id":"x","decision":"deny"}`))
+		}, http.StatusUnauthorized},
+		"localhost": {func(r *http.Request) {
+			paired(r)
+			r.Host = "localhost:13120"
+			r.Header.Set("Origin", "http://localhost:13120")
+		}, http.StatusUnauthorized},
+		"no Origin":      {func(r *http.Request) { paired(r); r.Header.Del("Origin") }, http.StatusForbidden},
+		"another Origin": {func(r *http.Request) { paired(r); r.Header.Set("Origin", "http://127.0.0.1:4444") }, http.StatusForbidden},
 	}
 	for _, path := range []string{"/api/hooks/permission/respond", "/api/capabilities/decisions/respond"} {
 		for name, tc := range refused {
-			if got := send(router, http.MethodPost, path, `{"id":"x","decision":"allow"}`, tc.edit).Code; got != tc.want {
+			if got := send(router, http.MethodPost, path, allow, tc.edit).Code; got != tc.want {
 				t.Errorf("%s with %s = %d, want %d", path, name, got, tc.want)
 			}
 		}
@@ -474,10 +491,10 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 		t.Fatalf("a refused request reached the asker %d times", asker.calls)
 	}
 
-	if got := send(router, http.MethodPost, "/api/hooks/permission/respond", `{"id":"x","decision":"allow"}`, paired).Code; got != http.StatusConflict {
+	if got := send(router, http.MethodPost, "/api/hooks/permission/respond", allow, paired).Code; got != http.StatusConflict {
 		t.Errorf("paired: %d, want the handler's answer that nothing is held", got)
 	}
-	send(router, http.MethodPost, "/api/capabilities/decisions/respond", `{"id":"x","decision":"allow"}`, paired)
+	send(router, http.MethodPost, "/api/capabilities/decisions/respond", allow, paired)
 	if asker.calls != 1 {
 		t.Error("a paired browser did not reach the asker")
 	}
@@ -486,8 +503,13 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 // The code must not be obtainable over HTTP, or an agent could pair itself.
 func TestBypassAuth_ThePairingRouteHandsOutNoCode(t *testing.T) {
 	router, _ := buildGatedRouter(t, nil)
-	if got := strings.TrimSpace(send(router, http.MethodGet, "/api/pairing", "", nil).Body.String()); got != `{"paired":false,"redeemed":false}` {
-		t.Errorf("GET /api/pairing = %s", got)
+	var got map[string]any
+	if err := json.Unmarshal(send(router, http.MethodGet, "/api/pairing", "", nil).Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	delete(got, "nonce") // public, and useless without a paired browser's key
+	if len(got) != 2 || got["paired"] != false || got["redeemed"] != false {
+		t.Errorf("GET /api/pairing = %v", got)
 	}
 }
 

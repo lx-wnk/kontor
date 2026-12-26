@@ -91,17 +91,29 @@ need more than the two guards above:
 Pairing starts from a random secret in `~/.claude/kontor-pairing-secret` (mode
 `0600`). `kontor open` and the desktop app read it and mint a code that works once,
 for 60 seconds, for one port; there is no route that hands one out. The browser
-swaps the code for a cookie (`HttpOnly`, `SameSite=Strict`, `Secure` over HTTPS,
-valid a year) and a token kept in the page's own storage. Both are needed, because
-cookies ignore the port: the cookie alone would also reach an agent's dev server on
-another local port. **Delete `~/.claude/kontor-pairing-secret` to end every
+swaps the code for a key, valid a year, and keeps it as a non-extractable WebCrypto
+key in IndexedDB: a page can use it but not read it out. That one answer is the only
+time the key travels. For each decision the page asks Kontor for the nonce of its
+current run and sends an HMAC over that nonce, the route, and the body with the
+request's ID and the decision. Whoever records such a proof can do nothing with it:
+it fits no other request, no other decision and no later run of Kontor, and a
+request is answered once. **Delete `~/.claude/kontor-pairing-secret` to end every
 pairing at once**; the next `kontor open` writes a new one.
+
+Two addresses are never paired:
+
+- **`localhost`.** Kontor listens on `127.0.0.1` only, while a browser may try `[::1]`
+  first, where any local program can listen. `kontor open` therefore always names
+  `127.0.0.1`, Kontor refuses a code or a proof sent to `localhost`, and a page opened
+  as `localhost` links to the right address.
+- **Plain `http` on another host than the machine itself.** Browsers offer WebCrypto
+  only over `https` or on a loopback address.
 
 | Who | Can answer a prompt? |
 | --- | --- |
-| Another user of this machine | No, the secret is readable only by you |
-| A web page in your browser | No, the `Origin` check, the cookie and the token all refuse it |
-| An agent limited to its project files and the network | Not through these two routes: it has neither the secret nor a paired browser. See the next paragraph |
+| A web page in your browser, from another address or port | No, the `Origin` check refuses it, and it cannot reach the key |
+| Another user of this machine, or an agent limited to its project files and the network | Not through these two routes while Kontor runs: neither can read the secret. **But both can reach Kontor's port**, so see the two paragraphs below |
+| A program that takes Kontor's port while Kontor is down | Not with anything it records. **Yes, if you load Kontor's address from it**: see below |
 | A program under your account that can read your home directory | **Yes.** It can read the secret, or run `kontor open --print`, and pair itself |
 | A program that controls your browser | **Yes** |
 
@@ -111,7 +123,16 @@ and without asking. Pairing also covers these two routes only. Under
 `auth.mode = none` the routes in [What that permits](#what-that-permits) stay open
 to any local process, and defining a spawner command is a way to run code outside an
 agent's own restrictions, and so to read the secret. If you rely on an agent being
-contained, keep it from reaching Kontor's port, or turn on a login.
+contained, keep it from reaching Kontor's port, or turn on a login. The same goes for
+other people with an account on this machine.
+
+**A program on Kontor's port is Kontor to your browser.** A tab that was already open
+gives it nothing of use. A page you load *from it* belongs to the same address as
+Kontor, so it can use the key, though not copy it: once the real Kontor is back, it can
+sign a decision. Closing the tab does not reliably end that, because such a page can
+install a service worker that answers for Kontor's address on later visits too. If you
+opened Kontor's address while another program held its port, clear the site data of that
+address in your browser, delete the secret, and pair again.
 
 **Hidden characters are written out.** A prompt shows every control, format and
 other invisible character of the call as `\u{…}`, in the tool name, the folder and

@@ -2,6 +2,7 @@ package pairing
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,33 +14,42 @@ import (
 
 const origin = "http://127.0.0.1:13120"
 
-type browser struct {
-	cookies []*http.Cookie
-	token   string
+const respondPath = "/api/hooks/permission/respond"
+
+// browser does what usePairing.ts does.
+type browser struct{ pairing, key string }
+
+// prove returns the header for one request, given the nonce a server named.
+func (b browser) prove(nonce, method, path, body string) string {
+	return b.pairing + "." + mac(b.key, "proof", nonce+"\n"+method+" "+path+"\n"+body)
 }
 
-func (b browser) request(method string) *http.Request {
-	r := httptest.NewRequest(method, origin+"/api/x", nil)
-	for _, c := range b.cookies {
-		r.AddCookie(c)
-	}
-	if b.token != "" {
-		r.Header.Set(TokenHeader, b.token)
-	}
+func respond(proof, body string) *http.Request {
+	r := httptest.NewRequest(http.MethodPost, origin+respondPath, strings.NewReader(body))
+	r.Header.Set(ProofHeader, proof)
 	return r
+}
+
+const allowX = `{"id":"x","decision":"allow"}`
+
+func (b browser) allow(p *Pairer) *http.Request {
+	return respond(b.prove(p.Nonce(), http.MethodPost, respondPath, allowX), allowX)
 }
 
 // redeem posts code as a page on origin would.
 func redeem(t *testing.T, h *Handler, code string) (browser, int) {
 	t.Helper()
+	return redeemAt(t, h, origin, code)
+}
+
+func redeemAt(t *testing.T, h *Handler, origin, code string) (browser, int) {
+	t.Helper()
 	body, _ := json.Marshal(map[string]string{"code": code})
-	r := httptest.NewRequest(http.MethodPost, origin+"/api/pairing", strings.NewReader(string(body)))
-	r.Header.Set("Origin", origin)
 	w := httptest.NewRecorder()
-	h.Pair(w, r)
-	var out struct{ Token string }
+	h.Pair(w, httptest.NewRequest(http.MethodPost, origin+"/api/pairing", strings.NewReader(string(body))))
+	var out struct{ Pairing, Key string }
 	_ = json.Unmarshal(w.Body.Bytes(), &out)
-	return browser{cookies: w.Result().Cookies(), token: out.Token}, w.Code
+	return browser{out.Pairing, out.Key}, w.Code
 }
 
 func gate(h *Handler, r *http.Request) int {
@@ -77,48 +87,104 @@ func TestAPairedBrowserPassesTheGate(t *testing.T) {
 	if p.Seen() {
 		t.Fatal("a paired browser was seen before one sent a request")
 	}
-	if got := gate(h, b.request(http.MethodPost)); got != http.StatusNoContent || !p.Seen() {
-		t.Fatalf("gate = %d, seen = %v for a paired browser", got, p.Seen())
+	var got string
+	w := httptest.NewRecorder()
+	h.Require(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got = string(body)
+	})).ServeHTTP(w, b.allow(p))
+	if got != allowX || !p.Seen() {
+		t.Fatalf("status = %d, body = %q, seen = %v for a paired browser", w.Code, got, p.Seen())
 	}
 	if !p.Redeemed(nonce) {
 		t.Fatal("the CLI cannot see that its code was used")
 	}
-	c := b.cookies[0]
-	if !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.Secure || c.MaxAge < 300*24*3600 {
-		t.Fatalf("cookie attributes = %+v", c)
-	}
 }
 
-func TestTheGateRefusesEverythingShortOfAFullPairing(t *testing.T) {
-	path, _, h := setup(t)
+func TestTheGateRefusesEverythingShortOfAProof(t *testing.T) {
+	path, p, h := setup(t)
 	code, _ := mustCode(t, path)
 	b, _ := redeem(t, h, code)
 	code2, _ := mustCode(t, path)
 	other, _ := redeem(t, h, code2)
-
-	forged := *b.cookies[0]
-	forged.Value = "00.99999999999.deadbeef"
-	extended := *b.cookies[0]
-	id, rest, _ := strings.Cut(extended.Value, ".")
-	_, sig, _ := strings.Cut(rest, ".")
-	extended.Value = id + ".99999999999." + sig
 	secret, _ := readSecret(path)
 
+	id, rest, _ := strings.Cut(b.pairing, ".")
+	_, port, _ := strings.Cut(rest, ".")
+	later := browser{id + ".99999999999." + port, b.key}
+	// What a page of another Kontor of this user, on port 9, holds.
+	elsewhere := browser{pairing: id + ".99999999999.9"}
+	elsewhere.key = mac(secret, "page", elsewhere.pairing)
+	deny := `{"id":"x","decision":"deny"}`
+	other2 := `{"id":"y","decision":"allow"}`
+	nonce := p.Nonce()
+
 	for name, r := range map[string]*http.Request{
-		"nothing":                   browser{}.request(http.MethodPost),
-		"cookie only":               browser{cookies: b.cookies}.request(http.MethodPost),
-		"token only":                browser{token: b.token}.request(http.MethodPost),
-		"token of another pairing":  browser{cookies: b.cookies, token: other.token}.request(http.MethodPost),
-		"forged cookie":             browser{cookies: []*http.Cookie{&forged}, token: b.token}.request(http.MethodPost),
-		"cookie with a later end":   browser{cookies: []*http.Cookie{&extended}, token: b.token}.request(http.MethodPost),
-		"code used as the token":    browser{cookies: b.cookies, token: code}.request(http.MethodPost),
-		"cookie mac used as token":  browser{cookies: b.cookies, token: sig}.request(http.MethodPost),
-		"pairing for another port":  func() *http.Request { r := b.request(http.MethodPost); r.Host = "127.0.0.1:9"; return r }(),
-		"the secret itself, posted": browser{cookies: b.cookies, token: secret}.request(http.MethodPost),
+		"nothing":                       respond("", allowX),
+		"the pairing without a proof":   respond(b.pairing, allowX),
+		"the pairing and its key":       respond(b.pairing+"."+b.key, allowX),
+		"the key of another pairing":    respond(browser{b.pairing, other.key}.prove(nonce, "POST", respondPath, allowX), allowX),
+		"a later end":                   respond(later.prove(nonce, "POST", respondPath, allowX), allowX),
+		"the pairing of another Kontor": respond(elsewhere.prove(nonce, "POST", respondPath, allowX), allowX),
+		"the nonce of another run":      respond(b.prove(New(path, "13120").Nonce(), "POST", respondPath, allowX), allowX),
+		"no nonce":                      respond(b.prove("", "POST", respondPath, allowX), allowX),
+		"the proof of a deny":           respond(b.prove(nonce, "POST", respondPath, deny), allowX),
+		"the proof for another request": respond(b.prove(nonce, "POST", respondPath, other2), allowX),
+		"the proof for another route":   respond(b.prove(nonce, "POST", "/api/capabilities/decisions/respond", allowX), allowX),
+		"the proof of a status request": respond(b.prove(nonce, "GET", "/api/pairing", ""), allowX),
+		"the secret as the key":         respond(browser{b.pairing, secret}.prove(nonce, "POST", respondPath, allowX), allowX),
 	} {
 		if got := gate(h, r); got != http.StatusUnauthorized {
 			t.Errorf("%s: gate = %d, want 401", name, got)
 		}
+	}
+	if p.Seen() {
+		t.Error("a refused request counts as a paired browser")
+	}
+}
+
+// Whoever holds Kontor's port while Kontor is down can choose the nonce and
+// record what an open page sends. None of it may work once Kontor is back.
+func TestWhatAPortSquatterRecordsIsWorthless(t *testing.T) {
+	path, p, h := setup(t)
+	code, _ := mustCode(t, path)
+	b, _ := redeem(t, h, code)
+	recorded := []string{
+		b.prove(p.Nonce(), "GET", "/api/pairing", ""),
+		b.prove(p.Nonce(), "POST", respondPath, allowX), // of the run before
+		b.prove("chosen by the squatter", "POST", respondPath, allowX),
+	}
+	back := NewHandler(New(path, "13120"), false)
+	for _, proof := range recorded {
+		if got := gate(back, respond(proof, allowX)); got != http.StatusUnauthorized {
+			t.Errorf("gate = %d for %s", got, proof)
+		}
+		r := httptest.NewRequest(http.MethodGet, origin+"/api/pairing", nil)
+		r.Header.Set(ProofHeader, proof)
+		w := httptest.NewRecorder()
+		back.Status(w, r)
+		if !strings.Contains(w.Body.String(), `"paired":false`) {
+			t.Errorf("status = %s for %s", w.Body, proof)
+		}
+	}
+}
+
+func TestLocalhostIsNeverPaired(t *testing.T) {
+	path, p, h := setup(t)
+	code, _ := mustCode(t, path)
+	for _, host := range []string{"http://localhost:13120", "http://LOCALHOST:13120", "http://localhost"} {
+		if b, status := redeemAt(t, h, host, code); status != http.StatusUnauthorized || b.key != "" {
+			t.Errorf("%s: redeem = %d", host, status)
+		}
+	}
+	b, status := redeem(t, h, code)
+	if status != http.StatusOK {
+		t.Fatalf("the refused attempts used the code up: %d", status)
+	}
+	r := b.allow(p)
+	r.Host = "localhost:13120"
+	if got := gate(h, r); got != http.StatusUnauthorized {
+		t.Errorf("gate = %d under localhost", got)
 	}
 }
 
@@ -139,9 +205,10 @@ func TestCodesAreRefused(t *testing.T) {
 		"empty":                 "",
 		"tampered":              fresh[:len(fresh)-1] + "x",
 		"without its signature": fresh[:strings.LastIndexByte(fresh, '.')],
-		"a cookie, not a code": func() string {
-			b, _ := redeem(t, h, func() string { c, _ := mustCode(t, path); return c }())
-			return b.cookies[0].Value
+		"a pairing, not a code": func() string {
+			c, _ := mustCode(t, path)
+			b, _ := redeem(t, h, c)
+			return b.pairing + "." + b.key
 		}(),
 	} {
 		if _, status := redeem(t, h, code); status != http.StatusUnauthorized {
@@ -164,20 +231,20 @@ func TestCodesAreRefused(t *testing.T) {
 }
 
 func TestReplacingOrDeletingTheSecretEndsEveryPairing(t *testing.T) {
-	path, _, h := setup(t)
+	path, p, h := setup(t)
 	code, _ := mustCode(t, path)
 	b, _ := redeem(t, h, code)
 
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if got := gate(h, b.request(http.MethodPost)); got != http.StatusUnauthorized {
+	if got := gate(h, b.allow(p)); got != http.StatusUnauthorized {
 		t.Fatalf("gate = %d without a secret file", got)
 	}
 	if _, err := EnsureSecret(path); err != nil {
 		t.Fatal(err)
 	}
-	if got := gate(h, b.request(http.MethodPost)); got != http.StatusUnauthorized {
+	if got := gate(h, b.allow(p)); got != http.StatusUnauthorized {
 		t.Fatalf("gate = %d after the secret was replaced", got)
 	}
 }
@@ -187,28 +254,17 @@ func TestAPairingExpires(t *testing.T) {
 	code, _ := mustCode(t, path)
 	b, _ := redeem(t, h, code)
 	p.now = func() time.Time { return time.Now().Add(pairingTTL + time.Second) }
-	if got := gate(h, b.request(http.MethodPost)); got != http.StatusUnauthorized {
+	if got := gate(h, b.allow(p)); got != http.StatusUnauthorized {
 		t.Fatalf("gate = %d a year later", got)
 	}
 }
 
 func TestALoginNeedsNoPairing(t *testing.T) {
-	if got := gate(NewHandler(nil, true), browser{}.request(http.MethodPost)); got != http.StatusNoContent {
+	if got := gate(NewHandler(nil, true), respond("", allowX)); got != http.StatusNoContent {
 		t.Fatalf("gate = %d with a login", got)
 	}
-	if got := gate(NewHandler(nil, false), browser{}.request(http.MethodPost)); got != http.StatusUnauthorized {
+	if got := gate(NewHandler(nil, false), respond("", allowX)); got != http.StatusUnauthorized {
 		t.Fatalf("gate = %d without a login and without a pairer", got)
-	}
-}
-
-func TestTheCookieIsSecureOverHTTPS(t *testing.T) {
-	path, p, _ := setup(t)
-	code, _ := mustCode(t, path)
-	r := httptest.NewRequest(http.MethodPost, "http://kontor.example/api/pairing", nil)
-	r.Header.Set("Origin", "https://kontor.example")
-	c, _, err := p.pair(r, code)
-	if err != nil || !c.Secure {
-		t.Fatalf("cookie = %+v, err = %v", c, err)
 	}
 }
 
@@ -246,7 +302,7 @@ func TestACodeForAnotherPortIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, status := redeem(t, h, code); status != http.StatusUnauthorized || len(b.cookies) != 0 {
-		t.Fatalf("redeem = %d, cookies %v", status, b.cookies)
+	if b, status := redeem(t, h, code); status != http.StatusUnauthorized || b.key != "" {
+		t.Fatalf("redeem = %d", status)
 	}
 }

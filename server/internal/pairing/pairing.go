@@ -6,11 +6,18 @@
 // and the network does not have is a file in the user's home directory: the
 // pairing secret. `kontor open` and the desktop app read it, mint a short-lived
 // single-use code and hand it to the user's browser, which swaps it here for a
-// long-lived pairing.
+// key of its own.
 //
 // The secret never travels: codes are minted by whoever can read the file, not
 // requested from the server, and the server re-reads the file on every check,
 // so replacing or deleting it ends every pairing at once.
+//
+// Neither does the browser's key after that first answer. Another program can
+// hold Kontor's port while Kontor is down, and an open page keeps talking to it,
+// so the page only ever sends a proof: an HMAC with its key over the nonce of
+// this server's run, the method and path, and the body with the request's id and
+// the decision. Such a proof opens nothing else, nothing after a restart, and
+// nothing twice, because a request is answered once.
 package pairing
 
 import (
@@ -21,6 +28,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -38,14 +46,9 @@ const (
 	// neither to the server nor in a Referer.
 	FragmentKey = "pair"
 
-	// TokenHeader carries the second half of a pairing. The cookie alone is not
-	// enough: cookies ignore the port, so the user opening an agent's dev server
-	// on another local port would hand that server the cookie. The token lives in
-	// the page's own storage, which is bound to scheme, host and port.
-	TokenHeader = "X-Kontor-Pairing" //nolint:gosec // G101: a header name, not a credential
+	// ProofHeader carries "<pairing>.<proof>".
+	ProofHeader = "X-Kontor-Pairing"
 
-	cookiePrefix = "kontor_pairing_"
-	// pairingTTL stays under the 400 days browsers cap a cookie at.
 	pairingTTL = 365 * 24 * time.Hour
 	// clockSlack allows for a container clock that runs slightly behind the host's.
 	clockSlack = 5 * time.Second
@@ -67,6 +70,9 @@ var (
 	// program waiting on the port the user opened by mistake could otherwise pass
 	// the code on to the real one.
 	ErrPort = errors.New("this link is for another port than the one Kontor listens on")
+	// ErrLocalhost: Kontor listens on 127.0.0.1 only, and a browser may try [::1]
+	// first for "localhost", where any local program can listen.
+	ErrLocalhost = errors.New("open Kontor as 127.0.0.1, not as localhost")
 )
 
 // SecretPath is where the pairing secret of the current user lives.
@@ -152,6 +158,7 @@ func NewCode(path, port string) (code, nonce string, err error) {
 type Pairer struct {
 	path    string
 	port    string
+	nonce   string // of this run; part of every proof
 	started time.Time
 	now     func() time.Time
 
@@ -163,7 +170,7 @@ type Pairer struct {
 
 // New returns a Pairer for the secret at path and the port this server listens on.
 func New(path, port string) *Pairer {
-	return &Pairer{path: path, port: port, started: time.Now(), now: time.Now, used: map[string]time.Time{}}
+	return &Pairer{path: path, port: port, nonce: rand.Text(), started: time.Now(), now: time.Now, used: map[string]time.Time{}}
 }
 
 // redeem spends a code. A code older than this process is refused even within
@@ -213,69 +220,73 @@ func (p *Pairer) Redeemed(nonce string) bool {
 	return ok
 }
 
-// Paired reports whether r comes from a paired browser: a valid cookie and the
-// page token that was issued with it.
-func (p *Pairer) Paired(r *http.Request) bool {
-	if p == nil {
+// Paired reports whether r, with this body, was sent by a paired browser.
+func (p *Pairer) Paired(r *http.Request, body []byte) bool {
+	if p == nil || isLocalhost(r) {
 		return false
 	}
-	cookie, err := r.Cookie(cookieName(r))
-	if err != nil {
+	header := r.Header.Get(ProofHeader)
+	i := strings.LastIndexByte(header, '.')
+	if i < 0 {
 		return false
 	}
+	pairing, proof := header[:i], header[i+1:]
 	secret, err := readSecret(p.path)
 	if err != nil {
 		return false
 	}
-	payload, ok := verify(secret, "cookie", cookie.Value)
-	if !ok {
+	want := mac(mac(secret, "page", pairing), "proof", p.nonce+"\n"+r.Method+" "+r.URL.Path+"\n"+string(body))
+	if !hmac.Equal([]byte(proof), []byte(want)) {
 		return false
 	}
-	_, exp, _ := strings.Cut(payload, ".")
-	unix, err := strconv.ParseInt(exp, 10, 64)
+	// The proof covers the pairing too, its key is derived from it.
+	fields := strings.Split(pairing, ".")
+	if len(fields) != 3 || fields[2] != p.port {
+		return false
+	}
+	unix, err := strconv.ParseInt(fields[1], 10, 64)
 	if err != nil || !p.now().Before(time.Unix(unix, 0)) {
-		return false
-	}
-	if !hmac.Equal([]byte(r.Header.Get(TokenHeader)), []byte(mac(secret, "page", payload))) {
 		return false
 	}
 	p.seen.Store(true)
 	return true
 }
 
+// Nonce is new with every start of the server, and no secret.
+func (p *Pairer) Nonce() string {
+	if p == nil {
+		return ""
+	}
+	return p.nonce
+}
+
 // Seen reports whether a paired browser has shown up since this server started,
 // so that nothing waits for an answer nobody can give.
 func (p *Pairer) Seen() bool { return p != nil && p.seen.Load() }
 
-// pair turns a code into a cookie and the page token that goes with it.
-func (p *Pairer) pair(r *http.Request, code string) (*http.Cookie, string, error) {
+// pair turns a code into a pairing, "<id>.<expiry>.<port>", and its key. The
+// port keeps a program that holds it from passing a proof on to another Kontor
+// of this user.
+func (p *Pairer) pair(r *http.Request, code string) (pairing, key string, err error) {
 	if p == nil {
-		return nil, "", ErrCode
+		return "", "", ErrCode
+	}
+	if isLocalhost(r) {
+		return "", "", ErrLocalhost
 	}
 	secret, err := readSecret(p.path)
 	if err != nil {
-		return nil, "", ErrCode
+		return "", "", ErrCode
 	}
 	id, err := randomHex(16)
 	if err != nil {
-		return nil, "", err
+		return "", "", err
 	}
 	if err := p.redeem(secret, code); err != nil {
-		return nil, "", err
+		return "", "", err
 	}
-	payload := id + "." + strconv.FormatInt(p.now().Add(pairingTTL).Unix(), 10)
-	return &http.Cookie{ //nolint:gosec // G124: Secure is set over https; plain http on loopback could not store it
-		Name:     cookieName(r),
-		Value:    payload + "." + mac(secret, "cookie", payload),
-		Path:     "/api",
-		MaxAge:   int(pairingTTL / time.Second),
-		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
-		// By the scheme the browser used, not by the bind address: a container
-		// binds 0.0.0.0 behind a plain-http loopback port, and a Secure cookie
-		// would be dropped there.
-		Secure: r.TLS != nil || strings.HasPrefix(r.Header.Get("Origin"), "https://"),
-	}, mac(secret, "page", payload), nil
+	pairing = id + "." + strconv.FormatInt(p.now().Add(pairingTTL).Unix(), 10) + "." + p.port
+	return pairing, mac(secret, "page", pairing), nil
 }
 
 // SignDecision proves to the hook script that a decision comes from the Kontor
@@ -296,14 +307,8 @@ func (p *Pairer) SignDecision(nonce string, request, decision []byte) (string, e
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// cookieName carries the port because cookies do not: two instances on one
-// machine would otherwise overwrite each other's pairing.
-func cookieName(r *http.Request) string {
-	_, port, ok := strings.Cut(r.Host[strings.LastIndexByte(r.Host, ']')+1:], ":")
-	if !ok || strings.Trim(port, "0123456789") != "" {
-		port = "default"
-	}
-	return cookiePrefix + port
+func isLocalhost(r *http.Request) bool {
+	return strings.EqualFold((&url.URL{Host: r.Host}).Hostname(), "localhost")
 }
 
 // verify splits "<payload>.<mac>" and returns the payload when the mac matches.

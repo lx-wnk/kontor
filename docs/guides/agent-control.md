@@ -124,7 +124,10 @@ This opens Kontor in your default browser and pairs it for a year. Use
 `kontor open --print` to get the link instead, for another browser or a machine
 without one; it works once, for one minute. Add `--url` when Kontor listens on
 another address than `http://127.0.0.1:13120`. A browser that is not paired shows
-the prompt with the command to run and no buttons. The desktop app pairs itself,
+the prompt with the command to run and no buttons. Use `127.0.0.1`, not
+`localhost`: a page opened as `localhost` cannot be paired and links to the right
+address. Neither can one opened over plain `http` from another machine; that needs
+`https`. The desktop app pairs itself,
 and with a login configured (`auth.mode` = `plugin`) being signed in is enough.
 [Security](security.md#who-may-answer-a-permission-prompt) says what pairing
 protects against and what it does not.
@@ -168,8 +171,10 @@ the bridge cannot parse is treated as a match.
 
 Without an answer the hook says "no decision", never "allow". A dashboard that is
 stopped, slow, or unreachable, a missing secret, a machine without `curl` — every
-one of those leaves you with the terminal prompt you have without the bridge, and
-none of them delays it. Nothing is approved because something failed.
+one of those leaves you with the terminal prompt you have without the bridge.
+Nothing is approved because something failed. Only a background subagent's prompt
+can be late, because it waits for the hook: by up to 30 seconds when Kontor accepts
+the call and then hangs, and not at all when Kontor is stopped.
 
 The hook authenticates with the secret in `~/.claude/kontor-hooks-secret`
 (mode `0600`, generated on first boot). It is deliberately not written into

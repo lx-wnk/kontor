@@ -87,6 +87,7 @@ describe('heldPermission', () => {
 
     await vi.advanceTimersByTimeAsync(500)
     await w.get('[data-testid="held-allow"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
     expect(fetchMock.mock.calls.map(c => [c[0], JSON.parse(c[1].body)])).toEqual([['/api/hooks/permission/respond', { id: 'h2', decision: 'allow' }]])
   })
 
@@ -105,7 +106,9 @@ describe('heldPermission', () => {
     expect(has(w, 'held-deny')).toBe(false)
     expect(has(w, 'held-field')).toBe(true)
     expect(w.get('[data-testid="pairing-hint"]').text()).toContain('Answer it in the terminal')
-    expect(w.get('[data-testid="pairing-command"]').text()).toBe(`kontor open --url ${location.origin}`)
+    // This page's own address is localhost, where nothing is ever paired.
+    expect(w.get('[data-testid="pairing-address"]').attributes('href')).toBe(`http://127.0.0.1:${location.port}`)
+    expect(w.get('[data-testid="pairing-command"]').text()).toBe(`kontor open --url http://127.0.0.1:${location.port}`)
   })
 
   it('says when the answer came too late, without an error', async () => {

@@ -125,11 +125,39 @@ func TestOpenSaysWhatIsWrong(t *testing.T) {
 	}
 }
 
+// A browser may try [::1] first for localhost, where another program can listen
+// and would get the code.
+func TestTheLinkNeverNamesLocalhost(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	cmd := newOpenCmd(&CLIConfig{Host: "http://localhost:4000/"})
+	var out strings.Builder
+	cmd.SetOut(&out)
+	cmd.SetArgs([]string{"--print"})
+	if err := cmd.Execute(); err != nil || !strings.HasPrefix(out.String(), "http://127.0.0.1:4000/#pair=") {
+		t.Fatalf("link = %q, %v", out.String(), err)
+	}
+}
+
+func TestCtrlCLeavesNoPageBehind(t *testing.T) {
+	o := startKontor(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	var page string
+	o.launch = func(target string) error { page = target; cancel(); return nil }
+	if err := o.open(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(page); page == "" || !os.IsNotExist(err) {
+		t.Fatalf("%q was left behind: %v", page, err)
+	}
+}
+
 func TestOpenCommand(t *testing.T) {
 	for addr, want := range map[string]string{
 		"127.0.0.1:13120": "kontor open",
 		"0.0.0.0:13120":   "kontor open",
 		"[::]:4000":       "kontor open --url http://127.0.0.1:4000",
+		"localhost:13120": "kontor open",
+		"localhost:4000":  "kontor open --url http://127.0.0.1:4000",
 	} {
 		if got := OpenCommand(addr); got != want {
 			t.Errorf("OpenCommand(%q) = %q, want %q", addr, got, want)

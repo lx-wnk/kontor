@@ -9,8 +9,10 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"os/signal"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -32,7 +34,7 @@ permission prompts. The pairing lasts a year; deleting
 			if err != nil {
 				return err
 			}
-			o := opener{base: strings.TrimRight(cfg.Host, "/"), secret: path, launch: launchBrowser}
+			o := opener{base: noLocalhost(strings.TrimRight(cfg.Host, "/")), secret: path, launch: launchBrowser}
 			if printOnly {
 				link, err := o.link()
 				if err == nil {
@@ -40,7 +42,10 @@ permission prompts. The pairing lasts a year; deleting
 				}
 				return err
 			}
-			return o.open(cmd.Context())
+			// Ctrl-C while waiting must still remove the page that holds the code.
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			return o.open(ctx)
 		},
 	}
 	cmd.Flags().BoolVar(&printOnly, "print", false, "print the link instead of opening it; it works once, for one minute")
@@ -54,10 +59,22 @@ func OpenCommand(addr string) string {
 			addr = "127.0.0.1:" + port
 		}
 	}
-	if base := "http://" + addr; base != defaultHost {
+	if base := noLocalhost("http://" + addr); base != defaultHost {
 		return "kontor open --url " + base
 	}
 	return "kontor open"
+}
+
+// noLocalhost names 127.0.0.1 where base says localhost. Kontor listens on
+// 127.0.0.1 only, and a browser that tries [::1] first would hand the code to
+// whatever program listens there. The server refuses a pairing under localhost.
+func noLocalhost(base string) string {
+	u, err := url.Parse(base)
+	if err != nil || !strings.EqualFold(u.Hostname(), "localhost") {
+		return base
+	}
+	u.Host = "127.0.0.1" + u.Host[len("localhost"):]
+	return u.String()
 }
 
 type opener struct {

@@ -51,7 +51,8 @@ Then, in a second terminal, run `kontor open`. It opens **http://127.0.0.1:13120
 and pairs that browser, so that it may answer permission prompts. Opening the address by hand works
 too; that browser then shows prompts without being able to answer them. If Kontor runs as a service
 (systemd, launchd), run `kontor open` as the same user in any terminal; `kontor open --print` prints
-the link instead, for another browser.
+the link instead, for another browser. A browser can only be paired at `127.0.0.1` or over `https`,
+not at `localhost`.
 
 To pin a specific version or choose a different install dir:
 

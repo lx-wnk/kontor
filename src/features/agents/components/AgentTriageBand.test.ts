@@ -417,6 +417,7 @@ describe('agentTriageBand capability decisions', () => {
 
     const wrapper = mountWithDecisions([capabilityDecision({ id: 'cap-42' })])
     await wrapper.get('[data-testid="capability-decision-allow"]').trigger('click')
+    await flushPromises()
 
     expect(calls).toEqual([{ url: '/api/capabilities/decisions/respond', body: { id: 'cap-42', decision: 'allow' } }])
     vi.unstubAllGlobals()
@@ -431,6 +432,7 @@ describe('agentTriageBand capability decisions', () => {
 
     const wrapper = mountWithDecisions([capabilityDecision({ id: 'cap-43' })])
     await wrapper.get('[data-testid="capability-decision-deny"]').trigger('click')
+    await flushPromises()
 
     expect(calls).toEqual([{ url: '/api/capabilities/decisions/respond', body: { id: 'cap-43', decision: 'deny' } }])
     vi.unstubAllGlobals()
@@ -450,6 +452,7 @@ describe('agentTriageBand capability decisions', () => {
     expect(allow.attributes('disabled')).toBeDefined()
     expect(deny.attributes('disabled')).toBeDefined()
 
+    await flushPromises()
     resolveFetch!()
     await flushPromises()
     vi.unstubAllGlobals()

@@ -68,7 +68,7 @@ Set via the `KONTOR_HOOKS_SECRET` environment variable. The secret is **always r
 
 ### Pairing secret
 
-`~/.claude/kontor-pairing-secret` (mode `0600`, generated on first boot) proves that a browser was opened by you, so that it may answer permission prompts without a login. It never leaves your machine; a paired browser keeps a cookie and a token derived from it for a year. Deleting the file ends every pairing.
+`~/.claude/kontor-pairing-secret` (mode `0600`, generated on first boot) proves that a browser was opened by you, so that it may answer permission prompts without a login. It never leaves your machine; a paired browser keeps a key derived from it in its IndexedDB, valid for a year, and sends only one-time proofs made with it. Deleting the file ends every pairing.
 
 ### VAPID private key
 
