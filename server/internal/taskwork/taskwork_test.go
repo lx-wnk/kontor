@@ -59,7 +59,7 @@ func newTask(t *testing.T) (task *ent.Task, base, head string) {
 	git(t, repo, "init", "-b", "main")
 	base = commit(t, repo, "first.txt")
 	wt := filepath.Join(t.TempDir(), "wt")
-	if out, err := worktree.NewRunner().AddWithNewBranch(context.Background(), repo, "feat/task", wt); err != nil {
+	if out, err := worktree.NewRunner().AddWithNewBranch(context.Background(), repo, "feat/task", wt, "1"); err != nil {
 		t.Fatalf("add worktree: %s: %v", out, err)
 	}
 	head = commit(t, wt, "work.txt")
@@ -91,6 +91,7 @@ func TestResolve_Worktree(t *testing.T) {
 	write(t, wt, "work.txt", "changed")
 	write(t, wt, "dir/ü -x.txt", "new")
 	write(t, wt, "node_modules/p.js", "new")
+	write(t, wt, "web/node_modules/q/r.js", "new")
 	index := git(t, wt, "rev-parse", "--git-path", "index")
 	before, err := os.ReadFile(index)
 	if err != nil {
@@ -101,7 +102,7 @@ func TestResolve_Worktree(t *testing.T) {
 	if w.Dir != wt || !w.HasWorktree || w.Branch != "feat/task" || !w.CreatedByKontor || w.Target != "main" || w.BaseSHA != base || w.HeadSHA != head {
 		t.Errorf("work = %+v", w)
 	}
-	if want := []string{"work.txt", "dir/ü -x.txt", "node_modules/p.js"}; !slices.Equal(w.Dirty, want) || w.DirtyCount != 3 {
+	if want := []string{"work.txt", "dir/ü -x.txt"}; !slices.Equal(w.Dirty, want) || w.DirtyCount != 2 {
 		t.Errorf("dirty = %q (%d), want %q", w.Dirty, w.DirtyCount, want)
 	}
 	if got := git(t, wt, "-c", "core.quotePath=false", "diff", "--name-only", base, w.Revision); got != "dir/ü -x.txt\nwork.txt" {
@@ -113,6 +114,16 @@ func TestResolve_Worktree(t *testing.T) {
 	}
 	if !bytes.Equal(before, after) {
 		t.Error("the real index was written")
+	}
+}
+
+func TestResolve_TrackedFileUnderNodeModulesIsDirty(t *testing.T) {
+	task, _, _ := newTask(t)
+	wt := *task.WorktreePath
+	commit(t, wt, "node_modules/patched.js")
+	write(t, wt, "node_modules/patched.js", "changed")
+	if w := resolve(t, task); !slices.Equal(w.Dirty, []string{"node_modules/patched.js"}) || w.DirtyCount != 1 {
+		t.Errorf("dirty = %q (%d)", w.Dirty, w.DirtyCount)
 	}
 }
 
@@ -169,11 +180,27 @@ func TestResolve_CreatedByKontor(t *testing.T) {
 			t.Errorf("work = %+v, want target main and not Kontor's", w)
 		}
 	})
+	t.Run("made for another task", func(t *testing.T) {
+		task, _, _ := newTask(t)
+		removeWorktree(t, task)
+		source := "feat/task"
+		onIt := &ent.Task{ID: "2", Slug: "second", Kind: "pipeline", CurrentStage: "done", Cwd: task.Cwd, SourceBranch: &source}
+		sameSlug := *task
+		sameSlug.ID = "3"
+		for _, other := range []*ent.Task{onIt, &sameSlug} {
+			if resolve(t, other).CreatedByKontor {
+				t.Errorf("task %s may delete the branch of task %s", other.ID, task.ID)
+			}
+		}
+		if !resolve(t, task).CreatedByKontor {
+			t.Error("the first task lost its branch")
+		}
+	})
 	t.Run("forked from a detached HEAD", func(t *testing.T) {
 		task, _, _ := newTask(t)
 		git(t, task.Cwd, "checkout", "--detach")
 		wt := filepath.Join(t.TempDir(), "wt")
-		if out, err := worktree.NewRunner().AddWithNewBranch(context.Background(), task.Cwd, "feat/detached", wt); err != nil {
+		if out, err := worktree.NewRunner().AddWithNewBranch(context.Background(), task.Cwd, "feat/detached", wt, task.ID); err != nil {
 			t.Fatalf("add worktree: %s: %v", out, err)
 		}
 		task.Slug, task.WorktreePath = "detached", &wt
@@ -282,6 +309,22 @@ func TestResolve_NoWork(t *testing.T) {
 		if w, err := taskwork.Resolve(context.Background(), task); !errors.Is(err, taskwork.ErrNoWork) {
 			t.Errorf("%s: got %+v, %v, want ErrNoWork", name, w, err)
 		}
+	}
+}
+
+func TestResolve_TargetThatNoLongerExists(t *testing.T) {
+	task, base, _ := newTask(t)
+	git(t, task.Cwd, "update-ref", "refs/remotes/origin/main", base)
+	git(t, task.Cwd, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	git(t, task.Cwd, "config", "branch.feat/task.gh-merge-base", "deleted")
+	if w := resolve(t, task); w.Target != "main" || w.BaseSHA != base {
+		t.Errorf("dead fork record: target %q, base %q, want main", w.Target, w.BaseSHA)
+	}
+	// A choice of the user is not replaced silently.
+	chosen := "typo"
+	task.TargetBranch = &chosen
+	if w := resolve(t, task); w.Target != "typo" || w.BaseSHA != "" {
+		t.Errorf("chosen target: target %q, base %q, want typo without a base", w.Target, w.BaseSHA)
 	}
 }
 

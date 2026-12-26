@@ -105,7 +105,7 @@ func Restore(ctx context.Context, repoDir, worktreePath, treeSHA string) error {
 		return fmt.Errorf("restore: ls-files: %s: %w", presentOut, err)
 	}
 	for f := range strings.SplitSeq(presentOut, "\x00") {
-		if !keep[f] && !inSkippedDir(f) {
+		if !keep[f] && !inSkippedDir(f) && !behindSymlink(worktreePath, f) {
 			_ = os.Remove(filepath.Join(worktreePath, f))
 		}
 	}
@@ -129,6 +129,17 @@ func Restore(ctx context.Context, repoDir, worktreePath, treeSHA string) error {
 		return fmt.Errorf("restore: checkout-index: %s: %w", out, err)
 	}
 	return nil
+}
+
+// behindSymlink reports whether a folder on the way to path is a symlink. Git still
+// lists the files that were tracked there, but what is there now lies elsewhere.
+func behindSymlink(worktreePath, path string) bool {
+	for dir := filepath.Dir(path); dir != "."; dir = filepath.Dir(dir) {
+		if info, err := os.Lstat(filepath.Join(worktreePath, dir)); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func inSkippedDir(path string) bool {
@@ -257,12 +268,17 @@ func tempIndexFile() (string, error) {
 	return path, nil
 }
 
+// runGit returns git's stdout, or all it printed when it failed.
 func runGit(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	cmd.Env = env
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+	var stdout, stderr strings.Builder
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return stderr.String() + stdout.String(), err
+	}
+	return stdout.String(), nil
 }
 
 func splitLines(s string) []string {

@@ -88,8 +88,14 @@ func Check(ctx context.Context, t *ent.Task, w *Work, busy bool) Blockers {
 		rest = unavailable("This work was already merged into %s.", landing.Target)
 	case t.CurrentStage != "done" && t.CurrentStage != "cancelled":
 		rest = unavailable("This task has not finished yet.")
+	case (w == nil || !w.HasWorktree) && worktreeFolderLeft(t):
+		// Its files are not in what Kontor shows, and nobody may take them for saved.
+		rest = unavailable("%s is still there, but it is no longer a git worktree. Save what you need from it, then move or delete it.", *t.WorktreePath)
 	case w == nil:
 		rest = unavailable("This task has no branch of its own.")
+		if branch := OwnBranch(t); branch != "" {
+			rest = unavailable("The branch %s does not exist.", branch)
+		}
 	default:
 		rest = branchBlocker(t, w)
 	}
@@ -104,9 +110,20 @@ func Check(ctx context.Context, t *ent.Task, w *Work, busy bool) Blockers {
 		b.PullRequest = b.Merge
 		return b
 	}
-	b.Merge = mergeBlocker(ctx, t, w)
-	b.PullRequest = pullRequestBlocker(ctx, t, w)
+	state := stateBlocker(ctx, w)
+	b.Merge = mergeBlocker(ctx, t, w, state)
+	b.PullRequest = pullRequestBlocker(ctx, t, w, state)
 	return b
+}
+
+// worktreeFolderLeft reports whether something is at the worktree's path. A
+// failing look at it counts as yes: it does not show that the folder is gone.
+func worktreeFolderLeft(t *ent.Task) bool {
+	if t.WorktreePath == nil || *t.WorktreePath == "" {
+		return false
+	}
+	_, err := os.Lstat(*t.WorktreePath)
+	return !errors.Is(err, os.ErrNotExist)
 }
 
 func followUpBlocker(t *ent.Task) *Refusal {
@@ -132,23 +149,39 @@ func branchBlocker(t *ent.Task, w *Work) *Refusal {
 	}
 }
 
-func dirtyBlocker(w *Work) *Refusal {
-	if w.DirtyCount == 0 {
-		return nil
+// stateBlocker says what keeps the work itself from leaving the worktree.
+func stateBlocker(ctx context.Context, w *Work) *Refusal {
+	if w.DirtyCount > 0 {
+		return &Refusal{Code: CodeDirtyWorktree, Files: w.Dirty,
+			Message: fmt.Sprintf("The worktree has %s. Commit or remove them first.", plural(w.DirtyCount, "uncommitted file"))}
 	}
-	return &Refusal{Code: CodeDirtyWorktree, Files: w.Dirty,
-		Message: fmt.Sprintf("The worktree has %s. Commit or remove them first.", plural(w.DirtyCount, "uncommitted file"))}
+	pointers, err := undeclaredPointers(ctx, w)
+	if err != nil {
+		return checkFailed(err)
+	}
+	if len(pointers) > 0 {
+		return &Refusal{Code: CodeNestedRepo, Files: pointers,
+			Message: fmt.Sprintf("The commits point to another git repository in %s, which only this worktree has. Take it out of the branch or add it as a submodule first.", strings.Join(pointers, ", "))}
+	}
+	return nil
 }
 
-func mergeBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
+func mergeBlocker(ctx context.Context, t *ent.Task, w *Work, state *Refusal) *Refusal {
 	if hasPullRequest(t) {
 		return unavailable("This task has a pull request. Merge it on GitHub.")
 	}
-	if r := dirtyBlocker(w); r != nil {
-		return r
+	if state != nil {
+		return state
 	}
 	if w.Target == "" {
 		return unavailable("Kontor does not know which branch this work should go into. Set a target branch on the task.")
+	}
+	reason, err := w.NoBaseReason(ctx)
+	if err != nil {
+		return checkFailed(err)
+	}
+	if reason != "" {
+		return unavailable("%s", reason)
 	}
 
 	operation, err := operationInProgress(ctx, t.Cwd)
@@ -165,7 +198,7 @@ func mergeBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
 	if branch != w.Target {
 		return &Refusal{Code: CodeWrongBranch, Message: fmt.Sprintf("Switch %s to %s first.", t.Cwd, w.Target)}
 	}
-	changed, err := changedPaths(ctx, t.Cwd, "--untracked-files=no")
+	changed, err := changedPaths(ctx, t.Cwd, "--untracked-files=no", "--ignore-submodules=none")
 	if err != nil {
 		return checkFailed(err)
 	}
@@ -173,15 +206,12 @@ func mergeBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
 		return &Refusal{Code: CodeDirtyCheckout, Files: changed[:min(len(changed), maxDirtyPaths)],
 			Message: fmt.Sprintf("%s has %s. Commit or stash them first.", t.Cwd, plural(len(changed), "uncommitted change"))}
 	}
-	if w.BaseSHA == "" {
-		return unavailable("%s and %s have no common history.", w.Branch, w.Target)
-	}
 	return nil
 }
 
-func pullRequestBlocker(ctx context.Context, t *ent.Task, w *Work) *Refusal {
-	if r := dirtyBlocker(w); r != nil {
-		return r
+func pullRequestBlocker(ctx context.Context, t *ent.Task, w *Work, state *Refusal) *Refusal {
+	if state != nil {
+		return state
 	}
 	origin, err := lookup(ctx, w.Dir, "config", "--get", "remote.origin.url")
 	if err != nil {

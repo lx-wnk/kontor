@@ -60,6 +60,9 @@ func TestAvailability(t *testing.T) {
 		}, followUp: "git branch feat/task-restored refs/", merge: "git branch", pullRequest: "git branch", discard: "git branch"},
 		{name: "uncommitted file", arrange: func(t *testing.T, task *ent.Task, _, _ string) { write(t, *task.WorktreePath, "new.txt", "1") },
 			enabled: followUp | discard, merge: "has 1 uncommitted file.", pullRequest: "has 1 uncommitted file."},
+		{name: "installed packages", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			write(t, *task.WorktreePath, "node_modules/p.js", "1")
+		}, enabled: followUp | merge | pullRequest | discard},
 		{name: "worktree on another branch", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			git(t, *task.WorktreePath, "checkout", "-b", "other")
 		}, enabled: followUp, merge: "on other, not on the task's branch feat/task", pullRequest: "on other", discard: "on other"},
@@ -89,11 +92,18 @@ func TestAvailability(t *testing.T) {
 			git(t, task.Cwd, "checkout", "--orphan", orphan)
 			git(t, task.Cwd, "commit", "-m", "orphan")
 		}, enabled: followUp | pullRequest | discard, merge: "no common history"},
+		{name: "target that does not exist", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			typo := "typo"
+			task.TargetBranch = &typo
+		}, enabled: followUp | pullRequest | discard, merge: "The target branch typo does not exist."},
 		{name: "project folder on another branch", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			git(t, task.Cwd, "checkout", "-b", "mine")
 		}, enabled: followUp | pullRequest | discard, merge: "repo to main first"},
 		{name: "changes in the project folder", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			write(t, task.Cwd, "first.txt", "mine")
+		}, enabled: followUp | pullRequest | discard, merge: "has 1 uncommitted change."},
+		{name: "ignored submodule moved in the project folder", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			addSubmodule(t, task.Cwd)
 		}, enabled: followUp | pullRequest | discard, merge: "has 1 uncommitted change."},
 		{name: "untracked file in the project folder", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
 			write(t, task.Cwd, "mine.txt", "mine")
@@ -121,7 +131,37 @@ func TestAvailability(t *testing.T) {
 			git(t, nested, "commit", "-m", "x")
 			git(t, *task.WorktreePath, "add", "-A")
 			git(t, *task.WorktreePath, "commit", "-m", "pointer")
-		}, enabled: followUp | merge | pullRequest, discard: "another git repository in nested."},
+		}, enabled: followUp, merge: "point to another git repository in nested, which", pullRequest: "point to another git repository in nested, which", discard: "another git repository in nested."},
+		{name: "pointer already in the target", arrange: func(t *testing.T, task *ent.Task, base, _ string) {
+			git(t, *task.WorktreePath, "update-index", "--add", "--cacheinfo", "160000,"+base+",old")
+			git(t, *task.WorktreePath, "commit", "-m", "pointer")
+			git(t, task.Cwd, "merge", "--ff-only", "feat/task")
+			commit(t, *task.WorktreePath, "more.txt")
+			if err := os.Mkdir(filepath.Join(*task.WorktreePath, "old"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}, enabled: followUp | merge | pullRequest | discard},
+		{name: "declared submodule", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			lib := addSubmodule(t, *task.WorktreePath)
+			git(t, *task.WorktreePath, "update-index", "--cacheinfo", "160000,"+git(t, lib, "rev-parse", "HEAD")+",lib")
+			git(t, *task.WorktreePath, "commit", "-m", "move submodule")
+		}, enabled: followUp | merge | pullRequest, discard: "another git repository in lib."},
+		{name: "worktree folder without .git", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			if err := os.Remove(filepath.Join(*task.WorktreePath, ".git")); err != nil {
+				t.Fatal(err)
+			}
+		}, enabled: followUp, merge: "/wt is still there, but it is no longer a git worktree", pullRequest: "/wt is still there", discard: "/wt is still there"},
+		{name: "worktree git no longer knows", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			if err := os.RemoveAll(filepath.Join(task.Cwd, ".git", "worktrees")); err != nil {
+				t.Fatal(err)
+			}
+		}, enabled: followUp, merge: "/wt is still there", pullRequest: "/wt is still there", discard: "/wt is still there"},
+		{name: "worktree and branch gone", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
+			removeWorktree(t, task)
+			git(t, task.Cwd, "branch", "-D", "feat/task")
+			source := "feat/task"
+			task.SourceBranch, task.WorktreePath = &source, nil
+		}, enabled: followUp, merge: "The branch feat/task does not exist", pullRequest: "The branch feat/task does not exist", discard: "The branch feat/task does not exist"},
 		{name: "worktree gone", arrange: func(t *testing.T, task *ent.Task, _, _ string) { removeWorktree(t, task) },
 			enabled: followUp | merge | pullRequest | discard},
 		{name: "worktree folder deleted by hand", arrange: func(t *testing.T, task *ent.Task, _, _ string) {
