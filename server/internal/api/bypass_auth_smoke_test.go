@@ -60,7 +60,7 @@ func (noopOrchestrator) ProgressTask(_ context.Context, _ string, _ *pipeline.Pr
 func (noopOrchestrator) ResumeFromUser(_ context.Context, _ string, _ string) (*ent.StageRun, error) {
 	return nil, nil
 }
-func (noopOrchestrator) StopTask(context.Context, string) error { return nil }
+func (noopOrchestrator) StopTask(context.Context, string) error                   { return nil }
 func (noopOrchestrator) NotifyTaskTerminated(_ context.Context, _, _ string)      {}
 func (noopOrchestrator) InvalidateConfigCache()                                   {}
 func (noopOrchestrator) ClearStalePendingPermissions(_ context.Context, _ string) {}
