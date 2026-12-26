@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import type { ChangedFile, TaskChanges, TaskFilePatch } from '@/features/pipeline/taskWork'
+import type { ChangedFile, TaskChanges, TaskFilePatch, TaskWorkAction } from '@/features/pipeline/taskWork'
 import type { PipelineTask } from '@/types'
 import { parsePatch } from 'diff'
 import { ref, shallowRef, watch } from 'vue'
@@ -53,6 +53,9 @@ export async function fetchFilePatch(
     throw new Error(await readErrorMessage(res, `HTTP ${res.status}`))
   return await res.json() as TaskFilePatch
 }
+
+/** The action under way per task ID. Kept here because a push outlives the dialog it was started in. */
+export const runningActions = ref(new Map<string, TaskWorkAction>())
 
 /** What a task changed and what can be done with it. Read while `needed`, and again whenever the task moves on. */
 export function useTaskChanges(task: Ref<PipelineTask | null>, needed: () => boolean) {

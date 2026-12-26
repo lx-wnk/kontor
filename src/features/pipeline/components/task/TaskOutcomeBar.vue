@@ -9,7 +9,7 @@ import { postDecision, usePairing } from '@/composables/usePairing'
 import { toast } from '@/composables/useToast'
 import { useInjectedTask, useInjectedTaskDetails, useInjectedTaskWork } from '@/features/pipeline/composables/taskModalContext'
 import { textOf } from '@/features/pipeline/composables/useLineComments'
-import { commitCount } from '@/features/pipeline/composables/useTaskChanges'
+import { commitCount, runningActions } from '@/features/pipeline/composables/useTaskChanges'
 import { refreshTask } from '@/features/pipeline/composables/useTasks'
 import { errorMessage } from '@/utils/errorMessage'
 import { formatDateTime } from '@/utils/format'
@@ -71,7 +71,7 @@ const reasons = computed(() => {
 })
 const describedBy = (name: TaskWorkAction) => reasons.value.find(r => r.names.includes(name))?.id
 
-const running = ref<TaskWorkAction | null>(null)
+const running = computed(() => runningActions.value.get(taskId))
 // A message begun earlier is shown again, not left behind unseen.
 const openedPanel = ref<'followUp' | 'discard' | null>(comments.drafts.value.message ? 'followUp' : null)
 /** The open panel, as long as its action is there to be used. */
@@ -104,7 +104,7 @@ function fail(code: string, message: string, files: string[] = []): void {
 async function run(name: TaskWorkAction, send: () => Promise<Response>): Promise<Answer | null> {
   if (running.value)
     return null
-  running.value = name
+  runningActions.value.set(taskId, name)
   failure.value = null
   try {
     const res = await send()
@@ -126,7 +126,7 @@ async function run(name: TaskWorkAction, send: () => Promise<Response>): Promise
     fail('', `No answer from Kontor: ${errorMessage(e)}`)
   }
   finally {
-    running.value = null
+    runningActions.value.delete(taskId)
   }
   // Refused, or cut off with the action possibly done: either way what is on screen may be outdated.
   void load()

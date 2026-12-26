@@ -719,3 +719,22 @@ describe('a message begun earlier', () => {
     expect(w.get('[data-testid="action-reason"]').element.parentElement!.className).not.toContain('hidden')
   })
 })
+
+describe('an action still under way', () => {
+  it('keeps everything off when the dialog is opened again', async () => {
+    let finish!: (r: Response) => void
+    posts['pull-request'] = () => new Promise<Response>(resolve => finish = resolve)
+    const w = await open()
+    await click(w, 'Open pull request')
+    await w.setProps({ task: null })
+    await w.setProps({ task })
+    await flushPromises()
+    expect(w.get('[role="status"]').text()).toContain('Pushing the branch')
+    expect(w.findAll('[data-testid="task-outcome-bar"] button').every(b => b.attributes('disabled') !== undefined)).toBe(true)
+
+    finish(Response.json(task))
+    await flushPromises()
+    expect(w.find('[role="status"]').exists()).toBe(false)
+    expect(button(w, 'Merge into main')!.attributes('disabled')).toBeUndefined()
+  })
+})
