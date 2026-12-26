@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/taskwork"
 	"github.com/lx-wnk/kontor/server/internal/worktree"
 )
 
@@ -23,6 +25,11 @@ func SetHookTimeoutForTest(t *testing.T, d time.Duration) {
 // RemoveOldSettingsOfTasksForTest runs that step of the start.
 func (o *PipelineOrchestrator) RemoveOldSettingsOfTasksForTest(ctx context.Context) {
 	o.removeOldSettingsOfTasks(ctx)
+}
+
+// RemoveWorkForTest runs the clean-up at the end of a landing.
+func (o *PipelineOrchestrator) RemoveWorkForTest(ctx context.Context, task *ent.Task, work *taskwork.Work, force bool) []string {
+	return o.removeWork(ctx, task, work, force)
 }
 
 // UseGitFromPathForTest makes the package's git queries run the git that is in PATH now.

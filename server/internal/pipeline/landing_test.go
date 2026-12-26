@@ -851,3 +851,19 @@ func TestLanding_RemovesTheSettingsFileOfAnOlderVersion(t *testing.T) {
 	l.orch.RemoveOldSettingsOfTasksForTest(ctx)
 	require.FileExists(t, filepath.Join(*task.WorktreePath, ".claude/settings.json"))
 }
+
+func TestRemoveWork_KeepsTheWorkOfAReopenedTask(t *testing.T) {
+	ctx := context.Background()
+	l := newLandingLab(t)
+	task := l.task("reopened")
+	work, err := taskwork.Resolve(ctx, task)
+	require.NoError(t, err)
+	stage := "implementation"
+	_, err = l.tasks.Update(ctx, task.ID, repo.UpdateTaskInput{CurrentStage: &stage})
+	require.NoError(t, err)
+
+	kept := l.orch.RemoveWorkForTest(ctx, task, work, true)
+	require.DirExists(t, *task.WorktreePath)
+	require.Equal(t, work.HeadSHA, l.git(l.repoDir, "rev-parse", "refs/heads/"+work.Branch))
+	require.Equal(t, []string{"The branch " + work.Branch + " and its worktree are still there, because the task was reopened."}, kept)
+}

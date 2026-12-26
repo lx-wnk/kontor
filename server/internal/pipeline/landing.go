@@ -286,6 +286,10 @@ func (o *PipelineOrchestrator) removeWork(ctx context.Context, task *ent.Task, w
 	if fresh, err := o.opts.TaskRepo.GetByID(ctx, task.ID); err == nil {
 		task = fresh
 	}
+	// A follow-up can come in between: the end of a run drops the task's mutex, which land may still hold.
+	if !IsTerminalStage(task.CurrentStage) {
+		return []string{fmt.Sprintf("The branch %s and its worktree are still there, because the task was reopened.", work.Branch)}
+	}
 	// Also when the folder is gone: git still counts the branch as checked out there.
 	if task.WorktreePath != nil && *task.WorktreePath != "" {
 		if o.opts.CheckpointerStopFn != nil {
