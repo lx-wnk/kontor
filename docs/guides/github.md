@@ -69,3 +69,40 @@ private, link-local, and CGNAT addresses at connection time — so a GHE host on
 fails to dial, with no clearer error than a failed connection. Widening the shared guard for one
 application was rejected the same way it was for Obsidian's own TLS trust model; the fix, if this is
 ever needed, is a narrow per-client dial policy, not a change to `validation.IsBlockedIP`.
+
+## Merge, publish or discard a finished task
+
+A finished task keeps its branch, and its worktree if work in it is not on `origin`. What happens to it is your
+decision, from a [paired browser](security.md#who-may-answer-a-permission-prompt). None of this needs a token or a
+grant from above: git and the `gh` CLI run as you.
+
+**Merge** creates a merge commit in the project folder and never pushes. The folder has to have the target branch
+checked out, without changes to tracked files and without a merge or rebase in progress; Kontor never switches
+branches there. Your hooks and commit signing run, for at most 10 minutes. On a conflict, a failing hook or a failing
+signature the merge is undone and the folder is as before; if a hook left files behind, Kontor names them and removes
+nothing. Afterwards the worktree goes, and so does the branch if Kontor created it.
+
+**Open pull request** pushes the branch to `origin`, never by force, and opens a draft with `gh`, or updates the one
+that is open. It works with `git.allowPush` off, because that setting governs what agents and the pipeline do unasked.
+If only `gh` fails, the branch stays pushed and you can try again after, for example, `gh auth login`.
+
+Both refuse a worktree with uncommitted files. Ignored files (`.env`, build output) go with the worktree.
+
+**Discard** saves a recovery copy first, with your commits and every uncommitted and untracked file, and removes nothing
+if that fails. Ignored files are **not** in the copy. A branch that existed before the task stays, with the agent's commits; a pushed
+branch and its pull request stay on GitHub. A worktree that contains another git repository, submodules included, is
+refused, because git would save only a pointer to it.
+
+To get discarded work back, run this in the project folder (the task shows the command with its own values):
+
+```bash
+git branch feat/my-task refs/kontor/discarded/my-task-1767225600
+```
+
+Files that were uncommitted come back in one extra commit on top. Recovery copies stay until you delete them; `git gc`
+keeps them, and `git push` does not send them (`git push --mirror` does):
+
+```bash
+git for-each-ref refs/kontor/discarded                                 # list
+git update-ref -d refs/kontor/discarded/my-task-1767225600             # delete one
+```
