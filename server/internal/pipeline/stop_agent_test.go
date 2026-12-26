@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -362,20 +364,27 @@ func TestAgentTaskID(t *testing.T) {
 	pid := startAgentProcess(t, agentScript)
 	token := proc.StartToken(pid)
 	agent := sdk.Agent{PID: pid, SessionID: "sess-1", CWD: "/nowhere"}
+	out, err := exec.Command("pgrep", "-P", strconv.Itoa(pid)).Output()
+	require.NoError(t, err)
+	child, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	require.NoError(t, err)
 
 	cases := map[string]struct {
 		run  repo.UpdateStageRunInput
 		cwd  func(task *ent.Task) string
 		want bool
+		pid  int // the agent's, pid when 0
 	}{
-		"the agent of a running stage":                    {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token}, nil, true},
-		"the agent of a stage waiting for a user":         {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token, Status: ptr("awaiting_user")}, nil, true},
-		"a pid the stage's agent once had":                {repo.UpdateStageRunInput{PID: &pid, PIDStart: ptr("other")}, nil, false},
-		"a stage that has ended":                          {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token, Status: ptr("done")}, nil, false},
-		"a session resumed by hand while its stage waits": {repo.UpdateStageRunInput{SessionID: ptr("sess-1"), Status: ptr("awaiting_user")}, nil, false},
-		"a stage without a pid, by its session":           {repo.UpdateStageRunInput{SessionID: ptr("sess-1")}, nil, true},
-		"a stage without a pid, by its folder":            {repo.UpdateStageRunInput{}, func(task *ent.Task) string { return task.Cwd }, true},
-		"a stage without a pid in another folder":         {repo.UpdateStageRunInput{}, nil, false},
+		"the agent of a running stage":                    {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token}, nil, true, 0},
+		"the agent below the wrapper of a stage":          {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token}, nil, true, child},
+		"a process outside the stage's group":             {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token}, nil, false, os.Getpid()},
+		"the agent of a stage waiting for a user":         {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token, Status: ptr("awaiting_user")}, nil, true, 0},
+		"a pid the stage's agent once had":                {repo.UpdateStageRunInput{PID: &pid, PIDStart: ptr("other")}, nil, false, 0},
+		"a stage that has ended":                          {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token, Status: ptr("done")}, nil, false, 0},
+		"a session resumed by hand while its stage waits": {repo.UpdateStageRunInput{SessionID: ptr("sess-1"), Status: ptr("awaiting_user")}, nil, false, 0},
+		"a stage without a pid, by its session":           {repo.UpdateStageRunInput{SessionID: ptr("sess-1")}, nil, true, 0},
+		"a stage without a pid, by its folder":            {repo.UpdateStageRunInput{}, func(task *ent.Task) string { return task.Cwd }, true, 0},
+		"a stage without a pid in another folder":         {repo.UpdateStageRunInput{}, nil, false, 0},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -387,6 +396,9 @@ func TestAgentTaskID(t *testing.T) {
 				require.NoError(t, err)
 			})
 			a := agent
+			if tc.pid != 0 {
+				a.PID = tc.pid
+			}
 			if tc.cwd != nil {
 				task, err := taskRepo.GetByID(ctx, taskID)
 				require.NoError(t, err)

@@ -47,8 +47,9 @@ func ownsProcess(run *ent.StageRun) bool {
 }
 
 // RunHoldsAgent reports whether pid, a process working in run's session, is the
-// agent run waits for. False for a session somebody resumed by hand: the run has
-// ended by then, or names another process.
+// agent run waits for: the process it started, or one that a wrapper such as npx
+// started in its process group. False for a session somebody resumed by hand: the
+// run has ended by then, or names a process of another group.
 func RunHoldsAgent(run *ent.StageRun, pid int) bool {
 	if terminalStageRunStatuses[run.Status] {
 		return false
@@ -56,7 +57,11 @@ func RunHoldsAgent(run *ent.StageRun, pid int) bool {
 	if run.Pid == nil {
 		return run.Status == "running" // an HTTP or ACP adapter, which records no pid
 	}
-	return *run.Pid == pid
+	if *run.Pid == pid {
+		return true
+	}
+	pgid, err := syscall.Getpgid(pid)
+	return err == nil && pgid == *run.Pid
 }
 
 // AgentTaskID returns the task whose running stage agent works for, "" when it is
