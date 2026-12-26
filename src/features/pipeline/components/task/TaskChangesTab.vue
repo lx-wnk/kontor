@@ -82,7 +82,7 @@ const orphanLabel = (c: DraftComment) => `${c.path}, ${c.side === 'old' ? 'remov
         </p>
       </template>
       <p class="text-fg-mute">
-        Ignored files, and new files under node_modules/, are not listed.
+        Ignored files and untracked files under node_modules are not shown.
       </p>
     </template>
   </section>

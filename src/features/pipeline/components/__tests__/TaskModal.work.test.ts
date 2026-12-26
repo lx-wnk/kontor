@@ -157,6 +157,7 @@ describe('changes tab', () => {
     let w = await open()
     await openChanges(w)
     expect(w.get('[data-testid="task-changes"]').text()).toContain('No changes.')
+    expect(w.get('[data-testid="task-changes"]').text()).toContain('Ignored files and untracked files under node_modules are not shown.')
 
     changes = makeChanges({ truncated: true, files: [{ ...makeChanges().files[0], binary: true }] })
     w = await open()
