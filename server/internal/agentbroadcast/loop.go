@@ -22,9 +22,9 @@ var emptyTrend = []any{}
 // (F-PERF-014)
 var emptyCapabilityDecisions = []sdk.PendingCapabilityDecision{}
 
-// broadcastFrame is the JSON envelope expected by the SSE client.
+// Frame is the JSON envelope expected by the SSE client.
 // Typed struct avoids reflection-based marshaling of map[string]any.
-type broadcastFrame struct {
+type Frame struct {
 	Agents                     []sdk.Agent                     `json:"agents"`
 	Trend                      []any                           `json:"trend"`
 	PendingCapabilityDecisions []sdk.PendingCapabilityDecision `json:"pendingCapabilityDecisions"`
@@ -41,12 +41,18 @@ func MarshalFrame(agents []sdk.Agent, decisions []sdk.PendingCapabilityDecision)
 	if decisions == nil {
 		decisions = emptyCapabilityDecisions
 	}
-	return json.Marshal(broadcastFrame{
+	return json.Marshal(Frame{
 		Agents:                     agents,
 		Trend:                      emptyTrend,
 		PendingCapabilityDecisions: decisions,
 	})
 }
+
+// BackgroundInterval is the scan interval while no client watches but a
+// background subscriber (the notification sender) needs the agents. A held
+// permission, a held question and a terminal prompt arrive through a hook and
+// its own rescan at once; the tick only finds the rest and notices what ended.
+const BackgroundInterval = 10 * time.Second
 
 // BaselineProvider returns the average per-session cost over the past 7 days
 // in USD, used by the agent health score's cost-spike component. A nil provider
@@ -102,7 +108,8 @@ type RunOptions struct {
 // populate the frame's pending-decisions list. It may be nil.
 //
 // Optimisations applied:
-//   - F-PERF-001: Skip scan entirely when SubscriberCount == 0.
+//   - F-PERF-001: Without a client, skip the scan, or scan only every
+//     BackgroundInterval when a background subscriber needs it.
 //   - F-PERF-006: Hash-dedupe frames with FNV-64a; send a heartbeat comment
 //     every 30 s so reverse-proxies do not close idle connections.
 //   - F-PERF-014: emptyTrend is a package-level var, not a per-tick literal.
@@ -114,15 +121,22 @@ func Run(ctx context.Context, opts RunOptions) {
 	defer heartbeat.Stop()
 
 	var lastHash uint64
-	var lastBroadcast time.Time
+	var lastBroadcast, lastScan time.Time
 
 	for {
 		select {
 		case <-ticker.C:
-			// F-PERF-001: no subscribers — skip the expensive scan entirely.
+			// F-PERF-001: no client — the scan is expensive.
 			if opts.Broadcaster.SubscriberCount() == 0 {
-				continue
+				if !opts.Broadcaster.HasBackground() {
+					lastHash = 0 // whoever comes next gets a frame, even an unchanged one
+					continue
+				}
+				if time.Since(lastScan) < BackgroundInterval {
+					continue
+				}
 			}
+			lastScan = time.Now()
 
 			var baselineCost float64
 			if opts.Baseline != nil {
