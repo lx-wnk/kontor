@@ -119,8 +119,8 @@ func TestApplyPermissionHooksRepairsAStalePath(t *testing.T) {
 		if len(entries) != 1 {
 			t.Fatalf("%s has %d entries — repair appended instead of replacing", event, len(entries))
 		}
-		cmd, ours, _ := entryCommand(entries[0], testScript)
-		if !ours || !strings.HasPrefix(cmd, shellQuote(testScript)) {
+		cmd, _ := entries[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)["command"].(string)
+		if !strings.HasPrefix(cmd, shellQuote(testScript)) {
 			t.Fatalf("%s still points at %q", event, cmd)
 		}
 	}
@@ -497,8 +497,8 @@ func TestApplyPermissionHooksReplacesAPreRenameEntry(t *testing.T) {
 		if len(entries) != 1 {
 			t.Fatalf("%s has %d entries — the pre-rename entry was not replaced", event, len(entries))
 		}
-		cmd, ours, _ := entryCommand(entries[0], testScript)
-		if !ours || !strings.HasPrefix(cmd, shellQuote(testScript)) {
+		cmd, _ := entries[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)["command"].(string)
+		if !strings.HasPrefix(cmd, shellQuote(testScript)) {
 			t.Fatalf("%s points at %q, want the renamed script", event, cmd)
 		}
 	}
@@ -1112,5 +1112,52 @@ func TestCheckReportsThePreToolUseInstallAsOutdatedUntilItIsReplaced(t *testing.
 	settings := mustReadSettings(t, settingsPath)
 	if pre := hookCommands(t, settings, "PreToolUse"); !slicesEqual(pre, []string{"/usr/local/bin/my-guard.sh"}) {
 		t.Fatalf("PreToolUse = %q, want only the user's own hook", pre)
+	}
+}
+
+// A user can put a hook of their own next to ours in one entry. It may be what
+// blocks a dangerous call, so neither install nor uninstall may drop it.
+func TestAUsersHookSharingOurEntryIsKept(t *testing.T) {
+	const guard = "/home/me/my-guard.sh"
+	entry := func(matcher string, commands ...string) map[string]any {
+		var inner []any
+		for _, c := range commands {
+			inner = append(inner, map[string]any{"type": "command", "command": c})
+		}
+		return map[string]any{"matcher": matcher, "hooks": inner}
+	}
+	guards := func(settings map[string]any, event, matcher string) int {
+		n := 0
+		hooks, _ := settings["hooks"].(map[string]any)
+		entries, _ := hooks[event].([]any)
+		for _, e := range entries {
+			m := e.(map[string]any)
+			for _, h := range m["hooks"].([]any) {
+				if h.(map[string]any)["command"] == guard && m["matcher"] == matcher {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	for _, event := range []string{replacedEvent, permissionEvent, "Notification"} {
+		t.Run(event, func(t *testing.T) {
+			settings := map[string]any{"hooks": map[string]any{
+				event: []any{entry("Bash|Write", testScript, guard)},
+			}}
+			mustApply(t, settings, testScript)
+			if guards(settings, event, "Bash|Write") != 1 {
+				t.Fatalf("install dropped the user's hook: %v", settings)
+			}
+			if got, err := applyPermissionHooks(settings, testScript); err != nil || got != hooksUnchanged {
+				t.Fatalf("second install = (%v, %v), want unchanged", got, err)
+			}
+			if removed, foreign := removePermissionHooks(settings); !removed || len(foreign) != 0 {
+				t.Fatalf("uninstall = (%v, %v)", removed, foreign)
+			}
+			if guards(settings, event, "Bash|Write") != 1 || len(settings["hooks"].(map[string]any)) != 1 {
+				t.Fatalf("uninstall left %v, want only the user's hook", settings)
+			}
+		})
 	}
 }
