@@ -222,6 +222,17 @@ describe('rankNextThings', () => {
       expect(out[0]).toMatchObject({ kind: 'finished', key: 'finished:s3', title: 'Finished' })
     })
 
+    // After /clear and in a fresh fork the session reports that no turn runs, but it has not done anything yet.
+    it('announces no finish of a conversation Claude has not answered in', () => {
+      const idle = { sessionId: 's4', status: 'active' as const, working: false, statusReported: true, lastActivity: '2026-11-19T10:03:00Z' }
+      const usage = { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 }
+      const keys = (over: Partial<Agent>) => rankNextThings([], [], [agent(4, { ...idle, conversationTurns: 0, tokenUsage: usage, ...over })]).map(n => n.key)
+      expect(keys({})).toEqual([])
+      // A long answer pushes its turn out of the part of the log that is counted.
+      expect(keys({ tokenUsage: { ...usage, outputTokens: 5 } })).toEqual(['finished:s4'])
+      expect(keys({ conversationTurns: 1 })).toEqual(['finished:s4'])
+    })
+
     it('surfaces a run with an error as failed', () => {
       const out = rankNextThings([], [], [agent(5, { sessionId: 's4', status: 'active', working: true, errorState: 'rate_limited' })])
       expect(out[0]).toMatchObject({ kind: 'failed', key: 'failed:s4', title: 'Rate limited', why: WHY.failed })

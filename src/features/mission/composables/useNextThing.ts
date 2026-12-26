@@ -85,7 +85,11 @@ export function agentOutcome(agent: Agent): 'failed' | 'finished' | null {
   const kind = attentionFor(agent, null)?.kind
   if (kind === 'error')
     return 'failed'
-  return kind === 'yourTurn' ? 'finished' : null
+  if (kind !== 'yourTurn')
+    return null
+  // A session that reports itself is also at rest before its first answer: after /clear, or as a fresh fork.
+  const empty = agent.statusReported && !agent.conversationTurns && !agent.tokenUsage.outputTokens
+  return empty ? null : 'finished'
 }
 
 function taskAction(task: PipelineTask): NextThing['action'] {
