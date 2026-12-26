@@ -3,13 +3,16 @@ package scanner
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/platform"
@@ -234,6 +237,10 @@ func getCWDsMac(ctx context.Context, pids []int) map[int]string {
 	return ParseLsofBatch(string(out))
 }
 
+var warnNoPS = sync.OnceFunc(func() {
+	slog.Warn("scanner: ps is not installed — running agents cannot be shown")
+})
+
 // ScanProcessesWithDetector returns all running agent processes with their CWDs,
 // detecting providers through the injected detector.
 func ScanProcessesWithDetector(ctx context.Context, detector ProviderDetector) ([]ProcessInfo, error) {
@@ -241,6 +248,12 @@ func ScanProcessesWithDetector(ctx context.Context, detector ProviderDetector) (
 	// `--resume <sessionId>` survive — the merger needs them to bind a process
 	// to its exact session. The detector strips back to argv[0].
 	out, err := exec.CommandContext(ctx, "ps", "-eo", "pid,etime,args").Output()
+	if errors.Is(err, exec.ErrNotFound) {
+		// The container image ships no ps. No process list is a limit of that
+		// install, not a failure of every page that asks for agents.
+		warnNoPS()
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("ps: %w", err)
 	}

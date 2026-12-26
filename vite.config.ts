@@ -5,7 +5,7 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-const DASHBOARD_PORT = process.env.DASHBOARD_PORT || '13120'
+const DASHBOARD_PORT = process.env.KONTOR_PORT || process.env.DASHBOARD_PORT || '13120'
 const VITE_DEV_PORT = Number(process.env.VITE_DEV_PORT) || 5173
 const DESKTOP_DEV_NONCE = process.env.DESKTOP_DEV_NONCE || ''
 

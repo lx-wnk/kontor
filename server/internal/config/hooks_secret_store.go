@@ -20,8 +20,8 @@ const legacyHooksSecretFile = ".claude/dashboard-hooks-secret"
 
 // loadOrGenerateHooksSecret returns the hooks secret from the following sources
 // in precedence order:
-//  1. The secret already present in cfg.HooksSecret (set via env DASHBOARD_HOOKS_SECRET).
-//  2. The persisted secret file at ~/.claude/dashboard-hooks-secret.
+//  1. The secret already present in cfg.HooksSecret (set via env KONTOR_HOOKS_SECRET).
+//  2. The persisted secret file at ~/.claude/kontor-hooks-secret, or its pre-rename name.
 //  3. A freshly generated 32-byte hex secret written to that file (first boot).
 //
 // The secret file is created with 0600 permissions so only the owning user can
@@ -69,6 +69,6 @@ func loadOrGenerateHooksSecret(existing string) (string, error) {
 		return "", fmt.Errorf("config: write hooks secret to %s: %w", path, err)
 	}
 
-	slog.Info("Generated hooks secret and persisted to file — load it via DASHBOARD_HOOKS_SECRET to use across restarts", "path", path)
+	slog.Info("Generated hooks secret and persisted to file — load it via KONTOR_HOOKS_SECRET to use across restarts", "path", path)
 	return secret, nil
 }

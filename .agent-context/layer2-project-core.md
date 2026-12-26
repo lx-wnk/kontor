@@ -57,6 +57,7 @@
 | Cloud account identity + login hint (Go) | `server/internal/cloud/account.go` | `AccountDir` (the exact `CLAUDE_CONFIG_DIR` the CLI child gets, never resolved), `LoginHint`, `TrustHint` |
 | Cloud session ID / URL rule (Go) | `server/internal/cloud/sessionref.go` | `sessionIDPattern`, `ParseSessionRef`, `SessionURL` |
 | Cloud account readiness (Go; the client reads the server's `ready`) | `server/internal/cloud/runner.go` | `AuthStatus.CloudReady` |
+| Bootstrap config, database path, `KONTOR_`/`DASHBOARD_` env lookup (Go) | `server/internal/config/config.go` | `Read` (server and CLI resolve the same paths), `Load`, `LookupEnv` — never `os.Getenv("DASHBOARD_…")` |
 | Env variable name rule (Go) | `server/internal/envsec/envsec.go` | `IsValidName` — every spawner env key is checked with it on save and at spawn |
 | Cloud CLI child env allow-list + timeouts (Go) | `server/internal/cloud/runner.go` | `childEnvKeys`, `childEnvLocalePrefix`, `DefaultSendTimeout`, `DefaultAuthTimeout`, `DefaultStartTimeout` |
 | Cloud session start rules (Go) | `server/internal/api/cloudsessions/handler.go` | `validateDescription`, `startTitle`, `maxDescriptionBytes`, `maxStartTitleRunes` |

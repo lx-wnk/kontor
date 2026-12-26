@@ -7,6 +7,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// The container image has no ps; asking for agents there must answer "none".
+func TestScanProcesses_WithoutPS(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	procs, err := scanner.ScanProcesses(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, procs)
+}
+
 // TestParseLsofBatch_SingleEntry verifies a single pid→cwd pair.
 func TestParseLsofBatch_SingleEntry(t *testing.T) {
 	input := "p42\nn/home/dev/myproject\n"

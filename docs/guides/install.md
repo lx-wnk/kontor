@@ -71,13 +71,15 @@ docker run --rm \
   -p 127.0.0.1:13120:13120 \
   -e KONTOR_HOST=0.0.0.0 \
   -e KONTOR_REMOTES_ENABLED=true \
-  -v ~/.claude:/home/nonroot/.claude:ro \
+  --user "$(id -u):$(id -g)" -w / \
+  -e HOME="$HOME" \
+  -v ~/.claude:"$HOME/.claude" \
   ghcr.io/lx-wnk/kontor:latest
 ```
 
 Then open **http://localhost:13120**.
 
-**Security notes:**
+**Notes:**
 - The `-p 127.0.0.1:13120:13120` binding keeps the port on loopback — never use `-p 13120:13120`
   (which binds `0.0.0.0` on the host) as the dashboard reads sensitive Claude session data.
 - `-e KONTOR_HOST=0.0.0.0` is required *inside the container*: the dashboard defaults to
@@ -87,16 +89,24 @@ Then open **http://localhost:13120**.
   dashboard remains reachable only from your machine. `KONTOR_REMOTES_ENABLED=true` is required
   for the server to boot on a non-loopback host (a guard against accidental exposure). Do **not**
   pair these flags with `-p 0.0.0.0:13120:13120` — that would expose the dashboard on your network.
-- The `~/.claude` mount is read-only (`:ro`). The dashboard never writes to your config dir.
-- The image runs as the non-root `nonroot` user (home `/home/nonroot`), so the mount target is
-  `/home/nonroot/.claude`.
+- The `~/.claude` mount must be writable. Kontor reads your sessions there and keeps its own files next
+  to them: the database `kontor-tasks.db`, `kontor-hooks-secret` and `kontor-secret.key`. With `:ro` it
+  does not start.
+- `--user` runs the container as you, because only you can read `~/.claude`; without it the image runs
+  as its own user `nonroot` and stops with "permission denied". `HOME` and `-w /` go with it: the
+  image's own home and working directory, `/home/nonroot`, are closed to every other user.
+- `~/.claude` has the same path inside and outside. Keep it that way: Settings › Claude Code hooks
+  writes absolute paths into `~/.claude/settings.json`, which Claude Code on your machine reads too.
+- `~/.claude` must exist before the first start, otherwise Docker creates it owned by root.
+- The container uses the same database as a `kontor` installed on the machine. Run one of the two, not both.
 - If your Claude config dir differs from `~/.claude` (e.g. you have `CLAUDE_CONFIG_DIR=~/.claude-work`),
-  mount that path instead and set `-e CLAUDE_CONFIG_DIR=/home/nonroot/.claude` inside the container.
+  add `-e CLAUDE_CONFIG_DIR="$HOME/.claude-work" -v ~/.claude-work:"$HOME/.claude-work"`. Keep the
+  `~/.claude` mount as well: the database and the hooks secret stay there.
 
-**Process monitoring limitation:** Docker containers have an isolated process namespace.
-The dashboard can only see processes inside the container unless you add `--pid=host`
-(Linux only; requires elevated privileges). For local development monitoring, the binary
-install is recommended.
+**No running agents:** the image has no `ps` and a container has its own process namespace, so Fleet
+stays empty in Docker; `--pid=host` does not change that. Agents cannot be started from it either: the
+image holds no `claude`. Insights and History, which read the session files, work. To see and control
+running agents, use the binary install.
 
 ---
 

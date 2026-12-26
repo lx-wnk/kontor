@@ -9,8 +9,12 @@ Configuration comes from two places:
 cp .env.dist .env
 ```
 
-A `.env` file in the working directory is loaded automatically at startup for both
-`task dev` and `./bin/kontor serve` — no manual sourcing needed. An explicit
+Every value in the template is commented out, so the copy changes nothing until you
+uncomment a line. A leading `~` in a path setting means your home directory.
+
+A `.env` file in the working directory is loaded automatically at startup for
+`task dev` and `./bin/kontor serve`, and by the `settings`, `grants`, `plugins` and
+`module` commands — no manual sourcing needed. An explicit
 shell `export` always wins over a value in `.env`. The file is read from the current
 working directory (the repository root in the standard layout); run the binary from
 there, or export the variables, if you keep `.env` elsewhere. Only the bootstrap
@@ -18,9 +22,9 @@ variables below are read from `.env`/env; runtime settings live in the database.
 
 ## Bootstrap configuration (env / flags)
 
-These are the only environment variables still read by the core server. They cannot be set through the Settings UI because they are needed before (or independently of) the database.
+These environment variables configure the core server. They cannot be set through the Settings UI because they are needed before (or independently of) the database.
 
-> **Renamed from `DASHBOARD_*`.** Every variable below except `KONTOR_SECRET_KEY` is also read under its
+> **Renamed from `DASHBOARD_*`.** Every variable in this and the next table except `KONTOR_SECRET_KEY` is also read under its
 > old `DASHBOARD_` name; when both are set the `KONTOR_` one wins, and the server
 > warns once at boot when it found only old ones. The same applies to the files:
 > a new installation writes `~/.claude/kontor-tasks.db` and `kontor-secret.key`,
@@ -37,11 +41,11 @@ These are the only environment variables still read by the core server. They can
 | `KONTOR_PORT` | `13120` | HTTP server port |
 | `KONTOR_JWT_SECRET` | auto-generated (ephemeral) | Secret for signing JWT session tokens (min 32 chars). Set a stable value to survive restarts |
 | `KONTOR_DB_PATH` | `~/.claude/kontor-tasks.db` | SQLite path for the task pipeline and the settings store |
-| `KONTOR_PLUGIN_DIR` | — | Directory of auth/route-extension plugins to load. Empty disables plugin loading. (Which discovered plugins are *enabled* is a runtime setting — see `plugins.enabled` below) |
+| `KONTOR_PLUGIN_DIR` | — | Directory of auth/route-extension plugins to load. Empty disables plugin loading. Which discovered plugins are active is stored in the database, see [Plugin lifecycle](#plugin-lifecycle) |
 | `KONTOR_PROVIDER_DIR` | — | Optional directory of user provider descriptors merged over the built-ins |
-| `KONTOR_WORKTREE_ROOT` | `~/.claude/dashboard-worktrees` | Per-task git worktree root |
-| `KONTOR_HOOKS_SECRET` | auto-generated & persisted | Shared bearer token for `/api/hooks/*`. Persisted to `~/.claude/dashboard-hooks-secret` if unset |
-| `KONTOR_SECRET_KEY` | auto-generated & persisted | Master key (64 hex chars / 32 bytes) that encrypts plugin **secret** settings and claude.ai routine tokens at rest (AES-256-GCM). If unset, a key is generated and persisted to `~/.claude/dashboard-secret.key` (mode `0600`). Set a stable value to share encrypted secrets across machines. **Losing it makes stored plugin secrets and routine tokens unreadable — you must re-enter them** |
+| `KONTOR_WORKTREE_ROOT` | `~/kontor-worktrees` | Per-task git worktree root. An existing `~/dashboard-worktrees` stays in use |
+| `KONTOR_HOOKS_SECRET` | auto-generated & persisted | Shared bearer token for `/api/hooks/*`. Persisted to `~/.claude/kontor-hooks-secret` if unset; an existing `dashboard-hooks-secret` stays in use |
+| `KONTOR_SECRET_KEY` | auto-generated & persisted | Master key (64 hex chars / 32 bytes) that encrypts plugin **secret** settings and claude.ai routine tokens at rest (AES-256-GCM). If unset, a key is generated and persisted to `~/.claude/kontor-secret.key` (mode `0600`). Set a stable value to share encrypted secrets across machines. **Losing it makes stored plugin secrets and routine tokens unreadable — you must re-enter them** |
 | `KONTOR_MCP_TOKEN` | — | Bearer token for dashboard MCP access |
 | `KONTOR_AUTH_PLUGIN_SECRET` | — | Shared secret between the core server and an auth plugin (`POST /api/auth/session`). Required when using an auth plugin. Min 32 chars |
 | `KONTOR_REMOTES_ENABLED` | `false` | Opt-in to binding on a non-loopback address. The dashboard reads sensitive Claude session data — only enable behind a VPN or SSH tunnel |
@@ -57,30 +61,31 @@ A few operational env vars are read directly by their subsystems and are **not**
 |---|---|---|
 | `KONTOR_CLAUDE_CONFIG_DIRS` | — | Comma-separated extra Claude config dirs to scan for sessions, e.g. `~/.claude-personal,~/.claude-work` |
 | `KONTOR_INJECT_TOKEN_ROTATE_MS` | `300000` | Discovery bearer-token rotation interval (ms); `<= 0` disables. Previous token honored one extra interval (grace). Read by the `channel`/`live`/`pty-host` child processes (which have no DB access), so it stays a child-process env var rather than a runtime setting |
-| `KONTOR_SPAWN_COMMAND` | — | Path to a custom spawner binary for the `custom` LLM adapter |
+| `KONTOR_ANTHROPIC_SPAWNER_CMD` | — | Absolute path of the `anthropic-spawner` binary when it is not on `PATH`, see [`anthropic` adapter](#anthropic-adapter) |
+| `KONTOR_SPAWN_COMMAND` | — | Deprecated. While set, each start imports it as the spawner *Custom (imported)* unless that spawner exists, so remove the variable after the import. Create a spawner with adapter `custom` instead |
 
 ### Injected automatically (do not set by hand)
 
-The orchestrator injects these into spawned stage agents; you rarely set them yourself:
+The orchestrator injects these into spawned stage agents, still under their old prefix:
 
 | Variable | Description |
 |---|---|
-| `KONTOR_MCP_URL` | Dashboard MCP URL injected into stage agents |
-| `KONTOR_STAGE_RUN_ID` | Stage-run ID injected into stage agents |
-| `KONTOR_TASK_ID` | Task ID injected into stage agents |
+| `DASHBOARD_MCP_URL` | Dashboard MCP URL injected into stage agents |
+| `DASHBOARD_MCP_TOKEN` | Bearer token for that URL |
+| `DASHBOARD_STAGE_RUN_ID` | Stage-run ID injected into stage agents |
+| `DASHBOARD_TASK_ID` | Task ID injected into stage agents |
 
 ## Runtime settings (Settings UI or `kontor settings` CLI)
 
 These keys live in the database `app_setting` table — the single source of truth is `server/internal/settings/registry.go`. Edit them in the **Settings** UI (the generic **Server** panel, plus the **Plugins** and **Providers** panels) or with the `kontor settings` CLI.
 
-> The matching `KONTOR_*` environment variables that used to set these are **no longer read**. If one is still set, it is ignored and the server logs a warning on boot.
+> The environment variables that used to set some of these (`DASHBOARD_AUTH`, `DASHBOARD_ALLOW_GIT_PUSH`, …) are **no longer read** under either prefix. If one is still set, it is ignored and the server logs a warning on boot.
 
-**Apply** is when a change takes effect: `live` applies without a restart; `restart` requires a server restart. Auth mode is `restart` even though it lives here.
+**Apply** is when a change made in the Settings UI takes effect: `live` applies without a restart; `restart` requires a server restart.
 
 | Key | Type | Default | Apply |
 |---|---|---|---|
 | `auth.mode` | enum (`none`, `plugin`) | `none` | restart |
-| `plugins.enabled` | string list (comma) | — | live (managed) |
 | `git.allowPush` | bool | `false` | restart |
 | `git.allowPull` | bool | `false` | restart |
 | `worktree.force` | bool | `true` | restart |
@@ -100,10 +105,28 @@ These keys live in the database `app_setting` table — the single source of tru
 | `eval.rateDropPP` | float | `15` | restart |
 | `eval.stddevK` | float | `3` | restart |
 | `features.preview` | bool | `false` | live |
+| `updates.check` | bool | `true` | live |
+| `updates.prerelease` | bool | `false` | live |
+| `usage.budget.session` | int | `0` | live |
+| `usage.budget.weekly` | int | `0` | live |
+| `usageGate.fiveHourPct` | int | `90` | live |
+| `usageGate.sevenDayPct` | int | `95` | live |
+| `usageGate.staleMinutes` | int | `15` | live |
+| `claude.configDir` | string (absolute path) | — | restart |
+| `onboarding.completed` | bool | `false` | live |
+| `workspace.layout` | string (JSON) | — | live |
+| `obsidian.baseURL`, `obsidian.vaultRoot` | string | — | live |
+| `obsidian.apiKey` | secret | — | live |
+| `obsidian.tlsMode` | enum (`verify`, `pinned`, `insecure-loopback`) | `verify` | live |
+| `github.tokenSource` | enum (`setting`, `gh-cli`) | `setting` | restart |
+| `github.token` | secret | — | restart |
+| `github.repos` | string list (comma) | — | restart |
+| `github.exclude` | string list (comma) | — | live |
+| `github.baseURL` | string | `https://api.github.com` | restart |
 
-**Apply semantics:** plugin enablement (`plugins.enabled`) and `features.preview` apply **live**. Everything else — including `auth.mode` — needs a **server restart** to take effect. The UI marks restart-only changes with a warning.
+The UI marks restart-only changes with a warning. A change made with the CLI reaches a running server only after a restart, whatever the table says: the server reads its settings once at startup.
 
-**Managed keys:** `plugins.enabled` is **read-only via the generic Server panel** — it is edited through the dedicated **Plugins** panel, which starts/stops the affected plugin processes as part of the change. Provider enablement is not a settings key at all; it lives in its own `provider_setting` table and is edited through the **Providers** panel (`/api/providers`).
+**Not settings keys:** which plugins are active lives in the `plugin` table and is edited in the **Plugins** panel, which starts and stops the affected plugin processes, or with `kontor plugins`. Provider enablement lives in the `provider_setting` table and is edited in the **Providers** panel (`/api/providers`).
 
 ### CLI / lockout recovery
 
@@ -115,7 +138,9 @@ kontor settings get <key>       # one value (falls back to the registry default)
 kontor settings set <key> <value>
 ```
 
-Database resolution order: `--db <path>` flag → `KONTOR_DB_PATH` → default `~/.claude/kontor-tasks.db`.
+The CLI opens the database the server opens: `--db <path>` flag → `KONTOR_DB_PATH` (from the environment or a `.env` in the working directory) → the old `DASHBOARD_DB_PATH` → an existing `~/.claude/dashboard-tasks.db` when there is no `kontor-tasks.db` → `~/.claude/kontor-tasks.db`. When that file does not exist yet, the command creates it and says so.
+
+It cannot see how a running server was started. Pass `--db` when the server got its path from a `--config` file, from a `.env` in another directory, or from an environment variable your shell does not have.
 
 `auth.mode` is an ordinary settings key, so the CLI doubles as lockout recovery:
 
@@ -125,7 +150,7 @@ kontor settings set auth.mode none
 # Then restart the server (auth.mode is restart-apply).
 ```
 
-Provider enablement is **not** an `kontor settings` key — it lives in the `provider_setting` table and is edited through the Providers panel.
+Provider enablement is **not** a `kontor settings` key — it lives in the `provider_setting` table and is edited through the Providers panel.
 
 ### Grants CLI
 
@@ -140,7 +165,7 @@ kontor grants capabilities                                                      
 
 `--pattern` is required on `add`: `'*'` covers every value, `'git status*'` is a prefix pattern. A non-`global` `--scope` must carry a ref (`project:/home/me/app`, not bare `project`), and `--expires-in` must be a positive duration — both are rejected at write time rather than stored as a grant that can never apply. `revoke` refuses an already-revoked grant. `add` still writes the grant when no enforcement point reads that capability, but says so on stderr; `list`'s `ENFORCEMENT` column shows the same per row.
 
-Database resolution uses the same `--db` flag / `KONTOR_DB_PATH` / default path as the settings CLI.
+It opens the same database as the settings CLI, see the resolution order above.
 
 ### Plugin CLI / lockout recovery
 
@@ -152,7 +177,7 @@ kontor plugins disable <id>      # set active=false
 kontor plugins enable <id>       # set active=true
 ```
 
-Database resolution uses the same `--db` flag / `KONTOR_DB_PATH` / default path as the settings CLI.
+It opens the same database as the settings CLI, see the resolution order above.
 
 Use `disable` to recover when a broken `auth_provider` plugin prevents the server from booting:
 
@@ -269,7 +294,7 @@ settings page (per-project).
 
 ## Scheduler (pipeline DB config keys)
 
-These keys live in the `pipeline_config` table, not in environment variables. Write them with a direct SQL update or via `PUT /api/config`.
+These keys live in the `pipeline_config` table, not in environment variables. There is no API for them; write them with a direct SQL update.
 
 | Key | Default | Description |
 |---|---|---|
