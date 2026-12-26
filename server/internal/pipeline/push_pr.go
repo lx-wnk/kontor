@@ -55,8 +55,8 @@ func (o *PipelineOrchestrator) decideFinalizationTransition(ctx context.Context,
 		slog.Warn("finalization: self_review lookup failed; PR omits its findings", "taskID", task.ID, "err", err)
 	}
 	title, prBody := buildFinalizationPRArgs(task, output, selfRun)
-	base := resolveBase(ctx, *task.WorktreePath, task)
 	branch := worktree.CreateBranch(task.SourceBranch, task.Slug)
+	base := resolveBase(ctx, *task.WorktreePath, branch, task)
 
 	prNumber, prURL, err := o.opts.CreateDraftPRFn(ctx, *task.WorktreePath, branch, base, title, prBody)
 	if err != nil {
@@ -222,16 +222,21 @@ func deriveConventionalTitle(task *ent.Task) string {
 	return "feat: " + task.Title
 }
 
-// resolveBase returns the PR base branch: the repo's default branch as origin
-// reports it, else the task's source branch. Empty lets gh pick the default.
-func resolveBase(ctx context.Context, worktreePath string, task *ent.Task) string {
+// resolveBase returns the PR base branch: the task's target branch, else the
+// repo's default branch as origin reports it, else the branch the worktree was
+// forked from. Never branch itself, which GitHub refuses as its own base.
+// Empty lets gh pick the default.
+func resolveBase(ctx context.Context, worktreePath, branch string, task *ent.Task) string {
+	if task.TargetBranch != nil && *task.TargetBranch != "" && *task.TargetBranch != branch {
+		return *task.TargetBranch
+	}
 	if ref, err := gitRunner.Output(ctx, worktreePath, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"); err == nil {
-		if b := strings.TrimPrefix(strings.TrimSpace(ref), "origin/"); b != "" {
+		if b := strings.TrimPrefix(strings.TrimSpace(ref), "origin/"); b != "" && b != branch {
 			return b
 		}
 	}
-	if task.SourceBranch != nil {
-		return *task.SourceBranch
+	if b := gitRunner.ForkBranch(ctx, worktreePath, branch); b != branch {
+		return b
 	}
 	return ""
 }

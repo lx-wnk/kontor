@@ -221,6 +221,9 @@ Two rules follow, and both have been violated before:
 `server/internal/pipeline/worktree.go` manages git worktrees for tasks:
 
 - `ensureTaskWorktree()` creates a worktree at `<worktreeRoot>/<slug>`, idempotent. When `task.SourceBranch` is nil, falls back to `feat/<slug>` as the branch name. Returns the worktree path and the branch name used.
+- A new branch records the branch it was forked from in git's own `branch.<name>.gh-merge-base` config (`worktree.Runner.AddWithNewBranch`, also used by the manual create in `services/worktree_manager.go`).
 - `removeTaskWorktree()` runs `git worktree remove --force` and prunes stale metadata. Non-fatal by design — called after terminal transitions.
+
+Finalization opens the draft pull request against `task.TargetBranch`, else origin's default branch, else that recorded fork branch, never the task's own branch (`resolveBase` in `push_pr.go`; empty lets `gh` choose). A failed creation does not block `done`: the reason lands in `metadata.pr_error` and reaches the client as `prError` (card chip and task dialog).
 
 Worktree paths are stored on `task.WorktreePath`. When set, the path overrides `task.Cwd` as the working directory for agent spawns, ensuring stages run within the isolated worktree context.
