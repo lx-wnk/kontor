@@ -176,6 +176,76 @@ func DeleteCheckpointRefSeqs(ctx context.Context, repoDir, taskID string, seqs [
 	return errors.Join(errs...)
 }
 
+// WorkTree writes the working state at dir as a tree and returns its ID: the
+// index, every change to a tracked file, and all untracked files that are not
+// ignored. exclude names directories (at any depth) whose untracked files are
+// left out; tracked files under them stay. The real index is never written, and
+// a failure is always an error, never a partial tree. A nested repository is
+// stored as a pointer to its commit; without a commit, git refuses it.
+func WorkTree(ctx context.Context, dir string, exclude []string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, snapshotTimeout)
+	defer cancel()
+
+	tmpPath, err := tempIndexFile()
+	if err != nil {
+		return "", fmt.Errorf("worktree tree: create temp index: %w", err)
+	}
+	defer func() { _ = os.Remove(tmpPath) }()
+
+	out, err := runGit(ctx, dir, os.Environ(), "rev-parse", "--git-path", "index")
+	if err != nil {
+		return "", fmt.Errorf("worktree tree: find index: %s: %w", out, err)
+	}
+	index := strings.TrimSuffix(out, "\n")
+	if !filepath.IsAbs(index) {
+		index = filepath.Join(dir, index)
+	}
+	if err := copyIndex(index, tmpPath); err != nil {
+		return "", fmt.Errorf("worktree tree: copy index: %w", err)
+	}
+
+	env := append(os.Environ(), "GIT_INDEX_FILE="+tmpPath)
+	untracked := []string{":/"}
+	for _, name := range exclude {
+		untracked = append(untracked, ":(top,exclude,glob)**/"+name+"/**")
+	}
+	for _, args := range [][]string{
+		{"add", "-u", "--", ":/"},
+		append([]string{"add", "-A", "--"}, untracked...),
+	} {
+		if out, err := runGit(ctx, dir, env, append([]string{"-c", "core.hooksPath=/dev/null"}, args...)...); err != nil {
+			return "", fmt.Errorf("worktree tree: git add: %s: %w", out, err)
+		}
+	}
+
+	tree, err := runGit(ctx, dir, env, "write-tree")
+	if err != nil {
+		return "", fmt.Errorf("worktree tree: git write-tree: %s: %w", tree, err)
+	}
+	return strings.TrimSpace(tree), nil
+}
+
+// copyIndex copies a git index with its mtime: git compares a file's mtime with
+// it to tell whether the file may have changed right after the index was written.
+// A repository without an index yet is left to git, which starts an empty one.
+func copyIndex(src, dst string) error {
+	info, err := os.Stat(src)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(src) // #nosec G304 -- path reported by git for the worktree's own index
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(dst, data, 0o600); err != nil { // #nosec G703 -- dst is our own temporary file
+		return err
+	}
+	return os.Chtimes(dst, info.ModTime(), info.ModTime())
+}
+
 // tempIndexFile returns a unique, non-existent path for a throwaway GIT_INDEX_FILE.
 // git refuses to operate on a zero-byte index, so the reserved file is removed and
 // git is left to create a fresh index at that path.
