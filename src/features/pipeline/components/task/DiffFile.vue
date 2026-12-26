@@ -119,7 +119,9 @@ const byLine = computed(() => {
 })
 // Without its line a comment is still shown and sent.
 const detached = computed(() => {
-  if (!loaded.value && !error.value && !props.file.binary)
+  if (error.value)
+    return items.value
+  if (!loaded.value && !props.file.binary)
     return []
   const placed = new Set([...byLine.value.values()].flat())
   return items.value.filter(c => !placed.has(c))

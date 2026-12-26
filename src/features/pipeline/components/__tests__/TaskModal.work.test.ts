@@ -738,3 +738,18 @@ describe('an action still under way', () => {
     expect(button(w, 'Merge into main')!.attributes('disabled')).toBeUndefined()
   })
 })
+
+describe('comments of a file that is not shown in full', () => {
+  it('are listed while the file cannot be read again', async () => {
+    const w = await open()
+    await openFile(w)
+    await comment(w, 'new:2', 'Why?')
+    changes = makeChanges({ revision: 'dd' })
+    const usual = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (input, init) => input.includes('/changes/file') ? Response.json({ error: 'git: bad object' }, { status: 500 }) : usual(input, init))
+    await click(w, 'Refresh')
+    fetchMock.mockImplementation(usual)
+    expect(w.get('[data-testid="diff-file"]').text()).toContain('git: bad object')
+    expect(w.get('[data-testid="diff-file"]').text()).toContain('Why?')
+  })
+})
