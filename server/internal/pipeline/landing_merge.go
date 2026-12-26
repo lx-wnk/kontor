@@ -202,7 +202,7 @@ func nextStep(left *checkout, work *taskwork.Work, open, others bool, edited []s
 		for i, path := range edited {
 			names[i] = taskwork.ShellWord(path)
 		}
-		return fmt.Sprintf("Undoing it would also undo changes that are not part of it. Copy these files elsewhere, run git -c %s restore -- %s, then %s there.", notInSubmodules, strings.Join(names, " "), command)
+		return fmt.Sprintf("Undoing it would also undo changes that are not part of it. Copy these files elsewhere, run git --literal-pathspecs -c %s restore -- %s, then %s there.", notInSubmodules, strings.Join(names, " "), command)
 	case others:
 		return fmt.Sprintf("Kontor did not undo it, because that would also undo changes that are not part of it. Copy these files elsewhere, then run %s there.", command)
 	default:
