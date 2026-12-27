@@ -13,7 +13,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/sse"
 )
 
-func provideTaskHandler(client *ent.Client, db *sql.DB, orch *pipeline.PipelineOrchestrator, tb *sse.TaskBroadcaster, refineReader tasks.RefineStatusReader, allowGitPull, bypassAuth bool, checkpointSvc *checkpoint.Service, notifier tasks.PermissionNotifier) *tasks.Handler {
+func provideTaskHandler(client *ent.Client, db *sql.DB, orch *pipeline.PipelineOrchestrator, tb *sse.TaskBroadcaster, refineReader tasks.RefineStatusReader, allowGitPull, bypassAuth bool, checkpointSvc *checkpoint.Service) *tasks.Handler {
 	if client == nil || orch == nil {
 		return nil
 	}
@@ -42,7 +42,6 @@ func provideTaskHandler(client *ent.Client, db *sql.DB, orch *pipeline.PipelineO
 		WorktreeMgr:       services.NewWorktreeManager(taskRepo),
 		RefineReader:      refineReader,
 		CheckpointSvc:     cpIface,
-		Notifier:          notifier,
 		GrantRepo:         repo.NewGrantRepo(client),
 		CapabilityRepo:    repo.NewCapabilityRepo(client),
 		AllowGitPull:      allowGitPull,

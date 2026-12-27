@@ -61,6 +61,33 @@ func TestParse_TurnOpenExtended(t *testing.T) {
 			wantTurnOpen: true,
 		},
 		{
+			name: "an interrupted tool call ends the turn",
+			lines: []string{
+				userPrompt,
+				`{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"tu1","name":"Bash","input":{"command":"make"}}],"stop_reason":"tool_use"}}`,
+				`{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","is_error":true,"content":"rejected"}]}}`,
+				`{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]}}`,
+			},
+			wantTurnOpen: false,
+		},
+		{
+			name: "an interrupted answer ends the turn",
+			lines: []string{
+				userPrompt,
+				`{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}`,
+			},
+			wantTurnOpen: false,
+		},
+		{
+			name: "a prompt after an interrupt opens the next turn",
+			lines: []string{
+				userPrompt,
+				`{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}`,
+				userPrompt,
+			},
+			wantTurnOpen: true,
+		},
+		{
 			name: "unresolved run_in_background tool_use is pending background",
 			lines: []string{
 				userPrompt,

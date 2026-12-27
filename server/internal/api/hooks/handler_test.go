@@ -348,7 +348,7 @@ func TestNewLeavesTheBridgeCallbackAlone(t *testing.T) {
 
 	New("s", nil, func() { t.Error("the constructor's onEvent replaced the installed callback") }, bridge)
 
-	bridge.Arm("s1", "", true)
+	bridge.noteTerminalPrompt("s1")
 	select {
 	case <-fired:
 	case <-time.After(time.Second):

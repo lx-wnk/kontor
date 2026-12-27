@@ -27,6 +27,7 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Post("/api/settings/webpush/vapid", apierr.ErrorMiddleware(h.generateVAPID))
 	r.Get("/api/settings/webpush/vapid", apierr.ErrorMiddleware(h.getVAPID))
 	r.Post("/api/settings/webpush/subscribe", apierr.ErrorMiddleware(h.subscribe))
+	r.Post("/api/settings/webpush/unsubscribe", apierr.ErrorMiddleware(h.unsubscribe))
 }
 
 // POST /api/settings/webpush/vapid — generate VAPID keys (idempotent).
@@ -99,6 +100,24 @@ func (h *Handler) subscribe(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	w.Header().Set("Content-Type", "application/json")
+	return json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+}
+
+// POST /api/settings/webpush/unsubscribe — forget a browser push subscription.
+func (h *Handler) unsubscribe(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Endpoint string `json:"endpoint"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		return apierr.NewAppError(http.StatusBadRequest, "invalid JSON body")
+	}
+	if body.Endpoint == "" {
+		return apierr.NewAppError(http.StatusBadRequest, "endpoint is required")
+	}
+	if err := h.svc.RemoveSubscription(r.Context(), body.Endpoint); err != nil {
+		return err
+	}
 	w.Header().Set("Content-Type", "application/json")
 	return json.NewEncoder(w).Encode(map[string]bool{"ok": true})
 }

@@ -29,7 +29,7 @@ func (nopRuntime) RuntimeDesktopJS() []byte { return []byte("// runtime") }
 // reach the dashboard.
 func TestWailsAssetServerServesTheBootstrapRedirect(t *testing.T) {
 	srv, err := wailsassets.NewAssetServer("", assetserver.Options{
-		Handler: bootstrapHandler("http://127.0.0.1:13120/?shell=desktop"),
+		Handler: bootstrapHandler("http://127.0.0.1:13120/?shell=desktop", func() string { return "" }),
 	}, false, nopLogger{}, nopRuntime{})
 	if err != nil {
 		t.Fatalf("asset server: %v", err)

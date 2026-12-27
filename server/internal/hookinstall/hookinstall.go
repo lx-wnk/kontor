@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 
@@ -15,24 +16,24 @@ import (
 )
 
 // permissionHookTimeoutSeconds is the per-hook timeout written into settings.
-// It must exceed the server's own hold plus the script's curl budget, so the
-// side that gives up first is ours. When it does expire, Claude Code falls back
-// to asking in the terminal -- it neither allows nor denies on its own. Sized
-// for the longest hold, an AskUserQuestion answered in the dashboard (580s,
-// curl 590s); a permission still lapses at 25s, its curl gives up at 28s.
+// It must exceed the server's longest hold (580s) and the script's curl budget
+// (590s), so the side that gives up first is ours. The terminal prompt stays
+// open and answerable all that time, and after it.
 const permissionHookTimeoutSeconds = 600
 
 // notificationHookTimeoutSeconds bounds the fire-and-forget Notification hook.
 // It must stay at or above the script's own curl budget for that path.
 const notificationHookTimeoutSeconds = 5
 
-// permissionGatedTools is the PreToolUse matcher. Only tools Claude Code can
-// actually prompt about are worth intercepting: the hook fires before the
-// permission system runs, so a matcher of "*" makes every Read, Grep and
-// TodoWrite call pay a round trip to the dashboard for a decision that was
-// never going to be asked for. AskUserQuestion is not a permission: the bridge
-// answers it with the human's picks (see hooks/question.go).
-const permissionGatedTools = "Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|AskUserQuestion"
+// permissionEvent fires when Claude Code is about to show a permission prompt,
+// AskUserQuestion included, so the hook costs nothing for calls nobody is asked
+// about.
+const permissionEvent = "PermissionRequest"
+
+// replacedEvent is where installs before 0.4.0-rc.4 registered the script. It
+// fired before every gated tool call, prompt or not. An entry of ours found
+// there is removed.
+const replacedEvent = "PreToolUse"
 
 // notificationArg selects the script's fire-and-forget path.
 const notificationArg = "notification"
@@ -378,17 +379,17 @@ const (
 	hooksRepaired
 )
 
-// applyPermissionHooks adds or repairs the two entries and reports what it did.
-// Repair matters because the command written into settings is an absolute path:
-// after a binary upgrade or a moved checkout it points at nothing, and Claude
-// Code then reports a non-blocking hook failure on every tool call while the CLI
-// happily said "already installed".
+// applyPermissionHooks adds or repairs the two entries, removes the one they
+// replace, and reports what it did. Repair matters because the command written
+// into settings is an absolute path: after a binary upgrade or a moved checkout
+// it points at nothing, and Claude Code then reports a non-blocking hook failure
+// on every prompt while the CLI happily said "already installed".
 func applyPermissionHooks(settings map[string]any, script string) (hooksOutcome, error) {
 	hooks, _ := settings["hooks"].(map[string]any)
 	if hooks == nil {
 		hooks = map[string]any{}
 	}
-	for _, event := range []string{"PreToolUse", "Notification"} {
+	for _, event := range []string{permissionEvent, replacedEvent, "Notification"} {
 		if v, present := hooks[event]; present {
 			if _, isArray := v.([]any); !isArray {
 				// Refuse rather than overwrite: this is a shape the command did
@@ -398,12 +399,16 @@ func applyPermissionHooks(settings map[string]any, script string) (hooksOutcome,
 			}
 		}
 	}
-	preCommand := shellQuote(script)
-	pre, err := upsertHookEntry(hooks, "PreToolUse", script, preCommand, map[string]any{
-		"matcher": permissionGatedTools,
+	command := shellQuote(script)
+	replaced, foreign := removeOwnedEntries(hooks, replacedEvent, script)
+	if len(foreign) > 0 {
+		return hooksUnchanged, foreignEntryError(replacedEvent, foreign[0])
+	}
+	permission, err := upsertHookEntry(hooks, permissionEvent, script, map[string]any{
+		"matcher": "*",
 		"hooks": []any{map[string]any{
 			"type":    "command",
-			"command": preCommand,
+			"command": command,
 			"timeout": permissionHookTimeoutSeconds,
 		}},
 	})
@@ -412,8 +417,8 @@ func applyPermissionHooks(settings map[string]any, script string) (hooksOutcome,
 	}
 	// Not folded into one expression: both entries must be attempted, and || or
 	// && would skip the second whenever the first already decided the outcome.
-	notifyCommand := preCommand + " " + notificationArg
-	notify, err := upsertHookEntry(hooks, "Notification", script, notifyCommand, map[string]any{
+	notifyCommand := command + " " + notificationArg
+	notify, err := upsertHookEntry(hooks, "Notification", script, map[string]any{
 		"matcher": permissionPromptNotification,
 		"hooks": []any{map[string]any{
 			"type":    "command",
@@ -425,13 +430,9 @@ func applyPermissionHooks(settings map[string]any, script string) (hooksOutcome,
 		return hooksUnchanged, err
 	}
 
-	outcome := hooksUnchanged
-	for _, o := range []hooksOutcome{pre, notify} {
-		if o == hooksRepaired {
-			outcome = hooksRepaired
-		} else if o == hooksInstalled && outcome != hooksRepaired {
-			outcome = hooksInstalled
-		}
+	outcome := max(permission, notify)
+	if replaced {
+		outcome = hooksRepaired
 	}
 	if outcome != hooksUnchanged {
 		settings["hooks"] = hooks
@@ -439,39 +440,54 @@ func applyPermissionHooks(settings map[string]any, script string) (hooksOutcome,
 	return outcome, nil
 }
 
-// upsertHookEntry adds the entry, or replaces an existing one of ours whose
-// command has drifted. wantCommand is the exact command line this install would
-// write, so an entry that already matches it is left untouched; an older install
-// wrote the script path raw, which differs from it and is therefore rewritten
-// to the quoted form in place. script is the path being installed.
+func foreignEntryError(event, cmd string) error {
+	return fmt.Errorf(
+		"hooks.%s already runs %s, which this command did not install — remove it first, or re-run with --script %s",
+		event, cmd, cmd)
+}
+
+// upsertHookEntry adds the entry, or replaces an existing one of ours that has
+// drifted. An entry that already equals it is left untouched; an older install
+// wrote the script path raw, which differs and is therefore rewritten to the
+// quoted form in place. script is the path being installed.
 //
 // A foreign entry running the same script from elsewhere stops the install: two
 // registrations would both fire on every tool call, and silently replacing one
 // the user wrote by hand is not this command's decision to make.
-func upsertHookEntry(hooks map[string]any, event, script, wantCommand string, entry map[string]any) (hooksOutcome, error) {
+func upsertHookEntry(hooks map[string]any, event, script string, entry map[string]any) (hooksOutcome, error) {
 	existing, _ := hooks[event].([]any)
-	for i, e := range existing {
-		cmd, ours, foreign := entryCommand(e, script)
-		if foreign {
-			return hooksUnchanged, fmt.Errorf(
-				"hooks.%s already runs %s, which this command did not install — remove it first, or re-run with --script %s",
-				event, cmd, cmd)
+	kept := make([]any, 0, len(existing)+1)
+	found, changed := false, false
+	for _, e := range existing {
+		rest, ours, foreign := splitEntry(e, script)
+		if foreign != "" {
+			return hooksUnchanged, foreignEntryError(event, foreign)
 		}
-		if !ours {
+		// The matcher and timeout count too, or an install that changes them
+		// would never reach someone who already has the entry.
+		if !ours || (!found && sameEntry(e, entry)) {
+			found = found || ours
+			kept = append(kept, e)
 			continue
 		}
-		// The matcher and timeout count too: an install from before
-		// AskUserQuestion joined the matcher keeps the right command and would
-		// otherwise never learn the new tool.
-		if cmd == wantCommand && sameEntry(e, entry) {
-			return hooksUnchanged, nil
+		changed = true
+		if rest != nil {
+			kept = append(kept, rest)
 		}
-		existing[i] = entry
-		hooks[event] = existing
+		if !found {
+			found = true
+			kept = append(kept, entry)
+		}
+	}
+	switch {
+	case !found:
+		hooks[event] = append(kept, entry)
+		return hooksInstalled, nil
+	case changed:
+		hooks[event] = kept
 		return hooksRepaired, nil
 	}
-	hooks[event] = append(existing, entry)
-	return hooksInstalled, nil
+	return hooksUnchanged, nil
 }
 
 // sameEntry compares two hook entries as JSON, which is how settings stores
@@ -491,33 +507,12 @@ func removePermissionHooks(settings map[string]any) (changed bool, foreign []str
 	if hooks == nil {
 		return false, nil
 	}
-	for _, event := range []string{"PreToolUse", "Notification"} {
-		raw, isArray := hooks[event].([]any)
-		if !isArray {
-			// Some other shape entirely: not something this command wrote, and
-			// not something it may discard. readSettings refuses to overwrite a
-			// file it cannot parse for the same reason.
-			continue
-		}
-		kept := make([]any, 0, len(raw))
-		for _, e := range raw {
-			// No script here: uninstall has no install to compare against,
-			// so only the directory this command owns identifies an entry.
-			cmd, ours, isForeign := entryCommand(e, "")
-			if ours {
-				changed = true
-				continue
-			}
-			if isForeign {
-				foreign = append(foreign, cmd)
-			}
-			kept = append(kept, e)
-		}
-		if len(kept) == 0 {
-			delete(hooks, event)
-		} else {
-			hooks[event] = kept
-		}
+	for _, event := range []string{permissionEvent, replacedEvent, "Notification"} {
+		// No script here: uninstall has no install to compare against, so only
+		// the directory this command owns identifies an entry.
+		removed, others := removeOwnedEntries(hooks, event, "")
+		changed = changed || removed
+		foreign = append(foreign, others...)
 	}
 	if len(hooks) == 0 {
 		delete(settings, "hooks")
@@ -525,37 +520,75 @@ func removePermissionHooks(settings map[string]any) (changed bool, foreign []str
 	return changed, foreign
 }
 
-// entryCommand reports an entry's command line when it is about the permission
-// bridge at all, and whether this command owns it.
+// removeOwnedEntries deletes this command's entries from one event and returns
+// the commands of those it recognised but does not own.
+func removeOwnedEntries(hooks map[string]any, event, script string) (changed bool, foreign []string) {
+	raw, isArray := hooks[event].([]any)
+	if !isArray {
+		// Some other shape entirely: not something this command wrote, and not
+		// something it may discard.
+		return false, nil
+	}
+	kept := make([]any, 0, len(raw))
+	for _, e := range raw {
+		rest, ours, other := splitEntry(e, script)
+		changed = changed || ours
+		if other != "" {
+			foreign = append(foreign, other)
+		}
+		if !ours || rest != nil {
+			kept = append(kept, rest)
+		}
+	}
+	switch {
+	case !changed:
+	case len(kept) == 0:
+		delete(hooks, event)
+	default:
+		hooks[event] = kept
+	}
+	return changed, foreign
+}
+
+// splitEntry takes this command's own hooks out of an entry. rest is what stays,
+// the entry itself when nothing in it is ours and nil when nothing else is: a
+// user can have put a hook of their own next to ours.
 //
-// Ownership is the whole point of the split: only what this command installed
-// may be rewritten or deleted. A marker match that is not ours is a foreign
-// script the user registered by hand, and both callers surface it instead of
-// touching it.
-func entryCommand(entry any, wantScript string) (cmd string, ours, foreign bool) {
+// Ownership is the whole point: only what this command installed may be rewritten
+// or deleted. foreign is a hook that runs the same script from elsewhere, which
+// the user registered by hand; the callers surface it instead of touching it.
+func splitEntry(entry any, wantScript string) (rest any, ours bool, foreign string) {
 	m, ok := entry.(map[string]any)
 	if !ok {
-		return "", false, false
+		return entry, false, ""
 	}
 	inner, _ := m["hooks"].([]any)
+	others := make([]any, 0, len(inner))
 	for _, h := range inner {
-		hm, ok := h.(map[string]any)
-		if !ok {
-			continue
-		}
+		hm, _ := h.(map[string]any)
 		c, _ := hm["command"].(string)
-		if c == "" || !containsAny(c, hookMarkers) {
-			continue
-		}
+		switch {
+		case !containsAny(c, hookMarkers):
 		// wantScript is the path being installed, which for a --script override
 		// is the only thing identifying it. It is compared as a path so the raw
 		// form older versions wrote and the quoted form match alike.
-		if (wantScript != "" && hookScriptPath(c) == wantScript) || containsAny(c, ownedDirs) {
-			return c, true, false
+		case (wantScript != "" && hookScriptPath(c) == wantScript) || containsAny(c, ownedDirs):
+			ours = true
+			continue
+		case foreign == "":
+			foreign = c
 		}
-		return c, false, true
+		others = append(others, h)
 	}
-	return "", false, false
+	switch {
+	case !ours:
+		return entry, false, foreign
+	case len(others) == 0:
+		return nil, true, ""
+	}
+	kept := maps.Clone(m)
+	kept["hooks"] = others
+	return kept, true, foreign
 }
 
 // hookScriptPath extracts the script path from a permission hook command,

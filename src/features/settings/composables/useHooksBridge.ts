@@ -5,8 +5,6 @@ export interface HooksBridge {
   hooks?: 'installed' | 'outdated' | 'missing'
   settingsPath?: string
   error?: string
-  /** False under auth.mode=none: only AskUserQuestion is answered here. */
-  permissions: boolean
 }
 
 // One copy for every agent card: the state only changes on install.

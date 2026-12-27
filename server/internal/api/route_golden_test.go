@@ -140,8 +140,8 @@ func TestRouteGolden(t *testing.T) {
 }
 
 // TestRouteGolden_AuthOnlyRoutes pins the routes that Router.go mounts only
-// when auth is on (deps.Config.BypassAuth == false / deps.CapabilityAsker !=
-// nil) — TestRouteGolden's bypass-auth router never sees them, so without
+// with auth on or a capability asker (today only the latter makes a
+// difference) — TestRouteGolden's bypass-auth router never sees them, so without
 // this test they could be added or removed unnoticed. It builds two minimal
 // routers differing only in those two knobs and pins their difference against
 // a golden fixture; it also asserts nothing goes the other way (a route

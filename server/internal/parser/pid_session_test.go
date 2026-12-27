@@ -41,8 +41,15 @@ func writePidSessionFile(t *testing.T, configDir string, pid int, sessionID, cwd
 		"cwd":        cwd,
 		"entrypoint": "cli",
 		"status":     "busy",
+		"startedAt":  time.Now().UnixMilli(),
 	})
 	require.NoError(t, os.WriteFile(filepath.Join(dir, jsonName(pid)), b, 0o644))
+}
+
+// resolveRecorded resolves a process the way the merger does.
+func resolveRecorded(req SessionRequest, claimed map[string]bool) (*SessionData, error) {
+	req.Recorded = RecordedSession(req)
+	return ResolveSessionForProcess(req, claimed)
 }
 
 func jsonName(pid int) string { return itoa(pid) + ".json" }
@@ -121,6 +128,23 @@ func TestReadPidSession(t *testing.T) {
 // TestResolveSessionForProcess_DistinctPerPID is the regression test for the
 // reported bug: two processes in the SAME folder must resolve to their OWN
 // session, not the single newest-mtime file shared by both.
+// The record is copied from a Claude Code 2.1.358 session at a permission prompt.
+func TestReadPidSessionWaitReason(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "sessions"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := `{"pid":21396,"sessionId":"7a5a54b3-af51-45d1-ab31-460d6842c2eb","kind":"interactive","entrypoint":"cli",` +
+		`"status":"waiting","updatedAt":1798306107155,"statusUpdatedAt":1798306107155,"waitingFor":"permission prompt"}`
+	if err := os.WriteFile(filepath.Join(dir, "sessions", "21396.json"), []byte(rec), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ps, ok := ReadPidSession(21396, []string{dir})
+	if !ok || ps.Status != "waiting" || ps.WaitingFor != "permission prompt" || ps.StatusUpdatedAt != 1798306107155 {
+		t.Fatalf("got %+v, ok=%v", ps, ok)
+	}
+}
+
 func TestResolveSessionForProcess_DistinctPerPID(t *testing.T) {
 	cfg := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", cfg)
@@ -138,9 +162,9 @@ func TestResolveSessionForProcess_DistinctPerPID(t *testing.T) {
 	writePidSessionFile(t, cfg, 200, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", cwd)
 
 	claimed := map[string]bool{}
-	a, err := ResolveSessionForProcess(SessionRequest{CWD: cwd, PID: 100, Command: "claude", UptimeSeconds: 120}, claimed)
+	a, err := resolveRecorded(SessionRequest{CWD: cwd, PID: 100, Command: "claude", UptimeSeconds: 120}, claimed)
 	require.NoError(t, err)
-	b, err := ResolveSessionForProcess(SessionRequest{CWD: cwd, PID: 200, Command: "claude", UptimeSeconds: 120}, claimed)
+	b, err := resolveRecorded(SessionRequest{CWD: cwd, PID: 200, Command: "claude", UptimeSeconds: 120}, claimed)
 	require.NoError(t, err)
 
 	require.Equal(t, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", a.SessionID, "pid 100 must resolve to its own session")
@@ -161,9 +185,9 @@ func TestResolveSessionForProcess_FallbackDistinct(t *testing.T) {
 	writeSessionJSONL(t, projectDir, "dddddddd-dddd-dddd-dddd-dddddddddddd", 5*time.Second)
 
 	claimed := map[string]bool{}
-	a, err := ResolveSessionForProcess(SessionRequest{CWD: cwd, PID: 300, Command: "claude", UptimeSeconds: 120}, claimed)
+	a, err := resolveRecorded(SessionRequest{CWD: cwd, PID: 300, Command: "claude", UptimeSeconds: 120}, claimed)
 	require.NoError(t, err)
-	b, err := ResolveSessionForProcess(SessionRequest{CWD: cwd, PID: 400, Command: "claude", UptimeSeconds: 120}, claimed)
+	b, err := resolveRecorded(SessionRequest{CWD: cwd, PID: 400, Command: "claude", UptimeSeconds: 120}, claimed)
 	require.NoError(t, err)
 
 	require.NotEqual(t, a.SessionID, b.SessionID, "two bare-claude pids must not collide on the same session")

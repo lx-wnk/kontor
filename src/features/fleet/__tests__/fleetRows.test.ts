@@ -74,6 +74,21 @@ const account: CloudAccount = {
 const remoteAccount = (sessions: RemoteCloudSession[]): RemoteCloudAccount => ({ configDir: account.configDir, sessions, more: false })
 
 describe('agentRow', () => {
+  it('says what a session waits for instead of its last action, and only offers to open what is answered in the terminal', () => {
+    const waits = (over: Partial<Agent>) => agentRow(makeAgent({ status: 'waiting', statusReported: true, currentAction: 'Bash: make', ...over }), 400)
+    expect(waits({ waitingFor: 'permission', awaitingTerminalPermission: true }))
+      .toMatchObject({ status: 'waiting', needsYou: true, doing: 'Waits for a permission', action: { kind: 'open', label: 'Review request' } })
+    expect(waits({ waitingFor: 'question' }))
+      .toMatchObject({ status: 'waiting', needsYou: true, doing: 'Waits for an answer', action: { kind: 'open', label: 'Open' } })
+    expect(waits({ waitingFor: 'terminal', awaitingTerminalDialog: true }))
+      .toMatchObject({ status: 'waiting', needsYou: true, doing: 'Waits in the terminal', action: { kind: 'open', label: 'Open' } })
+  })
+
+  it('stays Working while a reported tool call runs for minutes', () => {
+    const pendingToolUse = { id: 't', tool: 'Bash', pattern: 'make', patternDisplay: 'make' }
+    expect(agentRow(makeAgent({ working: true, statusReported: true, pendingToolUse }), 1200)).toMatchObject({ status: 'working', needsYou: false })
+  })
+
   it('a working agent is a This Mac row with its cost and current action', () => {
     const row = agentRow(makeAgent({ working: true, currentAction: 'Edit handler.go', sessionTitle: 'feat/x' }), 5)
     expect(row).toMatchObject({ key: 'sess-1', kind: 'mac', status: 'working', needsYou: false, where: 'This Mac', title: 'feat/x', doing: 'Edit handler.go', cost: 1.5, action: null })

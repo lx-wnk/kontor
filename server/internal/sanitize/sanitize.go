@@ -7,12 +7,13 @@
 //
 // It lives in its own package because there are two boundaries, not one: the
 // parser reads tool calls out of the session transcript, and the permission
-// bridge reads them from the PreToolUse hook payload. The second was added
+// bridge reads them from the permission hook payload. The second was added
 // later and did not inherit the rule — so the protection sat on the passive
 // trail in the modal while the text next to the approve button stayed raw.
 package sanitize
 
 import (
+	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -91,6 +92,33 @@ func ForDisplayCapped(s string, maxRunes int) (string, int) {
 		kept++
 	}
 	return b.String(), dropped
+}
+
+// hidden are the characters that show as nothing or as a plain space without
+// being one: control and format characters, separators, variation selectors, the
+// other code points Unicode says to ignore, and the blank Braille pattern.
+var hidden = []*unicode.RangeTable{
+	unicode.Cc, unicode.Cf, unicode.Z, unicode.Variation_Selector,
+	unicode.Other_Default_Ignorable_Code_Point,
+	{R16: []unicode.Range16{{Lo: 0x2800, Hi: 0x2800, Stride: 1}}},
+}
+
+// Reveal writes every hidden character of s as \u{hex} and reports whether there
+// was one. Use it where a person decides whether s may run: dropping such a
+// character shows a command that is not the one that runs ("tru<U+200D>e || x"
+// runs x). keepLines leaves line breaks and tabs alone, for text shown with them.
+func Reveal(s string, keepLines bool) (string, bool) {
+	var b strings.Builder
+	found := false
+	for _, r := range s {
+		if r == ' ' || (keepLines && (r == '\n' || r == '\t')) || !unicode.In(r, hidden...) {
+			b.WriteRune(r)
+			continue
+		}
+		found = true
+		fmt.Fprintf(&b, `\u{%x}`, r)
+	}
+	return b.String(), found
 }
 
 // ForStorage strips invisible and deceptive runes the same way ForDisplay

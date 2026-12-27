@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/platform"
@@ -63,6 +64,22 @@ func IsInternalProcess(comm string) bool {
 		}
 	}
 	return false
+}
+
+// IsMCPServer reports whether comm is `claude mcp serve`, which offers Claude
+// Code's tools to another program and holds no conversation. Only flags may
+// follow, because a prompt can begin with the same words.
+func IsMCPServer(comm string) bool {
+	tokens := strings.Fields(comm)
+	if len(tokens) < 3 || tokens[1] != "mcp" || tokens[2] != "serve" {
+		return false
+	}
+	for _, t := range tokens[3:] {
+		if !strings.HasPrefix(t, "-") {
+			return false
+		}
+	}
+	return true
 }
 
 // hasPrefix reports whether tokens begins with the exact sequence prefix.
@@ -248,6 +265,7 @@ func ScanProcessesWithDetector(ctx context.Context, detector ProviderDetector) (
 	// `--resume <sessionId>` survive — the merger needs them to bind a process
 	// to its exact session. The detector strips back to argv[0].
 	out, err := exec.CommandContext(ctx, "ps", "-eo", "pid,etime,args").Output()
+	listed := time.Now()
 	if errors.Is(err, exec.ErrNotFound) {
 		// The container image ships no ps. No process list is a limit of that
 		// install, not a failure of every page that asks for agents.
@@ -296,6 +314,9 @@ func ScanProcessesWithDetector(ctx context.Context, detector ProviderDetector) (
 	// Batch-fetch CLAUDE_CONFIG_DIR for all PIDs in one call (macOS: one ps subprocess).
 	configDirs := getClaudeConfigDirsBatch(pids)
 
+	// lsof can take seconds, and a session's start is counted back from its uptime.
+	lag := int64(time.Since(listed).Seconds())
+
 	var result []ProcessInfo
 	for _, r := range raws {
 		cwd, ok := cwdMap[r.pid]
@@ -306,7 +327,7 @@ func ScanProcessesWithDetector(ctx context.Context, detector ProviderDetector) (
 		result = append(result, ProcessInfo{
 			PID:                  r.pid,
 			CWD:                  cwd,
-			Uptime:               ParseElapsedTime(r.etime),
+			Uptime:               ParseElapsedTime(r.etime) + lag,
 			Command:              r.command,
 			ClaudeConfigDir:      configDir,
 			ClaudeConfigDirKnown: configDirKnown,

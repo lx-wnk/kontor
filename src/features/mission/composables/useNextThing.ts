@@ -4,8 +4,7 @@ import type { Agent, PermissionRequest, PipelineTask } from '@/types'
 import type { DetectedConfirm, DetectedQuestion } from '@/utils/askQuestionScreen'
 import { permissionLabel } from '@/composables/heldPermission'
 import { projectNameFromTask } from '@/composables/usePendingPermissions'
-import { attentionFor } from '@/utils/attention'
-import { elidedTitle } from '@/utils/capabilityDecision'
+import { answerableQuestion, attentionFor } from '@/utils/attention'
 import { formatErrorState } from '@/utils/format'
 import { boardColumnOf, STAGE_LABELS } from '@/utils/stageLabels'
 import { taskAttentionCause } from '@/utils/taskAttentionCause'
@@ -47,7 +46,7 @@ export interface NextThing {
   decision?: PendingCapabilityDecision
   /** What the centre puts in its headline. */
   title?: string
-  /** For the blocked kind: the call the bridge holds open; without one the prompt is in the session's terminal. */
+  /** For the blocked kind: the call the bridge holds open; without one the prompt or question is in the session's terminal. */
   held?: PendingPermission
   /** Why it stopped, or what the title leaves out, in words. */
   detail?: string
@@ -85,7 +84,11 @@ export function agentOutcome(agent: Agent): 'failed' | 'finished' | null {
   const kind = attentionFor(agent, null)?.kind
   if (kind === 'error')
     return 'failed'
-  return kind === 'yourTurn' ? 'finished' : null
+  if (kind !== 'yourTurn')
+    return null
+  // A session that reports itself is also at rest before its first answer: after /clear, or as a fresh fork.
+  const empty = agent.statusReported && !agent.conversationTurns && !agent.tokenUsage.outputTokens
+  return empty ? null : 'finished'
 }
 
 function taskAction(task: PipelineTask): NextThing['action'] {
@@ -107,7 +110,9 @@ function taskDetail(task: PipelineTask): string {
 // A silent session with an open tool call is not listed: nothing says that a prompt is on its screen.
 function blockedItem(agent: Agent): NextThing | null {
   const waiting = agent.heldPermissions ?? []
-  if (attentionFor(agent, null)?.kind !== 'permission' || (!waiting.length && !agent.awaitingTerminalPermission))
+  const kind = attentionFor(agent, null)?.kind
+  const terminalQuestion = kind === 'question' && !answerableQuestion(agent)
+  if (!terminalQuestion && (kind !== 'permission' || (!waiting.length && !agent.awaitingTerminalPermission)))
     return null
   const base = {
     kind: 'blocked' as const,
@@ -125,24 +130,28 @@ function blockedItem(agent: Agent): NextThing | null {
     const more = waiting.length - 1
     return {
       ...base,
-      since: waiting.reduce((latest, p) => later(latest, p.requestedAt), held.requestedAt),
+      // Not before the wait the session reports, so that a mark still covers the prompt once the hold ends.
+      since: waiting.reduce((latest, p) => later(latest, p.requestedAt), later(held.requestedAt, agent.waitingSince)),
       held,
       title: permissionLabel(held.patternElided ? { ...held, pattern: `${held.pattern}…` } : held),
-      detail: [
-        elidedTitle(held.patternElided),
-        held.deniedBy && `Denied by your rule ${held.deniedBy}${held.deniedByElided ? '…' : ''}`,
-        more > 0 && `${more} more ${more === 1 ? 'call waits' : 'calls wait'} after this one`,
-      ].filter(Boolean).map(part => `${part}.`).join(' ') || undefined,
+      detail: more > 0 ? `${more} more ${more === 1 ? 'call waits' : 'calls wait'} after this one.` : undefined,
     }
   }
+  if (terminalQuestion)
+    return { ...base, key: `question:${agent.sessionId}`, since: waitSince(agent), title: 'Question in its terminal', detail: 'Answer it in its terminal.', why: WHY.question }
   // The open tool call comes from the transcript and may be another one than the prompt's.
   const call = agent.pendingToolUse?.id === agent.terminalPermissionToolUseId ? agent.pendingToolUse : undefined
   return {
     ...base,
-    since: agent.terminalPermissionAt ?? agent.lastActivity,
+    since: agent.waitingSince ?? agent.terminalPermissionAt ?? agent.lastActivity,
     title: call ? (call.patternDisplay ? `${call.tool}(${call.patternDisplay})` : call.tool) : 'Permission prompt in its terminal',
     detail: call && 'Answer the permission prompt in its terminal.',
   }
+}
+
+/** When the wait on screen began; the transcript only says when the session last wrote something. */
+function waitSince(agent: Agent): string {
+  return agent.waitingSince ?? agent.lastActivity
 }
 
 function later(a: string, b: string | null | undefined): string {
@@ -201,7 +210,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
       out.push({
         kind: 'question',
         key: `question:${agent.sessionId}`,
-        since: held.requestedAt,
+        since: later(held.requestedAt, agent.waitingSince),
         sessionId: agent.sessionId,
         taskId: agent.pipelineTaskId ?? '',
         taskTitle: agent.pipelineTaskTitle || agent.projectName,
@@ -220,7 +229,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
     out.push({
       kind: 'question',
       key: `question:${agent.sessionId}`,
-      since: agent.lastActivity,
+      since: waitSince(agent),
       sessionId: agent.sessionId,
       taskId: agent.pipelineTaskId ?? '',
       taskTitle: agent.projectName,
@@ -235,12 +244,13 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
   }
 
   for (const agent of agents) {
-    if (!agent.awaitingTerminalDialog || blocked.some(b => b.sessionId === agent.sessionId))
+    // A held question or permission of the same session is the item that can be answered here.
+    if (attentionFor(agent, null)?.kind !== 'dialog')
       continue
     out.push({
       kind: 'dialog',
       key: `dialog:${agent.sessionId}`,
-      since: agent.lastActivity,
+      since: waitSince(agent),
       sessionId: agent.sessionId,
       taskId: agent.pipelineTaskId ?? '',
       taskTitle: agent.projectName,

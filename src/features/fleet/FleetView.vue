@@ -79,6 +79,9 @@ const ignoreSavedFilters = ref(false)
 // Whatever ends the selection (remove, the session vanishing) also ends the cross-link bypass.
 watch(selected, (row) => {
   if (!row) {
+    // The session went away by itself, say because it was stopped: its detail took the focus along.
+    if (selectedKey.value)
+      void nextTick(() => document.activeElement === document.body && listEl.value?.focus())
     selectedKey.value = null
     ignoreSavedFilters.value = false
   }

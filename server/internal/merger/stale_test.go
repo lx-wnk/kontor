@@ -3,6 +3,9 @@ package merger
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -133,5 +136,35 @@ func TestRunningSessionIDs_LeavesOutFinishedAgents(t *testing.T) {
 	}
 	if len(ids) != 1 || !ids[live] {
 		t.Fatalf("running = %v, want only %s", ids, live)
+	}
+}
+
+// Two terminals have x open and one of them held y before: it has no row now, but it has not finished.
+func TestGetAgents_SecondTerminalOfASessionIsNotFinished(t *testing.T) {
+	const x = "11111111-2222-3333-4444-555555555555"
+	cfg := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("CLAUDE_CONFIG_DIR", cfg)
+	if err := os.MkdirAll(filepath.Join(cfg, "sessions"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, pid := range []int{1, 2} {
+		record := fmt.Sprintf(`{"sessionId":%q,"startedAt":%d}`, x, time.Now().UnixMilli())
+		if err := os.WriteFile(filepath.Join(cfg, "sessions", fmt.Sprintf("%d.json", pid)), []byte(record), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := New(WithScanFn(func(context.Context) ([]scanner.ProcessInfo, error) {
+		return []scanner.ProcessInfo{{PID: 1, Uptime: 600, CWD: "/w", Command: "claude --resume " + x}, {PID: 2, Uptime: 5, CWD: "/w", Command: "claude --resume " + x}}, nil
+	}))
+	m.tracker = newTestTracker(map[string]*parser.SessionData{"/p/y.jsonl": {SessionID: "y", LastActivity: time.Now()}})
+	m.tracker.record(1, liveSnapshot{sessionID: "y", path: "/p/y.jsonl"})
+
+	agents, err := m.GetAgents(t.Context(), GetAgentsOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agents) != 1 || agents[0].PID != 2 || agents[0].SessionID != x {
+		t.Fatalf("agents = %+v, want only pid 2 with %s", agents, x)
 	}
 }

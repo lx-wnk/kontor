@@ -44,12 +44,14 @@ A real-time monitoring and control dashboard for locally running Claude Code age
 | `channel/` | channel discovery + proxy to per-agent MCP stdio server |
 | `capability/` | Permission/grant resolution, decision engine for grantable capabilities (tool, reach, resource, spend classes) |
 | `memory/` | System memory store (spaces, entries, retrieval) with capability-gated access and ranked search |
-| `askgate/` | Permission-prompt hold-and-answer bridge; shared with PreToolUse hook asker |
+| `askgate/` | Permission-prompt hold-and-answer store; shared by the `PermissionRequest` hook and the server asker |
+| `pairing/` | Which browser may answer a permission prompt when no login is configured (`kontor open`) |
 | `serverask/` | Server-enforcer asker implementation for capability decisions, surfaces unanswered asks to dashboard |
 | `api/capabilities/` | HTTP endpoints for capability-grant CRUD, query, decision responses |
 | `refine/` | refinement chat repo + spawner |
 | `history/` | cost-history importer service |
 | `eval/` | passive drift detection over `stage_run` (leaf: `db/repo`, `db/ent`, `sdk`, `config`, `parser` only — never `pipeline`/`notifications`/`sse`/routes). See [ADR-0008](adr/0008-eval-drift-detection-leaf.md) |
+| `notify/` | notification sender: which items are new, waiting and summarising, desktop and webhook delivery |
 | `webpush/` | Web Push VAPID service |
 | `scheduler/` | cron scheduling leaf — fires recurring pipeline tasks on a configurable tick |
 
@@ -60,10 +62,10 @@ A separate Go module that compiles the `dashboard-channel` MCP stdio binary. Thi
 ## Data flow
 
 1. **Process scanning** — `ps aux` + `lsof` (macOS) or `/proc/<pid>/cwd` (Linux) find running `claude` processes and their working directories.
-2. **Session matching** — PIDs are matched to JSONL session files in `~/.claude/projects/{encoded_path}/`.
+2. **Session matching** — PIDs are matched to JSONL session files in `~/.claude/projects/{encoded_path}/`. A process that recorded its session (`<config dir>/sessions/<pid>.json`) or names it on the command line comes first; the rest get the newest file nobody has claimed. A record older than the process is one a killed process left under a reused PID, and is ignored. Two processes that recorded the same session share one row. `claude mcp serve` is no session and is not listed.
 3. **Log parsing** — tail-reads the last 32 KB of each session file for tokens, tools, tasks, and model info; a full read happens when the agent modal opens.
 4. **Cost estimation** — the `MODEL_PRICING` table in `server/internal/merger/` calculates API-equivalent costs.
-5. **Status classification** — active (< 30 s), waiting (< 5 min), idle (> 5 min) since last activity.
+5. **Status classification** — what Claude Code reports in `<config dir>/sessions/<pid>.json`: `busy` is active, `waiting` is waiting with a reason (`waitingFor`: permission, question, terminal), `idle` and `shell` (a background command still runs) mean the turn is over. Without a usable report, and for a turn that is over: active (< 30 s), waiting (< 5 min), idle (> 5 min) since last activity.
 6. **Real-time updates** — the browser subscribes to `/api/agents/stream` (SSE) with a polling fallback.
 
 ## Task pipeline
@@ -81,7 +83,7 @@ Key characteristics:
 - LLM output is validated against a per-stage JSON schema; one automatic retry with feedback injection before escalating to the user.
 - Up to 3 tasks run in parallel (configurable via `maxParallelOrchestrators` in the pipeline DB config).
 - Permission requests from stage agents are gated through the dashboard channel; a bulk-resolve UI lets the user grant or deny every pending request in one click.
-- Notifications (email, webhook, browser, system) are dispatched on hold/failure events.
+- Notifications (desktop, browser push, webhook) come from one sender, `internal/notify`, which watches the task and agent broadcasters. While *Something needs you* is on and no browser is open, it keeps the agent scan going every 10 s.
 
 See the ADRs for rationale:
 
@@ -109,5 +111,5 @@ See [ADR-0007 — Cron scheduling engine](adr/0007-cron-scheduling-engine.md) fo
 - **Path alias:** `@/*` maps to `./src/*`.
 - **Dual persistence:** agent monitoring is filesystem-derived (no database); the task pipeline uses SQLite at `~/.claude/kontor-tasks.db` (override via `KONTOR_DB_PATH`). Times are stored as UTC text, because SQL compares them as text; the driver converts on write and on read (`server/internal/db/utctime.go`). See [ADR-0001](adr/0001-sqlite-for-task-pipeline.md).
 - **Cost estimation** uses API-equivalent pricing — not actual billing for Pro/Max plan users.
-- **Agent status thresholds:** active < 30 s, waiting < 5 min, idle > 5 min.
+- **Agent status:** the session's own report first (`PidSession.ReportedStatus` in `server/internal/parser`), else the thresholds active < 30 s, waiting < 5 min, idle > 5 min.
 - **Subagent discovery:** `~/.claude/projects/{encoded_path}/{sessionId}/subagents/*.jsonl`.

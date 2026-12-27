@@ -8,3 +8,5 @@ export function capabilityValueLabel(decision: PendingCapabilityDecision): strin
 export function elidedTitle(count: number | undefined): string | undefined {
   return count ? `${count} character${count === 1 ? '' : 's'} cut off` : undefined
 }
+
+export const HIDDEN_CHARACTERS = 'This request contains hidden characters. They are written as \\u{…} and can change what it does.'

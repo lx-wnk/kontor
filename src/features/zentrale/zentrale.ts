@@ -6,7 +6,7 @@ import type { Agent } from '@/types'
 import { NEEDS_YOU_UNKNOWN } from '@/composables/openTask'
 import { KIND_RANK } from '@/features/mission'
 import { attentionFor } from '@/utils/attention'
-import { agentDisplayStatus } from '@/utils/statusColors'
+import { agentDisplayStatus, statusLabel } from '@/utils/statusColors'
 
 const HEADLINE_NONE: Record<NeedsYouState, string> = {
   ready: 'Nothing needs you',
@@ -79,10 +79,11 @@ export function liveStatus(agent: Agent): { tone: LiveTone, label: string } {
     return { tone: 'error', label: 'Error' }
   const attention = attentionFor(agent, null)
   if (attention && attention.kind !== 'yourTurn')
-    return { tone: 'waiting', label: 'Waiting' }
+    return { tone: 'waiting', label: agent.waitingFor ? statusLabel(agentDisplayStatus(agent)) : 'Waiting' }
   switch (agentDisplayStatus(agent)) {
     case 'working': return { tone: 'working', label: 'Working' }
-    case 'waiting': return { tone: 'waiting', label: 'Waiting' }
+    // Without a prompt this is a turn that ended minutes ago.
+    case 'waiting':
     case 'replied': return { tone: 'idle', label: 'Your turn' }
     default: return { tone: 'idle', label: 'Idle' }
   }

@@ -1,7 +1,7 @@
 import type { PendingToolUse } from '../sdk.generated'
 import type { Agent } from '../types'
 import { describe, expect, it } from 'vitest'
-import { attentionFor, needsAttention, sortByTriage } from './attention'
+import { answerableQuestion, attentionFor, needsAttention, sortByTriage } from './attention'
 import { STALLED_THRESHOLD_SECONDS } from './format'
 
 // Typed so a fixture cannot silently drop a field the wire type requires.
@@ -397,7 +397,7 @@ describe('grantable is opt-in', () => {
       terminalPermissionToolUseId: 'tu_9',
       pendingToolUse: toolUse({ id: 'tu_9', tool: 'Bash' }),
     })
-    expect(named?.label).toBe('Answer in terminal')
+    expect(named?.label).toBe('Waits for a permission')
     expect(named?.grantable).toBe(true)
 
     const mismatched = att({
@@ -405,7 +405,7 @@ describe('grantable is opt-in', () => {
       terminalPermissionToolUseId: 'tu_9',
       pendingToolUse: toolUse({ id: 'tu_other', tool: 'Read' }),
     })
-    expect(mismatched?.label).toBe('Answer in terminal')
+    expect(mismatched?.label).toBe('Waits for a permission')
     expect(mismatched?.grantable).toBe(false)
 
     // A session the bridge never held names nothing, so there is no evidence to
@@ -414,7 +414,7 @@ describe('grantable is opt-in', () => {
       awaitingTerminalPermission: true,
       pendingToolUse: toolUse({ id: 'tu_9', tool: 'Bash' }),
     })
-    expect(unnamed?.label).toBe('Answer in terminal')
+    expect(unnamed?.label).toBe('Waits for a permission')
     expect(unnamed?.grantable).toBe(false)
   })
 
@@ -426,9 +426,28 @@ describe('grantable is opt-in', () => {
 
   it('reports an open CLI picker as waiting in the terminal, below an answerable question', () => {
     const dialog = attentionFor(makeAgent({ awaitingTerminalDialog: true }), ACTIVE_SECS)
-    expect(dialog).toEqual({ kind: 'dialog', label: 'Waiting in terminal', tone: 'warning', weight: 0, grantable: false })
+    expect(dialog).toEqual({ kind: 'dialog', label: 'Waits in the terminal', tone: 'warning', weight: 0, grantable: false })
 
     const errored = attentionFor(makeAgent({ awaitingTerminalDialog: true, errorState: 'auth_failed' }), ACTIVE_SECS)
     expect(errored?.kind).toBe('dialog')
+  })
+})
+
+describe('a session that reports its own state', () => {
+  it('is not silent while it says that it works, however long the tool runs', () => {
+    const running = { status: 'active', working: true, pendingToolUse: toolUse({ tool: 'Bash' }) } as const
+    expect(attentionFor(makeAgent(running), STALLED_SECS)?.kind).toBe('stalled')
+    expect(attentionFor(makeAgent({ ...running, statusReported: true }), STALLED_SECS)).toBeNull()
+  })
+
+  it('is the user\'s turn once its turn is over, whatever the log left open', () => {
+    const over = makeAgent({ status: 'idle', working: false, statusReported: true, pendingToolUse: toolUse({ tool: 'Bash' }) })
+    expect(attentionFor(over, STALLED_SECS)?.kind).toBe('yourTurn')
+  })
+
+  it('names a question in its terminal without calling it answerable', () => {
+    const agent = makeAgent({ status: 'waiting', working: false, statusReported: true, waitingFor: 'question' })
+    expect(attentionFor(agent, STALLED_SECS)).toMatchObject({ kind: 'question', label: 'Waits for an answer', grantable: false })
+    expect(answerableQuestion(agent)).toBe(false)
   })
 })

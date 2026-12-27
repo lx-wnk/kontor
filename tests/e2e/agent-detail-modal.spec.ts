@@ -91,4 +91,33 @@ test.describe('fleet detail panel', () => {
 
     await expect(page.getByTestId('topbar-dock')).toHaveAttribute('aria-pressed', 'true')
   })
+
+  test('Stop asks once, by keyboard, and the row leaves the list', async ({ page }) => {
+    const sent: unknown[] = []
+    await stubStream(page, () => sent.length ? [] : [agentWithTools()])
+    await page.route('/api/agents/5151/stop', (route) => {
+      sent.push(route.request().postDataJSON())
+      return route.fulfill({ json: { ok: true } })
+    })
+    await page.goto('/')
+    await parkPointerOffNav(page)
+    await page.getByTestId('fleet-row-open').first().click()
+
+    const stop = page.getByRole('button', { name: 'Stop Agent Dashboard' })
+    await stop.focus()
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Stop this session?' })
+    await expect(dialog).toContainText('/repo/agent-dashboard')
+    await expect(dialog.getByRole('button', { name: 'Keep running' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(stop).toBeFocused()
+    expect(sent).toEqual([])
+
+    await page.keyboard.press('Enter')
+    await dialog.getByRole('button', { name: 'Stop session' }).click()
+    await expect(dialog).toBeHidden()
+    expect(sent).toEqual([{ sessionId: 'sess-xyz' }])
+    await expect(page.getByTestId('fleet-row')).toHaveCount(0, { timeout: 15_000 })
+  })
 })

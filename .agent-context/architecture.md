@@ -45,11 +45,13 @@ Go modules. Entrypoint: `server/cmd/serve/main.go` (cobra CLI, delegates composi
 | `channel/` | Channel discovery + proxy to per-agent MCP stdio server |
 | `capability/` | Permission/grant resolution, decision engine for grantable capabilities across spawn/server/hook enforcement points |
 | `memory/` | System memory store (spaces, entries, retrieval engine) with capability gates and ranked FTS5 search |
-| `askgate/` | Permission-prompt hold-and-answer bridge, shared with PreToolUse hook asker pattern |
+| `askgate/` | Permission-prompt hold-and-answer store, shared by the `PermissionRequest` hook and the server asker |
+| `pairing/` | Which browser may answer a permission prompt when no login is configured (`kontor open`) |
 | `serverask/` | Server-enforcer asker implementation; surfaces unanswered capability asks to dashboard for human decision |
 | `channelconfig/` | Builds dashboard-channel MCP config for spawned agents |
 | `refine/` | Refinement chat repo + spawner |
 | `history/` | Cost history importer service |
+| `notify/` | Notification sender (`Sender`), item rules, desktop and webhook delivery; wired in `serverapp/di_notify.go` |
 | `webpush/` | VAPID service + subscription management |
 | `platform/` | `IS_LINUX` constant |
 | `config/` | koanf-based config (env + JSON, validation) |
@@ -65,7 +67,7 @@ Vue 3 + TypeScript SPA (unchanged structure from TypeScript-server era).
 - `src/composables/useAgents.ts` — SSE-first real-time updates via the `agents` topic of `/api/stream` with polling fallback; view mode + search state
 - `src/composables/useAgentPrompt.ts` — send prompts to agents (via channel or spawn/resume)
 - `src/composables/useTheme.ts` — dark/light theme with OS preference + localStorage
-- `src/composables/useNotificationConfig.ts` — fetch/persist notification preferences and channel config via `/api/notifications/*`
+- `src/features/settings/composables/useNotifications.ts` — channel state and *Send a test* via `/api/notifications`; the switches are `notify.*` settings
 - `src/composables/useMemory.ts` — list, read, and write Claude memory files via `/api/memory`
 - `src/composables/useSessions.ts` — fetch resumable session list via `/api/sessions`
 - `src/composables/useSystemResources.ts` — poll CPU/memory/disk metrics via `/api/system` with visibility-aware interval
@@ -101,4 +103,4 @@ Vue 3 + TypeScript SPA (unchanged structure from TypeScript-server era).
 
 Browser connects to `/api/stream` (SSE, one connection per visible tab for all topics) with polling fallback → Go backend scans processes (`ps`/`lsof`) → matches PIDs to `~/.claude/projects/{encoded_path}/{sessionId}.jsonl` → tail-reads JSONL + reads `~/.claude/usage-data/session-meta/{sessionId}.json` → merges, calculates cost/status → broadcasts `Agent[]` to SSE clients.
 
-**Agent status thresholds:** `activeThreshold` (30s) and `waitingThreshold` (5min) in `server/internal/merger/merger.go`; idle is the default case (no const) for activity older than `waitingThreshold`.
+**Agent status:** Claude Code's own report in `<config dir>/sessions/<pid>.json` (`ReportedStatus` in `server/internal/parser/pid_session.go`) comes first. **Thresholds without a report:** `activeThreshold` (30s) and `waitingThreshold` (5min) in `server/internal/merger/merger.go`; idle is the default case (no const) for activity older than `waitingThreshold`.

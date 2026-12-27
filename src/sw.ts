@@ -182,11 +182,15 @@ self.addEventListener('push', (event) => {
   const notice = parsePushNotice(raw)
   if (!notice)
     return
-  event.waitUntil(self.registration.showNotification(notice.title, {
+  // Without renotify a notification with a tag still on screen is replaced
+  // silently; with it but without a tag showNotification throws. TS's DOM lib lacks the field.
+  const options: NotificationOptions & { renotify: boolean } = {
     body: notice.body,
     tag: notice.tag,
+    renotify: notice.tag !== '',
     data: { url: notice.url },
-  }))
+  }
+  event.waitUntil(self.registration.showNotification(notice.title, options))
 })
 
 self.addEventListener('notificationclick', (event) => {

@@ -148,7 +148,9 @@ func recentChannelOutput(pid int) bool {
 	return readAgentChannelState(pid).recentOutput
 }
 
-// CalculateStatus returns the agent status based on time since last activity.
+// CalculateStatus returns the agent status based on time since last activity,
+// for a session that does not report its own (PidSession.ReportedStatus) and for
+// one whose turn is over.
 func CalculateStatus(lastActivity time.Time) sdk.AgentStatus {
 	age := time.Since(lastActivity)
 	switch {
@@ -363,6 +365,26 @@ func (m *Merger) roster(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent, m
 		groups[k] = append(groups[k], i)
 	}
 
+	// What each process recorded about itself, read once so that pairing and
+	// status agree. A session open in two terminals gets one row, because clients
+	// key rows by session: holder says whose.
+	requests := make([]parser.SessionRequest, len(processes))
+	holder := make(map[string]int)
+	for i, proc := range processes {
+		requests[i] = sessionRequest(proc)
+		if proc.Provider != "" && proc.Provider != sdk.ProviderClaude {
+			continue
+		}
+		rec := parser.RecordedSession(requests[i])
+		requests[i].Recorded = rec
+		if rec == nil {
+			continue
+		}
+		if h, taken := holder[rec.SessionID]; !taken || showsBefore(requests[i], requests[h]) {
+			holder[rec.SessionID] = i
+		}
+	}
+
 	// One session-listing cache for the whole tick so non-Claude providers walk
 	// each config tree once, not once per process. Shared read-mostly across the
 	// parallel groups; SessionScan guards its own state.
@@ -377,23 +399,36 @@ func (m *Merger) roster(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent, m
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			// Resolve youngest process first so a freshly-started agent claims
-			// the freshest session in the fallback path; deterministic ordering
-			// keeps the UI stable across ticks.
+			// Processes that name their session come before those that need a guess.
+			// Then the youngest first, so a freshly-started agent claims the freshest
+			// session in the fallback path; deterministic ordering keeps the UI
+			// stable across ticks.
+			named := func(i int) bool { return parser.SessionIDFromArgs(processes[i].Command) != "" }
 			sort.SliceStable(idxs, func(a, b int) bool {
+				if na, nb := named(idxs[a]), named(idxs[b]); na != nb {
+					return na
+				}
 				return processes[idxs[a]].Uptime < processes[idxs[b]].Uptime
 			})
+			// A guess never takes a session that some process has recorded.
 			claimed := make(map[string]bool)
+			for id := range holder {
+				claimed[id] = true
+			}
 			for _, i := range idxs {
-				proc := processes[i]
-				session, extra, err := m.resolveSession(proc, claimed, scan)
+				proc, rec := processes[i], requests[i].Recorded
+				if rec != nil && holder[rec.SessionID] != i || rec == nil && scanner.IsMCPServer(proc.Command) {
+					continue
+				}
+				session, extra, err := m.resolveSession(proc, requests[i], claimed, scan)
 				if err != nil {
-					session = provisionalSession(proc, claimed)
+					session = provisionalSession(proc, rec, claimed)
 					if session == nil {
 						continue // no matching session; zero value left at agents[i]
 					}
 					extra = resolveExtra{}
 				}
+				extra.recorded = rec
 				agents[i] = m.buildAgent(proc, session, extra, opts.BaselinePerSessionCostUSD)
 				sessionPaths[i] = session.Path
 				sessionNotes[i] = session.Notes
@@ -405,6 +440,12 @@ func (m *Merger) roster(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent, m
 	// record each live controllable agent's snapshot. Only channel-available
 	// agents are recorded, so only they can later surface as a finished card.
 	livePIDs := make(map[int]bool, len(processes))
+	for i, req := range requests {
+		// Open in two terminals: the one without the row runs on, it has not finished.
+		if req.Recorded != nil && holder[req.Recorded.SessionID] != i {
+			livePIDs[req.PID] = true
+		}
+	}
 	liveSessions := make(map[string]bool)
 	notes := make(map[string][]parser.NoteTouch)
 	result := agents[:0]
@@ -449,23 +490,19 @@ func (m *Merger) roster(ctx context.Context, opts GetAgentsOpts) ([]sdk.Agent, m
 // the channel bridge already deletes that file when the agent exits.
 func (m *Merger) DismissAgent(pid int) { m.tracker.dismiss(pid) }
 
-// resolveExtra carries provider-supplied cost signals from non-Claude resolution.
+// resolveExtra carries what resolving a process yields besides its session: what
+// a Claude process recorded about itself, and another provider's cost signals.
 type resolveExtra struct {
+	recorded       *parser.PidSession
 	inFileProvider string
 	inFileCost     float64
 }
 
 // resolveSession dispatches session resolution by provider. Claude (and empty)
 // use the pid-session-aware path; other providers resolve via the registry.
-func (m *Merger) resolveSession(proc scanner.ProcessInfo, claimed map[string]bool, scan *provider.SessionScan) (*parser.SessionData, resolveExtra, error) {
+func (m *Merger) resolveSession(proc scanner.ProcessInfo, req parser.SessionRequest, claimed map[string]bool, scan *provider.SessionScan) (*parser.SessionData, resolveExtra, error) {
 	if proc.Provider == "" || proc.Provider == sdk.ProviderClaude {
-		s, err := parser.ResolveSessionForProcess(parser.SessionRequest{
-			CWD:             proc.CWD,
-			PID:             proc.PID,
-			Command:         proc.Command,
-			UptimeSeconds:   proc.Uptime,
-			ClaudeConfigDir: claudeconfig.SessionDir(proc.ClaudeConfigDir, proc.ClaudeConfigDirKnown),
-		}, claimed)
+		s, err := parser.ResolveSessionForProcess(req, claimed)
 		return s, resolveExtra{}, err
 	}
 	if m.registry == nil {
@@ -473,6 +510,35 @@ func (m *Merger) resolveSession(proc scanner.ProcessInfo, claimed map[string]boo
 	}
 	s, inFileProvider, inFileCost, err := m.registry.ResolveSessionScan(proc.Provider, proc.CWD, claimed, scan)
 	return s, resolveExtra{inFileProvider: inFileProvider, inFileCost: inFileCost}, err
+}
+
+// showsBefore reports whether a gets the row of a session that a and b both have
+// open: the one that waits for the user, else the one at work, else the youngest.
+func showsBefore(a, b parser.SessionRequest) bool {
+	rank := func(req parser.SessionRequest) int {
+		st, _ := req.Recorded.ReportedStatus()
+		switch st.Status {
+		case sdk.AgentStatusWaiting:
+			return 2
+		case sdk.AgentStatusActive:
+			return 1
+		}
+		return 0
+	}
+	if ra, rb := rank(a), rank(b); ra != rb {
+		return ra > rb
+	}
+	return a.UptimeSeconds < b.UptimeSeconds
+}
+
+func sessionRequest(proc scanner.ProcessInfo) parser.SessionRequest {
+	return parser.SessionRequest{
+		CWD:             proc.CWD,
+		PID:             proc.PID,
+		Command:         proc.Command,
+		UptimeSeconds:   proc.Uptime,
+		ClaudeConfigDir: claudeconfig.SessionDir(proc.ClaudeConfigDir, proc.ClaudeConfigDirKnown),
+	}
 }
 
 // buildAgent assembles an sdk.Agent from a scanned process and its resolved
@@ -505,53 +571,76 @@ func (m *Merger) buildAgent(proc scanner.ProcessInfo, session *parser.SessionDat
 			awaitingDialog = screen.Dialog && !session.HasUnresolvedToolUse
 		}
 	}
+	status := CalculateStatus(session.LastActivity)
+	working := session.TurnOpen || session.HasPendingBackground || discovery.recentOutput
+	reported, isReported := extra.recorded.ReportedStatus()
+	if isReported {
+		working = reported.Status == sdk.AgentStatusActive
+		awaitingDialog = reported.WaitingFor == sdk.AgentWaitReasonTerminal
+		// A turn that is over keeps the age-based status: how long ago it ended is what is left to show.
+		if reported.Status != sdk.AgentStatusIdle {
+			status = reported.Status
+		}
+	}
+	var waitingSince, permissionAt string
+	if reported.WaitingFor != "" {
+		waitingSince = reported.Since.UTC().Format(time.RFC3339Nano)
+	}
+	if reported.WaitingFor == sdk.AgentWaitReasonPermission {
+		permissionAt = reported.Since.UTC().Format(time.RFC3339)
+	}
 	health := ComputeHealthScore(session, c.Total, c.Unknown, baselineCost)
 
 	return sdk.Agent{
-		PID:                       proc.PID,
-		SessionID:                 session.SessionID,
-		Provider:                  prov,
-		ProjectPath:               proc.CWD,
-		ProjectName:               filepath.Base(proc.CWD),
-		CWD:                       proc.CWD,
-		ClaudeConfigDir:           proc.ClaudeConfigDir,
-		ClaudeConfigDirKnown:      proc.ClaudeConfigDirKnown,
-		Entrypoint:                session.Entrypoint,
-		Status:                    CalculateStatus(session.LastActivity),
-		Working:                   session.TurnOpen || session.HasPendingBackground || discovery.recentOutput,
-		ChannelAvailable:          discovery.channelAvailable,
-		LiveInjectable:            discovery.liveInjectable,
-		InternalProcess:           proc.InternalProcess,
-		PermissionsBypassed:       parser.PermissionsBypassedFromArgs(proc.Command),
-		PendingQuestion:           pendingQuestion,
-		PendingConfirm:            pendingConfirm,
-		AwaitingTerminalDialog:    awaitingDialog,
-		TerminalAttachable:        discovery.terminalAttachable,
-		Uptime:                    proc.Uptime,
-		LastActivity:              session.LastActivity.Format(time.RFC3339),
-		CurrentAction:             strPtr(session.CurrentAction),
-		LastTools:                 append(make([]sdk.RecentTool, 0), session.LastTools...),
-		SessionTitle:              session.SessionTitle,
-		RecentNotes:               agentNotes(session.Notes, m.notePath, time.Now()),
-		Tasks:                     append(make([]sdk.TaskInfo, 0), session.Tasks...),
-		Subagents:                 buildSubagents(session),
-		TokenUsage:                session.TokenUsage,
-		CostEstimate:              c.Total,
-		CacheCreationCostEstimate: c.CacheCreate,
-		CacheReadCostEstimate:     c.CacheRead,
-		CostUnknown:               c.Unknown,
-		CostLocal:                 costLocal,
-		HealthScore:               health,
-		Model:                     strPtr(session.Model),
-		ConversationTurns:         session.ConversationTurns,
-		ToolCounts:                session.ToolCounts,
-		Meta:                      session.Meta,
-		ConvergenceAlert:          session.ConvergenceAlert,
-		ConvergenceToolName:       strPtr(session.ConvergenceToolName),
-		ErrorState:                errorStatePtr(session.ErrorState),
-		LastOutput:                strPtr(session.LastOutput),
-		LastBtw:                   session.LastBtw,
-		PendingToolUse:            session.PendingToolUse,
+		PID:                        proc.PID,
+		SessionID:                  session.SessionID,
+		Provider:                   prov,
+		ProjectPath:                proc.CWD,
+		ProjectName:                filepath.Base(proc.CWD),
+		CWD:                        proc.CWD,
+		ClaudeConfigDir:            proc.ClaudeConfigDir,
+		ClaudeConfigDirKnown:       proc.ClaudeConfigDirKnown,
+		Entrypoint:                 session.Entrypoint,
+		Status:                     status,
+		StatusReported:             isReported,
+		WaitingFor:                 reported.WaitingFor,
+		WaitingSince:               waitingSince,
+		Working:                    working,
+		ChannelAvailable:           discovery.channelAvailable,
+		LiveInjectable:             discovery.liveInjectable,
+		InternalProcess:            proc.InternalProcess,
+		PermissionsBypassed:        parser.PermissionsBypassedFromArgs(proc.Command),
+		PendingQuestion:            pendingQuestion,
+		PendingConfirm:             pendingConfirm,
+		AwaitingTerminalDialog:     awaitingDialog,
+		AwaitingTerminalPermission: permissionAt != "",
+		TerminalPermissionAt:       permissionAt,
+		TerminalAttachable:         discovery.terminalAttachable,
+		Uptime:                     proc.Uptime,
+		LastActivity:               session.LastActivity.Format(time.RFC3339),
+		CurrentAction:              strPtr(session.CurrentAction),
+		LastTools:                  append(make([]sdk.RecentTool, 0), session.LastTools...),
+		SessionTitle:               session.SessionTitle,
+		RecentNotes:                agentNotes(session.Notes, m.notePath, time.Now()),
+		Tasks:                      append(make([]sdk.TaskInfo, 0), session.Tasks...),
+		Subagents:                  buildSubagents(session),
+		TokenUsage:                 session.TokenUsage,
+		CostEstimate:               c.Total,
+		CacheCreationCostEstimate:  c.CacheCreate,
+		CacheReadCostEstimate:      c.CacheRead,
+		CostUnknown:                c.Unknown,
+		CostLocal:                  costLocal,
+		HealthScore:                health,
+		Model:                      strPtr(session.Model),
+		ConversationTurns:          session.ConversationTurns,
+		ToolCounts:                 session.ToolCounts,
+		Meta:                       session.Meta,
+		ConvergenceAlert:           session.ConvergenceAlert,
+		ConvergenceToolName:        strPtr(session.ConvergenceToolName),
+		ErrorState:                 errorStatePtr(session.ErrorState),
+		LastOutput:                 strPtr(session.LastOutput),
+		LastBtw:                    session.LastBtw,
+		PendingToolUse:             session.PendingToolUse,
 	}
 }
 
@@ -628,13 +717,20 @@ func buildSubagents(session *parser.SessionData) []sdk.SubAgent {
 // Returns nil for a process that names no session, which keeps the list as it
 // was for everything else: an unnamed `claude`, an internal daemon, or a second
 // process claiming a session another one already took.
-func provisionalSession(proc scanner.ProcessInfo, claimed map[string]bool) *parser.SessionData {
+//
+// The ID is the recorded one when there is one: a fork names the session it came from.
+func provisionalSession(proc scanner.ProcessInfo, recorded *parser.PidSession, claimed map[string]bool) *parser.SessionData {
 	// --session-id is a Claude CLI flag; another provider's id is not named there.
 	if proc.Provider != "" && proc.Provider != sdk.ProviderClaude {
 		return nil
 	}
 	id := parser.SessionIDFromArgs(proc.Command)
-	if id == "" || claimed[id] {
+	if id == "" {
+		return nil
+	}
+	if recorded != nil {
+		id = recorded.SessionID
+	} else if claimed[id] {
 		return nil
 	}
 	if claimed != nil {

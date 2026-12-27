@@ -58,3 +58,18 @@ func TestIsInternalProcess(t *testing.T) {
 		})
 	}
 }
+
+func TestIsMCPServer(t *testing.T) {
+	for comm, want := range map[string]bool{
+		"claude mcp serve": true,
+		"/usr/local/bin/claude mcp serve --debug --verbose": true,
+		"claude":                                 false,
+		"claude mcp":                             false,
+		"claude mcp serve is broken, please fix": false,
+		"claude --resume x mcp serve":            false,
+	} {
+		if got := scanner.IsMCPServer(comm); got != want {
+			t.Errorf("IsMCPServer(%q) = %v, want %v", comm, got, want)
+		}
+	}
+}

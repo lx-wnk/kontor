@@ -8,6 +8,12 @@ describe('agentDisplayStatus', () => {
     expect(agentDisplayStatus({ status: 'waiting', working: false })).toBe('waiting')
   })
 
+  it('shows what a session waits for, in words', () => {
+    const shown = (['permission', 'question', 'terminal'] as const).map(waitingFor => agentDisplayStatus({ status: 'waiting', working: false, waitingFor }))
+    expect(shown.map(statusLabel)).toEqual(['Waits for a permission', 'Waits for an answer', 'Waits in the terminal'])
+    expect(shown.map(agentStatusTone)).toEqual(['warning', 'warning', 'warning'])
+  })
+
   it('labels and tones replied as its own state', () => {
     expect(statusLabel('replied')).toBe('Replied')
     expect(agentStatusTone('replied')).toBe('accent')

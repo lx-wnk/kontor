@@ -27,5 +27,9 @@ fi
 mkdir -p "$(dirname "$E2E_DB")"
 export DASHBOARD_PORT="$E2E_PORT"
 export DASHBOARD_DB_PATH="$E2E_DB"
+# Its own home, so that no secret or hook ends up in the developer's ~/.claude.
+export HOME="${E2E_DB%.db}-home"
+unset CLAUDE_CONFIG_DIR
+mkdir -p "$HOME"
 
 exec "$BIN" serve

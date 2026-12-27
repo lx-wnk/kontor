@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { isDesktopShell } from '@/utils/desktopShell'
 import { errorMessage, readErrorMessage } from '@/utils/errorMessage'
 
 export type PushState = 'unknown' | 'subscribed' | 'not-subscribed' | 'denied' | 'error'
@@ -31,8 +32,9 @@ async function fetchVapidKey(): Promise<string> {
 }
 
 export function usePushSubscription() {
+  // The desktop shell registers no service worker, so nothing there could receive a push.
   const supported = computed(() =>
-    typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window !== 'undefined' && 'PushManager' in window,
+    !isDesktopShell() && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window !== 'undefined' && 'PushManager' in window,
   )
   const state = ref<PushState>('unknown')
   const error = ref<string | null>(null)
@@ -86,5 +88,28 @@ export function usePushSubscription() {
     }
   }
 
-  return { supported, state, error, refresh, enable }
+  async function disable(): Promise<void> {
+    error.value = null
+    try {
+      const registration = await navigator.serviceWorker.ready
+      const subscription = await registration.pushManager.getSubscription()
+      if (subscription) {
+        // The server first: if it cannot be reached, the switch stays on and can be tried again.
+        const res = await fetch('/api/settings/webpush/unsubscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: subscription.endpoint }),
+        })
+        if (!res.ok)
+          throw new Error(await readErrorMessage(res, `HTTP ${res.status}`))
+        await subscription.unsubscribe()
+      }
+      state.value = 'not-subscribed'
+    }
+    catch (e) {
+      error.value = errorMessage(e, 'Failed to turn off push notifications')
+    }
+  }
+
+  return { supported, state, error, refresh, enable, disable }
 }

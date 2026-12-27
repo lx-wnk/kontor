@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/lx-wnk/kontor/server/internal/sanitize"
 )
 
 // safeBashCommands is the canonical allow-list of command names that may appear
@@ -217,6 +219,10 @@ func ValidateWebFetchPattern(pattern *string) error {
 func ValidateGrantEntryWithOverride(tool, pattern string, override bool) error {
 	if !IsAllowedTool(tool) {
 		return fmt.Errorf("tool not in allow-list: %s", tool)
+	}
+	// Whoever consents reads the pattern, and a hidden character does not show.
+	if shown, hidden := sanitize.Reveal(pattern, true); hidden {
+		return fmt.Errorf("pattern contains hidden characters: %s", shown)
 	}
 	if tool == "Bash" {
 		normalized := strings.Join(strings.Fields(pattern), " ")

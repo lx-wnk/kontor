@@ -62,11 +62,18 @@ func StartToken(pid int) string {
 		}
 		return started.UTC().Format(time.RFC3339)
 	}
-	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
-	if err != nil {
+	ticks := StartTicks(pid)
+	boot, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	if err != nil || ticks == "" {
 		return ""
 	}
-	boot, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	return strings.TrimSpace(string(boot)) + ":" + ticks
+}
+
+// StartTicks returns when pid's process started in clock ticks since boot, which
+// no clock correction changes. Linux only, "" elsewhere or without the process.
+func StartTicks(pid int) string {
+	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
 		return ""
 	}
@@ -76,7 +83,7 @@ func StartToken(pid int) string {
 	if len(fields) < 20 {
 		return ""
 	}
-	return strings.TrimSpace(string(boot)) + ":" + fields[19]
+	return fields[19]
 }
 
 // StartTime returns when pid's process started, to the second.
@@ -107,4 +114,13 @@ func ParentPID(pid int) (int, error) {
 		return 0, fmt.Errorf("proc: ParentPID(%d): parse %q: %w", pid, out, err)
 	}
 	return ppid, nil
+}
+
+// Args returns pid's command line as one string, "" when it cannot be read.
+func Args(pid int) string {
+	out, err := exec.Command("ps", "-ww", "-o", "args=", "-p", strconv.Itoa(pid)).Output() //nolint:gosec
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }

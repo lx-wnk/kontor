@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import PairingHint from '@/components/PairingHint.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import { usePairing } from '@/composables/usePairing'
 import { toast } from '@/composables/useToast'
 import { useHooksBridge } from '@/features/settings/composables/useHooksBridge'
 import { errorMessage } from '@/utils/errorMessage'
 
 const { bridge, install } = useHooksBridge()
+const { paired } = usePairing()
 const busy = ref(false)
 
 const STATE_TEXT = {
   installed: 'Installed and up to date.',
-  outdated: 'Installed by an older version of Kontor. Update them so questions reach the dashboard.',
+  outdated: 'Installed by an older version of Kontor. Update them so permission prompts and questions can be answered here.',
   missing: 'Not installed.',
 } as const
 
@@ -38,10 +41,9 @@ async function run() {
         Claude Code hooks
       </h3>
       <p class="text-xs text-fg-mute">
-        Lets sessions you started yourself, outside Kontor, hand their
-        {{ bridge?.permissions === false ? 'questions' : 'permission prompts and questions' }}
-        to the dashboard once you click the lock on their card. Installing adds two hook entries and the
-        plan-usage statusline to your Claude Code settings and keeps everything else in that file.
+        Shows the permission prompts and questions of sessions you started yourself, outside Kontor, here as
+        well as in their terminal. Whichever answer comes first counts. Installing adds two hook entries and
+        the plan-usage statusline to your Claude Code settings and keeps everything else in that file.
         It is the same as running <code class="font-mono">kontor hooks install</code>.
       </p>
     </div>
@@ -57,9 +59,9 @@ async function run() {
       <p v-if="bridge.error" class="text-xs text-danger-text" role="alert">
         {{ bridge.error }}
       </p>
-      <p v-if="!bridge.permissions" class="text-xs text-fg-mute">
-        Login is off (auth.mode none), so permission prompts stay in the session's terminal: without a login,
-        any program on this machine could approve a tool call through the dashboard. Questions are answered here.
+      <PairingHint v-if="paired === false" instead="Permission prompts are shown here, but this browser may not answer them." />
+      <p v-else-if="paired" class="text-xs text-fg-mute" data-testid="hooks-paired">
+        This browser may answer permission prompts.
       </p>
       <div>
         <AppButton

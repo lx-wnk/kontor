@@ -18,6 +18,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	sdk "github.com/lx-wnk/kontor/sdk"
@@ -41,6 +42,7 @@ import (
 	apiinsights "github.com/lx-wnk/kontor/server/internal/api/insights"
 	kontorsessionapi "github.com/lx-wnk/kontor/server/internal/api/kontorsession"
 	apimemory "github.com/lx-wnk/kontor/server/internal/api/memory"
+	"github.com/lx-wnk/kontor/server/internal/api/notifications"
 	apiobsidian "github.com/lx-wnk/kontor/server/internal/api/obsidian"
 	"github.com/lx-wnk/kontor/server/internal/api/onboarding"
 	planapi "github.com/lx-wnk/kontor/server/internal/api/plan"
@@ -87,6 +89,8 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 	"github.com/lx-wnk/kontor/server/internal/memory"
 	"github.com/lx-wnk/kontor/server/internal/merger"
+	"github.com/lx-wnk/kontor/server/internal/notify"
+	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/pathutil"
 	"github.com/lx-wnk/kontor/server/internal/permissions"
@@ -181,7 +185,9 @@ type ServerComponents struct {
 	Enricher            merger.Enricher
 	CapabilityDecisions agentbroadcast.CapabilityDecisionProvider
 	Eval                *eval.Service
-	Settings            *settings.Service
+	// Notify is nil without a database, which holds its switches.
+	Notify   *notify.Sender
+	Settings *settings.Service
 	// Obsidian holds nil while the vault is unconfigured or no database is
 	// present; see buildObsidianClient (di_obsidian.go).
 	Obsidian *obsidian.ClientHolder
@@ -659,6 +665,9 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		spawnerResolver = services.NewSpawnerResolver(taskRepoForResolver, projectRepo, spawnerRepo, pipelineConfigRepo)
 	}
 
+	// Built after the orchestrator, which needs it only once a stage runs.
+	var taskHandler *tasks.Handler
+
 	// Per-turn checkpoint/revert: the Service snapshots worktree turns and drives
 	// reverts; the Checkpointer runs the fsnotify watcher. orch is forward-declared
 	// so the Service's KillFn can reach KillRunningStage once the orchestrator exists.
@@ -697,7 +706,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 				}); err != nil {
 					return err
 				}
-				taskBroadcaster.Broadcast(sse.TaskEvent{Type: "task_updated", TaskID: taskID})
+				taskHandler.BroadcastTaskUpdate(taskID)
 				return nil
 			},
 		})
@@ -721,13 +730,10 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		}
 	}
 
-	// Held AskUserQuestion calls, from ACP stages and from the PreToolUse hook.
+	// Held AskUserQuestion calls, from ACP stages and from the permission hook.
 	// Built before the orchestrator, which holds ACP questions in it; the
 	// enricher and the router read and answer them.
 	questions := heldquestion.New(nil)
-
-	// Built after the orchestrator, which needs it only once a stage runs.
-	var taskHandler *tasks.Handler
 
 	orch, err = provideOrchestrator(cfg, settingsSvc, entClient, writeClient, taskBroadcaster, systemPromptRepo, spawnerResolver, cpStart, cpStop, memRepo, memRetriever, grantUsageRepo, repo.NewApplicationSecretRepo(entClient, box),
 		planUsageStore,
@@ -763,7 +769,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	if bundle != nil {
 		rawDB = bundle.DB
 	}
-	taskHandler = provideTaskHandler(entClient, rawDB, orch, taskBroadcaster, refineReaderArg, settingsSvc.Bool("git.allowPull"), routerConfig.BypassAuth, checkpointSvc, newPushPermissionNotifier(wpSvc))
+	taskHandler = provideTaskHandler(entClient, rawDB, orch, taskBroadcaster, refineReaderArg, settingsSvc.Bool("git.allowPull"), routerConfig.BypassAuth, checkpointSvc)
 
 	// Scheduler: recurring task firing engine + its REST handler. Reuses the task
 	// handler's create core, so it must be built after taskHandler. nil when no DB.
@@ -783,20 +789,19 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// sharing this one — nothing is watching either of them run, so an
 	// unanswerable ask must deny rather than stall a spawn or an HTTP
 	// response.
-	var memAsker *serverask.Asker
-	// Bypass-auth unmounts the route a human would answer through (router.go),
-	// so an asker here would only hold every ask for its full timeout before
-	// denying anyway. The router installs its debounced rescan as the asker's
-	// onChange once it exists, the same split HookEnforcer already uses.
-	if !routerConfig.BypassAuth {
-		memAsker = serverask.New(nil)
+	//
+	// Without a login only a paired browser can answer (router.go), so an ask is
+	// refused at once until one has been seen. The router installs its debounced
+	// rescan as the asker's onChange once it exists, the same split HookEnforcer
+	// already uses.
+	pairer := pairing.New(cfg.PairingSecretPath, strconv.Itoa(cfg.Port))
+	memAsker := serverask.New(nil)
+	var askerArg capability.Asker = memAsker
+	if routerConfig.BypassAuth {
+		askerArg = pairedAsker{asker: memAsker, canAnswer: pairer.Seen}
 	}
-	askerArg := askerArgFor(memAsker)
-	var capabilityDecisions agentbroadcast.CapabilityDecisionProvider
-	if memAsker != nil {
-		capabilityDecisions = func(context.Context) []sdk.PendingCapabilityDecision {
-			return toPendingCapabilityDecisions(memAsker.Pending())
-		}
+	capabilityDecisions := func(context.Context) []sdk.PendingCapabilityDecision {
+		return toPendingCapabilityDecisions(memAsker.Pending())
 	}
 
 	// A module's stage kinds become resolvable now that the orchestrator exists.
@@ -1025,11 +1030,16 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// leaves it nil → no enrichment. Threaded into BOTH GetAgents call sites
 	// (the SSE broadcast loop below and the router's request-scoped accessor) so
 	// the crossing is applied consistently.
-	var pipelineEnricher, projectFolderEnricher merger.Enricher
+	var pipelineEnricher, projectFolderEnricher, kontorSessionEnricher merger.Enricher
+	var agentTask agents.AgentTaskFn
 	if entClient != nil {
 		// Chained before pipelineEnricher so a task's own project wins.
 		projectFolderEnricher = agentbroadcast.NewProjectFolderEnricher(projectFolderRepo)
 		pipelineEnricher = agentbroadcast.NewPipelineTaskEnricher(repo.NewStageRunRepo(entClient), taskRepoForResolver, repo.NewPermissionRepo(entClient), repo.NewGrantRepo(entClient), repo.NewCapabilityRepo(entClient), projectRepo)
+		kontorSessionEnricher = agentbroadcast.NewKontorSessionEnricher(mcppkg.KontorSessionKeyIssuer{Keys: repo.NewApiKeyRepo(entClient)}.Current)
+		agentTask = func(ctx context.Context, agent sdk.Agent) (string, error) {
+			return pipeline.AgentTaskID(ctx, repo.NewStageRunRepo(entClient), taskRepoForResolver, agent)
+		}
 	}
 
 	// Hook-event store + enricher: the opt-in receiver records per-event hook
@@ -1042,8 +1052,8 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// config dir their process carries.
 	spawnerEnricher := agentbroadcast.NewSpawnerEnricher(spawnerRepo, taskRepoForResolver)
 
-	// Hook enforcer: holds PreToolUse hook calls open so an approval prompt
-	// can be answered here instead of in the session's terminal. Built at this
+	// Hook enforcer: holds permission prompts open so they can be answered here
+	// as well as in the session's terminal. Built at this
 	// point rather than in the router because the enricher below reads the same
 	// instance, and the enricher has to exist before the router is constructed.
 	hookEnforcer := hooks.NewHookEnforcer(nil)
@@ -1056,6 +1066,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	agentEnricher := merger.ChainEnrichers(
 		projectFolderEnricher,
 		pipelineEnricher,
+		kontorSessionEnricher,
 		spawnerEnricher,
 		agentbroadcast.NewHookEventEnricher(hookStore),
 		agentbroadcast.NewPermissionBridgeEnricher(hookEnforcer),
@@ -1193,6 +1204,13 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		)
 	}
 
+	var sender *notify.Sender
+	var notificationsHandler *notifications.Handler
+	if bundle != nil {
+		sender = provideNotifySender(ctx, cfg, settingsSvc, repo.NewPipelineConfigRepo(entClient), db.MarkerStore{DB: bundle.DB}, wpSvc, broadcaster, taskBroadcaster, taskHandler)
+		notificationsHandler = notifications.NewHandler(sender)
+	}
+
 	restartValidator := restart.NewAuthProviderValidator(pluginRegistry, activePluginIDs(pluginRepo), cfg.PluginDir)
 	routerDeps := api.RouterDeps{
 		Ctx:                    ctx,
@@ -1200,11 +1218,13 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		AgentBroadcaster:       broadcaster,
 		Merger:                 agentMerger,
 		Enricher:               agentEnricher,
+		AgentTask:              agentTask,
 		HookStore:              hookStore,
 		HookEnforcer:           hookEnforcer,
 		Questions:              questions,
 		CapabilityDecisions:    capabilityDecisions,
-		CapabilityAsker:        capabilityAskerFor(memAsker),
+		CapabilityAsker:        memAsker,
+		Pairing:                pairer,
 		OAuthProvider:          oauthProvider,
 		UserRepo:               userRepo,
 		ApiKeyRepo:             apiKeyRepo,
@@ -1217,6 +1237,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		TaskHandler:            taskHandler,
 		CoordHandler:           coordapi.New(repo.NewScratchpadRepo(entClient), repo.NewCoordLockRepo(entClient)),
 		WebPushHandler:         webPushHandler,
+		NotificationsHandler:   notificationsHandler,
 		RemotesHandler:         remotesHandler,
 		PresetsHandler:         presetsHandler,
 		PermissionPresetRepo:   permissionPresetRepo,
@@ -1290,6 +1311,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		Enricher:            agentEnricher,
 		CapabilityDecisions: capabilityDecisions,
 		Eval:                evalService,
+		Notify:              sender,
 		Settings:            settingsSvc,
 		SetupManager:        setupManager,
 		Obsidian:            obsidianClients,
@@ -1320,24 +1342,18 @@ func activePluginIDs(pluginRepo repo.PluginRepo) func(context.Context) ([]string
 	}
 }
 
-// askerArgFor avoids assigning a nil *serverask.Asker straight into the interface, which would defeat memory.Gate.Authorize's `Asker == nil` check with a non-nil interface wrapping a nil pointer.
-func askerArgFor(asker *serverask.Asker) capability.Asker {
-	if asker == nil {
-		return nil
-	}
-	return asker
+// pairedAsker refuses an ask at once when nobody could answer it, rather than
+// holding every one for its full timeout.
+type pairedAsker struct {
+	asker     capability.Asker
+	canAnswer func() bool
 }
 
-// capabilityAskerFor is askerArgFor for the router's narrower interface, and
-// exists for the same reason: the router tests `deps.CapabilityAsker != nil`.
-func capabilityAskerFor(asker *serverask.Asker) interface {
-	SetOnChange(func())
-	Resolve(id, decision string) (serverask.Pending, error)
-} {
-	if asker == nil {
-		return nil
+func (a pairedAsker) Ask(ctx context.Context, req capability.Request, d capability.Decision) (bool, error) {
+	if !a.canAnswer() {
+		return false, capability.ErrAskRequired
 	}
-	return asker
+	return a.asker.Ask(ctx, req, d)
 }
 
 func toPendingCapabilityDecisions(entries []askgate.Entry[serverask.Pending]) []sdk.PendingCapabilityDecision {
@@ -1350,6 +1366,7 @@ func toPendingCapabilityDecisions(entries []askgate.Entry[serverask.Pending]) []
 			ValueElided:   e.Meta.ValueElided,
 			Context:       e.Meta.Context,
 			ContextElided: e.Meta.ContextElided,
+			Hidden:        e.Meta.Hidden,
 			Reason:        e.Meta.Reason,
 			RequestedAt:   e.Meta.RequestedAt.UTC().Format(time.RFC3339),
 		}

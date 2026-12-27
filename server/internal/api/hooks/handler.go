@@ -5,14 +5,13 @@
 //   - POST /api/hooks/pre-tool — edit gate: holds a tool call pending user approval
 //   - POST /api/hooks/respond  — approve or reject a pending edit gate decision
 //   - GET  /api/hooks/pending  — list pending edit gate decisions
-//   - POST /api/hooks/permission — permission bridge: holds a PreToolUse call
-//     open so the prompt can be answered here instead of in the terminal
-//   - POST /api/hooks/permission/respond — allow or deny a held call
+//   - POST /api/hooks/permission — permission bridge: holds a permission prompt
+//     open so it can be answered here as well as in the terminal
+//   - POST /api/hooks/permission/respond — allow or deny a held prompt
 //   - POST /api/hooks/notification — records that a terminal prompt is up
 package hooks
 
 import (
-	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"io"
@@ -25,6 +24,7 @@ import (
 	"github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/heldquestion"
 	"github.com/lx-wnk/kontor/server/internal/hookstore"
+	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/permissions"
 )
 
@@ -64,28 +64,19 @@ type Handler struct {
 	mu      sync.Mutex
 	pending map[string]*pendingEntry
 
-	// permissions holds PreToolUse calls open for a dashboard decision. Separate
+	// permissions holds permission prompts open for a dashboard decision. Separate
 	// from the edit gate above: that one gates write tools with its own payload
 	// shape, this one speaks Claude Code's native hook protocol for every tool.
 	permissions *HookEnforcer
-	// sessionCWD resolves a session id against the live scan. Installed by the
-	// router, which owns the agent accessor. Nil disables the check, which is
-	// what a handler built without one gets.
-	sessionCWD SessionCWDFn
-	// questions holds AskUserQuestion calls of armed sessions. Nil sends the
-	// tool to the terminal. See question.go.
+	// pairer signs decisions for the hook script. Nil: none is ever sent.
+	pairer *pairing.Pairer
+	// questions holds AskUserQuestion calls. Nil sends the tool to the terminal.
+	// See question.go.
 	questions *heldquestion.Broker
-	// questionsOnly: see SetQuestionsOnly.
-	questionsOnly bool
 }
 
-// SessionCWDFn returns the working directory the scanner reports for a session,
-// and whether that session is running at all.
-type SessionCWDFn func(ctx context.Context, sessionID string) (string, bool)
-
-// SetSessionCWD installs the live-session lookup used to vouch for a session at
-// arming time.
-func (h *Handler) SetSessionCWD(fn SessionCWDFn) { h.sessionCWD = fn }
+// SetPairer installs what signs the bridge's decisions.
+func (h *Handler) SetPairer(p *pairing.Pairer) { h.pairer = p }
 
 type pendingEntry struct {
 	edit PendingEdit
@@ -147,22 +138,20 @@ func (h *Handler) Event(w http.ResponseWriter, r *http.Request) {
 // variant (sessionId/toolName).
 type hookPayload struct {
 	HookType     string          `json:"hookType"`
+	EventSnk     string          `json:"hook_event_name"`
 	SessionID    string          `json:"sessionId"`
 	SessionIDSnk string          `json:"session_id"`
 	ToolName     string          `json:"toolName"`
 	ToolNameSnk  string          `json:"tool_name"`
+	AgentID      string          `json:"agent_id"`
 	ToolInput    json.RawMessage `json:"tool_input"`
 	ToolResponse json.RawMessage `json:"tool_response"`
 }
 
-// recordEvent decodes the hook payload and stores a truncated HookEvent. Any
-// decode error is swallowed — recording is best-effort and must never change the
-// 204 contract. A nil store or empty session is a no-op (store.Record guards the
-// empty session).
+// recordEvent decodes the hook payload, ends the held prompts it proves answered
+// and stores a truncated HookEvent. Any decode error is swallowed — recording is
+// best-effort and must never change the 204 contract.
 func (h *Handler) recordEvent(r *http.Request) {
-	if h.store == nil {
-		return
-	}
 	var p hookPayload
 	if err := json.NewDecoder(io.LimitReader(r.Body, maxEventBodyBytes)).Decode(&p); err != nil {
 		return
@@ -171,9 +160,16 @@ func (h *Handler) recordEvent(r *http.Request) {
 	if sessionID == "" {
 		return
 	}
+	tool := firstNonEmpty(p.ToolName, p.ToolNameSnk)
+	h.permissions.sessionEvent(firstNonEmpty(p.HookType, p.EventSnk), permissionPayload{
+		SessionID: sessionID, AgentID: p.AgentID, ToolName: tool, ToolInput: p.ToolInput,
+	})
+	if h.store == nil {
+		return
+	}
 	h.store.Record(sessionID, sdk.HookEvent{
 		Type:    p.HookType,
-		Tool:    firstNonEmpty(p.ToolName, p.ToolNameSnk),
+		Tool:    tool,
 		At:      time.Now().Format(time.RFC3339),
 		Summary: summarize(p.ToolResponse, p.ToolInput),
 	})

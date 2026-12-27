@@ -1,26 +1,27 @@
 #!/usr/bin/env bash
 # Permission bridge for the agent dashboard.
 #
-# Registered as a PreToolUse and a Notification hook. Claude Code writes the
-# event as JSON on stdin and reads this script's stdout, which it interprets as
-# the permission decision for the tool call about to run.
+# Registered as a PermissionRequest and a Notification hook. Claude Code writes
+# the event as JSON on stdin and reads this script's stdout, which it interprets
+# as the answer to the permission prompt it is about to show.
 #
 # Because stdout IS a security decision, this script prints only a response it
-# has checked: HTTP 200, and a body that is one of the two shapes the bridge is
-# allowed to emit. Everything else — a 401 from a rotated secret, an HTML page
-# from an unrelated process on the port, a transport failure, a missing secret,
-# no curl — prints nothing, and Claude Code then does exactly what it does
-# without this hook installed: it asks in the terminal. Silence is the safe
-# answer, so every path that is not a verified decision takes it.
+# has verified: HTTP 200, and signed with the pairing secret over this very
+# request. Everything else — a 401 from a rotated secret, an unrelated process on
+# the port, a transport failure, a missing secret, no curl — prints nothing, and
+# Claude Code then does exactly what it does without this hook installed: it asks
+# in the terminal. Silence is the safe answer, so every path that is not a
+# verified decision takes it.
 #
 # Environment:
-#   DASHBOARD_URL           default http://127.0.0.1:13120
-#   DASHBOARD_HOOKS_SECRET  overrides the secret file below
+#   KONTOR_URL           default http://127.0.0.1:13120
+#   KONTOR_HOOKS_SECRET  overrides the hooks secret file below
 #
-# The secret is read from ~/.claude/kontor-hooks-secret, or the pre-rename
-# dashboard-hooks-secret (0600, written by the server on first boot) rather than required in the environment: a session
-# started by hand in a terminal inherits no dashboard variables, and putting the
-# secret in settings.json would leave it in a file meant to be shared.
+# Both secrets are read from ~/.claude (0600, written by the server on first
+# boot) rather than required in the environment: a session started by hand in a
+# terminal inherits no Kontor variables, and putting a secret in settings.json
+# would leave it in a file meant to be shared. The pairing secret has no
+# environment variable at all, because an agent can read its environment.
 set -u
 
 url="${KONTOR_URL:-${DASHBOARD_URL:-http://127.0.0.1:13120}}"
@@ -38,50 +39,83 @@ payload="$(cat)"
 [ -n "$secret" ] || exit 0
 command -v curl >/dev/null 2>&1 || exit 0
 
-# The secret goes to curl over stdin, never in argv: process arguments are
-# readable by any process of the same user, and world-readable on a default
-# Linux. --noproxy keeps a loopback call on loopback — curl otherwise honours an
-# inherited http_proxy and would send the tool input and this header to it.
-curl_common() {
-  printf 'header = "Authorization: Bearer %s"\nnoproxy = "*"\n' "$secret" \
-    | curl -sS --config - \
-        -H 'Content-Type: application/json' \
-        --data-binary "$payload" \
-        "$@"
+# Neither the secret nor the payload may be in argv: process arguments are
+# world-readable on a default Linux, and a long file to write would not fit.
+# printf is a shell builtin, so it has no argv of its own. noproxy keeps a
+# loopback call on loopback — curl otherwise honours an inherited http_proxy and
+# would send the tool input and this header to it.
+post() {
+  printf '%s' "$payload" | curl -sS --fail --connect-timeout 2 \
+    --config <(printf 'header = "Authorization: Bearer %s"\nnoproxy = "*"\n' "$secret") \
+    -H 'Content-Type: application/json' \
+    --data-binary @- \
+    "$@"
 }
 
 if [ "${1:-permission}" = notification ]; then
   # Fire-and-forget: this only records that the terminal is asking. Any other
   # argument falls through to the permission path below, so the dispatch is a
   # single explicit test rather than a case with no default arm.
-  curl_common -m 5 -o /dev/null "$url/api/hooks/notification" >/dev/null 2>&1
+  post -m 5 -o /dev/null "$url/api/hooks/notification" >/dev/null 2>&1
   exit 0
 fi
 
-# --max-time must outlast the server's own hold (25s for a permission, 580s for
-# an AskUserQuestion a human answers in the dashboard) so the server is the one
-# that decides to give up, and must stay under the `timeout` configured for this
-# hook in settings (600s) so Claude Code's fallback is not what cuts us off. The
-# match is loose on purpose: a false hit only lengthens curl's patience, the
-# server routes by the parsed tool name.
-max_time=28
+# A session started before an update still runs this script as a PreToolUse hook,
+# for every tool call. That is not a prompt, so there is nothing to ask.
 case "$payload" in
-  *'"tool_name"'*'"AskUserQuestion"'*) max_time=590 ;;
+  *'"hook_event_name":"PermissionRequest"'* | *'"hook_event_name": "PermissionRequest"'*) ;;
+  *) exit 0 ;;
 esac
-#
-# --fail makes curl exit non-zero on 4xx/5xx AND print nothing. Without it a 401
-# body was assigned to $response and printed as the hook's decision. --fail
-# rather than --fail-with-body: the error body is of no use here, and --fail has
-# been in curl since long before the versions on older LTS distributions, where
-# an unknown option would silently disable the bridge.
-response="$(curl_common --fail -m "$max_time" "$url/api/hooks/permission" 2>/dev/null)" || exit 0
 
-# Print only a decision the bridge is allowed to make. An empty object is its
-# "no decision"; anything unrecognised is treated the same way, so a spoofed or
-# confused endpoint cannot put arbitrary text on the hook's stdout.
-case "$response" in
-  *'"permissionDecision"'*'"allow"'*|*'"permissionDecision"'*'"deny"'*)
-    printf '%s\n' "$response"
-    ;;
+pairing_file="${HOME}/.claude/kontor-pairing-secret"
+[ -r "$pairing_file" ] || exit 0
+pairing="$(tr -d '[:space:]' < "$pairing_file")"
+[ "${#pairing}" -ge 32 ] || exit 0
+
+if command -v sha256sum >/dev/null 2>&1; then
+  sha256() { sha256sum; }
+elif command -v shasum >/dev/null 2>&1; then
+  sha256() { shasum -a 256; }
+else
+  exit 0
+fi
+
+nonce="$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')"
+[ "${#nonce}" -eq 32 ] || exit 0
+
+# --max-time must outlast the server's own hold (580s) so the server is the one
+# that decides to give up, and must stay under the `timeout` configured for this
+# hook in settings (600s) so Claude Code's fallback is not what cuts us off.
+#
+# A background subagent's terminal prompt waits for this script. The server gives
+# it back after 25 seconds; if it hangs instead, do so here. An argument named
+# agent_id shortens the wait as well, which costs only the answer from Kontor.
+limit=590
+case "$payload" in
+  *'"agent_id":"'* | *'"agent_id": "'*) limit=30 ;;
 esac
+
+ask() {
+  local response signature decision digest expected
+  response="$(post -H "X-Kontor-Nonce: $nonce" -m "$limit" "$url/api/hooks/permission" 2>/dev/null)" || return
+
+  # "<signature>\n<decision>"; a server with no decision answers "{}".
+  signature="${response%%$'\n'*}"
+  decision="${response#*$'\n'}"
+  [ "${#signature}" -eq 64 ] && [ "$decision" != "$response" ] || return
+
+  # The same value as pairing.SignDecision on the server.
+  digest="$(printf '%s' "$payload" | sha256)"
+  expected="$(printf '%s\n%s\n%s\n%s\n%s' "$pairing" "$nonce" "${digest%% *}" "$decision" "$pairing" | sha256)"
+  [ "${expected%% *}" = "$signature" ] && printf '%s\n' "$decision"
+}
+
+# Claude Code ends this script when the prompt is answered or cancelled in the
+# terminal. bash does not pass that on to a running curl, and Kontor would keep
+# offering a prompt that is gone. Job control gives the background job its own
+# process group, so the whole of it can be ended.
+set -m
+ask &
+trap 'kill -TERM -- "-$!" 2>/dev/null; exit 0' TERM INT HUP
+wait "$!"
 exit 0

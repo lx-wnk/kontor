@@ -39,6 +39,7 @@ type Pending struct {
 	ValueElided   int
 	Context       string // the most specific context of the request, rendered
 	ContextElided int
+	Hidden        bool // Value or Context held hidden characters, now written as \u{…}
 	Reason        string
 	RequestedAt   time.Time
 }
@@ -65,14 +66,17 @@ func New(onChange func()) *Asker {
 // refuse, never proceed.
 func (a *Asker) Ask(ctx context.Context, req capability.Request, d capability.Decision) (bool, error) {
 	id := uuid.New().String()
-	value, valueElided := sanitize.ForDisplayCapped(req.Value, maxDisplayRunes)
-	askContext, contextElided := sanitize.ForDisplayCapped(mostSpecificContext(req.Contexts), maxDisplayRunes)
+	value, valueHidden := sanitize.Reveal(req.Value, false)
+	value, valueElided := sanitize.ForDisplayCapped(value, maxDisplayRunes)
+	askContext, contextHidden := sanitize.Reveal(mostSpecificContext(req.Contexts), false)
+	askContext, contextElided := sanitize.ForDisplayCapped(askContext, maxDisplayRunes)
 	meta := Pending{
 		Capability:    req.Capability,
 		Value:         value,
 		ValueElided:   valueElided,
 		Context:       askContext,
 		ContextElided: contextElided,
+		Hidden:        valueHidden || contextHidden,
 		Reason:        d.Reason,
 		RequestedAt:   time.Now(),
 	}

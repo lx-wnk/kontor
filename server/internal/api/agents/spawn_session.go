@@ -133,6 +133,12 @@ func (m *SpawnManager) TerminateSession(pid int) error {
 	if !m.OwnsLiveSession(pid) {
 		return fmt.Errorf("agents: pid %d is not a session this dashboard spawned", pid)
 	}
+	return terminateGroup(pid)
+}
+
+// terminateGroup sends SIGTERM to pid's process group, which a session this
+// dashboard started leads.
+func terminateGroup(pid int) error {
 	if err := syscall.Kill(-pid, syscall.SIGTERM); err == nil {
 		return nil
 	}
@@ -181,6 +187,22 @@ func bridgeConfirmsParent(pid int) bool {
 	}
 	ppid, err := proc.ParentPID(disc.ChannelPid)
 	return err == nil && ppid == pid
+}
+
+// namesTmuxPane reports whether pid's discovery file would send keys to a tmux pane.
+func namesTmuxPane(pid int) bool {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	data, err := os.ReadFile(channelconfig.DiscoveryFile(home, pid))
+	if err != nil {
+		return false
+	}
+	var disc struct {
+		TmuxPane string `json:"tmuxPane"`
+	}
+	return json.Unmarshal(data, &disc) == nil && disc.TmuxPane != ""
 }
 
 func ProcessAlive(pid int) bool { return processAlive(pid) }

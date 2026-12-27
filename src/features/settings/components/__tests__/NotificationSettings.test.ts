@@ -2,108 +2,146 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import NotificationSettings from '@/features/settings/components/NotificationSettings.vue'
-import * as usePushSubscriptionMod from '@/features/settings/composables/usePushSubscription'
+import { axe } from '@/utils/testA11y'
 
-vi.mock('@/features/settings/composables/usePushSubscription', async () => {
-  const actual = await vi.importActual<typeof import('@/features/settings/composables/usePushSubscription')>('@/features/settings/composables/usePushSubscription')
-  return {
-    ...actual,
-    usePushSubscription: vi.fn(),
-  }
-})
+const push = {
+  supported: ref(true),
+  state: ref('not-subscribed'),
+  error: ref<string | null>(null),
+  refresh: vi.fn(),
+  enable: vi.fn(),
+  disable: vi.fn(),
+}
+vi.mock('@/features/settings/composables/usePushSubscription', () => ({ usePushSubscription: () => push }))
 
-const defaultPrefs = [{ eventType: 'on_hold', channels: ['webhook'], enabled: true }]
-const defaultConfig = { webhook_url: 'https://example.com' }
+let settings: Record<string, string>
+let channels: unknown[]
+let testResult: unknown
+let calls: Array<[string, unknown]>
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
-    if (url === '/api/notifications/preferences')
-      return Promise.resolve({ ok: true, json: () => Promise.resolve(defaultPrefs), status: 200 })
-    if (url === '/api/notifications/config')
-      return Promise.resolve({ ok: true, json: () => Promise.resolve(defaultConfig), status: 200 })
-    return Promise.resolve({ ok: true, json: () => Promise.resolve({}), status: 200 })
+  settings = {
+    'notify.needsYou': 'true',
+    'notify.taskFailed': 'false',
+    'notify.taskFinished': 'false',
+    'notify.desktop': 'false',
+    'notify.webhook': 'false',
+    'notify.webhookUrl': 'https://hooks.example.com/x',
+    'notify.webhookSecret': '********',
+  }
+  channels = [{ channel: 'desktop' }, { channel: 'browser' }, { channel: 'webhook' }]
+  testResult = { at: '2026-01-01T10:00:00Z', ok: true }
+  calls = []
+  push.supported.value = true
+  push.state.value = 'not-subscribed'
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    const body = init?.body ? JSON.parse(init.body as string) : undefined
+    const reply = (value: unknown) => new Response(JSON.stringify(value))
+    if (init?.method)
+      calls.push([url, body])
+    if (url === '/api/settings')
+      return reply(Object.entries(settings).map(([key, value]) => ({ key, value })))
+    if (url === '/api/notifications')
+      return reply(channels)
+    if (url === '/api/notifications/test')
+      return reply(testResult)
+    return reply({ key: url.split('/').pop(), value: body.value, applied: 'live' })
   }))
 })
 
 afterEach(() => {
+  vi.clearAllMocks()
   vi.unstubAllGlobals()
 })
 
-describe('notificationSettings — push block', () => {
-  it('checks the existing subscription when it mounts', async () => {
-    const refresh = vi.fn().mockResolvedValue(undefined)
-    vi.mocked(usePushSubscriptionMod.usePushSubscription).mockReturnValue({
-      supported: ref(true) as any,
-      state: ref('unknown') as any,
-      error: ref(null),
-      refresh,
-      enable: vi.fn(),
-    })
+async function open() {
+  const wrapper = mount(NotificationSettings)
+  await flushPromises()
+  const get = (id: string) => wrapper.get(`[data-testid="${id}"]`)
+  return { wrapper, get }
+}
 
-    const wrapper = mount(NotificationSettings)
+describe('notificationSettings', () => {
+  it('shows the stored switches and saves a change at once', async () => {
+    const { get } = await open()
+    expect(get('notify.needsYou').attributes('aria-checked')).toBe('true')
+    expect(get('notify.taskFailed').attributes('aria-checked')).toBe('false')
+
+    await get('notify.taskFailed').trigger('click')
+    await get('notify-desktop').trigger('click')
     await flushPromises()
 
-    expect(refresh).toHaveBeenCalledOnce()
-
-    wrapper.unmount()
+    expect(calls).toEqual([
+      ['/api/settings/notify.taskFailed', { value: 'true' }],
+      ['/api/settings/notify.desktop', { value: 'true' }],
+    ])
+    expect(get('notify.taskFailed').attributes('aria-checked')).toBe('true')
   })
 
-  it('shows the enable button when not subscribed and calls enable on click', async () => {
-    const enable = vi.fn().mockResolvedValue(undefined)
-    vi.mocked(usePushSubscriptionMod.usePushSubscription).mockReturnValue({
-      supported: ref(true) as any,
-      state: ref('not-subscribed') as any,
-      error: ref(null),
-      refresh: vi.fn().mockResolvedValue(undefined),
-      enable,
-    })
-
-    const wrapper = mount(NotificationSettings)
-    await flushPromises()
-
-    const button = wrapper.findAll('button').find(b => b.text() === 'Enable push on this device')
-    expect(button).toBeTruthy()
-    expect(wrapper.text()).toContain('Push is off for this device')
-
-    await button!.trigger('click')
-    expect(enable).toHaveBeenCalledOnce()
-
-    wrapper.unmount()
+  it('offers no e-mail and no iteration warning', async () => {
+    const { wrapper } = await open()
+    expect(wrapper.text()).not.toMatch(/e-?mail|iteration/i)
   })
 
-  it('shows the subscribed status and no button when already subscribed', async () => {
-    vi.mocked(usePushSubscriptionMod.usePushSubscription).mockReturnValue({
-      supported: ref(true) as any,
-      state: ref('subscribed') as any,
-      error: ref(null),
-      refresh: vi.fn().mockResolvedValue(undefined),
-      enable: vi.fn(),
-    })
-
-    const wrapper = mount(NotificationSettings)
-    await flushPromises()
-
-    expect(wrapper.text()).toContain('Push is on for this device')
-    expect(wrapper.findAll('button').find(b => b.text() === 'Enable push on this device')).toBeUndefined()
-
-    wrapper.unmount()
+  it('says why this computer cannot show a notification', async () => {
+    channels = [{ channel: 'desktop', unavailable: 'notify-send is not installed on the computer Kontor runs on.' }]
+    const { get } = await open()
+    expect(get('notify-place-desktop').text()).toContain('Not available: notify-send is not installed')
+    expect(get('notify-desktop').attributes('disabled')).toBeDefined()
+    expect(get('notify-test-desktop').attributes('disabled')).toBeDefined()
   })
 
-  it('shows the unsupported message and no button when push is unsupported', async () => {
-    vi.mocked(usePushSubscriptionMod.usePushSubscription).mockReturnValue({
-      supported: ref(false) as any,
-      state: ref('unknown') as any,
-      error: ref(null),
-      refresh: vi.fn().mockResolvedValue(undefined),
-      enable: vi.fn(),
-    })
-
-    const wrapper = mount(NotificationSettings)
+  it('switches push for this browser on and off', async () => {
+    const { get } = await open()
+    await get('notify-browser').trigger('click')
+    expect(push.enable).toHaveBeenCalledOnce()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('This browser does not support push notifications')
-    expect(wrapper.findAll('button').find(b => b.text() === 'Enable push on this device')).toBeUndefined()
+    push.state.value = 'subscribed'
+    await flushPromises()
+    expect(get('notify-browser').attributes('aria-checked')).toBe('true')
+    await get('notify-browser').trigger('click')
+    expect(push.disable).toHaveBeenCalledOnce()
+  })
 
-    wrapper.unmount()
+  it('offers no push where the window cannot receive one', async () => {
+    push.supported.value = false
+    const { get } = await open()
+    expect(get('notify-browser').attributes('disabled')).toBeDefined()
+    expect(get('notify-place-browser').text()).toContain('Not available')
+  })
+
+  it('needs a URL before the webhook can be switched on', async () => {
+    settings['notify.webhookUrl'] = ''
+    const { wrapper, get } = await open()
+    expect(get('notify-webhook').attributes('disabled')).toBeDefined()
+
+    await wrapper.get('#notify-webhook-url').setValue('https://hooks.example.com/new')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(calls).toEqual([
+      ['/api/settings/notify.webhookUrl', { value: 'https://hooks.example.com/new' }],
+      ['/api/settings/notify.webhookSecret', { value: '********' }],
+    ])
+    expect(get('notify-webhook').attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows the last result, and what a test reports', async () => {
+    channels = [{ channel: 'webhook', last: { at: '2026-01-01T09:00:00Z', ok: true } }]
+    testResult = { at: '2026-01-01T10:00:00Z', ok: false, error: 'the webhook answered HTTP 404' }
+    const { get } = await open()
+    expect(get('notify-place-webhook').get('[role="status"]').text()).toMatch(/^Last sent/)
+
+    await get('notify-test-webhook').trigger('click')
+    await flushPromises()
+
+    expect(calls).toEqual([['/api/notifications/test', { channel: 'webhook' }]])
+    expect(get('notify-place-webhook').get('[role="status"]').text()).toContain('the webhook answered HTTP 404')
+  })
+
+  it('has no accessibility violations', async () => {
+    const { wrapper } = await open()
+    expect(await axe(`<main>${wrapper.html()}</main>`)).toHaveNoViolations()
   })
 })

@@ -46,6 +46,18 @@ describe('kontorWidget', () => {
     w.unmount()
   })
 
+  it('reads waiting only while the session is stopped on the user', async () => {
+    const w = mount(KontorWidget)
+    const state = () => w.get('[data-testid="kontor-collapsed-state"]').text()
+    agents.value = [{ ...agents.value[0]!, status: 'waiting', working: false }]
+    await nextTick()
+    expect(state()).toContain('idle')
+    agents.value = [{ ...agents.value[0]!, waitingFor: 'question' } as never]
+    await nextTick()
+    expect(state()).toContain('waiting')
+    w.unmount()
+  })
+
   it('grows on click and on "/", and collapses on Escape', async () => {
     const w = mount(KontorWidget, { attachTo: document.body })
     await w.get('[data-testid="kontor-collapsed"]').trigger('click')

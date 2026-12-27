@@ -8,25 +8,17 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/hookinstall"
 )
 
-// SetQuestionsOnly limits the bridge to AskUserQuestion. The router sets it
-// under DASHBOARD_AUTH=none: an answer there is what typing in the terminal
-// would do, but an allow for any other tool would let any local process
-// release a tool call, so those are never held.
-func (h *Handler) SetQuestionsOnly(v bool) { h.questionsOnly = v }
-
 type bridgeView struct {
 	Hooks        hookinstall.State `json:"hooks,omitempty"`
 	SettingsPath string            `json:"settingsPath,omitempty"`
 	Error        string            `json:"error,omitempty"`
-	// Permissions is false when only questions are answered here.
-	Permissions bool `json:"permissions"`
 }
 
-// Bridge handles GET /api/hooks/bridge: whether the hooks are installed and
-// what the bridge answers, so the UI can offer the install button.
+// Bridge handles GET /api/hooks/bridge: whether the hooks are installed, so the
+// UI can offer the install button.
 func (h *Handler) Bridge(w http.ResponseWriter, _ *http.Request) {
 	state, path, err := hookinstall.Check()
-	v := bridgeView{Hooks: state, SettingsPath: path, Permissions: !h.questionsOnly}
+	v := bridgeView{Hooks: state, SettingsPath: path}
 	if err != nil {
 		v.Error = err.Error()
 	}
