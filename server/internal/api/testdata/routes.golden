@@ -76,6 +76,7 @@ GET /api/plugins/{id}/proxy/*
 GET /api/plugins/{id}/settings
 GET /api/projects
 GET /api/projects/stream
+GET /api/projects/suggestions
 GET /api/projects/{id}
 GET /api/projects/{id}/folders
 GET /api/projects/{id}/folders/suggest

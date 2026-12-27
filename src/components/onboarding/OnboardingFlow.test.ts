@@ -63,11 +63,11 @@ describe('onboardingFlow — AppModal migration', () => {
   })
 })
 
-describe('onboardingFlow — four-step stepper', () => {
+describe('onboardingFlow — five-step stepper', () => {
   function stubStatus(status: Record<string, unknown>, calls: Array<[string, RequestInit | undefined]> = []) {
     vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
       calls.push([url, init])
-      const body = url === '/api/onboarding/status' && !init?.method ? status : url === '/api/sessions' ? [] : {}
+      const body = url === '/api/onboarding/status' && !init?.method ? status : ['/api/sessions', '/api/projects', '/api/projects/suggestions'].includes(url) ? [] : {}
       return Promise.resolve({ ok: true, json: () => Promise.resolve(body) } as Response)
     }))
   }
@@ -84,7 +84,7 @@ describe('onboardingFlow — four-step stepper', () => {
     await flushPromises()
     expect(current(w)).toEqual(['onboarding-step-mcp'])
     expect(document.querySelector('[data-testid="onboarding-step-cli"]')?.textContent).toContain('v2.1.0 detected')
-    expect(document.querySelectorAll('.k-steps > li')).toHaveLength(4)
+    expect(document.querySelectorAll('.k-steps > li')).toHaveLength(5)
     w.unmount()
   })
 
@@ -94,7 +94,7 @@ describe('onboardingFlow — four-step stepper', () => {
     const w = mount(OnboardingFlow, { props: { open: true }, attachTo: document.body })
     await flushPromises()
     expect(current(w)).toEqual(['onboarding-step-cli'])
-    for (const id of ['cli', 'mcp', 'session']) {
+    for (const id of ['cli', 'mcp', 'projects', 'session']) {
       await (document.querySelector(`[data-testid="onboarding-skip-${id}"]`) as HTMLElement).click()
       await flushPromises()
     }

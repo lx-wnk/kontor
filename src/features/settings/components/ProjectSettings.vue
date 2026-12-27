@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Project, ProjectFolder } from '@/types'
 import { computed, ref, watch } from 'vue'
+import ProjectSuggestions from '@/components/ProjectSuggestions.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import {
@@ -418,6 +419,8 @@ function setDefault(targetRow: FolderRow) {
         </tr>
       </tbody>
     </table>
+
+    <ProjectSuggestions v-if="!isLoading && !formVisible" :collapsed="projects.length > 0" />
 
     <!-- Project create/edit form -->
     <div v-if="formVisible" class="flex flex-col gap-4">

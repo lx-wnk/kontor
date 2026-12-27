@@ -157,7 +157,7 @@ func resolveUncached(ctx context.Context, cwd string, folders []folderEntry) (st
 	}
 
 	// 2. Git repo root, with worktrees collapsed onto the main checkout.
-	if root, ok := gitRepoRoot(ctx, clean); ok {
+	if root, ok := RepoRoot(ctx, clean); ok {
 		return root, filepath.Base(root)
 	}
 
@@ -165,9 +165,9 @@ func resolveUncached(ctx context.Context, cwd string, folders []folderEntry) (st
 	return clean, filepath.Base(clean)
 }
 
-// gitRepoRoot returns the main repository root for cwd, collapsing linked
+// RepoRoot returns the main repository root for cwd, collapsing linked
 // worktrees onto the primary checkout. Returns false on any git failure.
-func gitRepoRoot(ctx context.Context, cwd string) (string, bool) {
+func RepoRoot(ctx context.Context, cwd string) (string, bool) {
 	ctx, cancel := context.WithTimeout(ctx, gitResolveTimeout)
 	defer cancel()
 
