@@ -216,7 +216,7 @@ func WorkTree(ctx context.Context, dir string, exclude []string) (string, error)
 		untracked = append(untracked, ":(top,exclude,glob)**/"+name+"/**")
 	}
 	for _, args := range [][]string{
-		{"add", "-u", "--", ":/"},
+		{"add", "-u"}, // the whole tree; git 2.56 fails for ":/" while nothing is tracked
 		append([]string{"add", "-A", "--"}, untracked...),
 	} {
 		if out, err := runGit(ctx, dir, env, append([]string{"-c", "core.hooksPath=/dev/null"}, args...)...); err != nil {
