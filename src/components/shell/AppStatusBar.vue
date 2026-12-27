@@ -3,6 +3,7 @@ import type { SystemInfo } from '../../composables/useSystemResources'
 import type { UsageData, WindowData } from '../../composables/useUsage'
 import { computed } from 'vue'
 import { useBuildVersion } from '../../composables/useBuildVersion'
+import { usePlanUsage } from '../../composables/usePlanUsage'
 import { useStatusBar } from '../../composables/useStatusBar'
 import { useSystemResources } from '../../composables/useSystemResources'
 
@@ -28,6 +29,17 @@ const worst = computed<WindowData | null>(() => {
     return null
   return budgeted.reduce((a, b) => (b.pct! > a.pct! ? b : a))
 })
+
+const { rows: planRows } = usePlanUsage()
+
+// The limit that stops work first, before its window resets. An old report says
+// nothing about the current pace, so it raises no warning.
+const nextLimit = computed(() => planRows.value
+  .filter(row => !row.stale)
+  .flatMap(row => row.windows.flatMap(w => w.present && w.fullAt !== null
+    ? [{ fullAt: w.fullAt, text: `${w.label} limit ${w.forecast!.replace('limit ', '')}${planRows.value.length > 1 ? ` (${row.name})` : ''}` }]
+    : []))
+  .sort((a, b) => a.fullAt - b.fullAt)[0] ?? null)
 
 const usageLabel = computed<string>(() => {
   if (!worst.value)
@@ -140,6 +152,16 @@ function formatDelta(d: number | null): string {
       <div v-else>
         No data yet
       </div>
+      <div v-for="row in planRows" :key="row.dir" class="mt-1" :class="{ 'opacity-60': row.stale }" data-testid="plan-limits">
+        <div class="text-fg-faint" :title="row.dir">
+          Limits of {{ row.name }}, as of {{ row.asOf }}:
+        </div>
+        <template v-for="w in row.windows" :key="w.key">
+          <div v-if="w.present" class="pl-2">
+            {{ w.label }}: {{ Math.round(w.usedPct) }}% · resets in {{ w.countdown }}<span v-if="w.forecast" :class="{ 'text-warning-text': w.fullAt !== null }"> · {{ w.forecast }}</span>
+          </div>
+        </template>
+      </div>
     </div>
 
     <div class="k-statusbar border-t-0 gap-3 max-[800px]:px-2">
@@ -152,6 +174,17 @@ function formatDelta(d: number | null): string {
         @click="toggleSegment('system')"
       >
         ⚠ STALE BUILD
+      </button>
+      <button
+        v-if="nextLimit"
+        type="button"
+        data-testid="limit-warning"
+        class="flex items-center gap-1 rounded px-1.5 py-0.5 bg-warning-soft text-warning-text hover:brightness-95 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
+        :aria-expanded="openSegment === 'usage'"
+        title="At the average pace since this limit window started"
+        @click="toggleSegment('usage')"
+      >
+        ⚠ {{ nextLimit.text }}
       </button>
       <button
         type="button"

@@ -1,5 +1,5 @@
 import type { UsageData } from '../../composables/useUsage'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
@@ -26,6 +26,9 @@ vi.mock('../../composables/useSystemResources', () => ({
     },
   }),
 }))
+
+const planSummary = vi.hoisted(() => ({ value: { accounts: {}, staleMinutes: 15 } as unknown }))
+vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, json: () => Promise.resolve(planSummary.value) }))
 
 async function load() {
   vi.resetModules()
@@ -235,5 +238,43 @@ describe('appStatusBar', () => {
     expect(() => mount(Bar, { props: { costDelta: 0, todayCostLabel: '$0.00', usageData: null } })).not.toThrow()
     const w = mount(Bar, { props: { costDelta: 0, todayCostLabel: '$0.00', usageData: null } })
     expect(w.find('[data-testid="stale-banner"]').exists()).toBe(false)
+  })
+
+  describe('plan limits', () => {
+    const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString()
+    const sample = (usedPct: number, resetsIn: number, sampledAgo = 0) => ({ fiveHour: { usedPct, resetsAt: at(resetsIn) }, sampledAt: at(-sampledAgo) })
+
+    async function mountWith(accounts: Record<string, unknown>) {
+      planSummary.value = { accounts, staleMinutes: 15 }
+      const Bar = await load()
+      const w = mount(Bar, { props: { costDelta: 0, todayCostLabel: '$0.00', usageData: null } })
+      await flushPromises()
+      return w
+    }
+
+    it('warns about the limit that comes first and opens its detail', async () => {
+      const w = await mountWith({ '/me/.claude': sample(60, 180), '/me/.claude-work': sample(90, 180) })
+      const warning = w.get('[data-testid="limit-warning"]')
+      expect(warning.text()).toMatch(/^⚠ 5h limit full in ~1[23]m \(\.claude-work\)$/)
+
+      await warning.trigger('click')
+      expect(w.findAll('[data-testid="plan-limits"]').map(l => l.text())).toEqual([
+        expect.stringContaining('5h: 60%'),
+        expect.stringContaining('5h: 90%'),
+      ])
+      w.unmount()
+    })
+
+    it('stays silent when the limit holds until the reset, and for an old report', async () => {
+      const w = await mountWith({ '/me/.claude': sample(30, 180), '/me/.claude-old': sample(90, 180, 20) })
+      expect(w.find('[data-testid="limit-warning"]').exists()).toBe(false)
+      w.unmount()
+    })
+
+    it('says when a limit is reached', async () => {
+      const w = await mountWith({ '/me/.claude': sample(100, 30) })
+      expect(w.get('[data-testid="limit-warning"]').text()).toBe('⚠ 5h limit reached')
+      w.unmount()
+    })
   })
 })

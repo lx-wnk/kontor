@@ -97,6 +97,7 @@
 | Setting labels + preview and beta-channel switch keys | `src/features/settings/settingLabels.ts` | `SETTING_LABELS`, `PREVIEW_FEATURES_KEY`, `PRERELEASE_KEY` |
 | Setting string to bool (mirrors Go `strconv.ParseBool`) | `src/utils/parseBool.ts` | `parseBool` |
 | Claude.ai session URL test (client) | `src/features/cloud/cloudUrl.ts` | `isCloudUrl` |
+| Account limits (5h, week) with their forecast (client; the samples come from Go `server/internal/planusage/store.go`) | `src/composables/usePlanUsage.ts` | `usePlanUsage`, `forecastLimit` |
 | Shared 429 retry | `src/utils/fetchWithRateLimitRetry.ts` | `fetchWithRateLimitRetry` |
 | "Is the user typing" guard | `src/utils/isTypingTarget.ts` | `isTypingTarget` |
 | Nav items, groups, counts, page titles | `src/utils/navConfig.ts` | `NAV_GROUPS`, `NAV_ITEMS`, `NavCount`, `viewTitle` (the zentrale page id reads *Ops board*), `navItemTestId`, `navItemSelector` |
