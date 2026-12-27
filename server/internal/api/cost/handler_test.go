@@ -188,8 +188,10 @@ func TestSummary_WeeksWithoutUsageAreZero(t *testing.T) {
 	t.Cleanup(func() { _ = bundle.Close() })
 	at := func(d string) time.Time { v, _ := time.ParseInLocation(time.DateOnly, d, time.Local); return v }
 	if err := repo.NewAgentCostTrendRepo(bundle.Client).Upsert(t.Context(), onOneDay([]repo.AgentCostRow{
-		{SessionID: "a", CostUSD: 1, RecordedAt: at("2025-12-14")}, // Sunday of W50
-		{SessionID: "b", CostUSD: 2, RecordedAt: at("2025-12-29"), CostUnknownModel: true},
+		{SessionID: "a", ProjectPath: "/a", CostUSD: 1, RecordedAt: at("2025-12-14")}, // Sunday of W50
+		{SessionID: "b", ProjectPath: "/a", CostUSD: 2, RecordedAt: at("2025-12-29"), CostUnknownModel: true},
+		{SessionID: "c", ProjectPath: "/a", CostUSD: 4, RecordedAt: at("2025-12-31")},
+		{SessionID: "d", ProjectPath: "/b", CostUSD: 8, RecordedAt: at("2025-12-08")}, // Monday of W50
 	})); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
@@ -199,11 +201,27 @@ func TestSummary_WeeksWithoutUsageAreZero(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	want := []weekPoint{{"2025-W50", 1}, {"2025-W51", 0}, {"2025-W52", 0}, {"2026-W01", 2}}
+	want := []weekPoint{
+		{"2025-W50", "2025-12-08", 9, false},
+		{"2025-W51", "2025-12-15", 0, false},
+		{"2025-W52", "2025-12-22", 0, false},
+		{"2026-W01", "2025-12-29", 6, true},
+	}
 	if !reflect.DeepEqual(resp.ByWeek, want) {
 		t.Fatalf("byWeek = %+v, want %+v", resp.ByWeek, want)
 	}
-	if !resp.CostUnknown || !resp.ByModel[0].CostUnknown || !resp.ByProject[0].CostUnknown {
+	projects := make(map[string]projectBreakdown)
+	for _, p := range resp.ByProject {
+		projects[p.ProjectPath] = p
+	}
+	wantA := []weekPoint{{"2025-W50", "2025-12-08", 1, false}, {"2026-W01", "2025-12-29", 6, true}}
+	if got := projects["/a"].ByWeek; !reflect.DeepEqual(got, wantA) {
+		t.Fatalf("byWeek of /a = %+v, want %+v", got, wantA)
+	}
+	if got := projects["/b"].ByWeek; !reflect.DeepEqual(got, []weekPoint{{"2025-W50", "2025-12-08", 8, false}}) {
+		t.Fatalf("byWeek of /b = %+v", got)
+	}
+	if !resp.CostUnknown || !resp.ByModel[0].CostUnknown || !projects["/a"].CostUnknown {
 		t.Fatalf("a sum with an unpriced part must say so: %+v", resp)
 	}
 }

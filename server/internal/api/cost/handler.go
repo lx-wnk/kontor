@@ -59,6 +59,8 @@ type projectBreakdown struct {
 	OutputTokens int64   `json:"outputTokens"`
 	Sessions     int     `json:"sessions"`
 	CostUnknown  bool    `json:"costUnknown"` // costUsd leaves out usage of a model without a price
+	// ByWeek holds the weeks with usage only, oldest first.
+	ByWeek []weekPoint `json:"byWeek"`
 }
 
 // dayPoint is a per-day, per-model cost slice. Day is ISO-8601 (YYYY-MM-DD).
@@ -70,8 +72,10 @@ type dayPoint struct {
 
 // weekPoint is a per-ISO-week total cost (all models combined).
 type weekPoint struct {
-	Week    string  `json:"week"` // YYYY-WW (ISO week)
-	CostUSD float64 `json:"costUsd"`
+	Week        string  `json:"week"`  // YYYY-Www (ISO week)
+	Start       string  `json:"start"` // its Monday, YYYY-MM-DD
+	CostUSD     float64 `json:"costUsd"`
+	CostUnknown bool    `json:"costUnknown"` // costUsd leaves out usage of a model without a price
 }
 
 // summaryResponse is the full /api/cost/summary payload.
@@ -123,10 +127,13 @@ func (h *Handler) getSummary(w http.ResponseWriter, r *http.Request) {
 		apierr.JSONError(w, http.StatusInternalServerError, fmt.Sprintf("cost.byDay: %v", err))
 		return
 	}
-	byWeek, err := h.queryByWeek(ctx, fromStr, toStr, project)
+	byWeek, projectWeeks, err := h.queryByWeek(ctx, fromStr, toStr, project)
 	if err != nil {
 		apierr.JSONError(w, http.StatusInternalServerError, fmt.Sprintf("cost.byWeek: %v", err))
 		return
+	}
+	for i, p := range byProject {
+		byProject[i].ByWeek = projectWeeks[p.ProjectPath]
 	}
 
 	var totalUSD float64
@@ -304,64 +311,67 @@ ORDER BY day ASC, total_cost DESC
 	return result, rows.Err()
 }
 
-// queryByWeek aggregates per-ISO-week totals; a week without usage between two
-// others is 0. SQLite has no ISO week, so the days are bucketed in Go.
-func (h *Handler) queryByWeek(ctx context.Context, from, to, project string) ([]weekPoint, error) {
+// queryByWeek aggregates per-ISO-week totals, over all projects and per project
+// path. In the overall list a week without usage between two others is 0; a
+// project's list leaves it out. SQLite has no ISO week, so the days are bucketed in Go.
+func (h *Handler) queryByWeek(ctx context.Context, from, to, project string) ([]weekPoint, map[string][]weekPoint, error) {
 	where, args := RangeWhere(from, to, project)
 	//nolint:gosec // G202: where is a fixed clause from RangeWhere; values are bound
 	q := `
 SELECT
-    d.day           AS day,
-    SUM(d.cost_usd) AS total_cost
+    d.day                                           AS day,
+    COALESCE(NULLIF(t.project_path, ''), 'unknown') AS project_path,
+    SUM(d.cost_usd)                                 AS total_cost,
+    MAX(d.cost_unknown_model)                       AS cost_unknown
 FROM ` + FromDays + `
 WHERE ` + where + `
-GROUP BY d.day
+GROUP BY 1, 2
 ORDER BY day ASC
 `
 	rows, err := h.db.QueryContext(ctx, q, args...)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
 
-	weekTotals := make(map[string]float64)
-	var first, last time.Time
+	all := make([]weekPoint, 0)
+	byProject := make(map[string][]weekPoint)
 	for rows.Next() {
-		var day string
+		var day, path string
 		var cost float64
-		if err := rows.Scan(&day, &cost); err != nil {
-			return nil, err
+		var unknown bool
+		if err := rows.Scan(&day, &path, &cost, &unknown); err != nil {
+			return nil, nil, err
 		}
-		t, parseErr := time.Parse("2006-01-02", day)
+		t, parseErr := time.Parse(time.DateOnly, day)
 		if parseErr != nil {
 			continue
 		}
-		if first.IsZero() {
-			first = t
+		monday := t.AddDate(0, 0, -(int(t.Weekday())+6)%7)
+		if len(all) > 0 {
+			last, _ := time.Parse(time.DateOnly, all[len(all)-1].Start)
+			for w := last.AddDate(0, 0, 7); w.Before(monday); w = w.AddDate(0, 0, 7) {
+				all = addToWeek(all, w, 0, false)
+			}
 		}
-		last = t
-		weekTotals[isoWeek(t)] += cost
+		all = addToWeek(all, monday, cost, unknown)
+		byProject[path] = addToWeek(byProject[path], monday, cost, unknown)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	result := make([]weekPoint, 0, len(weekTotals))
-	if first.IsZero() {
-		return result, nil
-	}
-	for t := first; ; t = t.AddDate(0, 0, 7) {
-		key := isoWeek(t)
-		result = append(result, weekPoint{Week: key, CostUSD: weekTotals[key]})
-		if key == isoWeek(last) {
-			return result, nil
-		}
-	}
+	return all, byProject, rows.Err()
 }
 
-func isoWeek(t time.Time) string {
-	year, week := t.ISOWeek()
-	return fmt.Sprintf("%04d-W%02d", year, week)
+// addToWeek adds cost to the week that starts on monday, which is the last one
+// of weeks or comes after it.
+func addToWeek(weeks []weekPoint, monday time.Time, cost float64, unknown bool) []weekPoint {
+	start := dateStr(monday)
+	if len(weeks) == 0 || weeks[len(weeks)-1].Start != start {
+		year, week := monday.ISOWeek()
+		weeks = append(weeks, weekPoint{Week: fmt.Sprintf("%04d-W%02d", year, week), Start: start})
+	}
+	w := &weeks[len(weeks)-1]
+	w.CostUSD += cost
+	w.CostUnknown = w.CostUnknown || unknown
+	return weeks
 }
 
 // emptySummary returns a zero-value summary used when the DB is unavailable
