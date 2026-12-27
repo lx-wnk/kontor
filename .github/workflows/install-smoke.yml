@@ -98,10 +98,10 @@ jobs:
           cd "$RUNNER_TEMP"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern Kontor.dmg --pattern checksums.txt
           grep '  Kontor.dmg$' checksums.txt | shasum -a 256 -c -
+          # Never detached: macOS may still scan it ("Resource busy"), and the runner is thrown away.
           hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" Kontor.dmg
           [ "$(readlink "$RUNNER_TEMP/dmg/Applications")" = /Applications ]
           codesign --verify --deep --strict "$RUNNER_TEMP/dmg/Kontor.app"
-          hdiutil detach "$RUNNER_TEMP/dmg"
 
       - name: install.sh (CLI)
         run: |
