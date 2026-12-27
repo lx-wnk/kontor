@@ -52,6 +52,7 @@ type folderRepo interface {
 	Create(ctx context.Context, projectID, path string, label *string, isDefault bool) (*ent.ProjectFolder, error)
 	GetByID(ctx context.Context, id string) (*ent.ProjectFolder, error)
 	ListByProject(ctx context.Context, projectID string) ([]*ent.ProjectFolder, error)
+	ListAll(ctx context.Context) ([]*ent.ProjectFolder, error)
 	Update(ctx context.Context, id string, path, label *string, clearLabel bool, isDefault *bool) (*ent.ProjectFolder, error)
 	Delete(ctx context.Context, id string) error
 	Suggest(ctx context.Context, projectID string) ([]*ent.ProjectFolder, error)
@@ -142,6 +143,7 @@ func (h *Handler) Stream(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Mount(r chi.Router) {
 	r.Get("/api/projects", apierr.ErrorMiddleware(h.List))
 	r.Post("/api/projects", apierr.ErrorMiddleware(h.Create))
+	r.Get("/api/projects/suggestions", apierr.ErrorMiddleware(h.Suggestions))
 	r.Get("/api/projects/{id}", apierr.ErrorMiddleware(h.Get))
 	r.Patch("/api/projects/{id}", apierr.ErrorMiddleware(h.Update))
 	r.Delete("/api/projects/{id}", apierr.ErrorMiddleware(h.Delete))

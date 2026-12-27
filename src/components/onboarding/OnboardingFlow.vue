@@ -3,10 +3,12 @@ import type { SessionInfo } from '../../composables/useSessions'
 import { computed, ref, watch } from 'vue'
 import { useClipboardCopy } from '../../composables/useCopyId'
 import { useOnboarding } from '../../composables/useOnboarding'
+import { useProjects } from '../../composables/useProjects'
 import { useServerConfig } from '../../composables/useServerConfig'
 import { useSessions } from '../../composables/useSessions'
 import { errorMessage } from '../../utils/errorMessage'
 import { buildMcpAddCommand } from '../../utils/mcpCommand'
+import ProjectSuggestions from '../ProjectSuggestions.vue'
 import ChannelScriptCallout from '../shell/ChannelScriptCallout.vue'
 import AppButton from '../ui/AppButton.vue'
 import AppModal from '../ui/AppModal.vue'
@@ -21,8 +23,9 @@ const CLI_INSTALL_COMMAND = 'curl -fsSL https://claude.ai/install.sh | bash'
 const { status, error: statusError, fetchStatus, registerMcp, complete } = useOnboarding()
 const { mcpServerName, mcpEndpoint, loadServerConfig } = useServerConfig()
 const { sessions, loading: sessionsLoading, refetch: loadSessions } = useSessions()
+const { projects, refetch: loadProjects } = useProjects({ autoStart: false })
 
-type StepId = 'cli' | 'mcp' | 'session'
+type StepId = 'cli' | 'mcp' | 'projects' | 'session'
 const skipped = ref<Set<StepId>>(new Set())
 const sessionConnected = ref(false)
 
@@ -58,6 +61,7 @@ watch(() => props.open, (isOpen) => {
     fetchStatus()
     loadServerConfig()
     loadSessions()
+    loadProjects()
   }
 }, { immediate: true })
 
@@ -128,16 +132,17 @@ async function connectSession(session: SessionInfo) {
 }
 
 // Step n is finished by its server check or skipped by the user; the first step that is
-// neither is the current one, and Done (4) takes over once 1-3 are settled.
+// neither is the current one, and Done takes over once all are settled.
 const stepDone = computed<Record<StepId, boolean>>(() => ({
   cli: !!status.value?.cliInstalled,
   mcp: !!status.value?.mcpRegistered,
+  projects: projects.value.length > 0,
   session: sessionConnected.value,
 }))
-const STEP_IDS: StepId[] = ['cli', 'mcp', 'session']
+const STEP_IDS: StepId[] = ['cli', 'mcp', 'projects', 'session']
 const currentStep = computed<number>(() => {
   const open = STEP_IDS.findIndex(id => !stepDone.value[id] && !skipped.value.has(id))
-  return open === -1 ? 3 : open
+  return open === -1 ? STEP_IDS.length : open
 })
 function stepClass(n: number, id?: StepId): string {
   if (id && stepDone.value[id])
@@ -245,15 +250,41 @@ async function finish() {
             </div>
           </li>
 
-          <!-- 3. Make a session controllable -->
-          <li data-testid="onboarding-step-session" class="k-step" :class="stepClass(2, 'session')" :aria-current="currentStep === 2 ? 'step' : undefined">
-            <span class="k-step__mark" aria-hidden="true">{{ mark(2, 'session') }}</span>
+          <!-- 3. Projects -->
+          <li data-testid="onboarding-step-projects" class="k-step" :class="stepClass(2, 'projects')" :aria-current="currentStep === 2 ? 'step' : undefined">
+            <span class="k-step__mark" aria-hidden="true">{{ mark(2, 'projects') }}</span>
+            <span class="k-step__title">Add your projects</span>
+            <div class="k-step__body">
+              <p v-if="stepDone.projects" class="small">
+                {{ projects.length === 1 ? '1 project' : `${projects.length} projects` }}. Add more under Settings › Agents › Projects.
+              </p>
+              <p v-else-if="skipped.has('projects')" class="small">
+                Skipped. Add them later under Settings › Agents › Projects.
+              </p>
+              <template v-else-if="currentStep === 2">
+                <ProjectSuggestions>
+                  <p class="small">
+                    No folders found in your Claude sessions. Add projects later under Settings › Agents › Projects.
+                  </p>
+                </ProjectSuggestions>
+                <div class="wiz-actions">
+                  <AppButton data-testid="onboarding-skip-projects" variant="ghost" @click="skipStep('projects')">
+                    Skip
+                  </AppButton>
+                </div>
+              </template>
+            </div>
+          </li>
+
+          <!-- 4. Make a session controllable -->
+          <li data-testid="onboarding-step-session" class="k-step" :class="stepClass(3, 'session')" :aria-current="currentStep === 3 ? 'step' : undefined">
+            <span class="k-step__mark" aria-hidden="true">{{ mark(3, 'session') }}</span>
             <span class="k-step__title">Make a session controllable</span>
             <div class="k-step__body">
               <p v-if="skipped.has('session')" class="small">
                 Skipped. Start a session from a terminal later.
               </p>
-              <template v-else-if="currentStep === 2">
+              <template v-else-if="currentStep === 3">
                 <p v-if="sessionError" role="alert" class="k-field__error">
                   {{ sessionError }}
                 </p>
@@ -294,14 +325,15 @@ async function finish() {
             </div>
           </li>
 
-          <!-- 4. Done -->
-          <li data-testid="onboarding-step-done" class="k-step" :class="currentStep === 3 ? 'k-step--current' : 'k-step--todo'" :aria-current="currentStep === 3 ? 'step' : undefined">
-            <span class="k-step__mark" aria-hidden="true">4</span>
+          <!-- 5. Done -->
+          <li data-testid="onboarding-step-done" class="k-step" :class="currentStep === 4 ? 'k-step--current' : 'k-step--todo'" :aria-current="currentStep === 4 ? 'step' : undefined">
+            <span class="k-step__mark" aria-hidden="true">5</span>
             <span class="k-step__title">Done</span>
-            <div v-if="currentStep === 3" class="k-step__body">
+            <div v-if="currentStep === 4" class="k-step__body">
               <ul class="wiz-summary">
                 <li>Claude CLI: {{ stepDone.cli ? `v${status?.cliVersion} detected` : 'Skipped' }}</li>
                 <li>Dashboard connection: {{ stepDone.mcp ? 'Connected' : 'Skipped' }}</li>
+                <li>Projects: {{ stepDone.projects ? projects.length : 'Skipped' }}</li>
                 <li>Controllable session: {{ stepDone.session ? 'Connected' : 'Skipped' }}</li>
               </ul>
               <div class="wiz-actions">

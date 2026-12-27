@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { Project, Spawner } from '../types'
 import { computed, ref, watch } from 'vue'
-import { createFolder } from '../composables/useProjectFolders'
-import { createProject, deleteProject } from '../composables/useProjects'
+import { createProjectWithFolder } from '../composables/projectSuggestions'
 import { toast } from '../composables/useToast'
 import { errorMessage } from '../utils/errorMessage'
 import { derivedSlugHint } from '../utils/slugHint'
@@ -68,23 +67,11 @@ async function submit(): Promise<void> {
     ...(defaultSpawnerId.value ? { defaultSpawnerId: defaultSpawnerId.value } : {}),
   }
 
-  let project: Project
   try {
-    project = await createProject(projectInput)
+    emit('created', await createProjectWithFolder(projectInput, path.value.trim()))
   }
   catch (e) {
     toast.error(errorMessage(e))
-    isSubmitting.value = false
-    return
-  }
-
-  try {
-    const folder = await createFolder(project.id, { path: path.value.trim(), isDefault: true })
-    emit('created', { ...project, folders: [folder] })
-  }
-  catch (e) {
-    toast.error(errorMessage(e))
-    await deleteProject(project.id).catch(() => {})
   }
   finally {
     isSubmitting.value = false

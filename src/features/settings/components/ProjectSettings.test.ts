@@ -43,6 +43,8 @@ vi.mock('@/features/pipeline', () => ({
   }),
 }))
 
+vi.mock('@/components/ProjectSuggestions.vue', () => ({ default: { template: '<div />' } }))
+
 function slugInput(wrapper: ReturnType<typeof mount>): HTMLInputElement {
   return wrapper.get('[data-testid="proj-slug"]').element as HTMLInputElement
 }
