@@ -41,6 +41,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Finished tasks without a pull request whose work is still only in a worktree are marked **Not merged** on the board.
 - **Search in conversations.** The search in History also finds what you and the agent said, shows the passage and opens the session there, with buttons for the next match. It reads the session logs directly; nothing is copied or indexed.
 - **Spend by project and week.** The Cost tab of Insights shows what each project cost in each week of the period, with the sum of all projects, instead of one bar per project.
+- **Limit forecast.** The status bar warns when an account will reach its five-hour or weekly limit before it resets, and lists the limits of every account when opened. The *Plan usage* widget shows the forecast for each limit. It takes the average pace since the limit window started and needs Kontor's Claude Code hooks.
 
 ### Changed
 
