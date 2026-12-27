@@ -23,6 +23,8 @@ export interface ProjectBreakdown {
   sessions: number
   /** costUsd leaves out usage of a model without a price. */
   costUnknown: boolean
+  /** The weeks with usage only, oldest first. */
+  byWeek: WeekPoint[]
 }
 
 export interface DayPoint {
@@ -32,8 +34,13 @@ export interface DayPoint {
 }
 
 export interface WeekPoint {
+  /** ISO week, YYYY-Www. */
   week: string
+  /** Its Monday, YYYY-MM-DD. */
+  start: string
   costUsd: number
+  /** costUsd leaves out usage of a model without a price. */
+  costUnknown: boolean
 }
 
 export interface CostSummary {

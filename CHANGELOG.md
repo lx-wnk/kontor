@@ -40,6 +40,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - The task dialog shows the state and checks of the task's pull request, and can send the output of failing checks to the agent.
 - Finished tasks without a pull request whose work is still only in a worktree are marked **Not merged** on the board.
 - **Search in conversations.** The search in History also finds what you and the agent said, shows the passage and opens the session there, with buttons for the next match. It reads the session logs directly; nothing is copied or indexed.
+- **Spend by project and week.** The Cost tab of Insights shows what each project cost in each week of the period, with the sum of all projects, instead of one bar per project.
 
 ### Changed
 
@@ -86,6 +87,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Fixed
 
+- The first two models in *Cost per Day (stacked by model)* and in the Workflows charts have different colors again.
 - Finder and the Dock show the Kontor logo for the macOS app; its Info.plist named no icon file, so macOS fell back to the blank app icon.
 - The whole window no longer scrolls. Screen-reader-only content inside the main pane (for example the hidden data table under the Insights cost chart) took the window as its positioning frame, so it stretched the page below the shell and the sidebar, chart and status bar could be scrolled away over an empty band. The main pane now holds that content and only the panes scroll.
 - The Settings and theme buttons at the foot of the sidebar are labelled rows aligned with the other nav items, instead of bare icons centred under Sessions.

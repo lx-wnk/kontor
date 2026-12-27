@@ -46,10 +46,10 @@ export function chartColors(): ChartColors {
 }
 
 // Ordinal palette for multi-category series (models, tools). Cycles the
-// semantic hues; index past the end wraps.
+// semantic hues; index past the end wraps. No accent: it is the info colour.
 export function chartPalette(): string[] {
   const c = chartColors()
-  return [c.accent, c.info, c.success, c.warning, c.danger]
+  return [c.info, c.success, c.warning, c.danger]
 }
 
 export function paletteColor(index: number): string {

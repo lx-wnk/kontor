@@ -38,15 +38,15 @@ const richApiResponse = {
     { model: 'claude-sonnet-4', costUsd: 0.3, inputTokens: 15000, outputTokens: 5000, sessions: 1 },
   ],
   byProject: [
-    { projectPath: '/Users/alex/projects/agent-dashboard', projectName: 'agent-dashboard', costUsd: 1.2, inputTokens: 60000, outputTokens: 15000, sessions: 3 },
-    { projectPath: '/Users/alex/projects/other', projectName: 'other', costUsd: 0.6, inputTokens: 35000, outputTokens: 10000, sessions: 2 },
+    { projectPath: '/Users/alex/projects/agent-dashboard', projectName: 'agent-dashboard', costUsd: 1.2, inputTokens: 60000, outputTokens: 15000, sessions: 3, byWeek: [{ week: '2026-W21', start: '2026-05-18', costUsd: 1.2 }] },
+    { projectPath: '/Users/alex/projects/other', projectName: 'other', costUsd: 0.6, inputTokens: 35000, outputTokens: 10000, sessions: 2, byWeek: [{ week: '2026-W21', start: '2026-05-18', costUsd: 0.6 }] },
   ],
   byDay: [
     { day: '2026-05-22', model: 'claude-opus-4', costUsd: 1.5 },
     { day: '2026-05-23', model: 'claude-sonnet-4', costUsd: 0.3 },
   ],
   byWeek: [
-    { week: '2026-W21', costUsd: 1.8 },
+    { week: '2026-W21', start: '2026-05-18', costUsd: 1.8 },
   ],
   totalUsd: 1.8,
   totalInputTokens: 95000,

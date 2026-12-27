@@ -34,7 +34,7 @@ function stageColor(stage: string): string {
   const c = chartColors()
   const map: Record<string, string> = {
     backlog: c.accent,
-    ready: paletteColor(1),
+    ready: c.info,
     implementation: c.info,
     self_review: paletteColor(0),
     finalization: c.success,
