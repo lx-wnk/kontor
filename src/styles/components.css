@@ -5,6 +5,7 @@
 /* body only: on html it would shrink the rem every size is measured in to 14px. */
 @layer base { body { font-size: 0.875rem; } }
 @layer base { mark { background: color-mix(in srgb, var(--info) 28%, var(--surface-1)); color: var(--ink); border-radius: var(--radius-sm); } }
+@layer base { mark[aria-current] { outline: 2px solid var(--signal); } }
 
 /* Unlayered on purpose: no utility (outline-none) may hide the focus ring. */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

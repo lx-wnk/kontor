@@ -6,7 +6,7 @@ import { estimateMark } from '@/features/insights'
 import { toast } from '../composables/useToast'
 import { errorMessage } from '../utils/errorMessage'
 import { formatCost, formatRelativeThenDate, homeRelative, shortModel } from '../utils/format'
-import { splitMatches } from '../utils/textMatch'
+import TranscriptText from './TranscriptText.vue'
 import AppButton from './ui/AppButton.vue'
 import AppModal from './ui/AppModal.vue'
 
@@ -14,7 +14,7 @@ const props = defineProps<{
   open: boolean
   session: HistorySessionRow | null
   homeDir: string
-  /** Opens at the first message with this text instead of at the end. */
+  /** Opens at the first place with this text instead of at the end. */
   find?: string
 }>()
 
@@ -28,16 +28,21 @@ const spawning = ref(false)
 const statusMsg = ref('')
 const statusIsError = ref(false)
 const scrollContainer = ref<HTMLElement | null>(null)
-/** Indexes of the messages that have the searched text. */
-const matches = computed(() => props.find
-  ? messages.value.flatMap((m, i) => (m.role === 'human' || m.role === 'assistant') && splitMatches(m.content, props.find!).length > 1 ? [i] : [])
-  : [])
+const matchCount = ref(0)
 const currentMatch = ref(0)
 
+/** Scrolls to the n-th mark, past either end to the other one. */
 function showMatch(n: number) {
-  currentMatch.value = n
-  scrollContainer.value?.querySelector(`[data-message="${matches.value[n]}"] mark`)?.scrollIntoView({ block: 'center' })
+  const marks = scrollContainer.value?.querySelectorAll('mark') ?? []
+  matchCount.value = marks.length
+  if (marks.length === 0)
+    return
+  marks[currentMatch.value]?.removeAttribute('aria-current')
+  currentMatch.value = (n + marks.length) % marks.length
+  marks[currentMatch.value].setAttribute('aria-current', 'true')
+  marks[currentMatch.value].scrollIntoView({ block: 'center' })
 }
+
 let abortCtrl: AbortController | null = null
 onUnmounted(() => {
   abortCtrl?.abort()
@@ -68,9 +73,8 @@ async function fetchMessages(sessionId: string) {
     )
     isLoading.value = false
     await nextTick()
-    if (matches.value.length > 0)
-      showMatch(0)
-    else if (scrollContainer.value)
+    showMatch(0)
+    if (matchCount.value === 0 && scrollContainer.value)
       scrollContainer.value.scrollTop = scrollContainer.value.scrollHeight
   }
   catch (err: unknown) {
@@ -185,14 +189,16 @@ async function resumeSession() {
     </header>
 
     <div v-if="find && !isLoading && messages.length > 0" class="flex items-center gap-2 px-5 py-2 border-b border-line shrink-0 text-xs text-fg-mute" data-testid="transcript-matches">
-      <template v-if="matches.length > 0">
-        <span role="status">Match {{ currentMatch + 1 }} of {{ matches.length }}</span>
-        <AppButton size="sm" :disabled="currentMatch === 0" @click="showMatch(currentMatch - 1)">
-          Previous
-        </AppButton>
-        <AppButton size="sm" :disabled="currentMatch === matches.length - 1" @click="showMatch(currentMatch + 1)">
-          Next
-        </AppButton>
+      <template v-if="matchCount > 0">
+        <span role="status">Match {{ currentMatch + 1 }} of {{ matchCount }}</span>
+        <template v-if="matchCount > 1">
+          <AppButton size="sm" @click="showMatch(currentMatch - 1)">
+            Previous
+          </AppButton>
+          <AppButton size="sm" @click="showMatch(currentMatch + 1)">
+            Next
+          </AppButton>
+        </template>
       </template>
       <span v-else role="status">The match is in the older part of this long session, which isn’t shown here.</span>
     </div>
@@ -211,19 +217,15 @@ async function resumeSession() {
       <template v-else>
         <template v-for="(msg, i) in messages" :key="i">
           <!-- user / human -->
-          <div v-if="msg.role === 'human'" class="flex justify-end mb-2" :data-message="i">
+          <div v-if="msg.role === 'human'" class="flex justify-end mb-2">
             <div class="bg-accent text-accent-contrast text-[0.8125rem] px-3 py-2 rounded-lg max-w-[80%] whitespace-pre-wrap break-words">
-              <component :is="n % 2 ? 'mark' : 'span'" v-for="(part, n) in splitMatches(msg.content, find ?? '')" :key="n">
-                {{ part }}
-              </component>
+              <TranscriptText :text="msg.content" :find="find ?? ''" />
             </div>
           </div>
           <!-- assistant -->
-          <div v-else-if="msg.role === 'assistant'" class="flex justify-start mb-2" :data-message="i">
+          <div v-else-if="msg.role === 'assistant'" class="flex justify-start mb-2">
             <div class="bg-raised text-fg text-[0.8125rem] px-3 py-2 rounded-lg max-w-[80%] whitespace-pre-wrap break-words">
-              <component :is="n % 2 ? 'mark' : 'span'" v-for="(part, n) in splitMatches(msg.content, find ?? '')" :key="n">
-                {{ part }}
-              </component>
+              <TranscriptText :text="msg.content" :find="find ?? ''" />
             </div>
           </div>
           <!-- tool_call -->

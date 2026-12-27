@@ -35,6 +35,8 @@ func TestTextSearch_First(t *testing.T) {
 	for query, want := range map[string]*Snippet{
 		"only in":       nil,
 		"nowhere":       nil,
+		"\xff":          nil,
+		"am cache":      {Before: "Bitte die Änderung ", Match: "am Cache", After: " prüfen"},
 		"CACHE":         {Before: "Bitte die Änderung am ", Match: "Cache", After: " prüfen"},
 		"änderung":      {Before: "Bitte die ", Match: "Änderung", After: " am Cache prüfen"},
 		"ÄÖ":            nil,

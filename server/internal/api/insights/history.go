@@ -48,6 +48,7 @@ type historyResponse struct {
 
 // contentSearch remembers what the last search found in which transcript, so that
 // a refresh or the next page reads only the files that changed.
+// shortcut: one search for all windows, keep more once two at a time are common.
 type contentSearch struct {
 	mu    sync.Mutex
 	query string

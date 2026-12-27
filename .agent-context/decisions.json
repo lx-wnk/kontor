@@ -243,6 +243,6 @@
     "date": "2026-12-27",
     "context": "History should find a session by what was said in it. A full-text index would copy every conversation into Kontor's database, grow it, and has to follow deletions.",
     "decision": "Scan the main-session logs per search, at most four files at once, with a cheap byte filter before a line is parsed. The last search's hits are kept in memory per file and modification time, so a refresh or the next page reads only changed files. Matches by title and project are shown first.",
-    "consequences": "346 MB took 0.4 s here with a warm file cache; the first search after a start depends on the disk. Text without an ASCII letter or digit (such as Japanese) skips the byte filter and takes about five times as long. Tool output, subagents' conversations and other providers' logs are not searched. An index is worth it once a search regularly takes several seconds."
+    "consequences": "346 MB took 0.4 s here with a warm file cache; the first search after a start depends on the disk. Text the byte filter cannot use (such as Japanese) or that is in every raw line (such as \"message\") takes several times as long. Tool output, subagents' conversations and other providers' logs are not searched. An index is worth it once a search regularly takes several seconds."
   }
 ]

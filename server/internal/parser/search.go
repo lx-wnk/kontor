@@ -26,18 +26,20 @@ const (
 
 var whitespace = regexp.MustCompile(`\s+`)
 
-// TextSearch finds a text, ignoring case, in what the user and the agent said.
+// TextSearch finds a text, ignoring case and the kind of whitespace, in what the user and the agent said.
 type TextSearch struct {
 	text *regexp.Regexp
 	// hint is in every raw JSONL line that can match: the longest part of the text
-	// that JSON never escapes and whose case folds byte by byte. May be empty.
+	// without whitespace or anything JSON escapes, whose case folds byte by byte
+	// (except U+017F for "s"). May be empty.
 	hint []byte
 }
 
 func NewTextSearch(text string) *TextSearch {
-	s := &TextSearch{text: regexp.MustCompile("(?i)" + regexp.QuoteMeta(text))}
+	text = strings.ToValidUTF8(text, "\uFFFD") // else the pattern would not compile
+	s := &TextSearch{text: regexp.MustCompile("(?i)" + whitespace.ReplaceAllString(regexp.QuoteMeta(text), `\s+`))}
 	for _, part := range strings.FieldsFunc(text, func(r rune) bool {
-		return r < ' ' || r >= utf8.RuneSelf || r == '"' || r == '\\'
+		return r <= ' ' || r >= utf8.RuneSelf || r == '"' || r == '\\'
 	}) {
 		if len(part) > len(s.hint) {
 			s.hint = []byte(strings.ToLower(part))

@@ -32,8 +32,10 @@ async function load() {
   const text = query.value
   searching.value = text !== '' && text !== searched
   try {
-    if (searching.value)
+    if (searching.value) {
+      searched = '' // page no longer holds the last search
       page.value = await fetchHistorySessions(text, false, offset.value, signal)
+    }
     const next = await fetchHistorySessions(text, text !== '', offset.value, signal)
     searched = text
     if (next.rows.length === 0 && next.offset > 0) {
@@ -48,9 +50,16 @@ async function load() {
       error.value = errorMessage(e, 'unknown error')
   }
   finally {
-    if (!signal.aborted)
+    if (!signal.aborted) {
       searching.value = false
+      controller = null
+    }
   }
+}
+/** Leaves a load that takes longer than the interval alone. */
+function refresh() {
+  if (!controller)
+    return load()
 }
 
 let debounce: ReturnType<typeof setTimeout> | undefined
@@ -62,7 +71,7 @@ watch(search, (value) => {
   }, SEARCH_DEBOUNCE_MS)
 })
 watch([query, offset], load)
-useVisibilityPolling(load, REFRESH_MS)
+useVisibilityPolling(refresh, REFRESH_MS)
 onUnmounted(() => {
   clearTimeout(debounce)
   controller?.abort()
@@ -120,7 +129,7 @@ const hasAgentTime = (s: HistorySessionRow) => hasCost(s) && s.agentTimeSource !
             </tr>
           </thead>
           <tbody class="[&>tr:first-child>td]:border-t-0">
-            <tr v-if="page.rows.length === 0">
+            <tr v-if="page.rows.length === 0 && !error">
               <td colspan="5" class="text-center text-fg-soft p-8" data-testid="history-empty">
                 <template v-if="searching">
                   No title or project matches “{{ query }}”.
@@ -181,7 +190,7 @@ const hasAgentTime = (s: HistorySessionRow) => hasCost(s) && s.agentTimeSource !
   <SessionDetailModal
     :open="selectedSession !== null"
     :session="selectedSession"
-    :find="selectedSession?.snippet ? query : ''"
+    :find="selectedSession?.snippet?.match"
     :home-dir="homeDir"
     @close="selectedSession = null"
     @resumed="selectedSession = null; load()"
