@@ -132,7 +132,7 @@ export function useWorktreeStatus(
         return 204
       }
       if (res.status === 409) {
-        error.value = 'Worktree has uncommitted changes'
+        error.value = 'Worktree has uncommitted changes or a submodule'
         return 409
       }
       error.value = `Failed to remove worktree (HTTP ${res.status})`

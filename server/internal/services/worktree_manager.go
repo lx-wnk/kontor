@@ -197,7 +197,7 @@ func (m *WorktreeManager) CreateWorktree(ctx context.Context, taskID string) (st
 		return "", fmt.Errorf("create_worktree: mkdir root: %w", err)
 	}
 
-	_, gitErr := m.runner.AddWithNewBranch(ctx, task.Cwd, branch, worktreePath)
+	_, gitErr := m.runner.AddWithNewBranch(ctx, task.Cwd, branch, worktreePath, task.ID)
 	if gitErr != nil {
 		// Fallback: branch may already exist — try without -b.
 		if _, err2 := m.runner.Combined(ctx, task.Cwd, "worktree", "add", worktreePath, branch); err2 != nil {
@@ -227,21 +227,12 @@ func (m *WorktreeManager) RemoveWorktree(ctx context.Context, taskID string, for
 		return ErrWorktreeDirty
 	}
 
-	args := []string{"worktree", "remove"}
-	if force {
-		args = append(args, "--force")
-	}
-	args = append(args, path)
-
-	out, gitErr := m.runner.Combined(ctx, task.Cwd, args...)
-	if gitErr != nil {
-		// Directory already gone — prune stale metadata and treat as success.
-		lower := strings.ToLower(out)
-		if strings.Contains(lower, "is not a working tree") || strings.Contains(lower, "no such file") {
-			_, _ = m.runner.Combined(ctx, task.Cwd, "worktree", "prune")
-		} else {
-			return fmt.Errorf("remove_worktree: git worktree remove: %w", gitErr)
+	if out, err := m.runner.Remove(ctx, task.Cwd, path, force); err != nil {
+		// Git refuses these without --force, however clean they are.
+		if !force && strings.Contains(strings.ToLower(out), "containing submodules") {
+			return ErrWorktreeDirty
 		}
+		return fmt.Errorf("remove_worktree: git worktree remove: %s: %w", strings.TrimSpace(out), err)
 	}
 
 	if _, err := m.taskRepo.Update(ctx, taskID, repo.UpdateTaskInput{ClearWorktreePath: true}); err != nil {

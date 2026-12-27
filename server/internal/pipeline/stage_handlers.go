@@ -291,8 +291,8 @@ const resumeContinueInstruction = "Continue your previous attempt on this task. 
 
 // buildStageUserPrompt assembles the user-facing prompt for a stage execution.
 // On resume, the full task spec (bundle.UserPrompt) is swapped for a short
-// "continue" instruction; feedback and additional-prompt suffix are
-// preserved.
+// "continue" instruction plus bundle.ResumeNote; feedback and additional-prompt
+// suffix are preserved.
 //
 // The memory block goes here, in the user prompt, not the system prompt.
 // Custom system-prompt content is prepended at the top of Execute
@@ -306,7 +306,7 @@ const resumeContinueInstruction = "Continue your previous attempt on this task. 
 func buildStageUserPrompt(ctx *StageContext, bundle PromptBundle, feedback string) string {
 	userPrompt := bundle.UserPrompt
 	if ctx.ResumeSessionID != "" {
-		userPrompt = resumeContinueInstruction
+		userPrompt = resumeContinueInstruction + bundle.ResumeNote
 	}
 	memoryBlock := injectMemoryBlock(ctx)
 	return feedback + userPrompt + buildMemoryBlockSuffix(memoryBlock) + buildAdditionalPromptSuffix(ctx.UserAdditionalPrompt)
@@ -436,15 +436,15 @@ func implementationBuilder(ctx *StageContext) PromptBundle {
 	}
 	conceptOutput := map[string]any{}
 	maps.Copy(conceptOutput, ctx.Task.Metadata)
-	return ImplementationPrompt(ctx.Task, conceptOutput, feedback, ctx.AllowGitPush)
+	return withLaterRequests(ctx, ImplementationPrompt(ctx.Task, conceptOutput, feedback, ctx.AllowGitPush))
 }
 
 func selfReviewBuilder(ctx *StageContext) PromptBundle {
-	return SelfReviewPrompt(ctx.Task, ctx.PreviousOutput)
+	return withLaterRequests(ctx, SelfReviewPrompt(ctx.Task, ctx.PreviousOutput))
 }
 
 func finalizationBuilder(ctx *StageContext) PromptBundle {
-	return FinalizationPrompt(ctx.Task, ctx.AllStageRuns)
+	return withLaterRequests(ctx, FinalizationPrompt(ctx.Task, ctx.AllStageRuns))
 }
 
 func jobBuilder(ctx *StageContext) PromptBundle {

@@ -24,7 +24,6 @@ const (
 	ActionHold              = "hold"
 	ActionResume            = "resume"
 	ActionApproveAllPending = "approve_all_pending"
-	ActionOpenPR            = "open_pr"
 )
 
 // enabled returns an enabled Action, optionally marked primary.
@@ -53,7 +52,6 @@ func ComputeActions(s TaskState) []Action {
 			disabled(ActionResume, "task is terminal"),
 			disabled(ActionCancel, "task is terminal"),
 			disabled(ActionApproveAllPending, "task is terminal"),
-			disabled(ActionOpenPR, "task is terminal"),
 		}
 	}
 

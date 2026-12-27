@@ -55,7 +55,7 @@ const showLegacyCancel = computed(() =>
   && task.value?.currentStage !== 'done'
   && task.value?.currentStage !== 'cancelled',
 )
-const CANCEL_CONFIRM = 'Click again to confirm: this stops the running agent and marks the task cancelled. A worktree with uncommitted or unpushed work stays on disk.'
+const CANCEL_CONFIRM = 'Click again to confirm: this stops the running agent and marks the task cancelled. A worktree with uncommitted or unpushed work stays on disk, but its work can then only be discarded. Mark Done stops the agent too and keeps Merge and Open pull request.'
 </script>
 
 <template>

@@ -43,7 +43,7 @@ func ensureTaskWorktree(ctx context.Context, task *ent.Task, worktreeRoot string
 	}
 
 	// Try creating a new branch + worktree from HEAD.
-	out, cmdErr := gitRunner.AddWithNewBranch(ctx, task.Cwd, branch, worktreePath)
+	out, cmdErr := gitRunner.AddWithNewBranch(ctx, task.Cwd, branch, worktreePath, task.ID)
 	if cmdErr != nil {
 		// Branch already exists — check it out in the worktree without -b.
 		out2, err2 := gitRunner.Combined(ctx, task.Cwd, "worktree", "add", worktreePath, branch)
@@ -61,14 +61,7 @@ func removeTaskWorktree(ctx context.Context, cwd, worktreePath string) error {
 	if worktreePath == "" {
 		return nil
 	}
-	out, err := gitRunner.Combined(ctx, cwd, "worktree", "remove", "--force", worktreePath)
-	if err != nil {
-		// Directory already gone — prune stale metadata and treat as success.
-		lower := strings.ToLower(out)
-		if strings.Contains(lower, "is not a working tree") || strings.Contains(lower, "no such file") {
-			_, _ = gitRunner.Combined(ctx, cwd, "worktree", "prune")
-			return nil
-		}
+	if out, err := gitRunner.Remove(ctx, cwd, worktreePath, true); err != nil {
 		return fmt.Errorf("removeTaskWorktree: %s: %w", strings.TrimSpace(out), err)
 	}
 	return nil

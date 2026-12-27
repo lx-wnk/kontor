@@ -19,6 +19,7 @@ import (
 
 // requeueCapture records whether RequeueForUser was called and for which task.
 type requeueCapture struct {
+	tasks.OrchestratorIface
 	called bool
 	taskID string
 }

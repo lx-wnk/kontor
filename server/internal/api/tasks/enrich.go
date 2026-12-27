@@ -11,6 +11,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/proc"
 	"github.com/lx-wnk/kontor/server/internal/taskcontrol"
+	"github.com/lx-wnk/kontor/server/internal/taskwork"
 )
 
 // TaskResponse is the API response shape for a task's own stored columns. It is
@@ -51,6 +52,7 @@ type TaskResponse struct {
 	DraftPrNumber   *int                   `json:"draftPrNumber"`
 	DraftPrUrl      *string                `json:"draftPrUrl"`
 	PrError         *string                `json:"prError"`
+	Outcome         *string                `json:"outcome"`
 }
 
 // ToTaskResponse maps a stored task onto the wire shape src/types.ts declares as
@@ -98,6 +100,9 @@ func ToTaskResponse(t *ent.Task) TaskResponse {
 		if e, ok := t.Metadata["pr_error"].(string); ok && e != "" && resp.DraftPrUrl == nil {
 			resp.PrError = &e
 		}
+	}
+	if l := taskwork.LandingOf(t); l != nil {
+		resp.Outcome = &l.Kind
 	}
 	return resp
 }

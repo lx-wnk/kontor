@@ -35,6 +35,7 @@ Go modules. Entrypoint: `server/cmd/serve/main.go` (cobra CLI, delegates composi
 | `pipeline/` | State machine, orchestrator, stage handlers, completion detector, agent spawner |
 | `llmadapter/` | Leaf: pluggable-spawner transport (`LLMSpawner`/`StreamingLLMSpawner`, `NewLLMSpawnerFromSpawner`, `AvailableAdapters`, Ollama/OpenAI/custom adapters). Deps: `db/ent` only. Extracted from `pipeline/` per ADR-0005 |
 | `worktree/` | Leaf: git-worktree primitives (`Runner` with `Output`/`Combined` + 15s timeout, `DefaultRoot`, `PathFor`, `CreateBranch`, `DefaultRootDirName`/`BranchPrefix`). Deps: stdlib only. Consumed by `pipeline/` (lifecycle), `services/` (inspection), `config/` (default root) per ADR-0006 |
+| `taskwork/` | Git facts about one task's work (branch, base, uncommitted files, how it landed) and the only rules for which actions on it are possible. Deps: `worktree/`, `checkpoint/`, `db/ent`; never `pipeline/`, which imports it |
 | `db/` | ent ORM schemas + repos (tasks, stage_runs, users, api_keys, presets, remotes, refine, cost_history, web_push subscriptions) |
 | `mcp/` | Stateless StreamableHTTP MCP server — 47 tools, 9 scopes (tasks:read, tasks:write, agent:coord, pipeline:control, memory:read, memory:write, obsidian:read, obsidian:write, keys:manage) |
 | `auth/` | JWT helpers, GitHub OAuth client |

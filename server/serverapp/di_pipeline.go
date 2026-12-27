@@ -225,49 +225,18 @@ func provideOrchestrator(
 			return planusage.RetryResetAfter429(&sample, time.Now(), float64(usageGateFiveHourPct()), float64(usageGateSevenDayPct()))
 		},
 		OnPermissionRequest: onPermissionRequest,
-		// BuildTaskPayload is called inside applyTransitionWrites, bound to the
-		// active transaction, so the returned snapshot reflects the just-applied
-		// writes before tx.Commit(). The result is forwarded to OnTaskChanged
-		// after the commit succeeds.
-		BuildTaskPayload: func(ctx context.Context, taskID string, txSRRepo repo.StageRunRepo, txPermRepo repo.PermissionRepo) any {
+		OnTaskChanged: func(taskID string, _ string) {
+			// The event carries the enriched task, so the client needs no refetch.
+			ctx := context.Background()
 			t, err := taskRepo.GetByID(ctx, taskID)
 			if err != nil {
-				slog.Warn("BuildTaskPayload: task lookup failed", "taskID", taskID, "err", err)
-				return nil
+				slog.Warn("OnTaskChanged: task lookup failed", "taskID", taskID, "err", err)
+				return
 			}
-			enriched, err := tasks.EnrichTaskWithDeps(ctx, t, txSRRepo, txPermRepo, nil, repo.NewDependencyRepo(client), taskRepo)
+			enriched, err := tasks.EnrichTaskWithDeps(ctx, t, srRepo, permRepo, nil, repo.NewDependencyRepo(client), taskRepo)
 			if err != nil {
-				slog.Warn("BuildTaskPayload: enrich failed", "taskID", taskID, "err", err)
-				return nil
-			}
-			return enriched
-		},
-		OnTaskChanged: func(taskID string, _ string, payload any) {
-			// Broadcast stage_run_updated with the enriched task so the client can
-			// apply the update directly without a round-trip refetch (F-PERF-013).
-			//
-			// payload is a pre-built *tasks.EnrichedTask read inside the transaction
-			// (consistent, post-write state). When nil — e.g. for out-of-tx callers
-			// like tryAttachSessionID — fall back to a live read.
-			var enriched *tasks.EnrichedTask
-			if payload != nil {
-				if e, ok := payload.(*tasks.EnrichedTask); ok {
-					enriched = e
-				}
-			}
-			if enriched == nil {
-				ctx := context.Background()
-				t, err := taskRepo.GetByID(ctx, taskID)
-				if err != nil {
-					slog.Warn("OnTaskChanged: task lookup failed", "taskID", taskID, "err", err)
-					return
-				}
-				var ferr error
-				enriched, ferr = tasks.EnrichTaskWithDeps(ctx, t, srRepo, permRepo, nil, repo.NewDependencyRepo(client), taskRepo)
-				if ferr != nil {
-					slog.Warn("OnTaskChanged: enrich failed", "taskID", taskID, "err", ferr)
-					return
-				}
+				slog.Warn("OnTaskChanged: enrich failed", "taskID", taskID, "err", err)
+				return
 			}
 			tb.Broadcast(sse.TaskEvent{
 				Type:    "stage_run_updated",

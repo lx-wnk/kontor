@@ -69,7 +69,7 @@ type taskChangedEvent struct {
 	reason string
 }
 
-func (c *capturedEvents) record(taskID, reason string, _ any) {
+func (c *capturedEvents) record(taskID, reason string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.events = append(c.events, taskChangedEvent{taskID: taskID, reason: reason})

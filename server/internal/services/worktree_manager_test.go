@@ -200,6 +200,38 @@ func TestRemoveWorktree_DirtyNoForce(t *testing.T) {
 	}
 }
 
+// Git removes a worktree with a submodule checked out only by force, so the user has to be asked.
+func TestRemoveWorktree_WithASubmodule(t *testing.T) {
+	lib, repoDir := t.TempDir(), t.TempDir()
+	initGitRepo(t, lib)
+	initGitRepo(t, repoDir)
+	run := func(dir string, args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", dir, "-c", "protocol.file.allow=always"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	run(repoDir, "submodule", "add", lib, "lib")
+	run(repoDir, "commit", "-m", "add lib")
+	mgr, taskRepo := newWTManager(t)
+	id := createTestTask(t, taskRepo, "rm-submodule", repoDir)
+	path, err := mgr.CreateWorktree(t.Context(), id)
+	if err != nil {
+		t.Fatalf("CreateWorktree: %v", err)
+	}
+	run(path, "submodule", "update", "--init")
+
+	if err := mgr.RemoveWorktree(t.Context(), id, false); !errors.Is(err, services.ErrWorktreeDirty) {
+		t.Fatalf("expected ErrWorktreeDirty, got %v", err)
+	}
+	if err := mgr.RemoveWorktree(t.Context(), id, true); err != nil {
+		t.Fatalf("RemoveWorktree(force): %v", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("expected worktree dir to be removed, stat: %v", err)
+	}
+}
+
 func TestRemoveWorktree_DirtyForce(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not found")

@@ -10,7 +10,7 @@ The dashboard reads sensitive Claude session data from your machine. It is desig
 - **Sanitized output** — markdown is sanitized via DOMPurify before any `v-html` rendering.
 - **Rate-limited spawns** — user-initiated spawns are rate-limited (default 5/min, configurable).
 - **Dangerous-command block-list** — a block-list in the spawner rejects `curl`/`wget`/`eval`/shell-substitution in agent tool grants.
-- **`git push` hard-blocked** by default even when granted; opt out with the setting `git.allowPush` (`kontor settings set git.allowPush true`, then restart) or per-task `metadata.allowGitPush=true`.
+- **`git push` hard-blocked** by default even when granted; opt out with the setting `git.allowPush` (`kontor settings set git.allowPush true`, then restart) or per-task `metadata.allowGitPush=true`. This is about what an agent and the pipeline do unasked; the button **Open pull request** on a finished task pushes regardless, see [Landing a task's work](#landing-a-tasks-work).
 
 See also the [Privacy policy](../../PRIVACY.md).
 
@@ -25,8 +25,9 @@ still apply in that mode, and they are the ones doing the work:
 - `RequireSameOriginForMutations` — every mutating request needs a matching `Origin`
   header, which is what keeps a random web page in your browser from posting here.
 
-There is no third guard, except on the two routes that allow a tool call or a
-capability: they need a [paired browser](#who-may-answer-a-permission-prompt). The dashboard has **no admin role in effect**: nothing in the
+There is no third guard, except on five routes, which need a
+[paired browser](#who-may-answer-a-permission-prompt): the two that allow a tool call or
+a capability, and the three that [land or discard a task's work](#landing-a-tasks-work). The dashboard has **no admin role in effect**: nothing in the
 codebase writes `is_admin`, and `server/internal/api/router.go` installs no admin
 middleware. An admin gate did exist on spawner CRUD and was removed precisely because
 it was ungrantable — it rejected every authenticated user and passed everything through
@@ -42,6 +43,8 @@ On a default install, any local process that reaches the loopback port with a ma
 | `POST/PATCH /api/spawners` | Define the command a spawner executes — the code calls this "RCE-equivalent" (`server/internal/pipeline/spawner.go`, `server/internal/llmadapter/llm_custom.go`) |
 | `PATCH /api/settings/{key}` | Change `auth.mode`, `git.allowPush`, `worktree.force` |
 | `POST /api/grants` | Write the `grants` rows the capability gate reads |
+| `DELETE /api/tasks/{id}/worktree?force=true` | Remove a task's worktree with its uncommitted files, without a recovery copy |
+| `POST /api/tasks/{id}/complete`, `DELETE /api/tasks/{id}` | Mark a task done or delete it. Both stop its agent; a worktree with uncommitted or unpushed work stays on disk |
 | `POST /api/agents/{pid}/stop`, `POST /api/agents/{pid}/interrupt` | End a local Claude session (`SIGTERM`, never `SIGKILL`), or press `Esc` in its terminal. Both take a pid and a session ID and act only when that process itself names that session, in the record Claude Code keeps per process or, without one, on its command line; a pairing Kontor only guessed is refused with 409. That, and that the pid is still the same process, is checked again right before acting. The agent of a running pipeline stage is refused with 409 |
 | `POST /api/cloud-sessions/{id}/messages` | Run the `claude` CLI under a spawner's Claude account and send the text to Anthropic; apart from `POST /api/cloud-sessions` below, no other cloud-sessions route sends text |
 | `POST /api/cloud-sessions` | Run `claude --cloud "<description>"` under a spawner's Claude account in a stored project folder (only a folder ID from Kontor's project folders is accepted, never a client-supplied path) and send the description to Anthropic. The cloud session clones the folder's GitHub remote at its current branch, or, with no GitHub remote or no Claude GitHub App on the repo, the CLI uploads the local repository (history of all branches plus uncommitted changes to tracked files, minus `.env`, `*.tfvars`, `id_rsa`, `*.pem` and LFS files on macOS and Linux); Kontor does not choose. The description is in the CLI's argv, so any local user can read it in `ps` while the CLI runs (up to 90 s); a message sent to an existing session goes over stdin instead |
@@ -85,7 +88,8 @@ Two routes turn "a human decided" into a tool call that runs:
 `POST /api/hooks/permission/respond` (a session's permission prompt) and
 `POST /api/capabilities/decisions/respond` (Kontor's own capability gate). If any
 local process could call them, an agent could approve itself with `curl`. So they
-need more than the two guards above:
+need more than the two guards above, and so do the three routes in
+[Landing a task's work](#landing-a-tasks-work):
 
 - With a login, the session cookie.
 - Without one, a **paired browser** (`server/internal/pairing`).
@@ -114,14 +118,14 @@ Two addresses are never paired:
 | Who | Can answer a prompt? |
 | --- | --- |
 | A web page in your browser, from another address or port | No, the `Origin` check refuses it, and it cannot reach the key |
-| Another user of this machine, or an agent limited to its project files and the network | Not through these two routes while Kontor runs: neither can read the secret. **But both can reach Kontor's port**, so see the two paragraphs below |
+| Another user of this machine, or an agent limited to its project files and the network | Not through these routes while Kontor runs: neither can read the secret. **But both can reach Kontor's port**, so see the two paragraphs below |
 | A program that takes Kontor's port while Kontor is down | Not with anything it records. **Yes, if you load Kontor's address from it**: see below |
 | A program under your account that can read your home directory | **Yes.** It can read the secret, or run `kontor open --print`, and pair itself |
 | A program that controls your browser | **Yes** |
 
 **Be clear about the last rows.** Pairing is no protection against malware under
 your account, and none against an agent whose `Bash` already runs without a sandbox
-and without asking. Pairing also covers these two routes only. Under
+and without asking. Pairing also covers these five routes only. Under
 `auth.mode = none` the routes in [What that permits](#what-that-permits) stay open
 to any local process, and defining a spawner command is a way to run code outside an
 agent's own restrictions, and so to read the secret. If you rely on an agent being
@@ -145,6 +149,44 @@ whole is left to the terminal.
 The capability gate's human-in-the-loop asker follows the same rule: without a
 login an `ask` is refused at once until a paired browser has contacted this Kontor
 since it started, and is held for an answer after that.
+
+### Landing a task's work
+
+Three routes act on a finished task's branch, and each needs a login or a paired
+browser like the two above:
+
+| Route | What it does |
+| --- | --- |
+| `POST /api/tasks/{id}/merge` | Merge the branch into the project folder's checked-out target. Your hooks and signing run; nothing is pushed |
+| `POST /api/tasks/{id}/pull-request` | Push the branch to `origin`, never by force, and open or update a draft pull request with your `gh` login, **even with `git.allowPush` off** |
+| `POST /api/tasks/{id}/discard` | Save a recovery copy, then remove the worktree and, if Kontor created it, the branch |
+
+They change your own checkout, publish under your name, or remove work. Without
+pairing, an agent that is kept from pushing could have had Kontor push for it. Each
+request names the commit the page showed (discard also the working state), the proof
+covers it, and Kontor reads everything again before it acts, so a request for an older
+state is refused. What a refusal protects is listed in
+[GitHub integration](github.md#merge-publish-or-discard-a-finished-task).
+
+**What pairing does not close.** `DELETE /api/tasks/{id}/worktree?force=true`,
+`POST /api/tasks/{id}/complete`, `DELETE /api/tasks/{id}` and `PATCH /api/settings/{key}`
+stay open without a login, so an unpaired local process can still remove a worktree with
+its uncommitted files, or switch on `git.allowPush` for the next start. Asking an agent
+for changes (`POST /api/tasks/{id}/follow-up`) needs no pairing either: creating or
+retrying a task starts an agent with any text just as well. And a program with a shell
+under your account needs none of these routes; it can run `git` and `gh` itself.
+
+**Check output is untrusted.** The names and logs of failed GitHub checks can hold text
+by anyone whose code or dependency ran in CI, including instructions meant for an agent.
+Kontor fetches the logs only when you click, removes colours and hidden characters, masks
+the kinds of secrets it knows, sends at most 24 KB, and marks the text as foreign data. A
+secret in a form Kontor doesn't know still gets through. The mark lowers the risk and cannot remove it: what an agent can do with
+a line it wrongly obeys is decided by the task's permissions, so keep those narrow for a
+repository that runs other people's code.
+
+**Which host is asked.** A task's pull request address can be changed through the API, and
+`gh` sends `GH_ENTERPRISE_TOKEN` to any host that isn't GitHub's own. So Kontor asks only
+github.com or the host of the repository's `origin`, and shows no pull request otherwise.
 
 ## Capabilities and the permission gate
 

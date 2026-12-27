@@ -71,7 +71,7 @@ func (h *Handler) removeWorktreeHandler(w http.ResponseWriter, r *http.Request) 
 		case errors.Is(err, services.ErrNoWorktree):
 			return apierr.NewAppError(http.StatusNotFound, "task has no worktree")
 		case errors.Is(err, services.ErrWorktreeDirty):
-			return apierr.NewAppError(http.StatusConflict, "worktree has uncommitted changes; pass force=true to remove")
+			return apierr.NewAppError(http.StatusConflict, "worktree has uncommitted changes or a submodule; pass force=true to remove")
 		case ent.IsNotFound(err):
 			return apierr.ErrNotFound
 		default:

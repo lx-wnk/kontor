@@ -42,6 +42,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/api/tasks"
 	"github.com/lx-wnk/kontor/server/internal/api/visualizations"
 	apiwp "github.com/lx-wnk/kontor/server/internal/api/wphandler"
+	"github.com/lx-wnk/kontor/server/internal/auth"
 	"github.com/lx-wnk/kontor/server/internal/cloud"
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
@@ -61,7 +62,7 @@ import (
 )
 
 // noopOrchestrator satisfies tasks.OrchestratorIface without driving the state machine.
-type noopOrchestrator struct{}
+type noopOrchestrator struct{ tasks.OrchestratorIface }
 
 func (noopOrchestrator) ProgressTask(_ context.Context, _ string, _ *pipeline.ProgressOpts) (*ent.StageRun, error) {
 	return nil, nil
@@ -284,7 +285,9 @@ func bypassSkip(method, pattern string) bool {
 		pattern == "/api/cloud-sessions/stream": // long-lived SSE
 		return true
 	case pattern == "/api/pairing", pattern == "/api/hooks/permission/respond",
-		pattern == "/api/capabilities/decisions/respond": // a paired browser only, see TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts
+		pattern == "/api/capabilities/decisions/respond",
+		method == http.MethodPost && (pattern == "/api/tasks/{id}/merge" ||
+			pattern == "/api/tasks/{id}/pull-request" || pattern == "/api/tasks/{id}/discard"): // a paired browser only, see TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts
 		return true
 	case method == http.MethodDelete && pattern == "/api/me": // account deletion disabled in bypass mode (by design)
 		return true
@@ -438,8 +441,9 @@ func TestBypassAuth_NoProtectedRouteReturnsAuthError(t *testing.T) {
 }
 
 // Without a login, loopback and an Origin header any process can set are all that
-// guard the API, and an agent could approve its own tool call with curl. The two
-// routes that release one therefore also need a paired browser.
+// guard the API, and an agent could approve its own tool call with curl. The routes
+// that release one, and those that land or discard a task's work, therefore also
+// need a paired browser.
 func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 	asker := &recordingResolver{}
 	router, secret := buildGatedRouter(t, asker)
@@ -475,6 +479,9 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 		"a deny's proof": {func(r *http.Request) {
 			r.Header.Set(pairing.ProofHeader, proof(r.URL.Path, `{"id":"x","decision":"deny"}`))
 		}, http.StatusUnauthorized},
+		"another route's proof": {func(r *http.Request) {
+			r.Header.Set(pairing.ProofHeader, proof(r.URL.Path+"x", allow))
+		}, http.StatusUnauthorized},
 		"localhost": {func(r *http.Request) {
 			paired(r)
 			r.Host = "localhost:13120"
@@ -483,7 +490,7 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 		"no Origin":      {func(r *http.Request) { paired(r); r.Header.Del("Origin") }, http.StatusForbidden},
 		"another Origin": {func(r *http.Request) { paired(r); r.Header.Set("Origin", "http://127.0.0.1:4444") }, http.StatusForbidden},
 	}
-	for _, path := range []string{"/api/hooks/permission/respond", "/api/capabilities/decisions/respond"} {
+	for _, path := range append([]string{"/api/hooks/permission/respond", "/api/capabilities/decisions/respond"}, landingPaths...) {
 		for name, tc := range refused {
 			if got := send(router, http.MethodPost, path, allow, tc.edit).Code; got != tc.want {
 				t.Errorf("%s with %s = %d, want %d", path, name, got, tc.want)
@@ -501,6 +508,53 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 	if asker.calls != 1 {
 		t.Error("a paired browser did not reach the asker")
 	}
+	for _, path := range landingPaths {
+		if got := send(router, http.MethodPost, path, allow, paired).Code; got != http.StatusNotFound {
+			t.Errorf("%s paired = %d, want the handler's 404", path, got)
+		}
+	}
+	// Asking an agent for more is no different from starting a task, which needs no pairing either.
+	if got := send(router, http.MethodPost, "/api/tasks/x/follow-up", `{"message":"more"}`, nil).Code; got == http.StatusUnauthorized {
+		t.Error("a follow-up must not need a paired browser")
+	}
+}
+
+var landingPaths = []string{"/api/tasks/x/merge", "/api/tasks/x/pull-request", "/api/tasks/x/discard"}
+
+// With a login the session proves the human, and no pairing is asked for.
+func TestLandingRoutes_ALoginIsEnough(t *testing.T) {
+	const secret = "test-secret-minimum-32-characters-x"
+	router := NewRouter(RouterDeps{
+		Ctx:              t.Context(),
+		Config:           RouterConfig{JWTSecret: secret, IsLoopback: true, HooksSecret: testHooksSecret},
+		AgentBroadcaster: sse.NewBroadcaster(),
+		Merger:           merger.New(),
+		TaskHandler:      emptyTaskHandler(t),
+	})
+	token, err := auth.SignJWT(auth.JWTPayload{Sub: "1", Login: "alice"}, secret, 3600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range landingPaths {
+		if got := send(router, http.MethodPost, path, "{}", nil).Code; got != http.StatusUnauthorized {
+			t.Errorf("%s without a session = %d, want 401", path, got)
+		}
+		loggedIn := func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "auth_token", Value: token}) }
+		if got := send(router, http.MethodPost, path, "{}", loggedIn).Code; got != http.StatusNotFound {
+			t.Errorf("%s with a session = %d, want the handler's 404", path, got)
+		}
+	}
+}
+
+// emptyTaskHandler serves a database without tasks.
+func emptyTaskHandler(t *testing.T) *tasks.Handler {
+	t.Helper()
+	bundle, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = bundle.Close() })
+	return tasks.NewHandler(tasks.Deps{TaskRepo: repo.NewTaskRepo(bundle.Client), Broadcaster: sse.NewTaskBroadcaster(sse.NewBroadcaster())})
 }
 
 // The code must not be obtainable over HTTP, or an agent could pair itself.
@@ -536,6 +590,7 @@ func buildGatedRouter(t *testing.T, asker *recordingResolver) (http.Handler, str
 		AgentBroadcaster: sse.NewBroadcaster(),
 		Merger:           merger.New(),
 		Pairing:          pairing.New(secret, "13120"),
+		TaskHandler:      emptyTaskHandler(t),
 	}
 	if asker != nil {
 		deps.CapabilityAsker = asker

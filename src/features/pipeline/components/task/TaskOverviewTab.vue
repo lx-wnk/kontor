@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PipelineStage, PipelineTask, TaskAutonomy } from '@/types'
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import GitStatusPanel from '@/components/GitStatusPanel.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppChip from '@/components/ui/AppChip.vue'
@@ -13,7 +13,7 @@ import { AgentChatStream } from '@/features/agents'
 import RefineStatusPanel from '@/features/pipeline/components/RefineStatusPanel.vue'
 import StageOutputView from '@/features/pipeline/components/StageOutputView.vue'
 import TaskPendingRequests from '@/features/pipeline/components/task/TaskPendingRequests.vue'
-import { useInjectedTask, useInjectedTaskDetails } from '@/features/pipeline/composables/taskModalContext'
+import { TaskWorkKey, useInjectedTask, useInjectedTaskDetails } from '@/features/pipeline/composables/taskModalContext'
 import { completedPhasesFromTurns, fetchRefineTurns, lastAssistantContent } from '@/features/pipeline/composables/useRefinementChat'
 import { useTaskAssignment } from '@/features/pipeline/composables/useTaskAssignment'
 import { refreshTask } from '@/features/pipeline/composables/useTasks'
@@ -26,6 +26,9 @@ import { shownAutonomy, TASK_AUTONOMY_OPTIONS } from '@/utils/taskOptions'
 const emit = defineEmits<{ openChat: [task: PipelineTask] }>()
 
 const task = useInjectedTask()
+// Read only for a finished task; until then the branch it was given.
+const work = inject(TaskWorkKey, null)
+const branch = computed(() => work?.changes.changes.value?.branch || task.value?.sourceBranch)
 
 // Worktree create/remove changes task.worktreePath; refetch so the panel and
 // editor link reflect it immediately instead of waiting for the next SSE push.
@@ -494,13 +497,19 @@ watch(
       </template>
     </div>
 
-    <div class="mt-2">
-      <h3 class="text-xs font-semibold text-fg-mute uppercase tracking-wide mb-2">
-        Git Status
-      </h3>
-      <GitStatusPanel :task-id="task.id" />
-    </div>
+    <!-- Without a worktree both would look at, and run in, the user's own checkout. -->
+    <template v-if="task.worktreePath">
+      <div class="mt-2">
+        <h3 class="text-xs font-semibold text-fg-mute uppercase tracking-wide mb-2">
+          Git Status
+        </h3>
+        <GitStatusPanel :task-id="task.id" />
+      </div>
 
-    <WorktreeCommandRunner :task-id="task.id" class="mt-2" />
+      <WorktreeCommandRunner :task-id="task.id" class="mt-2" />
+    </template>
+    <p v-else-if="branch" class="text-xs text-fg-mute" data-testid="task-branch">
+      Branch <code class="break-all font-mono text-fg-soft">{{ branch }}</code>, without a worktree
+    </p>
   </section>
 </template>
