@@ -22,3 +22,4 @@
 - (2026-12-16) Reviewed 13 shared app/UI videos (3 region-blocked); rules saved as skill `app-quality-rules`; applied upload byte sniffing and dvh heights.
 - (2026-12-26) v0.4.0-rc.3 work: seven reviewed streams (config, history, time, pipeline, cost, streams, needs-you) after the full review and competitor test; ADR-0023 to ADR-0027. rc.4 = act from one list, rc.5 = the way after a run.
 - (2026-12-26) v0.4.0-rc.5 work: Changes tab, follow-ups, pull request checks, merge/publish/discard (ADR-0031), four reviewed streams.
+- (2026-12-27) v0.4.0-rc.6 work: search in what was said in past sessions, by reading the logs directly (ADR-0032).

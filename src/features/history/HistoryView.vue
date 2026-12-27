@@ -20,14 +20,24 @@ const query = ref('')
 const offset = ref(0)
 const page = ref<HistorySessionsPage | null>(null)
 const error = ref<string | null>(null)
+/** The conversations are still being read for a new search; page holds the matches by title and project. */
+const searching = ref(false)
 const selectedSession = ref<HistorySessionRow | null>(null)
 
 let controller: AbortController | null = null
+let searched = ''
 async function load() {
   controller?.abort()
   const { signal } = controller = new AbortController()
+  const text = query.value
+  searching.value = text !== '' && text !== searched
   try {
-    const next = await fetchHistorySessions(query.value, offset.value, signal)
+    if (searching.value) {
+      searched = '' // page no longer holds the last search
+      page.value = await fetchHistorySessions(text, false, offset.value, signal)
+    }
+    const next = await fetchHistorySessions(text, text !== '', offset.value, signal)
+    searched = text
     if (next.rows.length === 0 && next.offset > 0) {
       offset.value = 0 // the list shrank below this page; the watcher loads the first one
       return
@@ -39,6 +49,17 @@ async function load() {
     if (!signal.aborted)
       error.value = errorMessage(e, 'unknown error')
   }
+  finally {
+    if (!signal.aborted) {
+      searching.value = false
+      controller = null
+    }
+  }
+}
+/** Leaves a load that takes longer than the interval alone. */
+function refresh() {
+  if (!controller)
+    return load()
 }
 
 let debounce: ReturnType<typeof setTimeout> | undefined
@@ -50,7 +71,7 @@ watch(search, (value) => {
   }, SEARCH_DEBOUNCE_MS)
 })
 watch([query, offset], load)
-useVisibilityPolling(load, REFRESH_MS)
+useVisibilityPolling(refresh, REFRESH_MS)
 onUnmounted(() => {
   clearTimeout(debounce)
   controller?.abort()
@@ -70,10 +91,13 @@ const hasAgentTime = (s: HistorySessionRow) => hasCost(s) && s.agentTimeSource !
         v-model="search"
         class="k-input"
         type="search"
-        placeholder="Title or project"
+        placeholder="Title, project or words you remember"
         autocomplete="off"
       >
     </label>
+    <p class="small muted -mt-4 empty:hidden" role="status" data-testid="history-searching">
+      {{ searching ? 'Searching the conversations…' : '' }}
+    </p>
 
     <p v-if="error" class="small text-danger-text" role="alert" data-testid="history-error">
       Couldn’t load the sessions ({{ error }}). Kontor tries again every few seconds.
@@ -105,9 +129,12 @@ const hasAgentTime = (s: HistorySessionRow) => hasCost(s) && s.agentTimeSource !
             </tr>
           </thead>
           <tbody class="[&>tr:first-child>td]:border-t-0">
-            <tr v-if="page.rows.length === 0">
+            <tr v-if="page.rows.length === 0 && !error">
               <td colspan="5" class="text-center text-fg-soft p-8" data-testid="history-empty">
-                <template v-if="query">
+                <template v-if="searching">
+                  No title or project matches “{{ query }}”.
+                </template>
+                <template v-else-if="query">
                   No past sessions match “{{ query }}”. Clear the search to see all.
                 </template>
                 <template v-else>
@@ -126,6 +153,9 @@ const hasAgentTime = (s: HistorySessionRow) => hasCost(s) && s.agentTimeSource !
                 >
                   {{ s.title || s.sessionId }}
                 </button>
+                <p v-if="s.snippet" class="small muted font-normal line-clamp-2 break-words" data-testid="history-snippet">
+                  {{ s.snippet.before }}<mark>{{ s.snippet.match }}</mark>{{ s.snippet.after }}
+                </p>
               </td>
               <td class="px-4 py-2 border-t border-line max-w-[14rem] truncate max-sm:hidden" :title="s.projectPath">
                 {{ s.projectName || '—' }}
@@ -160,6 +190,7 @@ const hasAgentTime = (s: HistorySessionRow) => hasCost(s) && s.agentTimeSource !
   <SessionDetailModal
     :open="selectedSession !== null"
     :session="selectedSession"
+    :find="selectedSession?.snippet?.match"
     :home-dir="homeDir"
     @close="selectedSession = null"
     @resumed="selectedSession = null; load()"
