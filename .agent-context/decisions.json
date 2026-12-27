@@ -235,5 +235,14 @@
     "context": "A finished task left its branch behind, and the user had to merge, publish or remove it by hand. These steps change the user's checkout, publish under their name or remove work, and any local process can call the API when there is no login.",
     "decision": "Three routes need a login or a paired browser. Each names the commit the user saw, and Kontor reads everything again under one lock and refuses with a reason. Kontor never switches branches in the project folder, never pushes by force, never commits for the user and never runs reset --hard. A branch is deleted only if Kontor recorded that it created it. A discard first writes commits, uncommitted and untracked files to refs/kontor/discarded. git.allowPush does not govern the pull request button.",
     "consequences": "A nested repository blocks a discard, because git stores only a pointer to it. Ignored files are not in the recovery copy. Recovery refs stay until the user deletes them. The older routes that remove a worktree, complete or delete a task and change settings stay open without a login."
+  },
+  {
+    "id": "ADR-0032",
+    "title": "Search in conversations reads the logs, without an index",
+    "status": "accepted",
+    "date": "2026-12-27",
+    "context": "History should find a session by what was said in it. A full-text index would copy every conversation into Kontor's database, grow it, and has to follow deletions.",
+    "decision": "Scan the main-session logs per search, at most four files at once, with a cheap byte filter before a line is parsed. The last search's hits are kept in memory per file and modification time, so a refresh or the next page reads only changed files. Matches by title and project are shown first.",
+    "consequences": "346 MB took 0.4 s here with a warm file cache; the first search after a start depends on the disk. Text without an ASCII letter or digit (such as Japanese) skips the byte filter and takes about five times as long. Tool output, subagents' conversations and other providers' logs are not searched. An index is worth it once a search regularly takes several seconds."
   }
 ]

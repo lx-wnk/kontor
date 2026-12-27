@@ -7,7 +7,7 @@ import { COST_UNKNOWN_TITLE } from '@/utils/format'
 import HistoryView from './HistoryView.vue'
 
 function row(over: Partial<HistorySessionRow> = {}): HistorySessionRow {
-  return { ...sessionRow(), cwd: '/h/kontor', hasTranscript: true, ...over }
+  return { ...sessionRow(), cwd: '/h/kontor', hasTranscript: true, snippet: null, ...over }
 }
 
 let rows: HistorySessionRow[]
@@ -81,8 +81,64 @@ describe('historyView', () => {
     await w.get('input[type="search"]').setValue(' router ')
     await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
-    expect(listCalls().at(-1)!.search).toBe('?q=router&limit=50&offset=0')
+    expect(listCalls().at(-1)!.search).toBe('?q=router&limit=50&offset=0&content=1')
     expect(w.get('[data-testid="history-empty"]').text()).toContain('No past sessions match “router”')
+    w.unmount()
+  })
+
+  it('shows matches by title at once and those in conversations when they are read', async () => {
+    const w = mountView()
+    await flushPromises()
+    let readAll!: () => void
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const inConversations = String(url).includes('content=1')
+      if (inConversations)
+        await new Promise<void>(resolve => readAll = resolve)
+      const found = inConversations ? [row({ snippet: { before: 'the ', match: 'Router', after: ' is flaky' } })] : []
+      return { ok: true, status: 200, json: async () => ({ rows: found, total: found.length, limit: 50, offset: 0 }) } as Response
+    })
+    await w.get('input[type="search"]').setValue('router')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(w.get('[data-testid="history-searching"]').text()).toBe('Searching the conversations…')
+    expect(w.get('[data-testid="history-empty"]').text()).toBe('No title or project matches “router”.')
+
+    readAll()
+    await flushPromises()
+    expect(w.get('[data-testid="history-searching"]').text()).toBe('')
+    expect(w.get('[data-testid="history-snippet"]').text()).toBe('the Router is flaky')
+    expect(w.get('mark').text()).toBe('Router')
+    await w.get('[data-testid="history-open"]').trigger('click')
+    expect(w.findComponent({ name: 'SessionDetailModal' }).props('find')).toBe('router')
+
+    // A refresh of the same search asks once.
+    const before = listCalls().length
+    await vi.advanceTimersByTimeAsync(15_000)
+    readAll()
+    await flushPromises()
+    expect(listCalls().slice(before).map(u => u.searchParams.get('content'))).toEqual(['1'])
+    w.unmount()
+  })
+
+  it('opens a found session at its first match and steps through the others', async () => {
+    const shown: string[] = []
+    Element.prototype.scrollIntoView = function () {
+      shown.push(this.closest('[data-message]')!.textContent!.trim())
+    }
+    vi.mocked(fetch).mockResolvedValue({ ok: true, status: 200, json: async () => ({ messages: [
+      { role: 'human', content: 'hello' },
+      { role: 'human', content: 'the Router' },
+      { role: 'tool_result', content: 'router' },
+      { role: 'assistant', content: 'router fixed' },
+    ] }) } as Response)
+    const w = mount(SessionDetailModal, { props: { open: false, session: row(), homeDir: '/h', find: 'router' }, global: { stubs: { teleport: true } } })
+    await w.setProps({ open: true })
+    await flushPromises()
+    const bar = w.get('[data-testid="transcript-matches"]')
+    expect(bar.text()).toContain('Match 1 of 2')
+    await bar.findAll('button')[1].trigger('click')
+    expect(bar.text()).toContain('Match 2 of 2')
+    expect(shown).toEqual(['the Router', 'router fixed'])
     w.unmount()
   })
 

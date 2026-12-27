@@ -37,6 +37,7 @@ var sortExprs = map[string]string{ // #nosec G101 -- SQL column names, no creden
 type Handler struct {
 	db      *sql.DB
 	preview PreviewFn // nil: sessions the importer has not stored yet stay untitled
+	content contentSearch
 }
 
 // NewHandler returns a Handler backed by db. db may be nil; every endpoint
