@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -47,6 +48,22 @@ func TestSendDesktopRunsTheToolWithTheTextAsArguments(t *testing.T) {
 	got, err := os.ReadFile(out)
 	require.NoError(t, err)
 	assert.Equal(t, "--app-name=Kontor\x00--\x00Kontor: Permission needed\x00-x \"$(id)\"\x00", string(got))
+}
+
+func TestSendDesktopLetsTheAppShowItAndFallsBackToTheTool(t *testing.T) {
+	out := fakeNotifySend(t, "0")
+	t.Cleanup(func() { desktopApp.Store(nil) })
+	var shown []Message
+	var refuse error
+	UseDesktopApp(func(m Message) error { shown = append(shown, m); return refuse })
+	m := Message{Key: "task:a", Title: "T"}
+	require.NoError(t, SendDesktop(t.Context(), m))
+	assert.Equal(t, []Message{m}, shown)
+	assert.NoFileExists(t, out)
+
+	refuse = errors.New("not allowed to notify")
+	require.NoError(t, SendDesktop(t.Context(), m))
+	assert.FileExists(t, out)
 }
 
 func TestSendDesktopReportsAToolThatFails(t *testing.T) {

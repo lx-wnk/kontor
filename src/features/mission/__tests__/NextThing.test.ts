@@ -326,10 +326,10 @@ describe('nextThing row variant', () => {
     expect(vi.mocked(resolvePermissionRequest).mock.calls.at(-1)).toEqual(['t1', 'r1', 'deny_once'])
   })
 
-  it('opens the agent behind a permission', async () => {
-    const w = mountRow(permission)
+  it('opens the session behind a permission', async () => {
+    const w = mountRow({ ...permission, opens: 'session' })
     const open = w.get('[data-testid="mission-open"]')
-    expect(open.text()).toBe('Open agent')
+    expect(open.text()).toBe('Open session')
     await open.trigger('click')
     expect(w.emitted('open')).toEqual([['t1']])
   })

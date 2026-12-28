@@ -40,7 +40,9 @@ import { failedWidgets, HUB_WIDGET, useWorkspace, watchExternalChanges, ZENTRALE
 import { formatCost } from './utils/format'
 import { isTypingTarget } from './utils/isTypingTarget'
 import { viewTitle } from './utils/navConfig'
+import { OPEN_EVENT, openKeyFromUrl, openPlaceOf, parseOpenKey, takeOpenKey } from './utils/openTarget'
 import { openTaskCount } from './utils/stageLabels'
+import { SW_MSG_OPEN } from './utils/swConstants'
 
 // PERF-BUNDLE1: AgentModal is only ever rendered on agent selection — split into its own chunk
 const AgentModal = defineAsyncComponent(() => import('@/features/agents/components/AgentModal.vue'))
@@ -257,10 +259,14 @@ const navCounts = computed(() => ({
   pipeline: { n: openTaskCount(tasks.value), tone: 'neutral' as const },
 }))
 
-function onCreateTaskAndRefine(task: PipelineTask) {
-  showBacklogForm.value = false
+function openChat(task: PipelineTask) {
   activeConceptTask.value = task
   showRefinementChat.value = true
+}
+
+function onCreateTaskAndRefine(task: PipelineTask) {
+  showBacklogForm.value = false
+  openChat(task)
 }
 
 const currentPageId = computed(() => pageIdOf(activeView.value))
@@ -388,7 +394,7 @@ onMounted(() => window.addEventListener('keydown', handleKeydown))
 onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
 let navigationSeq = 0
-function navigateTo(target: { agent?: Agent, taskId?: string }) {
+function navigateTo(target: { agent?: Agent, taskId?: string }, open = openTask) {
   const seq = ++navigationSeq
   selectAgent(null)
   selectTask(null)
@@ -401,7 +407,7 @@ function navigateTo(target: { agent?: Agent, taskId?: string }) {
         if (seq !== navigationSeq)
           return
         if (task) {
-          openTask(task)
+          open(task)
         }
         else {
           console.warn('[navigateTo] task not found after refetch:', target.taskId)
@@ -419,7 +425,53 @@ function navigateTo(target: { agent?: Agent, taskId?: string }) {
 provide(AGENT_INJECTED, (agent: Agent) => {
   void markOutcomeSeen(agent, 'failed')
 })
-provide(OPEN_TASK, (taskId: string) => navigateTo({ taskId }))
+provide(OPEN_TASK, (taskId: string) => navigateTo({ taskId }, openWhereItWaits))
+
+function openWhereItWaits(task: PipelineTask) {
+  const { place, agent } = openPlaceOf(task, agents.value)
+  if (place === 'chat')
+    openChat(task)
+  else if (agent)
+    selectAgent(agent)
+  else
+    openTask(task)
+}
+
+// The notification that was clicked: in the link this page was opened with, from the service worker, or from the desktop app.
+const clicked = ref(takeOpenKey())
+function onWorkerMessage(e: MessageEvent) {
+  if (e.data?.type === SW_MSG_OPEN)
+    clicked.value = openKeyFromUrl(e.data.url)
+}
+function onDesktopOpen(e: Event) {
+  clicked.value = (e as CustomEvent<string>).detail
+}
+onMounted(() => {
+  navigator.serviceWorker?.addEventListener('message', onWorkerMessage)
+  window.addEventListener(OPEN_EVENT, onDesktopOpen)
+})
+onUnmounted(() => {
+  navigator.serviceWorker?.removeEventListener('message', onWorkerMessage)
+  window.removeEventListener(OPEN_EVENT, onDesktopOpen)
+})
+// Not before the agents are there: only then is it known which session a task waits in.
+watch([clicked, isLoading], () => {
+  if (!clicked.value || isLoading.value)
+    return
+  const target = parseOpenKey(clicked.value)
+  clicked.value = null
+  // These would cover what opens; none of them loses what was typed.
+  showRefinementChat.value = false
+  showPlanReview.value = false
+  showSettings.value = false
+  const agent = target?.kind === 'session' ? agents.value.find(a => a.sessionId === target.id) : undefined
+  if (target?.kind === 'task')
+    navigateTo({ taskId: target.id }, openWhereItWaits)
+  else if (agent)
+    navigateTo({ agent })
+  else
+    activeView.value = 'zentrale' // it lists everything that still waits
+}, { immediate: true })
 // The section a caller asked for, e.g. 'updates' from the topbar badge.
 const settingsSection = ref<string>()
 provide(OPEN_SETTINGS, (section?: string) => {
@@ -531,7 +583,7 @@ onMounted(() => usageComposable.start())
           v-else-if="activeView === 'pipeline'"
           :agents="agents"
           @select="openTask"
-          @open-chat="(t) => { activeConceptTask = t; showRefinementChat = true }"
+          @open-chat="openChat"
           @navigate-agent="(sessionId) => { const a = agents.find(x => x.sessionId === sessionId); if (a) selectAgent(a) }"
         />
         <InsightsView
@@ -560,7 +612,7 @@ onMounted(() => usageComposable.start())
       @close="selectTask(null)"
       @navigate="(agent: Agent) => navigateTo({ agent })"
       @navigate-task="(taskId: string) => navigateTo({ taskId })"
-      @open-chat="(t) => { selectTask(null); activeConceptTask = t; showRefinementChat = true }"
+      @open-chat="(t) => { selectTask(null); openChat(t) }"
     />
 
     <!-- PWA update banner: shown when a new service worker is waiting to activate. -->

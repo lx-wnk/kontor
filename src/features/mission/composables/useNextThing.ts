@@ -2,10 +2,12 @@ import type { PermissionItem } from '@/composables/usePendingPermissions'
 import type { HeldQuestion, PendingCapabilityDecision, PendingPermission } from '@/sdk.generated'
 import type { Agent, PermissionRequest, PipelineTask } from '@/types'
 import type { DetectedConfirm, DetectedQuestion } from '@/utils/askQuestionScreen'
+import type { OpenPlace } from '@/utils/openTarget'
 import { permissionLabel } from '@/composables/heldPermission'
 import { projectNameFromTask } from '@/composables/usePendingPermissions'
 import { answerableQuestion, attentionFor } from '@/utils/attention'
 import { formatErrorState } from '@/utils/format'
+import { openPlaceOf } from '@/utils/openTarget'
 import { boardColumnOf, STAGE_LABELS } from '@/utils/stageLabels'
 import { taskAttentionCause } from '@/utils/taskAttentionCause'
 
@@ -50,6 +52,8 @@ export interface NextThing {
   held?: PendingPermission
   /** Why it stopped, or what the title leaves out, in words. */
   detail?: string
+  /** Where opening the task's item leads. */
+  opens?: OpenPlace
   /** What the server offers to do about that task; undefined leaves only opening it. */
   action?: 'resume' | 'retry'
   /** Why this one is first, shown verbatim — never a rank number. */
@@ -92,6 +96,9 @@ export function agentOutcome(agent: Agent): 'failed' | 'finished' | null {
 }
 
 function taskAction(task: PipelineTask): NextThing['action'] {
+  // A refinement goes on with an answer in its chat; resuming its run does nothing for it.
+  if (task.currentStage === 'backlog')
+    return undefined
   const offers = (name: string) => task.availableActions?.some(a => a.action === name && a.enabled)
   if (offers('resume'))
     return 'resume'
@@ -191,6 +198,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
         projectName: item.projectName,
         stage: task?.currentStage ?? '',
         request,
+        opens: task ? openPlaceOf(task, agents).place : 'task',
         title: request.pattern ? `${request.tool}(${request.pattern})` : request.tool,
         why: WHY.permission,
       })
@@ -303,6 +311,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
       stage: task.kind === 'job' ? 'Scheduled run' : STAGE_LABELS[task.currentStage],
       title: task.title,
       detail: taskDetail(task),
+      opens: openPlaceOf(task, agents).place,
       action: plan ? undefined : taskAction(task),
       why: WHY[kind],
     })

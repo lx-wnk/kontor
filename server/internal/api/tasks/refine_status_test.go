@@ -1,14 +1,55 @@
 package tasks
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/taskcontrol"
 )
 
-type stubRefineReader struct{ status, errMsg string }
+type stubRefineReader struct {
+	status, errMsg string
+	at             time.Time
+}
 
 func (s stubRefineReader) State(string) (string, string) { return s.status, s.errMsg }
+func (s stubRefineReader) ChangedAt(string) time.Time    { return s.at }
+
+// The backlog stage run waits for the user all through the refinement; the user
+// is needed only while the assistant is not working.
+func TestApplyRefineStatus_BacklogNeedsTheUserOnlyBetweenRuns(t *testing.T) {
+	awaiting, since, replied := "awaiting_user", time.Now().Add(-time.Hour), time.Now()
+	task := func(stage string) *EnrichedTask {
+		return &EnrichedTask{
+			TaskResponse: TaskResponse{CurrentStage: stage}, LatestStageRunStatus: &awaiting,
+			NeedsUser: true, NeedsUserSince: &since, WaitReason: "Refinement chat in progress",
+		}
+	}
+	apply := func(e *EnrichedTask, status string) *EnrichedTask {
+		(&Handler{refineReader: stubRefineReader{status: status, at: replied}}).applyRefineStatus(e, "t")
+		return e
+	}
+
+	e := apply(task("backlog"), "refining")
+	if e.NeedsUser || e.NeedsUserSince != nil || e.WaitReason != "" {
+		t.Fatalf("a refining task needs nobody, got needsUser=%v since=%v reason=%q", e.NeedsUser, e.NeedsUserSince, e.WaitReason)
+	}
+	for _, status := range []string{"none", "draft_ready", "failed"} {
+		e = apply(task("backlog"), status)
+		if !e.NeedsUser || !e.NeedsUserSince.Equal(replied) || strings.Contains(e.WaitReason, "in progress") || e.WaitReason == "" {
+			t.Fatalf("%s: got needsUser=%v since=%v reason=%q", status, e.NeedsUser, e.NeedsUserSince, e.WaitReason)
+		}
+	}
+	if e = apply(task("implementation"), "refining"); !e.NeedsUser || !e.NeedsUserSince.Equal(since) {
+		t.Fatal("the refine status says nothing about a later stage")
+	}
+	e = task("backlog")
+	e.HasPendingPermissions = true
+	if !apply(e, "refining").NeedsUser {
+		t.Fatal("a pending permission still needs the user")
+	}
+}
 
 func TestApplyRefineStatus_SetsFields(t *testing.T) {
 	h := &Handler{refineReader: stubRefineReader{status: "refining"}}

@@ -32,6 +32,7 @@ type SpawnFunc func(ctx context.Context, cfg SpawnConfig, sp *ent.Spawner) (<-ch
 type runState struct {
 	status string
 	errMsg string
+	at     time.Time
 }
 
 // Runner owns refinement runs: it spawns claude in a background goroutine
@@ -69,6 +70,16 @@ func (r *Runner) State(taskID string) (status, errMsg string) {
 	return s.status, s.errMsg
 }
 
+// ChangedAt returns when the task's status last changed, zero without a run.
+func (r *Runner) ChangedAt(taskID string) time.Time {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if s, ok := r.runs[taskID]; ok {
+		return s.at
+	}
+	return time.Time{}
+}
+
 // IsRunning reports whether a run is currently in flight for the task.
 func (r *Runner) IsRunning(taskID string) bool {
 	r.mu.Lock()
@@ -87,7 +98,7 @@ func (r *Runner) Start(taskID string, cfg SpawnConfig, sp *ent.Spawner) (<-chan 
 		r.mu.Unlock()
 		return nil, ErrAlreadyRunning
 	}
-	r.runs[taskID] = &runState{status: StatusRefining}
+	r.runs[taskID] = &runState{status: StatusRefining, at: time.Now()}
 	r.mu.Unlock()
 	if r.onRunChange != nil {
 		r.onRunChange(taskID)
@@ -148,7 +159,7 @@ func (r *Runner) Start(taskID string, cfg SpawnConfig, sp *ent.Spawner) (<-chan 
 
 func (r *Runner) setState(taskID, status, errMsg string) {
 	r.mu.Lock()
-	r.runs[taskID] = &runState{status: status, errMsg: errMsg}
+	r.runs[taskID] = &runState{status: status, errMsg: errMsg, at: time.Now()}
 	r.mu.Unlock()
 	if r.onRunChange != nil {
 		r.onRunChange(taskID)

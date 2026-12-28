@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/platform"
@@ -57,8 +59,21 @@ func hasSessionBus() bool {
 	return err == nil
 }
 
+// desktopApp shows a notification as the app Kontor runs in, so that a click comes back to it.
+var desktopApp atomic.Pointer[func(m Message) error]
+
+// UseDesktopApp makes SendDesktop hand every notification to show first.
+func UseDesktopApp(show func(m Message) error) { desktopApp.Store(&show) }
+
 // SendDesktop shows m on the computer the server runs on.
 func SendDesktop(ctx context.Context, m Message) error {
+	if show := desktopApp.Load(); show != nil {
+		err := (*show)(m)
+		if err == nil {
+			return nil
+		}
+		slog.Warn("notify: the app could not show a notification, using the system's tool", "err", err)
+	}
 	if reason := DesktopUnavailable(); reason != "" {
 		return errors.New(reason)
 	}

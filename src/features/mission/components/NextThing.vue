@@ -18,6 +18,7 @@ import { QuestionGoneError, sendHeldQuestionAnswer, sendQuestionAnswer } from '@
 import { capabilityValueLabel, elidedTitle, HIDDEN_CHARACTERS } from '@/utils/capabilityDecision'
 import { errorMessage } from '@/utils/errorMessage'
 import { formatRelativeThenDate } from '@/utils/format'
+import { OPEN_LABELS } from '@/utils/openTarget'
 
 // row: one compact line with inline actions, for the Zentrale card and the dock.
 const props = defineProps<{ next: NextThing | null, position?: number, variant?: 'full' | 'row' }>()
@@ -73,6 +74,9 @@ const DECISIONS: Array<{ value: PermissionDecision, label: string, primary?: boo
 
 const ACTION_LABELS = { resume: 'Resume', retry: 'Retry' }
 
+const openLabel = computed(() => OPEN_LABELS[props.next?.opens ?? 'task'])
+// The task goes on with an answer there, so that is the step to take, not resuming it blind.
+const answersThere = computed(() => props.next?.opens === 'chat' || props.next?.opens === 'session')
 const isTask = computed(() => props.next?.kind === 'task_waiting' || props.next?.kind === 'task_failed')
 const putAwayLabel = computed(() => `Put away until ${isTask.value ? 'the task stops again' : 'the agent posts something new'}`)
 
@@ -220,7 +224,7 @@ async function answer(intent: AnswerIntent) {
     <div class="need__act">
       <template v-if="next.kind === 'permission'">
         <button type="button" data-testid="mission-open" class="k-btn k-btn--ghost k-btn--sm" @click="emit('open', next.taskId)">
-          Open agent
+          {{ openLabel }}
         </button>
         <button type="button" data-testid="mission-decide-deny_once" class="k-btn k-btn--ghost k-btn--sm" :disabled="busy !== null || guarding" @click="decide('deny_once')">
           {{ busy === 'deny_once' ? 'Working…' : 'Deny' }}
@@ -251,13 +255,13 @@ async function answer(intent: AnswerIntent) {
         <span v-else data-testid="mission-dialog-tmux" class="small text-fg-soft">Answer it in its terminal</span>
       </template>
       <button v-else-if="next.kind === 'blocked' || next.kind === 'failed' || next.kind === 'finished'" type="button" data-testid="mission-open-agent" class="k-btn k-btn--secondary k-btn--sm" @click="openAgent">
-        Open agent
+        Open session
       </button>
       <template v-else-if="isTask">
-        <button type="button" data-testid="mission-open" class="k-btn k-btn--ghost k-btn--sm" @click="emit('open', next.taskId)">
-          Open task
+        <button type="button" data-testid="mission-open" class="k-btn k-btn--sm" :class="answersThere ? 'k-btn--secondary order-last' : 'k-btn--ghost'" @click="emit('open', next.taskId)">
+          {{ openLabel }}
         </button>
-        <button v-if="next.action" type="button" data-testid="mission-task-action" class="k-btn k-btn--secondary k-btn--sm" :disabled="acting || guarding" @click="runTaskAction">
+        <button v-if="next.action" type="button" data-testid="mission-task-action" class="k-btn k-btn--sm" :class="answersThere ? 'k-btn--ghost' : 'k-btn--secondary'" :disabled="acting || guarding" @click="runTaskAction">
           {{ acting ? 'Working…' : ACTION_LABELS[next.action] }}
         </button>
       </template>
@@ -365,7 +369,7 @@ async function answer(intent: AnswerIntent) {
           class="h-9 rounded-lg border border-line-strong px-3 text-[0.84375rem] text-fg-mute"
           @click="emit('open', next.taskId)"
         >
-          Open agent
+          {{ openLabel }}
         </button>
       </div>
       <template v-else-if="next.held">
@@ -376,7 +380,7 @@ async function answer(intent: AnswerIntent) {
           class="h-9 self-start rounded-lg border border-line-strong px-4 text-[0.84375rem] text-fg-soft"
           @click="openAgent"
         >
-          Open agent
+          Open session
         </button>
       </template>
       <PairingHint v-else-if="next.kind === 'capability' && paired === false" instead="This browser may not decide this." />
@@ -421,7 +425,7 @@ async function answer(intent: AnswerIntent) {
           class="h-9 rounded-lg bg-accent px-4 text-[0.84375rem] font-semibold text-accent-contrast"
           @click="openAgent"
         >
-          Open agent
+          Open session
         </button>
       </div>
       <div v-else-if="isTask" class="flex flex-wrap gap-2 pt-1">
@@ -430,7 +434,8 @@ async function answer(intent: AnswerIntent) {
           type="button"
           data-testid="mission-task-action"
           :disabled="acting || guarding"
-          class="h-9 rounded-lg bg-accent px-4 text-[0.84375rem] font-semibold text-accent-contrast disabled:opacity-60"
+          class="h-9 rounded-lg px-4 text-[0.84375rem] disabled:opacity-60"
+          :class="answersThere ? 'order-last border border-line-strong text-fg-soft' : 'bg-accent font-semibold text-accent-contrast'"
           @click="runTaskAction"
         >
           {{ acting ? 'Working…' : ACTION_LABELS[next.action] }}
@@ -438,10 +443,11 @@ async function answer(intent: AnswerIntent) {
         <button
           type="button"
           data-testid="mission-open"
-          class="h-9 rounded-lg border border-line-strong px-4 text-[0.84375rem] text-fg-soft"
+          class="h-9 rounded-lg px-4 text-[0.84375rem]"
+          :class="answersThere ? 'bg-accent font-semibold text-accent-contrast' : 'border border-line-strong text-fg-soft'"
           @click="emit('open', next.taskId)"
         >
-          Open task
+          {{ openLabel }}
         </button>
       </div>
       <div v-else class="flex gap-2 pt-1">

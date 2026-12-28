@@ -121,6 +121,9 @@
 | View to page id mapping | `src/composables/useViewState.ts` | `pageIdOf`, `pageView` (the zentrale page id maps to `page:zentrale`, the Ops board; the `zentrale` view is the fixed Zentrale page) |
 | Needs-you items: which tasks and agents, identity, failed/finished rule | `src/features/mission/composables/useNextThing.ts` | `rankNextThings` (task rows from the server's `needsUser` + `taskAttentionCause`, `task:<id>` keys, one row per task; `blocked:<sessionId>` for a session at a known permission prompt), `NextThing.key`, `outcomeKey`, `agentOutcome`, `DOCKED_KINDS` (exported via the mission barrel) |
 | Attention marks (client) | `src/features/mission/composables/useAttentionMarks.ts` | `markSeen`, `markOutcomeSeen`, `isPutAway`, `visibleNextThings` |
+| Where a task or a notification opens (client; the key and `?open=` come from Go `notify.Message.Path`, the `kontor:open` event from `desktop/notifications_darwin.go`) | `src/utils/openTarget.ts` | `openPlaceOf`, `sessionOf`, `OPEN_LABELS`, `parseOpenKey`, `OPEN_PARAM`, `OPEN_EVENT` |
+| What happens with a task next, and its one button (client) | `src/features/pipeline/nextStep.ts` | `nextStepOf`, `otherActions` (drawn by `TaskNextStep.vue`; finished tasks: `TaskOutcomeBar.vue`) |
+| A refinement that is still working (client; Go `applyRefineStatus` in `server/internal/api/tasks/handler.go`) | `src/utils/taskAttentionCause.ts` | `isRefining` |
 | Needs-you keyboard triage | `src/features/mission/composables/useNeedsYouTriage.ts` | `useNeedsYouTriage` (`focusedKey`, `decide`, `approveAll`) |
 | Attention mark key rule + list shape (Go) | `server/internal/api/attention/handler.go` | `keyPattern` — key builders in `useNextThing.ts` (`outcomeKey`) must stay inside it |
 | Fleet filter partition | `src/utils/agentGroup.ts` | `FLEET_FILTERS`, `FleetItem`, `fleetMatches`, `fleetCounts` |

@@ -82,6 +82,10 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Open pull request** on a finished task works with `git.allowPush` off. The setting still governs what agents and the pipeline push unasked.
 - Kontor no longer writes `.claude/settings.json` or `settings.local.json` into the folder an agent works in, so an agent that commits everything can't put it on your branch. The task's rules reach the agent on its command line, as they already did; a second `claude` that the agent starts itself does not get them.
 - Fleet shows where a session runs, its spawner and *Offline* as badges next to its status. A row is named after the session alone; its project is a badge unless the list is grouped by project.
+- **The task view shows what happens next and one button for it.** A bar at the bottom of every tab says what the task waits for, with one main action (*Open session*, *Open chat*, *Approve spec*, *Retry*, …) and the permission requests to answer. *Hold*, *Mark done*, *Cancel* and *Analyze the failure* are under *More*. Four tabs replace nine: *Overview* (what was asked, spec and plan, latest output), *Changes*, *Activity* (stages, cost, checkpoints, audit log, coordination) and *Details* (settings, worktree, permissions, dependencies).
+- *Needs you* opens a task where it waits: its refinement chat, its plan or its running session, and the task only when none of them can take the answer.
+- *Live work* on the Zentrale opens the session in a dialog instead of going to Fleet.
+- A click on a notification opens what it is about: the session, the refinement chat or the task. That works in the browser and for *On this computer* in the macOS app, which now shows the notification itself. A webhook's `url` points there too.
 
 ### Removed
 
@@ -112,7 +116,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **The macOS app finds the CLIs you installed.** Opened from Finder it inherited launchd's minimal `PATH`, so `claude` (and `gh`, `npx`) were not found and Fleet listed no claude.ai session for any account. At startup the app now runs your login shell once (its rc files included, at most 5 s), reads its `PATH` and puts it first; if the shell gives none, it adds `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin` where they exist.
 - **Fleet shows each account's error once.** The account notice and the session-list notice repeated the same failure; they are now one notice per account, labelled *Default account*, `~/…` or the directory's name (the full path on hover). A missing claude CLI says what to do, keyed on the new `errorCode` (`claude_not_found`) in `/api/cloud-accounts` and `/api/cloud-accounts/sessions`.
 - *Needs you* lists every pipeline task and scheduled run that waits for you, is on hold, has a dependency that can never be met, or failed, with the reason and *Resume* or *Retry*. Each task shows once, and one you put away comes back when it stops again.
-- *Needs you* lists every session stopped at a permission prompt that Kontor knows of, also outside the pipeline: *Allow* or *Deny* when Kontor holds the call, otherwise *Open agent*.
+- *Needs you* lists every session stopped at a permission prompt that Kontor knows of, also outside the pipeline: *Allow* or *Deny* when Kontor holds the call, otherwise *Open session*.
 - Kontor no longer says that nothing needs you while the data is loading or a request failed, and Fleet offers *Try again*.
 - A put-away permission comes back when its run fails.
 - A task that waits for you shows since when the agent stopped, not since the run started.
@@ -169,6 +173,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A message to the Kontor session shows at once, with *Working…* until the answer comes, instead of after the next read of the session. The last answer of a turn no longer stays out until you reopen the session, and new output no longer pulls you down while you read further up.
 - Wide tables in a session scroll inside their message, lists have their bullets and numbers again, and messages have more contrast in every theme. In the Kontor session, messages no longer stick to the edge, and the input stays at the bottom.
 - Cloud sessions no longer end up in projects called *Remote control* and *Cloud session*. They are grouped under the project of their repository or, for a Remote Control session of this computer, of its folder. What Kontor cannot place is listed last under *No project*.
+- A task whose refinement assistant is still working no longer counts as *Needs you* (*Needs input: Refinement chat in progress*) and sends no notification. It does once the assistant has answered or stopped with an error.
+- The GitHub card on the Zentrale loads faster: Kontor asks GitHub for everything at the same time instead of one search after another, and the card shows what the GitHub page or the sidebar already loaded while it refreshes.
 
 ## [0.3.0] - 2026-12-18
 

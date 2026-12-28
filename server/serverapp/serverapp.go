@@ -18,6 +18,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/agentbroadcast"
 	"github.com/lx-wnk/kontor/server/internal/config"
 	"github.com/lx-wnk/kontor/server/internal/mcp"
+	"github.com/lx-wnk/kontor/server/internal/notify"
 	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/restart"
@@ -209,6 +210,13 @@ func (i *Instance) PairingFragment() string {
 		return ""
 	}
 	return "#" + pairing.FragmentKey + "=" + code
+}
+
+// OnDesktopNotification gives the host the notifications for this computer to
+// show as its own, so that a click opens the host. key names what a notification
+// is about (see src/utils/openTarget.ts). An error leaves it to the system's tool.
+func (i *Instance) OnDesktopNotification(show func(key, title, body string) error) {
+	notify.UseDesktopApp(func(m notify.Message) error { return show(m.Key, m.Title, m.Body) })
 }
 
 // Serve runs the server on the held listener until ctx is cancelled. It returns

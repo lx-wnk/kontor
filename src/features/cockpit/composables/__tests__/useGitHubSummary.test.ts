@@ -64,4 +64,15 @@ describe('useGitHubSummary fetchSummary', () => {
     void s.fetchSummary()
     expect(pending).toHaveLength(3)
   })
+
+  it('keeps the last answer on screen while it asks again', async () => {
+    const pending = controlledFetch()
+    const s = useGitHubSummary()
+    const first = s.fetchSummary()
+    expect(s.loaded.value).toBe(false)
+    pending[0].answer(['a/one'])
+    await first
+    void s.fetchSummary()
+    expect([s.loaded.value, s.loading.value, s.repos.value.map(r => r.repo)]).toEqual([true, true, ['a/one']])
+  })
 })

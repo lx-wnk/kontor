@@ -134,7 +134,7 @@ test.describe('Refinement chat', () => {
   })
 
   test('closes via the × button', async ({ page }) => {
-    await page.getByRole('button', { name: '✕' }).click()
+    await page.getByRole('button', { name: 'Close' }).click()
     await expect(page.getByText('What would you like to build?')).not.toBeVisible()
   })
 

@@ -2,27 +2,22 @@
 import type { Agent, PipelineTask } from '@/types'
 import { useIntervalFn } from '@vueuse/core'
 import { computed, nextTick, provide, ref, watch } from 'vue'
-import AuditLogTab from '@/components/AuditLogTab.vue'
 import AppChip from '@/components/ui/AppChip.vue'
 import AppModal from '@/components/ui/AppModal.vue'
-import { useCheckpoints } from '@/composables/useCheckpoints'
-import { useCopyId } from '@/composables/useCopyId'
+import { shortId, useCopyId } from '@/composables/useCopyId'
 import { useRovingTabList } from '@/composables/useRovingTabList'
-import CheckpointTimeline from '@/features/pipeline/components/task/CheckpointTimeline.vue'
-import CoordinationTab from '@/features/pipeline/components/task/CoordinationTab.vue'
+import TaskActivityTab from '@/features/pipeline/components/task/TaskActivityTab.vue'
 import TaskChangesTab from '@/features/pipeline/components/task/TaskChangesTab.vue'
-import TaskCostTab from '@/features/pipeline/components/task/TaskCostTab.vue'
-import TaskDependenciesTab from '@/features/pipeline/components/task/TaskDependenciesTab.vue'
-import TaskFooter from '@/features/pipeline/components/task/TaskFooter.vue'
+import TaskDetailsTab from '@/features/pipeline/components/task/TaskDetailsTab.vue'
+import TaskNextStep from '@/features/pipeline/components/task/TaskNextStep.vue'
 import TaskOutcomeBar from '@/features/pipeline/components/task/TaskOutcomeBar.vue'
 import TaskOverviewTab from '@/features/pipeline/components/task/TaskOverviewTab.vue'
-import TaskPermissionsTab from '@/features/pipeline/components/task/TaskPermissionsTab.vue'
-import TaskStagesTab from '@/features/pipeline/components/task/TaskStagesTab.vue'
-import { TaskActionsKey, TaskDetailsKey, TaskRefKey, TaskWorkKey } from '@/features/pipeline/composables/taskModalContext'
+import { TaskActionsKey, TaskConceptKey, TaskDetailsKey, TaskRefKey, TaskWorkKey } from '@/features/pipeline/composables/taskModalContext'
 import { useLineComments } from '@/features/pipeline/composables/useLineComments'
 import { usePipelineConfig } from '@/features/pipeline/composables/usePipelineConfig'
 import { useTaskActions } from '@/features/pipeline/composables/useTaskActions'
 import { useTaskChanges } from '@/features/pipeline/composables/useTaskChanges'
+import { useTaskConcept } from '@/features/pipeline/composables/useTaskConcept'
 import { useTaskDetails } from '@/features/pipeline/composables/useTaskDetails'
 import { useTaskPullRequest } from '@/features/pipeline/composables/useTaskPullRequest'
 import { PluginSlot } from '@/features/plugins'
@@ -39,8 +34,9 @@ const actions = useTaskActions(task, details)
 provide(TaskRefKey, task)
 provide(TaskDetailsKey, details)
 provide(TaskActionsKey, actions)
+provide(TaskConceptKey, useTaskConcept(task))
 
-const { stageRuns, permissions, isFailedRun, isTerminal } = details
+const { isFailedRun, isTerminal } = details
 
 const { copy: copyTaskId, copied: modalCopiedId } = useCopyId(() => props.task?.id ?? '')
 
@@ -53,24 +49,14 @@ const modalRetryChipInfo = computed(() => task.value?.autoRetryCount == null
   ? null
   : retryChip(task.value.latestStageRunStatus, task.value.autoRetryCount, modalRetrySecondsLeft.value))
 
-const TABS = ['overview', 'changes', 'stages', 'cost', 'permissions', 'dependencies', 'audit', 'coordination', 'checkpoints'] as const
-const TAB_LABELS: Record<typeof TABS[number], string> = {
-  overview: 'Overview',
-  changes: 'Changes',
-  stages: 'Stages',
-  cost: 'Cost',
-  permissions: 'Permissions',
-  dependencies: 'Dependencies',
-  audit: 'Audit',
-  coordination: 'Coordination',
-  checkpoints: 'Checkpoints',
-}
+const TAB_LABELS = { overview: 'Overview', changes: 'Changes', activity: 'Activity', details: 'Details' }
+type Tab = keyof typeof TAB_LABELS
+const TABS = Object.keys(TAB_LABELS) as Tab[]
 
 const isJob = computed(() => task.value?.kind === 'job')
 // A job works directly in its folder, so its changes can't be told from the user's.
 const tabs = computed(() => TABS.filter(key => key !== 'changes' || !isJob.value))
 
-const { checkpoints, loading: checkpointsLoading, reverting: checkpointReverting, revert: revertCheckpoint } = useCheckpoints(computed(() => task.value?.id ?? null))
 const { activeTab, tabAttrs, panelAttrs, onKeydown, select } = useRovingTabList(tabs, { idPrefix: 'task-modal', initial: 'overview' })
 
 const comments = useLineComments(task)
@@ -115,14 +101,8 @@ async function onChangesRequested(): Promise<void> {
   document.getElementById(tabAttrs('overview').id)?.focus()
 }
 
-function tabLabel(key: typeof TABS[number]): string {
-  if (key === 'changes' && comments.count.value)
-    return `Changes (${comments.count.value})`
-  if (key === 'stages')
-    return `Stages (${stageRuns.value.length})`
-  if (key === 'permissions')
-    return `Permissions (${permissions.value.length})`
-  return TAB_LABELS[key]
+function tabLabel(key: Tab): string {
+  return key === 'changes' && comments.count.value ? `Changes (${comments.count.value})` : TAB_LABELS[key]
 }
 
 // Reset to the first tab whenever a different task is opened.
@@ -135,49 +115,50 @@ watch(() => props.task?.id, (id, prevId) => {
 <template>
   <AppModal :open="!!task" :z-index="1000" :labelled-by="task ? `task-modal-title-${task.id}` : undefined" @close="emit('close')">
     <template v-if="task">
-      <header class="flex items-center justify-between px-5 py-4 border-b border-line">
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <AppChip :tone="stageTone(task.currentStage ?? '')" mono uppercase>
-            {{ task.currentStage ? (STAGE_LABELS[task.currentStage] ?? task.currentStage) : '' }}
-          </AppChip>
-          <AppChip v-if="isFailedRun" tone="danger" mono uppercase :bordered="false" class="ml-auto" title="Latest stage run failed">
-            RUN FAILED
-          </AppChip>
-          <AppChip
-            v-if="modalRetryChipInfo"
-            tone="info"
-            mono
-            uppercase
-            :bordered="false"
-            :title="modalRetryChipInfo.title"
-          >
-            {{ modalRetryChipInfo.label }}
-          </AppChip>
-          <AppChip v-if="task.outcome" :tone="task.outcome === 'merged' ? 'success' : 'neutral'" data-testid="task-outcome-chip">
-            {{ task.outcome === 'merged' ? 'Merged' : 'Discarded' }}
-          </AppChip>
-          <a v-if="task.draftPrUrl" :href="task.draftPrUrl" target="_blank" rel="noopener" class="inline-flex" data-testid="task-pr-link">
-            <AppChip :tone="prState?.tone ?? 'neutral'">
-              PR #{{ task.draftPrNumber }}<template v-if="prState"> · {{ prState.label }}</template>
-            </AppChip>
-          </a>
-          <AppChip v-if="checksChip" :tone="checksChip.tone" data-testid="task-checks-chip">
-            {{ checksChip.label }}
-          </AppChip>
-          <span class="font-mono text-xs text-info-text">{{ task.slug }}</span>
-          <button
-            type="button"
-            class="font-mono text-[0.625rem] px-1.5 py-px rounded border bg-raised text-fg-mute border-line hover:text-fg-soft hover:border-fg-mute transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent flex-shrink-0"
-            :aria-label="`Copy task id ${task.id}`"
-            :title="modalCopiedId ? 'Copied!' : task.id"
-            @click="copyTaskId"
-          >
-            {{ modalCopiedId ? 'copied' : task.id }}
-          </button>
-          <h2 :id="`task-modal-title-${task.id}`" class="text-lg font-semibold text-fg">
+      <header class="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+        <div class="flex min-w-0 flex-col gap-2">
+          <h2 :id="`task-modal-title-${task.id}`" class="break-words text-lg font-semibold text-fg">
             {{ task.title }}
           </h2>
-          <p v-if="pullRequest.error.value" class="basis-full text-xs text-fg-mute break-words" data-testid="task-pr-load-error">
+          <div class="flex flex-wrap items-center gap-2">
+            <AppChip :tone="stageTone(task.currentStage ?? '')" mono uppercase>
+              {{ task.currentStage ? (STAGE_LABELS[task.currentStage] ?? task.currentStage) : '' }}
+            </AppChip>
+            <AppChip v-if="isFailedRun" tone="danger" mono uppercase :bordered="false" title="Latest stage run failed">
+              RUN FAILED
+            </AppChip>
+            <AppChip
+              v-if="modalRetryChipInfo"
+              tone="info"
+              mono
+              uppercase
+              :bordered="false"
+              :title="modalRetryChipInfo.title"
+            >
+              {{ modalRetryChipInfo.label }}
+            </AppChip>
+            <AppChip v-if="task.outcome" :tone="task.outcome === 'merged' ? 'success' : 'neutral'" data-testid="task-outcome-chip">
+              {{ task.outcome === 'merged' ? 'Merged' : 'Discarded' }}
+            </AppChip>
+            <a v-if="task.draftPrUrl" :href="task.draftPrUrl" target="_blank" rel="noopener" class="inline-flex" data-testid="task-pr-link">
+              <AppChip :tone="prState?.tone ?? 'neutral'">
+                PR #{{ task.draftPrNumber }}<template v-if="prState"> · {{ prState.label }}</template>
+              </AppChip>
+            </a>
+            <AppChip v-if="checksChip" :tone="checksChip.tone" data-testid="task-checks-chip">
+              {{ checksChip.label }}
+            </AppChip>
+            <button
+              type="button"
+              class="rounded border-none bg-transparent px-1 py-px font-mono text-[0.6875rem] text-fg-mute hover:text-fg-soft"
+              :aria-label="`Copy task id ${task.id}`"
+              :title="`Copy task id ${task.id}`"
+              @click="copyTaskId"
+            >
+              {{ modalCopiedId ? 'copied' : `#${shortId(task.id)}` }}
+            </button>
+          </div>
+          <p v-if="pullRequest.error.value" class="text-xs text-fg-mute break-words" data-testid="task-pr-load-error">
             Could not read the pull request's state: {{ pullRequest.error.value }}
           </p>
         </div>
@@ -201,28 +182,22 @@ watch(() => props.task?.id, (id, prevId) => {
       </nav>
 
       <div class="flex-1 min-h-0 overflow-y-auto" v-bind="panelAttrs(activeTab)">
-        <TaskOverviewTab v-if="activeTab === 'overview'" @open-chat="t => emit('openChat', t)" />
-        <TaskChangesTab v-else-if="activeTab === 'changes'" :key="task.id" :task-id="task.id" />
-        <TaskStagesTab v-else-if="activeTab === 'stages'" />
-        <TaskCostTab v-else-if="activeTab === 'cost'" />
-        <TaskPermissionsTab v-else-if="activeTab === 'permissions'" />
-        <TaskDependenciesTab v-else-if="activeTab === 'dependencies'" @navigate-task="id => emit('navigateTask', id)" />
-        <section v-else-if="activeTab === 'audit'" class="p-5">
-          <AuditLogTab :task-id="task.id" />
-        </section>
-        <CoordinationTab v-else-if="activeTab === 'coordination'" />
-        <CheckpointTimeline
-          v-else-if="activeTab === 'checkpoints'"
-          :task-id="task.id"
-          :checkpoints="checkpoints"
-          :loading="checkpointsLoading"
-          :reverting="checkpointReverting"
-          @revert="revertCheckpoint"
-        />
+        <!-- Tall enough that the bar's menu fits into the dialog above it. -->
+        <div class="min-h-48">
+          <TaskOverviewTab v-if="activeTab === 'overview'" />
+          <TaskChangesTab v-else-if="activeTab === 'changes'" :key="task.id" :task-id="task.id" />
+          <TaskActivityTab v-else-if="activeTab === 'activity'" />
+          <TaskDetailsTab v-else-if="activeTab === 'details'" @navigate-task="id => emit('navigateTask', id)" />
+        </div>
       </div>
 
       <TaskOutcomeBar v-if="showsOutcome || canRequestChanges" :key="task.id" @requested="onChangesRequested" />
-      <TaskFooter v-if="!showsOutcome" />
+      <TaskNextStep
+        v-if="!showsOutcome"
+        @open-chat="t => emit('openChat', t)"
+        @open-session="agent => emit('navigate', agent)"
+        @open-plan="id => emit('navigateTask', id)"
+      />
       <PluginSlot name="task-modal-footer" :ctx="{ task }" />
     </template>
   </AppModal>

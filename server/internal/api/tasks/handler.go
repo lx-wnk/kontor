@@ -43,6 +43,7 @@ func jsonReply(w http.ResponseWriter, status int, v any) error {
 // a compile-time dependency on the refine runner. Implemented by *refine.Runner.
 type RefineStatusReader interface {
 	State(taskID string) (status, errMsg string)
+	ChangedAt(taskID string) time.Time
 }
 
 // OrchestratorIface is the subset of PipelineOrchestrator consumed by the handler.
@@ -257,6 +258,9 @@ func (h *Handler) BroadcastTaskUpdate(taskID string) {
 
 // applyRefineStatus fills RefineStatus/RefineError from the injected reader and
 // recomputes AvailableActions so the concept-stage refining case is reflected.
+// A backlog task's stage run waits for the user all through the refinement, so
+// whose turn it is comes from the refine status: nobody's while the assistant
+// works, the user's from the moment it stopped.
 func (h *Handler) applyRefineStatus(e *EnrichedTask, taskID string) {
 	if h.refineReader == nil || e == nil {
 		return
@@ -265,6 +269,24 @@ func (h *Handler) applyRefineStatus(e *EnrichedTask, taskID string) {
 	e.RefineStatus = &status
 	if errMsg != "" {
 		e.RefineError = &errMsg
+	}
+	if e.CurrentStage == "backlog" && !e.HasPendingPermissions &&
+		e.LatestStageRunStatus != nil && *e.LatestStageRunStatus == "awaiting_user" {
+		// Status values mirror refine.Status*.
+		switch status {
+		case "refining":
+			e.NeedsUser, e.NeedsUserSince, e.WaitReason = false, nil, ""
+		case "draft_ready":
+			e.WaitReason = "Answer or approve it in the refinement chat"
+		case "failed":
+			e.WaitReason = "The refinement stopped with an error"
+		default:
+			// Runs stored by an older version carry another text.
+			e.WaitReason = pipeline.BacklogWaitReason
+		}
+		if at := h.refineReader.ChangedAt(taskID); e.NeedsUserSince != nil && at.After(*e.NeedsUserSince) {
+			e.NeedsUserSince = &at
+		}
 	}
 	// Refine status can change which action is primary for concept-stage tasks.
 	e.RecomputeAvailableActions()
@@ -297,6 +319,9 @@ func (h *Handler) Snapshot(ctx context.Context) ([]byte, error) {
 	enriched, err := EnrichTasksBulkWithDeps(ctx, all, h.srRepo, h.permRepo, h.srBulkRepo, h.depRepo, h.taskRepo)
 	if err != nil {
 		return nil, fmt.Errorf("tasks.Snapshot: %w", err)
+	}
+	for _, e := range enriched {
+		h.applyRefineStatus(e, e.ID)
 	}
 	return json.Marshal(enriched)
 }

@@ -96,6 +96,7 @@ func main() {
 		OnStartup: func(ctx context.Context) {
 			setUpMainWindow()
 			runtime.WindowShow(ctx)
+			showNotifications(ctx, instance)
 		},
 		AssetServer: &assetserver.Options{
 			Handler: bootstrapHandler("http://"+frontendAddr(instance.Addr())+"/?shell=desktop", instance.PairingFragment),

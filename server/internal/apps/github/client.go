@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/singleflight"
 
 	"github.com/lx-wnk/kontor/server/internal/validation"
@@ -441,15 +442,25 @@ func (c *Client) InvolvedIssues(ctx context.Context) ([]InvolvedItem, error) {
 }
 
 func (c *Client) involved(ctx context.Context, searches []involvedSearch) ([]InvolvedItem, error) {
+	// All searches at once: one costs up to a second, and nothing depends on the
+	// order they answer in, because the merge below reads them in list order.
+	found := make([][]InvolvedItem, len(searches))
+	var group errgroup.Group
+	for i, s := range searches {
+		group.Go(func() (err error) {
+			found[i], err = c.searchOpen(ctx, s.query)
+			return err
+		})
+	}
+	if err := group.Wait(); err != nil {
+		return nil, err
+	}
+
 	var out []InvolvedItem
 	index := map[string]int{}
 	tags := map[string]map[string]bool{}
-	for _, s := range searches {
-		items, err := c.searchOpen(ctx, s.query)
-		if err != nil {
-			return nil, err
-		}
-		for _, it := range items {
+	for i, s := range searches {
+		for _, it := range found[i] {
 			key := strings.ToLower(it.Repo) + "#" + strconv.Itoa(it.Number)
 			if _, seen := index[key]; !seen {
 				index[key] = len(out)
