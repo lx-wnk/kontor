@@ -261,6 +261,18 @@ func (f MemoryInjectionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MemoryInjectionMutation", m)
 }
 
+// The OutboundMailFunc type is an adapter to allow the use of ordinary
+// function as OutboundMail mutator.
+type OutboundMailFunc func(context.Context, *ent.OutboundMailMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f OutboundMailFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.OutboundMailMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OutboundMailMutation", m)
+}
+
 // The PermissionPresetFunc type is an adapter to allow the use of ordinary
 // function as PermissionPreset mutator.
 type PermissionPresetFunc func(context.Context, *ent.PermissionPresetMutation) (ent.Value, error)

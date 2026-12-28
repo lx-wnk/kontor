@@ -36,6 +36,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/mcpapplication"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/memoryentry"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/memoryinjection"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/outboundmail"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/permissionpreset"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/permissionrequest"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/pipelineconfig"
@@ -107,6 +108,8 @@ type Client struct {
 	MemoryEntry *MemoryEntryClient
 	// MemoryInjection is the client for interacting with the MemoryInjection builders.
 	MemoryInjection *MemoryInjectionClient
+	// OutboundMail is the client for interacting with the OutboundMail builders.
+	OutboundMail *OutboundMailClient
 	// PermissionPreset is the client for interacting with the PermissionPreset builders.
 	PermissionPreset *PermissionPresetClient
 	// PermissionRequest is the client for interacting with the PermissionRequest builders.
@@ -183,6 +186,7 @@ func (c *Client) init() {
 	c.Materialization = NewMaterializationClient(c.config)
 	c.MemoryEntry = NewMemoryEntryClient(c.config)
 	c.MemoryInjection = NewMemoryInjectionClient(c.config)
+	c.OutboundMail = NewOutboundMailClient(c.config)
 	c.PermissionPreset = NewPermissionPresetClient(c.config)
 	c.PermissionRequest = NewPermissionRequestClient(c.config)
 	c.PipelineConfig = NewPipelineConfigClient(c.config)
@@ -318,6 +322,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Materialization:    NewMaterializationClient(cfg),
 		MemoryEntry:        NewMemoryEntryClient(cfg),
 		MemoryInjection:    NewMemoryInjectionClient(cfg),
+		OutboundMail:       NewOutboundMailClient(cfg),
 		PermissionPreset:   NewPermissionPresetClient(cfg),
 		PermissionRequest:  NewPermissionRequestClient(cfg),
 		PipelineConfig:     NewPipelineConfigClient(cfg),
@@ -380,6 +385,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Materialization:    NewMaterializationClient(cfg),
 		MemoryEntry:        NewMemoryEntryClient(cfg),
 		MemoryInjection:    NewMemoryInjectionClient(cfg),
+		OutboundMail:       NewOutboundMailClient(cfg),
 		PermissionPreset:   NewPermissionPresetClient(cfg),
 		PermissionRequest:  NewPermissionRequestClient(cfg),
 		PipelineConfig:     NewPipelineConfigClient(cfg),
@@ -435,12 +441,12 @@ func (c *Client) Use(hooks ...Hook) {
 		c.AttentionBaseline, c.AttentionMark, c.AuditEvent, c.Capability, c.Checkpoint,
 		c.CloudRoutine, c.CloudSession, c.CoordLock, c.DriftAlert,
 		c.EvalMetricSnapshot, c.Grant, c.GrantUsage, c.MCPApplication,
-		c.Materialization, c.MemoryEntry, c.MemoryInjection, c.PermissionPreset,
-		c.PermissionRequest, c.PipelineConfig, c.Plugin, c.PluginSetting, c.Project,
-		c.ProjectFolder, c.PromptTemplate, c.ProviderSetting, c.RefinementTurn,
-		c.RemoteRegistration, c.Resource, c.Scratchpad, c.Skill, c.Spawner, c.StageRun,
-		c.SystemPrompt, c.Task, c.TaskDependency, c.TaskPermission, c.TaskSchedule,
-		c.User,
+		c.Materialization, c.MemoryEntry, c.MemoryInjection, c.OutboundMail,
+		c.PermissionPreset, c.PermissionRequest, c.PipelineConfig, c.Plugin,
+		c.PluginSetting, c.Project, c.ProjectFolder, c.PromptTemplate,
+		c.ProviderSetting, c.RefinementTurn, c.RemoteRegistration, c.Resource,
+		c.Scratchpad, c.Skill, c.Spawner, c.StageRun, c.SystemPrompt, c.Task,
+		c.TaskDependency, c.TaskPermission, c.TaskSchedule, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -454,12 +460,12 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.AttentionBaseline, c.AttentionMark, c.AuditEvent, c.Capability, c.Checkpoint,
 		c.CloudRoutine, c.CloudSession, c.CoordLock, c.DriftAlert,
 		c.EvalMetricSnapshot, c.Grant, c.GrantUsage, c.MCPApplication,
-		c.Materialization, c.MemoryEntry, c.MemoryInjection, c.PermissionPreset,
-		c.PermissionRequest, c.PipelineConfig, c.Plugin, c.PluginSetting, c.Project,
-		c.ProjectFolder, c.PromptTemplate, c.ProviderSetting, c.RefinementTurn,
-		c.RemoteRegistration, c.Resource, c.Scratchpad, c.Skill, c.Spawner, c.StageRun,
-		c.SystemPrompt, c.Task, c.TaskDependency, c.TaskPermission, c.TaskSchedule,
-		c.User,
+		c.Materialization, c.MemoryEntry, c.MemoryInjection, c.OutboundMail,
+		c.PermissionPreset, c.PermissionRequest, c.PipelineConfig, c.Plugin,
+		c.PluginSetting, c.Project, c.ProjectFolder, c.PromptTemplate,
+		c.ProviderSetting, c.RefinementTurn, c.RemoteRegistration, c.Resource,
+		c.Scratchpad, c.Skill, c.Spawner, c.StageRun, c.SystemPrompt, c.Task,
+		c.TaskDependency, c.TaskPermission, c.TaskSchedule, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -510,6 +516,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.MemoryEntry.mutate(ctx, m)
 	case *MemoryInjectionMutation:
 		return c.MemoryInjection.mutate(ctx, m)
+	case *OutboundMailMutation:
+		return c.OutboundMail.mutate(ctx, m)
 	case *PermissionPresetMutation:
 		return c.PermissionPreset.mutate(ctx, m)
 	case *PermissionRequestMutation:
@@ -3349,6 +3357,139 @@ func (c *MemoryInjectionClient) mutate(ctx context.Context, m *MemoryInjectionMu
 		return (&MemoryInjectionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown MemoryInjection mutation op: %q", m.Op())
+	}
+}
+
+// OutboundMailClient is a client for the OutboundMail schema.
+type OutboundMailClient struct {
+	config
+}
+
+// NewOutboundMailClient returns a client for the OutboundMail from the given config.
+func NewOutboundMailClient(c config) *OutboundMailClient {
+	return &OutboundMailClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `outboundmail.Hooks(f(g(h())))`.
+func (c *OutboundMailClient) Use(hooks ...Hook) {
+	c.hooks.OutboundMail = append(c.hooks.OutboundMail, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `outboundmail.Intercept(f(g(h())))`.
+func (c *OutboundMailClient) Intercept(interceptors ...Interceptor) {
+	c.inters.OutboundMail = append(c.inters.OutboundMail, interceptors...)
+}
+
+// Create returns a builder for creating a OutboundMail entity.
+func (c *OutboundMailClient) Create() *OutboundMailCreate {
+	mutation := newOutboundMailMutation(c.config, OpCreate)
+	return &OutboundMailCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of OutboundMail entities.
+func (c *OutboundMailClient) CreateBulk(builders ...*OutboundMailCreate) *OutboundMailCreateBulk {
+	return &OutboundMailCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OutboundMailClient) MapCreateBulk(slice any, setFunc func(*OutboundMailCreate, int)) *OutboundMailCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OutboundMailCreateBulk{err: fmt.Errorf("calling to OutboundMailClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OutboundMailCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OutboundMailCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for OutboundMail.
+func (c *OutboundMailClient) Update() *OutboundMailUpdate {
+	mutation := newOutboundMailMutation(c.config, OpUpdate)
+	return &OutboundMailUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OutboundMailClient) UpdateOne(_m *OutboundMail) *OutboundMailUpdateOne {
+	mutation := newOutboundMailMutation(c.config, OpUpdateOne, withOutboundMail(_m))
+	return &OutboundMailUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OutboundMailClient) UpdateOneID(id string) *OutboundMailUpdateOne {
+	mutation := newOutboundMailMutation(c.config, OpUpdateOne, withOutboundMailID(id))
+	return &OutboundMailUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for OutboundMail.
+func (c *OutboundMailClient) Delete() *OutboundMailDelete {
+	mutation := newOutboundMailMutation(c.config, OpDelete)
+	return &OutboundMailDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OutboundMailClient) DeleteOne(_m *OutboundMail) *OutboundMailDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OutboundMailClient) DeleteOneID(id string) *OutboundMailDeleteOne {
+	builder := c.Delete().Where(outboundmail.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OutboundMailDeleteOne{builder}
+}
+
+// Query returns a query builder for OutboundMail.
+func (c *OutboundMailClient) Query() *OutboundMailQuery {
+	return &OutboundMailQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOutboundMail},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a OutboundMail entity by its id.
+func (c *OutboundMailClient) Get(ctx context.Context, id string) (*OutboundMail, error) {
+	return c.Query().Where(outboundmail.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OutboundMailClient) GetX(ctx context.Context, id string) *OutboundMail {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *OutboundMailClient) Hooks() []Hook {
+	return c.hooks.OutboundMail
+}
+
+// Interceptors returns the client interceptors.
+func (c *OutboundMailClient) Interceptors() []Interceptor {
+	return c.inters.OutboundMail
+}
+
+func (c *OutboundMailClient) mutate(ctx context.Context, m *OutboundMailMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OutboundMailCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OutboundMailUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OutboundMailUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OutboundMailDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown OutboundMail mutation op: %q", m.Op())
 	}
 }
 
@@ -6477,10 +6618,10 @@ type (
 		AttentionBaseline, AttentionMark, AuditEvent, Capability, Checkpoint,
 		CloudRoutine, CloudSession, CoordLock, DriftAlert, EvalMetricSnapshot, Grant,
 		GrantUsage, MCPApplication, Materialization, MemoryEntry, MemoryInjection,
-		PermissionPreset, PermissionRequest, PipelineConfig, Plugin, PluginSetting,
-		Project, ProjectFolder, PromptTemplate, ProviderSetting, RefinementTurn,
-		RemoteRegistration, Resource, Scratchpad, Skill, Spawner, StageRun,
-		SystemPrompt, Task, TaskDependency, TaskPermission, TaskSchedule,
+		OutboundMail, PermissionPreset, PermissionRequest, PipelineConfig, Plugin,
+		PluginSetting, Project, ProjectFolder, PromptTemplate, ProviderSetting,
+		RefinementTurn, RemoteRegistration, Resource, Scratchpad, Skill, Spawner,
+		StageRun, SystemPrompt, Task, TaskDependency, TaskPermission, TaskSchedule,
 		User []ent.Hook
 	}
 	inters struct {
@@ -6488,10 +6629,10 @@ type (
 		AttentionBaseline, AttentionMark, AuditEvent, Capability, Checkpoint,
 		CloudRoutine, CloudSession, CoordLock, DriftAlert, EvalMetricSnapshot, Grant,
 		GrantUsage, MCPApplication, Materialization, MemoryEntry, MemoryInjection,
-		PermissionPreset, PermissionRequest, PipelineConfig, Plugin, PluginSetting,
-		Project, ProjectFolder, PromptTemplate, ProviderSetting, RefinementTurn,
-		RemoteRegistration, Resource, Scratchpad, Skill, Spawner, StageRun,
-		SystemPrompt, Task, TaskDependency, TaskPermission, TaskSchedule,
+		OutboundMail, PermissionPreset, PermissionRequest, PipelineConfig, Plugin,
+		PluginSetting, Project, ProjectFolder, PromptTemplate, ProviderSetting,
+		RefinementTurn, RemoteRegistration, Resource, Scratchpad, Skill, Spawner,
+		StageRun, SystemPrompt, Task, TaskDependency, TaskPermission, TaskSchedule,
 		User []ent.Interceptor
 	}
 )

@@ -89,7 +89,8 @@ Two routes turn "a human decided" into a tool call that runs:
 `POST /api/capabilities/decisions/respond` (Kontor's own capability gate). If any
 local process could call them, an agent could approve itself with `curl`. So they
 need more than the two guards above, and so do the three routes in
-[Landing a task's work](#landing-a-tasks-work):
+[Landing a task's work](#landing-a-tasks-work) and the two that decide on an agent's mail
+(`POST /api/outbound-mail/{id}/approve` and `/reject`):
 
 - With a login, the session cookie.
 - Without one, a **paired browser** (`server/internal/pairing`).

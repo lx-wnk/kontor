@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -32,6 +33,7 @@ import (
 	apimemory "github.com/lx-wnk/kontor/server/internal/api/memory"
 	"github.com/lx-wnk/kontor/server/internal/api/notifications"
 	apiobsidian "github.com/lx-wnk/kontor/server/internal/api/obsidian"
+	"github.com/lx-wnk/kontor/server/internal/api/outboundmail"
 	apiplugins "github.com/lx-wnk/kontor/server/internal/api/plugins"
 	"github.com/lx-wnk/kontor/server/internal/api/presets"
 	refineapi "github.com/lx-wnk/kontor/server/internal/api/refine"
@@ -49,6 +51,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/rawrepo"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	histsvc "github.com/lx-wnk/kontor/server/internal/history"
+	"github.com/lx-wnk/kontor/server/internal/mailapproval"
 	"github.com/lx-wnk/kontor/server/internal/memory"
 	"github.com/lx-wnk/kontor/server/internal/merger"
 	"github.com/lx-wnk/kontor/server/internal/notify"
@@ -229,6 +232,17 @@ func buildBypassRouter(t *testing.T) http.Handler {
 		sse.NewTypedBroadcaster[sse.AttentionEvent](sse.NewBroadcaster()),
 	)
 
+	// Mail-approval handler: mounted so the bypass-auth walk covers its
+	// operator routes. The ingress route (/api/outbound-mail/request) is
+	// bearer-auth and goes into bypassSkip.
+	deps.OutboundMailHandler = outboundmail.NewHandler(
+		nil, // no service needed for route walk
+		repo.NewOutboundMailRepo(c),
+		repo.NewStageRunRepo(c),
+		noopOrchestrator{},
+		nil, // no broadcaster
+	)
+
 	return NewRouter(deps)
 }
 
@@ -276,7 +290,8 @@ func bypassSkip(method, pattern string) bool {
 		return true
 	case pattern == "/api/mcp", pattern == "/api/channel-reply",
 		pattern == "/api/channel-stage-output",
-		pattern == "/api/permission-requests", pattern == "/api/permission-requests/bulk": // bearer-token auth, outside JWT group
+		pattern == "/api/permission-requests", pattern == "/api/permission-requests/bulk",
+		pattern == "/api/outbound-mail/request": // bearer-token auth, outside JWT group
 		return true
 	case strings.HasSuffix(pattern, "/replies"): // channel-reply read, bearer auth
 		return true
@@ -287,7 +302,8 @@ func bypassSkip(method, pattern string) bool {
 	case pattern == "/api/pairing", pattern == "/api/hooks/permission/respond",
 		pattern == "/api/capabilities/decisions/respond",
 		method == http.MethodPost && (pattern == "/api/tasks/{id}/merge" ||
-			pattern == "/api/tasks/{id}/pull-request" || pattern == "/api/tasks/{id}/discard"): // a paired browser only, see TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts
+			pattern == "/api/tasks/{id}/pull-request" || pattern == "/api/tasks/{id}/discard" ||
+			pattern == "/api/outbound-mail/{id}/approve" || pattern == "/api/outbound-mail/{id}/reject"): // a paired browser only, see TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts
 		return true
 	case method == http.MethodDelete && pattern == "/api/me": // account deletion disabled in bypass mode (by design)
 		return true
@@ -490,7 +506,8 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 		"no Origin":      {func(r *http.Request) { paired(r); r.Header.Del("Origin") }, http.StatusForbidden},
 		"another Origin": {func(r *http.Request) { paired(r); r.Header.Set("Origin", "http://127.0.0.1:4444") }, http.StatusForbidden},
 	}
-	for _, path := range append([]string{"/api/hooks/permission/respond", "/api/capabilities/decisions/respond"}, landingPaths...) {
+	mailPaths := []string{"/api/outbound-mail/x/approve", "/api/outbound-mail/x/reject"}
+	for _, path := range slices.Concat([]string{"/api/hooks/permission/respond", "/api/capabilities/decisions/respond"}, landingPaths, mailPaths) {
 		for name, tc := range refused {
 			if got := send(router, http.MethodPost, path, allow, tc.edit).Code; got != tc.want {
 				t.Errorf("%s with %s = %d, want %d", path, name, got, tc.want)
@@ -508,7 +525,7 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 	if asker.calls != 1 {
 		t.Error("a paired browser did not reach the asker")
 	}
-	for _, path := range landingPaths {
+	for _, path := range append(mailPaths, landingPaths...) {
 		if got := send(router, http.MethodPost, path, allow, paired).Code; got != http.StatusNotFound {
 			t.Errorf("%s paired = %d, want the handler's 404", path, got)
 		}
@@ -592,6 +609,13 @@ func buildGatedRouter(t *testing.T, asker *recordingResolver) (http.Handler, str
 		Pairing:          pairing.New(secret, "13120"),
 		TaskHandler:      emptyTaskHandler(t),
 	}
+	bundle, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = bundle.Client.Close() })
+	mails := repo.NewOutboundMailRepo(bundle.Client)
+	deps.OutboundMailHandler = outboundmail.NewHandler(mailapproval.New(mailapproval.Deps{Mails: mails}), mails, nil, nil, nil)
 	if asker != nil {
 		deps.CapabilityAsker = asker
 	}

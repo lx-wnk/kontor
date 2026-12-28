@@ -37,6 +37,8 @@ const (
 	defaultStageTimeoutSeconds = db.DefaultStageTimeoutSeconds
 	awaitingUserTimeoutKey     = "awaitingUserTimeoutSeconds"
 	defaultAwaitingUserTimeout = 14400 // 4h
+	mailApprovalTimeoutKey     = "mailApprovalTimeoutSeconds"
+	defaultMailApprovalTimeout = 259200 // 72h
 	pendingStaleDuration       = 5 * time.Minute
 	maxReviewCyclesKey         = "maxReviewCycles"
 	defaultMaxReviewCycles     = 3
@@ -219,6 +221,19 @@ func NewOrchestrator(opts OrchestratorOptions) (*PipelineOrchestrator, error) {
 		startedAt:        time.Now(),
 	}
 	return o, nil
+}
+
+// SetMailApprovalSweepFn configures the mail-approval sweep callback after
+// construction. Called from DI where the mailapproval.Service is built
+// separately from the orchestrator options.
+func (o *PipelineOrchestrator) SetMailApprovalSweepFn(fn func(ctx context.Context, stageRunID string, timeout time.Duration) (bool, string, error)) {
+	o.opts.MailApprovalSweepFn = fn
+}
+
+// SetHasPendingMailFn configures the pending-mail check used by
+// decideCompletedTransition. Called from DI alongside SetMailApprovalSweepFn.
+func (o *PipelineOrchestrator) SetHasPendingMailFn(fn func(ctx context.Context, stageRunID string) (bool, error)) {
+	o.opts.HasPendingMailFn = fn
 }
 
 // SetHandlerOverride replaces a stage handler — test seam only.
@@ -426,6 +441,9 @@ func (o *PipelineOrchestrator) tick(ctx context.Context) error {
 	}
 	if err := o.sweepRequeueableRuns(ctx); err != nil {
 		slog.Error("sweepRequeueableRuns error", "err", err)
+	}
+	if err := o.sweepMailApprovals(ctx, allRunning); err != nil {
+		slog.Error("sweepMailApprovals error", "err", err)
 	}
 	o.pickNextTasksForFreeSlots(ctx, allRunning)
 	return nil

@@ -69,6 +69,9 @@ type MemoryEntry func(*sql.Selector)
 // MemoryInjection is the predicate function for memoryinjection builders.
 type MemoryInjection func(*sql.Selector)
 
+// OutboundMail is the predicate function for outboundmail builders.
+type OutboundMail func(*sql.Selector)
+
 // PermissionPreset is the predicate function for permissionpreset builders.
 type PermissionPreset func(*sql.Selector)
 
