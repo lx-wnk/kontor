@@ -75,6 +75,57 @@ describe('gitHubView', () => {
     expect(summaryCalls).toHaveLength(1)
   })
 
+  it('defaults to updated-newest sort order', async () => {
+    const w = await mountView()
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    const rows = w.findAll('[data-testid^="github-row-"]')
+    expect(rows[0].text()).toContain('Noisy PR')
+    expect(rows[1].text()).toContain('Mine PR')
+  })
+
+  it('persists sort order to localStorage', async () => {
+    const w = await mountView()
+    // The AppSelect v-model updates sortOrder which persists via watch
+    expect(localStorage.getItem('github.sort')).toBeNull()
+    // Simulate changing sort by directly accessing the component
+    const select = w.findComponent({ name: 'AppSelect' })
+    select.vm.$emit('update:modelValue', 'updated-asc')
+    await flushPromises()
+    expect(localStorage.getItem('github.sort')).toBe('updated-asc')
+  })
+
+  it('persists grouped toggle to localStorage', async () => {
+    const w = await mountView()
+    expect(localStorage.getItem('github.grouped')).toBeNull()
+    await w.get('[data-testid="github-group-toggle"]').trigger('click')
+    expect(localStorage.getItem('github.grouped')).toBe('true')
+  })
+
+  it('shows group headings when grouped is on', async () => {
+    const w = await mountView()
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    expect(w.findAll('[data-testid="github-group-heading"]')).toHaveLength(0)
+    await w.get('[data-testid="github-group-toggle"]').trigger('click')
+    expect(w.findAll('[data-testid="github-group-heading"]').length).toBeGreaterThan(0)
+  })
+
+  it('removes group headings when grouped is toggled off', async () => {
+    const w = await mountView()
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    await w.get('[data-testid="github-group-toggle"]').trigger('click')
+    expect(w.findAll('[data-testid="github-group-heading"]').length).toBeGreaterThan(0)
+    await w.get('[data-testid="github-group-toggle"]').trigger('click')
+    expect(w.findAll('[data-testid="github-group-heading"]')).toHaveLength(0)
+  })
+
+  it('falls back to defaults for invalid localStorage values', async () => {
+    localStorage.setItem('github.sort', 'invalid-sort')
+    localStorage.setItem('github.grouped', 'invalid')
+    const w = await mountView()
+    // Should not crash and should render normally
+    expect(w.find('[data-testid="github-view"]').exists()).toBe(true)
+  })
+
   it('keeps the first Undo when a second exclude follows, and keeps the bar when restoring fails', async () => {
     const w = await mountView()
     // the first exclude removes noisy/app; the remaining row is mine/app (via All)

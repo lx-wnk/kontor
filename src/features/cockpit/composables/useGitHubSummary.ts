@@ -27,6 +27,7 @@ export interface GitHubPullRequest {
   url: string
   draft: boolean
   updatedAt: string
+  createdAt?: string
   // Optional: a server older than the check-run field omits the key entirely.
   checks?: GitHubChecks
   involvement?: Involvement[]
@@ -39,6 +40,7 @@ export interface GitHubIssue {
   author: string
   url: string
   updatedAt: string
+  createdAt?: string
   involvement?: Involvement[]
 }
 

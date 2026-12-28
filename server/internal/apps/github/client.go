@@ -335,6 +335,7 @@ type PullRequest struct {
 	URL       string
 	Draft     bool
 	UpdatedAt time.Time
+	CreatedAt time.Time
 	// HeadSHA is the pull request's head commit. It is not part of the
 	// panel's own wire shape — it exists only so a caller can look up the
 	// commit's check-run state with Checks.
@@ -358,6 +359,7 @@ func (c *Client) OpenPullRequests(ctx context.Context, repoName string, limit in
 		HTMLURL   string    `json:"html_url"`
 		Draft     bool      `json:"draft"`
 		UpdatedAt time.Time `json:"updated_at"`
+		CreatedAt time.Time `json:"created_at"`
 		User      struct {
 			Login string `json:"login"`
 		} `json:"user"`
@@ -378,7 +380,7 @@ func (c *Client) OpenPullRequests(ctx context.Context, repoName string, limit in
 	for _, r := range raw {
 		out = append(out, PullRequest{
 			Number: r.Number, Title: r.Title, Author: r.User.Login,
-			URL: r.HTMLURL, Draft: r.Draft, UpdatedAt: r.UpdatedAt,
+			URL: r.HTMLURL, Draft: r.Draft, UpdatedAt: r.UpdatedAt, CreatedAt: r.CreatedAt,
 			HeadSHA: r.Head.SHA,
 		})
 	}
@@ -397,6 +399,7 @@ type InvolvedItem struct {
 	URL       string
 	Draft     bool
 	UpdatedAt time.Time
+	CreatedAt time.Time
 	// Involvement lists why the item was found, in the fixed order of
 	// involvementOrder: one entry per qualifier search that returned it. Empty
 	// when only the broad involves: search did (a commenter).
@@ -547,6 +550,7 @@ func (c *Client) rawSearch(ctx context.Context, query string) ([]InvolvedItem, e
 			RepositoryURL string    `json:"repository_url"`
 			Draft         bool      `json:"draft"`
 			UpdatedAt     time.Time `json:"updated_at"`
+			CreatedAt     time.Time `json:"created_at"`
 			User          struct {
 				Login string `json:"login"`
 			} `json:"user"`
@@ -564,7 +568,7 @@ func (c *Client) rawSearch(ctx context.Context, query string) ([]InvolvedItem, e
 		}
 		out = append(out, InvolvedItem{
 			Repo: repo, Number: item.Number, Title: item.Title, Author: item.User.Login,
-			URL: item.HTMLURL, Draft: item.Draft, UpdatedAt: item.UpdatedAt,
+			URL: item.HTMLURL, Draft: item.Draft, UpdatedAt: item.UpdatedAt, CreatedAt: item.CreatedAt,
 		})
 	}
 	return out, nil
