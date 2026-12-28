@@ -33,6 +33,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/mcpapplication"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/memoryentry"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/memoryinjection"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/outboundmail"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/permissionpreset"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/permissionrequest"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/pipelineconfig"
@@ -136,6 +137,7 @@ func checkColumn(t, c string) error {
 			materialization.Table:    materialization.ValidColumn,
 			memoryentry.Table:        memoryentry.ValidColumn,
 			memoryinjection.Table:    memoryinjection.ValidColumn,
+			outboundmail.Table:       outboundmail.ValidColumn,
 			permissionpreset.Table:   permissionpreset.ValidColumn,
 			permissionrequest.Table:  permissionrequest.ValidColumn,
 			pipelineconfig.Table:     pipelineconfig.ValidColumn,

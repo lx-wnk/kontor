@@ -32,6 +32,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/mcpapplication"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/memoryentry"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/memoryinjection"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/outboundmail"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/permissionpreset"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/permissionrequest"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/pipelineconfig"
@@ -88,6 +89,7 @@ const (
 	TypeMaterialization    = "Materialization"
 	TypeMemoryEntry        = "MemoryEntry"
 	TypeMemoryInjection    = "MemoryInjection"
+	TypeOutboundMail       = "OutboundMail"
 	TypePermissionPreset   = "PermissionPreset"
 	TypePermissionRequest  = "PermissionRequest"
 	TypePipelineConfig     = "PipelineConfig"
@@ -17798,6 +17800,1192 @@ func (m *MemoryInjectionMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *MemoryInjectionMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown MemoryInjection edge %s", name)
+}
+
+// OutboundMailMutation represents an operation that mutates the OutboundMail nodes in the graph.
+type OutboundMailMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *string
+	task_id         *string
+	stage_run_id    *string
+	resource_id     *string
+	draft_ref       *map[string]interface{}
+	status          *string
+	content         *map[string]interface{}
+	content_hash    *string
+	has_attachments *bool
+	idempotency_key *string
+	requested_at    *time.Time
+	decided_at      *time.Time
+	decided_by      *string
+	note            *string
+	sent_message_id *string
+	error           *string
+	clearedFields   map[string]struct{}
+	done            bool
+	oldValue        func(context.Context) (*OutboundMail, error)
+	predicates      []predicate.OutboundMail
+}
+
+var _ ent.Mutation = (*OutboundMailMutation)(nil)
+
+// outboundmailOption allows management of the mutation configuration using functional options.
+type outboundmailOption func(*OutboundMailMutation)
+
+// newOutboundMailMutation creates new mutation for the OutboundMail entity.
+func newOutboundMailMutation(c config, op Op, opts ...outboundmailOption) *OutboundMailMutation {
+	m := &OutboundMailMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeOutboundMail,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withOutboundMailID sets the ID field of the mutation.
+func withOutboundMailID(id string) outboundmailOption {
+	return func(m *OutboundMailMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *OutboundMail
+		)
+		m.oldValue = func(ctx context.Context) (*OutboundMail, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().OutboundMail.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withOutboundMail sets the old OutboundMail of the mutation.
+func withOutboundMail(node *OutboundMail) outboundmailOption {
+	return func(m *OutboundMailMutation) {
+		m.oldValue = func(context.Context) (*OutboundMail, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m OutboundMailMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m OutboundMailMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of OutboundMail entities.
+func (m *OutboundMailMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *OutboundMailMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *OutboundMailMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().OutboundMail.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetTaskID sets the "task_id" field.
+func (m *OutboundMailMutation) SetTaskID(s string) {
+	m.task_id = &s
+}
+
+// TaskID returns the value of the "task_id" field in the mutation.
+func (m *OutboundMailMutation) TaskID() (r string, exists bool) {
+	v := m.task_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTaskID returns the old "task_id" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldTaskID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTaskID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTaskID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTaskID: %w", err)
+	}
+	return oldValue.TaskID, nil
+}
+
+// ResetTaskID resets all changes to the "task_id" field.
+func (m *OutboundMailMutation) ResetTaskID() {
+	m.task_id = nil
+}
+
+// SetStageRunID sets the "stage_run_id" field.
+func (m *OutboundMailMutation) SetStageRunID(s string) {
+	m.stage_run_id = &s
+}
+
+// StageRunID returns the value of the "stage_run_id" field in the mutation.
+func (m *OutboundMailMutation) StageRunID() (r string, exists bool) {
+	v := m.stage_run_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStageRunID returns the old "stage_run_id" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldStageRunID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStageRunID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStageRunID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStageRunID: %w", err)
+	}
+	return oldValue.StageRunID, nil
+}
+
+// ResetStageRunID resets all changes to the "stage_run_id" field.
+func (m *OutboundMailMutation) ResetStageRunID() {
+	m.stage_run_id = nil
+}
+
+// SetResourceID sets the "resource_id" field.
+func (m *OutboundMailMutation) SetResourceID(s string) {
+	m.resource_id = &s
+}
+
+// ResourceID returns the value of the "resource_id" field in the mutation.
+func (m *OutboundMailMutation) ResourceID() (r string, exists bool) {
+	v := m.resource_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResourceID returns the old "resource_id" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldResourceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResourceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResourceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResourceID: %w", err)
+	}
+	return oldValue.ResourceID, nil
+}
+
+// ResetResourceID resets all changes to the "resource_id" field.
+func (m *OutboundMailMutation) ResetResourceID() {
+	m.resource_id = nil
+}
+
+// SetDraftRef sets the "draft_ref" field.
+func (m *OutboundMailMutation) SetDraftRef(value map[string]interface{}) {
+	m.draft_ref = &value
+}
+
+// DraftRef returns the value of the "draft_ref" field in the mutation.
+func (m *OutboundMailMutation) DraftRef() (r map[string]interface{}, exists bool) {
+	v := m.draft_ref
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDraftRef returns the old "draft_ref" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldDraftRef(ctx context.Context) (v map[string]interface{}, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDraftRef is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDraftRef requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDraftRef: %w", err)
+	}
+	return oldValue.DraftRef, nil
+}
+
+// ResetDraftRef resets all changes to the "draft_ref" field.
+func (m *OutboundMailMutation) ResetDraftRef() {
+	m.draft_ref = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *OutboundMailMutation) SetStatus(s string) {
+	m.status = &s
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *OutboundMailMutation) Status() (r string, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldStatus(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *OutboundMailMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetContent sets the "content" field.
+func (m *OutboundMailMutation) SetContent(value map[string]interface{}) {
+	m.content = &value
+}
+
+// Content returns the value of the "content" field in the mutation.
+func (m *OutboundMailMutation) Content() (r map[string]interface{}, exists bool) {
+	v := m.content
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldContent returns the old "content" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldContent(ctx context.Context) (v map[string]interface{}, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldContent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldContent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldContent: %w", err)
+	}
+	return oldValue.Content, nil
+}
+
+// ClearContent clears the value of the "content" field.
+func (m *OutboundMailMutation) ClearContent() {
+	m.content = nil
+	m.clearedFields[outboundmail.FieldContent] = struct{}{}
+}
+
+// ContentCleared returns if the "content" field was cleared in this mutation.
+func (m *OutboundMailMutation) ContentCleared() bool {
+	_, ok := m.clearedFields[outboundmail.FieldContent]
+	return ok
+}
+
+// ResetContent resets all changes to the "content" field.
+func (m *OutboundMailMutation) ResetContent() {
+	m.content = nil
+	delete(m.clearedFields, outboundmail.FieldContent)
+}
+
+// SetContentHash sets the "content_hash" field.
+func (m *OutboundMailMutation) SetContentHash(s string) {
+	m.content_hash = &s
+}
+
+// ContentHash returns the value of the "content_hash" field in the mutation.
+func (m *OutboundMailMutation) ContentHash() (r string, exists bool) {
+	v := m.content_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldContentHash returns the old "content_hash" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldContentHash(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldContentHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldContentHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldContentHash: %w", err)
+	}
+	return oldValue.ContentHash, nil
+}
+
+// ResetContentHash resets all changes to the "content_hash" field.
+func (m *OutboundMailMutation) ResetContentHash() {
+	m.content_hash = nil
+}
+
+// SetHasAttachments sets the "has_attachments" field.
+func (m *OutboundMailMutation) SetHasAttachments(b bool) {
+	m.has_attachments = &b
+}
+
+// HasAttachments returns the value of the "has_attachments" field in the mutation.
+func (m *OutboundMailMutation) HasAttachments() (r bool, exists bool) {
+	v := m.has_attachments
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHasAttachments returns the old "has_attachments" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldHasAttachments(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHasAttachments is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHasAttachments requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHasAttachments: %w", err)
+	}
+	return oldValue.HasAttachments, nil
+}
+
+// ResetHasAttachments resets all changes to the "has_attachments" field.
+func (m *OutboundMailMutation) ResetHasAttachments() {
+	m.has_attachments = nil
+}
+
+// SetIdempotencyKey sets the "idempotency_key" field.
+func (m *OutboundMailMutation) SetIdempotencyKey(s string) {
+	m.idempotency_key = &s
+}
+
+// IdempotencyKey returns the value of the "idempotency_key" field in the mutation.
+func (m *OutboundMailMutation) IdempotencyKey() (r string, exists bool) {
+	v := m.idempotency_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIdempotencyKey returns the old "idempotency_key" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldIdempotencyKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIdempotencyKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIdempotencyKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIdempotencyKey: %w", err)
+	}
+	return oldValue.IdempotencyKey, nil
+}
+
+// ResetIdempotencyKey resets all changes to the "idempotency_key" field.
+func (m *OutboundMailMutation) ResetIdempotencyKey() {
+	m.idempotency_key = nil
+}
+
+// SetRequestedAt sets the "requested_at" field.
+func (m *OutboundMailMutation) SetRequestedAt(t time.Time) {
+	m.requested_at = &t
+}
+
+// RequestedAt returns the value of the "requested_at" field in the mutation.
+func (m *OutboundMailMutation) RequestedAt() (r time.Time, exists bool) {
+	v := m.requested_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRequestedAt returns the old "requested_at" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldRequestedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRequestedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRequestedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRequestedAt: %w", err)
+	}
+	return oldValue.RequestedAt, nil
+}
+
+// ResetRequestedAt resets all changes to the "requested_at" field.
+func (m *OutboundMailMutation) ResetRequestedAt() {
+	m.requested_at = nil
+}
+
+// SetDecidedAt sets the "decided_at" field.
+func (m *OutboundMailMutation) SetDecidedAt(t time.Time) {
+	m.decided_at = &t
+}
+
+// DecidedAt returns the value of the "decided_at" field in the mutation.
+func (m *OutboundMailMutation) DecidedAt() (r time.Time, exists bool) {
+	v := m.decided_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDecidedAt returns the old "decided_at" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldDecidedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDecidedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDecidedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDecidedAt: %w", err)
+	}
+	return oldValue.DecidedAt, nil
+}
+
+// ClearDecidedAt clears the value of the "decided_at" field.
+func (m *OutboundMailMutation) ClearDecidedAt() {
+	m.decided_at = nil
+	m.clearedFields[outboundmail.FieldDecidedAt] = struct{}{}
+}
+
+// DecidedAtCleared returns if the "decided_at" field was cleared in this mutation.
+func (m *OutboundMailMutation) DecidedAtCleared() bool {
+	_, ok := m.clearedFields[outboundmail.FieldDecidedAt]
+	return ok
+}
+
+// ResetDecidedAt resets all changes to the "decided_at" field.
+func (m *OutboundMailMutation) ResetDecidedAt() {
+	m.decided_at = nil
+	delete(m.clearedFields, outboundmail.FieldDecidedAt)
+}
+
+// SetDecidedBy sets the "decided_by" field.
+func (m *OutboundMailMutation) SetDecidedBy(s string) {
+	m.decided_by = &s
+}
+
+// DecidedBy returns the value of the "decided_by" field in the mutation.
+func (m *OutboundMailMutation) DecidedBy() (r string, exists bool) {
+	v := m.decided_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDecidedBy returns the old "decided_by" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldDecidedBy(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDecidedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDecidedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDecidedBy: %w", err)
+	}
+	return oldValue.DecidedBy, nil
+}
+
+// ClearDecidedBy clears the value of the "decided_by" field.
+func (m *OutboundMailMutation) ClearDecidedBy() {
+	m.decided_by = nil
+	m.clearedFields[outboundmail.FieldDecidedBy] = struct{}{}
+}
+
+// DecidedByCleared returns if the "decided_by" field was cleared in this mutation.
+func (m *OutboundMailMutation) DecidedByCleared() bool {
+	_, ok := m.clearedFields[outboundmail.FieldDecidedBy]
+	return ok
+}
+
+// ResetDecidedBy resets all changes to the "decided_by" field.
+func (m *OutboundMailMutation) ResetDecidedBy() {
+	m.decided_by = nil
+	delete(m.clearedFields, outboundmail.FieldDecidedBy)
+}
+
+// SetNote sets the "note" field.
+func (m *OutboundMailMutation) SetNote(s string) {
+	m.note = &s
+}
+
+// Note returns the value of the "note" field in the mutation.
+func (m *OutboundMailMutation) Note() (r string, exists bool) {
+	v := m.note
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNote returns the old "note" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldNote(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNote is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNote requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNote: %w", err)
+	}
+	return oldValue.Note, nil
+}
+
+// ClearNote clears the value of the "note" field.
+func (m *OutboundMailMutation) ClearNote() {
+	m.note = nil
+	m.clearedFields[outboundmail.FieldNote] = struct{}{}
+}
+
+// NoteCleared returns if the "note" field was cleared in this mutation.
+func (m *OutboundMailMutation) NoteCleared() bool {
+	_, ok := m.clearedFields[outboundmail.FieldNote]
+	return ok
+}
+
+// ResetNote resets all changes to the "note" field.
+func (m *OutboundMailMutation) ResetNote() {
+	m.note = nil
+	delete(m.clearedFields, outboundmail.FieldNote)
+}
+
+// SetSentMessageID sets the "sent_message_id" field.
+func (m *OutboundMailMutation) SetSentMessageID(s string) {
+	m.sent_message_id = &s
+}
+
+// SentMessageID returns the value of the "sent_message_id" field in the mutation.
+func (m *OutboundMailMutation) SentMessageID() (r string, exists bool) {
+	v := m.sent_message_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSentMessageID returns the old "sent_message_id" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldSentMessageID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSentMessageID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSentMessageID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSentMessageID: %w", err)
+	}
+	return oldValue.SentMessageID, nil
+}
+
+// ClearSentMessageID clears the value of the "sent_message_id" field.
+func (m *OutboundMailMutation) ClearSentMessageID() {
+	m.sent_message_id = nil
+	m.clearedFields[outboundmail.FieldSentMessageID] = struct{}{}
+}
+
+// SentMessageIDCleared returns if the "sent_message_id" field was cleared in this mutation.
+func (m *OutboundMailMutation) SentMessageIDCleared() bool {
+	_, ok := m.clearedFields[outboundmail.FieldSentMessageID]
+	return ok
+}
+
+// ResetSentMessageID resets all changes to the "sent_message_id" field.
+func (m *OutboundMailMutation) ResetSentMessageID() {
+	m.sent_message_id = nil
+	delete(m.clearedFields, outboundmail.FieldSentMessageID)
+}
+
+// SetError sets the "error" field.
+func (m *OutboundMailMutation) SetError(s string) {
+	m.error = &s
+}
+
+// Error returns the value of the "error" field in the mutation.
+func (m *OutboundMailMutation) Error() (r string, exists bool) {
+	v := m.error
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldError returns the old "error" field's value of the OutboundMail entity.
+// If the OutboundMail object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboundMailMutation) OldError(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldError is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldError requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldError: %w", err)
+	}
+	return oldValue.Error, nil
+}
+
+// ResetError resets all changes to the "error" field.
+func (m *OutboundMailMutation) ResetError() {
+	m.error = nil
+}
+
+// Where appends a list predicates to the OutboundMailMutation builder.
+func (m *OutboundMailMutation) Where(ps ...predicate.OutboundMail) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the OutboundMailMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *OutboundMailMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.OutboundMail, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *OutboundMailMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *OutboundMailMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (OutboundMail).
+func (m *OutboundMailMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *OutboundMailMutation) Fields() []string {
+	fields := make([]string, 0, 15)
+	if m.task_id != nil {
+		fields = append(fields, outboundmail.FieldTaskID)
+	}
+	if m.stage_run_id != nil {
+		fields = append(fields, outboundmail.FieldStageRunID)
+	}
+	if m.resource_id != nil {
+		fields = append(fields, outboundmail.FieldResourceID)
+	}
+	if m.draft_ref != nil {
+		fields = append(fields, outboundmail.FieldDraftRef)
+	}
+	if m.status != nil {
+		fields = append(fields, outboundmail.FieldStatus)
+	}
+	if m.content != nil {
+		fields = append(fields, outboundmail.FieldContent)
+	}
+	if m.content_hash != nil {
+		fields = append(fields, outboundmail.FieldContentHash)
+	}
+	if m.has_attachments != nil {
+		fields = append(fields, outboundmail.FieldHasAttachments)
+	}
+	if m.idempotency_key != nil {
+		fields = append(fields, outboundmail.FieldIdempotencyKey)
+	}
+	if m.requested_at != nil {
+		fields = append(fields, outboundmail.FieldRequestedAt)
+	}
+	if m.decided_at != nil {
+		fields = append(fields, outboundmail.FieldDecidedAt)
+	}
+	if m.decided_by != nil {
+		fields = append(fields, outboundmail.FieldDecidedBy)
+	}
+	if m.note != nil {
+		fields = append(fields, outboundmail.FieldNote)
+	}
+	if m.sent_message_id != nil {
+		fields = append(fields, outboundmail.FieldSentMessageID)
+	}
+	if m.error != nil {
+		fields = append(fields, outboundmail.FieldError)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *OutboundMailMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case outboundmail.FieldTaskID:
+		return m.TaskID()
+	case outboundmail.FieldStageRunID:
+		return m.StageRunID()
+	case outboundmail.FieldResourceID:
+		return m.ResourceID()
+	case outboundmail.FieldDraftRef:
+		return m.DraftRef()
+	case outboundmail.FieldStatus:
+		return m.Status()
+	case outboundmail.FieldContent:
+		return m.Content()
+	case outboundmail.FieldContentHash:
+		return m.ContentHash()
+	case outboundmail.FieldHasAttachments:
+		return m.HasAttachments()
+	case outboundmail.FieldIdempotencyKey:
+		return m.IdempotencyKey()
+	case outboundmail.FieldRequestedAt:
+		return m.RequestedAt()
+	case outboundmail.FieldDecidedAt:
+		return m.DecidedAt()
+	case outboundmail.FieldDecidedBy:
+		return m.DecidedBy()
+	case outboundmail.FieldNote:
+		return m.Note()
+	case outboundmail.FieldSentMessageID:
+		return m.SentMessageID()
+	case outboundmail.FieldError:
+		return m.Error()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *OutboundMailMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case outboundmail.FieldTaskID:
+		return m.OldTaskID(ctx)
+	case outboundmail.FieldStageRunID:
+		return m.OldStageRunID(ctx)
+	case outboundmail.FieldResourceID:
+		return m.OldResourceID(ctx)
+	case outboundmail.FieldDraftRef:
+		return m.OldDraftRef(ctx)
+	case outboundmail.FieldStatus:
+		return m.OldStatus(ctx)
+	case outboundmail.FieldContent:
+		return m.OldContent(ctx)
+	case outboundmail.FieldContentHash:
+		return m.OldContentHash(ctx)
+	case outboundmail.FieldHasAttachments:
+		return m.OldHasAttachments(ctx)
+	case outboundmail.FieldIdempotencyKey:
+		return m.OldIdempotencyKey(ctx)
+	case outboundmail.FieldRequestedAt:
+		return m.OldRequestedAt(ctx)
+	case outboundmail.FieldDecidedAt:
+		return m.OldDecidedAt(ctx)
+	case outboundmail.FieldDecidedBy:
+		return m.OldDecidedBy(ctx)
+	case outboundmail.FieldNote:
+		return m.OldNote(ctx)
+	case outboundmail.FieldSentMessageID:
+		return m.OldSentMessageID(ctx)
+	case outboundmail.FieldError:
+		return m.OldError(ctx)
+	}
+	return nil, fmt.Errorf("unknown OutboundMail field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *OutboundMailMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case outboundmail.FieldTaskID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTaskID(v)
+		return nil
+	case outboundmail.FieldStageRunID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStageRunID(v)
+		return nil
+	case outboundmail.FieldResourceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResourceID(v)
+		return nil
+	case outboundmail.FieldDraftRef:
+		v, ok := value.(map[string]interface{})
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDraftRef(v)
+		return nil
+	case outboundmail.FieldStatus:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case outboundmail.FieldContent:
+		v, ok := value.(map[string]interface{})
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetContent(v)
+		return nil
+	case outboundmail.FieldContentHash:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetContentHash(v)
+		return nil
+	case outboundmail.FieldHasAttachments:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHasAttachments(v)
+		return nil
+	case outboundmail.FieldIdempotencyKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIdempotencyKey(v)
+		return nil
+	case outboundmail.FieldRequestedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRequestedAt(v)
+		return nil
+	case outboundmail.FieldDecidedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDecidedAt(v)
+		return nil
+	case outboundmail.FieldDecidedBy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDecidedBy(v)
+		return nil
+	case outboundmail.FieldNote:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNote(v)
+		return nil
+	case outboundmail.FieldSentMessageID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSentMessageID(v)
+		return nil
+	case outboundmail.FieldError:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetError(v)
+		return nil
+	}
+	return fmt.Errorf("unknown OutboundMail field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *OutboundMailMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *OutboundMailMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *OutboundMailMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown OutboundMail numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *OutboundMailMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(outboundmail.FieldContent) {
+		fields = append(fields, outboundmail.FieldContent)
+	}
+	if m.FieldCleared(outboundmail.FieldDecidedAt) {
+		fields = append(fields, outboundmail.FieldDecidedAt)
+	}
+	if m.FieldCleared(outboundmail.FieldDecidedBy) {
+		fields = append(fields, outboundmail.FieldDecidedBy)
+	}
+	if m.FieldCleared(outboundmail.FieldNote) {
+		fields = append(fields, outboundmail.FieldNote)
+	}
+	if m.FieldCleared(outboundmail.FieldSentMessageID) {
+		fields = append(fields, outboundmail.FieldSentMessageID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *OutboundMailMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *OutboundMailMutation) ClearField(name string) error {
+	switch name {
+	case outboundmail.FieldContent:
+		m.ClearContent()
+		return nil
+	case outboundmail.FieldDecidedAt:
+		m.ClearDecidedAt()
+		return nil
+	case outboundmail.FieldDecidedBy:
+		m.ClearDecidedBy()
+		return nil
+	case outboundmail.FieldNote:
+		m.ClearNote()
+		return nil
+	case outboundmail.FieldSentMessageID:
+		m.ClearSentMessageID()
+		return nil
+	}
+	return fmt.Errorf("unknown OutboundMail nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *OutboundMailMutation) ResetField(name string) error {
+	switch name {
+	case outboundmail.FieldTaskID:
+		m.ResetTaskID()
+		return nil
+	case outboundmail.FieldStageRunID:
+		m.ResetStageRunID()
+		return nil
+	case outboundmail.FieldResourceID:
+		m.ResetResourceID()
+		return nil
+	case outboundmail.FieldDraftRef:
+		m.ResetDraftRef()
+		return nil
+	case outboundmail.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case outboundmail.FieldContent:
+		m.ResetContent()
+		return nil
+	case outboundmail.FieldContentHash:
+		m.ResetContentHash()
+		return nil
+	case outboundmail.FieldHasAttachments:
+		m.ResetHasAttachments()
+		return nil
+	case outboundmail.FieldIdempotencyKey:
+		m.ResetIdempotencyKey()
+		return nil
+	case outboundmail.FieldRequestedAt:
+		m.ResetRequestedAt()
+		return nil
+	case outboundmail.FieldDecidedAt:
+		m.ResetDecidedAt()
+		return nil
+	case outboundmail.FieldDecidedBy:
+		m.ResetDecidedBy()
+		return nil
+	case outboundmail.FieldNote:
+		m.ResetNote()
+		return nil
+	case outboundmail.FieldSentMessageID:
+		m.ResetSentMessageID()
+		return nil
+	case outboundmail.FieldError:
+		m.ResetError()
+		return nil
+	}
+	return fmt.Errorf("unknown OutboundMail field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *OutboundMailMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *OutboundMailMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *OutboundMailMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *OutboundMailMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *OutboundMailMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *OutboundMailMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *OutboundMailMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown OutboundMail unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *OutboundMailMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown OutboundMail edge %s", name)
 }
 
 // PermissionPresetMutation represents an operation that mutates the PermissionPreset nodes in the graph.

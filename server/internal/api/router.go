@@ -41,6 +41,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/api/notifications"
 	apiobsidian "github.com/lx-wnk/kontor/server/internal/api/obsidian"
 	"github.com/lx-wnk/kontor/server/internal/api/onboarding"
+	"github.com/lx-wnk/kontor/server/internal/api/outboundmail"
 	planapi "github.com/lx-wnk/kontor/server/internal/api/plan"
 	apiplugins "github.com/lx-wnk/kontor/server/internal/api/plugins"
 	"github.com/lx-wnk/kontor/server/internal/api/presets"
@@ -220,6 +221,7 @@ type RouterDeps struct {
 	MCPHandler             http.Handler
 	ChannelReply           *agents.ChannelReplyHandler
 	ChannelStageOutput     *agents.ChannelStageOutputHandler
+	OutboundMailHandler    *outboundmail.Handler
 	PermissionPresetRepo   repo.PermissionPresetRepo
 	GrantsHandler          *grants.Handler
 	PluginRegistry         *plugin.Registry
@@ -507,6 +509,10 @@ func NewRouter(deps RouterDeps) http.Handler {
 			deps.ApplicationsHandler.Mount(r)
 		}
 
+		if deps.OutboundMailHandler != nil {
+			deps.OutboundMailHandler.Mount(r)
+		}
+
 		// Obsidian's manual index trigger stays session-authenticated like
 		// every other write path in this group, same as grants above: it
 		// runs a real write into the memory store, never mounted in the
@@ -655,7 +661,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 		r.Get("/api/hooks/pending", hooksHandler.Pending)
 		r.Post("/api/hooks/respond", hooksHandler.Respond)
 		// The routes that release a tool call a human was asked about, and those that
-		// merge, publish or remove a task's work. Without a login, loopback and an
+		// merge, publish or remove a task's work or send its mail. Without a login, loopback and an
 		// Origin header any process can set would be all that guards them, and an
 		// agent could approve itself; pairing.Handler.Require closes that.
 		pairingHandler := pairing.NewHandler(deps.Pairing, !deps.Config.BypassAuth)
@@ -668,6 +674,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 		}
 		if deps.TaskHandler != nil {
 			deps.TaskHandler.MountLanding(answers)
+		}
+		if deps.OutboundMailHandler != nil {
+			deps.OutboundMailHandler.MountDecisions(answers)
 		}
 		// Writes the caller's own ~/.claude/settings.json, the same thing
 		// `kontor hooks install` does; the global same-origin check applies.
@@ -719,6 +728,16 @@ func NewRouter(deps RouterDeps) http.Handler {
 			r.Use(authRateLimiter)
 			r.Use(mcp.McpAuthMiddleware(deps.ApiKeyRepo))
 			deps.TaskHandler.MountAgentIngress(r)
+		})
+	}
+
+	// Outbound-mail request ingress — bearer token auth via api_keys (MCP token),
+	// same auth model as agent-ingress above.
+	if deps.OutboundMailHandler != nil && deps.ApiKeyRepo != nil {
+		r.Group(func(r chi.Router) {
+			r.Use(authRateLimiter)
+			r.Use(mcp.McpAuthMiddleware(deps.ApiKeyRepo))
+			deps.OutboundMailHandler.MountIngress(r)
 		})
 	}
 
