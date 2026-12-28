@@ -12,7 +12,7 @@ Mach-O binary for local dev smoke-testing only — not something you'd hand to a
 | Tool | Install | Needed for |
 |------|---------|-------------|
 | Xcode command-line tools | `xcode-select --install` | both dev build and packaging |
-| wails CLI, the version `desktop/go.mod` pins (v2.17.2) | `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2` | `task desktop:dist`, `task desktop:release` |
+| wails CLI, the version `desktop/go.mod` pins (v2.17.4) | `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4` | `task desktop:dist`, `task desktop:release` |
 | `hdiutil` | pre-installed on macOS | `task desktop:dmg` |
 
 Run `wails doctor` after installing the CLI to confirm your toolchain is ready.

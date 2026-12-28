@@ -33,6 +33,7 @@ func defaultUpstream(called *atomic.Bool) http.HandlerFunc {
 			_ = json.NewEncoder(w).Encode([]map[string]any{{
 				"number": 42, "title": "t", "html_url": "u", "draft": false,
 				"updated_at": "2026-09-01T10:00:00Z", "user": map[string]any{"login": "lx-wnk"},
+				"created_at": "2026-08-15T10:00:00Z",
 			}})
 		case strings.HasSuffix(r.URL.Path, "/merge"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"merged": true, "sha": "deadbeef"})
@@ -255,7 +256,8 @@ func summaryPullFixture(number int, title, sha string) map[string]any {
 	return map[string]any{
 		"number": number, "title": title, "html_url": "https://example.test/" + title, "draft": false,
 		"updated_at": "2026-09-01T10:00:00Z", "user": map[string]any{"login": "lx-wnk"},
-		"head": map[string]any{"sha": sha},
+		"created_at": "2026-08-15T10:00:00Z",
+		"head":       map[string]any{"sha": sha},
 	}
 }
 
@@ -354,6 +356,109 @@ func TestSummaryChecksLookupFailureDoesNotBlankThePullRequest(t *testing.T) {
 	}
 	require.Equal(t, "none", byNumber[2], "a failed check-run lookup must read as 'none', not an error")
 	require.Equal(t, "success", byNumber[1], "the other pull request's checks must be unaffected")
+}
+
+func TestSummaryCarriesCreatedAt(t *testing.T) {
+	h, grants, ctx := newEnvWithUpstream(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/pulls"):
+			_ = json.NewEncoder(w).Encode([]map[string]any{{
+				"number": 42, "title": "t", "html_url": "u", "draft": false,
+				"updated_at": "2026-09-01T10:00:00Z",
+				"created_at": "2026-08-15T10:00:00Z",
+				"user":       map[string]any{"login": "lx-wnk"},
+			}})
+		case strings.HasSuffix(r.URL.Path, "/search/issues"):
+			q := r.URL.Query().Get("q")
+			if strings.Contains(q, "is:issue") && strings.Contains(q, "involves") {
+				searchItems(w, r, []map[string]any{{
+					"number": 7, "title": "Bug",
+					"html_url":       "https://github.com/other/repo/issues/7",
+					"repository_url": "https://api.github.com/repos/other/repo",
+					"updated_at":     "2026-09-01T10:00:00Z",
+					"created_at":     "2026-08-10T10:00:00Z",
+					"user":           map[string]any{"login": "someone"},
+				}})
+				return
+			}
+			searchItems(w, r, nil)
+		default:
+			_ = json.NewEncoder(w).Encode(map[string]any{})
+		}
+	})
+	allowGlobally(t, grants, ctx, githubapp.CapabilityRead)
+	rec := do(t, h, http.MethodGet, "/api/github/summary", "")
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+	var body struct {
+		Repos []struct {
+			PullRequests []struct {
+				CreatedAt string `json:"createdAt"`
+			} `json:"pullRequests"`
+			Issues []struct {
+				CreatedAt string `json:"createdAt"`
+			} `json:"issues"`
+		} `json:"repos"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	require.NotEmpty(t, body.Repos)
+	require.Len(t, body.Repos[0].PullRequests, 1)
+	require.Contains(t, body.Repos[0].PullRequests[0].CreatedAt, "2026-08-15")
+
+	// Find the repo with issues
+	for _, repo := range body.Repos {
+		if len(repo.Issues) > 0 {
+			require.Contains(t, repo.Issues[0].CreatedAt, "2026-08-10")
+			return
+		}
+	}
+	t.Fatal("expected at least one repo with issues")
+}
+
+// A pull request only the search found takes a different merge path than a
+// watched repository's own list.
+func TestSummaryCarriesCreatedAtForASearchOnlyPullRequest(t *testing.T) {
+	h, grants, ctx := newEnvWithConfig(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/search/issues") {
+			searchItems(w, r, []map[string]any{{
+				"number": 9, "title": "Elsewhere",
+				"repository_url": "https://api.github.com/repos/other/repo",
+				"created_at":     "2026-08-12T10:00:00Z",
+			}}, "is:pr")
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{})
+	}, githubapp.Config{})
+	allowGlobally(t, grants, ctx, githubapp.CapabilityRead)
+	rec := do(t, h, http.MethodGet, "/api/github/summary", "")
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Contains(t, rec.Body.String(), `"createdAt":"2026-08-12T10:00:00Z"`)
+}
+
+// A missing date sent as year 0001 would sort first under "created, oldest first".
+func TestSummaryOmitsAMissingCreatedAt(t *testing.T) {
+	hit := func(number int) map[string]any {
+		return map[string]any{"number": number, "repository_url": "https://api.github.com/repos/other/repo"}
+	}
+	h, grants, ctx := newEnvWithUpstream(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/pulls"):
+			_ = json.NewEncoder(w).Encode([]map[string]any{{"number": 42}})
+		case r.URL.Path == "/search/issues" && strings.Contains(r.URL.Query().Get("q"), "is:pr"):
+			searchItems(w, r, []map[string]any{hit(9)})
+		case r.URL.Path == "/search/issues":
+			searchItems(w, r, []map[string]any{hit(7)})
+		default:
+			_ = json.NewEncoder(w).Encode(map[string]any{})
+		}
+	})
+	allowGlobally(t, grants, ctx, githubapp.CapabilityRead)
+	rec := do(t, h, http.MethodGet, "/api/github/summary", "")
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	for _, number := range []string{`"number":42`, `"number":9`, `"number":7`} {
+		require.Contains(t, rec.Body.String(), number)
+	}
+	require.NotContains(t, rec.Body.String(), `"createdAt"`)
 }
 
 // searchItems answers /search/issues with items only for a query containing

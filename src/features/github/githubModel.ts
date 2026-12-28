@@ -19,6 +19,7 @@ export interface GitHubItem {
   author: string
   url: string
   updatedAt: string
+  createdAt?: string
   involvement: Involvement[]
   checks?: GitHubChecks
   reviewState: GitHubReviewState
@@ -28,13 +29,13 @@ export function flattenItems(repos: GitHubRepoSummary[]): GitHubItem[] {
   const out: GitHubItem[] = []
   for (const r of repos) {
     for (const p of r.pullRequests) {
-      out.push({ id: `${r.repo}#${p.number}`, type: 'pr', repo: r.repo, number: p.number, title: p.title, author: p.author, url: p.url, updatedAt: p.updatedAt, involvement: p.involvement ?? [], checks: p.checks, reviewState: p.reviewState ?? null })
+      out.push({ id: `${r.repo}#${p.number}`, type: 'pr', repo: r.repo, number: p.number, title: p.title, author: p.author, url: p.url, updatedAt: p.updatedAt, createdAt: p.createdAt, involvement: p.involvement ?? [], checks: p.checks, reviewState: p.reviewState ?? null })
     }
     for (const i of r.issues ?? []) {
-      out.push({ id: `${r.repo}#${i.number}i`, type: 'issue', repo: r.repo, number: i.number, title: i.title, author: i.author, url: i.url, updatedAt: i.updatedAt, involvement: i.involvement ?? [], reviewState: null })
+      out.push({ id: `${r.repo}#${i.number}i`, type: 'issue', repo: r.repo, number: i.number, title: i.title, author: i.author, url: i.url, updatedAt: i.updatedAt, createdAt: i.createdAt, involvement: i.involvement ?? [], reviewState: null })
     }
   }
-  return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return out
 }
 
 export function matchesFilter(item: GitHubItem, filter: GitHubFilter): boolean {
@@ -81,6 +82,56 @@ export function reviewPill(item: GitHubItem): Pill | null {
     case 'review_required': return { tone: 'idle', text: 'Awaiting review' }
     default: return null
   }
+}
+
+export type GHSort = 'updated-desc' | 'updated-asc' | 'created-desc' | 'created-asc'
+
+export const GH_SORT_OPTIONS: { value: GHSort, label: string }[] = [
+  { value: 'updated-desc', label: 'Updated (newest)' },
+  { value: 'updated-asc', label: 'Updated (oldest)' },
+  { value: 'created-desc', label: 'Created (newest)' },
+  { value: 'created-asc', label: 'Created (oldest)' },
+]
+
+export function sortItems(items: GitHubItem[], sort: GHSort): GitHubItem[] {
+  const copy = [...items]
+  switch (sort) {
+    case 'updated-desc': return copy.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    case 'updated-asc': return copy.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+    case 'created-desc': return copy.sort((a, b) => {
+      if (!a.createdAt && !b.createdAt)
+        return 0
+      if (!a.createdAt)
+        return 1
+      if (!b.createdAt)
+        return -1
+      return b.createdAt.localeCompare(a.createdAt)
+    })
+    case 'created-asc': return copy.sort((a, b) => {
+      if (!a.createdAt && !b.createdAt)
+        return 0
+      if (!a.createdAt)
+        return 1
+      if (!b.createdAt)
+        return -1
+      return a.createdAt.localeCompare(b.createdAt)
+    })
+  }
+}
+
+export function groupByRepo(items: GitHubItem[]): { repo: string, items: GitHubItem[] }[] {
+  const groups: { repo: string, items: GitHubItem[] }[] = []
+  const index = new Map<string, number>()
+  for (const item of items) {
+    let idx = index.get(item.repo)
+    if (idx === undefined) {
+      idx = groups.length
+      index.set(item.repo, idx)
+      groups.push({ repo: item.repo, items: [] })
+    }
+    groups[idx].items.push(item)
+  }
+  return groups
 }
 
 export function excludeEntries(raw: string): string[] {
