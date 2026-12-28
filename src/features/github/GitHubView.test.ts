@@ -75,6 +75,79 @@ describe('gitHubView', () => {
     expect(summaryCalls).toHaveLength(1)
   })
 
+  it('defaults to updated-newest sort order', async () => {
+    const w = await mountView()
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    const rows = w.findAll('li.gh-row')
+    expect(rows[0].text()).toContain('Noisy PR')
+    expect(rows[1].text()).toContain('Mine PR')
+  })
+
+  it('persists sort order to localStorage', async () => {
+    const w = await mountView()
+    // The AppSelect v-model updates sortOrder which persists via watch
+    expect(localStorage.getItem('github.sort')).toBeNull()
+    // Simulate changing sort by directly accessing the component
+    const select = w.findComponent({ name: 'AppSelect' })
+    select.vm.$emit('update:modelValue', 'updated-asc')
+    await flushPromises()
+    expect(localStorage.getItem('github.sort')).toBe('updated-asc')
+  })
+
+  it('persists grouped toggle to localStorage', async () => {
+    const w = await mountView()
+    expect(localStorage.getItem('github.grouped')).toBeNull()
+    await w.get('[data-testid="github-group-toggle"]').trigger('click')
+    expect(localStorage.getItem('github.grouped')).toBe('true')
+  })
+
+  it('shows group headings when grouped is on', async () => {
+    const w = await mountView()
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    expect(w.findAll('[data-testid="github-group-heading"]')).toHaveLength(0)
+    await w.get('[data-testid="github-group-toggle"]').trigger('click')
+    expect(w.findAll('[data-testid="github-group-heading"]').length).toBeGreaterThan(0)
+  })
+
+  it('removes group headings when grouped is toggled off', async () => {
+    const w = await mountView()
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    await w.get('[data-testid="github-group-toggle"]').trigger('click')
+    expect(w.findAll('[data-testid="github-group-heading"]').length).toBeGreaterThan(0)
+    await w.get('[data-testid="github-group-toggle"]').trigger('click')
+    expect(w.findAll('[data-testid="github-group-heading"]')).toHaveLength(0)
+  })
+
+  it('restores the stored sort order', async () => {
+    localStorage.setItem('github.sort', 'updated-asc')
+    const w = await mountView()
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    const rows = w.findAll('li.gh-row')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].text()).toContain('Mine PR')
+    expect(rows[1].text()).toContain('Noisy PR')
+  })
+
+  it('restores the stored grouping', async () => {
+    localStorage.setItem('github.grouped', 'true')
+    const w = await mountView()
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    expect(w.findAll('[data-testid="github-group-heading"]').map(h => h.text())).toEqual(['noisy/app', 'mine/app'])
+  })
+
+  it('falls back to updated-newest and ungrouped for invalid localStorage values', async () => {
+    localStorage.setItem('github.sort', 'invalid-sort')
+    localStorage.setItem('github.grouped', 'invalid')
+    const w = await mountView()
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    // The fixture already arrives newest first, so the row order alone proves nothing.
+    expect(w.findComponent({ name: 'AppSelect' }).props('modelValue')).toBe('updated-desc')
+    const rows = w.findAll('li.gh-row')
+    expect(rows[0].text()).toContain('Noisy PR')
+    expect(rows[1].text()).toContain('Mine PR')
+    expect(w.findAll('[data-testid="github-group-heading"]')).toHaveLength(0)
+  })
+
   it('keeps the first Undo when a second exclude follows, and keeps the bar when restoring fails', async () => {
     const w = await mountView()
     // the first exclude removes noisy/app; the remaining row is mine/app (via All)

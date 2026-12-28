@@ -149,6 +149,7 @@ type pullRequestView struct {
 	URL       string     `json:"url"`
 	Draft     bool       `json:"draft"`
 	UpdatedAt time.Time  `json:"updatedAt"`
+	CreatedAt time.Time  `json:"createdAt,omitzero"`
 	Checks    checksView `json:"checks"`
 	// Involvement is why the pull request is listed, in a fixed order; empty
 	// for one found only through github.repos or a comment.
@@ -165,6 +166,7 @@ type issueView struct {
 	Author      string    `json:"author"`
 	URL         string    `json:"url"`
 	UpdatedAt   time.Time `json:"updatedAt"`
+	CreatedAt   time.Time `json:"createdAt,omitzero"`
 	Involvement []string  `json:"involvement"`
 }
 
@@ -309,7 +311,7 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 		if key := itemKey(ip.Repo, ip.Number); !seen[key] {
 			seen[key] = true
 			merged = append(merged, summaryCandidate{repo: ip.Repo, pr: githubapp.PullRequest{
-				Number: ip.Number, Title: ip.Title, Author: ip.Author, URL: ip.URL, Draft: ip.Draft, UpdatedAt: ip.UpdatedAt,
+				Number: ip.Number, Title: ip.Title, Author: ip.Author, URL: ip.URL, Draft: ip.Draft, UpdatedAt: ip.UpdatedAt, CreatedAt: ip.CreatedAt,
 			}})
 		}
 	}
@@ -359,13 +361,13 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 		g := group(m.repo)
 		g.PullRequests = append(g.PullRequests, pullRequestView{
 			Number: m.pr.Number, Title: m.pr.Title, Author: m.pr.Author,
-			URL: m.pr.URL, Draft: m.pr.Draft, UpdatedAt: m.pr.UpdatedAt,
+			URL: m.pr.URL, Draft: m.pr.Draft, UpdatedAt: m.pr.UpdatedAt, CreatedAt: m.pr.CreatedAt,
 			Checks: checks[i], Involvement: nonNil(m.involvement), ReviewState: reviews[i],
 		})
 	}
 	for _, it := range issues {
 		g := group(it.Repo)
-		g.Issues = append(g.Issues, issueView{Number: it.Number, Title: it.Title, Author: it.Author, URL: it.URL, UpdatedAt: it.UpdatedAt, Involvement: nonNil(it.Involvement)})
+		g.Issues = append(g.Issues, issueView{Number: it.Number, Title: it.Title, Author: it.Author, URL: it.URL, UpdatedAt: it.UpdatedAt, CreatedAt: it.CreatedAt, Involvement: nonNil(it.Involvement)})
 	}
 
 	out := summaryResponse{Repos: make([]repoSummary, 0, len(order))}

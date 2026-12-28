@@ -1,15 +1,26 @@
 <script setup lang="ts">
-import type { GitHubFilter } from './githubModel'
-import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import type { GHSort, GitHubFilter } from './githubModel'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import { OPEN_SETTINGS } from '@/composables/openTask'
 import { useSettings } from '@/features/settings'
 import { errorMessage } from '@/utils/errorMessage'
-import { addExclude, excludeEntries, filterCounts, GH_FILTERS, matchesFilter } from './githubModel'
+import { addExclude, excludeEntries, filterCounts, GH_FILTERS, GH_SORT_OPTIONS, groupByRepo, matchesFilter, sortItems } from './githubModel'
 import GitHubRow from './GitHubRow.vue'
 import { useGitHubInbox } from './useGitHubInbox'
 
+const LS_SORT = 'github.sort'
+const LS_GROUPED = 'github.grouped'
 const KEY_EXCLUDE = 'github.exclude'
 const UNDO_MS = 8000
+
+function loadSort(): GHSort {
+  const v = localStorage.getItem(LS_SORT)
+  return GH_SORT_OPTIONS.some(o => o.value === v) ? v as GHSort : 'updated-desc'
+}
+function loadGrouped(): boolean {
+  return localStorage.getItem(LS_GROUPED) === 'true'
+}
 
 let undoTimer: ReturnType<typeof setTimeout> | undefined
 const openSettings = inject(OPEN_SETTINGS, undefined)
@@ -17,8 +28,16 @@ const inbox = useGitHubInbox()
 const settings = useSettings()
 
 const filter = ref<GitHubFilter>('review')
+const sortOrder = ref<GHSort>(loadSort())
+const grouped = ref(loadGrouped())
+
+watch(sortOrder, v => localStorage.setItem(LS_SORT, v))
+watch(grouped, v => localStorage.setItem(LS_GROUPED, String(v)))
+
 const counts = computed(() => filterCounts(inbox.items.value))
-const shown = computed(() => inbox.items.value.filter(i => matchesFilter(i, filter.value)))
+const sorted = computed(() => sortItems(inbox.items.value, sortOrder.value))
+const shown = computed(() => sorted.value.filter(i => matchesFilter(i, filter.value)))
+const shownGroups = computed(() => grouped.value ? groupByRepo(shown.value) : null)
 const excluded = computed(() => excludeEntries(settings.items.value.find(s => s.key === KEY_EXCLUDE)?.value ?? '').length)
 
 // What "fresh" means is fixed when the page opens; leaving it is the visit.
@@ -122,6 +141,19 @@ const notice = computed(() => {
       </button>
     </div>
 
+    <div class="gh-controls" data-testid="github-controls">
+      <AppSelect v-model="sortOrder" :options="GH_SORT_OPTIONS" aria-label="Sort" size="compact" data-testid="github-sort" />
+      <button
+        type="button"
+        class="k-btn k-btn--ghost k-btn--sm"
+        :aria-pressed="grouped"
+        data-testid="github-group-toggle"
+        @click="grouped = !grouped"
+      >
+        Group by repository
+      </button>
+    </div>
+
     <p v-if="notice" class="k-notice k-notice--info" role="status" data-testid="github-notice">
       {{ notice }}
     </p>
@@ -139,7 +171,17 @@ const notice = computed(() => {
       </p>
     </div>
     <div v-else class="k-card gh-list">
-      <ul class="gh-rows">
+      <template v-if="shownGroups">
+        <section v-for="g in shownGroups" :key="g.repo" class="gh-group">
+          <h3 class="gh-group__heading" data-testid="github-group-heading">
+            {{ g.repo }}
+          </h3>
+          <ul class="gh-rows">
+            <GitHubRow v-for="item in g.items" :key="item.id" :item="item" :fresh="isFreshRow(item.updatedAt)" @exclude="exclude" />
+          </ul>
+        </section>
+      </template>
+      <ul v-else class="gh-rows">
         <GitHubRow v-for="item in shown" :key="item.id" :item="item" :fresh="isFreshRow(item.updatedAt)" @exclude="exclude" />
       </ul>
     </div>
@@ -157,7 +199,10 @@ const notice = computed(() => {
 .gh-page { width: 100%; display: flex; flex-direction: column; gap: var(--space-24); max-width: 1200px; margin-inline: auto; }
 .gh-head { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
 .gh-chips { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.gh-controls { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
 .gh-list { padding: var(--space-8); }
+.gh-group + .gh-group { margin-top: var(--space-16); }
+.gh-group__heading { font-size: var(--text-sm); font-weight: 600; color: var(--ink-mute); padding: var(--space-4) var(--space-8); }
 .gh-rows { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
 .gh-empty { padding: var(--space-24); text-align: center; }
 .gh-undo { position: fixed; bottom: var(--space-24); left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: var(--space-16); padding: var(--space-8) var(--space-16); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-2); box-shadow: var(--shadow-overlay); }

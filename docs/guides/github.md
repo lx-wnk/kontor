@@ -31,7 +31,9 @@ an agent on this machine can *reach* — an agent with Bash runs as the same OS 
 Once configured, the **GitHub** page (Monitor › GitHub), the Zentrale's GitHub card and the Ops board's GitHub
 tile read open pull requests and issues from `GET /api/github/summary`. The page lists every item with a CI pill
 and a review pill, and five filter chips: Review requested, Your pull requests, Assigned issues, Mentioned and
-All. A row's menu excludes its repository (it writes `github.exclude`, with Undo). The sidebar counts the items
+All. A **Sort** select orders items by last update or creation date, ascending or descending (default: most
+recently updated first). A **Group by repository** toggle collects items under repository headings; both choices
+persist in the browser. A row's menu excludes its repository (it writes `github.exclude`, with Undo). The sidebar counts the items
 updated since you last opened the page (kept in the browser as `github-seen-at`). The server keeps each
 search's hits for 60 seconds, so opening the page and the sidebar count cost one round of searches; **Refresh**
 asks again with `?refresh=1`. The exclude list still applies to every request at once. Searches find what you are involved in (`involves:@me`, plus one per reason: `review-requested:@me`

@@ -51,6 +51,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Concept and plan have their own spawner and model** in the pipeline defaults and in each project, and a button moves one stage or all of them to the newest model of the series they have.
 - After an update that brings newer Claude Code hooks, Kontor offers to update the installed ones.
 - Settings › Integrations › Obsidian shows when the full index last ran and when the notes were last read.
+- **GitHub page: sort and group.** Items can be sorted by last update or creation date, ascending or descending, and optionally grouped by repository. Both choices persist across page loads.
 
 ### Changed
 
@@ -125,6 +126,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - GitHub: an *Exclude* or *Undo* made while the page was still loading no longer shows the rows from before the change, so *Undo* restores the right list; a *Refresh* made during a load is no longer dropped.
 - Fleet: tracking a Remote Control session keeps it under *Remote control*, and the claude.ai and Remote Control list refreshes every 30 seconds while Fleet is open and visible, and when the window regains focus.
 - The Zentrale's *Know-how* card shows a loading line, or the error, until the vault has answered, instead of asking you to connect a vault.
+- **GitHub row menu items have more room.** Long labels no longer clip; the menu scrolls when it exceeds the viewport.
 - Gold marks only what needs you: the GitHub nav count, the sidebar's *Reconnecting…* dot, send errors in needs-you rows, the Ops board's edit refusals and the Ops board GitHub panel's errors (now red) and refusals (now blue) no longer use it, and the triage band's *Needs you* count is gold like every other. Secondary text in needs-you rows uses a stronger ink so it keeps 4.5:1 contrast on the gold card.
 - The hub and the Ops board are called *Hub* and *Ops board* in their labels, tile title and messages, including to screen readers, instead of *Zentrale*, which is the landing page.
 - PRIVACY.md lists every route that reads the Obsidian vault, including the Know-how note route that sends note bodies to the browser.

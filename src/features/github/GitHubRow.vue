@@ -46,7 +46,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
     <div class="k-row__aside">
       <span v-if="ci" class="k-pill" :class="`k-pill--${ci.tone}`" data-testid="github-ci">{{ ci.text }}</span>
       <span v-if="review" class="k-pill" :class="`k-pill--${review.tone}`" data-testid="github-review">{{ review.text }}</span>
-      <div class="gh-menu-root" :data-menu-root="item.id">
+      <div class="gh-menu-root" :class="{ 'is-open': open }" :data-menu-root="item.id">
         <button
           type="button"
           class="k-btn k-btn--ghost k-btn--icon k-btn--sm"
@@ -78,8 +78,9 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
 .gh-title:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
 .is-fresh .gh-title { color: var(--ink); font-weight: 500; }
 .gh-menu-root { position: relative; z-index: 1; }
-.gh-menu { position: absolute; right: 0; top: calc(100% + var(--space-4)); z-index: 20; min-width: 224px; display: flex; flex-direction: column; padding: var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-2); box-shadow: var(--shadow-overlay); }
-.gh-menu__item { display: flex; align-items: center; height: var(--size-control); padding: 0 var(--space-8); border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
+.gh-menu-root.is-open { z-index: 10; }
+.gh-menu { position: absolute; right: 0; top: calc(100% + var(--space-4)); z-index: 20; min-width: 224px; max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; padding: var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-2); box-shadow: var(--shadow-overlay); }
+.gh-menu__item { display: flex; align-items: center; min-height: var(--size-control); height: auto; padding: var(--space-4) var(--space-8); border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; white-space: normal; overflow-wrap: anywhere; }
 .gh-menu__item:hover { background: var(--surface-3); }
 @media (max-width: 720px) {
   .gh-row { grid-template-columns: auto minmax(0, 1fr); }

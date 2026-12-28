@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -83,6 +84,7 @@ func newFakeGitHub(t *testing.T) (*httptest.Server, *http.Request, *bool) {
 			"number": 42, "title": "Add the cockpit", "draft": false,
 			"html_url":   "https://github.com/lx-wnk/kontor/pull/42",
 			"updated_at": "2026-09-01T10:00:00Z",
+			"created_at": "2026-08-15T10:00:00Z",
 			"user":       map[string]any{"login": "lx-wnk"},
 		}})
 	})
@@ -92,6 +94,8 @@ func newFakeGitHub(t *testing.T) (*httptest.Server, *http.Request, *bool) {
 			"number": 7, "title": "Flaky test",
 			"html_url":       "https://github.com/lx-wnk/kontor/issues/7",
 			"repository_url": "https://api.github.com/repos/lx-wnk/kontor",
+			"created_at":     "2026-08-15T10:00:00Z",
+			"updated_at":     "2026-09-01T10:00:00Z",
 		}}})
 	})
 	mux.HandleFunc("/repos/lx-wnk/kontor/issues/42/comments", func(w http.ResponseWriter, r *http.Request) {
@@ -142,6 +146,16 @@ func TestOpenPullRequestsSendsTheTokenAndParsesTheAnswer(t *testing.T) {
 	require.Equal(t, "Bearer ghp_test", last.Header.Get("Authorization"))
 	require.Equal(t, "open", last.URL.Query().Get("state"))
 	require.Equal(t, "5", last.URL.Query().Get("per_page"))
+	require.False(t, prs[0].CreatedAt.IsZero())
+}
+
+func TestOpenPullRequestsParsesCreatedAt(t *testing.T) {
+	ts, _, _ := newFakeGitHub(t)
+	prs, err := newTestClient(t, ts).OpenPullRequests(context.Background(), "lx-wnk/kontor", 5)
+	require.NoError(t, err)
+	require.Len(t, prs, 1)
+	require.Equal(t, 2026, prs[0].CreatedAt.Year())
+	require.Equal(t, time.August, prs[0].CreatedAt.Month())
 }
 
 // TestEveryRepoScopedCallRefusesAnExcludedRepo is D4 at the client level: the
