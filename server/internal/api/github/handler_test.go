@@ -434,6 +434,32 @@ func TestSummaryCarriesCreatedAtForASearchOnlyPullRequest(t *testing.T) {
 	require.Contains(t, rec.Body.String(), `"createdAt":"2026-08-12T10:00:00Z"`)
 }
 
+// A missing date sent as year 0001 would sort first under "created, oldest first".
+func TestSummaryOmitsAMissingCreatedAt(t *testing.T) {
+	hit := func(number int) map[string]any {
+		return map[string]any{"number": number, "repository_url": "https://api.github.com/repos/other/repo"}
+	}
+	h, grants, ctx := newEnvWithUpstream(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/pulls"):
+			_ = json.NewEncoder(w).Encode([]map[string]any{{"number": 42}})
+		case r.URL.Path == "/search/issues" && strings.Contains(r.URL.Query().Get("q"), "is:pr"):
+			searchItems(w, r, []map[string]any{hit(9)})
+		case r.URL.Path == "/search/issues":
+			searchItems(w, r, []map[string]any{hit(7)})
+		default:
+			_ = json.NewEncoder(w).Encode(map[string]any{})
+		}
+	})
+	allowGlobally(t, grants, ctx, githubapp.CapabilityRead)
+	rec := do(t, h, http.MethodGet, "/api/github/summary", "")
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	for _, number := range []string{`"number":42`, `"number":9`, `"number":7`} {
+		require.Contains(t, rec.Body.String(), number)
+	}
+	require.NotContains(t, rec.Body.String(), `"createdAt"`)
+}
+
 // searchItems answers /search/issues with items only for a query containing
 // every one of want, so a test can give the pull-request and the issue searches
 // different answers.
