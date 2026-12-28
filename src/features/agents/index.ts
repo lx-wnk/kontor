@@ -6,6 +6,7 @@ export { default as AgentSessionPane } from './components/AgentSessionPane.vue'
 export const AgentTerminal = defineAsyncComponent(() => import('./components/AgentTerminal.vue'))
 export { default as AgentTerminalModal } from './components/AgentTerminalModal.vue'
 export { default as AgentTriageBand } from './components/AgentTriageBand.vue'
+export type { TrackedMessage } from './composables/deliveryState'
 export { useAgentIdentity } from './composables/useAgentIdentity'
 export * from './composables/useAgents'
 export { useCapabilityDecisions } from '@/composables/useCapabilityDecisions'

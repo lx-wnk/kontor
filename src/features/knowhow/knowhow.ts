@@ -38,12 +38,13 @@ export function folderChips(notes: readonly GraphNote[]): FolderChip[] {
   return [{ id: null, label: 'All notes', count: notes.length }, ...folders]
 }
 
-export function filterNotes<N extends GraphNote>(notes: readonly N[], folder: string | null, query: string): N[] {
+/** Notes whose title or path matches come first, then those in `inText`, which the server found by their text. */
+export function filterNotes<N extends GraphNote>(notes: readonly N[], folder: string | null, query: string, inText?: ReadonlyMap<string, string>): N[] {
   const q = query.trim().toLowerCase()
+  const named = (n: N) => !q || n.title.toLowerCase().includes(q) || n.path.toLowerCase().includes(q)
   return notes
-    .filter(n => (folder === null || topFolder(n.path) === folder)
-      && (!q || n.title.toLowerCase().includes(q) || n.path.toLowerCase().includes(q)))
-    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    .filter(n => (folder === null || topFolder(n.path) === folder) && (named(n) || inText?.has(n.path)))
+    .sort((a, b) => Number(named(b)) - Number(named(a)) || b.mtimeMs - a.mtimeMs)
 }
 
 /** One entry per session: a write wins over a read; writers first, then newest. */

@@ -1,3 +1,9 @@
+<script setup lang="ts">
+import { useKontorDock } from '@/composables/kontorDock'
+
+const { width: dockWidth } = useKontorDock()
+</script>
+
 <template>
   <div class="h-dvh flex flex-col bg-[var(--bg)] text-[var(--ink)] font-sans">
     <a
@@ -15,7 +21,7 @@
         </main>
       </div>
       <!-- Only shown while the slot holds an element: a closed dock renders a comment node. -->
-      <div class="shell-dock" data-testid="shell-dock">
+      <div class="shell-dock" data-testid="shell-dock" :style="{ '--dock-w': `${dockWidth}px` }">
         <slot name="dock" />
       </div>
     </div>
@@ -30,7 +36,7 @@
   display: flex;
   flex-direction: column;
   flex: none;
-  width: 400px;
+  width: min(var(--dock-w), 60vw);
   min-width: 0;
   min-height: 0;
   background: var(--surface-1);
@@ -44,7 +50,7 @@
     top: 0;
     right: 0;
     bottom: 0;
-    width: min(400px, 100vw);
+    width: min(var(--dock-w), 100vw);
     box-shadow: var(--shadow-overlay);
   }
 }

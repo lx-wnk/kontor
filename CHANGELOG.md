@@ -43,6 +43,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Spend by project and week.** The Cost tab of Insights shows what each project cost in each week of the period, with the sum of all projects, instead of one bar per project.
 - **Limit forecast.** The status bar warns when an account will reach its five-hour or weekly limit before it resets, and lists the limits of every account when opened. The *Plan usage* widget shows the forecast for each limit. It takes the average pace since the limit window started and needs Kontor's Claude Code hooks.
 - **Projects from your Claude sessions.** Setup has a new step, and Settings › Agents › Projects a list, with the folders you already used Claude Code in and that are in no project yet, last used first. Tick the ones you want and add them in one go. Subfolders and worktrees of a repository count as that repository; deleted folders are left out, and nothing is added by itself. New: `GET /api/projects/suggestions`.
+- **Know-how searches the text of your notes,** not only their names, and shows the passage it found. New route: `GET /api/obsidian/search?q=`, behind the same `memory.read` gate.
+- **The Kontor session can be made larger.** Drag its left edge (or use the arrow keys on it) to set its width, or *Pop out* to work with it in a large window. *Open in window* does the same for a local session in Fleet.
 
 ### Changed
 
@@ -79,6 +81,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Without a login, Kontor's own capability asks can be answered from a paired browser instead of always being refused.
 - **Open pull request** on a finished task works with `git.allowPush` off. The setting still governs what agents and the pipeline push unasked.
 - Kontor no longer writes `.claude/settings.json` or `settings.local.json` into the folder an agent works in, so an agent that commits everything can't put it on your branch. The task's rules reach the agent on its command line, as they already did; a second `claude` that the agent starts itself does not get them.
+- Fleet shows where a session runs, its spawner and *Offline* as badges next to its status. A row is named after the session alone; its project is a badge unless the list is grouped by project.
 
 ### Removed
 
@@ -163,6 +166,9 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Masking keeps compiler messages such as `token.go:42:5:` and also catches `AWS_SECRET_ACCESS_KEY`, fine-grained GitHub tokens and `Authorization: Bearer`.
 - An open page shows a task's new stage at once. The last update of a run carried the stage from before, so a finished task could stay in *Finalization* until the page was reloaded.
 - The first malformed answer of any later run gets the automatic second try, not only that of a task's first run.
+- A message to the Kontor session shows at once, with *Working…* until the answer comes, instead of after the next read of the session. The last answer of a turn no longer stays out until you reopen the session, and new output no longer pulls you down while you read further up.
+- Wide tables in a session scroll inside their message, lists have their bullets and numbers again, and messages have more contrast in every theme. In the Kontor session, messages no longer stick to the edge, and the input stays at the bottom.
+- Cloud sessions no longer end up in projects called *Remote control* and *Cloud session*. They are grouped under the project of their repository or, for a Remote Control session of this computer, of its folder. What Kontor cannot place is listed last under *No project*.
 
 ## [0.3.0] - 2026-12-18
 

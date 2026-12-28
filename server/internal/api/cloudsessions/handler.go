@@ -22,6 +22,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/cloudsession"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/sse"
 )
 
@@ -144,6 +145,8 @@ type Handler struct {
 	auth        *accountCache[cloud.AuthStatus]
 	lists       *accountCache[cloud.SessionList]
 	broadcaster *sse.TypedBroadcaster[sse.CloudSessionEvent]
+
+	remoteControl parser.RemoteControlFolders
 
 	startingMu sync.Mutex
 	starting   map[string]struct{}

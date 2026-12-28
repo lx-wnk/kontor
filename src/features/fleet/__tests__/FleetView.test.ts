@@ -155,7 +155,7 @@ describe('fleetView list', () => {
     const wrapper = mountView()
     const rows = wrapper.findAll('[data-testid="fleet-row"]')
     expect(rows).toHaveLength(5)
-    const wheres = wrapper.findAll('[data-testid="fleet-row-where"]').map(w => w.text())
+    const wheres = wrapper.findAll('[data-testid="fleet-place"]').map(w => w.text())
     expect(wheres.filter(w => w === 'This Mac')).toHaveLength(2)
     expect(wheres).toContain('Remote control')
     expect(wheres.filter(w => w.startsWith('Cloud'))).toHaveLength(2)

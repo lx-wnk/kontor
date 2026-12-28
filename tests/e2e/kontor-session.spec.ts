@@ -117,6 +117,41 @@ test.describe('Kontor session dock', () => {
     expect(prompts).toHaveLength(1)
   })
 
+  test('what was sent shows at once; the dock pops out into a window, comes back and can be made wider', async ({ page }) => {
+    await stubKontorShell(page, [], [])
+    await page.goto('/')
+    await page.getByTestId('topbar-dock').click()
+    const input = page.getByTestId('kontor-dock-input')
+    await input.fill('What needs me?')
+    await input.press('Enter')
+    await expect(page.getByTestId('kontor-dock')).toContainText('What needs me?')
+    await expect(page.getByTestId('chat-progress')).toBeVisible()
+
+    await input.fill('Half a thought')
+    const narrow = (await page.getByTestId('kontor-dock').boundingBox())!.width
+    await page.getByTestId('kontor-dock-popout').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('kontor-dock-input')).toBeFocused()
+    await expect(dialog.getByTestId('kontor-dock-input')).toHaveValue('Half a thought')
+    expect((await page.getByTestId('kontor-dock').boundingBox())!.width).toBeGreaterThan(narrow * 1.5)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(input).toBeFocused()
+
+    const handle = page.getByTestId('kontor-dock-resize')
+    const box = (await handle.boundingBox())!
+    await page.mouse.move(box.x + 4, box.y + 200)
+    await page.mouse.down()
+    await page.mouse.move(box.x - 116, box.y + 200)
+    await page.mouse.up()
+    const width = async () => (await page.getByTestId('shell-dock').boundingBox())!.width
+    expect(await width()).toBeGreaterThan(500)
+    const dragged = await width()
+    await page.reload()
+    await page.getByTestId('topbar-dock').click()
+    await expect.poll(width).toBe(dragged)
+  })
+
   test('the palette opens the dock', async ({ page }) => {
     await stubKontorShell(page, [], [])
     await page.goto('/')

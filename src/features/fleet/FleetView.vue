@@ -93,7 +93,7 @@ const preChip = computed(() => {
   return rows.value.filter(r =>
     (!saved || dashboardProject.value === 'all' || r.projectKey === dashboardProject.value)
     && (!saved || dashboardSpawner.value === 'all' || r.spawnerId === dashboardSpawner.value)
-    && (!q || [r.project, r.title, r.where, r.doing, r.searchText].join(' ').toLowerCase().includes(q)),
+    && (!q || [r.project, r.title, r.place, r.offline ? 'offline' : '', r.spawnerName, r.doing, r.searchText].join(' ').toLowerCase().includes(q)),
   )
 })
 const counts = computed(() => fleetCounts(preChip.value))
@@ -346,7 +346,7 @@ const accountNotices = computed(() => {
               <span class="small text-fg-mute">{{ g.items.length }}</span>
             </h3>
             <ul class="fleet-rows">
-              <FleetListRow v-for="r in g.items" :key="r.key" :row="r" :selected="r.key === selectedKey" @select="selectedKey = $event" />
+              <FleetListRow v-for="r in g.items" :key="r.key" :row="r" :show-project="g.label === null || dashboardGroup !== 'project'" :selected="r.key === selectedKey" @select="selectedKey = $event" />
             </ul>
           </template>
         </div>

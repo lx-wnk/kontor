@@ -54,7 +54,7 @@ func TestListSessions_PagesMapsRowsAndSendsNoPrompt(t *testing.T) {
 			`{"id":"session_bridge001","title":"Fix\u001b[31m login","status":"running","environment_kind":"bridge","connection_status":"connected","lifecycle_status":"active","origin":"claude_code_cli","repository":"acme/app","branch":"main","current_branch":"feat/x","last_event_at":"2026-12-18T10:00:00.5Z","unread":true,"pinned":false,"summary":"secret"},`+
 			`{"id":"not-a-session","title":"dropped"},`+
 			`{"id":"session_cloud0001","title":"Cloud","status":"Idle Now","environment_kind":"anthropic_cloud","repository":{"owner":"acme"},"last_event_at":"yesterday"}]}`,
-		`{"status":"ok","sessions":[{"id":"session_cloud0001","title":"dup"},{"id":"session_later001","lifecycle_status":"archived"}]}`,
+		`{"status":"ok","sessions":[{"id":"session_cloud0001","title":"dup"},{"id":"session_later001","lifecycle_status":"archived","other_repositories":["acme/lib"]}]}`,
 	)
 	cfg := filepath.Join(dir, "account")
 	spawnerEnv := map[string]string{"CLAUDE_CONFIG_DIR": cfg}
@@ -88,6 +88,10 @@ func TestListSessions_PagesMapsRowsAndSendsNoPrompt(t *testing.T) {
 	}
 	if s := list.Sessions[1]; s.Status != "" || s.Repository != "" || s.LastEventAt != "" || s.Title != "Cloud" {
 		t.Errorf("unexpected shapes must read as empty: %+v", s)
+	}
+
+	if got := list.Sessions[2].Repository; got != "acme/lib" {
+		t.Errorf("a session without a main repository names its first other one, got %q", got)
 	}
 
 	argv := readRecorded(t, dir, "argv")

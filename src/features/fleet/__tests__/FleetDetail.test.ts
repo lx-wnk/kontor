@@ -10,10 +10,11 @@ import { agentRow, cloudRows } from '../fleetRows'
 
 const resolveAgent = vi.fn()
 const dismissAgent = vi.fn()
+const selectAgent = vi.fn()
 const bySession = shallowRef(new Map<string, Array<{ path: string, sessionId: string, kind: 'read' | 'wrote', atMs: number }>>())
 
 vi.mock('@/features/agents', () => ({
-  useAgents: () => ({ dismissAgent }),
+  useAgents: () => ({ dismissAgent, selectAgent }),
   AgentControls: { name: 'AgentControls', props: ['agent'], template: '<div data-testid="agent-controls" />' },
   AgentSessionPane: { name: 'AgentSessionPane', props: ['agent'], template: '<div data-testid="session-pane">{{ agent.sessionId }}</div>' },
 }))
@@ -67,14 +68,20 @@ beforeEach(() => {
 })
 
 describe('fleetDetail for a local agent', () => {
-  it('shows the title, status word, where-label and facts including cost', () => {
+  it('shows the title, status word, badges and facts including cost', () => {
     const wrapper = mountDetail(agentRow(makeAgent(), 5))
-    expect(wrapper.get('[data-testid="fleet-detail-title"]').text()).toBe('Kontor · feat/x')
+    expect(wrapper.get('[data-testid="fleet-detail-title"]').text()).toBe('feat/x')
+    expect(wrapper.findAll('.fleet-badges .k-pill').map(p => p.text())).toEqual(['This Mac', 'Kontor'])
     expect(wrapper.get('[data-testid="fleet-detail-status"]').text()).toBe('Working')
     const facts = wrapper.get('[data-testid="fleet-detail-facts"]').text()
-    expect(facts).toContain('This Mac')
     expect(facts).toContain('$2.50')
     expect(facts).toContain('sonnet')
+  })
+
+  it('opens the session in a window of its own', async () => {
+    const wrapper = mountDetail(agentRow(makeAgent(), 5))
+    await wrapper.get('[data-testid="fleet-detail-window"]').trigger('click')
+    expect(selectAgent.mock.calls[0]![0]).toMatchObject({ sessionId: makeAgent().sessionId })
   })
 
   it('shows ? as the cost of an agent whose cost is unknown', () => {

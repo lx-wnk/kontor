@@ -1,8 +1,9 @@
 import type { CloudAccount, CloudSessionView, RemoteCloudAccount, RemoteCloudSession } from '@/features/cloud'
 import type { Agent } from '@/types'
 import type { FleetItem } from '@/utils/agentGroup'
+import { ManagedByKontor } from '@/sdk.generated'
 import { SPAWNER_SOURCE_ENV } from '@/types'
-import { agentProjectKey, isNeedsYou } from '@/utils/agentGroup'
+import { agentProjectKey, isNeedsYou, NO_PROJECT_KEY } from '@/utils/agentGroup'
 import { answerableQuestion, attentionFor } from '@/utils/attention'
 import { homeRelative, secondsSince, shortModel } from '@/utils/format'
 import { friendlyProjectName } from '@/utils/friendlyProjectName'
@@ -19,7 +20,10 @@ export interface FleetRow extends FleetItem {
   key: string
   project: string
   title: string
-  where: string
+  /** Where it runs: "This Mac", another machine, "Remote control" or "Cloud". */
+  place: string
+  /** A Remote Control session whose computer is not connected. */
+  offline: boolean
   doing: string
   action: FleetAction | null
   /** True for a local agent whose provider reports no cost; the UI shows `?`. */
@@ -33,6 +37,9 @@ export interface FleetRow extends FleetItem {
 }
 
 export const FLEET_STATUS_LABEL: Record<FleetRow['status'], string> = { working: 'Working', waiting: 'Needs you', idle: 'Idle', error: 'Failed' }
+
+/** What a row is called: its project has its own place, so it only stands in for a missing title. */
+export const rowName = (row: Pick<FleetRow, 'title' | 'project'>) => row.title || row.project
 
 const OPEN_LABEL: Record<string, string> = { question: 'Answer', permission: 'Review request', dialog: 'Open', error: 'Review', stalled: 'Check' }
 
@@ -54,29 +61,28 @@ export function agentRow(agent: Agent, secs: number | null): FleetRow {
   else if (needsYou && attention)
     action = { kind: 'open', label: attention.kind === 'question' && !answerableQuestion(agent) ? 'Open' : OPEN_LABEL[attention.kind] ?? 'Open' }
 
-  let where = 'This Mac'
-  if (agent.machine)
-    where = agent.machine
-  else if (agent.provider !== 'claude')
-    where = agent.spawnerName || agent.provider
+  // Its folder is Kontor's own cache directory, no project.
+  const kontor = agent.managedBy === ManagedByKontor
+  const project = kontor ? 'Kontor session' : friendlyProjectName(agent.projectName)
 
   return {
     key: agent.sessionId,
     kind: agent.machine ? 'machine' : 'mac',
     status,
     needsYou,
-    project: friendlyProjectName(agent.projectName),
-    projectKey: agentProjectKey(agent),
-    projectLabel: friendlyProjectName(agent.projectName),
+    project,
+    projectKey: kontor ? ManagedByKontor : agentProjectKey(agent),
+    projectLabel: project,
     title: agent.sessionTitle ?? '',
-    where,
+    place: agent.machine || 'This Mac',
+    offline: false,
     doing: (agent.waitingFor && statusLabel(agentDisplayStatus(agent))) || agent.currentAction || attention?.label || agent.lastTools.at(-1)?.name || (status === 'idle' ? 'Idle' : ''),
     cost: agent.costUnknown ? null : agent.costEstimate,
     costUnknown: Boolean(agent.costUnknown),
     searchText: [agent.projectName, agent.projectPath, agent.lastOutput, agent.sessionId, agent.currentAction, agent.machine, agent.sessionTitle].filter(Boolean).join(' ').toLowerCase(),
     model: shortModel(agent.model ?? null),
     spawnerId: agent.spawnerId ?? '',
-    spawnerName: agent.spawnerName ?? '',
+    spawnerName: agent.spawnerName || (agent.provider === 'claude' ? '' : agent.provider),
     spawnerDerived: agent.spawnerSource === SPAWNER_SOURCE_ENV,
     idleSecs: secs,
     uptime: agent.uptime,
@@ -95,7 +101,22 @@ export function accountLabel(configDir: string, home: string): string {
   return short === configDir ? accountName(configDir) : short
 }
 const isRunning = (s: RemoteCloudSession) => s.status === 'running' || s.workerStatus === 'running'
-const repoName = (repository: string) => repository.split('/').at(-1) ?? repository
+
+// The server names the Kontor project or, on this computer, the folder; else the
+// repository's name is the key, as a local agent outside every project has its folder's.
+function cloudProject(s: RemoteCloudSession | undefined): Pick<FleetRow, 'project' | 'projectKey' | 'projectLabel'> {
+  const name = s?.projectName || s?.repository.split('/').at(-1)
+  if (!name)
+    return { project: 'No project', projectKey: NO_PROJECT_KEY, projectLabel: 'No project' }
+  return { project: friendlyProjectName(name), projectKey: s?.projectId || name, projectLabel: friendlyProjectName(name) }
+}
+
+// Tracking a Remote Control session keeps it what it is: a session on a computer, not in the cloud.
+function cloudPlace(s: RemoteCloudSession | undefined): Pick<FleetRow, 'kind' | 'place' | 'offline'> {
+  return s?.environmentKind === 'bridge'
+    ? { kind: 'remote', place: 'Remote control', offline: s.connectionStatus === 'disconnected' }
+    : { kind: 'cloud', place: 'Cloud', offline: false }
+}
 
 function remoteDoing(s: RemoteCloudSession): string {
   if (s.lifecycleStatus === 'archived')
@@ -127,24 +148,17 @@ export function cloudRows(
     const remote = remoteById.get(s.sessionId)
     const repository = remote?.repository ?? ''
     const spawner = account?.spawners.find(sp => sp.id === s.spawnerId)
-    // Tracking a Remote Control session keeps it what it is: a session on a computer, not in the cloud.
-    const bridge = remote?.environmentKind === 'bridge'
     return {
       ...base(s.lastMessageAt ?? s.updatedAt, s.createdAt),
       key: s.sessionId,
-      kind: bridge ? 'remote' : 'cloud',
+      ...cloudPlace(remote),
+      ...cloudProject(remote),
       status: s.lastError ? 'error' : (remote && isRunning(remote) ? 'working' : 'idle'),
-      project: repository ? repoName(repository) : (bridge ? 'Remote control' : 'Cloud session'),
-      projectKey: repository || (bridge ? 'remote' : 'cloud'),
-      projectLabel: repository ? repoName(repository) : (bridge ? 'Remote control' : 'Cloud session'),
       title: s.title,
-      where: bridge
-        ? `Remote control${remote.connectionStatus === 'disconnected' ? ' · offline' : ''}`
-        : account ? `Cloud · ${accountName(account.configDir)}` : 'Cloud · Unknown account',
       doing: s.lastError || s.lastMessage || (remote ? remoteDoing(remote) : 'Idle'),
       model: shortModel(remote?.model || null),
       spawnerId: s.spawnerId,
-      spawnerName: spawner?.name ?? '',
+      spawnerName: spawner?.name ?? 'Unknown account',
       spawnerDerived: false,
       url: s.url,
       cloud: s,
@@ -158,22 +172,18 @@ export function cloudRows(
     for (const s of account.sessions) {
       if (tracked.has(s.id))
         continue
-      const bridge = s.environmentKind === 'bridge'
       const archived = s.lifecycleStatus === 'archived'
       rows.push({
         ...base(s.lastEventAt || s.updatedAt, s.createdAt),
         key: s.id,
-        kind: bridge ? 'remote' : 'cloud',
+        ...cloudPlace(s),
+        ...cloudProject(s),
         status: isRunning(s) && !archived ? 'working' : 'idle',
-        project: s.repository ? repoName(s.repository) : (bridge ? 'Remote control' : 'Cloud session'),
-        projectKey: s.repository || (bridge ? 'remote' : 'cloud'),
-        projectLabel: s.repository ? repoName(s.repository) : (bridge ? 'Remote control' : 'Cloud session'),
         title: s.title || 'Untitled session',
-        where: bridge ? `Remote control${s.connectionStatus === 'disconnected' ? ' · offline' : ''}` : `Cloud · ${accountName(account.configDir)}`,
         doing: remoteDoing(s),
         model: shortModel(s.model || null),
         spawnerId: spawner?.id ?? '',
-        spawnerName: spawner?.name ?? '',
+        spawnerName: spawner?.name ?? accountName(account.configDir),
         spawnerDerived: false,
         url: s.url,
         remote: s,

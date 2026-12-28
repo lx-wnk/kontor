@@ -504,7 +504,7 @@ already used, and reads back as `********` on every surface except
 calls to decrypt it. `Client.Read`/`Write`/`Search`/`Delete` still take no
 capability repos and enforce nothing themselves — every production caller
 (the `POST /api/obsidian/index` trigger, `GET /api/obsidian/graph`,
-`GET /api/obsidian/note`, `POST /api/obsidian/open`, and the four `obsidian_*` MCP tools below)
+`GET /api/obsidian/note`, `GET /api/obsidian/search`, `POST /api/obsidian/open`, and the four `obsidian_*` MCP tools below)
 authorizes through a `memory.Gate` before reaching the client,
 so a future caller that reaches the client directly instead would bypass
 that gate entirely.
@@ -562,12 +562,13 @@ listed path is resolved inside `obsidian.vaultRoot` again
 (`resolveVaultPath`) before the request is built.
 
 **The Know-how routes use the same gate and the same membership check.**
-`GET /api/obsidian/note` and `GET /api/obsidian/references`
+`GET /api/obsidian/note`, `GET /api/obsidian/search` and `GET /api/obsidian/references`
 (`server/internal/api/obsidian/note.go`) authorize `memory.read` before the
 vault is contacted. The note route refuses an empty, absolute or `..` path
 with `400` before anything else, and reads a body only for a path the cached
 graph lists (`404` otherwise), so it can never read outside the graph's
-root-confined set. References carry only vault-relative paths, session ids,
+root-confined set. The search route drops every hit the graph does not list.
+References carry only vault-relative paths, session ids,
 `read`/`wrote` and a time, and only for notes the graph lists.
 
 ### GitHub's token and repository boundary

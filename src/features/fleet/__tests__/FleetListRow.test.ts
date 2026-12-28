@@ -38,10 +38,21 @@ function makeAgent(overrides: Partial<Agent> = {}): Agent {
 beforeEach(() => vi.clearAllMocks())
 
 describe('fleetListRow', () => {
-  it('shows project · title, where, doing, cost and the status word with a labelled dot', () => {
+  it('names the place, spawner and project as badges, the project only when asked to', async () => {
+    const row = { ...agentRow(makeAgent({ spawnerName: 'Work' }), 5), offline: true }
+    const wrapper = mount(FleetListRow, { props: { row, selected: false } })
+    expect(wrapper.findAll('.k-row__meta .k-pill').map(p => p.text())).toEqual(['This Mac', 'Offline', 'Work'])
+    await wrapper.setProps({ showProject: true })
+    expect(wrapper.get('[data-testid="fleet-project"]').text()).toBe('Kontor')
+    await wrapper.setProps({ row: { ...row, title: '' } })
+    expect(wrapper.get('[data-testid="fleet-row-open"]').text()).toBe('Kontor')
+    expect(wrapper.find('[data-testid="fleet-project"]').exists()).toBe(false)
+  })
+
+  it('shows the title without its project, doing, cost and the status word with a labelled dot', () => {
     const wrapper = mount(FleetListRow, { props: { row: agentRow(makeAgent(), 5), selected: false } })
-    expect(wrapper.get('[data-testid="fleet-row-open"]').text()).toBe('Kontor · feat/x')
-    expect(wrapper.get('[data-testid="fleet-row-where"]').text()).toBe('This Mac')
+    expect(wrapper.get('[data-testid="fleet-row-open"]').text()).toBe('feat/x')
+    expect(wrapper.get('[data-testid="fleet-place"]').text()).toBe('This Mac')
     expect(wrapper.text()).toContain('Edit a.go')
     expect(wrapper.text()).toContain('$4.12')
     expect(wrapper.get('[data-testid="fleet-row-status"]').text()).toBe('Working')

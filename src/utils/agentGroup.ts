@@ -77,6 +77,7 @@ export type AgentSort = typeof AGENT_SORT_OPTIONS[number]['value']
 export type AgentGroup = typeof AGENT_GROUP_OPTIONS[number]['value']
 
 const UNASSIGNED_SPAWNER_KEY = '__unassigned__'
+export const NO_PROJECT_KEY = '__none__'
 
 /** Grouping by spawner is redundant while a single spawner is filtered, so the option drops out. */
 export function agentGroupOptions(spawnerFilter: string): ReadonlyArray<{ value: AgentGroup, label: string }> {
@@ -137,8 +138,11 @@ export function agentProjectKey(agent: Agent): string {
 }
 
 export function groupAgents<T extends FleetItem>(list: T[], groupBy: AgentGroup): Array<AgentGrouping<T>> {
-  if (groupBy === 'project')
+  // Sessions without a project trail the named groups, as unassigned spawners do.
+  if (groupBy === 'project') {
     return bucketBy(list, item => ({ key: item.projectKey, label: item.projectLabel }))
+      .sort((a, b) => Number(a.key === NO_PROJECT_KEY) - Number(b.key === NO_PROJECT_KEY))
+  }
 
   if (groupBy === 'status') {
     return STATUS_BANDS

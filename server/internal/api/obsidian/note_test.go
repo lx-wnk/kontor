@@ -140,3 +140,21 @@ func TestReferences_TrackerFailureIsAServerError(t *testing.T) {
 	h.SetNoteRefs(func(context.Context) ([]merger.NoteRef, error) { return nil, errors.New("scan failed") })
 	assert.Equal(t, http.StatusInternalServerError, serve(h, http.MethodGet, "/api/obsidian/references", "").Code)
 }
+
+func TestSearch_NamesOnlyNotesTheGraphListsWithThePassage(t *testing.T) {
+	h, _ := grantedGraphHandler(t)
+	rec := serve(h, http.MethodGet, "/api/obsidian/search?q=hello", "")
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.JSONEq(t, `{"hits":[{"path":"a.md","snippet":"# A hello"},{"path":"b.md","snippet":""}]}`, rec.Body.String())
+}
+
+func TestSearch_RefusesBeforeTheVaultIsAsked(t *testing.T) {
+	h, vault := grantedGraphHandler(t)
+	for _, q := range []string{"", "%20", strings.Repeat("a", 201)} {
+		assert.Equal(t, http.StatusBadRequest, serve(h, http.MethodGet, "/api/obsidian/search?q="+q, "").Code, "%q", q)
+	}
+	mem, gate, spaceID := testDeps(t)
+	denied := apiobsidian.NewHandler(obsidianapp.NewClientHolder(newTestClient(t, vault.Server)), mem, gate, spaceID)
+	assert.Equal(t, http.StatusForbidden, serve(denied, http.MethodGet, "/api/obsidian/search?q=hello", "").Code)
+	assert.Empty(t, vault.requests())
+}

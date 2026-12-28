@@ -50,16 +50,35 @@ func NewTextSearch(text string) *TextSearch {
 
 // First returns the first match in the transcript at path, or nil.
 func (s *TextSearch) First(ctx context.Context, path string) (*Snippet, error) {
+	var folded []byte
+	var hit *Snippet
+	_, err := eachLine(ctx, path, 0, func(line []byte) bool {
+		folded = foldASCII(folded, line)
+		if bytes.Contains(folded, s.hint) {
+			hit = s.inLine(string(line))
+		}
+		return hit == nil
+	})
+	return hit, err
+}
+
+// eachLine calls fn for every line of the file from offset on until fn returns false.
+// next is the offset after the last complete line read. line is only valid during the call.
+func eachLine(ctx context.Context, path string, offset int64, fn func(line []byte) bool) (next int64, err error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return offset, err
 	}
 	defer f.Close()
+	if _, err := f.Seek(offset, io.SeekStart); err != nil {
+		return offset, err
+	}
+	next = offset
 	r := bufio.NewReaderSize(f, 256*1024)
-	var line, folded []byte
+	var line []byte
 	for {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return next, err
 		}
 		// No length limit, unlike a Scanner: a pasted image makes a line of many MB.
 		line = line[:0]
@@ -69,16 +88,13 @@ func (s *TextSearch) First(ctx context.Context, path string) (*Snippet, error) {
 			line = append(line, part...)
 		}
 		if err != nil && !errors.Is(err, io.EOF) {
-			return nil, err
+			return next, err
 		}
-		folded = foldASCII(folded, line)
-		if bytes.Contains(folded, s.hint) {
-			if hit := s.inLine(string(line)); hit != nil {
-				return hit, nil
-			}
+		if err == nil {
+			next += int64(len(line))
 		}
-		if err != nil {
-			return nil, nil
+		if !fn(line) || err != nil {
+			return next, nil
 		}
 	}
 }
