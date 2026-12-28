@@ -19,6 +19,8 @@ type subscriber struct {
 	ch     chan []byte
 	mu     sync.Mutex
 	closed bool
+	// background marks a subscriber inside the server, see SubscribeBackground.
+	background bool
 }
 
 // Broadcaster distributes byte slices to all active SSE subscribers.
@@ -54,8 +56,14 @@ func NewBroadcaster() *Broadcaster {
 // Call Unsubscribe when done to avoid goroutine leaks.
 // The returned channel is the underlying channel of the internal subscriber
 // wrapper; pass it back to Unsubscribe to identify the correct subscriber.
-func (b *Broadcaster) Subscribe() chan []byte {
-	s := &subscriber{ch: make(chan []byte, subscriberBufferSize)}
+func (b *Broadcaster) Subscribe() chan []byte { return b.subscribe(false) }
+
+// SubscribeBackground is Subscribe for a reader inside the server. It gets every
+// frame, but SubscriberCount leaves it out: nobody is looking at a screen.
+func (b *Broadcaster) SubscribeBackground() chan []byte { return b.subscribe(true) }
+
+func (b *Broadcaster) subscribe(background bool) chan []byte {
+	s := &subscriber{ch: make(chan []byte, subscriberBufferSize), background: background}
 	b.mu.Lock()
 	b.subscribers[s] = struct{}{}
 	b.mu.Unlock()
@@ -154,11 +162,22 @@ func (b *Broadcaster) BroadcastComment(text []byte) {
 	}
 }
 
-// SubscriberCount returns the number of active subscribers.
-func (b *Broadcaster) SubscriberCount() int {
+// SubscriberCount returns the number of active subscribers, background ones excluded.
+func (b *Broadcaster) SubscriberCount() int { return b.count(false) }
+
+// HasBackground reports whether a SubscribeBackground reader is active.
+func (b *Broadcaster) HasBackground() bool { return b.count(true) > 0 }
+
+func (b *Broadcaster) count(background bool) int {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	return len(b.subscribers)
+	n := 0
+	for s := range b.subscribers {
+		if s.background == background {
+			n++
+		}
+	}
+	return n
 }
 
 // CommentFrame renders text as an SSE comment frame (": <text>\n\n").

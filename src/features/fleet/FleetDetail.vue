@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import type { FleetRow } from './fleetRows'
 import { computed, onMounted, ref } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { openNote } from '@/composables/crossLinks'
 import { useKontorDock } from '@/composables/kontorDock'
 import { usePermissionResolve } from '@/composables/usePermissionResolve'
 import { toast } from '@/composables/useToast'
-import { AgentSessionPane, useAgents } from '@/features/agents'
+import { AgentControls, AgentSessionPane, useAgents } from '@/features/agents'
 import { isCloudUrl } from '@/features/cloud'
 import { useNoteRefs } from '@/features/knowhow'
-import { useHooksBridge } from '@/features/settings'
 import { formatCost, formatUptime } from '@/utils/format'
+import FleetBadges from './FleetBadges.vue'
 import FleetCloudActions from './FleetCloudActions.vue'
-import { FLEET_STATUS_LABEL } from './fleetRows'
+import { FLEET_STATUS_LABEL, rowName } from './fleetRows'
 
 const props = defineProps<{ row: FleetRow }>()
 const emit = defineEmits<{ close: [], navigate: [taskId: string], removed: [] }>()
@@ -23,10 +24,9 @@ onMounted(() => heading.value?.focus())
 const { bySession } = useNoteRefs()
 const dock = useKontorDock()
 const { resolving, resolveAgent } = usePermissionResolve()
-const { dismissAgent } = useAgents({ autoStart: false })
-const { bridge } = useHooksBridge()
+const { dismissAgent, selectAgent } = useAgents({ autoStart: false })
 
-const name = computed(() => props.row.title ? `${props.row.project} · ${props.row.title}` : props.row.project)
+const name = computed(() => rowName(props.row))
 const pillClass = computed(() => `k-pill--${props.row.status}`)
 const agent = computed(() => props.row.agent)
 const busy = computed(() => Boolean(agent.value && resolving.value[agent.value.sessionId]))
@@ -43,7 +43,7 @@ const notes = computed(() => {
 })
 
 const facts = computed(() => {
-  const list: Array<[string, string]> = [['Model', props.row.model], ['Running for', formatUptime(props.row.uptime)], ['Where', props.row.where]]
+  const list: Array<[string, string]> = [['Model', props.row.model], ['Running for', formatUptime(props.row.uptime)]]
   if (props.row.costUnknown)
     list.splice(1, 0, ['Cost', '?'])
   else if (props.row.cost !== null)
@@ -54,7 +54,7 @@ const facts = computed(() => {
 })
 
 function askKontor() {
-  dock.attach({ kind: 'agent', id: props.row.key, label: name.value }, { open: true })
+  dock.attach({ kind: 'agent', id: props.row.key, label: props.row.title ? `${props.row.project} · ${props.row.title}` : props.row.project }, { open: true })
 }
 
 async function resolve(outcome: 'granted' | 'denied') {
@@ -80,31 +80,6 @@ async function dismiss() {
   dismissAgent(pid)
   emit('close')
 }
-
-// Arming is per session and lives on the bridge: the hook asks the server on every gated tool call.
-const arming = ref(false)
-const bridgeWhat = computed(() => bridge.value?.permissions === false ? 'questions' : 'permission prompts and questions')
-
-async function toggleArmed() {
-  if (!agent.value)
-    return
-  arming.value = true
-  try {
-    const res = await fetch('/api/hooks/permission/arm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: agent.value.sessionId, armed: !agent.value.permissionBridgeArmed }),
-    })
-    if (!res.ok)
-      throw new Error(`HTTP ${res.status}`)
-  }
-  catch (e) {
-    toast.error(`Could not change interception: ${e instanceof Error ? e.message : String(e)}`)
-  }
-  finally {
-    arming.value = false
-  }
-}
 </script>
 
 <template>
@@ -119,8 +94,8 @@ async function toggleArmed() {
     <h2 ref="heading" tabindex="-1" class="title" data-testid="fleet-detail-title">
       {{ name }}
     </h2>
-    <div class="small">
-      <span class="k-where">{{ row.where }}</span>
+    <div class="fleet-badges">
+      <FleetBadges :row="row" show-project />
     </div>
 
     <dl class="fleet-facts" data-testid="fleet-detail-facts">
@@ -162,18 +137,10 @@ async function toggleArmed() {
       <button type="button" class="k-btn k-btn--ghost" data-testid="fleet-detail-ask" @click="askKontor">
         Ask Kontor session
       </button>
-      <button
-        v-if="agent && !isFinished"
-        type="button"
-        class="k-btn k-btn--ghost"
-        :aria-pressed="agent.permissionBridgeArmed ? 'true' : 'false'"
-        :disabled="arming"
-        :title="agent.permissionBridgeArmed ? `This session's ${bridgeWhat} are answered here. Click to hand them back to its terminal.` : `Answer this session's ${bridgeWhat} here instead of in its terminal.${bridge?.hooks === 'installed' ? '' : ' Install the hooks first: Settings › Claude Code hooks.'}`"
-        data-testid="fleet-detail-arm"
-        @click="toggleArmed"
-      >
-        {{ agent.permissionBridgeArmed ? 'Hand prompts back to terminal' : 'Answer prompts here' }}
+      <button v-if="agent" type="button" class="k-btn k-btn--ghost" data-testid="fleet-detail-window" @click="selectAgent(agent)">
+        <AppIcon name="ext" />Open in window
       </button>
+      <AgentControls v-if="agent" :agent="agent" />
       <button v-if="agent && isFinished" type="button" class="k-btn k-btn--ghost" data-testid="fleet-detail-dismiss" @click="dismiss">
         Dismiss
       </button>

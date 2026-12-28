@@ -222,6 +222,17 @@ describe('rankNextThings', () => {
       expect(out[0]).toMatchObject({ kind: 'finished', key: 'finished:s3', title: 'Finished' })
     })
 
+    // After /clear and in a fresh fork the session reports that no turn runs, but it has not done anything yet.
+    it('announces no finish of a conversation Claude has not answered in', () => {
+      const idle = { sessionId: 's4', status: 'active' as const, working: false, statusReported: true, lastActivity: '2026-11-19T10:03:00Z' }
+      const usage = { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 }
+      const keys = (over: Partial<Agent>) => rankNextThings([], [], [agent(4, { ...idle, conversationTurns: 0, tokenUsage: usage, ...over })]).map(n => n.key)
+      expect(keys({})).toEqual([])
+      // A long answer pushes its turn out of the part of the log that is counted.
+      expect(keys({ tokenUsage: { ...usage, outputTokens: 5 } })).toEqual(['finished:s4'])
+      expect(keys({ conversationTurns: 1 })).toEqual(['finished:s4'])
+    })
+
     it('surfaces a run with an error as failed', () => {
       const out = rankNextThings([], [], [agent(5, { sessionId: 's4', status: 'active', working: true, errorState: 'rate_limited' })])
       expect(out[0]).toMatchObject({ kind: 'failed', key: 'failed:s4', title: 'Rate limited', why: WHY.failed })
@@ -373,9 +384,8 @@ describe('rankNextThings', () => {
       expect(out[0]!.held?.id).toBe('h1')
     })
 
-    it('says what cannot be seen or allowed here', () => {
-      expect(rank({ heldPermissions: [held('h1', { patternElided: 12, deniedBy: 'Bash(npm *)' })] })[0])
-        .toMatchObject({ title: 'Bash(npm publish…)', detail: '12 characters cut off. Denied by your rule Bash(npm *).' })
+    it('marks a cut title; the card itself shows the whole call', () => {
+      expect(rank({ heldPermissions: [held('h1', { patternElided: 12 })] })[0]).toMatchObject({ title: 'Bash(npm publish…)', detail: undefined })
     })
 
     it('names the tool of a terminal prompt only when the prompt is known to be about it', () => {
@@ -403,6 +413,50 @@ describe('rankNextThings', () => {
       const shown = (over: object) => visibleNextThings(rank({ awaitingTerminalPermission: true, ...over }), marks, null)
       expect(shown({ terminalPermissionAt: at, lastActivity: '2026-12-26T09:05:00Z' })).toEqual([])
       expect(shown({ terminalPermissionAt: '2026-12-26T09:06:00Z' })).toHaveLength(1)
+    })
+
+    // The session says itself what it waits for; one session is one item, and the one that can be answered here wins.
+    it.each([
+      ['a permission', { waitingFor: 'permission', awaitingTerminalPermission: true, terminalPermissionAt: at }, 'blocked:s-1'],
+      ['a permission Kontor holds', { waitingFor: 'permission', awaitingTerminalPermission: true, terminalPermissionAt: at, heldPermissions: [held('h1')] }, 'blocked:s-1'],
+      ['a question', { waitingFor: 'question' }, 'question:s-1'],
+      ['a question read off its terminal', { waitingFor: 'question', pendingQuestion: colourQuestion }, 'question:s-1'],
+      ['a question Kontor holds', { waitingFor: 'question', heldQuestion: { id: 'q', source: 'hook', questions: [], requestedAt: at } }, 'question:s-1'],
+      ['another dialog', { waitingFor: 'terminal', awaitingTerminalDialog: true }, 'dialog:s-1'],
+      ['a dialog next to a held question', { waitingFor: 'terminal', awaitingTerminalDialog: true, heldQuestion: { id: 'q', source: 'acp', questions: [], requestedAt: at } }, 'question:s-1'],
+    ])('lists a session that reports to wait for %s once', (_, over, key) => {
+      const out = rank({ status: 'waiting', working: false, statusReported: true, ...over })
+      expect(out.map(n => n.key)).toEqual([key])
+      expect(Boolean(out[0]!.held)).toBe('heldPermissions' in over)
+    })
+
+    // The transcript stands still while the calls of one message are answered, so lastActivity cannot tell two prompts apart.
+    it.each([
+      ['question', { waitingFor: 'question' }, 'question:s-1'],
+      ['question read off its terminal', { waitingFor: 'question', pendingQuestion: colourQuestion }, 'question:s-1'],
+      ['permission', { waitingFor: 'permission', awaitingTerminalPermission: true, terminalPermissionAt: at }, 'blocked:s-1'],
+      ['dialog', { waitingFor: 'terminal', awaitingTerminalDialog: true }, 'dialog:s-1'],
+    ])('shows a %s that opens after the last one was put away', (_, over, key) => {
+      const marks = new Map([[key, '2026-12-26T09:00:00.120Z']])
+      const shown = (waitingSince: string) => visibleNextThings(rank({ status: 'waiting', working: false, statusReported: true, lastActivity: at, ...over, waitingSince }), marks, null)
+      expect(shown('2026-12-26T09:00:00.12Z')).toEqual([])
+      expect(shown('2026-12-26T09:00:00.97Z').map(n => n.key)).toEqual([key])
+    })
+
+    it.each([
+      ['permission', { waitingFor: 'permission', awaitingTerminalPermission: true }, { heldPermissions: [held('h1')] }],
+      ['question', { waitingFor: 'question' }, { heldQuestion: { id: 'q', source: 'hook', questions: [], requestedAt: at } }],
+    ])('keeps a %s put away when Kontor no longer holds it', (_, over, hold) => {
+      const waits = { status: 'waiting', working: false, statusReported: true, waitingSince: '2026-12-26T09:00:00.4Z', ...over }
+      const put = rank({ ...waits, ...hold })[0]!
+      expect(put.held ?? put.heldQuestion).toBeTruthy()
+      expect(visibleNextThings(rank(waits), new Map([[put.key, put.since]]), null)).toEqual([])
+    })
+
+    it('says that a question is in the terminal, and drops it once the session goes on', () => {
+      const waits = { status: 'waiting', working: false, statusReported: true, waitingFor: 'question' }
+      expect(rank(waits)[0]).toMatchObject({ kind: 'blocked', title: 'Question in its terminal', detail: 'Answer it in its terminal.', why: WHY.question })
+      expect(rank({ ...waits, status: 'active', working: true, waitingFor: undefined })).toEqual([])
     })
 
     it('leaves out an agent that is only silent', () => {

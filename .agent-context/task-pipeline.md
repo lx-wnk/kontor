@@ -48,6 +48,20 @@ Extracted as separate components to satisfy [ADR-0001](../docs/architecture/adr/
 
 A native Claude run names its session up front: `--session-id <stage_run id>`, recorded as `session_id` together with the PID. A respawn of the same row that finds no session to resume gets a new ID (`newSessionID`, UUID version 5), because claude refuses one already in use. Never look for "the newest session in the folder": a job runs in the project folder itself, so that file may be the user's own conversation. A later run of the same stage continues the newest session on disk with `--resume <id>` and records that ID, but only when Kontor named it: the ID of one of the task's runs, or a version 5 one (`resolveResumeSessionID`); several runs can therefore share one `session_id`, the newest one owns it (`GetBySessionID`), and `updateTokenUsage` charges each for what followed the run's creation (`parser.SessionUsage(path, run.CreatedAt)`), on every tick and at exit. HTTP/ACP/custom adapters get no such flag.
 
+A resumed `self_review` or `finalization` would judge the work it already saw, so these two resume only a run that did not finish and has no run of another stage after it. A resumed implementation gets `PromptBundle.ResumeNote` (the review findings) besides the instruction to go on.
+
+## Follow-up
+
+`FollowUp` (`server/internal/pipeline/followup.go`) reopens a `done` task, or one whose latest run failed, cools down or waits for the user: back to `implementation` with a new pending run that carries the request.
+
+- Stage, metadata, run and audit event are one transaction, which checks the preconditions again. Otherwise a tick in between starts a run without the request or cancels the run of a task that still reads as done.
+- Unread text of the run before comes along (`withUnheard`, up to 64 KB). Self-review, finalization and an implementation without a session to resume get all requests of the implementation runs (`withLaterRequests`, 64 KB in all, the oldest go first).
+- The cleanup of the finished run may come late. `cancelOpenStageRuns` and `cleanupTerminalWorktree` read the task again and leave a reopened one alone; `lockWorktree` keeps cleanup and follow-up apart. Lock order: task mutex, then worktree lock.
+- With a pull request on record the branch is fast-forwarded from origin first, in a worktree only when it is clean. A failure is logged and stops nothing, except a checkout that failed halfway or was killed: an agent must not start in that worktree. The task's metadata records it (`half_checkout`), and until the worktree is clean, or gone or replaced, a follow-up or a retry is refused and a run the tick starts fails; Kontor doesn't clean it itself. A follow-up is also refused while the worktree has an `index.lock`.
+- A task that had a branch of its own, which is gone now, is refused: its next worktree would start a new branch without the earlier work. After a local merge that is what should happen.
+- A run without a session ID or without any usage never got to its request; the next run takes it over (`unheardPrompt`).
+- `pr_checks.go` asks GitHub through `gh` for the pull request in `metadata.pr_url` and for the logs of failed checks. A client can write that URL, so `pullRequestURLRE` decides what reaches `gh`, and only github.com or the host of `origin` is asked: `gh` sends `GH_ENTERPRISE_TOKEN` to any other host it is given. Check output goes to the agent between markers with a random value, with known secret patterns masked (`parser.ScrubKnownSecrets`).
+
 ## Pluggable LLM Adapters (ADR-0005)
 
 `server/internal/llmadapter/` — leaf package holding `LLMSpawner` and concrete adapters (Claude/Ollama/OpenAI/custom command). Extracted from `pipeline/` to break upward edges (`refine/ → pipeline`, `api/adapters → pipeline`). `stage_handlers.go::Execute` dispatches via `llmadapter.NewLLMSpawnerFromSpawner()` when `spawner.AdapterType` is non-empty. See [ADR-0005](../docs/architecture/adr/0005-llmadapter-leaf.md).
@@ -196,7 +210,13 @@ The key must be handed back the moment its agent is gone.
 
 `stageRunService.releaseStageRun(ctx, stageRunID)` is the single seam that does it, and it does two
 things: revoke the run's keys, and run the cleanup closure `SpawnStageAgent` returned (which deletes
-the temp `--mcp-config` file holding the token, and the settings allow-list entries).
+the temp `--mcp-config` file holding the token).
+
+A run's permission lists travel as `--allowedTools` and `--disallowedTools` only. Kontor writes nothing into the
+folder the agent works in, because an agent can commit it. Versions up to 0.4.0-rc.4 wrote
+`.claude/settings.json` (or merged into `settings.local.json`); `removeOldSettings` in `pipeline/old_settings.go`
+clears an uncommitted leftover at the start of the server (not while an agent works there), before a spawn, before a
+follow-up updates the branch from origin and before a landing. A committed one stays and the changes view lists it.
 
 It is reached two ways:
 
@@ -236,10 +256,12 @@ Two rules follow, and both have been violated before:
 `server/internal/pipeline/worktree.go` manages git worktrees for tasks:
 
 - `ensureTaskWorktree()` creates a worktree at `<worktreeRoot>/<slug>`, idempotent. When `task.SourceBranch` is nil, falls back to `feat/<slug>` as the branch name. Returns the worktree path and the branch name used.
-- A new branch records the branch it was forked from in git's own `branch.<name>.gh-merge-base` config (`worktree.Runner.AddWithNewBranch`, also used by the manual create in `services/worktree_manager.go`).
+- A new branch records the branch it was forked from in git's own `branch.<name>.gh-merge-base` config (`worktree.Runner.AddWithNewBranch`, also used by the manual create in `services/worktree_manager.go`), and the ID of the task it was made for in `branch.<name>.kontor-created`. Only that task may delete the branch (`Runner.CreatedBranch`): `gh` and the user set the first one too.
 - `removeTaskWorktree()` runs `git worktree remove --force` and prunes stale metadata. Non-fatal by design — called after terminal transitions.
-- `cleanupTerminalWorktree()` keeps a worktree with uncommitted changes or unpushed commits, on cancel, complete and delete alike (delete also removes without `--force`). After a delete no task points at it any more; the user removes it with `git worktree remove`.
+- `cleanupTerminalWorktree()` runs when a task reaches `done` (last run or by hand), is cancelled or is deleted. It removes the worktree only when every commit is on origin and `taskwork.Unsaved` finds nothing that is in no commit: changed or untracked files whatever the user's git settings hide, a nested repository, a change under `assume-unchanged`. If git can't tell, it stays. It never uses `--force`. A checked-out submodule counts as a nested repository and keeps the worktree too, because it can hold commits of its own; the worktree panel then offers the forced removal. Ignored files go with the folder. It also keeps the worktree of a task that a follow-up reopened. After a delete no task points at it any more; the user removes it with `git worktree remove`.
 
 Finalization opens the draft pull request against `task.TargetBranch`, else origin's default branch, else that recorded fork branch, never the task's own branch (`resolveBase` in `push_pr.go`; empty lets `gh` choose). A failed creation does not block `done`: the reason lands in `metadata.pr_error` and reaches the client as `prError` (card chip and task dialog).
+
+Merge, pull request and discard of a finished task (`landing.go`) run under one lock over all tasks plus the task's mutex and read the task, `taskwork.Resolve` and `taskwork.Check` again there; what the request says is only compared. The landing record (`metadata.landing`) is written before the worktree and branch go, and what could not be removed is returned as `Kept`. A discard first writes the full state to `refs/kontor/discarded/<slug>-<unix time>`. These paths never remove a worktree by force without that copy.
 
 Worktree paths are stored on `task.WorktreePath`. When set, the path overrides `task.Cwd` as the working directory for agent spawns, ensuring stages run within the isolated worktree context.

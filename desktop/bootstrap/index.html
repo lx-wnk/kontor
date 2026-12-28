@@ -9,10 +9,11 @@
       // origin, which the server's same-origin mutation guard accepts
       // unchanged.
       //
-      // The placeholder is substituted at startup with the address the server
+      // The placeholder is substituted with the address the server
       // actually bound (see dashboardURLPlaceholder in main.go) — writing the
       // port here would send the window to a port nothing listens on as soon
-      // as the configured one differs.
+      // as the configured one differs. It ends in a one-time #pair= code, so
+      // this window may answer permission prompts.
       //
       // ?shell=desktop tells the SPA it is running inside the shell rather than
       // in a browser — the same bundle is served to both, and only the browser

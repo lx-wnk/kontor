@@ -1,17 +1,20 @@
+import type { AgentWaitReason } from '../sdk.generated'
 import type { AgentStatus, PipelineStage, StageRunStatus } from '../types'
 
 export type ChipTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'accent'
 
-export type AgentDisplayStatus = AgentStatus | 'working' | 'replied'
+export type AgentDisplayStatus = AgentStatus | 'working' | 'replied' | `waits_${AgentWaitReason}`
 
 /**
- * The status the UI shows for an agent: live turn state (TurnOpen ||
- * recentOutput, server/internal/merger) overrides the time-bucketed status
- * the server sends, so the badge and any grouping stay in agreement about
- * the same agent. 'active' without an open turn means the agent has just
+ * The status the UI shows for an agent: what the session reports to wait for,
+ * then its live turn state (`working`, server/internal/merger), then the
+ * time-bucketed status the server sends, so the badge and any grouping stay in
+ * agreement about the same agent. 'active' without an open turn means the agent has just
  * answered and it is the user's turn.
  */
-export function agentDisplayStatus(agent: { status: AgentStatus, working: boolean }): AgentDisplayStatus {
+export function agentDisplayStatus(agent: { status: AgentStatus, working: boolean, waitingFor?: AgentWaitReason }): AgentDisplayStatus {
+  if (agent.waitingFor)
+    return `waits_${agent.waitingFor}`
   if (agent.working)
     return 'working'
   return agent.status === 'active' ? 'replied' : agent.status
@@ -60,7 +63,10 @@ export function agentStatusTone(status: string): ChipTone {
     case 'active': return 'success'
     case 'working': return 'info'
     case 'replied': return 'accent'
-    case 'waiting': return 'warning'
+    case 'waiting':
+    case 'waits_permission':
+    case 'waits_question':
+    case 'waits_terminal': return 'warning'
     case 'error': return 'danger'
     case 'completed': return 'success'
     case 'finished': return 'neutral'
@@ -74,7 +80,10 @@ export function statusLabel(status: string): string {
     case 'active': return 'Active'
     case 'working': return 'Working'
     case 'replied': return 'Replied'
-    // 'waiting' means 30s-5min since last activity (server/internal/merger/
+    case 'waits_permission': return 'Waits for a permission'
+    case 'waits_question': return 'Waits for an answer'
+    case 'waits_terminal': return 'Waits in the terminal'
+    // 'waiting' without a reason means 30s-5min since last activity (server/internal/merger/
     // merger.go CalculateStatus) — the agent is alive and recently active. "Waiting"
     // read as "waiting for you", colliding with the needs-you band's meaning.
     case 'waiting': return 'Quiet'

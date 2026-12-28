@@ -3,9 +3,16 @@ package agentbroadcast
 import (
 	"context"
 	"encoding/json"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/lx-wnk/kontor/server/internal/merger"
+	"github.com/lx-wnk/kontor/server/internal/scanner"
+	"github.com/lx-wnk/kontor/server/internal/sse"
 )
 
 // TestCapabilityDecisionsOrEmpty_NilProviderMarshalsEmptyArray confirms a nil
@@ -15,7 +22,7 @@ func TestCapabilityDecisionsOrEmpty_NilProviderMarshalsEmptyArray(t *testing.T) 
 	got := capabilityDecisionsOrEmpty(context.Background(), nil)
 	require.NotNil(t, got, "nil provider must yield an empty slice, not nil")
 
-	data, err := json.Marshal(broadcastFrame{
+	data, err := json.Marshal(Frame{
 		Agents:                     nil,
 		Trend:                      emptyTrend,
 		PendingCapabilityDecisions: got,
@@ -47,4 +54,37 @@ func TestEmptyTrend_NotNil(t *testing.T) {
 	p1 := &emptyTrend
 	p2 := &emptyTrend
 	require.True(t, p1 == p2, "emptyTrend must be the same variable across accesses")
+}
+
+// Without a client the scan stops, unless the notification sender needs it; then it slows down.
+func TestRun_ScanRateFollowsWhoListens(t *testing.T) {
+	for name, tc := range map[string]struct {
+		subscribe func(b *sse.Broadcaster)
+		scans     int32
+		frames    bool
+	}{
+		"nobody":     {func(*sse.Broadcaster) {}, 0, false},
+		"background": {func(b *sse.Broadcaster) { b.SubscribeBackground() }, 3, true},
+		"client":     {func(b *sse.Broadcaster) { b.Subscribe(); b.SubscribeBackground() }, 29, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var scans atomic.Int32
+				b := sse.NewBroadcaster()
+				tc.subscribe(b)
+				ctx, cancel := context.WithTimeout(t.Context(), 29*time.Second+time.Millisecond)
+				defer cancel()
+				Run(ctx, RunOptions{
+					Merger: merger.New(merger.WithScanFn(func(context.Context) ([]scanner.ProcessInfo, error) {
+						scans.Add(1)
+						return nil, nil
+					})),
+					Broadcaster: b,
+					Interval:    time.Second,
+				})
+				require.Equal(t, tc.scans, scans.Load())
+				require.Equal(t, tc.frames, b.LastFrame() != nil)
+			})
+		})
+	}
 }

@@ -6,6 +6,8 @@ package worktree
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -56,32 +58,57 @@ func NewRunner() *Runner {
 // Output runs git in cwd and returns stdout only — for read-only inspection
 // where stderr noise would corrupt the parsed value.
 func (r *Runner) Output(ctx context.Context, cwd string, args ...string) (string, error) {
-	return r.run(ctx, cwd, false, args...)
+	return r.run(ctx, cwd, r.readTimeout, false, nil, args...)
+}
+
+// SlowOutput is Output with the time limit of a mutation, for a read that grows
+// with the repository.
+func (r *Runner) SlowOutput(ctx context.Context, cwd string, args ...string) (string, error) {
+	return r.run(ctx, cwd, r.mutationTimeout, false, nil, args...)
 }
 
 // Combined runs git in cwd and returns stdout+stderr merged — for mutations
 // where the error message must surface git's diagnostics.
 func (r *Runner) Combined(ctx context.Context, cwd string, args ...string) (string, error) {
-	return r.run(ctx, cwd, true, args...)
+	return r.run(ctx, cwd, r.mutationTimeout, true, nil, args...)
 }
 
-func (r *Runner) run(ctx context.Context, cwd string, combined bool, args ...string) (string, error) {
-	timeout := r.readTimeout
-	if combined {
-		timeout = r.mutationTimeout
+// Remove removes the worktree at path and returns git's output. A folder that is
+// already gone counts as removed.
+func (r *Runner) Remove(ctx context.Context, repoCwd, path string, force bool) (string, error) {
+	args := []string{"worktree", "remove"}
+	if force {
+		args = append(args, "--force")
 	}
+	// Git translates its messages, and one of them is read below.
+	out, err := r.run(ctx, repoCwd, r.mutationTimeout, true, []string{"LC_ALL=C"}, append(args, path)...)
+	if err == nil {
+		return out, nil
+	}
+	lower := strings.ToLower(out)
+	if strings.Contains(lower, "is not a working tree") || strings.Contains(lower, "no such file") {
+		_, _ = r.Combined(ctx, repoCwd, "worktree", "prune")
+		return out, nil
+	}
+	return out, err
+}
+
+func (r *Runner) run(ctx context.Context, cwd string, timeout time.Duration, combined bool, env []string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	// #nosec G204 -- r.bin is the PATH-resolved git binary from NewRunner, never caller-supplied; caller-supplied branch names and paths reach argv only, which exec.CommandContext passes without a shell.
 	cmd := exec.CommandContext(ctx, r.bin, args...)
 	cmd.Dir = cwd
 	// No terminal: a credential prompt would otherwise hang until the timeout.
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
+	output := cmd.Output
 	if combined {
-		out, err := cmd.CombinedOutput()
-		return string(out), err
+		output = cmd.CombinedOutput
 	}
-	out, err := cmd.Output()
+	out, err := output()
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		err = fmt.Errorf("git took too long and was stopped: %w", err) // else just "signal: killed"
+	}
 	return string(out), err
 }
 
@@ -91,15 +118,23 @@ func forkBranchKey(branch string) string {
 	return "branch." + branch + ".gh-merge-base"
 }
 
+// createdKey holds the ID of the task a branch was made for. gh-merge-base can't
+// tell that: gh and the user set it too. Git drops both together with the branch.
+func createdKey(branch string) string {
+	return "branch." + branch + ".kontor-created"
+}
+
 // AddWithNewBranch creates branch from repoCwd's HEAD, checks it out in a new
-// worktree at path, and records which branch it was forked from. It returns
-// git's output and fails when the branch already exists.
-func (r *Runner) AddWithNewBranch(ctx context.Context, repoCwd, branch, path string) (string, error) {
+// worktree at path, and records the task it was made for and which branch it was
+// forked from. It returns git's output and fails when the branch already exists.
+func (r *Runner) AddWithNewBranch(ctx context.Context, repoCwd, branch, path, taskID string) (string, error) {
 	forkedFrom, _ := r.Output(ctx, repoCwd, "symbolic-ref", "--short", "--quiet", "HEAD") // empty when detached
 	out, err := r.Combined(ctx, repoCwd, "worktree", "add", "-b", branch, path)
 	if err != nil {
 		return out, err
 	}
+	// Best-effort: a branch without the record is kept, never deleted.
+	_, _ = r.Combined(ctx, repoCwd, "config", createdKey(branch), taskID)
 	if from := strings.TrimSpace(forkedFrom); from != "" {
 		// Best-effort: without the record, a pull request falls back to the repo's default branch.
 		_, _ = r.Combined(ctx, repoCwd, "config", forkBranchKey(branch), from)
@@ -111,6 +146,13 @@ func (r *Runner) AddWithNewBranch(ctx context.Context, repoCwd, branch, path str
 func (r *Runner) ForkBranch(ctx context.Context, cwd, branch string) string {
 	out, _ := r.Output(ctx, cwd, "config", "--get", forkBranchKey(branch))
 	return strings.TrimSpace(out)
+}
+
+// CreatedBranch reports whether AddWithNewBranch made branch for the task, so
+// that Kontor may delete it with that task's work.
+func (r *Runner) CreatedBranch(ctx context.Context, cwd, branch, taskID string) bool {
+	out, _ := r.Output(ctx, cwd, "config", "--get", createdKey(branch))
+	return taskID != "" && strings.TrimSpace(out) == taskID
 }
 
 // WorktreeBranches returns a map of short branch name → worktree path for every

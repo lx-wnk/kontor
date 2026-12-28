@@ -141,4 +141,33 @@ describe('usePushSubscription', () => {
     expect(result.state.value).toBe('error')
     expect(result.error.value).toBe('endpoint is required')
   })
+  it('disable removes the subscription on the server, then in the browser', async () => {
+    stubPushSupport()
+    const unsubscribe = vi.fn().mockResolvedValue(true)
+    getSubscription.mockResolvedValue({ endpoint: 'https://push.example/1', unsubscribe })
+    const { result } = withSetup(() => usePushSubscription())
+    await result.refresh()
+
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(new Response('{"error":"database is locked"}', { status: 500 }))
+    await result.disable()
+    expect(result.state.value).toBe('subscribed')
+    expect(result.error.value).toBe('database is locked')
+    expect(unsubscribe).not.toHaveBeenCalled()
+
+    await result.disable()
+    expect(globalThis.fetch).toHaveBeenLastCalledWith('/api/settings/webpush/unsubscribe', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ endpoint: 'https://push.example/1' }),
+    }))
+    expect(unsubscribe).toHaveBeenCalledOnce()
+    expect(result.state.value).toBe('not-subscribed')
+  })
+
+  it('is not supported in the desktop shell, which has no service worker', () => {
+    stubPushSupport()
+    sessionStorage.setItem('agent-dashboard-desktop-shell', 'true')
+    const { result } = withSetup(() => usePushSubscription())
+    expect(result.supported.value).toBe(false)
+    sessionStorage.clear()
+  })
 })

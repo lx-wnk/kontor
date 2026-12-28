@@ -5,15 +5,19 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/lx-wnk/kontor/server/internal/apierr"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/parser"
+	"golang.org/x/sync/errgroup"
 )
 
 // PreviewFn describes a session file the history importer has not stored yet.
@@ -31,6 +35,8 @@ type historyRow struct {
 	sessionRow
 	Cwd           string `json:"cwd"` // where the session started: the folder to resume it in
 	HasTranscript bool   `json:"hasTranscript"`
+	// Snippet is where the conversation has the searched text; nil without a search in it.
+	Snippet *parser.Snippet `json:"snippet"`
 }
 
 type historyResponse struct {
@@ -40,8 +46,77 @@ type historyResponse struct {
 	Offset int          `json:"offset"`
 }
 
+// contentSearch remembers what the last search found in which transcript, so that
+// a refresh or the next page reads only the files that changed.
+// shortcut: one search for all windows, keep more once two at a time are common.
+type contentSearch struct {
+	mu    sync.Mutex
+	query string
+	found map[string]foundIn // by path
+}
+
+type foundIn struct {
+	modTime time.Time
+	snippet *parser.Snippet // nil: not in this file
+}
+
+// run returns the first match per session ID.
+func (c *contentSearch) run(ctx context.Context, query string, files map[string]parser.SessionFile) (map[string]*parser.Snippet, error) {
+	c.mu.Lock()
+	var known map[string]foundIn
+	if c.query == query {
+		known = c.found
+	}
+	c.mu.Unlock()
+
+	search := parser.NewTextSearch(query)
+	var mu sync.Mutex // guards found
+	found := make(map[string]foundIn, len(files))
+	g, ctx := errgroup.WithContext(ctx)
+	g.SetLimit(min(runtime.NumCPU(), 4))
+	for _, f := range files {
+		if hit, ok := known[f.Path]; ok && hit.modTime.Equal(f.ModTime) {
+			mu.Lock()
+			found[f.Path] = hit
+			mu.Unlock()
+			continue
+		}
+		g.Go(func() error {
+			snippet, err := search.First(ctx, f.Path)
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if err != nil {
+				slog.Debug("history.sessions: transcript not searched", "err", err)
+				return nil
+			}
+			mu.Lock()
+			found[f.Path] = foundIn{modTime: f.ModTime, snippet: snippet}
+			mu.Unlock()
+			return nil
+		})
+	}
+	err := g.Wait()
+
+	// Also after a cancelled request: what it read need not be read again.
+	c.mu.Lock()
+	c.query, c.found = query, found
+	c.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	hits := make(map[string]*parser.Snippet)
+	for id, f := range files {
+		if hit := found[f.Path]; hit.snippet != nil {
+			hits[id] = hit.snippet
+		}
+	}
+	return hits, nil
+}
+
 // MountHistory registers the History page's list. running returns the session IDs
-// of the live agents, which are not history yet.
+// of the live agents, which are not history yet. With content=1 the search also
+// reads the conversations, which takes a while; without it, titles and projects.
 func (h *Handler) MountHistory(r chi.Router, running func(context.Context) (map[string]bool, error)) {
 	r.Get("/api/history/sessions", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -55,7 +130,7 @@ func (h *Handler) MountHistory(r chi.Router, running func(context.Context) (map[
 		if err != nil {
 			slog.Warn("history.sessions: live agents unknown, showing every session as past", "err", err)
 		}
-		rows, total, err := h.pastSessions(r.Context(), strings.TrimSpace(q.Get("q")), live, limit, offset)
+		rows, total, err := h.pastSessions(r.Context(), strings.TrimSpace(q.Get("q")), q.Get("content") == "1", live, limit, offset)
 		if err != nil {
 			apierr.JSONError(w, http.StatusInternalServerError, fmt.Sprintf("history.sessions: %v", err))
 			return
@@ -69,7 +144,7 @@ func (h *Handler) MountHistory(r chi.Router, running func(context.Context) (map[
 //
 // shortcut: reads every imported row per call, because SQLite's LIKE ignores case
 // for ASCII only; move search and paging into SQL when lists pass ~50k sessions.
-func (h *Handler) pastSessions(ctx context.Context, query string, live map[string]bool, limit, offset int) ([]historyRow, int, error) {
+func (h *Handler) pastSessions(ctx context.Context, query string, content bool, live map[string]bool, limit, offset int) ([]historyRow, int, error) {
 	var imported []sessionRow
 	if h.db != nil {
 		var err error
@@ -105,9 +180,20 @@ func (h *Handler) pastSessions(ctx context.Context, query string, live map[strin
 
 	if query != "" {
 		h.describeNew(ctx, rows, files)
+		if content {
+			past := maps.Clone(files)
+			maps.DeleteFunc(past, func(id string, _ parser.SessionFile) bool { return live[id] })
+			hits, err := h.content.run(ctx, query, past)
+			if err != nil {
+				return nil, 0, err
+			}
+			for i := range rows {
+				rows[i].Snippet = hits[rows[i].SessionID]
+			}
+		}
 		needle := strings.ToLower(query)
 		rows = slices.DeleteFunc(rows, func(r historyRow) bool {
-			return !strings.HasPrefix(r.SessionID, needle) && !slices.ContainsFunc([]string{r.Title, r.ProjectName, r.ProjectPath}, func(field string) bool {
+			return r.Snippet == nil && !strings.HasPrefix(r.SessionID, needle) && !slices.ContainsFunc([]string{r.Title, r.ProjectName, r.ProjectPath}, func(field string) bool {
 				return strings.Contains(strings.ToLower(field), needle)
 			})
 		})

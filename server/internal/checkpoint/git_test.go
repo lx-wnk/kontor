@@ -164,3 +164,116 @@ func TestDeleteCheckpointRefs(t *testing.T) {
 		t.Fatal("ref should be gone after delete")
 	}
 }
+
+// A snapshot leaves out untracked files under dist/ and node_modules/, so a
+// revert must neither lose the tracked ones there nor remove the untracked.
+func TestRestore_KeepsFilesUnderSkippedFolders(t *testing.T) {
+	dir := initRepo(t)
+	writeDeep(t, dir, ".gitignore", "*.cfg\n")
+	writeDeep(t, dir, "dist/t.js", "tracked")
+	writeDeep(t, dir, "local.cfg", "tracked although ignored")
+	writeDeep(t, dir, "main.go", "1")
+	git(t, dir, "add", "-A")
+	git(t, dir, "add", "-f", "local.cfg")
+	git(t, dir, "commit", "-m", "files")
+	writeDeep(t, dir, "dist/u.js", "untracked")
+	writeDeep(t, dir, "a/node_modules/p.js", "untracked")
+
+	snapshot, err := checkpoint.Snapshot(context.Background(), dir, "task-d", 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As snapshots were written before they started from the index.
+	old := git(t, dir, "rev-parse", "HEAD:main.go")
+	oldTree := gitIn(t, dir, "100644 blob "+old+"\tmain.go\n", "mktree")
+
+	for name, tree := range map[string]string{"snapshot": snapshot.TreeSHA, "snapshot of an earlier version": oldTree} {
+		t.Run(name, func(t *testing.T) {
+			writeDeep(t, dir, "main.go", "2")
+			writeDeep(t, dir, "neü.go", "new")
+			if tree != oldTree {
+				writeDeep(t, dir, "dist/t.js", "changed")
+			}
+			if err := checkpoint.Restore(context.Background(), dir, dir, tree); err != nil {
+				t.Fatal(err)
+			}
+			for file, want := range map[string]string{
+				"main.go": "1", "dist/t.js": "tracked", "dist/u.js": "untracked",
+				"a/node_modules/p.js": "untracked", "local.cfg": "tracked although ignored",
+			} {
+				if got, err := os.ReadFile(filepath.Join(dir, file)); err != nil || string(got) != want {
+					t.Errorf("%s = %q, %v, want %q", file, got, err, want)
+				}
+			}
+			if _, err := os.Stat(filepath.Join(dir, "neü.go")); err == nil {
+				t.Error("neü.go was added after the snapshot and should be gone")
+			}
+		})
+	}
+}
+
+func gitIn(t *testing.T, dir, stdin string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Stdin = strings.NewReader(stdin)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %s: %v", args, out, err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func TestRestore_LeavesFilesBehindASymlinkAlone(t *testing.T) {
+	dir, outside := initRepo(t), t.TempDir()
+	writeDeep(t, dir, "data/x.txt", "tracked")
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-m", "data")
+	writeFile(t, outside, "x.txt", "the user's")
+	withFolder, err := checkpoint.Snapshot(context.Background(), dir, "task-ln", 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "data")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "data")); err != nil {
+		t.Fatal(err)
+	}
+	withLink, err := checkpoint.Snapshot(context.Background(), dir, "task-ln", 2, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tree := range []string{withLink.TreeSHA, withFolder.TreeSHA} {
+		if err := checkpoint.Restore(context.Background(), dir, dir, tree); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(filepath.Join(outside, "x.txt")); err != nil || string(got) != "the user's" {
+			t.Fatalf("file outside the worktree: %q, %v", got, err)
+		}
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "data", "x.txt")); err != nil || string(got) != "tracked" {
+		t.Errorf("data/x.txt = %q, %v", got, err)
+	}
+}
+
+// Git writes warnings and traces to stderr while it succeeds.
+func TestSnapshotAndRestore_IgnoreWhatGitSaysOnStderr(t *testing.T) {
+	dir := initRepo(t)
+	writeFile(t, dir, "kept.txt", "1")
+	t.Setenv("GIT_TRACE", "1")
+	snap, err := checkpoint.Snapshot(context.Background(), dir, "task-err", 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dir, "a-later.txt", "1")
+	if err := checkpoint.Restore(context.Background(), dir, dir, snap.TreeSHA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a-later.txt")); !os.IsNotExist(err) {
+		t.Errorf("a-later.txt is still there: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "kept.txt")); err != nil {
+		t.Error(err)
+	}
+}

@@ -53,7 +53,7 @@ describe('agentSessionPane terminal dialogs', () => {
 
   it('leaves the terminal closed for a tmux session, which has no attachable terminal, and says where to answer', async () => {
     const w = shallowMount(AgentSessionPane, { props: { agent: makeAgent({ terminalAttachable: false, awaitingTerminalDialog: true }) }, global: { stubs } })
-    expect(w.get('[data-testid="terminal-dialog-notice"]').text()).toContain('tmux pane')
+    expect(w.get('[data-testid="terminal-dialog-notice"]').text()).toContain('Answer it there.')
     expect(w.find('[data-testid="terminal-dialog-open"]').exists()).toBe(false)
     w.findComponent({ name: 'PromptInput' }).vm.$emit('interactiveCommand')
     await flushPromises()

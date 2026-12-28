@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"strconv"
 	"time"
 	_ "time/tzdata" // schedules need zone names on hosts without a zoneinfo directory
 
@@ -17,6 +18,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/agentbroadcast"
 	"github.com/lx-wnk/kontor/server/internal/config"
 	"github.com/lx-wnk/kontor/server/internal/mcp"
+	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/restart"
 )
@@ -116,6 +118,13 @@ func runComponents(runCtx context.Context, cancel context.CancelFunc, comps *Ser
 		})
 	}
 
+	if comps.Notify != nil {
+		g.Go(func() error {
+			comps.Notify.Run(gCtx)
+			return nil
+		})
+	}
+
 	if comps.SetupManager != nil {
 		g.Go(func() error {
 			// One minute: the limits themselves are minutes and hours, so the
@@ -189,6 +198,18 @@ func Listen(cfgFile string) (*Instance, error) {
 // that need to reach it (health polling, a webview's target URL), including
 // when the configured port was resolved from the environment or a config file.
 func (i *Instance) Addr() string { return i.ln.Addr().String() }
+
+// PairingFragment returns the URL fragment that pairs the page opened with it,
+// for a host that shows Kontor in its own window; empty when that fails, which
+// leaves the page unpaired. A fragment works once and for a minute.
+func (i *Instance) PairingFragment() string {
+	code, _, err := pairing.NewCode(i.cfg.PairingSecretPath, strconv.Itoa(i.cfg.Port))
+	if err != nil {
+		slog.Warn("could not pair the window", "error", err)
+		return ""
+	}
+	return "#" + pairing.FragmentKey + "=" + code
+}
 
 // Serve runs the server on the held listener until ctx is cancelled. It returns
 // after graceful shutdown and cleanup, with the listener closed.

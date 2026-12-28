@@ -102,6 +102,7 @@ func TestNotifyTaskTerminated_CancelsOpenStageRunsAndRevokes(t *testing.T) {
 
 	taskID, srID := seedRunningRun(t, ctx, taskRepo, srRepo, "cancel-release")
 
+	setStage(t, taskRepo, taskID, "cancelled")
 	orch.NotifyTaskTerminated(ctx, taskID, "cancelled")
 
 	updated, err := srRepo.GetByID(ctx, srID)
@@ -127,6 +128,7 @@ func TestNotifyTaskTerminated_LeavesTerminalRunsAlone(t *testing.T) {
 	_, err := srRepo.Update(ctx, srID, repo.UpdateStageRunInput{Status: &done, EndedAt: &endedAt})
 	require.NoError(t, err)
 
+	setStage(t, taskRepo, taskID, "cancelled")
 	orch.NotifyTaskTerminated(ctx, taskID, "cancelled")
 
 	updated, err := srRepo.GetByID(ctx, srID)
@@ -184,6 +186,7 @@ func TestSpawnCleanup_RunsWhenTheRunIsReleased(t *testing.T) {
 	require.NotNil(t, sr, "the override handler must have spawned a run")
 	require.Empty(t, cleaned, "the cleanup must not run while the agent is alive")
 
+	setStage(t, taskRepo, task.ID, "cancelled")
 	orch.NotifyTaskTerminated(ctx, task.ID, "cancelled")
 
 	require.Len(t, cleaned, 1,

@@ -146,6 +146,26 @@ const chatEntries = computed<ChatEntry[]>(() => {
   return entries
 })
 
+// A message from this window that nothing has answered yet. A slash command may never get an answer.
+const awaitingReply = computed(() => {
+  const last = chatEntries.value.at(-1)
+  if (last?.kind !== 'message' || last.msg.role !== 'human' || last.msg.content.startsWith('/'))
+    return false
+  const state = deliveryStateOf(last.msg)
+  return state === 'sending' || state === 'sent' || state === 'delivered'
+})
+const progress = computed(() => {
+  if (awaitingReply.value || props.agent?.status === 'active')
+    return `${(!awaitingReply.value && props.agent?.currentAction) || 'Working'}…`
+  return ''
+})
+
+/** False while the reader has scrolled up: new output must not pull them down. */
+function atBottom(): boolean {
+  const el = outputEl.value
+  return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 80
+}
+
 function scrollToBottom() {
   requestAnimationFrame(() => {
     if (outputEl.value)
@@ -155,6 +175,7 @@ function scrollToBottom() {
 
 async function fetchOutput(sessionId: string) {
   isLoadingOutput.value = true
+  sessionMessages.value = []
   try {
     const res = await fetch(`/api/agents/${sessionId}/output`)
     if (!res.ok)
@@ -205,30 +226,45 @@ async function fetchReplies(sessionId: string) {
   }
 }
 
+let refreshing = false
+const sameMessage = (a?: OutputMessage, b?: OutputMessage) => JSON.stringify(a) === JSON.stringify(b)
+
 async function refreshOutput() {
-  const agent = props.agent
-  if (!agent || agent.status === 'idle')
+  const sessionId = props.agent?.sessionId
+  if (!sessionId || props.agent?.machine || refreshing || isLoadingOutput.value)
     return
+  refreshing = true
   try {
-    const res = await fetch(`/api/agents/${agent.sessionId}/output`)
+    const res = await fetch(`/api/agents/${sessionId}/output`)
     if (!res.ok)
       return
-    const data = await res.json()
-    const newMessages: OutputMessage[] = data.messages
-    if (newMessages.length > sessionMessages.value.length) {
+    const newMessages: OutputMessage[] = (await res.json()).messages
+    const old = sessionMessages.value
+    // Not "longer than before": of a long transcript only the end is read, so its length stays the same.
+    if (props.agent?.sessionId === sessionId && (newMessages.length !== old.length || !sameMessage(newMessages.at(-1), old.at(-1)))) {
+      const follow = atBottom()
       sessionMessages.value = newMessages
       await nextTick()
-      scrollToBottom()
+      if (follow)
+        scrollToBottom()
     }
   }
   catch { /* ignore */ }
-  await fetchReplies(agent.sessionId)
+  finally {
+    refreshing = false
+  }
+  await fetchReplies(sessionId)
 }
 
 function startRefresh() {
   stopRefresh()
-  if (props.agent && props.agent.status !== 'idle')
-    refreshInterval = setInterval(refreshOutput, props.refreshIntervalMs ?? CHAT_REFRESH_MS)
+  if (!props.agent)
+    return
+  refreshInterval = setInterval(() => {
+    // The agent list lags behind a message just sent, so an idle session with one is read too.
+    if (props.agent?.status !== 'idle' || awaitingReply.value)
+      void refreshOutput()
+  }, props.refreshIntervalMs ?? CHAT_REFRESH_MS)
 }
 
 function stopRefresh() {
@@ -261,9 +297,10 @@ watch(() => props.sessionId ?? props.agent?.sessionId, (sessionId) => {
   }
 }, { immediate: true })
 
-watch(() => props.agent?.status, () => {
+// Also when it turns idle: its last message arrived after the last read.
+watch(() => [props.agent?.status, props.agent?.lastActivity], () => {
   if (props.agent && !props.sessionId)
-    startRefresh()
+    void refreshOutput()
 })
 
 onUnmounted(stopRefresh)
@@ -282,11 +319,11 @@ defineExpose({ scrollToBottom })
 </script>
 
 <template>
-  <div ref="outputEl" v-bind="$attrs" class="flex flex-col gap-1.5 overflow-y-auto font-mono text-[0.8125rem] leading-relaxed" aria-label="Chat transcript">
+  <div ref="outputEl" v-bind="$attrs" class="flex flex-col gap-1.5 overflow-y-auto text-[0.8125rem] leading-relaxed" aria-label="Chat transcript">
     <div v-if="agent?.machine" class="text-fg-mute text-center py-12">
       Session output is not available for remote agents.
     </div>
-    <div v-else-if="isLoadingOutput" class="text-fg-mute text-center py-12">
+    <div v-else-if="isLoadingOutput && !chatEntries.length" class="text-fg-mute text-center py-12">
       Loading session output...
     </div>
     <template v-else-if="chatEntries.length > 0">
@@ -303,7 +340,7 @@ defineExpose({ scrollToBottom })
                   <span class="text-fg-mute ml-1.5 text-[0.625rem]">— {{ call.filePath || 'no target' }}</span>
                   <span class="text-fg-mute ml-1.5 text-[0.625rem]">({{ call.result ? 'with output' : 'no output' }})</span>
                 </summary>
-                <pre v-if="call.result" class="bg-raised rounded p-2 text-[0.6875rem] text-fg-mute max-h-[200px] overflow-y-auto mt-1 mb-1 whitespace-pre-wrap break-words">{{ call.result }}</pre>
+                <pre v-if="call.result" class="bg-raised rounded p-2 text-[0.6875rem] text-fg-soft max-h-[200px] overflow-y-auto mt-1 mb-1 whitespace-pre-wrap break-words">{{ call.result }}</pre>
               </details>
             </div>
           </details>
@@ -342,7 +379,7 @@ defineExpose({ scrollToBottom })
           <!-- UX-36: wrap message bubbles in column so <time> sits below each bubble -->
           <div v-if="entry.msg.role === 'human'" class="flex flex-col items-end gap-0.5 max-w-[80%]">
             <div
-              class="max-w-full px-3 py-2 rounded-xl rounded-br-sm text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap bg-raised text-fg-mute"
+              class="max-w-full px-3 py-2 rounded-xl rounded-br-sm text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap bg-raised text-fg"
               :class="{ 'border border-neutral-line': entry.msg.queued }"
             >
               {{ entry.msg.content }}
@@ -360,9 +397,9 @@ defineExpose({ scrollToBottom })
               <span v-else-if="deliveryStateOf(entry.msg) === 'failed'" title="Not sent" aria-label="Not sent" class="text-danger-text">⚠</span>
             </span>
           </div>
-          <div v-else-if="entry.msg.role === 'channel_reply'" class="flex flex-col items-start gap-0.5 max-w-[80%]">
+          <div v-else-if="entry.msg.role === 'channel_reply'" class="flex flex-col items-start gap-0.5 max-w-[92%]">
             <div
-              class="max-w-full shrink-0 min-w-0 px-3 py-2 rounded-xl rounded-bl-sm text-[0.8125rem] leading-relaxed break-words bg-raised text-fg-mute border-l-2 border-success markdown-body"
+              class="max-w-full shrink-0 min-w-0 px-3 py-2 rounded-xl rounded-bl-sm text-[0.8125rem] leading-relaxed break-words bg-raised text-fg border-l-2 border-success markdown-body"
               v-html="renderMarkdown(entry.msg.content)"
             />
             <time
@@ -371,9 +408,9 @@ defineExpose({ scrollToBottom })
               class="text-[0.625rem] text-fg-mute select-none"
             >{{ formatMsgTime(entry.msg.timestamp) }}</time>
           </div>
-          <div v-else-if="entry.msg.role === 'assistant'" class="flex flex-col items-start gap-0.5 max-w-[80%]">
+          <div v-else-if="entry.msg.role === 'assistant'" class="flex flex-col items-start gap-0.5 max-w-[92%]">
             <div
-              class="max-w-full shrink-0 min-w-0 px-3 py-2 rounded-xl rounded-bl-sm text-[0.8125rem] leading-relaxed break-words bg-raised text-fg-mute markdown-body"
+              class="max-w-full shrink-0 min-w-0 px-3 py-2 rounded-xl rounded-bl-sm text-[0.8125rem] leading-relaxed break-words bg-raised text-fg markdown-body"
               v-html="renderMarkdown(entry.msg.content)"
             />
             <time
@@ -393,8 +430,8 @@ defineExpose({ scrollToBottom })
     <div v-else class="text-fg-mute text-center py-12">
       No output available for this session.
     </div>
-    <div v-if="agent?.status === 'active' && agent.currentAction" class="text-fg-mute text-xs italic py-1" style="animation: pulse 2s ease-in-out infinite;">
-      {{ agent.currentAction }}...
+    <div v-if="progress" data-testid="chat-progress" class="text-fg-soft text-xs italic py-1" style="animation: pulse 2s ease-in-out infinite;">
+      {{ progress }}
     </div>
   </div>
   <!-- Announces only the latest message to screen readers; placed outside the scrollable div

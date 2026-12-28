@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { WeekPoint } from '@/features/analytics/composables/useCostAnalytics'
 import { max } from 'd3-array'
 import { axisBottom, axisLeft } from 'd3-axis'
 import { scaleBand, scaleLinear, scaleOrdinal, scalePoint } from 'd3-scale'
@@ -9,6 +10,7 @@ import AppCard from '@/components/ui/AppCard.vue'
 import { useHistoryImport } from '@/composables/useHistoryImport'
 import { useTheme } from '@/composables/useTheme'
 import { toast } from '@/composables/useToast'
+import CostByProjectWeek from '@/features/analytics/components/CostByProjectWeek.vue'
 import { useCostAnalytics } from '@/features/analytics/composables/useCostAnalytics'
 import { chartColors, chartPalette } from '@/utils/chartColors'
 import { COST_UNKNOWN_TITLE, formatCost, formatTokens } from '@/utils/format'
@@ -45,10 +47,6 @@ const totalTokens = computed(() => {
   const s = summary.value
   return (s.totalInputTokens ?? 0) + (s.totalOutputTokens ?? 0)
 })
-
-const projectMaxCost = computed(() =>
-  Math.max(0, ...summary.value.byProject.map(p => p.costUsd)),
-)
 
 // --- Time-range presets ---
 type Preset = '7d' | '30d' | '90d' | 'all'
@@ -255,9 +253,6 @@ function renderWeeklyTrend() {
     .attr('font-size', '10px')
 }
 
-// Local alias to satisfy TS in the line generic above.
-interface WeekPoint { week: string, costUsd: number }
-
 const followsPage = computed(() => props.to !== undefined)
 
 onMounted(() => {
@@ -391,26 +386,11 @@ watch([summary, theme], () => {
       </ul>
     </AppCard>
 
-    <AppCard v-if="summary.byProject && summary.byProject.length > 0" class="p-4">
+    <AppCard v-if="summary.byProject.length > 0" class="p-4">
       <h3 class="text-sm font-semibold mb-3 text-fg-soft">
-        Spend by Project
+        Spend by Project and Week
       </h3>
-      <ul class="flex flex-col gap-2.5 text-xs">
-        <li
-          v-for="p in summary.byProject"
-          :key="p.projectPath"
-          class="flex items-center gap-2.5"
-        >
-          <span class="w-32 shrink-0 font-mono text-fg-soft truncate" :title="p.projectPath">{{ p.projectName }}</span>
-          <div class="flex-1 h-3.5 bg-raised rounded-full overflow-hidden">
-            <div
-              class="h-full rounded-full bg-accent"
-              :style="{ width: projectMaxCost > 0 ? `${(p.costUsd / projectMaxCost) * 100}%` : '0%' }"
-            />
-          </div>
-          <span class="w-16 text-right font-mono text-success-text whitespace-nowrap shrink-0" :title="p.costUnknown ? COST_UNKNOWN_TITLE : undefined">{{ formatCost(p.costUsd, p.costUnknown) }}</span>
-        </li>
-      </ul>
+      <CostByProjectWeek :summary="summary" />
     </AppCard>
 
     <AppCard v-show="summary.byDay.length > 0" class="p-4">

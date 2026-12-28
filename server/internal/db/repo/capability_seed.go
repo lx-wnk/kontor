@@ -39,7 +39,7 @@ func DefaultCapabilityView(name string) capability.CapabilityView {
 // Enforceable only at EnforcerServer: memory access arrives through the
 // server process and the MCP endpoint it exposes, never through a spawn
 // allow-list (written before a process starts, so it has nothing to check
-// against) or a PreToolUse hook (which sees tool calls, not resource reads
+// against) or the permission hook (which sees tool calls, not resource reads
 // or writes).
 var memoryCapabilityViews = []capability.CapabilityView{
 	{Name: CapabilityMemoryRead, Class: CapClassResource, EnforceableBy: []string{capability.EnforcerServer}},

@@ -28,7 +28,7 @@ func (Capability) Fields() []ent.Field {
 		field.String("class"),
 		// enforceable_by: subset of "server", "spawn", "hook" — where this
 		// capability can actually be enforced. Enforcement is not uniform: the
-		// PreToolUse hook fails open by design, so a capability that only holds
+		// permission hook fails open by design, so a capability that only holds
 		// for orchestrated agents must say so rather than implying a guarantee
 		// the system cannot keep.
 		// SQL-level Default needed so SQLite ALTER TABLE ADD COLUMN succeeds on

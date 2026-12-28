@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -204,5 +205,39 @@ func TestDescribeNew_StopsWhenTheRequestIsGone(t *testing.T) {
 	h.describeNew(ctx, []historyRow{{HasTranscript: true}, {HasTranscript: true}}, nil)
 	if calls != 1 {
 		t.Fatalf("read %d transcripts for an abandoned request, want 1", calls)
+	}
+}
+
+func TestHistory_SearchesTheConversationsOnRequest(t *testing.T) {
+	h, projects := historySetup(t, map[string]bool{sid(3): true}, nil, row(sid(1), "2026-10-20", 1), row(sid(2), "2026-10-19", 1))
+	said := func(text string) string {
+		return `{"type":"user","cwd":"/work/acme","message":{"role":"user","content":"` + text + `"}}` + "\n"
+	}
+	old := time.Now().Add(-time.Hour)
+	for n, text := range map[int]string{1: "the needle is here", 2: "nothing", 3: "a needle in a running session", 4: "Needle, never imported"} {
+		writeTranscript(t, projects, sid(n), said(text), old)
+	}
+
+	if ids, _ := historyIDs(t, h, "q=needle+is"); len(ids) != 0 {
+		t.Errorf("without content=1: %v", ids)
+	}
+	ids, got := historyIDs(t, h, "q=needle&content=1")
+	if len(ids) != 2 || !slices.Contains(ids, sid(1)) || !slices.Contains(ids, sid(4)) {
+		t.Fatalf("content search: %v", ids)
+	}
+	for _, r := range got.Rows {
+		if r.SessionID == sid(1) && (r.Snippet == nil || *r.Snippet != parser.Snippet{Before: "the ", Match: "needle", After: " is here"}) {
+			t.Errorf("snippet: %+v", r.Snippet)
+		}
+	}
+
+	// A refresh trusts an unchanged file and reads a changed one again.
+	writeTranscript(t, projects, sid(1), said("gone, but the file looks the same"), old)
+	writeTranscript(t, projects, sid(2), said("now a needle"), old.Add(time.Minute))
+	if ids, _ := historyIDs(t, h, "q=needle&content=1"); len(ids) != 3 {
+		t.Errorf("after a change: %v", ids)
+	}
+	if ids, _ := historyIDs(t, h, "q=now+a&content=1"); len(ids) != 1 || ids[0] != sid(2) {
+		t.Errorf("another text: %v", ids)
 	}
 }

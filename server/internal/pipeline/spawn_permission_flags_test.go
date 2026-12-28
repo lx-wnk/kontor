@@ -31,22 +31,15 @@ func flagValues(argv []string, flag string) []string {
 // TestSpawnArgs_CarryPermissionsAsFlags is the guard on the one mechanism that
 // actually binds a stage agent's permissions.
 //
-// The settings file is not that mechanism. Claude Code applies
-// permissions.allow from .claude/settings.json only in a workspace that has
-// been trusted, and a stage worktree is created fresh, so it never has been —
-// the CLI discards every entry and says so. Measured in an untrusted directory
-// on 2026-09-05: a settings file allowing Write left Write blocked, while
-// --allowedTools Write let the identical call through.
-//
-// So an argv without these flags means every per-task permission is inert,
-// which is invisible from inside the dashboard: it records the grant, the agent
-// never receives it, and the failure surfaces much later as a denied tool call.
+// An argv without these flags means every per-task permission is inert, which is
+// invisible from inside the dashboard: it records the grant, the agent never
+// receives it, and the failure surfaces much later as a denied tool call.
 func TestSpawnArgs_CarryPermissionsAsFlags(t *testing.T) {
 	argv, _ := spawnRecording(t, "", pipeline.SpawnAgentOptions{Prompt: "do the thing"})
 
 	allowed := flagValues(argv, "--allowedTools")
 	require.NotEmpty(t, allowed,
-		"without --allowedTools the agent gets no permissions at all: the settings file is ignored in an untrusted worktree")
+		"without --allowedTools the agent gets no permissions at all")
 
 	require.Contains(t, allowed, "mcp__"+channelconfig.ServerName+"__"+channelconfig.ToolSetStageOutput,
 		"the stage-output tool must be permitted on the command line, or the agent's submission is denied")
@@ -55,9 +48,7 @@ func TestSpawnArgs_CarryPermissionsAsFlags(t *testing.T) {
 }
 
 // TestSpawnArgs_CarryTheDenyListAsAFlag covers the other half. BuildDenyList
-// exists to stop git push on an allow-all autonomy; routed through the settings
-// file it was as inert as the allow entries, which made the block decorative in
-// exactly the configuration that needs it most.
+// exists to stop git push on an allow-all autonomy.
 func TestSpawnArgs_CarryTheDenyListAsAFlag(t *testing.T) {
 	argv, _ := spawnRecording(t, "", pipeline.SpawnAgentOptions{Prompt: "do the thing", AllowGitPush: false})
 

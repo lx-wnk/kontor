@@ -10,15 +10,16 @@ The dashboard reads the following data from your local filesystem at runtime. No
 
 | Source | What is read | Why |
 |---|---|---|
-| `~/.claude/projects/{encoded_path}/*.jsonl` | Full Claude Code session transcripts — prompts, responses, tool calls, token counts | Real-time agent monitoring |
+| `~/.claude/projects/{encoded_path}/*.jsonl` | Full Claude Code session transcripts — prompts, responses, tool calls, token counts | Real-time agent monitoring; finding the folder of a Remote Control session listed by claude.ai (by its ID or title, on this machine only) |
 | `~/.claude/projects/{encoded_path}/{sessionId}/subagents/*.jsonl` | Subagent transcripts — token counts and timestamps are summed into the parent session | Insights cost and agent time |
 | `~/.claude/usage-data/session-meta/*.json` | Session metadata — model, start time, token totals | Cost and status display |
+| `~/.claude/sessions/{pid}.json` | Per-process record Claude Code writes: session ID, whether the session works or waits, and for what. The key files next to it are not read | Matching PIDs to sessions, status display |
 | `ps`, `lsof` (macOS) / `/proc/<pid>/cwd` (Linux) | Running process list, working directories | Matching PIDs to session files |
 | `ps ewww` (macOS) / `/proc/<pid>/environ` (Linux) | The environment block of monitored agent processes, read once per process scan. Only `CLAUDE_CONFIG_DIR` is extracted — nothing else is retained, logged, persisted, or transmitted. The whole block is read transiently because neither OS offers a single-variable read. | Resolving which config root a session's commands/skills load from, and attributing it to its configured spawner profile |
 | Your login shell (macOS app only) | At launch the app runs `$SHELL -l -i -c` once (at most 5 s), which executes your shell's login and rc files, and reads only the `PATH` it prints. That `PATH` becomes the app's own and is inherited by every CLI it starts; it is not logged, persisted or sent anywhere | Finding `claude`, `gh`, `npx` and other CLIs that a Finder launch cannot see |
 | `~/.claude/kontor-tasks.db` (`dashboard-tasks.db` on installations from before the rename) | Task pipeline state (see section 2) | Pipeline orchestration |
 | Provider session logs (`~/.codex`, `~/.gemini`, `~/.junie`, `~/.pi/agent/sessions`, or the path from the provider's config-dir/env) | Local JSONL session logs of an enabled provider — tokens, model, cost | Monitoring Codex/Gemini/Junie/pi.dev agents (only when that provider is enabled) |
-| Obsidian vault (Local REST API, once configured) | Note content read over HTTPS from the vault's Local REST API plugin, and (via the `obsidian_write` MCP tool) note content sent to it — `obsidian_delete` sends only the note's path, never content. The Know-how page receives full note bodies in the browser (`GET /api/obsidian/note`) | Six production paths reach the vault, each gated through a `memory.Gate` before any request leaves the machine: (1) `POST /api/obsidian/index` reads and searches notes to build memory pointers (`obsidian.search`/`obsidian.read` plus `memory.write` for the pointer itself); (2) four MCP tools (`obsidian_read`, `obsidian_search`, `obsidian_write`, `obsidian_delete`) let a connected agent read, search, write, or delete a note directly, gated by the matching capability; (3) `GET /api/obsidian/graph` (hub, Know-how) lists each note's path, modification time, outgoing links and frontmatter `type` under `obsidian.vaultRoot`, no note body; (4) `GET /api/obsidian/note` (Know-how) returns one note's full body, only for a path the graph lists, after refusing an empty, absolute or `..` path, and reads it through the vault-root-confined client; (5) `GET /api/obsidian/references` pairs vault-relative note paths with the session ids that read or wrote them, taken from local session logs and kept only for notes the graph lists, so its one vault request is the graph; (6) `POST /api/obsidian/open` asks Obsidian to open a note the freshly rebuilt graph lists, sending only its path. Paths 3–6 authorize `memory.read` first and sit in the session-authenticated route group; `GET /api/obsidian/status` only checks reachability and reads no note. The vault client's `Read`/`Write`/`Search`/`Delete` methods themselves take no capability repos, so a future caller reaching them directly instead of through one of these paths would bypass the gate entirely |
+| Obsidian vault (Local REST API, once configured) | Note content read over HTTPS from the vault's Local REST API plugin, and (via the `obsidian_write` MCP tool) note content sent to it — `obsidian_delete` sends only the note's path, never content. The Know-how page receives full note bodies in the browser (`GET /api/obsidian/note`) | Seven production paths reach the vault, each gated through a `memory.Gate` before any request leaves the machine: (1) `POST /api/obsidian/index` reads and searches notes to build memory pointers (`obsidian.search`/`obsidian.read` plus `memory.write` for the pointer itself); (2) four MCP tools (`obsidian_read`, `obsidian_search`, `obsidian_write`, `obsidian_delete`) let a connected agent read, search, write, or delete a note directly, gated by the matching capability; (3) `GET /api/obsidian/graph` (hub, Know-how) lists each note's path, modification time, outgoing links and frontmatter `type` under `obsidian.vaultRoot`, no note body; (4) `GET /api/obsidian/note` (Know-how) returns one note's full body, only for a path the graph lists, after refusing an empty, absolute or `..` path, and reads it through the vault-root-confined client; (5) `GET /api/obsidian/references` pairs vault-relative note paths with the session ids that read or wrote them, taken from local session logs and kept only for notes the graph lists, so its one vault request is the graph; (6) `POST /api/obsidian/open` asks Obsidian to open a note the freshly rebuilt graph lists, sending only its path; (7) `GET /api/obsidian/search` (Know-how) sends the text you search for to the vault's own search and returns the passages found, only for notes the graph lists. Paths 3–7 authorize `memory.read` first and sit in the session-authenticated route group; `GET /api/obsidian/status` only checks reachability and reads no note. The vault client's `Read`/`Write`/`Search`/`Delete` methods themselves take no capability repos, so a future caller reaching them directly instead of through one of these paths would bypass the gate entirely |
 
 **Obsidian is off until you configure it.** Set `obsidian.baseURL`, `obsidian.vaultRoot`, `obsidian.apiKey`, and `obsidian.tlsMode` under **Settings → Integrations → Obsidian**. All four apply as soon as they are saved, and the first three are a required trio — the integration stays off until `baseURL`, `vaultRoot`, and `apiKey` are all set, not just one or two of them; a half-set trio fails the server's boot instead of silently starting disabled. `obsidian.apiKey` is stored encrypted (AES-256-GCM via `internal/secretbox`) and reads back as `********` on every surface except the one accessor that decrypts it to build the client. To turn the integration back off, clear all three in the panel and save — an emptied API key field clears the stored key (the `********` sentinel is what means "leave unchanged"), and a cleared secret reads back as unset, not as the mask. See [`docs/guides/security.md`](docs/guides/security.md#obsidians-tls-trust-model) for the TLS trust model.
 
@@ -26,7 +27,7 @@ When a provider is enabled, the dashboard additionally performs a local `GET htt
 
 Custom provider descriptors placed in `KONTOR_PROVIDER_DIR` are trusted configuration: a descriptor's `configDir` and `sessionGlob` can direct the dashboard to read files anywhere your user account can access. Only add descriptors you trust, the same way you would trust any local config file.
 
-**Important:** JSONL session files may contain sensitive information — API keys typed into prompts, file contents, credentials pasted during a session, or other PII. The dashboard does not sanitize or redact these files. You are responsible for protecting them using standard host-OS file permissions (e.g. `chmod 700 ~/.claude/projects/`).
+**Important:** JSONL session files may contain sensitive information — API keys typed into prompts, file contents, credentials pasted during a session, or other PII. The dashboard does not sanitize or redact these files. The search in History reads them directly and shows the passage it found; it keeps the passages of the last search in memory and writes no copy or index to disk. You are responsible for protecting them using standard host-OS file permissions (e.g. `chmod 700 ~/.claude/projects/`).
 
 ---
 
@@ -66,6 +67,10 @@ An MCP application whose preset isolates its home (today `imap-mcp-server`) runs
 
 Set via the `KONTOR_HOOKS_SECRET` environment variable. The secret is **always required** — if you do not set it explicitly, one is auto-generated and persisted on first boot (see `config.Load`). `hooks.New` panics at startup if a secret cannot be supplied, so there is no unauthenticated hook path.
 
+### Pairing secret
+
+`~/.claude/kontor-pairing-secret` (mode `0600`, generated on first boot) proves that a browser was opened by you, so that it may answer permission prompts without a login. It never leaves your machine; a paired browser keeps a key derived from it in its IndexedDB, valid for a year, and sends only one-time proofs made with it. Deleting the file ends every pairing.
+
 ### VAPID private key
 
 The VAPID private key used for Web-Push is stored in the SQLite database under a configuration key. It never leaves your machine unless you explicitly copy it. Treat database access as equivalent to key access.
@@ -78,7 +83,7 @@ Most persisted data has **no automatic expiry** — rows live until you delete t
 |---|---|
 | `users` (account record) | `DELETE /api/me` — permanently removes the authenticated user's account (GDPR right-to-erasure; `server/internal/api/auth/handler.go`, `DeleteMe`). |
 | `tasks` + their `stage_runs`, `permission_requests` | `DELETE /api/tasks/{id}` — deletes the task and cascades its stage history. |
-| `web_push_subscriptions` | Unsubscribe in the browser, or delete the row. |
+| `web_push_subscriptions` | Switch off *In this browser* under Settings › General › Notifications, which deletes the row of that browser, or delete the row. |
 | `audit_events`, `agent_cost_trends`, `agent_cost_days` | **No API delete path.** Prune manually with a SQLite client (e.g. `DELETE FROM audit_events;`) or delete the entire database file at `KONTOR_DB_PATH` (default `~/.claude/kontor-tasks.db`, or `dashboard-tasks.db` on installations from before the rename). |
 | `memory_entries`, `memory_injections`, and memory spaces (`resource` rows) | **No delete path of any kind exists today**, not even the manual-prune kind above. `DELETE`/`PATCH /api/memory/entries/{id}` mark a row expired or superseded (see above) but never remove it, and there is no path at all for a memory space or an injection record. A future deletion path for a space must first refuse while any `memory_entries` still reference it — `memory_entry.space_id` is a loose string with no foreign key, so deleting the space row out from under existing entries would silently orphan them instead of failing loudly (`CreateSpace`'s own comment in `memory_repo.go` records this constraint). Until such a path exists, the only way to remove memory content is to delete the entire database file, which erases everything else in it too. |
 
@@ -105,7 +110,7 @@ None of the integrations below are active by default. Data only leaves your mach
 ### Web-Push notifications (VAPID)
 
 - If you subscribe to browser push notifications, your browser generates a push endpoint URL (hosted by Mozilla Autopush, Google FCM, or Apple APNs depending on your browser) and sends it to the dashboard.
-- This endpoint URL is stored locally in the SQLite database and sent to the push service when a notification is dispatched.
+- This endpoint URL is stored locally in the SQLite database. For each new item of the events you picked under Settings › General › Notifications, Kontor sends the push service of every registered browser an encrypted message with the text listed under "Webhook notifications" below. The push service cannot read it, but sees your IP address and the time. It keeps an undelivered message for up to one hour.
 - Push endpoint URLs are device-specific and qualify as pseudonymous personal data under GDPR.
 - **Retention:** Push subscriptions persist until you unsubscribe in the browser or delete the database row. There is no automatic expiry — delete entries manually if no longer needed.
 - **Transfer basis:** Mozilla (IE/EU entity), Google LLC (US, DPF), Apple Inc. (US, DPF).
@@ -130,9 +135,16 @@ None of the integrations below are active by default. Data only leaves your mach
 - The user's `UserPrincipalName` (an email address) is persisted as `login` in the `users` table, alongside the Microsoft user ID and display name. The access token is used once and then discarded — it is never stored.
 - **What is persisted:** Microsoft user ID, UserPrincipalName (email address as `login`), and display name — in the `users` table. No group IDs are stored.
 
-### Webhook and email notifications (forward-looking)
+### Webhook notifications
 
-The notification-config API accepts and persists `webhook_url` (with HMAC authentication) and an `email` channel. **No delivery code for these channels exists yet** — as of the current release, configuring them stores the URL or address locally but nothing is sent via them. When and if delivery is implemented, task notification payloads (title, status, and stage output, which may contain source-code excerpts or other content from the task) will be sent to the configured SMTP server or webhook endpoint. You will be responsible for that endpoint's data handling and applicable transfer basis. This document will be updated when delivery is shipped.
+Off by default. When you switch on *Webhook* under Settings › General › Notifications, Kontor sends one `POST` request to the URL you saved for each new item of the events you picked (several items at once become one summary), and one when you press *Send a test*. If the endpoint does not answer in time or reports an error on its side, Kontor sends the request once more, so it can arrive twice.
+
+- **What is sent:** the event (`needs_you`, `task_failed`, `task_finished`, `summary` or `test`), a fixed title such as "Permission needed", the title of the task, the name of the project folder or the capability asked for, at most one tool name such as `Bash`, and the address of your local dashboard (`http://127.0.0.1:<port>/`). You write task titles yourself, and agents that create tasks write them too, so a title can hold whatever was put into it.
+- **What is not sent:** prompts, questions, command lines, file contents, file paths.
+- **To whom:** the operator of that URL, who also sees your IP address. You are responsible for that endpoint's data handling and transfer basis. Kontor refuses private and local addresses and does not follow redirects.
+- **What is stored:** the URL in clear text and the optional signing secret encrypted, both in the SQLite database. The result of the last delivery is kept in memory only.
+
+Notifications *On this computer* are handed to the operating system (`osascript` or `notify-send`) with the same text and leave the machine only if your desktop forwards notifications. Kontor sends no e-mail.
 
 ### Cloud sessions (`claude` CLI)
 
@@ -151,6 +163,14 @@ The notification-config API accepts and persists `webhook_url` (with HMAC authen
 - Anthropic's reply is used for the new session's ID only; Kontor stores a claude.ai session URL it builds from that ID. On an error, the upstream status and at most 4096 bytes of the reply body, with the token redacted, are shown to you and are not stored.
 - The token is stored encrypted at rest (see section 2). It is decrypted in memory for the call.
 - **Transfer basis:** Anthropic PBC is a US entity covered by the EU–US Data Privacy Framework (DPF) where applicable.
+
+### Pull requests of tasks (`gh` and `git`)
+
+- Used with the GitHub CLI you logged in yourself; Kontor passes no token of its own
+- **Open pull request** and **Push update** push the task's branch to `origin` and send the pull request's title and text to GitHub. With `git.allowPush` on, a finished task does this by itself
+- Opening a task that has a pull request asks GitHub for its state and checks, again every 30 seconds while checks run
+- **Request changes** on such a task fetches its branch from `origin`
+- **Send failing checks to the agent** downloads excerpts of the checks' logs and puts them, with known secrets masked, into the agent's prompt, so they reach the agent's model provider
 
 ### Issue-tracker import (Jira / GitHub)
 
@@ -178,7 +198,7 @@ The following is explicitly absent from the codebase and has been grep-verified 
 - No advertising identifiers
 - No background sync to any cloud service
 
-Apart from the update check, the dashboard makes no outbound network connections unless you configure an integration in section 3 — this now explicitly includes the issue-tracker import feature (GitHub / Jira), which is opt-in and only triggered when you fetch an issue.
+Apart from the update check and the pull requests of tasks, the dashboard makes no outbound network connections unless you configure an integration in section 3 — this now explicitly includes the issue-tracker import feature (GitHub / Jira), which is opt-in and only triggered when you fetch an issue.
 
 ---
 

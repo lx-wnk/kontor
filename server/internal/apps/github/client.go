@@ -679,32 +679,34 @@ func (c *Client) Checks(ctx context.Context, repoName, sha string) (CheckSummary
 	if raw.TotalCount == 0 {
 		return CheckSummary{State: CheckStateNone}, nil
 	}
-	summary := CheckSummary{Total: raw.TotalCount}
-	pending := false
+	summary := CheckSummary{State: CheckStateSuccess, Total: raw.TotalCount}
 	for _, run := range raw.CheckRuns {
-		if run.Status != "completed" {
-			pending = true
-			continue
-		}
-		switch run.Conclusion {
-		case "success":
-			summary.Passed++
-		case "neutral", "skipped":
-			// Neither a pass nor a failure: excluded from both counts but
-			// still part of Total.
-		default:
-			summary.Failed++
-		}
-	}
-	switch {
-	case summary.Failed > 0:
-		summary.State = CheckStateFailure
-	case pending:
-		summary.State = CheckStatePending
-	default:
-		summary.State = CheckStateSuccess
+		summary.Add(run.Status, run.Conclusion)
 	}
 	return summary, nil
+}
+
+// Add counts one check run into Passed, Failed and State and returns the state
+// of that run. Total is the caller's: GitHub may know more runs than it returned.
+func (s *CheckSummary) Add(status, conclusion string) CheckState {
+	state := CheckStateSuccess
+	switch {
+	case status != "completed":
+		state = CheckStatePending
+	case conclusion == "success":
+		s.Passed++
+	case conclusion == "neutral" || conclusion == "skipped":
+		// Neither a pass nor a failure: excluded from both counts but still
+		// part of Total.
+	default:
+		s.Failed++
+		state = CheckStateFailure
+	}
+	// One failure decides, then one pending run.
+	if s.State != CheckStateFailure && (s.State != CheckStatePending || state == CheckStateFailure) {
+		s.State = state
+	}
+	return state
 }
 
 // SearchHit is one issue or pull request matched by a search.

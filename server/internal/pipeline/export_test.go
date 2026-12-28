@@ -2,18 +2,12 @@ package pipeline
 
 import (
 	"context"
+	"testing"
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 )
-
-// ExportedWriteSettingsFile exposes writeSettingsFile for spawner tests.
-func ExportedWriteSettingsFile(autonomy, cwd string, perms []*ent.TaskPermission, enableChannel, allowGitPush bool) (string, bool, bool, error) {
-	allow := BuildAllowList(autonomy, perms, enableChannel, allowGitPush, nil)
-	deny := BuildDenyList(autonomy, allowGitPush)
-	return writeSettingsFile(cwd, allow, deny)
-}
 
 // CapabilityViewForTest exposes capabilityViewFor so the allow-list parity
 // test resolves capability views the same way production does, instead of
@@ -197,4 +191,16 @@ func (o *PipelineOrchestrator) RegisterSpawnCleanupForTest(stageRunID string, cl
 // PermissionRepoForTest exposes the permission repository the orchestrator was built with.
 func (o *PipelineOrchestrator) PermissionRepoForTest() repo.PermissionRepo {
 	return o.opts.PermissionRepo
+}
+
+// SetFollowUpFetchTimeoutForTest shortens the time a follow-up waits for origin.
+func SetFollowUpFetchTimeoutForTest(t *testing.T, d time.Duration) {
+	old := followUpFetchTimeout
+	followUpFetchTimeout = d
+	t.Cleanup(func() { followUpFetchTimeout = old })
+}
+
+// ReapTerminatedTaskForTest exposes the tick's cleanup of a terminated task.
+func (o *PipelineOrchestrator) ReapTerminatedTaskForTest(ctx context.Context, taskID string) {
+	o.reapTerminatedTask(ctx, taskID)
 }

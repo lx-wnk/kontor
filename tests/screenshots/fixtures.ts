@@ -381,9 +381,9 @@ export function demoCostSummary() {
     model: i % 2 === 0 ? 'claude-sonnet-5' : 'claude-opus-5',
     costUsd: Number((1.2 + Math.sin(i) * 0.6 + i * 0.08).toFixed(2)),
   }))
-  const byWeek = [
-    { week: '2026-W36', costUsd: 18.4 },
-    { week: '2026-W37', costUsd: 22.1 },
+  const weeksOf = (costUsd: number) => [
+    { week: '2026-W38', start: dayStr(13), costUsd: costUsd * 0.44, costUnknown: false },
+    { week: '2026-W39', start: dayStr(6), costUsd: costUsd * 0.56, costUnknown: false },
   ]
   return {
     byModel: [
@@ -394,13 +394,14 @@ export function demoCostSummary() {
     byProject: DEMO_PROJECTS.map((p, i) => ({
       projectPath: p.path,
       projectName: p.name,
-      costUsd: Number((14.2 - i * 2.4).toFixed(2)),
+      costUsd: 14.2 - i * 2.9,
       inputTokens: 800_000 - i * 90_000,
       outputTokens: 60_000 - i * 6_000,
       sessions: 14 - i * 2,
+      byWeek: weeksOf(14.2 - i * 2.9),
     })),
     byDay,
-    byWeek,
+    byWeek: weeksOf(42),
     totalUsd: 42.0,
     totalInputTokens: 4_140_000,
     totalOutputTokens: 430_000,

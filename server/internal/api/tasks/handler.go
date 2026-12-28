@@ -45,11 +45,6 @@ type RefineStatusReader interface {
 	State(taskID string) (status, errMsg string)
 }
 
-// PermissionNotifier tells the operator that a run waits for a permission decision.
-type PermissionNotifier interface {
-	PermissionRequested(ctx context.Context, taskID, taskTitle, tool string)
-}
-
 // OrchestratorIface is the subset of PipelineOrchestrator consumed by the handler.
 type OrchestratorIface interface {
 	ProgressTask(ctx context.Context, taskID string, opts *pipeline.ProgressOpts) (*ent.StageRun, error)
@@ -60,6 +55,10 @@ type OrchestratorIface interface {
 	InvalidateConfigCache()
 	ClearStalePendingPermissions(ctx context.Context, taskID string)
 	EffectiveStageModel(ctx context.Context, stage string) string
+	FollowUp(ctx context.Context, taskID, prompt string) (*ent.StageRun, error)
+	MergeTask(ctx context.Context, taskID, expectedHead string) (*pipeline.LandingResult, error)
+	OpenPullRequest(ctx context.Context, taskID, expectedHead string) error
+	DiscardTask(ctx context.Context, taskID, expectedHead, expectedRevision string) (*pipeline.LandingResult, error)
 }
 
 // Handler handles task REST endpoints.
@@ -81,7 +80,6 @@ type Handler struct {
 	worktreeMgr       WorktreeStatusProvider
 	refineReader      RefineStatusReader
 	checkpointSvc     CheckpointServiceIface
-	notifier          PermissionNotifier
 	grantRepo         repo.GrantRepo
 	capabilityRepo    repo.CapabilityRepo
 	allowGitPull      bool
@@ -113,9 +111,6 @@ type Deps struct {
 	// CheckpointSvc drives the per-turn checkpoint list + revert endpoints.
 	// When nil, the checkpoint routes are not mounted.
 	CheckpointSvc CheckpointServiceIface
-	// Notifier tells the operator that a run waits for a permission decision.
-	// Nil disables push notifications (no webpush service configured).
-	Notifier PermissionNotifier
 	// GrantRepo persists allow_routine/deny_routine decisions. Nil disables
 	// routine decisions (allow_once/deny_once keep working without it).
 	GrantRepo repo.GrantRepo
@@ -149,7 +144,6 @@ func NewHandler(deps Deps) *Handler {
 		worktreeMgr:       deps.WorktreeMgr,
 		refineReader:      deps.RefineReader,
 		checkpointSvc:     deps.CheckpointSvc,
-		notifier:          deps.Notifier,
 		grantRepo:         deps.GrantRepo,
 		capabilityRepo:    deps.CapabilityRepo,
 		allowGitPull:      deps.AllowGitPull,
@@ -218,6 +212,12 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Post("/api/tasks/{id}/git-action", apierr.ErrorMiddleware(h.gitActionHandler))
 	r.Post("/api/tasks/{id}/run", apierr.ErrorMiddleware(h.taskRunHandler))
 
+	// What the task changed, and asking for more. Landing it: MountLanding.
+	r.Get("/api/tasks/{id}/changes", apierr.ErrorMiddleware(h.getChanges))
+	r.Get("/api/tasks/{id}/changes/file", apierr.ErrorMiddleware(h.getChangedFile))
+	r.Get("/api/tasks/{id}/pull-request", apierr.ErrorMiddleware(h.getPullRequest))
+	r.Post("/api/tasks/{id}/follow-up", apierr.ErrorMiddleware(h.followUp))
+
 	// Per-turn checkpoints (list + revert). Mounted only when the service is wired.
 	if h.checkpointSvc != nil {
 		r.Get("/api/tasks/{id}/checkpoints", apierr.ErrorMiddleware(h.listCheckpoints))
@@ -229,16 +229,8 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Post("/api/tasks/{id}/worktree", apierr.ErrorMiddleware(h.createWorktreeHandler))
 	r.Delete("/api/tasks/{id}/worktree", apierr.ErrorMiddleware(h.removeWorktreeHandler))
 
-	// Notification preferences + config.
-	r.Get("/api/notifications/preferences", apierr.ErrorMiddleware(h.listNotificationPreferences))
-	r.Put("/api/notifications/preferences/{eventType}", apierr.ErrorMiddleware(h.putNotificationPreference))
-	r.Get("/api/notifications/config", apierr.ErrorMiddleware(h.getNotificationConfig))
-	r.Put("/api/notifications/config", apierr.ErrorMiddleware(h.putNotificationConfig))
-
-	// Global audit + webhook HMAC settings.
+	// Global audit.
 	r.Get("/api/audit", apierr.ErrorMiddleware(h.listGlobalAudit))
-	r.Get("/api/settings/webhook-hmac", apierr.ErrorMiddleware(h.getWebhookHMAC))
-	r.Post("/api/settings/webhook-hmac", apierr.ErrorMiddleware(h.putWebhookHMAC))
 
 	// Export + feedback.
 	r.Get("/api/tasks/export", apierr.ErrorMiddleware(h.exportTasks))
@@ -294,6 +286,19 @@ func (h *Handler) BroadcastEnrichedEvent(ctx context.Context, eventType string, 
 	}
 	h.applyRefineStatus(enriched, taskID)
 	h.broadcaster.Broadcast(sse.TaskEvent{Type: eventType, TaskID: taskID, Payload: enriched})
+}
+
+// Snapshot returns all tasks as a JSON array, each one shaped like the payload of a task event.
+func (h *Handler) Snapshot(ctx context.Context) ([]byte, error) {
+	all, err := h.taskRepo.ListForUser(ctx, "", true)
+	if err != nil {
+		return nil, fmt.Errorf("tasks.Snapshot: %w", err)
+	}
+	enriched, err := EnrichTasksBulkWithDeps(ctx, all, h.srRepo, h.permRepo, h.srBulkRepo, h.depRepo, h.taskRepo)
+	if err != nil {
+		return nil, fmt.Errorf("tasks.Snapshot: %w", err)
+	}
+	return json.Marshal(enriched)
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {

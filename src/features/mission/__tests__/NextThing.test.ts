@@ -2,6 +2,7 @@ import type { NextThing as NextThingItem } from '../composables/useNextThing'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { usePairing } from '@/composables/usePairing'
 import { runAction } from '@/composables/useRunAction'
 import { useAgents, useCapabilityDecisions } from '@/features/agents'
 import { resolvePermissionRequest } from '@/features/pipeline'
@@ -108,6 +109,12 @@ describe('nextThing', () => {
   })
 
   // Reuses the triage band's own resolve call — no second, incompatible way to answer.
+  it('warns about hidden characters in a capability ask', () => {
+    const hidden = { ...capability, decision: { ...capability.decision, hidden: true } as never }
+    expect(mountNext(hidden).get('[data-testid="mission-capability-hidden"]').text()).toContain('hidden characters')
+    expect(mountNext(capability).find('[data-testid="mission-capability-hidden"]').exists()).toBe(false)
+  })
+
   it('shows the capability ask and resolves it the way the triage band does', async () => {
     vi.useFakeTimers()
     resolveCapability.mockResolvedValue({ outcome: 'applied' })
@@ -270,7 +277,7 @@ describe('nextThing decision guard', () => {
     w.unmount()
   })
 
-  it('opens the session terminal for a picker held there, or says to attach to its tmux pane', async () => {
+  it('opens the session terminal for a picker held there, or says to answer it there', async () => {
     const dialog: NextThingItem = { kind: 'dialog', key: 'dialog:x', since: '2026-11-19T10:00:00Z', taskId: '', taskTitle: 'kontor', projectName: 'kontor', stage: '', pid: 9, terminalAttachable: true, title: 'A dialog is open in this session\'s terminal', why: 'w' }
     const w = mountNext(dialog)
     expect(w.find('[data-testid="stub-terminal"]').exists()).toBe(false)
@@ -279,7 +286,7 @@ describe('nextThing decision guard', () => {
 
     const tmux = mountNext({ ...dialog, terminalAttachable: false })
     expect(tmux.find('[data-testid="mission-dialog-terminal"]').exists()).toBe(false)
-    expect(tmux.get('[data-testid="mission-dialog-tmux"]').text()).toContain('tmux pane')
+    expect(tmux.get('[data-testid="mission-dialog-tmux"]').text()).toContain('Answer the dialog there')
   })
 
   it('keeps an opened terminal while the item above it changes, until it is closed', async () => {
@@ -428,6 +435,7 @@ describe('an agent stopped at a permission prompt', () => {
   const fetchMock = vi.fn()
   beforeEach(() => {
     vi.useFakeTimers()
+    usePairing().paired.value = true
     fetchMock.mockReset().mockResolvedValue({ ok: true, status: 200 })
     vi.stubGlobal('fetch', fetchMock)
   })
@@ -440,22 +448,23 @@ describe('an agent stopped at a permission prompt', () => {
     it(`answers the held call, and guards the one that takes its place (${variant ?? 'full'})`, async () => {
       const w = mount(NextThing, { props: { next: blocked, variant }, global: { stubs } })
       await vi.advanceTimersByTimeAsync(500)
-      await w.get('[data-testid="mission-held-allow"]').trigger('click')
-      expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ id: 'h1', decision: 'allow' })
+      await w.get('[data-testid="held-allow"]').trigger('click')
       await vi.advanceTimersByTimeAsync(0)
+      expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ id: 'h1', decision: 'allow' })
       await w.setProps({ next: { ...blocked, held: held('h2') } })
-      await w.get('[data-testid="mission-held-allow"]').trigger('click')
+      await w.get('[data-testid="held-allow"]').trigger('click')
       expect(fetchMock).toHaveBeenCalledTimes(1)
       await vi.advanceTimersByTimeAsync(500)
-      await w.get('[data-testid="mission-held-deny"]').trigger('click')
+      await w.get('[data-testid="held-deny"]').trigger('click')
+      await vi.advanceTimersByTimeAsync(0)
       expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).toEqual({ id: 'h2', decision: 'deny' })
       w.unmount()
     })
 
     it(`offers no Allow against the user's own deny rule (${variant ?? 'full'})`, () => {
       const w = mount(NextThing, { props: { next: { ...blocked, held: held('h1', { deniedBy: 'Bash(npm *)' }) }, variant }, global: { stubs } })
-      expect(w.find('[data-testid="mission-held-allow"]').exists()).toBe(false)
-      expect(w.find('[data-testid="mission-held-deny"]').exists()).toBe(true)
+      expect(w.find('[data-testid="held-allow"]').exists()).toBe(false)
+      expect(w.find('[data-testid="held-deny"]').exists()).toBe(true)
       w.unmount()
     })
 
@@ -464,8 +473,8 @@ describe('an agent stopped at a permission prompt', () => {
       const a = { sessionId: 's1' }
       vi.mocked(useAgents).mockReturnValue({ agents: ref([a]), selectAgent } as never)
       const w = mount(NextThing, { props: { next: { ...blocked, held: undefined }, variant }, global: { stubs } })
-      expect(w.find('[data-testid="mission-held-allow"]').exists()).toBe(false)
-      expect(w.find('[data-testid="mission-held-deny"]').exists()).toBe(false)
+      expect(w.find('[data-testid="held-allow"]').exists()).toBe(false)
+      expect(w.find('[data-testid="held-deny"]').exists()).toBe(false)
       await w.get('[data-testid="mission-open-agent"]').trigger('click')
       expect(selectAgent).toHaveBeenCalledWith(a)
       w.unmount()

@@ -26,6 +26,7 @@ import (
 // for interface compliance but its opts field is no longer inspected at the
 // handler level (session derivation moved into the real orchestrator).
 type captureOrchestrator struct {
+	tasks.OrchestratorIface
 	opts          *pipeline.ProgressOpts
 	requeueTaskID string
 	requeuePrompt string

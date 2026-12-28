@@ -2,7 +2,7 @@ import { computed, getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
 import { errorMessage, readErrorMessage } from '@/utils/errorMessage'
 import { fetchWithRateLimitRetry } from '@/utils/fetchWithRateLimitRetry'
 
-// Mirrors GET /api/obsidian/references and GET /api/obsidian/note in
+// Mirrors GET /api/obsidian/references, /note and /search in
 // server/internal/api/obsidian (R11); Go cannot share these types, keep them in step by hand.
 export interface NoteRef {
   path: string
@@ -20,6 +20,12 @@ export interface VaultNote {
   path: string
   body: string
   mtimeMs: number
+}
+
+/** A note whose text matches a search; the snippet is empty when only its name does. */
+export interface NoteHit {
+  path: string
+  snippet: string
 }
 
 // Every request books a memory.read rate-limit use (like the vault graph), so
@@ -43,6 +49,14 @@ export async function fetchNote(path: string): Promise<VaultNote> {
   if (!res.ok)
     throw new Error(await readErrorMessage(res, `HTTP ${res.status}`))
   return await res.json() as VaultNote
+}
+
+/** Finds notes by what they say (GET /api/obsidian/search). */
+export async function searchNotes(text: string): Promise<NoteHit[]> {
+  const res = await fetchWithRateLimitRetry(`/api/obsidian/search?q=${encodeURIComponent(text)}`)
+  if (!res.ok)
+    throw new Error(await readErrorMessage(res, `HTTP ${res.status}`))
+  return (await res.json() as { hits: NoteHit[] }).hits
 }
 
 // One shared state for every consumer; the refetch triggers live while at least one is mounted.

@@ -114,11 +114,11 @@ func (h *Handler) Accounts(w http.ResponseWriter, r *http.Request) error {
 }
 
 type remoteAccountView struct {
-	ConfigDir string                `json:"configDir"`
-	Sessions  []cloud.RemoteSession `json:"sessions"`
-	More      bool                  `json:"more"`
-	Error     string                `json:"error,omitempty"`
-	ErrorCode string                `json:"errorCode,omitempty"`
+	ConfigDir string              `json:"configDir"`
+	Sessions  []remoteSessionView `json:"sessions"`
+	More      bool                `json:"more"`
+	Error     string              `json:"error,omitempty"`
+	ErrorCode string              `json:"errorCode,omitempty"`
 }
 
 const archivedLifecycle = "archived"
@@ -142,7 +142,7 @@ func (h *Handler) RemoteSessions(w http.ResponseWriter, r *http.Request) error {
 	// shortcut: sequential, so the response takes up to rows x cloud.DefaultListTimeout; list in parallel if accounts grow.
 	for i, account := range accounts {
 		first := account.spawners[0]
-		row := remoteAccountView{ConfigDir: account.dir, Sessions: []cloud.RemoteSession{}}
+		row := remoteAccountView{ConfigDir: account.dir, Sessions: []remoteSessionView{}}
 		rows[i] = row
 		st, err := h.auth.Get(r.Context(), first, false)
 		if err != nil {
@@ -161,9 +161,12 @@ func (h *Handler) RemoteSessions(w http.ResponseWriter, r *http.Request) error {
 		rows[i].More = list.More
 		for _, s := range list.Sessions {
 			if archived || s.LifecycleStatus != archivedLifecycle {
-				rows[i].Sessions = append(rows[i].Sessions, s)
+				rows[i].Sessions = append(rows[i].Sessions, remoteSessionView{RemoteSession: s})
 			}
 		}
+	}
+	if err := h.setProjects(r.Context(), rows); err != nil {
+		return err
 	}
 	apierr.WriteJSON(w, http.StatusOK, rows)
 	return nil

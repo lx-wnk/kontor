@@ -68,6 +68,9 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 	}
 
 	if handler.RequiresAgent() && !hasLiveProcess(stageRun) {
+		if err := o.refuseHalfCheckout(ctx, task); err != nil {
+			return o.applyTransition(ctx, task, stageRun, FailTransition{Reason: err.Error()})
+		}
 		if err := o.checkApplicationsUpFront(ctx, task); err != nil {
 			return o.applyTransition(ctx, task, stageRun, FailTransition{Reason: "MCP applications: " + err.Error()})
 		}
@@ -108,7 +111,7 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 		task = updated
 		if IsTerminalStage(task.CurrentStage) {
 			// The cancel came before the path was recorded and found nothing to clean up.
-			o.cleanupTerminalWorktree(ctx, task, false)
+			o.cleanupTerminalWorktree(ctx, task)
 			return nil, nil
 		}
 		slog.Info("orchestrator: created worktree", "taskID", taskID, "path", wtPath, "branch", wtBranch)

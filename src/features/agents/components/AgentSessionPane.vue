@@ -3,6 +3,7 @@ import type { TrackedMessage } from '@/features/agents/composables/deliveryState
 import type { Agent, OutputMessage, SubAgent } from '@/types'
 import { computed, nextTick, ref, watch } from 'vue'
 import CrossLinkBanner from '@/components/CrossLinkBanner.vue'
+import HeldPermission from '@/components/HeldPermission.vue'
 import HookEventList from '@/components/HookEventList.vue'
 import MachineBadge from '@/components/MachineBadge.vue'
 import PromptInput from '@/components/PromptInput.vue'
@@ -38,9 +39,7 @@ const showTerminal = ref(false)
 const dialogNotice = computed(() => {
   if (!props.agent.awaitingTerminalDialog)
     return ''
-  return props.agent.terminalAttachable
-    ? 'A dialog is open in this session\'s terminal. Nothing sent from here can answer it.'
-    : 'A dialog is open in this session\'s tmux pane. Attach to the pane to answer it.'
+  return `A dialog is open in this session's terminal. ${props.agent.terminalAttachable ? 'Nothing sent from here can answer it.' : 'Answer it there.'}`
 })
 
 function onInteractiveCommand() {
@@ -180,6 +179,9 @@ defineExpose({ prefill: (t: string) => promptInputRef.value?.prefill(t) })
         :tracked-messages="activeTrackedMessages"
         class="flex-1 min-h-0 overflow-y-auto p-4"
       />
+      <div v-if="agent.heldPermissions?.length" data-testid="agent-held-permissions" class="flex max-h-[50vh] flex-shrink-0 flex-col gap-3 overflow-y-auto border-t border-warning-line px-4 py-2.5">
+        <HeldPermission v-for="request in agent.heldPermissions" :key="request.id" :request="request" :project="agent.projectName" />
+      </div>
       <!-- Live region stays mounted so a screen reader announces the text when it appears. -->
       <div
         :class="agent.awaitingTerminalDialog ? 'flex flex-shrink-0 items-center gap-3 border-t border-warning-line px-4 py-2 text-[0.75rem] text-warning-text' : 'sr-only'"

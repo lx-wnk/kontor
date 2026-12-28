@@ -125,6 +125,23 @@ describe('agentModal subagent transcript', () => {
   })
 })
 
+describe('agentModal controls', () => {
+  it('offers to stop the agent it shows', () => {
+    expect(mountModal().find('[data-testid="agent-stop"]').exists()).toBe(true)
+  })
+
+  it('stays open when Escape closes the question on top of it', async () => {
+    const wrapper = mount(AgentModal, { props: { agent: baseAgent }, global: { stubs: { ...stubs, AppModal: false } }, attachTo: document.body })
+    document.querySelector<HTMLElement>('[data-testid="agent-stop"]')!.click()
+    await flushPromises()
+    document.querySelector('[data-testid="agent-stop-keep"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.querySelector('[data-testid="agent-stop-keep"]')).toBeNull()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    wrapper.unmount()
+  })
+})
+
 describe('agentModal session context', () => {
   const withContext = {
     ...baseAgent,

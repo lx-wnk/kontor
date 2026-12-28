@@ -1,14 +1,9 @@
 package tasks
 
 import (
-	"crypto/rand"
-	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
-
-	"github.com/lx-wnk/kontor/server/internal/apierr"
 )
 
 // listGlobalAudit handles GET /api/audit. Admin only in TypeScript; Go skips the
@@ -34,55 +29,4 @@ func (h *Handler) listGlobalAudit(w http.ResponseWriter, r *http.Request) error 
 		return fmt.Errorf("global_audit.list: %w", err)
 	}
 	return jsonReply(w, http.StatusOK, toAuditEntryResponses(logs))
-}
-
-// getWebhookHMAC handles GET /api/settings/webhook-hmac.
-func (h *Handler) getWebhookHMAC(w http.ResponseWriter, r *http.Request) error {
-	ctx := r.Context()
-	all, err := h.cfgRepo.GetAll(ctx)
-	if err != nil {
-		return fmt.Errorf("webhook_hmac.get: %w", err)
-	}
-	enabled := all["webhook_hmac_enabled"] == "true"
-	hasSecret := all["webhook_hmac_secret"] != ""
-	return jsonReply(w, http.StatusOK, map[string]any{
-		"enabled":   enabled,
-		"hasSecret": hasSecret,
-	})
-}
-
-// putWebhookHMAC handles POST /api/settings/webhook-hmac.
-func (h *Handler) putWebhookHMAC(w http.ResponseWriter, r *http.Request) error {
-	var body struct {
-		Enabled bool    `json:"enabled"`
-		Secret  *string `json:"secret"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		return apierr.NewAppError(http.StatusBadRequest, "invalid JSON body")
-	}
-	ctx := r.Context()
-	enabledStr := "false"
-	if body.Enabled {
-		enabledStr = "true"
-	}
-	if err := h.cfgRepo.Set(ctx, "webhook_hmac_enabled", enabledStr); err != nil {
-		return fmt.Errorf("webhook_hmac.put: %w", err)
-	}
-	if body.Enabled {
-		secret := ""
-		if body.Secret != nil && len(*body.Secret) >= 32 {
-			secret = *body.Secret
-		} else {
-			b := make([]byte, 32)
-			if _, err := rand.Read(b); err != nil {
-				return fmt.Errorf("webhook_hmac.put: rand: %w", err)
-			}
-			secret = hex.EncodeToString(b)
-		}
-		if err := h.cfgRepo.Set(ctx, "webhook_hmac_secret", secret); err != nil {
-			return fmt.Errorf("webhook_hmac.put: %w", err)
-		}
-		return jsonReply(w, http.StatusOK, map[string]any{"enabled": true, "secret": secret})
-	}
-	return jsonReply(w, http.StatusOK, map[string]any{"enabled": false})
 }

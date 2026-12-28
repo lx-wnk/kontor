@@ -5,7 +5,10 @@
 .fleet__scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--space-24); }
 .fleet-rows { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
 .fleet-rows .k-row__meta { flex-wrap: nowrap; min-width: 0; }
-.fleet-rows .k-where { flex: none; }
+.fleet-rows .k-row__meta { align-items: center; margin-top: 2px; }
+.fleet-rows .k-row__meta > .k-pill { flex: none; }
+.fleet-badges { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8); }
+.fleet-badge-icon { width: 12px; height: 12px; }
 .fleet-row { position: relative; }
 .fleet-row .k-row__aside { position: relative; z-index: 1; }
 .fleet-doing { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -37,5 +40,7 @@
 }
 @media (max-width: 720px) {
   .fleet-rows .fleet-cost { display: none; }
+  .fleet-rows .k-row__meta { flex-wrap: wrap; }
+  .fleet-rows .fleet-spawner { display: none; }
   .fleet-detail { padding: var(--space-16); }
 }

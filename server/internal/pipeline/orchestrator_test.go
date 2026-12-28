@@ -485,7 +485,7 @@ func TestFinalizeCompletedAsyncRuns_SchemaReject_Iter1_WaitsUser(t *testing.T) {
 		SessionName: "schema-iter1-impl-0",
 	})
 	require.NoError(t, err)
-	_, err = srRepo.Update(ctx, iter0.ID, repo.UpdateStageRunInput{Status: strPtr("done")})
+	_, err = srRepo.Update(ctx, iter0.ID, repo.UpdateStageRunInput{Status: strPtr("done"), Output: map[string]any{"validation_error": "missing field: passed"}})
 	require.NoError(t, err)
 
 	// Create iteration 1 in running state.

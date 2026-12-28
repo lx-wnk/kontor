@@ -97,6 +97,8 @@ describe('worktreePanel', () => {
       await flushPromises()
       expect(removeMock).not.toHaveBeenCalled()
       expect(wrapper.find('[data-testid="worktree-confirm-remove-btn"]').exists()).toBe(true)
+      // git counts a submodule with a commit of its own as one changed file
+      expect(wrapper.text()).toContain('Discard 3 uncommitted changes? If it has submodules, commits made only there are lost too.')
     })
 
     it('confirming the dirty prompt calls remove(true) and emits change', async () => {
@@ -112,6 +114,19 @@ describe('worktreePanel', () => {
       expect(removeMock).toHaveBeenCalledWith(true)
       expect(wrapper.emitted('change')).toBeTruthy()
     })
+  })
+
+  it('asks about submodules when git refuses to remove a clean worktree', async () => {
+    setStatus({ branch: 'feat/foo', dirty: false, fileCount: 0, ahead: 0, behind: 0 })
+    removeMock.mockResolvedValueOnce(409)
+    const wrapper = mount(WorktreePanel, {
+      props: { taskId: 't1', worktreePath: '/home/user/worktrees/task1', active: true },
+    })
+    await flushPromises()
+    await wrapper.find('[data-testid="worktree-remove-btn"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('commits made only there')
+    expect(wrapper.text()).not.toContain('Discard 0')
   })
 
   describe('create-when-absent', () => {

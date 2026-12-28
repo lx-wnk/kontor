@@ -81,6 +81,27 @@ describe('planUsageWidget', () => {
     wrapper.unmount()
   })
 
+  it('says where each limit ends up at the pace so far', async () => {
+    const { wrapper, es } = mountWidget()
+    es.emit('plan-usage', { type: 'plan_usage_updated', payload: summary({
+      '/home/me/.claude': { ...fresh, fiveHour: { usedPct: 80, resetsAt: minutes(115) }, sampledAt: minutes(0) },
+      '/home/me/.claude-full': { ...fresh, fiveHour: { usedPct: 100, resetsAt: minutes(115) } },
+      '/home/me/.claude-reset': { ...fresh, fiveHour: { usedPct: 100, resetsAt: minutes(-5) } },
+    }) })
+    await nextTick()
+
+    const lines = wrapper.findAll('[data-testid="plan-usage-fiveHour"]').map(l => l.find('[data-testid="plan-usage-forecast"]'))
+    // 80% in 185 minutes: the rest lasts another 46.
+    expect(lines[0].text()).toBe('full in ~46m')
+    expect(lines[0].classes()).toContain('text-warning-text')
+    expect(lines[1].text()).toBe('limit reached')
+    expect(lines[2].exists()).toBe(false)
+    const week = wrapper.get('[data-testid="plan-usage-sevenDay"] [data-testid="plan-usage-forecast"]')
+    expect(week.text()).toBe('~33% at reset')
+    expect(week.classes()).not.toContain('text-warning-text')
+    wrapper.unmount()
+  })
+
   it('shows how old the sample is', async () => {
     const { wrapper, es } = mountWidget()
     es.emit('plan-usage', { type: 'plan_usage_updated', payload: summary({ '/home/me/.claude': fresh }) })

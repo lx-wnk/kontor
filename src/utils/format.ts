@@ -51,10 +51,10 @@ export function isStalled(status: string, secondsSinceActivity: number | null): 
  * True when a live session has stopped on its own and will not move again until
  * someone types something.
  *
- * `working` is `TurnOpen || recentOutput` (server/internal/merger), so a session
- * blocked on a permission prompt or an open question still counts as working —
- * those wait for an answer, not for a new instruction, and the needs-you band
- * already carries them. A finished agent is excluded: its process is gone, so
+ * A session blocked on a permission prompt or an open question waits for an
+ * answer, not for a new instruction. One that reports so is not `working`
+ * either (server/internal/merger), so ask `attentionFor`, which names the
+ * prompt first. A finished agent is excluded: its process is gone, so
  * there is nothing to continue.
  */
 export function isAwaitingInput(agent: { status: string, working?: boolean }): boolean {

@@ -15,7 +15,7 @@ import { pageView, useViewState } from '@/composables/useViewState'
 import { useAgents } from '@/features/agents'
 import { DOCKED_KINDS, NeedsYouQueue, useKontorAgent, useKontorSession } from '@/features/mission'
 import { failedWidgets, HUB_WIDGET, pageWithWidget, useWorkspace } from '@/features/workspace'
-import { attentionFor } from '@/utils/attention'
+import { blocksOnOperator } from '@/utils/attention'
 import { isTypingTarget } from '@/utils/isTypingTarget'
 import { NAV_ITEMS } from '@/utils/navConfig'
 import { agentDisplayStatus } from '@/utils/statusColors'
@@ -98,12 +98,6 @@ const LENS_LABEL: Record<typeof HEALTH_LENSES[number], string> = { unlinked: 'Un
 const LENS_TITLE: Record<typeof HEALTH_LENSES[number], string> = {
   unlinked: 'Know-how notes no link points to or from',
   stale: `Know-how notes untouched for ${STALE_AFTER_DAYS}+ days`,
-}
-
-// Only the blocking kinds: needsAttention() is also true for every non-working agent ('yourTurn').
-function blocksOnOperator(agent: Agent): boolean {
-  const kind = attentionFor(agent, null)?.kind
-  return kind === 'question' || kind === 'permission' || kind === 'dialog'
 }
 
 const live = computed(() => agents.value.filter(a => a.status !== 'finished').sort((a, b) => a.pid - b.pid))

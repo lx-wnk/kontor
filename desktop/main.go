@@ -98,7 +98,7 @@ func main() {
 			runtime.WindowShow(ctx)
 		},
 		AssetServer: &assetserver.Options{
-			Handler: bootstrapHandler("http://" + frontendAddr(instance.Addr()) + "/?shell=desktop"),
+			Handler: bootstrapHandler("http://"+frontendAddr(instance.Addr())+"/?shell=desktop", instance.PairingFragment),
 		},
 		Mac: &mac.Options{},
 		OnShutdown: func(_ context.Context) {
@@ -143,12 +143,12 @@ func alertArgs(msg string) []string {
 }
 
 // bootstrapHandler serves the redirect page for every webview request, pointed
-// at the address the server is really listening on.
-func bootstrapHandler(dashboardURL string) http.Handler {
-	page := strings.ReplaceAll(bootstrapPage, dashboardURLPlaceholder, dashboardURL)
+// at the address the server is really listening on. fragment is asked for each
+// time, because what it returns pairs only one page.
+func bootstrapHandler(dashboardURL string, fragment func() string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = io.WriteString(w, page)
+		_, _ = io.WriteString(w, strings.ReplaceAll(bootstrapPage, dashboardURLPlaceholder, dashboardURL+fragment()))
 	})
 }
 

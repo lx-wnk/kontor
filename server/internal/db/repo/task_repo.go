@@ -32,6 +32,9 @@ type TaskRepo interface {
 	// that use the given source_branch, optionally excluding one task ID. A branch can
 	// back at most one git worktree, so two active tasks must never share one.
 	CountActiveBySourceBranch(ctx context.Context, branch, excludeID string) (int, error)
+	// ListActiveBySourceBranch returns the tasks CountActiveBySourceBranch counts,
+	// whatever repository they are in.
+	ListActiveBySourceBranch(ctx context.Context, branch, excludeID string) ([]*ent.Task, error)
 	// ListByRoutine returns routineID's tasks, newest first, at most limit.
 	ListByRoutine(ctx context.Context, routineID string, limit int) ([]*ent.Task, error)
 }
@@ -376,6 +379,11 @@ func (r *entTaskRepo) ListByIDs(ctx context.Context, ids []string) ([]*ent.Task,
 }
 
 func (r *entTaskRepo) CountActiveBySourceBranch(ctx context.Context, branch, excludeID string) (int, error) {
+	tasks, err := r.ListActiveBySourceBranch(ctx, branch, excludeID)
+	return len(tasks), err
+}
+
+func (r *entTaskRepo) ListActiveBySourceBranch(ctx context.Context, branch, excludeID string) ([]*ent.Task, error) {
 	q := r.client.Task.Query().Where(
 		task.CurrentStageNotIn("done", "cancelled"),
 		task.SourceBranch(branch),
@@ -383,11 +391,11 @@ func (r *entTaskRepo) CountActiveBySourceBranch(ctx context.Context, branch, exc
 	if excludeID != "" {
 		q = q.Where(task.IDNEQ(excludeID))
 	}
-	n, err := q.Count(ctx)
+	tasks, err := q.All(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("task.CountActiveBySourceBranch: %w", err)
+		return nil, fmt.Errorf("task.ListActiveBySourceBranch: %w", err)
 	}
-	return n, nil
+	return tasks, nil
 }
 
 func (r *entTaskRepo) ListByRoutine(ctx context.Context, routineID string, limit int) ([]*ent.Task, error) {

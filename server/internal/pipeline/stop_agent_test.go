@@ -7,13 +7,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
@@ -352,4 +356,63 @@ func TestStopTask_KeepsAWorktreeWithUncommittedWork(t *testing.T) {
 	require.NoError(t, orch.StopTask(ctx, task.ID))
 
 	require.FileExists(t, draft)
+}
+
+func TestAgentTaskID(t *testing.T) {
+	ctx := context.Background()
+	_, taskRepo, srRepo := newReleaseOrch(t, &recordedRevokes{})
+	pid := startAgentProcess(t, agentScript)
+	token := proc.StartToken(pid)
+	agent := sdk.Agent{PID: pid, SessionID: "sess-1", CWD: "/nowhere"}
+	out, err := exec.Command("pgrep", "-P", strconv.Itoa(pid)).Output()
+	require.NoError(t, err)
+	child, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	require.NoError(t, err)
+
+	cases := map[string]struct {
+		run  repo.UpdateStageRunInput
+		cwd  func(task *ent.Task) string
+		want bool
+		pid  int // the agent's, pid when 0
+	}{
+		"the agent of a running stage":                    {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token}, nil, true, 0},
+		"the agent below the wrapper of a stage":          {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token}, nil, true, child},
+		"a process outside the stage's group":             {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token}, nil, false, os.Getpid()},
+		"the agent of a stage waiting for a user":         {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token, Status: ptr("awaiting_user")}, nil, true, 0},
+		"a pid the stage's agent once had":                {repo.UpdateStageRunInput{PID: &pid, PIDStart: ptr("other")}, nil, false, 0},
+		"a stage that has ended":                          {repo.UpdateStageRunInput{PID: &pid, PIDStart: &token, Status: ptr("done")}, nil, false, 0},
+		"a session resumed by hand while its stage waits": {repo.UpdateStageRunInput{SessionID: ptr("sess-1"), Status: ptr("awaiting_user")}, nil, false, 0},
+		"a stage without a pid, by its session":           {repo.UpdateStageRunInput{SessionID: ptr("sess-1")}, nil, true, 0},
+		"a stage without a pid, by its folder":            {repo.UpdateStageRunInput{}, func(task *ent.Task) string { return task.Cwd }, true, 0},
+		"a stage without a pid in another folder":         {repo.UpdateStageRunInput{}, nil, false, 0},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			taskID, runID := seedRunningRun(t, ctx, taskRepo, srRepo, "own-"+uuid.NewString())
+			_, err := srRepo.Update(ctx, runID, tc.run)
+			require.NoError(t, err)
+			t.Cleanup(func() {
+				_, err := srRepo.Update(ctx, runID, repo.UpdateStageRunInput{Status: ptr("done")})
+				require.NoError(t, err)
+			})
+			a := agent
+			if tc.pid != 0 {
+				a.PID = tc.pid
+			}
+			if tc.cwd != nil {
+				task, err := taskRepo.GetByID(ctx, taskID)
+				require.NoError(t, err)
+				a.CWD = tc.cwd(task)
+			}
+			want := ""
+			if tc.want {
+				want = taskID
+			}
+
+			got, err := pipeline.AgentTaskID(ctx, srRepo, taskRepo, a)
+
+			require.NoError(t, err)
+			require.Equal(t, want, got)
+		})
+	}
 }

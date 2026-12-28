@@ -58,9 +58,15 @@ jobs:
           sh "$RUNNER_TEMP/docker.sh" > "$RUNNER_TEMP/docker.log" 2>&1 &
           sh scripts/smoke-health.sh http://127.0.0.1:13120 "$TAG" || { cat "$RUNNER_TEMP/docker.log"; exit 1; }
 
+  # Both, because GitHub cancels the Apple-silicon job when it has no runner for
+  # 15 minutes; the Intel one then still tests the same universal app.
   macos:
-    name: macOS (app, DMG, CLI)
-    runs-on: macos-latest
+    name: macOS (app, DMG, CLI, ${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
     steps:
       # The workflow's own ref, not the tag: users run install.sh from main, and
       # an older tag predates scripts/smoke-health.sh.
@@ -92,10 +98,10 @@ jobs:
           cd "$RUNNER_TEMP"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern Kontor.dmg --pattern checksums.txt
           grep '  Kontor.dmg$' checksums.txt | shasum -a 256 -c -
+          # Never detached: macOS may still scan it ("Resource busy"), and the runner is thrown away.
           hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" Kontor.dmg
           [ "$(readlink "$RUNNER_TEMP/dmg/Applications")" = /Applications ]
           codesign --verify --deep --strict "$RUNNER_TEMP/dmg/Kontor.app"
-          hdiutil detach "$RUNNER_TEMP/dmg"
 
       - name: install.sh (CLI)
         run: |

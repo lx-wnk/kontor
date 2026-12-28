@@ -5,7 +5,6 @@ import { useAgents } from '@/features/agents/composables/useAgents'
 import BacklogForm from '@/features/pipeline/components/BacklogForm.vue'
 import { findOrFetchTask, useTasks } from '@/features/pipeline/composables/useTasks'
 import LoginPage from './components/LoginPage.vue'
-import OnboardingFlow from './components/onboarding/OnboardingFlow.vue'
 import ServerReconnectOverlay from './components/ServerReconnectOverlay.vue'
 import AppShell from './components/shell/AppShell.vue'
 import AppSidebar from './components/shell/AppSidebar.vue'
@@ -25,6 +24,7 @@ import { requestPrimary } from './composables/primaryAction'
 import { reconnectSse } from './composables/sseConnection'
 import { useInstallPrompt } from './composables/useInstallPrompt'
 import { useOnboarding } from './composables/useOnboarding'
+import { startPairing } from './composables/usePairing'
 import { usePendingPermissions } from './composables/usePendingPermissions'
 import { usePermissionResolve } from './composables/usePermissionResolve'
 import { useServerConfig } from './composables/useServerConfig'
@@ -73,6 +73,7 @@ const TaskModal = defineAsyncComponent(() => import('@/features/pipeline/compone
 const RefinementChat = defineAsyncComponent(() => import('@/features/pipeline/components/RefinementChat.vue'))
 const PlanReviewPanel = defineAsyncComponent(() => import('@/features/pipeline/components/PlanReviewPanel.vue'))
 const EditGateModal = defineAsyncComponent(() => import('./components/EditGateModal.vue'))
+const OnboardingFlow = defineAsyncComponent(() => import('./components/onboarding/OnboardingFlow.vue'))
 // The settings panel and its tabs are the largest module reachable from the entry chunk — load on demand.
 const ApiKeySettings = defineAsyncComponent(() => import('@/features/settings/components/ApiKeySettings.vue'))
 
@@ -155,6 +156,7 @@ watchEffect(() => {
 // same JWT-protected route group).
 watch(loaded, (isLoaded) => {
   if (isLoaded && !showLogin.value) {
+    void startPairing()
     startAgents()
     startMarks()
     startTasks()

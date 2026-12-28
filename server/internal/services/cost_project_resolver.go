@@ -157,7 +157,7 @@ func resolveUncached(ctx context.Context, cwd string, folders []folderEntry) (st
 	}
 
 	// 2. Git repo root, with worktrees collapsed onto the main checkout.
-	if root, ok := gitRepoRoot(ctx, clean); ok {
+	if root, ok := RepoRoot(ctx, clean); ok {
 		return root, filepath.Base(root)
 	}
 
@@ -165,9 +165,9 @@ func resolveUncached(ctx context.Context, cwd string, folders []folderEntry) (st
 	return clean, filepath.Base(clean)
 }
 
-// gitRepoRoot returns the main repository root for cwd, collapsing linked
+// RepoRoot returns the main repository root for cwd, collapsing linked
 // worktrees onto the primary checkout. Returns false on any git failure.
-func gitRepoRoot(ctx context.Context, cwd string) (string, bool) {
+func RepoRoot(ctx context.Context, cwd string) (string, bool) {
 	ctx, cancel := context.WithTimeout(ctx, gitResolveTimeout)
 	defer cancel()
 
@@ -190,4 +190,27 @@ func gitRepoRoot(ctx context.Context, cwd string) (string, bool) {
 	}
 
 	return "", false
+}
+
+// OriginRepo returns the repository a checkout was cloned from as "owner/name" in
+// lower case (see RepoSlug), or "".
+func OriginRepo(ctx context.Context, dir string) string {
+	ctx, cancel := context.WithTimeout(ctx, gitResolveTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "git", "-C", dir, "config", "--get", "remote.origin.url").Output()
+	if err != nil {
+		return ""
+	}
+	return RepoSlug(string(out))
+}
+
+// RepoSlug reduces a remote URL or a repository name to "owner/name" in lower case,
+// so that both can be compared; "" when it holds no owner.
+func RepoSlug(remote string) string {
+	remote = strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(remote), "/"), ".git")
+	parts := strings.FieldsFunc(remote, func(r rune) bool { return r == '/' || r == ':' })
+	if len(parts) < 2 {
+		return ""
+	}
+	return strings.ToLower(parts[len(parts)-2] + "/" + parts[len(parts)-1])
 }

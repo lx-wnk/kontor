@@ -71,3 +71,91 @@ private, link-local, and CGNAT addresses at connection time — so a GHE host on
 fails to dial, with no clearer error than a failed connection. Widening the shared guard for one
 application was rejected the same way it was for Obsidian's own TLS trust model; the fix, if this is
 ever needed, is a narrow per-client dial policy, not a change to `validation.IsBlockedIP`.
+
+## Look at a task's work and send it back
+
+The **Changes** tab of a task shows every file it changed since its branch began, uncommitted files included. Select a
+line number to comment on that line. Comments stay in your browser until you send them.
+
+**Request changes** sends a finished or stopped task back to its agent with your message and comments (up to 50). The
+agent goes on in the same branch, first taking over what was pushed to the pull request since. This needs no pairing.
+
+If the task has a pull request, the dialog shows its state and checks, read with your `gh` login. When checks failed,
+*Send failing checks to the agent* adds their output to the request; see
+[Security](security.md#landing-a-tasks-work) for what that text can do.
+
+## Merge, publish or discard a finished task
+
+A finished task keeps its branch, and its worktree if work in it is not on `origin`. What happens to it is your
+decision, from a [paired browser](security.md#who-may-answer-a-permission-prompt). None of this needs a token or a
+grant from above: git and the `gh` CLI run as you.
+
+**Merge** creates a merge commit in the project folder and never pushes. The folder has to have the target branch
+checked out, without changes to tracked files and without a merge or rebase in progress; Kontor never switches
+branches there. Changes inside a submodule don't matter, a moved submodule does. Kontor refuses before it touches the
+folder if:
+
+- the merge would conflict (with git before 2.38, Kontor starts the merge and undoes it instead);
+- a file that git does not track is where the merge would put one. That includes ignored files such as `.env`, and
+  files in an ignored clone; plain `git merge` overwrites both without a word;
+- the merge changes a file whose changes you told git to overlook (`git update-index --assume-unchanged` or
+  `--skip-worktree`).
+
+Your hooks and commit signing run, for at most 10 minutes. If one fails, Kontor undoes the merge and compares the
+folder with its state before. It leaves the merge open if you staged something there or edited a merged file in the
+meantime, because undoing would take that away too; it then names the files and the commands. If you switched the
+folder to another branch during the merge, the work counts as merged only when the target has it.
+
+After a merge the worktree goes, and so does the branch if Kontor created it. A worktree that still holds files git
+does not track, such as `node_modules`, stays together with its branch.
+
+**Open pull request** pushes the branch to `origin`, without tags and never by force, and opens a draft with `gh`, or
+updates the one that is open. It works with `git.allowPush` off, because that setting governs what agents and the
+pipeline do unasked. The default branch of `origin` is never pushed this way. If your clone does not know which one
+that is, Kontor asks `origin`, and pushes nothing without an answer. Nothing is pushed either while the branch points to
+a commit of a checked-out submodule that is on no remote. If only `gh` fails, the branch stays pushed and you can try
+again after, for example, `gh auth login`.
+
+Kontor may not know the target of a branch that existed before the task. For a pull request, let git ask `origin` for
+its default branch; for a merge, name the target yourself. Run it in the project folder:
+
+```bash
+git fetch origin && git remote set-head origin --auto                  # pull request
+git config branch.feat/my-task.gh-merge-base main                      # merge
+```
+
+Merge and pull request refuse a worktree with uncommitted files. Ignored files (`.env`, build output) go with the worktree.
+
+**Discard** saves a recovery copy first, with the commits and every uncommitted and untracked file as it is on disk,
+and removes nothing if that fails. Not in the copy are ignored files, and a staged version that differs from the file
+on disk. A branch that existed before the task stays, with the agent's commits; a pushed branch and its pull request
+stay on GitHub. Commits that another task or you made on the task's branch go with it and are in the
+copy. A worktree that contains another git repository, submodules included, is refused, because git would
+save only a pointer to it.
+
+To get discarded work back, run this in the project folder (the task shows the command with its own values):
+
+```bash
+git branch feat/my-task refs/kontor/discarded/my-task-1767225600
+```
+
+Files that were uncommitted come back in one extra commit on top. Recovery copies stay until you delete them; `git gc`
+keeps them, and `git push` does not send them (`git push --mirror` does):
+
+```bash
+git for-each-ref refs/kontor/discarded                                 # list
+git update-ref -d refs/kontor/discarded/my-task-1767225600             # delete one
+```
+
+### If the worktree stayed
+
+Kontor says so when it could not remove the worktree after a merge or discard, and offers neither action again. Remove
+it with **Remove** under *Worktree* in the task's Overview, or with git in the project folder:
+
+```bash
+git worktree unlock ~/kontor-worktrees/my-task                         # only if it is locked
+git worktree remove --force ~/kontor-worktrees/my-task                 # deletes all files in it
+git branch -D feat/my-task                                             # its commits are merged or in the recovery copy
+```
+
+**Remove** does not unlock a worktree and does not delete the branch.

@@ -464,38 +464,6 @@ func TestBuildDenyList_ManualAutonomy_AlwaysNil(t *testing.T) {
 	require.Empty(t, deny, "manual autonomy must return no deny entries")
 }
 
-func TestWriteSettingsFile_AllowAll_GitPushDisabled_IncludesDeny(t *testing.T) {
-	cwd := t.TempDir()
-	path, wrote, isLocal, err := pipeline.ExportedWriteSettingsFile("spec_gated", cwd, nil, false, false)
-	require.NoError(t, err)
-	require.True(t, wrote)
-	require.False(t, isLocal)
-	require.NotEmpty(t, path)
-
-	data, err := os.ReadFile(path)
-	require.NoError(t, err)
-	var parsed map[string]any
-	require.NoError(t, json.Unmarshal(data, &parsed))
-	perms, _ := parsed["permissions"].(map[string]any)
-	deny, _ := perms["deny"].([]any)
-	require.Contains(t, deny, "Bash(git push:*)", "settings.json must contain deny entry for git push")
-}
-
-func TestWriteSettingsFile_AllowAll_GitPushEnabled_NoDeny(t *testing.T) {
-	cwd := t.TempDir()
-	path, wrote, _, err := pipeline.ExportedWriteSettingsFile("spec_gated", cwd, nil, false, true)
-	require.NoError(t, err)
-	require.True(t, wrote)
-
-	data, err := os.ReadFile(path)
-	require.NoError(t, err)
-	var parsed map[string]any
-	require.NoError(t, json.Unmarshal(data, &parsed))
-	perms, _ := parsed["permissions"].(map[string]any)
-	deny, _ := perms["deny"].([]any)
-	require.Empty(t, deny, "settings.json must NOT contain deny when allowGitPush=true")
-}
-
 func TestBuildSpawnEnv_ForwardsDashboardPrefix(t *testing.T) {
 	t.Setenv("DASHBOARD_MCP_URL", "http://example.com")
 	t.Setenv("DASHBOARD_JWT_SECRET", "x") // deny-list must override prefix match
@@ -552,33 +520,6 @@ func TestBuildSpawnEnv_SpawnerExplicitEnv_KeepsInheritedKeyByOperatorIntent(t *t
 	require.Contains(t, env, "CLAUDE_EFFORT=high")
 }
 
-// ---------------------------------------------------------------------------
-// CQ-06 — writeSettingsFile failure must fail loud under restrictive autonomy
-// ---------------------------------------------------------------------------
-
-// brokenSpawnCwd returns a path to a regular file (not a directory), which
-// makes writeSettingsFile's os.MkdirAll(".claude") fail deterministically —
-// independent of filesystem permissions or CI user privileges.
-func brokenSpawnCwd(t *testing.T) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "not-a-directory")
-	require.NoError(t, os.WriteFile(path, []byte("x"), 0o600))
-	return path
-}
-
-func TestSpawnStageAgent_CQ06_FailsLoudUnderRestrictiveAutonomy(t *testing.T) {
-	opts := pipeline.SpawnAgentOptions{
-		Task:          &ent.Task{ID: "t-restrictive", Cwd: brokenSpawnCwd(t), Autonomy: "manual"},
-		StageRun:      &ent.StageRun{ID: "r-restrictive"},
-		EnableChannel: true, // forces a non-empty allow list so writeSettingsFile attempts the write
-		Spawner:       &ent.Spawner{Command: "/nonexistent/does-not-exist-xyz"},
-	}
-	_, err := pipeline.SpawnStageAgent(opts)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "writeSettingsFile:",
-		"restrictive autonomy must fail loud on a writeSettingsFile error instead of spawning with no allow-list")
-}
-
 // TestSpawnStageAgent_TaskAPITokenReachesWrittenConfig closes the gap
 // buildTaskAPI's own unit tests leave open: they cover the pure decision of
 // whether a dashboard-tasks entry gets built, but SpawnStageAgent could still
@@ -632,25 +573,6 @@ func TestSpawnStageAgent_TaskAPITokenReachesWrittenConfig(t *testing.T) {
 		"the minted token must reach the written config, not just buildTaskAPI's return value")
 }
 
-func TestSpawnStageAgent_CQ06_WarnsAndContinuesUnderAllowAllAutonomy(t *testing.T) {
-	for _, autonomy := range []string{"spec_gated", "full"} {
-		t.Run(autonomy, func(t *testing.T) {
-			opts := pipeline.SpawnAgentOptions{
-				Task:     &ent.Task{ID: "t-allow-all", Cwd: brokenSpawnCwd(t), Autonomy: autonomy},
-				StageRun: &ent.StageRun{ID: "r-allow-all"},
-				Spawner:  &ent.Spawner{Command: "/nonexistent/does-not-exist-xyz"},
-			}
-			_, err := pipeline.SpawnStageAgent(opts)
-			// The spawn still fails overall (the spawner binary does not exist), but
-			// it must fail at the process-start stage, not at writeSettingsFile — proving
-			// the writeSettingsFile error was logged and swallowed, not returned.
-			require.Error(t, err)
-			require.NotContains(t, err.Error(), "writeSettingsFile:",
-				"allow-all autonomy must warn and continue past a writeSettingsFile error")
-		})
-	}
-}
-
 // ---------------------------------------------------------------------------
 // --strict-mcp-config and the user-scope server merge
 // ---------------------------------------------------------------------------
@@ -681,7 +603,10 @@ func spawnRecording(t *testing.T, userConfigJSON string, opts pipeline.SpawnAgen
 	require.NoError(t, os.WriteFile(script,
 		[]byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > "+argvPath+"\n"), 0o700))
 
-	opts.Task = &ent.Task{ID: "t-strict", Cwd: t.TempDir(), Autonomy: "full"}
+	if opts.Task == nil {
+		opts.Task = &ent.Task{ID: "t-strict", Autonomy: "full"}
+	}
+	opts.Task.Cwd = t.TempDir()
 	opts.StageRun = &ent.StageRun{ID: "r-strict"}
 	opts.EnableChannel = true
 	opts.Spawner = &ent.Spawner{Command: script}

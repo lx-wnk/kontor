@@ -10,10 +10,12 @@ import { agentRow, cloudRows } from '../fleetRows'
 
 const resolveAgent = vi.fn()
 const dismissAgent = vi.fn()
+const selectAgent = vi.fn()
 const bySession = shallowRef(new Map<string, Array<{ path: string, sessionId: string, kind: 'read' | 'wrote', atMs: number }>>())
 
 vi.mock('@/features/agents', () => ({
-  useAgents: () => ({ dismissAgent }),
+  useAgents: () => ({ dismissAgent, selectAgent }),
+  AgentControls: { name: 'AgentControls', props: ['agent'], template: '<div data-testid="agent-controls" />' },
   AgentSessionPane: { name: 'AgentSessionPane', props: ['agent'], template: '<div data-testid="session-pane">{{ agent.sessionId }}</div>' },
 }))
 vi.mock('@/features/knowhow/noteRefs', () => ({ useNoteRefs: () => ({ bySession }) }))
@@ -66,14 +68,20 @@ beforeEach(() => {
 })
 
 describe('fleetDetail for a local agent', () => {
-  it('shows the title, status word, where-label and facts including cost', () => {
+  it('shows the title, status word, badges and facts including cost', () => {
     const wrapper = mountDetail(agentRow(makeAgent(), 5))
-    expect(wrapper.get('[data-testid="fleet-detail-title"]').text()).toBe('Kontor · feat/x')
+    expect(wrapper.get('[data-testid="fleet-detail-title"]').text()).toBe('feat/x')
+    expect(wrapper.findAll('.fleet-badges .k-pill').map(p => p.text())).toEqual(['This Mac', 'Kontor'])
     expect(wrapper.get('[data-testid="fleet-detail-status"]').text()).toBe('Working')
     const facts = wrapper.get('[data-testid="fleet-detail-facts"]').text()
-    expect(facts).toContain('This Mac')
     expect(facts).toContain('$2.50')
     expect(facts).toContain('sonnet')
+  })
+
+  it('opens the session in a window of its own', async () => {
+    const wrapper = mountDetail(agentRow(makeAgent(), 5))
+    await wrapper.get('[data-testid="fleet-detail-window"]').trigger('click')
+    expect(selectAgent.mock.calls[0]![0]).toMatchObject({ sessionId: makeAgent().sessionId })
   })
 
   it('shows ? as the cost of an agent whose cost is unknown', () => {
@@ -85,6 +93,10 @@ describe('fleetDetail for a local agent', () => {
     const wrapper = mount(FleetDetail, { props: { row: agentRow(makeAgent(), 5) }, attachTo: document.body, global: { stubs: { FleetCloudActions: { template: '<div />' } } } })
     expect(document.activeElement).toBe(wrapper.get('h2').element)
     wrapper.unmount()
+  })
+
+  it('offers the controls that interrupt and stop the agent', () => {
+    expect(mountDetail(agentRow(makeAgent(), 5)).findComponent({ name: 'AgentControls' }).props('agent').sessionId).toBe('sess-1')
   })
 
   it('embeds the agent session pane as its last lines', () => {
@@ -133,20 +145,16 @@ describe('fleetDetail for a local agent', () => {
     expect(mountDetail(agentRow(makeAgent(), 5)).find('[data-testid="fleet-detail-allow"]').exists()).toBe(false)
   })
 
-  it('arms prompt interception for the session', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', fetchMock)
-    const wrapper = mountDetail(agentRow(makeAgent(), 5))
-    await wrapper.get('[data-testid="fleet-detail-arm"]').trigger('click')
-    await flushPromises()
-    expect(fetchMock).toHaveBeenCalledWith('/api/hooks/permission/arm', expect.objectContaining({ body: JSON.stringify({ sessionId: 'sess-1', armed: true }) }))
-    vi.unstubAllGlobals()
+  it('leaves a held prompt to the session pane, which answers it by its own id', () => {
+    const held = { id: 'h1', tool: 'Bash', requestedAt: '2026-12-26T09:00:00Z' }
+    const wrapper = mountDetail(agentRow(makeAgent({ heldPermissions: [held] }), 5))
+    expect(wrapper.find('[data-testid="fleet-detail-allow"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="fleet-detail-session"]').exists()).toBe(true)
   })
 
   it('dismisses a finished agent and closes', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
     const wrapper = mountDetail(agentRow(makeAgent({ status: 'finished', working: false }), 5))
-    expect(wrapper.find('[data-testid="fleet-detail-arm"]').exists()).toBe(false)
     await wrapper.get('[data-testid="fleet-detail-dismiss"]').trigger('click')
     await flushPromises()
     expect(dismissAgent).toHaveBeenCalledWith(7)
@@ -185,6 +193,7 @@ describe('fleetDetail for a cloud session', () => {
     expect(wrapper.get('[data-testid="fleet-detail-facts"]').text()).not.toContain('Cost')
     expect(wrapper.find('[data-testid="session-pane"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="cloud-actions"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="agent-controls"]').exists()).toBe(false)
   })
 
   it('renders no link for a url outside https://claude.ai/code/', () => {

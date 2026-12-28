@@ -1,6 +1,7 @@
 package permissions_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/lx-wnk/kontor/server/internal/permissions"
@@ -199,5 +200,17 @@ func TestValidateGrantEntry_DelegatesToNoOverride(t *testing.T) {
 			t.Errorf("ValidateGrantEntry(%q,%q) and ValidateGrantEntryWithOverride(...,false) disagree: %v vs %v",
 				tc.tool, tc.pattern, err1, err2)
 		}
+	}
+}
+
+func TestValidateGrantEntry_RefusesHiddenCharacters(t *testing.T) {
+	for _, override := range []bool{false, true} {
+		err := permissions.ValidateGrantEntryWithOverride("Bash", "npm tes\u200dt", override)
+		if err == nil || !strings.Contains(err.Error(), `npm tes\u{200d}t`) {
+			t.Errorf("override %v: err = %v, want the pattern with its hidden character written out", override, err)
+		}
+	}
+	if err := permissions.ValidateGrantEntry("Bash", "npm test *"); err != nil {
+		t.Errorf("a plain pattern was refused: %v", err)
 	}
 }

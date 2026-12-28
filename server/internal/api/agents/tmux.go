@@ -107,13 +107,15 @@ func tmuxKeyName(token string) string {
 		return "Tab"
 	case "\r":
 		return "Enter"
+	case escapeKey:
+		return "Escape"
 	default:
 		return ""
 	}
 }
 
 // tmuxSendRawArgs builds the tmux send-keys arg vector for a single raw
-// answer-keystroke token: a named key (Tab/Enter) or literal text (digits,
+// answer-keystroke token: a named key (Tab/Enter/Escape) or literal text (digits,
 // free-form text) sent via -l after "--" so it is never parsed as an option.
 func tmuxSendRawArgs(socket, pane, token string) []string {
 	var base []string

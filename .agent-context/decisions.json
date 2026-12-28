@@ -117,7 +117,7 @@
     "date": "2026-12-16",
     "context": "AskUserQuestion was only answerable by parsing the terminal screen. claude-agent-acp maps it to an ACP form elicitation when the client advertises elicitation.form (and disables the tool otherwise), and a Claude Code PreToolUse hook can answer it by returning permissionDecision allow with updatedInput.answers (verified against CLI 2.1.348, interactive mode).",
     "decision": "An in-memory broker (server/internal/heldquestion) holds each call keyed by Claude session id and exposes it on Agent.heldQuestion; POST /api/questions/{id} resolves it. ACP stages advertise elicitation.form only when the pipeline wires a question gate; no answer declines, it never cancels. The hook path holds only armed sessions, like the permission bridge, and folds AskUserQuestion into the existing PreToolUse entry because the installer identifies its entries by script path. Generic MCP and URL elicitations are declined. Under DASHBOARD_AUTH=none arming stays mounted but reaches AskUserQuestion only (Handler.SetQuestionsOnly); the respond endpoint stays unmounted, so no tool call is held. Hooks can be installed from Settings (POST /api/hooks/install, shared code in server/internal/hookinstall).",
-    "consequences": "A hold lapses to the old behaviour (agent continues on ACP, terminal prompt on the hook path), so nothing breaks when nobody answers. Held questions are lost on server restart. Existing hook installs must re-run kontor hooks install. The hook script waits up to 590 s for AskUserQuestion, so an armed session stalls that long when nobody looks."
+    "consequences": "A hold lapses to the old behaviour (agent continues on ACP, terminal prompt on the hook path), so nothing breaks when nobody answers. Held questions are lost on server restart. Existing hook installs must re-run kontor hooks install. The hook script waits up to 590 s for AskUserQuestion, so an armed session stalls that long when nobody looks. Arming and the questions-only mode were replaced by ADR-0029."
   },
   {
     "id": "ADR-0019",
@@ -208,5 +208,41 @@
     "context": "Cloud sessions may push branches but no tags, so every release waited for a person at a computer.",
     "decision": "tag.yml runs after a green CI on main. When the version in package.json has no tag, it tags the commit and dispatches release.yml on the tag, because a tag set with the workflow token triggers nothing.",
     "consequences": "Whoever can merge to main can release. A deleted tag comes back with the next green CI until package.json names another version."
+  },
+  {
+    "id": "ADR-0029",
+    "title": "Permission prompts are answered through the PermissionRequest hook by a paired browser",
+    "status": "accepted",
+    "date": "2026-12-26",
+    "context": "ADR-0018 limited the hook bridge to questions without a login, because any local process could have approved a tool call. PreToolUse also fired for every call, so sessions had to be armed.",
+    "decision": "Use PermissionRequest, which fires only when Claude Code asks and runs next to the terminal prompt. Hold a prompt while it stands, at most 580 s, and 25 s for subagents or without a status record. Without a login, the two respond routes require a paired browser: a non-extractable key, obtained with a single-use, 60 s, port-bound code minted from a 0600 secret file, which signs each decision together with a nonce of the running server. Never under localhost, and only in a secure context. Decisions sent to the hook are signed with that secret. ExitPlanMode stays in the terminal.",
+    "consequences": "No arming. Installed hooks must be updated once. Users run kontor open once per browser. This protects against other users, web pages and callers that lack the secret, not against programs that can read the home directory, nor against the other routes open without a login, nor against a page the user loads from another program that holds the port while Kontor is down."
+  },
+  {
+    "id": "ADR-0030",
+    "title": "A session's own record says what it is and does",
+    "status": "accepted",
+    "date": "2026-12-26",
+    "context": "Kontor guessed a session's ID from the newest file in its folder and its status from the age of the last log line. Stop could have hit another session, and a long tool call looked idle.",
+    "decision": "Claude Code's sessions/<pid>.json gives session ID and status, checked against the process start (ticks, else start time). Interrupt and Stop act only on what the process itself says. Without a record Kontor guesses the status as before and stops a session only if its command line names it. One server-side notifier uses the same items as the needs-you list, and keeps the scan at 10 s while no browser is open.",
+    "consequences": "The file is undocumented: if Claude Code changes it, Kontor silently falls back to guessing. claude agents --json was rejected because each call costs about 60 ms and 89 MB per account and may contact Anthropic."
+  },
+  {
+    "id": "ADR-0031",
+    "title": "Merge, pull request and discard are the user's own clicks",
+    "status": "accepted",
+    "date": "2026-12-26",
+    "context": "A finished task left its branch behind, and the user had to merge, publish or remove it by hand. These steps change the user's checkout, publish under their name or remove work, and any local process can call the API when there is no login.",
+    "decision": "Three routes need a login or a paired browser. Each names the commit the user saw, and Kontor reads everything again under one lock and refuses with a reason. Kontor never switches branches in the project folder, never pushes by force, never commits for the user and never runs reset --hard. A branch is deleted only if Kontor recorded that it created it. A discard first writes commits, uncommitted and untracked files to refs/kontor/discarded. git.allowPush does not govern the pull request button.",
+    "consequences": "A nested repository blocks a discard, because git stores only a pointer to it. Ignored files are not in the recovery copy. Recovery refs stay until the user deletes them. The older routes that remove a worktree, complete or delete a task and change settings stay open without a login."
+  },
+  {
+    "id": "ADR-0032",
+    "title": "Search in conversations reads the logs, without an index",
+    "status": "accepted",
+    "date": "2026-12-27",
+    "context": "History should find a session by what was said in it. A full-text index would copy every conversation into Kontor's database, grow it, and has to follow deletions.",
+    "decision": "Scan the main-session logs per search, at most four files at once, with a cheap byte filter before a line is parsed. The last search's hits are kept in memory per file and modification time, so a refresh or the next page reads only changed files. Matches by title and project are shown first.",
+    "consequences": "346 MB took 0.4 s here with a warm file cache; the first search after a start depends on the disk. Text the byte filter cannot use (such as Japanese) or that is in every raw line (such as \"message\") takes several times as long. Tool output, subagents' conversations and other providers' logs are not searched. An index is worth it once a search regularly takes several seconds."
   }
 ]

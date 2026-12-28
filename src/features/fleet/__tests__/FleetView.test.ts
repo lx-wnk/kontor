@@ -155,7 +155,7 @@ describe('fleetView list', () => {
     const wrapper = mountView()
     const rows = wrapper.findAll('[data-testid="fleet-row"]')
     expect(rows).toHaveLength(5)
-    const wheres = wrapper.findAll('[data-testid="fleet-row-where"]').map(w => w.text())
+    const wheres = wrapper.findAll('[data-testid="fleet-place"]').map(w => w.text())
     expect(wheres.filter(w => w === 'This Mac')).toHaveLength(2)
     expect(wheres).toContain('Remote control')
     expect(wheres.filter(w => w.startsWith('Cloud'))).toHaveLength(2)
@@ -360,9 +360,12 @@ describe('fleetView detail', () => {
   it('drops the detail when the session disappears', async () => {
     const wrapper = mountView()
     await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('click')
+    wrapper.get<HTMLElement>('[data-testid="fleet-detail"] button').element.focus()
     agents.value = []
     await nextTick()
+    await nextTick()
     expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="fleet-list"]').element)
     wrapper.unmount()
   })
 })

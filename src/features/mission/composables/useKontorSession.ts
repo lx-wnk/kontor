@@ -16,6 +16,8 @@ export const KONTOR_STATE_LABELS: Record<KontorStatus, string> = {
 const pid = ref<number | null>(null)
 const status = ref<KontorStatus>('idle')
 const error = ref('')
+// The last message as the server passed it on, cleaned of control characters: what the transcript will say.
+const sentText = ref('')
 const openRequested = ref(false)
 const pendingPrompt = ref<string | null>(null)
 const overlayOpen = ref(false)
@@ -53,7 +55,8 @@ async function sendMessage(target: number, text: string): Promise<boolean> {
   const fallback = 'Could not reach the Kontor session.'
   error.value = ''
   try {
-    await request(`/api/agents/${target}/message`, fallback, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ message: text }) })
+    const res = await request(`/api/agents/${target}/message`, fallback, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ message: text }) })
+    sentText.value = (await res.json().catch(() => null) as { text?: string } | null)?.text || text
     return true
   }
   catch (e) {
@@ -88,6 +91,7 @@ async function start(text: string): Promise<boolean> {
   // race — this POST's prompt was not used, so it must go as a message.
   if (!result.started)
     return sendMessage(result.pid, text)
+  sentText.value = text
   return true
 }
 
@@ -159,7 +163,7 @@ function watchAgentExit() {
 
 export function useKontorSession() {
   watchAgentExit()
-  return { pid, status, error, refresh, start, send, end, renew, openRequested, pendingPrompt, ask, takePendingPrompt, overlayOpen: readonly(overlayOpen), setOverlayOpen }
+  return { pid, status, error, sentText: readonly(sentText), refresh, start, send, end, renew, openRequested, pendingPrompt, ask, takePendingPrompt, overlayOpen: readonly(overlayOpen), setOverlayOpen }
 }
 
 export function useKontorAgent(): ComputedRef<Agent | null> {

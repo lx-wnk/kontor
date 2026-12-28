@@ -26,15 +26,19 @@ search, write, and delete a note — through four MCP tools gated the same way; 
 
 ## Know-how page
 
-The **Know-how** page lists the vault's notes (the same set the hub draws) by folder, with search. A note
+The **Know-how** page lists the vault's notes (the same set the hub draws) by folder. The search
+looks at names and, from two characters on, at the text of the notes and shows the passage it found; matches by
+name come first. A note
 shows its rendered body, the notes it links to or is linked from, and the agents that read or wrote it,
 each opening in Fleet; **Edit with Kontor session** attaches the note to the next message in the Kontor
-session dock and **Open in Obsidian** opens it there. Two read-only routes feed it, both behind the
+session dock and **Open in Obsidian** opens it there. Three read-only routes feed it, both behind the
 `memory.read` grant that also gates the graph:
 
 - `GET /api/obsidian/note?path=<vault-relative path>` returns `{path, body, mtimeMs}` for a note the vault
   graph lists. An empty, absolute or `..` path answers `400`; any other path the graph does not list
   answers `404` without reading the vault.
+- `GET /api/obsidian/search?q=<text>` returns `{hits: [{path, snippet}]}` from the vault's own search, only for
+  notes the graph lists. An empty text or one over 200 characters answers `400`.
 - `GET /api/obsidian/references` returns `{configured, refs: [{path, sessionId, kind, atMs}]}`, `kind`
   being `read` or `wrote`: every vault note the sessions Kontor currently tracks touched, from their
   Read, Edit, Write and MultiEdit calls on files under the vault folder and from Kontor's own

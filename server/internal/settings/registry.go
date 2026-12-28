@@ -179,6 +179,15 @@ var definitions = func() map[string]Definition {
 		{Key: "usageGate.fiveHourPct", Type: TypeInt, Default: "90", Apply: ApplyLive, Category: "usageGate", validate: nonNegativeInt("usageGate.fiveHourPct")},
 		{Key: "usageGate.sevenDayPct", Type: TypeInt, Default: "95", Apply: ApplyLive, Category: "usageGate", validate: nonNegativeInt("usageGate.sevenDayPct")},
 		{Key: "usageGate.staleMinutes", Type: TypeInt, Default: "15", Apply: ApplyLive, Category: "usageGate", validate: positiveInt("usageGate.staleMinutes")},
+		// notify.* are the switches of Settings > General > Notifications. Browser
+		// push has none: each browser is on while its subscription is stored.
+		{Key: "notify.needsYou", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify"},
+		{Key: "notify.taskFailed", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify"},
+		{Key: "notify.taskFinished", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify"},
+		{Key: "notify.desktop", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify"},
+		{Key: "notify.webhook", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify"},
+		{Key: "notify.webhookUrl", Type: TypeString, Default: "", Apply: ApplyLive, Category: "notify"},
+		{Key: "notify.webhookSecret", Type: TypeString, Secret: true, Apply: ApplyLive, Category: "notify"},
 		{Key: "features.preview", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "features"},
 	}
 	m := make(map[string]Definition, len(list))

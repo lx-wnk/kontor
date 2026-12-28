@@ -250,7 +250,7 @@ func remoteSession(row map[string]any) (RemoteSession, bool) {
 		LifecycleStatus:  token(row["lifecycle_status"]),
 		WorkerStatus:     token(row["worker_status"]),
 		Origin:           token(row["origin"]),
-		Repository:       displayText(row["repository"]),
+		Repository:       displayText(firstString(row["repository"], firstOf(row["other_repositories"]))),
 		Branch:           displayText(firstString(row["current_branch"], row["branch"])),
 		Model:            displayText(row["model"]),
 		LastEventAt:      timestamp(row["last_event_at"]),
@@ -266,6 +266,13 @@ func firstString(vals ...any) any {
 		if s, _ := v.(string); s != "" {
 			return s
 		}
+	}
+	return nil
+}
+
+func firstOf(v any) any {
+	if list, _ := v.([]any); len(list) > 0 {
+		return list[0]
 	}
 	return nil
 }

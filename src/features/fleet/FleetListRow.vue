@@ -4,14 +4,15 @@ import { computed } from 'vue'
 import { usePermissionResolve } from '@/composables/usePermissionResolve'
 import { toast } from '@/composables/useToast'
 import { formatCost } from '@/utils/format'
-import { FLEET_STATUS_LABEL } from './fleetRows'
+import FleetBadges from './FleetBadges.vue'
+import { FLEET_STATUS_LABEL, rowName } from './fleetRows'
 
-const props = defineProps<{ row: FleetRow, selected: boolean }>()
+const props = defineProps<{ row: FleetRow, selected: boolean, showProject?: boolean }>()
 const emit = defineEmits<{ select: [key: string] }>()
 
 const { resolving, resolveAgent } = usePermissionResolve()
 const busy = computed(() => Boolean(props.row.agent && resolving.value[props.row.agent.sessionId]))
-const name = computed(() => props.row.title ? `${props.row.project} · ${props.row.title}` : props.row.project)
+const name = computed(() => rowName(props.row))
 const dotClass = computed(() => ({ working: 'k-dot--working', waiting: 'k-dot--waiting', error: 'k-dot--error', idle: '' })[props.row.status])
 const pillClass = computed(() => `k-pill--${props.row.status}`)
 
@@ -34,8 +35,8 @@ async function resolve(outcome: 'granted' | 'denied') {
         </button>
       </div>
       <div class="k-row__meta">
-        <span class="k-where" data-testid="fleet-row-where">{{ row.where }}</span>
-        <span class="fleet-doing">{{ row.doing }}</span>
+        <FleetBadges :row="row" :show-project="showProject" />
+        <span v-if="row.doing !== FLEET_STATUS_LABEL[row.status]" class="fleet-doing">{{ row.doing }}</span>
       </div>
     </div>
     <div class="k-row__aside">

@@ -79,10 +79,10 @@ describe('useRunAction', () => {
       expect(renderableActions(undefined)).toEqual([])
     })
 
-    it('filters out actions without meta (e.g. open_pr if not mapped)', () => {
+    it('filters out actions without meta', () => {
       const actions = [
         { action: 'advance', enabled: true, primary: true },
-        { action: 'open_pr', enabled: true, primary: false },
+        { action: 'unknown', enabled: true, primary: false },
         { action: 'cancel', enabled: false, reason: 'terminal', primary: false },
       ]
       const result = renderableActions(actions)

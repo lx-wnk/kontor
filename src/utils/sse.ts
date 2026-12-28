@@ -10,7 +10,7 @@ export const SSE_FALLBACK_POLL_MS = 60_000
 export const AGENTS_POLL_MS = 3_000
 
 export const SPAWN_STATUS_POLL_MS = 2_000
-export const CHAT_REFRESH_MS = 5_000
+export const CHAT_REFRESH_MS = 2_000
 
 // Cadence for polling /api/system/health while waiting for the server to come
 // back after a restart (SP3 reconnect overlay).

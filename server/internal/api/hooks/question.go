@@ -3,23 +3,15 @@ package hooks
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"strings"
-	"time"
 
 	sdk "github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/heldquestion"
 )
 
-// askUserQuestionTool is the tool whose PreToolUse call the bridge answers
-// rather than approves: its answers travel back as updatedInput.
+// askUserQuestionTool is the tool whose prompt the bridge answers rather than
+// approves: its answers travel back as updatedInput.
 const askUserQuestionTool = "AskUserQuestion"
-
-// questionHoldTimeout is how long an armed session's question waits for an
-// answer here before Claude Code shows it in the terminal instead. It stays
-// under the hook script's curl --max-time (590s), which stays under the hook
-// `timeout` written into settings (600s, internal/hookinstall/hookinstall.go).
-const questionHoldTimeout = 580 * time.Second
 
 // SetQuestions installs the broker that holds AskUserQuestion calls. Without
 // one, the tool goes to the terminal as before.
@@ -38,21 +30,18 @@ type askInput struct {
 	} `json:"questions"`
 }
 
-// questionRequest holds an AskUserQuestion call of an armed session until it
-// is answered in the dashboard, then allows it with the answers in
-// updatedInput, which the tool reads instead of drawing its own dialog
-// (verified against Claude Code 2.1.348). Like a permission, it is held only
-// for an armed session, and no answer means "no decision": the terminal asks.
-func (h *Handler) questionRequest(ctx context.Context, w http.ResponseWriter, p preToolPayload) {
-	if h.questions == nil || !h.permissions.armedFor(p.SessionID, p.CWD) {
-		writeNoDecision(w)
-		return
+// questionRequest holds an AskUserQuestion call until it is answered in the
+// dashboard, then allows it with the answers in updatedInput, which closes the
+// tool's own dialog (measured with Claude Code 2.1.358). The dialog stands in the
+// terminal meanwhile and can be answered there instead.
+func (h *Handler) questionRequest(ctx context.Context, p permissionPayload) (map[string]any, bool) {
+	if h.questions == nil {
+		return nil, false
 	}
 	var in askInput
 	var input map[string]any
 	if json.Unmarshal(p.ToolInput, &in) != nil || json.Unmarshal(p.ToolInput, &input) != nil {
-		writeNoDecision(w)
-		return
+		return nil, false
 	}
 	items := make([]sdk.HeldQuestionItem, len(in.Questions))
 	for i, q := range in.Questions {
@@ -61,27 +50,21 @@ func (h *Handler) questionRequest(ctx context.Context, w http.ResponseWriter, p 
 			items[i].Options = append(items[i].Options, sdk.DetectedOption{Index: j + 1, Label: o.Label, Description: o.Description})
 		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, questionHoldTimeout)
-	defer cancel()
+	ctx, hold, ok := h.permissions.openHold(ctx, p)
+	if !ok {
+		return nil, false
+	}
+	defer h.permissions.closeHold(ctx, hold)
 	out, ok := h.questions.Ask(ctx, p.SessionID, "hook", items)
 	if !ok {
-		writeNoDecision(w)
-		return
+		return nil, false
 	}
 	answers, annotations := toolAnswers(items, out)
 	input["answers"] = answers
 	if len(annotations) > 0 {
 		input["annotations"] = annotations
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"hookSpecificOutput": map[string]any{
-			"hookEventName":            "PreToolUse",
-			"permissionDecision":       "allow",
-			"permissionDecisionReason": "answered in Kontor",
-			"updatedInput":             input,
-		},
-	})
+	return map[string]any{"behavior": "allow", "updatedInput": input}, true
 }
 
 // toolAnswers writes an outcome the way the tool records it, keyed by question

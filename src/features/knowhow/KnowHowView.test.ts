@@ -15,6 +15,7 @@ const notes = shallowRef<HubNote[]>([])
 const refresh = vi.fn(async () => {})
 const refs = shallowRef<NoteRef[]>([])
 const fetchNote = vi.fn()
+const searchNotes = vi.fn<(text: string) => Promise<Array<{ path: string, snippet: string }>>>(async () => [])
 
 vi.mock('@/features/hub', () => ({
   useObsidianGraph: () => ({ status, message, notes, refresh, openInObsidian: vi.fn(async () => null) }),
@@ -28,6 +29,7 @@ vi.mock('./noteRefs', () => ({
     }),
   }),
   fetchNote: (path: string) => fetchNote(path),
+  searchNotes: (text: string) => searchNotes(text),
 }))
 vi.mock('@/features/agents', () => ({ useAgents: () => ({ agents: ref([]) }) }))
 
@@ -84,7 +86,7 @@ describe('knowHowView', () => {
     await w.findAll('[data-testid="knowhow-folder"]')[0]!.trigger('click')
     await w.get('[data-testid="knowhow-search"]').setValue('inbox')
     expect(rowTitles(w)).toEqual(['Inbox'])
-    await w.get('[data-testid="knowhow-search"]').setValue('nothing like it')
+    await w.get('[data-testid="knowhow-search"]').setValue('q')
     expect(w.get('[data-testid="knowhow-list"]').text()).toContain('No note matches')
     w.unmount()
   })
@@ -142,5 +144,34 @@ describe('knowHowView', () => {
     w.unmount()
     expect(requestPrimary('knowhow')).toBe(false)
     dock.hide()
+  })
+
+  it('finds notes by their text and shows the passage; matches by name come first', async () => {
+    vi.useFakeTimers()
+    searchNotes.mockResolvedValueOnce([{ path: 'Inbox.md', snippet: 'about the Overview page' }, { path: 'Gone.md', snippet: 'overview' }])
+    const { w } = mountView()
+    await w.get('[data-testid="knowhow-search"]').setValue('over')
+    await w.get('[data-testid="knowhow-search"]').setValue('overview ')
+    expect(rowTitles(w)).toEqual(['Overview'])
+    expect(w.get('[data-testid="knowhow-search-status"]').text()).toContain('Searching')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(searchNotes.mock.calls).toEqual([['overview']])
+    expect(rowTitles(w)).toEqual(['Overview', 'Inbox'])
+    expect(w.get('[data-testid="knowhow-snippet"] mark').text()).toBe('Overview')
+    expect(w.get('[data-testid="knowhow-search-status"]').text()).toBe('')
+
+    searchNotes.mockRejectedValueOnce(new Error('down'))
+    await w.get('[data-testid="knowhow-search"]').setValue('inbox')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(rowTitles(w)).toEqual(['Inbox'])
+    expect(w.get('[data-testid="knowhow-search-status"]').text()).toContain('could not be searched')
+    await w.get('[data-testid="knowhow-search"]').setValue('nothing like it')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(w.get('[data-testid="knowhow-list"]').text()).toContain('No note matches')
+    w.unmount()
+    vi.useRealTimers()
   })
 })

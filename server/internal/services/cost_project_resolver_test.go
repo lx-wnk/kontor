@@ -146,3 +146,18 @@ func TestCostProjectResolver_RetriesAFailedFolderLoad(t *testing.T) {
 	_, name := r.Resolve(t.Context(), "/code/acme/web")
 	assert.Equal(t, "Acme", name)
 }
+
+func TestRepoSlug(t *testing.T) {
+	for in, want := range map[string]string{
+		"git@github.com:Acme/App.git\n":         "acme/app",
+		"https://github.com/acme/app/":          "acme/app",
+		"ssh://git@git.example.com:22/acme/app": "acme/app",
+		"acme/app":                              "acme/app",
+		"app":                                   "",
+		"":                                      "",
+	} {
+		if got := RepoSlug(in); got != want {
+			t.Errorf("RepoSlug(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

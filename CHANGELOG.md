@@ -29,6 +29,22 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - `GET /api/stream` delivers all live topics (agents, attention, tasks, projects, spawners, cloud sessions, plan usage) on one connection, with the topic as the event name. The single-topic streams stay.
 - Prices and model choices for Opus 5.6 and 5.5, Sonnet 5.6 and 5.5, Haiku 5.5 and Fable 5.2, including Haiku's higher price for prompts over 100K tokens and the 1-hour cache write.
 - The task page shows a task's cost budget next to its token budget.
+- **Interrupt and Stop for running sessions.** The agent panel in Fleet and the agent dialog can end the current turn (like `Esc` in the terminal) or stop a local Claude session, also one you started by hand. Stop asks once; the conversation is kept and can be resumed from History. The agent of a pipeline task offers *Cancel task* instead.
+- **Notifications when you are away:** on the computer Kontor runs on (macOS and Linux), in the browser and to a webhook, for *Something needs you*, *A task failed* and *A task finished*. They also arrive while no Kontor tab is open. Each place has *Send a test* and shows its last result. Everything is off by default. See [Notifications](docs/guides/notifications.md).
+- Fleet, the agent detail and the needs-you list say what a Claude session waits for: a permission, an answer, or something in its terminal.
+- **Permission prompts answered in the browser.** With Kontor's hooks, a prompt of any Claude Code session can be allowed or denied in the needs-you list, the agent dialog and Fleet, while the terminal prompt stays open. Whichever answer comes first counts.
+- `kontor open` opens Kontor in your browser and lets that browser answer permission prompts when no login is configured; `--print` prints the link. See [Security](docs/guides/security.md#who-may-answer-a-permission-prompt).
+- **See what a task changed.** A task has a **Changes** tab with every file it changed, uncommitted ones included, and its diff. Comment on single lines; the comments stay in your browser until you send them.
+- **Request changes** sends a finished or stopped task back to its agent with your message and line comments. It goes on in the same branch and, where the agent supports it, in the same session.
+- **Merge, publish or discard a finished task's work** from a paired browser. **Merge** goes into the task's target branch, runs your hooks and signing and never pushes; one that would conflict or replace files git does not track is refused before it starts. **Open pull request** opens a draft. **Discard** keeps a recovery copy of the commits and of uncommitted and untracked files, but not of ignored ones, and the task shows the command that brings it back. What is not possible says why. See [GitHub integration](docs/guides/github.md#merge-publish-or-discard-a-finished-task).
+- The task dialog shows the state and checks of the task's pull request, and can send the output of failing checks to the agent.
+- Finished tasks without a pull request whose work is still only in a worktree are marked **Not merged** on the board.
+- **Search in conversations.** The search in History also finds what you and the agent said, shows the passage and opens the session there, with buttons for the next match. It reads the session logs directly; nothing is copied or indexed.
+- **Spend by project and week.** The Cost tab of Insights shows what each project cost in each week of the period, with the sum of all projects, instead of one bar per project.
+- **Limit forecast.** The status bar warns when an account will reach its five-hour or weekly limit before it resets, and lists the limits of every account when opened. The *Plan usage* widget shows the forecast for each limit. It takes the average pace since the limit window started and needs Kontor's Claude Code hooks.
+- **Projects from your Claude sessions.** Setup has a new step, and Settings › Agents › Projects a list, with the folders you already used Claude Code in and that are in no project yet, last used first. Tick the ones you want and add them in one go. Subfolders and worktrees of a repository count as that repository; deleted folders are left out, and nothing is added by itself. New: `GET /api/projects/suggestions`.
+- **Know-how searches the text of your notes,** not only their names, and shows the passage it found. New route: `GET /api/obsidian/search?q=`, behind the same `memory.read` gate.
+- **The Kontor session can be made larger.** Drag its left edge (or use the arrow keys on it) to set its width, or *Pop out* to work with it in a large window. *Open in window* does the same for a local session in Fleet.
 - **GitHub page: sort and group.** Items can be sorted by last update or creation date, ascending or descending, and optionally grouped by repository. Both choices persist across page loads.
 
 ### Changed
@@ -58,14 +74,26 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Budgets now hold. A task's cost or token budget counts the full usage of every run, subagents, running and cancelled runs included, and stops the agent once it is exceeded. A cost budget also stops a run whose model has no known price, because it could not be checked; use a token budget for such models. Budgets apply to runs whose session log Kontor reads, so not to runs of ACP and other adapter spawners.
 - Tasks without a budget have no limit besides iterations and stage time. Kontor used to give every task a budget of $5 and 15M tokens without showing the cost one. New tasks no longer get them, and the update removes budgets of exactly these amounts from open tasks once. If you set one of these amounts yourself, set it again.
 - For maintainers: merging a new version in `package.json` to `main` tags and releases it. `task release:prepare` sets the version and accepts release candidates.
+- The status of a Claude session comes from Claude Code itself. A long tool call stays *Working*, and a permission prompt shows up within one scan, also without the hooks.
+- Zentrale says *Your turn* instead of *Waiting* for a session whose turn has just ended.
+- Settings › General › Notifications asks *Tell me when* and *Where* instead of showing a table of events and channels. If you had browser push on for approvals, *Something needs you* is on and also covers questions, plans to review and tasks on hold. A saved webhook URL is kept, but the webhook stays off until you switch it on.
+- The Claude Code hooks use `PermissionRequest` instead of `PreToolUse`. Click **Update hooks** in Settings › Integrations › Claude Code hooks, or run `kontor hooks install`, and restart running sessions.
+- A held prompt shows the complete tool call and its folder. Hidden characters in it, and in Kontor's own capability asks, are written out as `\u{…}`; a pipeline permission whose pattern contains one is refused.
+- Without a login, Kontor's own capability asks can be answered from a paired browser instead of always being refused.
+- **Open pull request** on a finished task works with `git.allowPush` off. The setting still governs what agents and the pipeline push unasked.
+- Kontor no longer writes `.claude/settings.json` or `settings.local.json` into the folder an agent works in, so an agent that commits everything can't put it on your branch. The task's rules reach the agent on its command line, as they already did; a second `claude` that the agent starts itself does not get them.
+- Fleet shows where a session runs, its spawner and *Offline* as badges next to its status. A row is named after the session alone; its project is a badge unless the list is grouped by project.
 
 ### Removed
 
 - The Dashboard and Cloud sessions views; Fleet replaces both, and a stored `dashboard` or `cloud` view opens it. Its cards layout and the `c` key that toggled it are gone, as are the card badges for internal, stalled and your-turn agents, the health score, tokens, burn rate, the cloud origin and *New* chips, and the per-account spawner names and *Ready* badge.
 - The *Sessions* dialog (now the History page), the Settings › Analytics section (now Insights › Overview › Top tool sequences) and the Pipeline's needs-you column (now a *Needs you* word on the card and the gold Plan review count).
+- The e-mail notification channel and the iteration warning, which never sent anything, and the routes `/api/notifications/preferences`, `/api/notifications/config` and `/api/settings/webhook-hmac`.
+- Arming a session ("Intercept next", the lock in Fleet). Prompts appear without it.
 
 ### Fixed
 
+- The first two models in *Cost per Day (stacked by model)* and in the Workflows charts have different colors again.
 - Finder and the Dock show the Kontor logo for the macOS app; its Info.plist named no icon file, so macOS fell back to the blank app icon.
 - The whole window no longer scrolls. Screen-reader-only content inside the main pane (for example the hidden data table under the Insights cost chart) took the window as its positioning frame, so it stretched the page below the shell and the sidebar, chart and status bar could be scrolled away over an empty band. The main pane now holds that content and only the panes scroll.
 - The Settings and theme buttons at the foot of the sidebar are labelled rows aligned with the other nav items, instead of bare icons centred under Sessions.
@@ -124,6 +152,26 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A task created over MCP without `maxIterations` gets the same limit as one created in the dashboard; it used to fail at its first repeated stage.
 - A run that waits for a permission counts toward its budgets and is stopped by them, and what an agent used right before it was stopped is no longer lost.
 - *Needs you* no longer says that nothing waits before capability requests have loaded, or while the live stream is down. *Try again* reconnects the stream at once.
+- A permission prompt leaves the needs-you list once it is answered, not after 15 minutes.
+- A session no longer appears under another conversation's ID when a second `claude` process runs in the same folder, when it was forked, or when a killed session left its record behind. A session open in two terminals has one row, which shows the terminal that waits for you. `claude mcp serve` is no longer listed as a session.
+- A session no longer stays on *Working* after its turn was interrupted.
+- A question or dialog that follows a prompt you put away is listed again.
+- A task whose dependency was cancelled is reported as unable to start at once.
+- The webhook signing secret is stored encrypted and no longer returned by the API.
+- Browser push reports a delivery the push service refused, and a message waits up to an hour for a sleeping device instead of 30 seconds.
+- The configuration viewer no longer reads or writes files other than Markdown through a symlink in a project, also when the file is swapped while it is being opened.
+- Installing, updating or removing the Claude Code hooks keeps a hook of yours that shares an entry with Kontor's.
+- An agent sent back by self-review now gets the review's findings when it resumes its session, and a second review looks at the new work.
+- A finished or cancelled task's worktree is kept while it holds files that are in no commit, including nested repositories and files your git settings hide.
+- The overview of a task without a worktree no longer shows the Git status of your own checkout or runs commands in it.
+- Retrying a run whose agent never answered keeps the message you sent with it.
+- A worktree with a checked-out submodule can be removed from the worktree panel; it used to end in "Failed to remove worktree".
+- Masking keeps compiler messages such as `token.go:42:5:` and also catches `AWS_SECRET_ACCESS_KEY`, fine-grained GitHub tokens and `Authorization: Bearer`.
+- An open page shows a task's new stage at once. The last update of a run carried the stage from before, so a finished task could stay in *Finalization* until the page was reloaded.
+- The first malformed answer of any later run gets the automatic second try, not only that of a task's first run.
+- A message to the Kontor session shows at once, with *Working…* until the answer comes, instead of after the next read of the session. The last answer of a turn no longer stays out until you reopen the session, and new output no longer pulls you down while you read further up.
+- Wide tables in a session scroll inside their message, lists have their bullets and numbers again, and messages have more contrast in every theme. In the Kontor session, messages no longer stick to the edge, and the input stays at the bottom.
+- Cloud sessions no longer end up in projects called *Remote control* and *Cloud session*. They are grouped under the project of their repository or, for a Remote Control session of this computer, of its folder. What Kontor cannot place is listed last under *No project*.
 
 ## [0.3.0] - 2026-12-18
 

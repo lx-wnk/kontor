@@ -1,5 +1,6 @@
 import type { Agent } from '../types'
 import { isAwaitingInput, isStalled, STALLED_THRESHOLD_SECONDS } from './format'
+import { statusLabel } from './statusColors'
 
 export interface Attention {
   kind: 'question' | 'permission' | 'dialog' | 'error' | 'stalled' | 'yourTurn'
@@ -13,6 +14,11 @@ export interface Attention {
   // offer a rule for a tool nobody asked about. A required field so a future
   // kind must decide this explicitly instead of inheriting it by default.
   grantable: boolean
+}
+
+/** Whether the question the session waits with can be answered from the dashboard. */
+export function answerableQuestion(agent: Agent): boolean {
+  return Boolean(agent.heldQuestion || agent.pendingQuestion || agent.pendingConfirm)
 }
 
 export function attentionFor(agent: Agent, secondsSinceActivity: number | null): Attention | null {
@@ -31,10 +37,8 @@ export function attentionFor(agent: Agent, secondsSinceActivity: number | null):
   // session sits there until someone presses a key.
   if (agent.pendingConfirm)
     return { kind: 'question', label: 'Confirm answers', tone: 'warning', weight: -1, grantable: false }
-  // A PreToolUse hook call the bridge is holding open: the session is blocked
-  // right now and one click releases or refuses it. Ranked above a pipeline
-  // request because it expires — nobody answering means the run falls back to
-  // its terminal, where the dashboard can no longer help.
+  // A permission prompt that can be answered here: the session is blocked right
+  // now and one click releases or refuses it.
   if (agent.heldPermissions && agent.heldPermissions.length > 0)
     return { kind: 'permission', label: 'Awaiting your decision', tone: 'warning', weight: 0, grantable: true }
   // A pipeline stage run's stored request: answered through the task's approve
@@ -46,7 +50,7 @@ export function attentionFor(agent: Agent, secondsSinceActivity: number | null):
   // the one signal that positively means a permission prompt is on screen.
   //
   // A standing rule for next time is only honest when the prompt and the tool
-  // the button would name are the same call. The notice fires once when the
+  // the button would name are the same call. A hook notice fires once when the
   // prompt opens and never when it is answered, so it outlives its prompt,
   // while pendingToolUse is derived independently from the transcript — the
   // pair drifts, and the grant would be for a tool nobody asked about. The
@@ -55,12 +59,16 @@ export function attentionFor(agent: Agent, secondsSinceActivity: number | null):
   if (agent.awaitingTerminalPermission) {
     const named = Boolean(agent.terminalPermissionToolUseId)
       && agent.terminalPermissionToolUseId === agent.pendingToolUse?.id
-    return { kind: 'permission', label: 'Answer in terminal', tone: 'warning', weight: 0, grantable: named }
+    return { kind: 'permission', label: statusLabel('waits_permission'), tone: 'warning', weight: 0, grantable: named }
   }
+  // Its terminal shows a question nothing here holds or has read, so it is
+  // answered there; `answerableQuestion` tells it from the ones above.
+  if (agent.waitingFor === 'question')
+    return { kind: 'question', label: statusLabel('waits_question'), tone: 'warning', weight: 0, grantable: false }
   // A CLI picker (/login, /model, …) holds the session until someone answers it
   // in the terminal. Ranked above an error: /login is how an expired login gets fixed.
   if (agent.awaitingTerminalDialog)
-    return { kind: 'dialog', label: 'Waiting in terminal', tone: 'warning', weight: 0, grantable: false }
+    return { kind: 'dialog', label: statusLabel('waits_terminal'), tone: 'warning', weight: 0, grantable: false }
   if (agent.errorState)
     return { kind: 'error', label: 'Run failed', tone: 'danger', weight: 1, grantable: false }
   // An unresolved tool_use is the only signal a plain JSONL gives for "blocked on
@@ -71,16 +79,23 @@ export function attentionFor(agent: Agent, secondsSinceActivity: number | null):
   // neither reaches this payload. Naming the tool as if a prompt were on screen
   // was the bug the report described. Past the same dwell used for a stalled
   // session, the honest claim is just that nothing has happened in a while — not
-  // which tool, and not that anyone is waiting on it.
+  // which tool, and not that anyone is waiting on it. A session that reports its
+  // own state needs none of this: silence while it says busy is a long tool call.
   const toolUseStalled = Boolean(agent.pendingToolUse) && !agent.permissionsBypassed
     && secondsSinceActivity != null && secondsSinceActivity > STALLED_THRESHOLD_SECONDS
-  if (isStalled(agent.status, secondsSinceActivity) || toolUseStalled)
+  if (!agent.statusReported && (isStalled(agent.status, secondsSinceActivity) || toolUseStalled))
     return { kind: 'stalled', label: 'No activity', tone: 'warning', weight: 2, grantable: false }
   // Turn finished, process alive: ready for the next instruction rather than
   // blocked on one, so it ranks below every other attention kind.
   if (isAwaitingInput(agent))
     return { kind: 'yourTurn', label: 'Your turn', tone: 'neutral', weight: 3, grantable: false }
   return null
+}
+
+/** Only the blocking kinds: needsAttention() is also true for every non-working agent ('yourTurn'). */
+export function blocksOnOperator(agent: Agent): boolean {
+  const kind = attentionFor(agent, null)?.kind
+  return kind === 'question' || kind === 'permission' || kind === 'dialog'
 }
 
 export function needsAttention(agent: Agent, secondsSinceActivity: number | null): boolean {

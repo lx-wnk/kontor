@@ -72,6 +72,16 @@ export const AgentStatusIdle = 'idle'
 export const AgentStatusFinished = 'finished'
 export type AgentStatus = typeof AgentStatusActive | typeof AgentStatusWaiting | typeof AgentStatusIdle | typeof AgentStatusFinished
 /**
+ * AgentWaitReason says what a session that reports itself as waiting waits for.
+ */
+export const AgentWaitReasonPermission = 'permission'
+export const AgentWaitReasonQuestion = 'question'
+/**
+ * AgentWaitReasonTerminal is anything else only its terminal shows: a picker, a sandbox request, …
+ */
+export const AgentWaitReasonTerminal = 'terminal'
+export type AgentWaitReason = typeof AgentWaitReasonPermission | typeof AgentWaitReasonQuestion | typeof AgentWaitReasonTerminal
+/**
  * Entrypoint describes how the Claude Code process was launched.
  */
 export const EntrypointCLI = 'cli'
@@ -239,9 +249,8 @@ export interface PendingPermission {
   patternElided?: number
   /**
    * DeniedBy is the user's own permissions.deny rule forbidding this call,
-   * verbatim, or nil when no rule covers it. A hook "allow" short-circuits
-   * Claude Code's own evaluation, so a dashboard approval would otherwise
-   * release a restriction the user believes is absolute. The client offers no
+   * verbatim, or nil when no rule covers it. Claude Code applies those rules
+   * before it asks, so this is a second line of defence. The client offers no
    * Allow when this is set; the server refuses one regardless.
    */
   deniedBy?: string
@@ -258,6 +267,29 @@ export interface PendingPermission {
    * grant, not to answer the prompt.
    */
   deniedByDefault?: boolean
+  /**
+   * Input is the complete tool call and CWD the folder it runs in. Set for a
+   * held prompt only: whoever answers it here does not see the terminal.
+   */
+  input?: ToolInputField[]
+  cwd?: string
+  /**
+   * Hidden is true when Tool, CWD or Input held characters that do not show, now
+   * written as \u{…}. They can change what a command does.
+   */
+  hidden?: boolean
+}
+/**
+ * ToolInputField is one argument of a tool call, in the order Claude Code sent
+ * it. Value keeps its line breaks and is agent-authored: render it escaped.
+ */
+export interface ToolInputField {
+  name: string
+  value: string
+  /**
+   * Elided is how many characters were cut from the end of Value.
+   */
+  elided?: number
 }
 /**
  * PendingCapabilityDecision is a capability decision waiting for a human at a
@@ -275,6 +307,11 @@ export interface PendingCapabilityDecision {
   valueElided?: number
   context: string
   contextElided?: number
+  /**
+   * Hidden is true when Value or Context held characters that do not show, now
+   * written as \u{hex}.
+   */
+  hidden?: boolean
   reason: string
   requestedAt: string
 }
@@ -393,7 +430,7 @@ export interface HeldQuestion {
   id: string
   /**
    * Source is "acp" (the ACP adapter's form elicitation) or "hook" (the
-   * PreToolUse hook of a session started by hand).
+   * PermissionRequest hook of a session started by hand).
    */
   source: string
   questions: HeldQuestionItem[]
@@ -431,6 +468,12 @@ export const SpawnerSourceEnv = 'env'
  * Changing a value here means changing it there.
  */
 export type SpawnerSource = typeof SpawnerSourceTask | typeof SpawnerSourceEnv
+export const ManagedByPipeline = 'pipeline'
+export const ManagedByKontor = 'kontor'
+/**
+ * Values of Agent.ManagedBy.
+ */
+export type ManagedBy = typeof ManagedByPipeline | typeof ManagedByKontor
 /**
  * Agent is the unified view of a running Claude Code process.
  */
@@ -455,6 +498,19 @@ export interface Agent {
   claudeConfigDir?: string
   entrypoint: Entrypoint
   status: AgentStatus
+  /**
+   * StatusReported is true when Claude Code itself reports what this session
+   * does; false means Status and Working are guessed from its log.
+   */
+  statusReported?: boolean
+  /**
+   * WaitingFor is set exactly while the session reports that it waits.
+   */
+  waitingFor?: AgentWaitReason
+  /**
+   * WaitingSince is when that wait began (RFC 3339), set together with WaitingFor.
+   */
+  waitingSince?: string
   uptime: number
   lastActivity: string
   currentAction?: string
@@ -482,8 +538,9 @@ export interface Agent {
   meta?: SessionMeta
   channelAvailable: boolean
   /**
-   * Working is true when the agent is actively generating: it owes the next
-   * step (open turn — a trailing user message or unmatched tool_use, via
+   * Working is what the session reports (StatusReported). Without a report it
+   * is true when the agent is actively generating: it owes the next step (open
+   * turn — a trailing user message or unmatched tool_use, via
    * parser.SessionData.TurnOpen) OR a live session emitted output within the
    * last few seconds (pty lastOutputAt / tmux window_activity).
    */
@@ -525,12 +582,14 @@ export interface Agent {
   pendingConfirm?: DetectedConfirm
   /**
    * HeldQuestion is an AskUserQuestion call held open until it is answered
-   * here, raised by the session itself (ACP elicitation or PreToolUse hook)
+   * here, raised by the session itself (ACP elicitation or PermissionRequest hook)
    * rather than read off its terminal. Nil when none is held.
    */
   heldQuestion?: HeldQuestion
   /**
-   * AwaitingTerminalDialog: a CLI picker is open on the live terminal. Unset while any tool call lacks a result, since the permission prompt draws the same footer.
+   * AwaitingTerminalDialog: a CLI picker is open on the terminal, as the session
+   * reports it, else as read off a live terminal. The latter stays unset while any
+   * tool call lacks a result, since the permission prompt draws the same footer.
    */
   awaitingTerminalDialog?: boolean
   /**
@@ -544,6 +603,11 @@ export interface Agent {
   pipelineTaskId?: string
   pipelineTaskTitle?: string
   /**
+   * ManagedBy names what ends this session when that is not the user directly
+   * (see ManagedBy*): stopping its process would look like a crash there.
+   */
+  managedBy?: string
+  /**
    * SpawnerID/SpawnerName name the configured spawner this session belongs to,
    * and SpawnerSource says how that was established (see SpawnerSource*).
    * Empty when no spawner could be attributed.
@@ -553,44 +617,37 @@ export interface Agent {
   spawnerSource?: string
   /**
    * PendingPermissions are the approval requests this session is blocked on and
-   * that can be answered from the dashboard: either a pipeline stage run's
-   * stored requests, or a PreToolUse hook call the permission bridge is holding
-   * open. Both are answerable; the client tells them apart by PipelineTaskID.
+   * that can be answered from the dashboard: a pipeline stage run's stored
+   * requests. A prompt the bridge holds is in HeldPermissions.
    */
   pendingPermissions?: PendingPermission[]
   /**
-   * HeldPermissions are PreToolUse hook calls the permission bridge is holding
-   * open for this session, in arrival order. Deliberately NOT merged into
+   * HeldPermissions are the permission prompts of this session that can be
+   * answered here, in arrival order. Deliberately NOT merged into
    * PendingPermissions: those are database-backed pipeline stage-run rows that
    * resolve through a different endpoint, and sharing one slice let a hook id
    * ride along in the pipeline's bulk-resolve payload.
    */
   heldPermissions?: PendingPermission[]
   /**
-   * PermissionBridgeArmed means the dashboard intercepts this session's
-   * permission prompts. Off by default: PreToolUse fires before Claude Code
-   * decides whether to prompt at all, so holding every call would stall every
-   * session. A session is intercepted only after someone asked for it.
-   */
-  permissionBridgeArmed?: boolean
-  /**
    * AwaitingTerminalPermission means the session is showing its own permission
-   * prompt, which the dashboard can report but not answer -- the bridge either
-   * lapsed before anyone decided, or the session is not armed. Set from the
-   * Notification hook's typed notification_type, never from its prose.
+   * prompt. Set from the session's own report, else from the Notification
+   * hook's typed notification_type, never from its prose. With HeldPermissions
+   * set the same prompt can be answered here too; without, the dashboard can
+   * only report it.
    */
   awaitingTerminalPermission?: boolean
   /**
-   * TerminalPermissionAt is when that prompt opened (RFC 3339). Nothing reports
-   * when it is answered, so later activity does not mean a new prompt.
+   * TerminalPermissionAt is when that prompt opened (RFC 3339). A hook notice
+   * never says when it is answered, so later activity does not mean a new prompt.
    */
   terminalPermissionAt?: string
   /**
    * TerminalPermissionToolUseID names the tool call that terminal prompt is
-   * about, when the bridge held that call and the hold lapsed. Empty for a
-   * session the bridge never held, because the Notification payload carries no
-   * tool id of its own. Without it a standing grant can only be offered for
-   * PendingToolUse below, which is derived independently from the transcript
+   * about, when the bridge held that call, the hold lapsed, and the call is the
+   * one in PendingToolUse. Empty otherwise: neither the prompt nor the
+   * Notification payload carries a tool id. Without it a standing grant can
+   * only be offered for PendingToolUse below, which is derived independently from the transcript
    * and can name a different call entirely -- so a notice that outlives its
    * prompt would put a grant button next to a tool nobody asked about.
    */

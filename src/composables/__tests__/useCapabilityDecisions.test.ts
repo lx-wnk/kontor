@@ -76,6 +76,7 @@ describe('useCapabilityDecisions', () => {
 
     const second = await resolve('cap-5', 'deny')
     expect(second).toEqual({ outcome: 'in-flight' })
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
     expect(fetchMock).toHaveBeenCalledOnce()
 
     resolveFetch({ ok: true, status: 204 })
