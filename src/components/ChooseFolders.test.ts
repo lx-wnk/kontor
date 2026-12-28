@@ -43,3 +43,11 @@ it('says what failed', async () => {
   const w = await choose()
   expect(w.get('[role="alert"]').text()).toBe('no folder dialog here')
 })
+
+it('takes a typed path along when the user leaves the field for the next step', async () => {
+  const w = mount(ChooseFolders)
+  await w.get('[data-testid="folder-path"]').setValue('/home/u/api/')
+  await w.get('[data-testid="folder-path"]').trigger('change')
+  await w.get('[data-testid="folder-path"]').trigger('change')
+  expect(w.emitted('chosen')).toEqual([[['/home/u/api']]])
+})

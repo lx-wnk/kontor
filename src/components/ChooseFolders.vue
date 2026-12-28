@@ -43,6 +43,8 @@ async function choose() {
 }
 
 function addTyped() {
+  if (!typed.value.trim())
+    return
   const path = typed.value.trim().replace(TRAILING_SLASH_RE, '')
   if (!isAbsolutePath(path)) {
     error.value = 'Enter the full path. It starts with / and has no "..".'
@@ -73,6 +75,7 @@ onMounted(loadServerConfig)
         aria-label="Path of a folder"
         data-testid="folder-path"
         @keydown.enter.prevent="addTyped"
+        @change="addTyped"
       >
       <AppButton type="button" variant="secondary" data-testid="folder-path-add" :disabled="!typed.trim()" @click="addTyped">
         Add folder

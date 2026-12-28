@@ -19,7 +19,7 @@ import AppModalHeader from './components/ui/AppModalHeader.vue'
 import { fleetFocusKey, noteFocusPath } from './composables/crossLinks'
 import { useKontorDock } from './composables/kontorDock'
 import { bandAgents, fleetSessionOpen, needsYouPlacement, triageKeysActive, triageListFor } from './composables/needsYouPlacement'
-import { AGENT_INJECTED, FINISHED, NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_LOAD, NEEDS_YOU_QUEUES, OPEN_SETTINGS, OPEN_TASK, PENDING_PERMISSIONS } from './composables/openTask'
+import { AGENT_INJECTED, FINISHED, NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_LOAD, NEEDS_YOU_QUEUES, OPEN_SETTINGS, OPEN_TASK, PAGE_COVERED, PENDING_PERMISSIONS } from './composables/openTask'
 import { requestPrimary } from './composables/primaryAction'
 import { reconnectSse } from './composables/sseConnection'
 import { useInstallPrompt } from './composables/useInstallPrompt'
@@ -235,6 +235,7 @@ const activePlanTask = ref<PipelineTask | null>(null)
 const showBacklogForm = ref(false)
 // Settings take the page's place; the view behind them stays mounted, with what was typed there. null = closed.
 const settings = shallowRef<{ section?: string } | null>(null)
+provide(PAGE_COVERED, computed(() => settings.value !== null))
 const dock = useKontorDock()
 const spotlight = ref<InstanceType<typeof SpotlightSearch> | null>(null)
 
@@ -498,7 +499,7 @@ onMounted(() => usageComposable.start())
   <LoginPage v-if="loaded && showLogin" ref="loginPageRef" />
   <div v-else-if="loaded">
     <NavCountsSource @counts="(fleetTotal, githubFresh) => sourceCounts = { fleetTotal, githubFresh }" />
-    <AppShell>
+    <AppShell :covered="settings !== null">
       <template #sidebar>
         <AppSidebar
           :nav-counts="navCounts"
@@ -543,8 +544,11 @@ onMounted(() => usageComposable.start())
         </AppTopbar>
       </template>
 
-      <SettingsView v-if="settings" :target="settings" @close="settings = null" />
-      <div v-show="!settings" class="p-5 flex flex-col min-h-full" :class="{ 'h-full': currentPageId !== null }">
+      <template #cover>
+        <SettingsView v-if="settings" :target="settings" @close="settings = null" />
+      </template>
+
+      <div class="p-5 flex flex-col min-h-full" :class="{ 'h-full': currentPageId !== null }">
         <NeedsYouQueue v-if="needsYouPlace.strip" variant="strip" :kinds="needsYouPlace.kinds" class="mb-3" :class="{ 'max-w-[1200px] mx-auto w-full': CENTRED_VIEWS.includes(activeView) }" />
         <div v-if="isLoading && activeView === 'fleet'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           <SkeletonCard v-for="n in 6" :key="n" />

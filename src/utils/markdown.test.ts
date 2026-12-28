@@ -98,6 +98,11 @@ describe('renderMarkdown', () => {
     })
   })
 
+  it('ends a paragraph at a rule and looks for one no further than the paragraph', () => {
+    expect(renderMarkdown('text\n`─────`\nmore')).toMatch(/<p>text<\/p>\s*<hr>\s*<p>more<\/p>/)
+    expect(renderMarkdown('one\n\ntwo\n─────')).toMatch(/<p>one<\/p>\s*<p>two<\/p>\s*<hr>/)
+  })
+
   it('opens links to other sites outside Kontor', () => {
     expect(renderMarkdown('[a](https://example.com)')).toContain('target="_blank" rel="noopener noreferrer"')
     expect(renderMarkdown('[a](#heading)')).not.toContain('target=')

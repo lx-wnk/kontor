@@ -31,6 +31,7 @@ function makeAgent(over: Record<string, unknown> = {}) {
 
 const stubs = {
   AgentChatStream: { template: '<div data-testid="stub-stream"><slot name="subagents" /><slot /></div>' },
+  SessionAsks: false,
   AgentTerminalModal: { props: ['open', 'pid'], template: '<div v-if="open" data-testid="stub-terminal" :data-pid="pid" />' },
 }
 
@@ -70,6 +71,14 @@ describe('agentSessionPane waiting requests', () => {
     const w = mountPane({ heldQuestion: { id: 'q1', questions: [] } })
     expect(w.get('[data-testid="stub-stream"]').findComponent({ name: 'AgentQuestion' }).props('agent').heldQuestion.id).toBe('q1')
     expect(w.get('[data-testid="terminal-dialog-notice"]').text()).toBe('')
+  })
+
+  it('keeps showing what is asked while a subagent is open', async () => {
+    const w = mountPane({ pendingPermissions: [{ id: 'p1', tool: 'Bash', pattern: 'rm -rf build' }] })
+    w.findComponent({ name: 'SubAgentList' }).vm.$emit('open', { id: 'sub-1', type: 'Explore', status: 'active', tokensUsed: 0, durationSeconds: 0 })
+    await flushPromises()
+    expect(w.find('[data-testid="subagent-readonly"]').exists()).toBe(true)
+    expect(w.get('[data-testid="agent-pending-permissions"]').text()).toContain('rm -rf build')
   })
 
   it('ends the conversation with every held permission', () => {

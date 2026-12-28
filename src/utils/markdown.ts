@@ -30,8 +30,12 @@ md.use({
       let at = src.indexOf('\n')
       while (at !== -1) {
         const next = src.indexOf('\n', at + 1)
-        if (isRule(src.slice(at + 1, next === -1 ? undefined : next)))
+        const line = src.slice(at + 1, next === -1 ? undefined : next)
+        if (isRule(line))
           return at
+        // A blank line ends the paragraph anyway; reading on would make long notes slow.
+        if (!line.trim())
+          return
         at = next
       }
     },

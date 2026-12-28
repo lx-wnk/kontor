@@ -2,20 +2,15 @@
 import type { TrackedMessage } from '@/features/agents/composables/deliveryState'
 import type { Agent, OutputMessage, SubAgent } from '@/types'
 import { computed, nextTick, ref, watch } from 'vue'
-import AgentQuestion from '@/components/AgentQuestion.vue'
 import CrossLinkBanner from '@/components/CrossLinkBanner.vue'
-import HeldPermission from '@/components/HeldPermission.vue'
 import HookEventList from '@/components/HookEventList.vue'
 import MachineBadge from '@/components/MachineBadge.vue'
 import PromptInput from '@/components/PromptInput.vue'
 import TaskList from '@/components/TaskList.vue'
 import AppBadge from '@/components/ui/AppBadge.vue'
-import { permissionLabel } from '@/composables/heldPermission'
 import { usePermissionResolve } from '@/composables/usePermissionResolve'
 import { toast } from '@/composables/useToast'
 import { useAgentIdentity } from '@/features/agents/composables/useAgentIdentity'
-import { answerableQuestion, attentionFor } from '@/utils/attention'
-import { elidedTitle } from '@/utils/capabilityDecision'
 import { formatCost, formatTokens, formatUptime, shortModel, totalTokenCount } from '@/utils/format'
 import { agentDisplayStatus } from '@/utils/statusColors'
 import { countOf, tasksLabel } from '../chatEntries'
@@ -23,6 +18,7 @@ import AgentChatStream from './AgentChatStream.vue'
 import AgentTerminalModal from './AgentTerminalModal.vue'
 import ChatFold from './ChatFold.vue'
 import MetricsPopover from './MetricsPopover.vue'
+import SessionAsks from './SessionAsks.vue'
 import SubAgentList from './SubAgentList.vue'
 
 const props = defineProps<{
@@ -42,18 +38,6 @@ const promptInputRef = ref<InstanceType<typeof PromptInput> | null>(null)
 const chatStreamRef = ref<InstanceType<typeof AgentChatStream> | null>(null)
 const showMetrics = ref(false)
 const showTerminal = ref(false)
-
-const askTitle = (tool: string) => tool === 'Bash' ? 'May it run this command?' : 'May it use this?'
-
-const dialogNotice = computed(() => {
-  // A prompt or question that nothing here holds, so only its terminal can answer it.
-  const waits = attentionFor(props.agent, null)
-  if ((waits?.kind === 'permission' || waits?.kind === 'question') && !answerableQuestion(props.agent) && !props.agent.heldPermissions?.length && !props.agent.pendingPermissions?.length)
-    return `${waits.label}. Answer it in its terminal.`
-  if (!props.agent.awaitingTerminalDialog)
-    return ''
-  return `A dialog is open in this session's terminal. ${props.agent.terminalAttachable ? 'Nothing sent from here can answer it.' : 'Answer it there.'}`
-})
 
 function onInteractiveCommand() {
   if (props.agent.terminalAttachable)
@@ -167,6 +151,10 @@ defineExpose({
         data-testid="subagent-transcript"
         class="flex-1 min-h-0 p-4"
       />
+      <!-- The header may offer Allow and Deny meanwhile, so what is asked stays in view. -->
+      <div class="subagent-asks">
+        <SessionAsks :agent="agent" @open-terminal="showTerminal = true" />
+      </div>
       <p data-testid="subagent-readonly" class="flex-shrink-0 border-t border-line px-4 py-3 text-[0.6875rem] text-fg-faint">
         A subagent runs inside its parent's process and has no channel of its own. Go back to the session to send anything.
       </p>
@@ -191,38 +179,7 @@ defineExpose({
           </ChatFold>
         </template>
         <!-- What the session waits for ends the conversation. -->
-        <div v-if="answerableQuestion(agent)" data-testid="agent-question" class="session-ask">
-          <AgentQuestion :agent="agent" />
-        </div>
-        <div v-if="agent.pendingPermissions?.length" data-testid="agent-pending-permissions" class="session-ask">
-          <p class="body-strong">
-            {{ askTitle(agent.pendingPermissions[0].tool) }}
-          </p>
-          <p v-for="p in agent.pendingPermissions" :key="p.id" class="mono-small break-words">
-            {{ permissionLabel(p) }}<span v-if="p.patternElided" :title="elidedTitle(p.patternElided)">…</span>
-          </p>
-        </div>
-        <div v-if="agent.heldPermissions?.length" data-testid="agent-held-permissions" class="session-ask">
-          <div v-for="request in agent.heldPermissions" :key="request.id" class="grid min-w-0 gap-2">
-            <p class="body-strong">
-              {{ askTitle(request.tool) }}
-            </p>
-            <HeldPermission :request="request" :project="agent.projectName" />
-          </div>
-        </div>
-        <!-- Live region stays mounted so a screen reader announces the text when it appears. -->
-        <div :class="dialogNotice ? 'session-ask' : 'sr-only'">
-          <span role="status" data-testid="terminal-dialog-notice">{{ dialogNotice }}</span>
-          <button
-            v-if="dialogNotice && agent.terminalAttachable"
-            type="button"
-            data-testid="terminal-dialog-open"
-            class="k-btn k-btn--secondary justify-self-start"
-            @click="showTerminal = true"
-          >
-            Open terminal
-          </button>
-        </div>
+        <SessionAsks :agent="agent" @open-terminal="showTerminal = true" />
       </AgentChatStream>
       <div v-if="!agent.machine" class="flex-shrink-0 border-t border-line bg-card">
         <!-- As wide as the conversation above plus its padding. -->
@@ -234,5 +191,6 @@ defineExpose({
 </template>
 
 <style scoped>
-.session-ask { display: grid; gap: var(--space-16); min-width: 0; padding: var(--space-16); border-radius: var(--radius-lg); background: linear-gradient(var(--signal-soft), var(--signal-soft)), var(--surface-1); }
+.subagent-asks { display: grid; flex: none; gap: var(--space-16); max-height: 50%; padding: 0 var(--space-16); overflow-y: auto; }
+.subagent-asks:has(.session-ask) { padding-bottom: var(--space-16); }
 </style>
