@@ -97,6 +97,10 @@ func runComponents(runCtx context.Context, cancel context.CancelFunc, comps *Ser
 	})
 
 	g.Go(orchestratorLoop)
+	g.Go(func() error {
+		comps.Orchestrator.RunPullRequestFollower(gCtx)
+		return nil
+	})
 
 	if comps.Scheduler != nil {
 		g.Go(func() error {

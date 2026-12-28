@@ -236,7 +236,7 @@ async function openPullRequest(): Promise<void> {
     fail('', answer.prError)
     return
   }
-  toast.success(isUpdate ? 'Pull request updated' : 'Draft pull request opened')
+  toast.success(isUpdate ? 'Pull request updated' : 'Pull request opened')
   void awaitChecks(taskId, head)
 }
 

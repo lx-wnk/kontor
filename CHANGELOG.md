@@ -45,6 +45,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Projects from your Claude sessions.** Setup has a new step, and Settings › Agents › Projects a list, with the folders you already used Claude Code in and that are in no project yet, last used first. Tick the ones you want and add them in one go. Subfolders and worktrees of a repository count as that repository; deleted folders are left out, and nothing is added by itself. New: `GET /api/projects/suggestions`.
 - **Know-how searches the text of your notes,** not only their names, and shows the passage it found. New route: `GET /api/obsidian/search?q=`, behind the same `memory.read` gate.
 - **The Kontor session can be made larger.** Drag its left edge (or use the arrow keys on it) to set its width, or *Pop out* to work with it in a large window. *Open in window* does the same for a local session in Fleet.
+- **Kontor follows the pull request of a finished task.** Every five minutes it looks for failed checks and for comments and reviews of the repository's owner, members and collaborators, and sends the task back to its agent with them. After five rounds, or when the same commit keeps failing, the task needs you. Only where the pipeline may push; off with `git.followPullRequests`.
 
 ### Changed
 
@@ -82,6 +83,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Open pull request** on a finished task works with `git.allowPush` off. The setting still governs what agents and the pipeline push unasked.
 - Kontor no longer writes `.claude/settings.json` or `settings.local.json` into the folder an agent works in, so an agent that commits everything can't put it on your branch. The task's rules reach the agent on its command line, as they already did; a second `claude` that the agent starts itself does not get them.
 - Fleet shows where a session runs, its spawner and *Offline* as badges next to its status. A row is named after the session alone; its project is a badge unless the list is grouped by project.
+- What is only finished no longer counts as *Needs you*, neither in the headline nor in the window title and the strips. The Zentrale lists it in a *Finished* card, with one row per finished task instead of one per agent.
+- A pull request opens ready for review when the agent's self-review passed. Without a passed review of the latest changes it is still a draft.
 
 ### Removed
 

@@ -19,6 +19,10 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
     label: 'Beta: release candidates',
     help: 'Offers release candidates before the final release. They may have bugs. Turn it off to get only full releases again.',
   },
+  'git.followPullRequests': {
+    label: 'Follow pull requests of finished tasks',
+    help: 'Every five minutes. If the checks fail or someone on the repository asks for changes, the task goes back to its agent. After five times Kontor asks you. Only where Kontor may push (git.allowPush). Uses tokens.',
+  },
   'notify.needsYou': {
     label: 'Something needs you',
     help: 'A permission, a question, a plan to review, or a task on hold.',

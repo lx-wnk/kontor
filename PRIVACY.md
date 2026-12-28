@@ -169,6 +169,7 @@ Notifications *On this computer* are handed to the operating system (`osascript`
 - Used with the GitHub CLI you logged in yourself; Kontor passes no token of its own
 - **Open pull request** and **Push update** push the task's branch to `origin` and send the pull request's title and text to GitHub. With `git.allowPush` on, a finished task does this by itself
 - Opening a task that has a pull request asks GitHub for its state and checks, again every 30 seconds while checks run
+- Where the pipeline may push, Kontor also asks GitHub every five minutes for the state, checks, reviews and comments of the open pull requests of finished tasks. Failed logs and comments of the repository's owner, members and collaborators, with their GitHub names, go to the task's agent and are stored with its run. Turn it off with `git.followPullRequests`
 - **Request changes** on such a task fetches its branch from `origin`
 - **Send failing checks to the agent** downloads excerpts of the checks' logs and puts them, with known secrets masked, into the agent's prompt, so they reach the agent's model provider
 

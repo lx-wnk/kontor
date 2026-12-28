@@ -1,7 +1,6 @@
 import type { ActiveView } from './useViewState'
 import type { NextKind, NextThing } from '@/features/mission'
 import type { Agent } from '@/types'
-import { DOCKED_KINDS } from '@/features/mission'
 import { attentionFor } from '@/utils/attention'
 
 export interface NeedsYouPlacement {
@@ -13,16 +12,14 @@ export interface NeedsYouPlacement {
 export const FLEET_KINDS: readonly NextKind[] = ['task_waiting', 'plan', 'task_failed']
 
 // error: the error line replaces the page, and with it the hub or the triage band.
-// zentrale: its own Needs you card lists every kind.
+// zentrale: its own Needs you card lists them.
 // pageHasHub: the hub docks the queue itself
 export function needsYouPlacement({ view, pageHasHub, error }: { view: ActiveView, pageHasHub: boolean, error: boolean }): NeedsYouPlacement {
   if (error)
     return { strip: true }
   if (view === 'fleet')
     return { strip: true, kinds: FLEET_KINDS }
-  if (view === 'zentrale')
-    return { strip: false }
-  return pageHasHub ? { strip: false, kinds: DOCKED_KINDS } : { strip: true }
+  return { strip: view !== 'zentrale' && !pageHasHub }
 }
 
 // Exactly the list the queue renders on this view, so a key never acts on a card that is not on screen.

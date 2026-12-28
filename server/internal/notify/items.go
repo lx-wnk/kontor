@@ -53,6 +53,8 @@ func taskItem(t task) (item, bool) {
 	switch {
 	case t.CurrentStage == "cancelled":
 		return item{}, false
+	case t.CurrentStage == "done" && t.NeedsUser:
+		it.title = "Pull request needs you"
 	case t.CurrentStage == "done":
 		it.event, it.key, it.title = EventTaskFinished, "finished:"+t.ID, "Task finished"
 	case status == "failed":

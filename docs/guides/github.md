@@ -107,8 +107,9 @@ folder to another branch during the merge, the work counts as merged only when t
 After a merge the worktree goes, and so does the branch if Kontor created it. A worktree that still holds files git
 does not track, such as `node_modules`, stays together with its branch.
 
-**Open pull request** pushes the branch to `origin`, without tags and never by force, and opens a draft with `gh`, or
-updates the one that is open. It works with `git.allowPush` off, because that setting governs what agents and the
+**Open pull request** pushes the branch to `origin`, without tags and never by force, and opens a pull request with
+`gh`, or updates the one that is open. A new one is ready for review if the agent's self-review passed and nothing was
+implemented after it, otherwise a draft. It works with `git.allowPush` off, because that setting governs what agents and the
 pipeline do unasked. The default branch of `origin` is never pushed this way. If your clone does not know which one
 that is, Kontor asks `origin`, and pushes nothing without an answer. Nothing is pushed either while the branch points to
 a commit of a checked-out submodule that is on no remote. If only `gh` fails, the branch stays pushed and you can try
@@ -144,6 +145,27 @@ keeps them, and `git push` does not send them (`git push --mirror` does):
 git for-each-ref refs/kontor/discarded                                 # list
 git update-ref -d refs/kontor/discarded/my-task-1767225600             # delete one
 ```
+
+### Kontor follows the pull request
+
+Every five minutes Kontor looks at the open pull requests of finished tasks. A task goes back to its agent when
+
+- checks fail, once all of them have ended or an hour after the last failure. A cancelled check does not count;
+- someone writes a comment or a review there. Only the owner, members and collaborators of the repository count, no bots
+  and nobody else, because what they write becomes the agent's instructions. An approval counts only if it has comments
+  on lines.
+
+The agent gets the end of the failed logs and the comments, works in the same branch, and the result goes through
+self-review and is pushed to the same pull request. Kontor writes nothing on GitHub and resolves no threads. Each round
+uses tokens like any other run.
+
+This happens only where the pipeline may push: with `git.allowPush` on, or `metadata.allowGitPush=true` on the task.
+It covers pull requests opened or updated by Kontor from 0.4.0 on. To switch it off, turn off **Follow pull requests of
+finished tasks** (`git.followPullRequests`) under Settings › Advanced › Raw keys.
+
+Kontor stops and lists the task under *Needs you* when the checks still fail on a commit the agent has already worked on,
+after five rounds, when the agent cannot go on in the branch, or when it could not read the pull request for an hour.
+**Request changes** starts the count anew. Once the pull request is merged or closed, Kontor no longer looks at it.
 
 ### If the worktree stayed
 

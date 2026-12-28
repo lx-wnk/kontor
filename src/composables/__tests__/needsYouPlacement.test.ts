@@ -1,22 +1,16 @@
 import type { NextThing } from '@/features/mission'
 import type { Agent } from '@/types'
 import { describe, expect, it } from 'vitest'
-import { DOCKED_KINDS, KIND_RANK } from '@/features/mission/composables/useNextThing'
 import { bandAgents, needsYouPlacement, triageKeysActive, triageListFor } from '../needsYouPlacement'
 
 describe('needsYouPlacement', () => {
-  it('docks into the hub on a workspace page that holds one, without finished turns', () => {
-    expect(needsYouPlacement({ view: 'page:zentrale', pageHasHub: true, error: false })).toEqual({ strip: false, kinds: DOCKED_KINDS })
-    expect(needsYouPlacement({ view: 'page:p-morning', pageHasHub: true, error: false })).toEqual({ strip: false, kinds: DOCKED_KINDS })
+  it('docks into the hub on a workspace page that holds one', () => {
+    expect(needsYouPlacement({ view: 'page:zentrale', pageHasHub: true, error: false })).toEqual({ strip: false })
+    expect(needsYouPlacement({ view: 'page:p-morning', pageHasHub: true, error: false })).toEqual({ strip: false })
   })
 
-  it('on the Zentrale is no strip: its own Needs you card lists every kind', () => {
+  it('on the Zentrale is no strip: its own Needs you card lists them', () => {
     expect(needsYouPlacement({ view: 'zentrale', pageHasHub: false, error: false })).toEqual({ strip: false })
-  })
-
-  it('lists every kind but finished as docked', () => {
-    expect(DOCKED_KINDS).not.toContain('finished')
-    expect([...DOCKED_KINDS].sort()).toEqual(Object.keys(KIND_RANK).filter(k => k !== 'finished').sort())
   })
 
   it('is a strip on a workspace page without a hub', () => {
@@ -38,11 +32,11 @@ describe('needsYouPlacement', () => {
   })
 })
 
-const things = (['permission', 'plan', 'finished', 'failed', 'task_failed'] as const).map(kind => ({ kind, key: `${kind}:s` }) as NextThing)
+const things = (['permission', 'plan', 'failed', 'task_failed'] as const).map(kind => ({ kind, key: `${kind}:s` }) as NextThing)
 
 describe('triageListFor', () => {
-  it('drops finished turns under the hub placement', () => {
-    expect(triageListFor(things, needsYouPlacement({ view: 'page:zentrale', pageHasHub: true, error: false })).map(t => t.kind)).toEqual(['permission', 'plan', 'failed', 'task_failed'])
+  it('keeps every item under the hub placement', () => {
+    expect(triageListFor(things, needsYouPlacement({ view: 'page:zentrale', pageHasHub: true, error: false }))).toEqual(things)
   })
 
   it('keeps only pipeline tasks under the fleet placement', () => {

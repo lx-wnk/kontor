@@ -129,6 +129,7 @@ var definitions = func() map[string]Definition {
 		{Key: "updates.check", Type: TypeBool, Default: "true", Apply: ApplyLive, Category: "updates"},
 		{Key: "updates.prerelease", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "updates"},
 		{Key: "git.allowPush", Type: TypeBool, Default: "false", Apply: ApplyRestart, Category: "git"},
+		{Key: "git.followPullRequests", Type: TypeBool, Default: "true", Apply: ApplyLive, Category: "git"},
 		{Key: "git.allowPull", Type: TypeBool, Default: "false", Apply: ApplyRestart, Category: "git"},
 		{Key: "worktree.force", Type: TypeBool, Default: "true", Apply: ApplyRestart, Category: "worktree"},
 		{Key: "sse.intervalMs", Type: TypeInt, Default: "3000", Apply: ApplyRestart, Category: "sse", validate: positiveInt("sse.intervalMs")},

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Agent, PipelineTask } from './types'
+import type { NextThing } from '@/features/mission'
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, ref, watch, watchEffect } from 'vue'
 import { useAgents } from '@/features/agents/composables/useAgents'
 import BacklogForm from '@/features/pipeline/components/BacklogForm.vue'
@@ -19,7 +20,7 @@ import AppModal from './components/ui/AppModal.vue'
 import AppModalHeader from './components/ui/AppModalHeader.vue'
 import { useKontorDock } from './composables/kontorDock'
 import { bandAgents, needsYouPlacement, triageKeysActive, triageListFor } from './composables/needsYouPlacement'
-import { AGENT_INJECTED, NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_LOAD, NEEDS_YOU_QUEUES, OPEN_SETTINGS, OPEN_TASK, PENDING_PERMISSIONS } from './composables/openTask'
+import { AGENT_INJECTED, FINISHED, NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_LOAD, NEEDS_YOU_QUEUES, OPEN_SETTINGS, OPEN_TASK, PENDING_PERMISSIONS } from './composables/openTask'
 import { requestPrimary } from './composables/primaryAction'
 import { reconnectSse } from './composables/sseConnection'
 import { useInstallPrompt } from './composables/useInstallPrompt'
@@ -35,7 +36,7 @@ import { useTodayCost } from './composables/useTodayCost'
 import { useUsage } from './composables/useUsage'
 import { useUser } from './composables/useUser'
 import { pageIdOf, resolveView, useViewState } from './composables/useViewState'
-import { agentOutcome, markOutcomeSeen, NeedsYouQueue, rankNextThings, useAttentionMarks, useNeedsYouTriage, visibleNextThings } from './features/mission'
+import { agentOutcome, markOutcomeSeen, markSeen, NeedsYouQueue, rankNextThings, useAttentionMarks, useNeedsYouTriage, visibleNextThings } from './features/mission'
 import { failedWidgets, HUB_WIDGET, useWorkspace, watchExternalChanges, ZENTRALE_PAGE_ID } from './features/workspace'
 import { formatCost } from './utils/format'
 import { isTypingTarget } from './utils/isTypingTarget'
@@ -119,17 +120,25 @@ const { todayUsd, costUnknown: todayCostUnknown, start: startTodayCost } = useTo
 const { marks, baseline, failed: marksFailed, refetch: refetchMarks, start: startMarks } = useAttentionMarks()
 // Ranked once per tick and provided, so every queue and the hub core share one ranking instead of re-ranking per SSE tick.
 const ranked = computed(() => rankNextThings(permissionItems.value, tasks.value, agents.value, pendingCapabilityDecisions.value))
-const needsYou = computed(() => visibleNextThings(ranked.value, marks.value, baseline.value))
+const listed = computed(() => visibleNextThings(ranked.value, marks.value, baseline.value))
+const needsYou = computed(() => listed.value.filter(t => t.kind !== 'finished'))
 const fleetBand = computed(() => bandAgents(attentionAgents.value, ranked.value))
 watch(
   () => selectedAgent.value && `${selectedAgent.value.sessionId}|${selectedAgent.value.lastActivity}|${agentOutcome(selectedAgent.value)}`,
   () => {
     const a = selectedAgent.value
     if (a)
-      void markOutcomeSeen(a, 'finished')
+      seeFinished(t => t.sessionId === a.sessionId || (!!t.taskId && t.taskId === a.pipelineTaskId))
   },
 )
+watch(() => selectedTask.value?.id, id => id && seeFinished(t => t.taskId === id))
+function seeFinished(match: (t: NextThing) => boolean) {
+  const item = ranked.value.find(t => t.kind === 'finished' && match(t))
+  if (item)
+    void markSeen(item.key, item.since)
+}
 provide(NEEDS_YOU, needsYou)
+provide(FINISHED, computed(() => listed.value.filter(t => t.kind === 'finished')))
 provide(NEEDS_YOU_LOAD, {
   state: computed(() => {
     if (error.value || tasksError.value || marksFailed.value || decisionsState.value === 'failed')

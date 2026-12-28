@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -58,6 +59,9 @@ type PullRequestChecks struct {
 	State  github.CheckState `json:"state"`
 	Failed []FailedCheck     `json:"failed"`
 	Total  int               `json:"total"`
+
+	running     bool // some have not ended yet; State says failure as soon as one failed
+	lastFailure time.Time
 }
 
 // FailedCheck is one check run or commit status that failed.
@@ -67,6 +71,7 @@ type FailedCheck struct {
 
 	jobID  int64  // of GitHub Actions, else 0
 	output string // what the check says about itself
+	notRun bool   // cancelled or waiting for a person: not a fault of the code
 }
 
 type pullRequestRef struct {
@@ -186,7 +191,9 @@ func (pr *PullRequest) loadChecks(ctx context.Context) error {
 			Status     string `json:"status"`
 			Conclusion string `json:"conclusion"`
 			HTMLURL    string `json:"html_url"`
-			App        struct {
+			// null until the run has ended
+			CompletedAt time.Time `json:"completed_at"`
+			App         struct {
 				Slug string `json:"slug"`
 			} `json:"app"`
 			Output struct {
@@ -201,10 +208,11 @@ func (pr *PullRequest) loadChecks(ctx context.Context) error {
 	var status struct {
 		TotalCount int `json:"total_count"`
 		Statuses   []struct {
-			Context     string `json:"context"`
-			State       string `json:"state"`
-			Description string `json:"description"`
-			TargetURL   string `json:"target_url"`
+			Context     string    `json:"context"`
+			State       string    `json:"state"`
+			Description string    `json:"description"`
+			TargetURL   string    `json:"target_url"`
+			UpdatedAt   time.Time `json:"updated_at"`
 		} `json:"statuses"`
 	}
 	if err := pr.ref.get(ctx, pr.dir, "commits/"+pr.HeadSHA+"/status?per_page=100", &status); err != nil {
@@ -216,7 +224,10 @@ func (pr *PullRequest) loadChecks(ctx context.Context) error {
 		return nil
 	}
 	summary := github.CheckSummary{State: github.CheckStateSuccess}
-	fail := func(name, url string, check FailedCheck) {
+	fail := func(name, url string, at time.Time, check FailedCheck) {
+		if at.After(pr.Checks.lastFailure) {
+			pr.Checks.lastFailure = at
+		}
 		check.Name, _ = sanitize.ForDisplayCapped(parser.ScrubKnownSecrets(name), maxCheckNameChars)
 		if url != "" {
 			check.URL = &url
@@ -224,14 +235,19 @@ func (pr *PullRequest) loadChecks(ctx context.Context) error {
 		pr.Checks.Failed = append(pr.Checks.Failed, check)
 	}
 	for _, run := range runs.CheckRuns {
-		if summary.Add(run.Status, run.Conclusion) != github.CheckStateFailure {
+		state := summary.Add(run.Status, run.Conclusion)
+		pr.Checks.running = pr.Checks.running || state == github.CheckStatePending
+		if state != github.CheckStateFailure {
 			continue
 		}
-		check := FailedCheck{output: strings.TrimSpace(run.Output.Title + "\n" + run.Output.Summary)}
+		check := FailedCheck{
+			output: strings.TrimSpace(run.Output.Title + "\n" + run.Output.Summary),
+			notRun: slices.Contains([]string{"cancelled", "stale", "action_required"}, run.Conclusion),
+		}
 		if run.App.Slug == "github-actions" {
 			check.jobID = run.ID
 		}
-		fail(run.Name, run.HTMLURL, check)
+		fail(run.Name, run.HTMLURL, run.CompletedAt, check)
 	}
 	for _, s := range status.Statuses {
 		// A status has one word for what a check run says in two.
@@ -239,8 +255,10 @@ func (pr *PullRequest) loadChecks(ctx context.Context) error {
 		if s.State == "pending" {
 			progress = "pending"
 		}
-		if summary.Add(progress, s.State) == github.CheckStateFailure {
-			fail(s.Context, s.TargetURL, FailedCheck{output: s.Description})
+		state := summary.Add(progress, s.State)
+		pr.Checks.running = pr.Checks.running || state == github.CheckStatePending
+		if state == github.CheckStateFailure {
+			fail(s.Context, s.TargetURL, s.UpdatedAt, FailedCheck{output: s.Description})
 		}
 	}
 	pr.Checks.State = summary.State

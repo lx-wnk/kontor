@@ -13,6 +13,8 @@ export const PENDING_PERMISSIONS: InjectionKey<ReturnType<typeof usePendingPermi
 
 // App.vue ranks once per tick and provides the list; every queue and the hub core read it.
 export const NEEDS_YOU: InjectionKey<ComputedRef<NextThing[]>> = Symbol('needsYou')
+// The same ranking's finished sessions and tasks: news, not something that waits for the user.
+export const FINISHED: InjectionKey<ComputedRef<NextThing[]>> = Symbol('finished')
 
 // Whether that list is complete. An empty list means "all clear" only when it is 'ready'.
 export type NeedsYouState = 'loading' | 'failed' | 'ready'
