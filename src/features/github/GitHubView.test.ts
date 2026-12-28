@@ -118,12 +118,34 @@ describe('gitHubView', () => {
     expect(w.findAll('[data-testid="github-group-heading"]')).toHaveLength(0)
   })
 
-  it('falls back to defaults for invalid localStorage values', async () => {
+  it('restores the stored sort order', async () => {
+    localStorage.setItem('github.sort', 'updated-asc')
+    const w = await mountView()
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    const rows = w.findAll('li.gh-row')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].text()).toContain('Mine PR')
+    expect(rows[1].text()).toContain('Noisy PR')
+  })
+
+  it('restores the stored grouping', async () => {
+    localStorage.setItem('github.grouped', 'true')
+    const w = await mountView()
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    expect(w.findAll('[data-testid="github-group-heading"]').map(h => h.text())).toEqual(['noisy/app', 'mine/app'])
+  })
+
+  it('falls back to updated-newest and ungrouped for invalid localStorage values', async () => {
     localStorage.setItem('github.sort', 'invalid-sort')
     localStorage.setItem('github.grouped', 'invalid')
     const w = await mountView()
-    // Should not crash and should render normally
-    expect(w.find('[data-testid="github-view"]').exists()).toBe(true)
+    await w.get('[data-testid="github-chip-all"]').trigger('click')
+    // The fixture already arrives newest first, so the row order alone proves nothing.
+    expect(w.findComponent({ name: 'AppSelect' }).props('modelValue')).toBe('updated-desc')
+    const rows = w.findAll('li.gh-row')
+    expect(rows[0].text()).toContain('Noisy PR')
+    expect(rows[1].text()).toContain('Mine PR')
+    expect(w.findAll('[data-testid="github-group-heading"]')).toHaveLength(0)
   })
 
   it('keeps the first Undo when a second exclude follows, and keeps the bar when restoring fails', async () => {
