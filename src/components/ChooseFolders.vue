@@ -9,8 +9,8 @@ import AppButton from './ui/AppButton.vue'
 import AppIcon from './ui/AppIcon.vue'
 
 /**
- * Folders from the system's own dialog. Where Kontor cannot open one, a path to type;
- * with `single` the caller has a field for that already.
+ * Folders from the system's own dialog, or as a typed path: the dialog opens on the computer
+ * Kontor runs on, which need not be this one. With `single` the caller has a field for the path.
  */
 const props = defineProps<{ single?: boolean }>()
 
@@ -64,7 +64,7 @@ onMounted(loadServerConfig)
         {{ choosing ? 'Waiting for your choice…' : single ? 'Choose folder…' : 'Choose folders…' }}
       </AppButton>
     </div>
-    <div v-if="!single && (!hasDialog || error)" class="flex gap-2">
+    <div v-if="!single" class="flex gap-2">
       <input
         v-model="typed"
         type="text"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import type { SectionId } from './sections'
-import { computed, nextTick, provide, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, provide, ref, shallowReactive, watch } from 'vue'
 import { useUser } from '@/composables/useUser'
 import { CURRENT_GROUP, groupId, groupMatches, groupVisible, resolveSection, SECTIONS } from './sections'
 import './settings.css'
@@ -22,7 +22,8 @@ const { authEnabled } = useUser()
 
 const active = ref<SectionId>('general')
 const current = ref('')
-const view = shallowRef<Component | null>(null)
+// Every section opened so far stays mounted, with what was typed there; its groups hide themselves.
+const views = shallowReactive<Partial<Record<SectionId, Component>>>({})
 const failed = ref(false)
 const pane = ref<HTMLElement | null>(null)
 const nav = ref<HTMLElement | null>(null)
@@ -35,14 +36,11 @@ const found = computed(() => SECTIONS
 
 async function show(section: SectionId, group = groupId(SECTIONS.find(s => s.id === section)!.groups[0])) {
   current.value = group
-  if (active.value !== section || !view.value) {
-    active.value = section
-    view.value = null
-    failed.value = false
+  active.value = section
+  failed.value = false
+  if (!views[section]) {
     try {
-      const loaded = await LOADERS[section]()
-      if (active.value === section)
-        view.value = loaded.default
+      views[section] = (await LOADERS[section]()).default
     }
     catch {
       failed.value = active.value === section
@@ -111,11 +109,11 @@ watch(() => props.target, t => open(t.section), { immediate: true })
     </nav>
     <div ref="pane" class="set-pane" data-testid="settings-pane">
       <div class="set-page">
-        <component :is="view" v-if="view" @close="emit('close')" @goto="open" />
-        <p v-else-if="failed" class="k-notice k-notice--danger" role="alert">
+        <component :is="v" v-for="(v, id) in views" :key="id" @close="emit('close')" @goto="open" />
+        <p v-if="failed" class="k-notice k-notice--danger" role="alert">
           This page could not be loaded. Reload Kontor and try again.
         </p>
-        <p v-else class="small muted" role="status">
+        <p v-else-if="!views[active]" class="small muted" role="status">
           Loading…
         </p>
       </div>

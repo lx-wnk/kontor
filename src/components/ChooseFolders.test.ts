@@ -28,7 +28,6 @@ it('hands on the folders of the system dialog', async () => {
   const w = await choose()
   expect(asked).toHaveBeenCalledWith('/api/projects/choose-folders?multiple=1')
   expect(w.emitted('chosen')).toEqual([[['/a', '/b']]])
-  expect(w.find('[data-testid="folder-path"]').exists()).toBe(false)
 })
 
 it('does nothing after a cancel', async () => {
@@ -39,9 +38,8 @@ it('does nothing after a cancel', async () => {
   expect(w.find('[role="alert"]').exists()).toBe(false)
 })
 
-it('says what failed and offers a path to type', async () => {
+it('says what failed', async () => {
   answer = { status: 501, body: { error: 'no folder dialog here' } }
   const w = await choose()
   expect(w.get('[role="alert"]').text()).toBe('no folder dialog here')
-  expect(w.find('[data-testid="folder-path"]').exists()).toBe(true)
 })

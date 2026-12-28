@@ -23,7 +23,7 @@ async function ready(wrapper: ReturnType<typeof mountSettings>, marker: string) 
 }
 
 const navItems = (w: ReturnType<typeof mountSettings>) => w.findAll('nav .k-nav__item').map(b => b.text())
-const shown = (w: ReturnType<typeof mountSettings>) => w.findAll('.set-pane .set-grp').map(g => g.attributes('id'))
+const shown = (w: ReturnType<typeof mountSettings>) => w.findAll('.set-pane .set-grp').filter(g => (g.element as HTMLElement).style.display !== 'none').map(g => g.attributes('id'))
 
 describe('settings page', () => {
   beforeEach(() => {
@@ -50,6 +50,19 @@ describe('settings page', () => {
     await ready(wrapper, '#s-grants')
     expect(shown(wrapper)).toEqual(['s-grants'])
     expect(wrapper.findAll('nav [aria-current="page"]').map(b => b.text())).toEqual(['Grants'])
+  })
+
+  it('keeps what was typed in a group while others are looked at', async () => {
+    const wrapper = mountSettings('projects')
+    await ready(wrapper, '[data-testid="proj-new"]')
+    const opened = wrapper.get('[data-testid="proj-new"]').element
+    await wrapper.get('[data-testid="settings-nav-spawners"]').trigger('click')
+    await wrapper.get('[data-testid="settings-nav-grants"]').trigger('click')
+    await ready(wrapper, '#s-grants')
+    await wrapper.get('[data-testid="settings-nav-projects"]').trigger('click')
+    await ready(wrapper, '[data-testid="proj-new"]')
+    expect(wrapper.get('[data-testid="proj-new"]').element).toBe(opened)
+    expect(shown(wrapper)).toEqual(['s-projects'])
   })
 
   it('finds a group by what it holds and opens the first hit on Enter', async () => {

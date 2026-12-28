@@ -233,7 +233,7 @@ const showRefinementChat = ref(false)
 const showPlanReview = ref(false)
 const activePlanTask = ref<PipelineTask | null>(null)
 const showBacklogForm = ref(false)
-// Settings take the page's place, the view behind them stays. null = closed.
+// Settings take the page's place; the view behind them stays mounted, with what was typed there. null = closed.
 const settings = shallowRef<{ section?: string } | null>(null)
 const dock = useKontorDock()
 const spotlight = ref<InstanceType<typeof SpotlightSearch> | null>(null)
@@ -544,7 +544,7 @@ onMounted(() => usageComposable.start())
       </template>
 
       <SettingsView v-if="settings" :target="settings" @close="settings = null" />
-      <div v-else class="p-5 flex flex-col min-h-full" :class="{ 'h-full': currentPageId !== null }">
+      <div v-show="!settings" class="p-5 flex flex-col min-h-full" :class="{ 'h-full': currentPageId !== null }">
         <NeedsYouQueue v-if="needsYouPlace.strip" variant="strip" :kinds="needsYouPlace.kinds" class="mb-3" :class="{ 'max-w-[1200px] mx-auto w-full': CENTRED_VIEWS.includes(activeView) }" />
         <div v-if="isLoading && activeView === 'fleet'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           <SkeletonCard v-for="n in 6" :key="n" />
@@ -640,6 +640,7 @@ onMounted(() => usageComposable.start())
       @navigate-task="task => openTask(task)"
       @navigate-agent="agent => selectAgent(agent)"
       @new-agent="openSpawnDialog"
+      @navigate="settings = null"
     />
   </div>
   <div v-else class="min-h-dvh bg-app" />

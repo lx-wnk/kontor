@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { createProjectWithFolders, fetchProjectSuggestions, freeSlug, projectForFolder } from '@/composables/projectSuggestions'
 import { useProjects } from '@/composables/useProjects'
 import { useServerConfig } from '@/composables/useServerConfig'
@@ -31,8 +31,10 @@ const loading = ref(true)
 const error = ref('')
 const together = ref(false)
 const sharedName = ref('')
+let suggestedShared = ''
 const spawnerId = ref('')
 const adding = ref(false)
+const body = ref<HTMLElement | null>(null)
 
 const picked = computed(() => rows.value.filter(r => r.on))
 const count = computed(() => together.value ? 1 : picked.value.length)
@@ -88,7 +90,9 @@ function toNames() {
     r.suggested = p.name
     taken.push(p)
   }
-  sharedName.value ||= picked.value[0]?.name ?? ''
+  if (sharedName.value === suggestedShared)
+    sharedName.value = picked.value[0].name
+  suggestedShared = picked.value[0].name
   step.value = 2
 }
 
@@ -122,6 +126,9 @@ async function add() {
     emit('close')
 }
 
+// The button that was pressed is gone in the other step, and with it the focus.
+watch(step, () => nextTick(() => body.value?.focus()))
+
 onMounted(() => {
   void load()
   void loadServerConfig()
@@ -131,7 +138,7 @@ onMounted(() => {
 <template>
   <AppModal open width="640px" :z-index="210" labelled-by="add-projects-title" @close="emit('close')">
     <AppModalHeader id="add-projects-title" :title="step === 1 ? 'Which folders?' : count === 1 ? 'Your new project' : `Your ${count} new projects`" @close="emit('close')" />
-    <div class="k-dialog__body pt-4" data-testid="add-projects">
+    <div ref="body" class="k-dialog__body pt-4 outline-none" tabindex="-1" data-testid="add-projects">
       <template v-if="step === 1">
         <p class="text-[var(--ink-soft)]">
           As soon as there is a project, Kontor starts agents only in project folders.

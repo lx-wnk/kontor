@@ -83,12 +83,13 @@ async function load() {
   }
 }
 
-watch([draft, saved], () => {
+function keepDraft() {
   if (draft.value && saved.value && dirty.value)
     projectDrafts[props.project.id] = { draft: clone(draft.value), saved: clone(saved.value) }
   else
     delete projectDrafts[props.project.id]
-}, { deep: true })
+}
+watch([draft, saved], keepDraft, { deep: true })
 
 function selectTabByKey(e: KeyboardEvent, i: number) {
   const next = ({ ArrowRight: (i + 1) % TABS.length, ArrowLeft: (i + TABS.length - 1) % TABS.length } as Record<string, number | undefined>)[e.key]
@@ -189,6 +190,8 @@ async function save() {
   }
   finally {
     saving.value = false
+    // The watcher is gone when the user left meanwhile.
+    keepDraft()
   }
   await refetch()
 }
@@ -211,7 +214,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 flex-1">
+  <div class="flex flex-col gap-6 flex-1" :inert="saving">
     <div>
       <button type="button" class="k-btn k-btn--ghost -ml-2" data-testid="proj-back" @click="emit('back')">
         <span aria-hidden="true">‹</span> All projects

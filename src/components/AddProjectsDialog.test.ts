@@ -108,6 +108,27 @@ describe('add projects dialog', () => {
     ])
   })
 
+  it('suggests the shared name of the folders picked now, and keeps a typed one', async () => {
+    const w = await open()
+    const pick = async (first: boolean, second: boolean) => {
+      await boxes(w)[0].setValue(first)
+      await boxes(w)[1].setValue(second)
+      await next(w).trigger('click')
+    }
+    const back = () => w.findAll('button').find(b => b.text() === 'Back')!.trigger('click')
+    const shared = () => (w.get('label input.k-input').element as HTMLInputElement).value
+    await pick(true, true)
+    await w.get('[data-testid="add-projects-together"]').trigger('click')
+    expect(shared()).toBe('shop')
+    await back()
+    await pick(false, true)
+    expect(shared()).toBe('notes')
+    await w.get('label input.k-input').setValue('Everything')
+    await back()
+    await pick(true, true)
+    expect(shared()).toBe('Everything')
+  })
+
   it('leaves no project without a folder behind, says so, adds the rest and stays open', async () => {
     failFolder = SHOP.path
     const said = vi.spyOn(toast, 'error')

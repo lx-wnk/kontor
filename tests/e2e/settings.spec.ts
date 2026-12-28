@@ -164,6 +164,7 @@ test.describe('Settings page', () => {
     await stubJson(page, '/api/settings/api-keys', [])
     await page.goto('/')
     await page.getByTestId('nav-item-fleet').click()
+    await page.getByTestId('fleet-search').fill('half a thought')
     await page.keyboard.press('ControlOrMeta+,')
     await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
     await expect(page.getByTestId('nav-item-fleet')).not.toHaveAttribute('aria-current', 'page')
@@ -171,6 +172,7 @@ test.describe('Settings page', () => {
     await page.getByTestId('nav-item-fleet').click()
     await expect(page.getByTestId('settings-view')).toBeHidden()
     await expect(page.getByTestId('nav-item-fleet')).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByTestId('fleet-search')).toHaveValue('half a thought')
   })
 
   // Real API: the projects and folders below are stored and removed again.
