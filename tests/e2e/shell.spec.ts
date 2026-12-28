@@ -79,7 +79,7 @@ test.describe('app shell', () => {
   test('Ctrl+, opens the settings, and in the app Ctrl+digit switches the page', async ({ page }) => {
     await page.keyboard.press('Control+,')
     await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
-    await page.keyboard.press('Escape')
+    await page.getByTestId('nav-item-zentrale').click()
     await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toHaveCount(0)
 
     await page.keyboard.press('Control+2')
