@@ -76,6 +76,7 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Post("/api/obsidian/open", apierr.ErrorMiddleware(h.open))
 	r.Get("/api/obsidian/status", apierr.ErrorMiddleware(h.status))
 	r.Get("/api/obsidian/note", apierr.ErrorMiddleware(h.note))
+	r.Get("/api/obsidian/search", apierr.ErrorMiddleware(h.search))
 	r.Get("/api/obsidian/references", apierr.ErrorMiddleware(h.references))
 }
 

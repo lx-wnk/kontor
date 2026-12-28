@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/apierr"
@@ -124,5 +125,43 @@ func (h *Handler) note(w http.ResponseWriter, r *http.Request) error {
 		return apierr.NewAppError(http.StatusBadGateway, "obsidian read failed")
 	}
 	apierr.WriteJSON(w, http.StatusOK, noteView{Path: p, Body: body, MtimeMs: n.MtimeMs})
+	return nil
+}
+
+// maxSearchRunes bounds a search text; a longer one is no search but a paste.
+const maxSearchRunes = 200
+
+// noteHitView mirrors NoteHit in src/features/knowhow/noteRefs.ts.
+type noteHitView struct {
+	Path    string `json:"path"`
+	Snippet string `json:"snippet"`
+}
+
+// search finds notes by what they say; only notes the graph lists are named.
+func (h *Handler) search(w http.ResponseWriter, r *http.Request) error {
+	client := h.clients.Get()
+	if client == nil {
+		return apierr.NewAppError(http.StatusServiceUnavailable, "obsidian vault not configured")
+	}
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" || utf8.RuneCountInString(q) > maxSearchRunes {
+		return apierr.NewAppError(http.StatusBadRequest, "q must hold 1 to 200 characters")
+	}
+	notes, err := h.graphNotes(r, client)
+	if err != nil {
+		return err
+	}
+	results, err := client.SearchUnderRoot(r.Context(), q)
+	if err != nil {
+		slog.Warn("obsidian note search failed", "err", err)
+		return apierr.NewAppError(http.StatusBadGateway, "obsidian search failed")
+	}
+	hits := []noteHitView{}
+	for _, res := range results {
+		if _, ok := notes[res.Path]; ok {
+			hits = append(hits, noteHitView{Path: res.Path, Snippet: strings.Join(strings.Fields(res.Context), " ")})
+		}
+	}
+	apierr.WriteJSON(w, http.StatusOK, map[string]any{"hits": hits})
 	return nil
 }

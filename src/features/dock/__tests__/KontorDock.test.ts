@@ -10,6 +10,7 @@ const session = {
   pid: ref<number | null>(null),
   status: ref<'idle' | 'starting' | 'running' | 'error'>('idle'),
   error: ref(''),
+  sentText: ref(''),
   refresh: vi.fn(async () => {}),
   send,
 }
@@ -20,7 +21,7 @@ vi.mock('@/features/mission/composables/useKontorSession', () => ({
   useKontorSession: () => session,
   useKontorAgent: () => computed(() => agent.value),
 }))
-vi.mock('@/features/agents', () => ({ AgentChatStream: { props: ['agent'], template: '<div data-testid="stub-stream" />' } }))
+vi.mock('@/features/agents', () => ({ AgentChatStream: { props: ['agent', 'localMessages', 'trackedMessages'], template: '<div data-testid="stub-stream"><p v-for="(m, i) in localMessages">{{ trackedMessages[i].state }}: {{ m.content }}</p></div>' } }))
 vi.mock('@/features/mission/components/NextThing.vue', () => ({ default: { props: ['next', 'variant'], template: '<div data-testid="stub-confirm" :data-key="next.key" />' } }))
 vi.mock('@/features/workspace', () => ({ useWorkspace: () => ({ layout: ref({ pages: [] }) }) }))
 
@@ -186,6 +187,41 @@ describe('kontorDock sending', () => {
   })
 })
 
+describe('kontorDock echo', () => {
+  const echoes = (w: ReturnType<typeof mountDock>) => w.findAll('[data-testid="stub-stream"] p').map(p => p.text())
+
+  it('shows a message at once, also before a session exists, until the next session', async () => {
+    let answer = (_: boolean) => {}
+    send.mockImplementationOnce(() => new Promise((resolve) => {
+      answer = resolve
+    }))
+    const w = mountDock()
+    await input(w).setValue('Hi')
+    await input(w).trigger('keydown', { key: 'Enter' })
+    expect(echoes(w)).toEqual([`sending: ${onPage('Hi')}`])
+    answer(true)
+    await flushPromises()
+    expect(echoes(w)).toEqual([`sent: ${onPage('Hi')}`])
+    agent.value = { pid: 7, sessionId: 's7' }
+    await nextTick()
+    expect(echoes(w)).toHaveLength(1)
+    agent.value = { pid: 8, sessionId: 's8' }
+    await nextTick()
+    expect(echoes(w)).toEqual([])
+    w.unmount()
+  })
+
+  it('takes a message that was not sent back, a queued one into the field', async () => {
+    send.mockResolvedValue(false)
+    dock.queue('first')
+    const w = mountDock()
+    await flushPromises()
+    expect(echoes(w)).toEqual([])
+    expect(input(w).element.value).toBe('first')
+    w.unmount()
+  })
+})
+
 describe('kontorDock hand-offs', () => {
   it('sends queued messages once, on open and while open, with the page but without the refs', async () => {
     dock.queue('first')
@@ -263,6 +299,48 @@ describe('kontorDock shell', () => {
     ]
     const w = mountDock()
     expect(w.findAll('[data-testid="stub-confirm"]').map(c => c.attributes('data-key'))).toEqual(['question:s7'])
+    w.unmount()
+  })
+
+  it('pops out into a dialog and back, keeping the draft and what was sent; closing resets it', async () => {
+    const w = mountDock()
+    await input(w).setValue('Hi')
+    await input(w).trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    await input(w).setValue('Half a thought')
+    await w.get('[data-testid="kontor-dock-popout"]').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!
+    const field = dialog.querySelector<HTMLTextAreaElement>('[data-testid="kontor-dock-input"]')!
+    expect(field.value).toBe('Half a thought')
+    expect(dialog.textContent).toContain('Hi')
+    expect(document.activeElement).toBe(field)
+    expect(document.querySelector('[data-testid="kontor-dock-resize"]')).toBeNull()
+
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(dock.open.value).toBe(true)
+    expect(document.activeElement).toBe(input(w).element)
+
+    dock.popout.value = true
+    dock.hide()
+    expect(dock.popout.value).toBe(false)
+    w.unmount()
+  })
+
+  it('is resized with the keyboard within its limits and remembers the width', async () => {
+    const w = mountDock()
+    const handle = w.get('[data-testid="kontor-dock-resize"]')
+    await handle.trigger('dblclick')
+    await handle.trigger('keydown', { key: 'ArrowLeft' })
+    expect(handle.attributes('aria-valuenow')).toBe('424')
+    expect(localStorage.getItem('kontor-dock-width')).toBe('424')
+    await handle.trigger('keydown', { key: 'End' })
+    await handle.trigger('keydown', { key: 'ArrowLeft' })
+    expect(dock.width.value).toBe(900)
+    await handle.trigger('dblclick')
+    expect(dock.width.value).toBe(400)
     w.unmount()
   })
 

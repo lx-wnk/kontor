@@ -191,3 +191,26 @@ func RepoRoot(ctx context.Context, cwd string) (string, bool) {
 
 	return "", false
 }
+
+// OriginRepo returns the repository a checkout was cloned from as "owner/name" in
+// lower case (see RepoSlug), or "".
+func OriginRepo(ctx context.Context, dir string) string {
+	ctx, cancel := context.WithTimeout(ctx, gitResolveTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "git", "-C", dir, "config", "--get", "remote.origin.url").Output()
+	if err != nil {
+		return ""
+	}
+	return RepoSlug(string(out))
+}
+
+// RepoSlug reduces a remote URL or a repository name to "owner/name" in lower case,
+// so that both can be compared; "" when it holds no owner.
+func RepoSlug(remote string) string {
+	remote = strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(remote), "/"), ".git")
+	parts := strings.FieldsFunc(remote, func(r rune) bool { return r == '/' || r == ':' })
+	if len(parts) < 2 {
+		return ""
+	}
+	return strings.ToLower(parts[len(parts)-2] + "/" + parts[len(parts)-1])
+}

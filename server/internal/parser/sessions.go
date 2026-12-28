@@ -52,6 +52,7 @@ type SessionFile struct {
 	SessionID string
 	Path      string
 	ModTime   time.Time
+	Size      int64
 }
 
 // IsSessionID reports whether id has the shape of a main session's ID.
@@ -90,7 +91,7 @@ func SessionFiles() []SessionFile {
 				if err != nil {
 					continue
 				}
-				out = append(out, SessionFile{SessionID: sessionID, Path: filepath.Join(dirPath, f.Name()), ModTime: info.ModTime()})
+				out = append(out, SessionFile{SessionID: sessionID, Path: filepath.Join(dirPath, f.Name()), ModTime: info.ModTime(), Size: info.Size()})
 			}
 		}
 	}

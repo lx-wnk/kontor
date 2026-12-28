@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -196,11 +197,11 @@ func TestCloudAccounts_SecFetchSite(t *testing.T) {
 }
 
 type remoteRow struct {
-	ConfigDir string                `json:"configDir"`
-	Sessions  []cloud.RemoteSession `json:"sessions"`
-	More      bool                  `json:"more"`
-	Error     string                `json:"error"`
-	ErrorCode string                `json:"errorCode"`
+	ConfigDir string              `json:"configDir"`
+	Sessions  []remoteSessionView `json:"sessions"`
+	More      bool                `json:"more"`
+	Error     string              `json:"error"`
+	ErrorCode string              `json:"errorCode"`
 }
 
 func (f *fixture) remoteSessions(t *testing.T, query string) []remoteRow {
@@ -263,4 +264,36 @@ func TestRemoteSessions_RefusesCrossSite(t *testing.T) {
 	f.router.ServeHTTP(rr, req)
 	require.Equal(t, http.StatusForbidden, rr.Code)
 	require.Equal(t, 0, f.cli.listCount())
+}
+
+func TestRemoteSessions_NameTheProject(t *testing.T) {
+	f := newFixture(t)
+	root := t.TempDir()
+	t.Setenv("HOME", root)
+	t.Setenv("DASHBOARD_CLAUDE_CONFIG_DIRS", root)
+	transcripts := filepath.Join(root, "projects", "p")
+	require.NoError(t, os.MkdirAll(transcripts, 0o755))
+	for i, line := range []string{
+		`{"type":"bridge-session","cwd":"` + filepath.Join(f.folder.Path, "sub") + `","bridgeSessionId":"cse_inProject1"}`,
+		`{"type":"bridge-session","cwd":"/gone/tool","bridgeSessionId":"cse_elsewhere1"}`,
+	} {
+		require.NoError(t, os.WriteFile(filepath.Join(transcripts, fmt.Sprintf("aaaaaaaa-0000-4000-8000-00000000000%d.jsonl", i)), []byte(line+"\n"), 0o600))
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "git@github.com:Acme/App.git"}} {
+		require.NoError(t, exec.Command("git", append([]string{"-C", f.folder.Path}, args...)...).Run())
+	}
+	f.cli.list = cloud.SessionList{Sessions: []cloud.RemoteSession{
+		{ID: "session_inProject1", EnvironmentKind: "bridge"},
+		{ID: "session_elsewhere1", EnvironmentKind: "bridge"},
+		{ID: "session_otherMac01", EnvironmentKind: "bridge"},
+		{ID: "session_cloud0001", EnvironmentKind: "anthropic_cloud", Repository: "acme/app"},
+		{ID: "session_cloud0002", EnvironmentKind: "anthropic_cloud", Repository: "acme/other"},
+	}}
+
+	got := [][2]string{}
+	for _, s := range f.remoteSessions(t, "")[0].Sessions {
+		got = append(got, [2]string{s.ProjectID, s.ProjectName})
+	}
+
+	require.Equal(t, [][2]string{{f.project.ID, "Work"}, {"", "tool"}, {}, {f.project.ID, "Work"}, {}}, got)
 }

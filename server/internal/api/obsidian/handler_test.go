@@ -266,6 +266,8 @@ func newGraphVault(t *testing.T, searchStatus int) *graphVault {
 			default:
 				w.WriteHeader(http.StatusBadRequest)
 			}
+		case r.Method == http.MethodPost && r.URL.Path == "/search/simple/":
+			_, _ = w.Write([]byte(`[{"filename":"root/a.md","score":-1,"matches":[{"match":{"start":0,"end":5,"source":"filename"},"context":"a hello"},{"match":{"start":5,"end":10,"source":"content"},"context":"# A\n\nhello"}]},{"filename":"root/b.md","matches":[{"match":{"source":"filename"},"context":"b"}]},{"filename":"root/new.md"},{"filename":"other/x.md","matches":[{"context":"hello outside"}]}]`))
 		case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/open/"):
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodGet && r.URL.Path == "/vault/root/a.md":

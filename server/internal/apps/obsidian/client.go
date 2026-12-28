@@ -421,24 +421,42 @@ func (c *Client) Delete(ctx context.Context, notePath string) error {
 	return nil
 }
 
-// SearchResult is one match from Search.
+// SearchResult is one match from Search. Context is the text around the first
+// match in the note's body, empty when only the file name matched.
 type SearchResult struct {
-	Path  string
-	Score float64
+	Path    string
+	Score   float64
+	Context string
 }
 
 type searchResponseItem struct {
 	Filename string  `json:"filename"`
 	Score    float64 `json:"score"`
+	Matches  []struct {
+		Match struct {
+			Source string `json:"source"` // "filename" or "content"; older plugin versions send none
+		} `json:"match"`
+		Context string `json:"context"`
+	} `json:"matches"`
+}
+
+func (it searchResponseItem) context() string {
+	for _, m := range it.Matches {
+		if m.Match.Source != "filename" {
+			return m.Context
+		}
+	}
+	return ""
 }
 
 // Search runs the Local REST API's simple search across the whole vault.
 //
 // Unlike Read/Write/Delete, results are not confined to VaultRoot — the
 // upstream endpoint searches the entire vault by design, and this method
-// reports what it returns verbatim. Both callers that surface results
-// outside this package — IndexNotes (index.go) and the obsidian_search MCP
-// tool (internal/mcp/tools/obsidian.go) — go through SearchUnderRoot
+// reports what it returns verbatim. Every caller that surfaces results
+// outside this package — IndexNotes (index.go), the obsidian_search MCP
+// tool (internal/mcp/tools/obsidian.go) and the Know-how search
+// (internal/api/obsidian/note.go) — goes through SearchUnderRoot
 // instead, and any new one must too: a bare path outside VaultRoot is
 // already a disclosure (the note exists, and it is called this), even
 // though a follow-up Read of it would be refused by resolveVaultPath.
@@ -471,7 +489,7 @@ func (c *Client) Search(ctx context.Context, query string) ([]SearchResult, erro
 	}
 	results := make([]SearchResult, len(items))
 	for i, it := range items {
-		results[i] = SearchResult{Path: it.Filename, Score: it.Score}
+		results[i] = SearchResult{Path: it.Filename, Score: it.Score, Context: it.context()}
 	}
 	return results, nil
 }
@@ -497,7 +515,7 @@ func (c *Client) SearchUnderRoot(ctx context.Context, query string) ([]SearchRes
 		if !ok {
 			continue
 		}
-		confined = append(confined, SearchResult{Path: rel, Score: r.Score})
+		confined = append(confined, SearchResult{Path: rel, Score: r.Score, Context: r.Context})
 	}
 	return confined, nil
 }

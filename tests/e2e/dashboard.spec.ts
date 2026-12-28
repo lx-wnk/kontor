@@ -156,7 +156,7 @@ test.describe('fleet cloud rows', () => {
 
     await page.getByTestId('fleet-chip-remote').click()
     await expect(page.getByTestId('fleet-row')).toHaveCount(1)
-    await expect(page.getByTestId('fleet-row-where')).toHaveText('Remote control')
+    await expect(page.getByTestId('fleet-place')).toHaveText('Remote control')
 
     await page.getByTestId('fleet-chip-cloud').click()
     await page.getByTestId('fleet-row-open').click()

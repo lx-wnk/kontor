@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { watchDebounced } from '@vueuse/core'
 import { computed, defineAsyncComponent, inject, onMounted, ref, watch } from 'vue'
+import TranscriptText from '@/components/TranscriptText.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { noteFocusPath } from '@/composables/crossLinks'
 import { useKontorDock } from '@/composables/kontorDock'
@@ -7,7 +9,7 @@ import { OPEN_SETTINGS } from '@/composables/openTask'
 import { onPrimary } from '@/composables/primaryAction'
 import { useObsidianGraph } from '@/features/hub'
 import { agentCount, filterNotes, folderChips } from './knowhow'
-import { useNoteRefs } from './noteRefs'
+import { searchNotes, useNoteRefs } from './noteRefs'
 
 const KnowHowNote = defineAsyncComponent(() => import('./KnowHowNote.vue'))
 
@@ -20,8 +22,28 @@ const folder = ref<string | null>(null)
 const query = ref('')
 const selectedPath = ref<string | null>(null)
 
+// What the server found in the text of the notes, for the text it was asked for.
+const MIN_SEARCH = 2
+const found = ref<{ query: string, snippets: Map<string, string>, failed?: boolean } | null>(null)
+const searchText = computed(() => query.value.trim())
+watchDebounced(searchText, async (text) => {
+  if (text.length < MIN_SEARCH)
+    return
+  let result: typeof found.value
+  try {
+    result = { query: text, snippets: new Map((await searchNotes(text)).map(h => [h.path, h.snippet])) }
+  }
+  catch {
+    result = { query: text, snippets: new Map(), failed: true }
+  }
+  if (text === searchText.value)
+    found.value = result
+}, { debounce: 300 })
+const hits = computed(() => found.value?.query === searchText.value ? found.value : null)
+const searching = computed(() => searchText.value.length >= MIN_SEARCH && !hits.value)
+
 const chips = computed(() => folderChips(notes.value))
-const list = computed(() => filterNotes(notes.value, folder.value, query.value))
+const list = computed(() => filterNotes(notes.value, folder.value, query.value, hits.value?.snippets))
 const selected = computed(() => notes.value.find(n => n.path === selectedPath.value) ?? list.value[0] ?? null)
 
 function select(path: string): void {
@@ -91,7 +113,11 @@ function agentsLabel(path: string): string {
           aria-label="Search notes"
           autocomplete="off"
           data-testid="knowhow-search"
+          maxlength="200"
         >
+        <p role="status" class="small text-fg-soft" :class="{ 'sr-only': !searching && !hits?.failed }" data-testid="knowhow-search-status">
+          {{ searching ? 'Searching the text of the notes…' : hits?.failed ? 'The text of the notes could not be searched. These are the matches by name.' : '' }}
+        </p>
         <div class="kh__scroll">
           <div class="k-card kh-pad">
             <ul class="kh-rows" data-testid="knowhow-list">
@@ -106,13 +132,16 @@ function agentsLabel(path: string): string {
                   <div class="k-row__meta">
                     <span class="mono-small kh-trunc">{{ n.path }}</span>
                   </div>
+                  <p v-if="hits?.snippets.get(n.path)" class="kh-snippet" data-testid="knowhow-snippet">
+                    <TranscriptText :text="hits.snippets.get(n.path)!" :find="searchText" />
+                  </p>
                 </div>
                 <div class="k-row__aside">
                   <span class="small">{{ agentsLabel(n.path) }}</span>
                 </div>
               </li>
               <li v-if="!list.length" class="body kh-empty">
-                {{ status === 'ready' ? 'No note matches. Ask the Kontor session to write one.' : 'Loading notes…' }}
+                {{ searching ? 'Searching…' : status === 'ready' ? 'No note matches. Ask the Kontor session to write one.' : 'Loading notes…' }}
               </li>
             </ul>
           </div>
@@ -148,6 +177,7 @@ function agentsLabel(path: string): string {
 .kh .kh-grow { flex: 1; min-width: 0; }
 .kh .kh-min0 { min-width: 0; }
 .kh .kh-trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kh .kh-snippet { margin: var(--space-4) 0 0; font-size: 0.75rem; line-height: 1rem; color: var(--ink-soft); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .kh .row-open { display: block; max-width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kh .row-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-md); }
 .kh .row-open:focus-visible { outline: none; }

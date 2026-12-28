@@ -67,6 +67,7 @@ GET /api/notifications
 GET /api/obsidian/graph
 GET /api/obsidian/note
 GET /api/obsidian/references
+GET /api/obsidian/search
 GET /api/obsidian/status
 GET /api/pairing
 GET /api/pipeline/config

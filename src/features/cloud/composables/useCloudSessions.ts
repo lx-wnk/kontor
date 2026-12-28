@@ -247,6 +247,10 @@ export interface RemoteCloudSession {
   createdAt: string
   unread: boolean
   pinned: boolean
+  /** The Kontor project it belongs to. */
+  projectId?: string
+  /** That project's name, or the folder's for a Remote Control session of this computer outside every project. */
+  projectName?: string
 }
 
 // Hand-kept parity with Go remoteAccountView (server/internal/api/cloudsessions/accounts.go).
