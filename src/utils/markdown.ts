@@ -14,6 +14,41 @@ import { Marked } from 'marked'
  */
 const md = new Marked({ breaks: true, gfm: true })
 
+// Claude's output styles draw rules in backticks (`★ Insight ─────`, `─────`), and an indented line of
+// dashes is Markdown code too. None of them is code: a bare rule is a rule, a titled one its title.
+const RULE_RE = /^(`*)(?:[─━═]{3,}|[-_=*]{3,})\1$/
+const isRule = (line: string) => RULE_RE.test(line.replace(/[ \t]/g, ''))
+const RULE_END_RE = /[─━═]{3}$/
+const RULE_EDGES_RE = /^[─━═ ]+|[─━═ ]+$/g
+
+md.use({
+  extensions: [{
+    name: 'rule',
+    level: 'block',
+    // Where the paragraph before a rule has to end.
+    start(src) {
+      let at = src.indexOf('\n')
+      while (at !== -1) {
+        const next = src.indexOf('\n', at + 1)
+        if (isRule(src.slice(at + 1, next === -1 ? undefined : next)))
+          return at
+        at = next
+      }
+    },
+    tokenizer(src) {
+      const raw = src.slice(0, src.indexOf('\n') + 1 || undefined)
+      return isRule(raw.trim()) ? { type: 'hr', raw } : undefined
+    },
+  }],
+  walkTokens(token) {
+    if (token.type !== 'codespan' || !RULE_END_RE.test(token.text))
+      return
+    const title = token.text.replace(RULE_EDGES_RE, '')
+    if (title)
+      Object.assign(token, { type: 'strong', tokens: [{ type: 'text', raw: title, text: title }] })
+  },
+})
+
 // An instance of its own, so the hook stays with rendered markdown.
 const purify = DOMPurify(window)
 const OUTSIDE_RE = /^(?:https?|mailto):/i
