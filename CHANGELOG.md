@@ -46,6 +46,10 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Know-how searches the text of your notes,** not only their names, and shows the passage it found. New route: `GET /api/obsidian/search?q=`, behind the same `memory.read` gate.
 - **The Kontor session can be made larger.** Drag its left edge (or use the arrow keys on it) to set its width, or *Pop out* to work with it in a large window. *Open in window* does the same for a local session in Fleet.
 - **Kontor follows the pull request of a finished task.** Every five minutes it looks for failed checks and for comments and reviews of the repository's owner, members and collaborators, and sends the task back to its agent with them. After five rounds, or when the same commit keeps failing, the task needs you. Only where the pipeline may push; off with `git.followPullRequests`.
+- **Shortcuts:** `Cmd+,` opens the settings. In the Mac app and in an installed window, `Cmd+1` to `Cmd+8` open the pages in the order of the sidebar and `Cmd+9` the last one (`Ctrl` on Linux).
+- **Concept and plan have their own spawner and model** in the pipeline defaults and in each project, and a button moves one stage or all of them to the newest model of the series they have.
+- After an update that brings newer Claude Code hooks, Kontor offers to update the installed ones.
+- Settings › Integrations › Obsidian shows when the full index last ran and when the notes were last read.
 
 ### Changed
 
@@ -85,6 +89,9 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Fleet shows where a session runs, its spawner and *Offline* as badges next to its status. A row is named after the session alone; its project is a badge unless the list is grouped by project.
 - What is only finished no longer counts as *Needs you*, neither in the headline nor in the window title and the strips. The Zentrale lists it in a *Finished* card, with one row per finished task instead of one per agent.
 - A pull request opens ready for review when the agent's self-review passed. Without a passed review of the latest changes it is still a draft.
+- Models are named as in *Opus 5.6*, not *opus-5 6*.
+- The collapsed sidebar no longer keeps the empty rows of its group headings.
+- Saving a project, its folders, its pipeline settings or the pipeline defaults says so in a message.
 
 ### Removed
 
@@ -172,6 +179,13 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A message to the Kontor session shows at once, with *Working…* until the answer comes, instead of after the next read of the session. The last answer of a turn no longer stays out until you reopen the session, and new output no longer pulls you down while you read further up.
 - Wide tables in a session scroll inside their message, lists have their bullets and numbers again, and messages have more contrast in every theme. In the Kontor session, messages no longer stick to the edge, and the input stays at the bottom.
 - Cloud sessions no longer end up in projects called *Remote control* and *Cloud session*. They are grouped under the project of their repository or, for a Remote Control session of this computer, of its folder. What Kontor cannot place is listed last under *No project*.
+- Choosing another default folder of a project could not be saved.
+- The update badge leads to the updates; the settings stopped a few sections too early.
+- Preview features appeared twice in the settings.
+- The concept chat ignored the model set on its spawner.
+- Saving the pipeline defaults pinned the model of every stage, so a stage nobody had changed stayed on an old model. Pinned models stay; the new button updates them.
+- *Report an issue* led to the old name of the repository.
+- A web link in a message, a note or a plan opens outside Kontor instead of replacing it.
 
 ## [0.3.0] - 2026-12-18
 

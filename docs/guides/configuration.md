@@ -274,7 +274,7 @@ exposed via two endpoints:
 | `GET`/`PUT /api/pipeline/config` | Global defaults — `stageModels` and `stageSpawners` maps are included in the response |
 | `GET`/`PUT /api/projects/{id}/pipeline-config` | Per-project overrides — same `stageModels` / `stageSpawners` shape; empty string means "inherit global" |
 
-Supported stages for both maps: `implementation`, `self_review`, `finalization`.
+Supported stages for both maps: `backlog` (the concept chat), `plan_review`, `implementation`, `self_review`, `finalization`. Without a model for `backlog`, the concept chat uses the default of its CLI; the task's `metadata.model` does not apply to it.
 
 **Spawner resolution order** (first match wins):
 
@@ -293,7 +293,8 @@ Supported stages for both maps: `implementation`, `self_review`, `finalization`.
 5. Coded default per stage
 
 The UI exposes these pickers in **Settings → Agents → Pipeline defaults** (global) and on each project's
-settings page (per-project).
+settings page (per-project). *Use …* next to a stage switches it to the newest model of the series it has; the button below does that
+for all stages. A model you never changed moves on with new releases by itself.
 
 ## Scheduler (pipeline DB config keys)
 

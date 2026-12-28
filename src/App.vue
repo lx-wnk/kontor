@@ -37,11 +37,15 @@ import { useUsage } from './composables/useUsage'
 import { useUser } from './composables/useUser'
 import { pageIdOf, resolveView, useViewState } from './composables/useViewState'
 import { agentOutcome, markOutcomeSeen, markSeen, NeedsYouQueue, rankNextThings, useAttentionMarks, useNeedsYouTriage, visibleNextThings } from './features/mission'
+import { offerHooksUpdate } from './features/settings'
 import { failedWidgets, HUB_WIDGET, useWorkspace, watchExternalChanges, ZENTRALE_PAGE_ID } from './features/workspace'
+import { isOwnWindow } from './utils/desktopShell'
 import { formatCost } from './utils/format'
 import { isTypingTarget } from './utils/isTypingTarget'
-import { viewTitle } from './utils/navConfig'
+import { viewForDigit, viewTitle } from './utils/navConfig'
 import { openTaskCount } from './utils/stageLabels'
+
+const DIGIT_RE = /^[1-9]$/
 
 // PERF-BUNDLE1: AgentModal is only ever rendered on agent selection — split into its own chunk
 const AgentModal = defineAsyncComponent(() => import('@/features/agents/components/AgentModal.vue'))
@@ -170,6 +174,7 @@ watch(loaded, (isLoaded) => {
     startMarks()
     startTasks()
     startTodayCost()
+    void offerHooksUpdate()
     // Here, not only when a workspace page mounts: page titles and palette entries are needed on every view.
     void useWorkspace().load()
     fetchOnboardingStatus().then(() => {
@@ -353,6 +358,22 @@ function handleKeydown(e: KeyboardEvent) {
   if (key === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping && !overlayOpen) {
     e.preventDefault()
     dock.toggle()
+    return
+  }
+
+  const command = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey
+  if (command && key === ',' && !overlayOpen) {
+    e.preventDefault()
+    showSettings.value = true
+    return
+  }
+  // In a browser these switch its own tabs.
+  if (command && DIGIT_RE.test(key) && !overlayOpen && isOwnWindow()) {
+    const view = viewForDigit(Number(key), useWorkspace().layout.value.pages)
+    if (view) {
+      e.preventDefault()
+      activeView.value = view
+    }
     return
   }
 

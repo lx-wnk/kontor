@@ -90,6 +90,7 @@ func TestGetPipelineConfig_DefaultStageModels(t *testing.T) {
 
 	// noopOrchestrator returns coded defaults.
 	wantModels := map[string]string{
+		"backlog":        "",
 		"implementation": "claude-opus-4-6",
 		"self_review":    "claude-sonnet-4-6",
 		"finalization":   "claude-haiku-4-5",
@@ -237,7 +238,7 @@ func TestPutPipelineConfig_UnknownStageIgnored(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
-	// Just verify the response still has exactly the 3 valid stage keys.
+	// Just verify the response still has exactly the valid stage keys.
 	var resp struct {
 		StageModels map[string]string `json:"stageModels"`
 	}
@@ -247,8 +248,8 @@ func TestPutPipelineConfig_UnknownStageIgnored(t *testing.T) {
 	if _, bad := resp.StageModels["nonexistent_stage"]; bad {
 		t.Errorf("unknown stage key leaked into GET response")
 	}
-	if len(resp.StageModels) != 4 {
-		t.Errorf("expected 4 stageModels keys, got %d", len(resp.StageModels))
+	if len(resp.StageModels) != 5 {
+		t.Errorf("expected 5 stageModels keys, got %d", len(resp.StageModels))
 	}
 }
 

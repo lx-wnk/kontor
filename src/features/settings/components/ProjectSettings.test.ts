@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
+import { fetchProjectFolders, updateFolder } from '@/composables/useProjectFolders'
 import { updateProject } from '@/composables/useProjects'
 import ProjectSettings from '@/features/settings/components/ProjectSettings.vue'
 import { MAX_DESCRIPTION_CHARS, MAX_PROJECT_NAME_CHARS, SLUG_RE } from '@/utils/validation'
@@ -233,5 +234,22 @@ describe('projectSettings vault folder', () => {
     await wrapper.findAll('button').find(b => b.text().trim() === 'Save Changes')!.trigger('click')
     await flushPromises()
     expect(vi.mocked(updateProject)).toHaveBeenLastCalledWith('p1', expect.objectContaining({ vaultFolder: null }))
+  })
+})
+
+describe('projectSettings folders', () => {
+  it('can save a change of the default folder alone', async () => {
+    const folder = { projectId: 'p1', label: '', createdAt: '', updatedAt: '' }
+    vi.mocked(fetchProjectFolders).mockResolvedValueOnce([
+      { ...folder, id: 'f1', path: '/a', isDefault: true },
+      { ...folder, id: 'f2', path: '/b', isDefault: false },
+    ])
+    const wrapper = mount(ProjectSettings)
+    await wrapper.get('[data-testid="proj-edit-web"]').trigger('click')
+    await flushPromises()
+    await wrapper.findAll('input[type="radio"]')[1]!.trigger('change')
+    await wrapper.findAll('button').find(b => b.text().trim() === 'Save')!.trigger('click')
+    await flushPromises()
+    expect(vi.mocked(updateFolder).mock.lastCall).toEqual(expect.arrayContaining(['f2', expect.objectContaining({ isDefault: true })]))
   })
 })

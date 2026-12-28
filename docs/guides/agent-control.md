@@ -148,7 +148,7 @@ Settings are read when a session starts, so restart anything already running.
 and leaves every other hook alone.
 
 An installation from before 0.4.0-rc.4 registered a `PreToolUse` entry instead.
-**Settings › Integrations › Claude Code hooks** then reads *Installed by an older version* —
+After an update of Kontor that brings newer hooks, a message offers **Update hooks** when you open it. **Settings › Integrations › Claude Code hooks** then reads *Installed by an older version* —
 click **Update hooks** (or re-run `kontor hooks install`), which replaces that
 entry, and restart the sessions. Until then their prompts stay in the terminal.
 

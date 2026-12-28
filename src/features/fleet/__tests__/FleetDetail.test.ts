@@ -75,7 +75,7 @@ describe('fleetDetail for a local agent', () => {
     expect(wrapper.get('[data-testid="fleet-detail-status"]').text()).toBe('Working')
     const facts = wrapper.get('[data-testid="fleet-detail-facts"]').text()
     expect(facts).toContain('$2.50')
-    expect(facts).toContain('sonnet')
+    expect(facts).toContain('Sonnet 4')
   })
 
   it('opens the session in a window of its own', async () => {

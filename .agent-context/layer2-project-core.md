@@ -26,7 +26,7 @@
 | Shared UI utilities | `src/utils/format.ts`, `src/utils/sse.ts` | `formatCost` (also marks an incomplete cost), `COST_UNKNOWN_TITLE`; a pipeline run: `runCostUnknown` in `src/utils/taskFormat.ts`; `homeRelative` (home dir as `~`), `SSE_RETRY_DELAY_MS` |
 | Shared form helper text (client) | `src/utils/slugHint.ts` | `SLUG_FORMAT_HINT`, `derivedSlugHint` |
 | Folders of past sessions offered as projects (client; hand-kept parity with Go `suggestionView` in `server/internal/api/projects/suggestions.go`), a project with its folder | `src/composables/projectSuggestions.ts` | `ProjectSuggestion`, `projectForFolder` (name and slug), `createProjectWithFolder`; the list: `src/components/ProjectSuggestions.vue` |
-| Shared model/config lists | `src/utils/models.ts` | `AVAILABLE_MODELS`, `latestModel` |
+| Shared model/config lists | `src/utils/models.ts` | `AVAILABLE_MODELS`, `latestModel`, `newerModel` |
 | Claude model catalog + default models (Go) | `server/internal/claudemodel/catalog.go` | `IDs`, `IsKnown`, `Latest` — never pin a default model ID |
 | Counting responses and their usage from a JSONL log (Go) | `server/internal/parser/responses.go` | `Responses` (one count per `message.id`; `Merge` adds a subagent file), `MessageUsage`; a session with its subagents: `SessionUsage` in `parser.go` |
 | Model prices (Go) | `server/internal/pricing/pricing.go` | `ResponseCost` (one response), `EstimateCost` (a total), `HasPricing` — no price means unknown cost, never another model's |
@@ -53,7 +53,7 @@
 | A task's changes, line comments and pull request state (client) | `src/features/pipeline/composables/` | `useTaskChanges` (`parseDiffLines`, `fetchFilePatch`, `commitCount`, `runningActions`), `useLineComments` (`textOf`, `localStorage` `task-comments:<task id>`), `useTaskPullRequest`; provided through `TaskWorkKey` |
 | Interrupting and stopping any other local session (Go) | `server/internal/api/agents/control.go` | `ControlHandler` — resolves pid + session ID in a fresh scan and acts only when `parser.OwnSession` (`own_session.go`) and `proc.StartToken` confirm the pair |
 | Interrupt and stop controls (client) | `src/features/agents/components/AgentControls.vue` | `AgentControls` — the only place that decides which one an agent gets |
-| Pipeline stage labels + board columns (client) | `src/utils/stageLabels.ts` | `STAGE_LABELS`, `STAGE_DESCRIPTIONS`, `BOARD_COLUMNS`, `boardColumnOf` (stage → column, R13), `openTaskCount` (Pipeline nav count) |
+| Pipeline stage labels + board columns (client) | `src/utils/stageLabels.ts` | `AGENT_STAGES` (stages with their own spawner and model; hand-kept parity with Go `validStageModelKeys` in `server/internal/api/tasks/pipeline_config_routes.go`), `STAGE_LABELS`, `STAGE_DESCRIPTIONS`, `BOARD_COLUMNS`, `boardColumnOf` (stage → column, R13), `openTaskCount` (Pipeline nav count) |
 | Schedule last-run result (client) | `src/utils/scheduleResult.ts` | `scheduleLastResult` |
 | Chart axis ticks and day labels (client) | `src/features/insights/chartAxis.ts` | `axisTicks`, `dayLabels` |
 | Shared task option lists (client) | `src/utils/taskOptions.ts` | `TASK_PRIORITY_OPTIONS`, `TASK_AUTONOMY_OPTIONS`, `shownAutonomy` (mirrors Go `taskcontrol.IsAllowAll`), `TaskPriority`, `TaskAutonomy` |
@@ -137,7 +137,7 @@
 | Held question reply (client; hand-kept parity with Go `heldquestion.Outcome`) | `src/utils/answerQuestion.ts` | `HeldQuestionOutcome`, `sendHeldQuestionAnswer`, `QuestionGoneError` |
 | Default ACP agent version, archives + sha256 (Go) | `server/internal/acpagent/install.go` | `Version`, `NpxPackage`, `archives`, `EnsureDefault` |
 | Claude Code hook install/check, shared by CLI and API (Go) | `server/internal/hookinstall/hookinstall.go` | `NewCommand`, `Install`, `Check`, `State` |
-| Hooks bridge view (client; hand-kept parity with Go `hooks.bridgeView`) | `src/features/settings/composables/useHooksBridge.ts` | `HooksBridge`, `useHooksBridge` |
+| Hooks bridge view (client; hand-kept parity with Go `hooks.bridgeView`) | `src/features/settings/composables/useHooksBridge.ts` | `HooksBridge`, `useHooksBridge`, `offerHooksUpdate` |
 | Notification events, item rules (mirrors `useNextThing.ts`), waiting and summarising (Go) | `server/internal/notify/items.go`, `wait.go`, `sender.go` | `Events`, `taskItem`, `agentItem`, `wait` (when two prompts of a session are the same), `Sender`; event → setting: `eventSettings` in `serverapp/di_notify.go` |
 | Public-address rule for the webhook (Go) | `server/internal/notify/webhook.go` | `publicAddress` (checked on the address dialled), `CheckWebhookURL` |
 | Notification channel view (client; hand-kept parity with Go `notify.Status`, `notify.Result`) | `src/features/settings/composables/useNotifications.ts` | `NotificationChannelStatus`, `NotificationResult`, `useNotifications` |

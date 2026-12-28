@@ -80,6 +80,11 @@ describe('renderMarkdown', () => {
     })
   })
 
+  it('opens links to other sites outside Kontor', () => {
+    expect(renderMarkdown('[a](https://example.com)')).toContain('target="_blank" rel="noopener noreferrer"')
+    expect(renderMarkdown('[a](#heading)')).not.toContain('target=')
+  })
+
   it('returns an empty string for empty input', () => {
     expect(renderMarkdown('').trim()).toBe('')
   })

@@ -14,6 +14,17 @@ import { Marked } from 'marked'
  */
 const md = new Marked({ breaks: true, gfm: true })
 
+// An instance of its own, so the hook stays with rendered markdown.
+const purify = DOMPurify(window)
+const OUTSIDE_RE = /^(?:https?|mailto):/i
+// Without a target a link would replace Kontor, and the app has no way back.
+purify.addHook('afterSanitizeAttributes', (node) => {
+  if (node.tagName === 'A' && OUTSIDE_RE.test(node.getAttribute('href') ?? '')) {
+    node.setAttribute('target', '_blank')
+    node.setAttribute('rel', 'noopener noreferrer')
+  }
+})
+
 export function renderMarkdown(text: string): string {
-  return DOMPurify.sanitize(md.parse(text, { async: false }) as string)
+  return purify.sanitize(md.parse(text, { async: false }) as string)
 }

@@ -7,6 +7,7 @@ import { toast } from '@/composables/useToast'
 import { useGrants } from '@/features/settings/composables/useGrants'
 import { useSettings } from '@/features/settings/composables/useSettings'
 import { errorMessage } from '@/utils/errorMessage'
+import { formatDateTime, formatRelativeThenDate } from '@/utils/format'
 
 const emit = defineEmits<{ openGrants: [] }>()
 
@@ -76,17 +77,21 @@ const configured = ref(false)
 const reachable = ref<boolean | null>(null)
 const statusError = ref<string | null>(null)
 const statusHint = ref<string | null>(null)
+const lastIndex = ref<{ at: string, matched: number } | null>(null)
+const listReadAt = ref<string | null>(null)
 
 async function fetchStatus() {
   try {
     const res = await fetch('/api/obsidian/status')
     if (!res.ok)
       return
-    const data = await res.json() as { configured: boolean, reachable?: boolean, error?: string, hint?: string }
+    const data = await res.json() as { configured: boolean, reachable?: boolean, error?: string, hint?: string, lastIndex?: { at: string, matched: number }, listReadAt?: string }
     configured.value = data.configured
     reachable.value = data.reachable ?? null
     statusError.value = data.error ?? null
     statusHint.value = data.hint ?? null
+    lastIndex.value = data.lastIndex ?? null
+    listReadAt.value = data.listReadAt ?? null
   }
   catch {
     // Status is advisory (only gates the Index now button); a network hiccup
@@ -223,6 +228,7 @@ async function runIndex() {
     }
     const data = await res.json() as { indexed: number, matched: number }
     indexMessage.value = `Indexed ${data.indexed} new note${data.indexed === 1 ? '' : 's'} (${data.matched} found).`
+    void fetchStatus()
   }
   catch (e) {
     toast.error(errorMessage(e, 'Failed to run indexing'))
@@ -341,6 +347,30 @@ async function runIndex() {
           </AppButton>
         </span>
       </div>
+      <dl v-if="configured" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-xs" data-testid="obsidian-index-times">
+        <dt class="text-fg">
+          Full index
+        </dt>
+        <dd class="text-fg-soft">
+          <template v-if="lastIndex">
+            <time :datetime="lastIndex.at" :title="formatDateTime(lastIndex.at)">{{ formatRelativeThenDate(lastIndex.at) }}</time>, {{ lastIndex.matched }} notes
+          </template>
+          <template v-else>
+            No run on record
+          </template>
+          <span class="block text-fg-mute">Lets agents find your notes. Runs only when you press “Index now”.</span>
+        </dd>
+        <dt class="text-fg">
+          Notes and links
+        </dt>
+        <dd class="text-fg-soft">
+          <time v-if="listReadAt" :datetime="listReadAt" :title="formatDateTime(listReadAt)">{{ formatRelativeThenDate(listReadAt) }}</time>
+          <template v-else>
+            Not read since Kontor started
+          </template>
+          <span class="block text-fg-mute">For Know-how and the hub. Read again by itself while one of them is open, at most once a minute.</span>
+        </dd>
+      </dl>
       <div v-if="grantConfirmation" data-testid="obsidian-grant-confirmation" class="text-xs text-success-text">
         {{ grantConfirmation }}
       </div>

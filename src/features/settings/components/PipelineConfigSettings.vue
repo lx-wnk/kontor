@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import type { PipelineConfig } from '@/features/pipeline'
+import type { AgentStage } from '@/utils/stageLabels'
 import { computed, onMounted, ref, watch } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
-import AppSelect from '@/components/ui/AppSelect.vue'
-import { useSpawners } from '@/composables/useSpawners'
 import { toast } from '@/composables/useToast'
 import { usePipelineConfig } from '@/features/pipeline'
-import { AVAILABLE_MODELS } from '@/utils/models'
-import { STAGE_LABELS } from '@/utils/stageLabels'
+import StageSettings from './StageSettings.vue'
 
 const { config, loading, error, fetchConfig, saveConfig } = usePipelineConfig()
-const { spawners } = useSpawners()
 
 onMounted(() => {
   void fetchConfig()
@@ -18,7 +15,6 @@ onMounted(() => {
 
 // Local draft — only written back on save
 const draft = ref<PipelineConfig | null>(null)
-const saved = ref(false)
 
 const effectiveConfig = computed(() => draft.value ?? config.value)
 
@@ -37,29 +33,21 @@ watch(error, (msg) => {
 async function handleSave() {
   if (!draft.value)
     return
-  saved.value = false
+  // Only what changed: a saved model is fixed, an unsaved one moves with new releases.
+  const stageModels = Object.fromEntries(
+    Object.entries(draft.value.stageModels).filter(([stage, model]) => model !== config.value?.stageModels[stage as AgentStage]),
+  )
   await saveConfig({
     maxParallelOrchestrators: draft.value.maxParallelOrchestrators,
     stageTimeoutSeconds: draft.value.stageTimeoutSeconds,
-    stageModels: { ...draft.value.stageModels },
+    stageModels,
     stageSpawners: { ...draft.value.stageSpawners },
   })
   if (!error.value) {
-    saved.value = true
-    setTimeout(() => {
-      saved.value = false
-    }, 2500)
+    draft.value = JSON.parse(JSON.stringify(config.value)) as PipelineConfig
+    toast.success('Pipeline defaults saved.')
   }
 }
-
-const STAGES = ['implementation', 'self_review', 'finalization'] as const
-
-const stageSpawnerOptions = computed(() => [
-  { value: '', label: 'Auto (Task → Projekt → Default)' },
-  ...spawners.value.map(s => ({ value: s.id, label: `${s.name}${s.builtIn ? ' (built-in)' : ''}` })),
-])
-
-const stageModelOptions = AVAILABLE_MODELS.map(model => ({ value: model, label: model }))
 </script>
 
 <template>
@@ -133,42 +121,17 @@ const stageModelOptions = AVAILABLE_MODELS.map(model => ({ value: model, label: 
             Per-Stage Settings
           </h4>
           <p class="text-[0.6875rem] text-fg-mute">
-            Configure the spawner and model used for each pipeline stage. The model only applies to Claude-native spawners.
+            Which spawner and model each stage uses. The model applies to Claude spawners. A model that you don't change moves on with new releases.
           </p>
         </div>
 
-        <div class="grid grid-cols-1 gap-4">
-          <div v-for="stage in STAGES" :key="stage" class="grid grid-cols-2 gap-3 items-end">
-            <div>
-              <label
-                class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1"
-                :for="`pc-spawner-${stage}`"
-              >
-                {{ STAGE_LABELS[stage] }} — Spawner
-              </label>
-              <AppSelect
-                :id="`pc-spawner-${stage}`"
-                v-model="effectiveConfig.stageSpawners[stage]"
-                :options="stageSpawnerOptions"
-                class="w-full"
-              />
-            </div>
-            <div>
-              <label
-                class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1"
-                :for="`pc-model-${stage}`"
-              >
-                {{ STAGE_LABELS[stage] }} — Model
-              </label>
-              <AppSelect
-                :id="`pc-model-${stage}`"
-                v-model="effectiveConfig.stageModels[stage]"
-                :options="stageModelOptions"
-                class="w-full"
-              />
-            </div>
-          </div>
-        </div>
+        <StageSettings
+          v-model:models="effectiveConfig.stageModels"
+          v-model:spawners="effectiveConfig.stageSpawners"
+          id-prefix="pc"
+          inherit-spawner="Automatic (task, project, default)"
+          inherit-model="Default"
+        />
       </div>
 
       <!-- Save bar -->
@@ -176,7 +139,6 @@ const stageModelOptions = AVAILABLE_MODELS.map(model => ({ value: model, label: 
         <AppButton variant="info" :disabled="loading" @click="handleSave">
           {{ loading ? 'Saving…' : 'Save Changes' }}
         </AppButton>
-        <span v-if="saved" class="text-xs text-emerald-600 dark:text-emerald-400">Saved.</span>
       </div>
     </template>
   </div>

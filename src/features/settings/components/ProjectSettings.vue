@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ProjectPipelineConfig } from '@/features/pipeline'
 import type { Project, ProjectFolder } from '@/types'
 import { computed, ref, watch } from 'vue'
 import ProjectSuggestions from '@/components/ProjectSuggestions.vue'
@@ -20,10 +21,9 @@ import { useSpawners } from '@/composables/useSpawners'
 import { toast } from '@/composables/useToast'
 import { useProjectPipelineConfig } from '@/features/pipeline'
 import { errorMessage } from '@/utils/errorMessage'
-import { AVAILABLE_MODELS } from '@/utils/models'
 import { derivedSlugHint, SLUG_FORMAT_HINT } from '@/utils/slugHint'
-import { STAGE_LABELS } from '@/utils/stageLabels'
 import { isAbsolutePath, MAX_DESCRIPTION_CHARS, MAX_PROJECT_NAME_CHARS, slugFollowingName } from '@/utils/validation'
+import StageSettings from './StageSettings.vue'
 
 withDefaults(defineProps<{ hideTitle?: boolean }>(), { hideTitle: false })
 
@@ -45,26 +45,13 @@ watch(pipelineError, (msg) => {
     toast.error(msg)
 })
 
-const PIPELINE_STAGES = ['implementation', 'self_review', 'finalization'] as const
-
 const spawnerOptions = computed(() => [
   { value: '', label: 'None (use deployment default)' },
   ...spawners.value.map(s => ({ value: s.id, label: `${s.name}${s.builtIn ? ' (built-in)' : ''}` })),
 ])
 
-const stageSpawnerOptions = computed(() => [
-  { value: '', label: 'Inherit global' },
-  ...spawners.value.map(s => ({ value: s.id, label: `${s.name}${s.builtIn ? ' (built-in)' : ''}` })),
-])
-
-const stageModelOptions = computed(() => [
-  { value: '', label: 'Inherit global' },
-  ...AVAILABLE_MODELS.map(model => ({ value: model, label: model })),
-])
-
 // Draft for per-project pipeline settings
-const pipelineDraft = ref<{ stageModels: Record<string, string>, stageSpawners: Record<string, string> } | null>(null)
-const pipelineSaved = ref(false)
+const pipelineDraft = ref<ProjectPipelineConfig | null>(null)
 
 watch(projectPipelineConfig, (val) => {
   if (val)
@@ -74,17 +61,10 @@ watch(projectPipelineConfig, (val) => {
 async function handlePipelineSave(projectId: string) {
   if (!pipelineDraft.value)
     return
-  pipelineSaved.value = false
-  await saveProjectPipeline(projectId, {
-    stageModels: { ...pipelineDraft.value.stageModels } as Record<'implementation' | 'self_review' | 'finalization', string>,
-    stageSpawners: { ...pipelineDraft.value.stageSpawners } as Record<'implementation' | 'self_review' | 'finalization', string>,
-  })
-  if (!pipelineError.value) {
-    pipelineSaved.value = true
-    setTimeout(() => {
-      pipelineSaved.value = false
-    }, 2500)
-  }
+  const { stageModels, stageSpawners } = pipelineDraft.value
+  await saveProjectPipeline(projectId, { stageModels, stageSpawners })
+  if (!pipelineError.value)
+    toast.success('Pipeline settings of the project saved.')
 }
 
 // ── Edit / create project form ──────────────────────────────────────────────
@@ -176,6 +156,7 @@ async function handleSave() {
       editingProject.value = project
       isCreating.value = false
       await refetch()
+      toast.success(`Project ${project.name} created. Add its folders below.`)
     }
     else if (editingProject.value) {
       await updateProject(editingProject.value.id, {
@@ -188,6 +169,7 @@ async function handleSave() {
         vaultFolder: form.value.vaultFolder.trim() || null,
       })
       await refetch()
+      toast.success(`Project ${form.value.name.trim()} saved.`)
     }
   }
   catch (e) {
@@ -292,7 +274,9 @@ async function saveFolderRow(row: FolderRow) {
   catch (e) {
     row.saveError = errorMessage(e)
     row.saving = false
+    return
   }
+  toast.success(`Folder ${row.path} saved.`)
 }
 
 async function removeFolderRow(row: FolderRow) {
@@ -319,6 +303,7 @@ async function removeFolderRow(row: FolderRow) {
 function setDefault(targetRow: FolderRow) {
   for (const r of folderRows.value)
     r.isDefault = r._key === targetRow._key
+  targetRow.isDirty = true
 }
 </script>
 
@@ -550,44 +535,19 @@ function setDefault(targetRow: FolderRow) {
             Loading pipeline config...
           </div>
 
-          <div v-else-if="pipelineDraft" class="grid grid-cols-1 gap-4">
-            <div v-for="stage in PIPELINE_STAGES" :key="stage" class="grid grid-cols-2 gap-3 items-end">
-              <div>
-                <label
-                  class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1"
-                  :for="`pp-spawner-${stage}-${editingProject.id}`"
-                >
-                  {{ STAGE_LABELS[stage] }} — Spawner
-                </label>
-                <AppSelect
-                  :id="`pp-spawner-${stage}-${editingProject.id}`"
-                  v-model="pipelineDraft.stageSpawners[stage]"
-                  :options="stageSpawnerOptions"
-                  class="w-full"
-                />
-              </div>
-              <div>
-                <label
-                  class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1"
-                  :for="`pp-model-${stage}-${editingProject.id}`"
-                >
-                  {{ STAGE_LABELS[stage] }} — Model
-                </label>
-                <AppSelect
-                  :id="`pp-model-${stage}-${editingProject.id}`"
-                  v-model="pipelineDraft.stageModels[stage]"
-                  :options="stageModelOptions"
-                  class="w-full"
-                />
-              </div>
-            </div>
-          </div>
+          <StageSettings
+            v-else-if="pipelineDraft"
+            v-model:models="pipelineDraft.stageModels"
+            v-model:spawners="pipelineDraft.stageSpawners"
+            :id-prefix="`pp-${editingProject.id}`"
+            inherit-spawner="Inherit global"
+            inherit-model="Inherit global"
+          />
 
           <div class="flex items-center gap-3 mt-3">
             <AppButton variant="secondary" size="sm" :disabled="pipelineLoading || !pipelineDraft" @click="handlePipelineSave(editingProject.id)">
               {{ pipelineLoading ? 'Saving…' : 'Save pipeline config' }}
             </AppButton>
-            <span v-if="pipelineSaved" class="text-xs text-emerald-600 dark:text-emerald-400">Saved.</span>
           </div>
         </div>
       </template>

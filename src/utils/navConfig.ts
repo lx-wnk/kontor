@@ -1,6 +1,6 @@
 import type { ActiveView, CoreView } from '../composables/useViewState'
 import { ZENTRALE_PAGE_ID } from '@/features/workspace/layout'
-import { pageIdOf } from '../composables/useViewState'
+import { pageIdOf, pageView } from '../composables/useViewState'
 
 export type NavGroup = 'Monitor' | 'Build' | 'Insights'
 
@@ -45,6 +45,17 @@ export function viewTitle(view: ActiveView, pages: ReadonlyArray<{ id: string, t
   if (id !== null)
     return pages.find(p => p.id === id)?.title ?? ''
   return NAV_ITEMS.find(i => i.view === view)?.label ?? ''
+}
+
+/** Cmd+1 to Cmd+9 in the order of the sidebar, History last; 9 is always the last one. */
+export function viewForDigit(digit: number, pages: ReadonlyArray<{ id: string }>): ActiveView | undefined {
+  const footer = NAV_ITEMS.filter(i => i.group === 'Footer').map(i => i.view)
+  const views: ActiveView[] = [
+    ...NAV_GROUPS.flatMap(g => NAV_ITEMS.filter(i => i.group === g).map(i => i.view)),
+    ...pages.map(p => pageView(p.id)),
+    ...footer,
+  ]
+  return digit === 9 ? views.at(-1) : views[digit - 1]
 }
 
 export function navItemTestId(view: ActiveView): string {

@@ -26,3 +26,8 @@ export function isDesktopShell(search: string = typeof location === 'undefined' 
     return false
   }
 }
+
+/** The app or an installed page: a window without a browser's own tabs and shortcuts. */
+export function isOwnWindow(): boolean {
+  return isDesktopShell() || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches)
+}

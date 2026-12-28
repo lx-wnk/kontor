@@ -86,6 +86,19 @@ function unpin() {
   }
 }
 
+// The groups load one by one, and those above push the one that was asked for away.
+const grown = typeof ResizeObserver === 'undefined'
+  ? undefined
+  : new ResizeObserver(() => {
+      if (pin)
+        jump(pin)
+    })
+watch(view, async () => {
+  await nextTick()
+  grown?.disconnect()
+  pane.value?.querySelectorAll('.set-grp').forEach(el => grown?.observe(el))
+})
+
 // Keeps the active chip inside the horizontally scrolling jump bar.
 watch(current, async () => {
   await nextTick()
@@ -109,6 +122,7 @@ watch(() => props.open, (isOpen) => {
 document.addEventListener('wheel', unpin, { passive: true })
 document.addEventListener('touchstart', unpin, { passive: true })
 onBeforeUnmount(() => {
+  grown?.disconnect()
   document.removeEventListener('wheel', unpin)
   document.removeEventListener('touchstart', unpin)
 })
@@ -153,7 +167,7 @@ onBeforeUnmount(() => {
           </template>
           <a
             class="set-report"
-            href="https://github.com/lx-wnk/Agent-Dashboard/issues/new/choose"
+            href="https://github.com/lx-wnk/kontor/issues/new/choose"
             target="_blank"
             rel="noopener noreferrer"
           >Report an issue</a>
