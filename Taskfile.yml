@@ -217,7 +217,14 @@ tasks:
       - mkdir bin/dmg
       - ditto bin/Kontor.app bin/dmg/Kontor.app
       - ln -s /Applications bin/dmg/Applications
-      - hdiutil create -volname Kontor -srcfolder bin/dmg -ov -format UDZO bin/Kontor.dmg
+      # hdiutil mounts the image while it fills it, and fails with "Resource busy"
+      # when macOS (Spotlight, XProtect) still reads the volume at the unmount.
+      - |
+        for try in 1 2 3; do
+          hdiutil create -volname Kontor -srcfolder bin/dmg -ov -format UDZO bin/Kontor.dmg && exit 0
+          sleep 10
+        done
+        exit 1
       - rm -rf bin/dmg
       - '[ -z "$KONTOR_DEVELOPER_ID" ] || codesign --timestamp --sign "$KONTOR_DEVELOPER_ID" bin/Kontor.dmg'
       - task: desktop:notarize
