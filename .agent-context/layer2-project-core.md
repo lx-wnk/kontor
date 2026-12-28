@@ -139,6 +139,8 @@
 | Claude Code hook install/check, shared by CLI and API (Go) | `server/internal/hookinstall/hookinstall.go` | `NewCommand`, `Install`, `Check`, `State` |
 | Hooks bridge view (client; hand-kept parity with Go `hooks.bridgeView`) | `src/features/settings/composables/useHooksBridge.ts` | `HooksBridge`, `useHooksBridge`, `offerHooksUpdate` |
 | Notification events, item rules (mirrors `useNextThing.ts`), waiting and summarising (Go) | `server/internal/notify/items.go`, `wait.go`, `sender.go` | `Events`, `taskItem`, `agentItem`, `wait` (when two prompts of a session are the same), `Sender`; event → setting: `eventSettings` in `serverapp/di_notify.go` |
+| Desktop notifications of the macOS app, permission and its wording (Go) | `server/internal/notify/native.go` | `Native`, `UseNative` (called by `desktop/main.go` through `serverapp.UseNativeNotifications`), `DesktopReachable` |
+| URL schemes a link may open from the macOS app (C; the editors follow `EDITOR_SCHEMES` in `src/utils/worktree.ts` by hand) | `desktop/window_darwin.go` | `opensOutside` |
 | Public-address rule for the webhook (Go) | `server/internal/notify/webhook.go` | `publicAddress` (checked on the address dialled), `CheckWebhookURL` |
 | Notification channel view (client; hand-kept parity with Go `notify.Status`, `notify.Result`) | `src/features/settings/composables/useNotifications.ts` | `NotificationChannelStatus`, `NotificationResult`, `useNotifications` |
 | Release check, install method, self-update, SemVer pre-release order, beta channel (Go) | `server/internal/update/update.go` | `Checker`, `Status`, `Release`, `Method*`, `LatestURL`, `ReleasesURL`, `parse`, `newer` |

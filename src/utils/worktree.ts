@@ -10,6 +10,7 @@ export interface EditorScheme {
   build: (absPath: string) => string
 }
 
+// The macOS app opens a scheme only if opensOutside in desktop/window_darwin.go lists it, and never file:.
 export const EDITOR_SCHEMES: EditorScheme[] = [
   { id: 'vscode', label: 'VS Code', build: p => `vscode://file${p}` },
   { id: 'cursor', label: 'Cursor', build: p => `cursor://file${p}` },

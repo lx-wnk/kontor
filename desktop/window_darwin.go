@@ -7,7 +7,11 @@ package main
 #cgo LDFLAGS: -framework Cocoa -framework WebKit
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
+#import <objc/runtime.h>
+#include <stdbool.h>
 #include <stdlib.h>
+#include <string.h>
+#include <strings.h>
 
 static double kontorPageZoom(double width, double height, double designWidth, double designHeight, double minScale) {
 	double scale = MIN(width / designWidth, height / designHeight);
@@ -86,6 +90,33 @@ static void setUpMainWindow(const char *name, double designWidth, double designH
 		NSLog(@"kontor: no WailsWindow found; window frame and page zoom are not managed");
 	});
 }
+
+// Every scheme the page links to: web pages, mail and the editors in src/utils/worktree.ts. Never file: or javascript:.
+static bool opensOutside(const char *url) {
+	static const char *const schemes[] = {"http:", "https:", "mailto:", "vscode:", "cursor:"};
+	for (size_t i = 0; url != NULL && i < sizeof(schemes) / sizeof(schemes[0]); i++) {
+		if (strncasecmp(url, schemes[i], strlen(schemes[i])) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// WKUIDelegate: the page asks for a new window. It gets none (nil), the user's browser opens the link.
+static WKWebView *openNewWindowOutside(id self, SEL _cmd, WKWebView *webView, WKWebViewConfiguration *configuration, WKNavigationAction *action, WKWindowFeatures *features) {
+	NSURL *url = [[action request] URL];
+	if (opensOutside([[url absoluteString] UTF8String])) {
+		[[NSWorkspace sharedWorkspace] openURL:url];
+	}
+	return nil;
+}
+
+// Adds the method that wails' WKUIDelegate lacks. WebKit looks for it when the delegate is set, so this must run before wails.Run.
+static bool openLinksOutside(void) {
+	return class_addMethod(NSClassFromString(@"WailsContext"),
+		@selector(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:),
+		(IMP)openNewWindowOutside, "@@:@@@@");
+}
 */
 import "C"
 
@@ -111,4 +142,13 @@ func setUpMainWindow() {
 
 func pageZoomFor(width, height float64) float64 {
 	return float64(C.kontorPageZoom(C.double(width), C.double(height), designWidth, designHeight, minPageZoom))
+}
+
+// openLinksOutside makes links with target="_blank" open in the default browser. Call it before wails.Run.
+func openLinksOutside() bool { return bool(C.openLinksOutside()) }
+
+func opensOutside(url string) bool {
+	cURL := C.CString(url)
+	defer C.free(unsafe.Pointer(cURL))
+	return bool(C.opensOutside(cURL))
 }

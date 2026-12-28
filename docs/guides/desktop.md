@@ -47,6 +47,14 @@ macOS remembers the window's size and position between launches (`setFrameAutosa
 `NSWindow Frame KontorMainWindow` in the `com.lxwnk.kontor` defaults) and keeps a restored window on
 the attached screens; the very first launch shrinks the default size into the screen's visible area. `defaults delete com.lxwnk.kontor "NSWindow Frame KontorMainWindow"` resets it.
 
+## Links and notifications
+
+Links that open a new window (web pages, mail, *Open in editor* with VS Code or Cursor) open in your default browser or
+the app that handles them. `file:` links never open.
+
+[Notifications](notifications.md#where) *On this computer* carry Kontor's name and icon. The binary without a bundle
+(`task desktop:run`) uses `osascript` instead, because macOS shows notifications only for an app bundle.
+
 ## Manual smoke checklist
 
 Real Mac:
@@ -56,3 +64,5 @@ Real Mac:
 3. No App Transport Security block appears in Console.app.
 4. Shrinking the window scales the page down without cutting anything off; quitting and reopening restores the last size and position.
 5. After entering and leaving fullscreen, the window still cannot shrink below the minimum size.
+6. A GitHub link opens in the default browser, and the window keeps its page.
+7. In the `.app`, *Send a test* under Settings › General › Notifications asks for permission once, then shows Kontor's icon, also while the window is in front. After switching it off in System Settings, a test fails with a sentence that names that page.

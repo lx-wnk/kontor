@@ -186,6 +186,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Saving the pipeline defaults pinned the model of every stage, so a stage nobody had changed stayed on an old model. Pinned models stay; the new button updates them.
 - *Report an issue* led to the old name of the repository.
 - A web link in a message, a note or a plan opens outside Kontor instead of replacing it.
+- Links that open a new window (pull requests, issues, claude.ai, *Open in editor*) work in the macOS app. They did nothing; now your default browser or editor opens them.
+- Notifications from the macOS app show Kontor's name and icon instead of the Script Editor's, and a click brings Kontor to the front. macOS asks for permission when the first one is sent.
 
 ## [0.3.0] - 2026-12-18
 

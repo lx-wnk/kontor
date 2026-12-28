@@ -144,7 +144,7 @@ Off by default. When you switch on *Webhook* under Settings › General › Noti
 - **To whom:** the operator of that URL, who also sees your IP address. You are responsible for that endpoint's data handling and transfer basis. Kontor refuses private and local addresses and does not follow redirects.
 - **What is stored:** the URL in clear text and the optional signing secret encrypted, both in the SQLite database. The result of the last delivery is kept in memory only.
 
-Notifications *On this computer* are handed to the operating system (`osascript` or `notify-send`) with the same text and leave the machine only if your desktop forwards notifications. Kontor sends no e-mail.
+Notifications *On this computer* are handed to the operating system (by the macOS app itself, else by `osascript` or `notify-send`) with the same text and leave the machine only if your desktop forwards notifications. Kontor sends no e-mail.
 
 ### Cloud sessions (`claude` CLI)
 

@@ -18,6 +18,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/agentbroadcast"
 	"github.com/lx-wnk/kontor/server/internal/config"
 	"github.com/lx-wnk/kontor/server/internal/mcp"
+	"github.com/lx-wnk/kontor/server/internal/notify"
 	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/restart"
@@ -214,6 +215,13 @@ func (i *Instance) PairingFragment() string {
 	}
 	return "#" + pairing.FragmentKey + "=" + code
 }
+
+// NativeNotifications is what UseNativeNotifications needs from the host.
+type NativeNotifications = notify.Native
+
+// UseNativeNotifications shows desktop notifications through the app that hosts
+// the server, so they carry its name and icon. It may be called while serving.
+func UseNativeNotifications(n NativeNotifications) { notify.UseNative(n) }
 
 // Serve runs the server on the held listener until ctx is cancelled. It returns
 // after graceful shutdown and cleanup, with the listener closed.

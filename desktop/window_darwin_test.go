@@ -31,3 +31,22 @@ func TestMinimumWindowFitsTheLayoutAtTheFloor(t *testing.T) {
 			minWidth, minHeight, z, float64(minWidth)/z, float64(minHeight)/z, designWidth, designHeight)
 	}
 }
+
+func TestOpensOutside(t *testing.T) {
+	for url, want := range map[string]bool{
+		"https://github.com/lx-wnk/kontor/pull/1": true,
+		"HTTP://127.0.0.1:13120/":                 true,
+		"mailto:a@example.com":                    true,
+		"vscode://file/Users/me/project":          true,
+		"cursor://file/Users/me/project":          true,
+		"file:///etc/passwd":                      false,
+		"javascript:alert(1)":                     false,
+		"httpsfoo://example.com":                  false,
+		"about:blank":                             false,
+		"":                                        false,
+	} {
+		if got := opensOutside(url); got != want {
+			t.Errorf("opensOutside(%q) = %v, want %v", url, got, want)
+		}
+	}
+}
