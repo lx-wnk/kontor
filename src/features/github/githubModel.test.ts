@@ -18,9 +18,9 @@ const repos: GitHubRepoSummary[] = [
 describe('githubModel', () => {
   const items = flattenItems(repos)
 
-  it('flattens newest first, tolerating a server without involvement', () => {
-    expect(items.map(i => i.title)).toEqual(['Review me', 'Mine', 'Bug', 'Old server'])
-    expect(items[3].involvement).toEqual([])
+  it('flattens all items, tolerating a server without involvement', () => {
+    expect(items).toHaveLength(4)
+    expect(items.find(i => i.title === 'Old server')!.involvement).toEqual([])
   })
 
   it('partitions by involvement', () => {
@@ -31,13 +31,19 @@ describe('githubModel', () => {
   })
 
   it('marks items updated after the last visit as fresh', () => {
-    expect(items.filter(i => isFresh(i, Date.parse('2026-12-18T00:00:00Z'))).map(i => i.title)).toEqual(['Review me', 'Mine'])
+    const fresh = items.filter(i => isFresh(i, Date.parse('2026-12-18T00:00:00Z'))).map(i => i.title)
+    expect(fresh).toHaveLength(2)
+    expect(fresh).toContain('Review me')
+    expect(fresh).toContain('Mine')
   })
 
   it('uses gold only for a review requested from the user', () => {
-    expect(reviewPill(items[0])).toEqual({ tone: 'waiting', text: 'Review requested' })
-    expect(reviewPill(items[1])).toEqual({ tone: 'working', text: 'Approved' })
-    expect(reviewPill(items[2])).toBeNull()
+    const reviewMe = items.find(i => i.title === 'Review me')!
+    const mine = items.find(i => i.title === 'Mine')!
+    const bug = items.find(i => i.title === 'Bug')!
+    expect(reviewPill(reviewMe)).toEqual({ tone: 'waiting', text: 'Review requested' })
+    expect(reviewPill(mine)).toEqual({ tone: 'working', text: 'Approved' })
+    expect(reviewPill(bug)).toBeNull()
     expect(ciPill(checks)?.text).toBe('Checks passing')
     expect(ciPill({ ...checks, state: 'none' })).toBeNull()
   })

@@ -35,7 +35,7 @@ export function flattenItems(repos: GitHubRepoSummary[]): GitHubItem[] {
       out.push({ id: `${r.repo}#${i.number}i`, type: 'issue', repo: r.repo, number: i.number, title: i.title, author: i.author, url: i.url, updatedAt: i.updatedAt, createdAt: i.createdAt, involvement: i.involvement ?? [], reviewState: null })
     }
   }
-  return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return out
 }
 
 export function matchesFilter(item: GitHubItem, filter: GitHubFilter): boolean {

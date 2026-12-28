@@ -149,7 +149,7 @@ type pullRequestView struct {
 	URL       string     `json:"url"`
 	Draft     bool       `json:"draft"`
 	UpdatedAt time.Time  `json:"updatedAt"`
-	CreatedAt time.Time  `json:"createdAt"`
+	CreatedAt time.Time  `json:"createdAt,omitempty"`
 	Checks    checksView `json:"checks"`
 	// Involvement is why the pull request is listed, in a fixed order; empty
 	// for one found only through github.repos or a comment.
@@ -166,7 +166,7 @@ type issueView struct {
 	Author      string    `json:"author"`
 	URL         string    `json:"url"`
 	UpdatedAt   time.Time `json:"updatedAt"`
-	CreatedAt   time.Time `json:"createdAt"`
+	CreatedAt   time.Time `json:"createdAt,omitempty"`
 	Involvement []string  `json:"involvement"`
 }
 
