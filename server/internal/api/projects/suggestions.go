@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/lx-wnk/kontor/server/internal/apierr"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/services"
@@ -43,11 +45,9 @@ func suggest(ctx context.Context, files []parser.SessionFile, taken services.Pro
 	folderOf := make(map[string]string) // session cwd → folder to suggest, "" for none
 	byFolder := make(map[string]*suggestionView)
 	order := []*suggestionView{}
-	for _, f := range files {
-		if ctx.Err() != nil {
-			break
-		}
-		cwd := parser.SessionCWD(f.Path)
+	cwds := sessionFolders(ctx, files)
+	for i, f := range files {
+		cwd := cwds[i]
 		if !filepath.IsAbs(cwd) {
 			continue
 		}
@@ -74,6 +74,24 @@ func suggest(ctx context.Context, files []parser.SessionFile, taken services.Pro
 	return out
 }
 
+// sessionFolders reads the folder of each session, several at a time: thousands of files on a cold disk take seconds.
+func sessionFolders(ctx context.Context, files []parser.SessionFile) []string {
+	cwds := make([]string, len(files))
+	var g errgroup.Group
+	g.SetLimit(8)
+	for i, f := range files {
+		if ctx.Err() != nil {
+			break
+		}
+		g.Go(func() error {
+			cwds[i] = parser.SessionCWD(f.Path)
+			return nil
+		})
+	}
+	_ = g.Wait()
+	return cwds
+}
+
 // projectFolder returns the folder a session in cwd would be a project of; "" when
 // it is gone, already in a project, or no place for one.
 func projectFolder(ctx context.Context, cwd, home string, policy services.SpawnPolicy, taken services.ProjectFolderIndex) string {
@@ -82,7 +100,7 @@ func projectFolder(ctx context.Context, cwd, home string, policy services.SpawnP
 	}
 	folder := cwd
 	// A home directory kept in git (dotfiles) is not the project of everything in it.
-	if root, ok := services.RepoRoot(ctx, cwd); ok && !sameDir(root, home) {
+	if root, ok := services.RepoRoot(cwd); ok && !sameDir(root, home) {
 		folder = root
 	}
 	for _, p := range []string{cwd, folder} {

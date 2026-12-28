@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"sort"
@@ -14,7 +15,7 @@ import (
 )
 
 // gitResolveTimeout bounds each git invocation so a slow/hung repo can never
-// stall the cost scan.
+// stall its caller.
 const gitResolveTimeout = 3 * time.Second
 
 // CostProjectResolver maps a session working directory to a stable grouping key
@@ -23,7 +24,7 @@ const gitResolveTimeout = 3 * time.Second
 //  1. Dashboard project: the ProjectFolder whose path is the longest prefix of
 //     cwd → that folder's owning Project name (key = folder path).
 //  2. Git repo root: the main checkout, with linked worktrees collapsed onto it
-//     via `git rev-parse --git-common-dir` → key = root, name = filepath.Base(root).
+//     (RepoRoot) → key = root, name = filepath.Base(root).
 //  3. Fallback: the cwd itself → name = filepath.Base(cwd).
 //
 // Results are cached per cwd (many sessions share a handful of cwds), and the
@@ -118,7 +119,7 @@ func (r *CostProjectResolver) Resolve(ctx context.Context, cwd string) (string, 
 	folders, complete := r.folders0, r.loaded
 	r.mu.Unlock()
 
-	path, name := resolveUncached(ctx, cwd, folders)
+	path, name := resolveUncached(cwd, folders)
 
 	if complete { // without the folder list this may be the wrong tier
 		r.mu.Lock()
@@ -144,7 +145,7 @@ func (r *CostProjectResolver) ensureFoldersLocked(ctx context.Context) {
 }
 
 // resolveUncached applies the three-tier precedence for a single cwd.
-func resolveUncached(ctx context.Context, cwd string, folders []folderEntry) (string, string) {
+func resolveUncached(cwd string, folders []folderEntry) (string, string) {
 	clean := filepath.Clean(cwd)
 
 	// 1. Dashboard folder prefix match (folders are sorted longest-first).
@@ -157,7 +158,7 @@ func resolveUncached(ctx context.Context, cwd string, folders []folderEntry) (st
 	}
 
 	// 2. Git repo root, with worktrees collapsed onto the main checkout.
-	if root, ok := RepoRoot(ctx, clean); ok {
+	if root, ok := RepoRoot(clean); ok {
 		return root, filepath.Base(root)
 	}
 
@@ -166,30 +167,55 @@ func resolveUncached(ctx context.Context, cwd string, folders []folderEntry) (st
 }
 
 // RepoRoot returns the main repository root for cwd, collapsing linked
-// worktrees onto the primary checkout. Returns false on any git failure.
-func RepoRoot(ctx context.Context, cwd string) (string, bool) {
-	ctx, cancel := context.WithTimeout(ctx, gitResolveTimeout)
-	defer cancel()
-
-	// --git-common-dir points at the shared .git directory (the main repo's even
-	// from inside a linked worktree). Its parent is the main working tree.
-	if out, err := exec.CommandContext(ctx, "git", "-C", cwd,
-		"rev-parse", "--path-format=absolute", "--git-common-dir").Output(); err == nil {
-		commonDir := strings.TrimSpace(string(out))
-		if commonDir != "" && filepath.Base(commonDir) == ".git" {
-			return filepath.Dir(commonDir), true
-		}
+// worktrees onto the primary checkout; false outside a repository. It reads
+// what git would, without a process: callers ask for hundreds of folders.
+func RepoRoot(cwd string) (string, bool) {
+	dir, err := filepath.EvalSymlinks(cwd) // git answers with the real path
+	if err != nil || !filepath.IsAbs(dir) {
+		return "", false
 	}
-
-	// Fallback: the working tree of the current checkout (not worktree-collapsed).
-	if out, err := exec.CommandContext(ctx, "git", "-C", cwd,
-		"rev-parse", "--show-toplevel").Output(); err == nil {
-		if root := strings.TrimSpace(string(out)); root != "" {
-			return root, true
+	for {
+		dotGit := filepath.Join(dir, ".git")
+		if isGitDir(dotGit) {
+			return dir, true
 		}
+		// A linked worktree or a submodule has a file there that names its git directory.
+		if raw, err := os.ReadFile(dotGit); err == nil { // #nosec G304 -- a .git file above a session's folder
+			target, ok := strings.CutPrefix(strings.TrimSpace(string(raw)), "gitdir:")
+			gitDir := absFrom(dir, strings.TrimSpace(target))
+			if !ok || !isGitDir(gitDir) {
+				return "", false // git stops here too, for example after the main checkout moved
+			}
+			// Only a linked worktree shares the git directory of another checkout.
+			if common, err := os.ReadFile(filepath.Join(gitDir, "commondir")); err == nil { // #nosec G304 G703 -- where git looks too; only read
+				if c := absFrom(gitDir, strings.TrimSpace(string(common))); filepath.Base(c) == ".git" {
+					return filepath.Dir(c), true
+				}
+			}
+			return dir, true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", false
+		}
+		dir = parent
 	}
+}
 
-	return "", false
+// isGitDir reports whether path is a git directory; an empty .git folder is none.
+func isGitDir(path string) bool {
+	info, err := os.Lstat(filepath.Join(path, "HEAD")) // #nosec G703 -- only looks whether it is there
+	return err == nil && !info.IsDir()
+}
+
+func absFrom(base, path string) string {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(base, path)
+	}
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		return real
+	}
+	return filepath.Clean(path)
 }
 
 // OriginRepo returns the repository a checkout was cloned from as "owner/name" in
