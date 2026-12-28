@@ -73,3 +73,25 @@ func TestChoose(t *testing.T) {
 	_, err = Choose(context.Background(), true)
 	require.ErrorIs(t, err, ErrBusy)
 }
+
+func TestChooseAsksThroughTheAppThatHostsTheServer(t *testing.T) {
+	t.Setenv("PATH", t.TempDir()) // no command to fall back on
+	require.False(t, Available())
+	UseNative(func(_ context.Context, multiple bool) ([]string, error) {
+		_, err := Choose(context.Background(), multiple)
+		require.ErrorIs(t, err, ErrBusy, "one dialog at a time")
+		if !multiple {
+			return nil, nil
+		}
+		return []string{"/work/one", "/work/two"}, nil
+	})
+	t.Cleanup(func() { native.Store(nil) })
+
+	require.True(t, Available())
+	got, err := Choose(context.Background(), true)
+	require.NoError(t, err)
+	require.Equal(t, []string{"/work/one", "/work/two"}, got)
+	got, err = Choose(context.Background(), false)
+	require.NoError(t, err)
+	require.Empty(t, got, "cancelled")
+}

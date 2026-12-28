@@ -77,7 +77,7 @@ func (h *Handler) setProjects(ctx context.Context, rows []remoteAccountView) err
 					if !ok {
 						if name, ok = names[dir]; !ok {
 							name = filepath.Base(dir)
-							if root, ok := services.RepoRoot(ctx, dir); ok {
+							if root, ok := services.RepoRoot(dir); ok {
 								name = filepath.Base(root)
 							}
 							names[dir] = name

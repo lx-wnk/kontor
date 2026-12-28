@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -47,17 +48,17 @@ func TestResolveUncached_DashboardFolderMatchWins(t *testing.T) {
 	}
 
 	// cwd under the more specific folder → that folder wins.
-	path, name := resolveUncached(context.Background(), "/code/acme/sub/pkg", folders)
+	path, name := resolveUncached("/code/acme/sub/pkg", folders)
 	assert.Equal(t, "/code/acme/sub", path)
 	assert.Equal(t, "Acme Sub", name)
 
 	// cwd under only the broader folder.
-	path, name = resolveUncached(context.Background(), "/code/acme/other", folders)
+	path, name = resolveUncached("/code/acme/other", folders)
 	assert.Equal(t, "/code/acme", path)
 	assert.Equal(t, "Acme", name)
 
 	// Exact match on a folder path.
-	path, name = resolveUncached(context.Background(), "/code/acme", folders)
+	path, name = resolveUncached("/code/acme", folders)
 	assert.Equal(t, "/code/acme", path)
 	assert.Equal(t, "Acme", name)
 }
@@ -66,7 +67,7 @@ func TestResolveUncached_PrefixIsBoundaryAware(t *testing.T) {
 	folders := []folderEntry{{path: "/code/acme", name: "Acme"}}
 	// "/code/acme-tools" must NOT match "/code/acme" (no trailing separator).
 	// It is not a git repo here, so it falls through to the basename fallback.
-	path, name := resolveUncached(context.Background(), "/code/acme-tools", folders)
+	path, name := resolveUncached("/code/acme-tools", folders)
 	assert.Equal(t, "/code/acme-tools", path)
 	assert.Equal(t, "acme-tools", name)
 }
@@ -74,7 +75,7 @@ func TestResolveUncached_PrefixIsBoundaryAware(t *testing.T) {
 func TestResolveUncached_FallbackToBasename(t *testing.T) {
 	// A non-git temp dir with no matching folder → fallback path = cwd, name = base.
 	dir := t.TempDir()
-	path, name := resolveUncached(context.Background(), dir, nil)
+	path, name := resolveUncached(dir, nil)
 	assert.Equal(t, filepath.Clean(dir), path)
 	assert.Equal(t, filepath.Base(dir), name)
 }
@@ -158,6 +159,69 @@ func TestRepoSlug(t *testing.T) {
 	} {
 		if got := RepoSlug(in); got != want {
 			t.Errorf("RepoSlug(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// RepoRoot reads git's files itself, so it must say what git says.
+func TestRepoRootAnswersLikeGit(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	git := func(dir string, args ...string) string {
+		out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "protocol.file.allow=always"}, args...)...).CombinedOutput()
+		require.NoError(t, err, "git %v: %s", args, out)
+		return strings.TrimSpace(string(out))
+	}
+	dir := func(p string) string {
+		d := filepath.Join(base, p)
+		require.NoError(t, os.MkdirAll(d, 0o755))
+		return d
+	}
+	repo := dir("repo")
+	git(repo, "init", "-q")
+	git(repo, "commit", "-q", "--allow-empty", "-m", "x")
+	git(repo, "worktree", "add", "-q", "--detach", filepath.Join(base, "wt"))
+	git(repo, "worktree", "add", "-q", "--detach", filepath.Join(base, "relative"))
+	require.NoError(t, os.WriteFile(filepath.Join(base, "relative", ".git"), []byte("gitdir: ../repo/.git/worktrees/relative\n"), 0o600))
+	super := dir("super")
+	git(super, "init", "-q")
+	git(super, "submodule", "--quiet", "add", repo, "sub")
+	git(base, "clone", "-q", "--bare", repo, "bare.git")
+	git(filepath.Join(base, "bare.git"), "worktree", "add", "-q", "--detach", filepath.Join(base, "bare-wt"))
+	require.NoError(t, os.Symlink(repo, filepath.Join(base, "link")))
+	require.NoError(t, os.WriteFile(filepath.Join(dir("moved"), ".git"), []byte("gitdir: /gone/.git/worktrees/x\n"), 0o600))
+
+	for _, p := range []string{"repo/a/b", "wt/c", "plain/d", "repo/e/.git"} {
+		dir(p)
+	}
+	for path, want := range map[string]string{
+		"repo":        "repo",
+		"repo/a/b":    "repo",
+		"wt/c":        "repo",
+		"relative":    "repo",
+		"link":        "repo",
+		"super":       "super",
+		"super/sub":   "super/sub",
+		"bare-wt":     "bare-wt",
+		"bare.git":    "",
+		"moved":       "",
+		"plain/d":     "",
+		"repo/e/.git": "repo", // an empty .git folder is no repository
+		"missing":     "",
+	} {
+		cwd := filepath.Join(base, path)
+		got, ok := RepoRoot(cwd)
+		require.Equal(t, want != "", ok, path)
+		if want == "" {
+			require.Empty(t, got, path)
+			continue
+		}
+		require.Equal(t, filepath.Join(base, want), got, path)
+		common := git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		if filepath.Base(common) == ".git" {
+			require.Equal(t, filepath.Dir(common), got, path)
+		} else {
+			require.Equal(t, git(cwd, "rev-parse", "--show-toplevel"), got, path)
 		}
 	}
 }

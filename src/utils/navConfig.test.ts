@@ -26,14 +26,15 @@ describe('navConfig', () => {
     expect(viewsOf('Footer')).toEqual(['history'])
   })
 
-  it('counts the views from 1 in sidebar order, pages included, with 9 as the last one', () => {
+  it('counts the views from 1 in sidebar order, pages included and the footer left out, with 9 as the last one', () => {
     const pages = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
     expect(viewForDigit(1, pages)).toBe('zentrale')
     expect(viewForDigit(7, pages)).toBe('insights')
     expect(viewForDigit(8, pages)).toBe('page:a')
-    expect(viewForDigit(9, pages)).toBe('history')
-    expect(viewForDigit(8, [])).toBe('history')
-    expect(viewForDigit(9, [])).toBe('history')
+    expect(viewForDigit(9, pages)).toBe('page:c')
+    expect(viewForDigit(8, [{ id: 'a' }])).toBe('page:a')
+    expect(viewForDigit(9, [{ id: 'a' }])).toBe('page:a')
+    expect(viewForDigit(8, [])).toBeUndefined()
   })
 
   it('names its icons instead of drawing them with emoji', () => {

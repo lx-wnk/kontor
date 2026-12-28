@@ -101,6 +101,7 @@ func main() {
 			setUpMainWindow()
 			runtime.WindowShow(ctx)
 			useAppNotifications(ctx)
+			serverapp.UseNativeFolderDialog(chooseFolders)
 		},
 		AssetServer: &assetserver.Options{
 			Handler: bootstrapHandler("http://"+frontendAddr(instance.Addr())+"/?shell=desktop", instance.PairingFragment),
