@@ -1,11 +1,16 @@
 <script setup lang="ts">
+import type { ToolGroup } from '../chatEntries'
 import type { DeliveryState, TrackedMessage } from '@/features/agents/composables/deliveryState'
 import type { Agent, OutputMessage } from '@/types'
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, onBeforeUpdate, onUnmounted, onUpdated, ref, watch } from 'vue'
 import { toast } from '@/composables/useToast'
 import { reconcileDelivery } from '@/features/agents/composables/deliveryState'
+import { blocksOnOperator } from '@/utils/attention'
+import { formatUptime } from '@/utils/format'
 import { renderMarkdown } from '@/utils/markdown'
 import { CHAT_REFRESH_MS } from '@/utils/sse'
+import { changedFiles, groupMessages, summarizeCalls } from '../chatEntries'
+import ChatFold from './ChatFold.vue'
 
 // Multi-root template (transcript + sr-only live region) disables attr
 // fallthrough; bind $attrs explicitly to the transcript so layout classes apply.
@@ -21,18 +26,6 @@ const props = defineProps<{
   trackedMessages?: TrackedMessage[]
   refreshIntervalMs?: number
 }>()
-
-interface ToolGroup {
-  kind: 'tool_group'
-  calls: Array<{ toolName: string, filePath?: string, result?: string }>
-}
-
-interface TaskGroup {
-  kind: 'task_group'
-  tasks: Array<{ subject: string, status: string, taskId?: string }>
-}
-
-type ChatEntry = { kind: 'message', msg: OutputMessage } | ToolGroup | TaskGroup
 
 const sessionMessages = ref<OutputMessage[]>([])
 const isLoadingOutput = ref(false)
@@ -85,66 +78,25 @@ const outputMessages = computed<OutputMessage[]>(() => {
   return all
 })
 
-const chatEntries = computed<ChatEntry[]>(() => {
-  const entries: ChatEntry[] = []
-  let currentToolGroup: ToolGroup | null = null
-  let currentTaskGroup: TaskGroup | null = null
+const chatEntries = computed(() => groupMessages(outputMessages.value))
 
-  function flushToolGroup() {
-    if (currentToolGroup) {
-      entries.push(currentToolGroup)
-      currentToolGroup = null
-    }
-  }
-  function flushTaskGroup() {
-    if (currentTaskGroup) {
-      entries.push(currentTaskGroup)
-      currentTaskGroup = null
-    }
-  }
+// The live subagents stand once, where the last of them was started; without a start in the transcript, at its end.
+const subagentsAfter = computed(() => chatEntries.value
+  .map(e => e.kind === 'tool_group' && e.calls.some(c => c.activity === 'subagent'))
+  .lastIndexOf(true))
 
-  for (const msg of outputMessages.value) {
-    if (msg.role === 'tool_call') {
-      flushTaskGroup()
-      if (!currentToolGroup)
-        currentToolGroup = { kind: 'tool_group', calls: [] }
-      currentToolGroup.calls.push({ toolName: msg.toolName || msg.content, filePath: msg.filePath })
-    }
-    else if (msg.role === 'tool_result') {
-      if (currentToolGroup) {
-        const lastCall = currentToolGroup.calls[currentToolGroup.calls.length - 1]
-        if (lastCall)
-          lastCall.result = msg.content
-      }
-    }
-    else if (msg.role === 'task') {
-      flushToolGroup()
-      if (!currentTaskGroup)
-        currentTaskGroup = { kind: 'task_group', tasks: [] }
-      if (msg.taskStatus === 'pending') {
-        currentTaskGroup.tasks.push({ subject: msg.content, status: 'pending', taskId: msg.taskId })
-      }
-      else {
-        const existing = currentTaskGroup.tasks.find(t => t.taskId === msg.taskId)
-        if (existing) {
-          existing.status = msg.taskStatus || 'in_progress'
-        }
-        else {
-          currentTaskGroup.tasks.push({ subject: msg.content, status: msg.taskStatus || 'in_progress', taskId: msg.taskId })
-        }
-      }
-    }
-    else {
-      flushToolGroup()
-      flushTaskGroup()
-      entries.push({ kind: 'message', msg })
-    }
-  }
-  flushToolGroup()
-  flushTaskGroup()
+function groupDuration(group: ToolGroup): string {
+  const secs = Math.round((Date.parse(group.end ?? '') - Date.parse(group.start ?? '')) / 1000)
+  return secs > 0 ? formatUptime(secs) : ''
+}
 
-  return entries
-})
+const TASK_MARK = { completed: '✓', in_progress: '›', pending: '○' }
+
+/** A path inside the session's folder as the reader knows it. */
+function shortDetail(detail: string): string {
+  const cwd = props.agent?.cwd
+  return cwd && detail.startsWith(`${cwd}/`) ? detail.slice(cwd.length + 1) : detail
+}
 
 // A message from this window that nothing has answered yet. A slash command may never get an answer.
 const awaitingReply = computed(() => {
@@ -155,6 +107,8 @@ const awaitingReply = computed(() => {
   return state === 'sending' || state === 'sent' || state === 'delivered'
 })
 const progress = computed(() => {
+  if (props.agent && blocksOnOperator(props.agent))
+    return ''
   if (awaitingReply.value || props.agent?.status === 'active')
     return `${(!awaitingReply.value && props.agent?.currentAction) || 'Working'}…`
   return ''
@@ -173,6 +127,11 @@ function scrollToBottom() {
   })
 }
 
+// Covers whatever a render adds: new text, a reply, the progress line, a request in the slot.
+let follow = true
+onBeforeUpdate(() => (follow = atBottom()))
+onUpdated(() => follow && scrollToBottom())
+
 async function fetchOutput(sessionId: string) {
   isLoadingOutput.value = true
   sessionMessages.value = []
@@ -182,8 +141,6 @@ async function fetchOutput(sessionId: string) {
       throw new Error(`HTTP ${res.status}`)
     const data = await res.json()
     sessionMessages.value = data.messages
-    await nextTick()
-    scrollToBottom()
   }
   catch {
     toast.error('Failed to load session output. Reconnect or refresh.')
@@ -217,8 +174,6 @@ async function fetchReplies(sessionId: string) {
       })
     }
     lastReplyTimestamp = replies[replies.length - 1].timestamp
-    await nextTick()
-    scrollToBottom()
   }
   catch { /* ignore */ }
   finally {
@@ -241,13 +196,8 @@ async function refreshOutput() {
     const newMessages: OutputMessage[] = (await res.json()).messages
     const old = sessionMessages.value
     // Not "longer than before": of a long transcript only the end is read, so its length stays the same.
-    if (props.agent?.sessionId === sessionId && (newMessages.length !== old.length || !sameMessage(newMessages.at(-1), old.at(-1)))) {
-      const follow = atBottom()
+    if (props.agent?.sessionId === sessionId && (newMessages.length !== old.length || !sameMessage(newMessages.at(-1), old.at(-1))))
       sessionMessages.value = newMessages
-      await nextTick()
-      if (follow)
-        scrollToBottom()
-    }
   }
   catch { /* ignore */ }
   finally {
@@ -315,126 +265,103 @@ const latestMessageText = computed<string>(() => {
   return ''
 })
 
-defineExpose({ scrollToBottom })
+defineExpose({ scrollToBottom, changedFiles: computed(() => changedFiles(chatEntries.value).map(shortDetail)) })
 </script>
 
 <template>
-  <div ref="outputEl" v-bind="$attrs" class="flex flex-col gap-1.5 overflow-y-auto text-[0.8125rem] leading-relaxed" aria-label="Chat transcript">
-    <div v-if="agent?.machine" class="text-fg-mute text-center py-12">
-      Session output is not available for remote agents.
-    </div>
-    <div v-else-if="isLoadingOutput && !chatEntries.length" class="text-fg-mute text-center py-12">
-      Loading session output...
-    </div>
-    <template v-else-if="chatEntries.length > 0">
+  <div ref="outputEl" v-bind="$attrs" class="chat overflow-y-auto" role="region" tabindex="0" aria-label="Chat transcript">
+    <div class="chat__column">
+      <p v-if="agent?.machine" class="chat__empty">
+        Session output is not available for remote agents.
+      </p>
+      <p v-else-if="isLoadingOutput && !chatEntries.length" class="chat__empty">
+        Loading session output...
+      </p>
+      <p v-else-if="!chatEntries.length" class="chat__empty">
+        No output available for this session.
+      </p>
       <template v-for="(entry, i) in chatEntries" :key="i">
-        <div v-if="entry.kind === 'tool_group'" class="flex justify-center">
-          <details class="w-full border border-line rounded-md bg-app text-xs">
-            <summary class="px-2.5 py-1 text-fg-mute cursor-pointer select-none hover:text-fg-soft">
-              {{ entry.calls.length }} tool call{{ entry.calls.length > 1 ? 's' : '' }}
-            </summary>
-            <div class="border-t border-line py-1">
-              <details v-for="(call, j) in entry.calls" :key="j" class="px-2.5">
-                <summary class="py-0.5 text-fg-mute text-[0.6875rem] cursor-pointer hover:text-fg-soft">
-                  {{ call.toolName }}
-                  <span class="text-fg-mute ml-1.5 text-[0.625rem]">— {{ call.filePath || 'no target' }}</span>
-                  <span class="text-fg-mute ml-1.5 text-[0.625rem]">({{ call.result ? 'with output' : 'no output' }})</span>
-                </summary>
-                <pre v-if="call.result" class="bg-raised rounded p-2 text-[0.6875rem] text-fg-soft max-h-[200px] overflow-y-auto mt-1 mb-1 whitespace-pre-wrap break-words">{{ call.result }}</pre>
-              </details>
-            </div>
-          </details>
-        </div>
-        <div v-else-if="entry.kind === 'task_group'" class="flex justify-center">
-          <div class="w-full border border-line rounded-md bg-app px-2.5 py-1.5 text-xs">
-            <div
-              v-for="(task, j) in entry.tasks"
-              :key="j"
-              class="flex items-baseline gap-1.5 py-px text-fg-mute"
-            >
-              <span
-                class="flex-shrink-0 w-3.5 text-center font-semibold"
-                :class="{
-                  'text-success-text': task.status === 'completed',
-                  'text-info-text': task.status === 'in_progress',
-                  'text-fg-mute': task.status === 'pending',
-                }"
-              >{{ task.status === 'completed' ? '✓' : task.status === 'in_progress' ? '›' : '○' }}</span>
-              <span
-                class="font-mono"
-                :class="task.status === 'completed' ? 'text-fg-mute line-through' : ''"
-              >{{ task.subject }}</span>
-            </div>
+        <ChatFold v-if="entry.kind === 'tool_group'" :label="summarizeCalls(entry.calls)" data-testid="chat-tools">
+          <template #aside>
+            <span class="small text-fg-mute">{{ groupDuration(entry) }}</span>
+          </template>
+          <ul class="chat__calls">
+            <li v-for="(call, j) in entry.calls" :key="j">
+              <component :is="call.result ? 'details' : 'div'">
+                <component :is="call.result ? 'summary' : 'div'" class="chat__call">
+                  <span class="text-fg-mute">{{ call.taskStatus ? TASK_MARK[call.taskStatus] ?? '' : '' }} {{ call.name }}</span>
+                  <span data-testid="chat-call-detail" class="text-fg-soft">{{ shortDetail(call.detail) }}</span>
+                  <span v-if="call.elided" data-testid="chat-call-elided" class="text-fg-mute">+{{ call.elided }} more</span>
+                </component>
+                <pre v-if="call.result" class="chat__result">{{ call.result }}</pre>
+              </component>
+            </li>
+          </ul>
+        </ChatFold>
+        <!-- UX-36: the <time> sits below each message -->
+        <div v-else-if="entry.msg.role === 'human'" class="chat__human">
+          <div class="chat__bubble" :class="{ 'chat__bubble--queued': entry.msg.queued }">
+            {{ entry.msg.content }}
           </div>
-        </div>
-        <div
-          v-else
-          class="flex"
-          :class="{
-            'justify-end': entry.msg.role === 'human',
-            'justify-start': entry.msg.role === 'channel_reply' || entry.msg.role === 'assistant',
-            'justify-center': entry.msg.role === 'tool_call' || entry.msg.role === 'tool_result',
-          }"
-        >
-          <!-- UX-36: wrap message bubbles in column so <time> sits below each bubble -->
-          <div v-if="entry.msg.role === 'human'" class="flex flex-col items-end gap-0.5 max-w-[80%]">
-            <div
-              class="max-w-full px-3 py-2 rounded-xl rounded-br-sm text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap bg-raised text-fg"
-              :class="{ 'border border-neutral-line': entry.msg.queued }"
-            >
-              {{ entry.msg.content }}
-            </div>
-            <span class="flex items-center gap-1 text-[0.625rem] text-fg-mute select-none">
-              <time
-                v-if="formatMsgTime(entry.msg.timestamp)"
-                :datetime="isoTimestamp(entry.msg.timestamp)"
-              >{{ formatMsgTime(entry.msg.timestamp) }}</time>
-              <span v-if="entry.msg.queued" title="Queued (offline)" aria-label="Queued">☁</span>
-              <span v-else-if="deliveryStateOf(entry.msg) === 'sending'" title="Sending" aria-label="Sending" class="animate-pulse">⟳</span>
-              <span v-else-if="deliveryStateOf(entry.msg) === 'sent'" title="Sent" aria-label="Sent">✓</span>
-              <span v-else-if="deliveryStateOf(entry.msg) === 'queued'" title="Queued — sends when back online" aria-label="Queued">☁</span>
-              <span v-else-if="deliveryStateOf(entry.msg) === 'delivered'" title="Delivered" aria-label="Delivered">✓✓</span>
-              <span v-else-if="deliveryStateOf(entry.msg) === 'failed'" title="Not sent" aria-label="Not sent" class="text-danger-text">⚠</span>
-            </span>
-          </div>
-          <div v-else-if="entry.msg.role === 'channel_reply'" class="flex flex-col items-start gap-0.5 max-w-[92%]">
-            <div
-              class="max-w-full shrink-0 min-w-0 px-3 py-2 rounded-xl rounded-bl-sm text-[0.8125rem] leading-relaxed break-words bg-raised text-fg border-l-2 border-success markdown-body"
-              v-html="renderMarkdown(entry.msg.content)"
-            />
+          <span class="chat__time">
             <time
               v-if="formatMsgTime(entry.msg.timestamp)"
               :datetime="isoTimestamp(entry.msg.timestamp)"
-              class="text-[0.625rem] text-fg-mute select-none"
             >{{ formatMsgTime(entry.msg.timestamp) }}</time>
-          </div>
-          <div v-else-if="entry.msg.role === 'assistant'" class="flex flex-col items-start gap-0.5 max-w-[92%]">
-            <div
-              class="max-w-full shrink-0 min-w-0 px-3 py-2 rounded-xl rounded-bl-sm text-[0.8125rem] leading-relaxed break-words bg-raised text-fg markdown-body"
-              v-html="renderMarkdown(entry.msg.content)"
-            />
-            <time
-              v-if="formatMsgTime(entry.msg.timestamp)"
-              :datetime="isoTimestamp(entry.msg.timestamp)"
-              class="text-[0.625rem] text-fg-mute select-none"
-            >{{ formatMsgTime(entry.msg.timestamp) }}</time>
-          </div>
-          <div v-else-if="entry.msg.role === 'subagent'" class="flex items-center gap-1.5 px-2.5 py-1 border border-line rounded-md bg-app text-xs text-fg-mute">
-            <span class="text-[0.875rem] text-info-text">⑂</span>
-            <span class="font-semibold text-fg text-[0.6875rem] uppercase tracking-wide">{{ entry.msg.subagentType }}</span>
-            <span class="text-fg-mute">{{ entry.msg.content }}</span>
-          </div>
+            <span v-if="entry.msg.queued" title="Queued (offline)" aria-label="Queued">☁</span>
+            <span v-else-if="deliveryStateOf(entry.msg) === 'sending'" title="Sending" aria-label="Sending" class="animate-pulse">⟳</span>
+            <span v-else-if="deliveryStateOf(entry.msg) === 'sent'" title="Sent" aria-label="Sent">✓</span>
+            <span v-else-if="deliveryStateOf(entry.msg) === 'queued'" title="Queued — sends when back online" aria-label="Queued">☁</span>
+            <span v-else-if="deliveryStateOf(entry.msg) === 'delivered'" title="Delivered" aria-label="Delivered">✓✓</span>
+            <span v-else-if="deliveryStateOf(entry.msg) === 'failed'" title="Not sent" aria-label="Not sent" class="text-danger-text">⚠</span>
+          </span>
         </div>
+        <div v-else class="chat__agent">
+          <div
+            class="chat__text markdown-body"
+            :class="{ 'chat__text--reply': entry.msg.role === 'channel_reply' }"
+            v-html="renderMarkdown(entry.msg.content)"
+          />
+          <time
+            v-if="formatMsgTime(entry.msg.timestamp)"
+            :datetime="isoTimestamp(entry.msg.timestamp)"
+            class="chat__time"
+          >{{ formatMsgTime(entry.msg.timestamp) }}</time>
+        </div>
+        <slot v-if="i === subagentsAfter" name="subagents" />
       </template>
-    </template>
-    <div v-else class="text-fg-mute text-center py-12">
-      No output available for this session.
-    </div>
-    <div v-if="progress" data-testid="chat-progress" class="text-fg-soft text-xs italic py-1" style="animation: pulse 2s ease-in-out infinite;">
-      {{ progress }}
+      <slot v-if="subagentsAfter === -1" name="subagents" />
+      <div v-if="progress" data-testid="chat-progress" class="text-fg-soft text-xs italic" style="animation: pulse 2s ease-in-out infinite;">
+        {{ progress }}
+      </div>
+      <slot />
     </div>
   </div>
   <!-- Announces only the latest message to screen readers; placed outside the scrollable div
        so scroll events cannot re-trigger the live region. -->
   <span class="sr-only" aria-live="polite" aria-atomic="true">{{ latestMessageText }}</span>
 </template>
+
+<style scoped>
+.chat { position: relative; }
+.chat:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.chat__column { display: flex; flex-direction: column; gap: var(--space-16); max-width: 760px; min-width: 0; margin: 0 auto; }
+.chat__empty { padding: var(--space-48) 0; text-align: center; color: var(--ink-mute); }
+.chat__human { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-4); }
+.chat__bubble { max-width: 85%; padding: var(--space-8) var(--space-16); border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg); background: var(--surface-3); white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat__bubble--queued { border: 1px solid var(--line-strong); }
+.chat__agent { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.chat__text { min-width: 0; font-size: 0.9375rem; line-height: 1.6; }
+.chat__text :deep(pre) { border: 1px solid var(--line); background: var(--surface-1); }
+.chat__text--reply { padding-left: var(--space-8); border-left: 2px solid var(--patina); }
+.chat__time { display: flex; align-items: center; gap: var(--space-4); font-size: 0.6875rem; line-height: 1rem; color: var(--ink-mute); user-select: none; }
+.chat__calls { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; font: 0.8125rem/1.25rem var(--font-mono); }
+.chat__call { overflow-wrap: anywhere; }
+.chat__call > * { margin-right: var(--space-8); }
+summary.chat__call { cursor: pointer; list-style: none; border-radius: var(--radius-sm); }
+summary.chat__call::-webkit-details-marker { display: none; }
+summary.chat__call::after { content: "›"; display: inline-block; color: var(--ink-mute); }
+details[open] > summary.chat__call::after { transform: rotate(90deg); }
+summary.chat__call:hover { background: var(--surface-2); }
+.chat__result { margin: var(--space-4) 0 var(--space-8); padding: var(--space-8); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink-soft); font: 0.75rem/1.125rem var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>

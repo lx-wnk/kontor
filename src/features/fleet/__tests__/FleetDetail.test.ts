@@ -16,7 +16,8 @@ const bySession = shallowRef(new Map<string, Array<{ path: string, sessionId: st
 vi.mock('@/features/agents', () => ({
   useAgents: () => ({ dismissAgent, selectAgent }),
   AgentControls: { name: 'AgentControls', props: ['agent'], template: '<div data-testid="agent-controls" />' },
-  AgentSessionPane: { name: 'AgentSessionPane', props: ['agent'], template: '<div data-testid="session-pane">{{ agent.sessionId }}</div>' },
+  AgentSessionPane: { name: 'AgentSessionPane', props: ['agent', 'conversationOnly'], data: () => ({ changedFiles: ['src/utils/money.ts'] }), template: '<div data-testid="session-pane">{{ agent.sessionId }}</div>' },
+  tasksLabel: (tasks: unknown[]) => `Tasks: ${tasks.length}`,
 }))
 vi.mock('@/features/knowhow/noteRefs', () => ({ useNoteRefs: () => ({ bySession }) }))
 vi.mock('@/features/settings', () => ({ useHooksBridge: () => ({ bridge: shallowRef({ permissions: true, hooks: 'installed' }) }) }))
@@ -71,7 +72,7 @@ describe('fleetDetail for a local agent', () => {
   it('shows the title, status word, badges and facts including cost', () => {
     const wrapper = mountDetail(agentRow(makeAgent(), 5))
     expect(wrapper.get('[data-testid="fleet-detail-title"]').text()).toBe('feat/x')
-    expect(wrapper.findAll('.fleet-badges .k-pill').map(p => p.text())).toEqual(['This Mac', 'Kontor'])
+    expect(wrapper.findAll('.fleet-badges .k-pill').map(p => p.text())).toEqual(['Working', 'This Mac', 'Kontor'])
     expect(wrapper.get('[data-testid="fleet-detail-status"]').text()).toBe('Working')
     const facts = wrapper.get('[data-testid="fleet-detail-facts"]').text()
     expect(facts).toContain('$2.50')
@@ -99,9 +100,36 @@ describe('fleetDetail for a local agent', () => {
     expect(mountDetail(agentRow(makeAgent(), 5)).findComponent({ name: 'AgentControls' }).props('agent').sessionId).toBe('sess-1')
   })
 
-  it('embeds the agent session pane as its last lines', () => {
-    const wrapper = mountDetail(agentRow(makeAgent(), 5))
+  it('shows the conversation without a second header, and the tasks and changed files beside it', async () => {
+    const wrapper = mountDetail(agentRow(makeAgent({ tasks: [{ id: '1', subject: 'Ship it', status: 'pending' }] as Agent['tasks'] }), 5))
+    await flushPromises()
     expect(wrapper.get('[data-testid="session-pane"]').text()).toBe('sess-1')
+    expect(wrapper.getComponent({ name: 'AgentSessionPane' }).props('conversationOnly')).not.toBeUndefined()
+    expect(wrapper.get('[data-testid="fleet-detail-tasks"]').text()).toContain('Ship it')
+    expect(wrapper.get('[data-testid="fleet-detail-files"]').text()).toContain('money.ts')
+  })
+
+  it('names every icon button', () => {
+    const wrapper = mountDetail(agentRow(makeAgent(), 5))
+    const icons = wrapper.findAll('.k-btn--icon')
+    expect(icons.map(b => b.attributes('aria-label'))).toEqual(['Back to all sessions', 'Ask Kontor session', 'Open in window', 'Details'])
+    expect(icons.every(b => b.attributes('title') === b.attributes('aria-label'))).toBe(true)
+  })
+
+  it('closes the open details with Escape before the page', async () => {
+    const wrapper = mountDetail(agentRow(makeAgent(), 5))
+    const info = wrapper.get('[data-testid="fleet-detail-info"]')
+    await info.trigger('click')
+    expect(info.attributes('aria-expanded')).toBe('true')
+    const escape = () => new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    const first = escape()
+    wrapper.get('h2').element.dispatchEvent(first)
+    await flushPromises()
+    expect(info.attributes('aria-expanded')).toBe('false')
+    expect(first.defaultPrevented).toBe(true)
+    const second = escape()
+    wrapper.get('h2').element.dispatchEvent(second)
+    expect(second.defaultPrevented).toBe(false)
   })
 
   it('lists the notes the agent used once each, as written when it did both, and opens one', async () => {

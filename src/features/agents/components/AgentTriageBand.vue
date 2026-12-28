@@ -3,14 +3,10 @@ import type { PermissionItem } from '@/composables/usePendingPermissions'
 import type { PermissionDecision } from '@/features/pipeline'
 import type { PendingCapabilityDecision } from '@/sdk.generated'
 import type { Agent, PendingPermission } from '@/types'
-import type { AnswerIntent } from '@/utils/answerKeys'
-import type { HeldQuestionOutcome } from '@/utils/answerQuestion'
 import { computed, nextTick, ref, watch } from 'vue'
-import ConfirmCard from '@/components/ConfirmCard.vue'
+import AgentQuestion from '@/components/AgentQuestion.vue'
 import HeldPermission from '@/components/HeldPermission.vue'
-import HeldQuestionCard from '@/components/HeldQuestionCard.vue'
 import PairingHint from '@/components/PairingHint.vue'
-import QuestionCard from '@/components/QuestionCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { permissionLabel } from '@/composables/heldPermission'
 import { useCapabilityDecisions } from '@/composables/useCapabilityDecisions'
@@ -20,9 +16,8 @@ import { folderName } from '@/composables/usePendingPermissions'
 import { usePermissionResolve } from '@/composables/usePermissionResolve'
 import { toast } from '@/composables/useToast'
 import { useAgentIdentity } from '@/features/agents/composables/useAgentIdentity'
-import { QuestionGoneError, sendHeldQuestionAnswer, sendQuestionAnswer } from '@/utils/answerQuestion'
 import { isApplicationTool } from '@/utils/applicationTool'
-import { attentionFor } from '@/utils/attention'
+import { answerableQuestion, attentionFor } from '@/utils/attention'
 import { capabilityValueLabel, elidedTitle, HIDDEN_CHARACTERS } from '@/utils/capabilityDecision'
 import { formatErrorState, formatRelativeActivity, secondsSince, shortModel } from '@/utils/format'
 import { friendlyProjectName } from '@/utils/friendlyProjectName'
@@ -360,41 +355,6 @@ async function allowTool(agent: Agent) {
   }
   finally {
     allowing.value[agent.sessionId] = false
-  }
-}
-
-const answeringQuestion = ref<Record<string, boolean>>({})
-
-async function answerQuestion(agent: Agent, intent: AnswerIntent) {
-  answeringQuestion.value[agent.sessionId] = true
-  try {
-    await sendQuestionAnswer(agent.pid, intent)
-  }
-  catch (err) {
-    toast.error(`Couldn't send answer: ${err instanceof Error ? err.message : String(err)}`)
-  }
-  finally {
-    answeringQuestion.value[agent.sessionId] = false
-  }
-}
-
-async function answerHeldQuestion(agent: Agent, outcome: HeldQuestionOutcome) {
-  const id = agent.heldQuestion?.id
-  if (!id)
-    return
-  answeringQuestion.value[agent.sessionId] = true
-  try {
-    await sendHeldQuestionAnswer(id, outcome)
-  }
-  catch (err) {
-    if (err instanceof QuestionGoneError) {
-      toast.info('Too late — that question was already answered or withdrawn')
-      return
-    }
-    toast.error(`Couldn't send answer: ${err instanceof Error ? err.message : String(err)}`)
-  }
-  finally {
-    answeringQuestion.value[agent.sessionId] = false
   }
 }
 
@@ -854,35 +814,7 @@ watch(() => props.focusedSessionId, (id) => {
               >{{ agentAttentionMap.get(agent.sessionId)?.att?.label }}</span>
             </div>
 
-            <!-- Question the session holds open for an answer here (ACP or hook) -->
-            <template v-if="agent.heldQuestion">
-              <div :class="answeringQuestion[agent.sessionId] ? 'opacity-60 pointer-events-none' : ''">
-                <HeldQuestionCard
-                  :question="agent.heldQuestion"
-                  @answer="(outcome) => answerHeldQuestion(agent, outcome)"
-                />
-              </div>
-            </template>
-
-            <!-- Answerable question, detected directly in the session's terminal buffer -->
-            <template v-else-if="agent.pendingQuestion">
-              <div :class="answeringQuestion[agent.sessionId] ? 'opacity-60 pointer-events-none' : ''">
-                <QuestionCard
-                  :detected-question="agent.pendingQuestion"
-                  @answer="(intent) => answerQuestion(agent, intent)"
-                />
-              </div>
-            </template>
-
-            <!-- Review/submit screen closing out a multi-question flow -->
-            <template v-else-if="agent.pendingConfirm">
-              <div :class="answeringQuestion[agent.sessionId] ? 'opacity-60 pointer-events-none' : ''">
-                <ConfirmCard
-                  :detected-confirm="agent.pendingConfirm"
-                  @answer="(intent) => answerQuestion(agent, intent)"
-                />
-              </div>
-            </template>
+            <AgentQuestion v-if="answerableQuestion(agent)" :agent="agent" />
 
             <!-- Orchestrated agent with pending permissions (not covered by task items) -->
             <template v-else-if="agent.pipelineTaskId && agent.pendingPermissions?.length">
@@ -920,7 +852,7 @@ watch(() => props.focusedSessionId, (id) => {
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-[0.6875rem] text-fg-faint">{{ formatRelativeActivity(secondsSince(agent.lastActivity, nowMs)) }}</span>
 
-              <template v-if="!agent.heldQuestion && !agent.pendingQuestion && !agent.pendingConfirm && agent.pipelineTaskId && agent.pendingPermissions?.length">
+              <template v-if="!answerableQuestion(agent) && agent.pipelineTaskId && agent.pendingPermissions?.length">
                 <AppButton
                   variant="success"
                   size="sm"

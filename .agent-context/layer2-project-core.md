@@ -54,6 +54,8 @@
 | A task's changes, line comments and pull request state (client) | `src/features/pipeline/composables/` | `useTaskChanges` (`parseDiffLines`, `fetchFilePatch`, `commitCount`, `runningActions`), `useLineComments` (`textOf`, `localStorage` `task-comments:<task id>`), `useTaskPullRequest`; provided through `TaskWorkKey` |
 | Interrupting and stopping any other local session (Go) | `server/internal/api/agents/control.go` | `ControlHandler` — resolves pid + session ID in a fresh scan and acts only when `parser.OwnSession` (`own_session.go`) and `proc.StartToken` confirm the pair |
 | Interrupt and stop controls (client) | `src/features/agents/components/AgentControls.vue` | `AgentControls` — the only place that decides which one an agent gets |
+| How a transcript is grouped and summed up, changed files, task count (client) | `src/features/agents/chatEntries.ts` | `groupMessages`, `summarizeCalls` (*Read 6 files, ran 2 commands*), `changedFiles`, `tasksLabel`; one folded line: `ChatFold.vue` |
+| Transcript entry, also what a call works on (client; hand-kept parity with Go `parser.OutputMessage` in `server/internal/parser/sessions.go`) | `src/types.ts` | `OutputMessage` (`detail`, `elided`, `toolUseId`) |
 | Pipeline stage labels + board columns (client) | `src/utils/stageLabels.ts` | `AGENT_STAGES` (stages with their own spawner and model; hand-kept parity with Go `validStageModelKeys` in `server/internal/api/tasks/pipeline_config_routes.go`), `STAGE_LABELS`, `STAGE_DESCRIPTIONS`, `BOARD_COLUMNS`, `boardColumnOf` (stage → column, R13), `openTaskCount` (Pipeline nav count) |
 | Schedule last-run result (client) | `src/utils/scheduleResult.ts` | `scheduleLastResult` |
 | Chart axis ticks and day labels (client) | `src/features/insights/chartAxis.ts` | `axisTicks`, `dayLabels` |
@@ -64,7 +66,7 @@
 | Workspace layout rules (server, hand-kept parity with the client) | `server/internal/settings/workspace_layout.go` | `workspaceColumns`, `workspacePageID`, `workspaceWidgetID`, caps |
 | Widget catalogue (titles, spans, minimums) | `src/features/workspace/widgetSpecs.ts` | `WIDGET_SPECS`, `HUB_WIDGET` |
 | Widget components | `src/features/workspace/widgetRegistry.ts` | `WIDGETS`, `widgetIds()` |
-| Needs-you placement rule + triage list/gate | `src/composables/needsYouPlacement.ts` | `needsYouPlacement`, `triageListFor`, `triageKeysActive`, `FLEET_KINDS`, `bandAgents` (Fleet band without agents whose task is listed) |
+| Needs-you placement rule + triage list/gate | `src/composables/needsYouPlacement.ts` | `needsYouPlacement`, `triageListFor`, `triageKeysActive`, `fleetSessionOpen` (an open session hides Fleet's band, so no key acts on it), `FLEET_KINDS`, `bandAgents` (Fleet band without agents whose task is listed) |
 | Hub geometry constants | `src/features/hub/hubGeometry.ts` | `R0`, `R_MAX`, `RINGS`, `agentRingPx`, `planSectors`, `DAY_MS`, `SECTOR_PALETTE_SIZE`, `sectorColour` |
 | Hub note layout by containment (category › project circles) | `src/features/hub/hubPack.ts` | `packHub`, `Circle`, `AGENT_WEIGHT`, `CATEGORY_GAP`, `MAP_RADIUS` — category circles never exceed `MAP_RADIUS`, derived from the camera's `FIT_RADIUS` |
 | Hub camera fit radius | `src/features/hub/hubCamera.ts` | `FIT_RADIUS` |
@@ -134,6 +136,7 @@
 | Hidden characters written out for a decision (Go) | `server/internal/sanitize/sanitize.go` | `Reveal` — never drop one from what a user approves; `ForStorage` and `ForDisplay` are for other text |
 | Reading a listed or allow-listed file without following a symlink (Go) | `server/internal/cmdscope/enumerate.go` | `OpenRegular` |
 | Held permission prompt with Allow and Deny (client) | `src/components/HeldPermission.vue` | `HeldPermission`, `PairingHint` |
+| Question a session waits with, answered here (client) | `src/components/AgentQuestion.vue` | `AgentQuestion` — used by the triage band and the session's conversation |
 | Held AskUserQuestion calls (ACP + hook), outcome validation (Go) | `server/internal/heldquestion/broker.go` | `Broker`, `Outcome`, `Answer`, `ActionAnswer`, `ActionSkip` |
 | Held permission reply + permission label (client) | `src/composables/heldPermission.ts` | `answerHeldPermission`, `permissionLabel` |
 | Held question reply (client; hand-kept parity with Go `heldquestion.Outcome`) | `src/utils/answerQuestion.ts` | `HeldQuestionOutcome`, `sendHeldQuestionAnswer`, `QuestionGoneError` |

@@ -1,6 +1,7 @@
 import type { ActiveView } from './useViewState'
 import type { NextKind, NextThing } from '@/features/mission'
 import type { Agent } from '@/types'
+import { ref } from 'vue'
 import { attentionFor } from '@/utils/attention'
 
 export interface NeedsYouPlacement {
@@ -10,6 +11,9 @@ export interface NeedsYouPlacement {
 
 /** What Fleet's strip lists: its triage band shows the agents, not what pipeline tasks wait for. */
 export const FLEET_KINDS: readonly NextKind[] = ['task_waiting', 'plan', 'task_failed']
+
+/** Whether Fleet shows one session: its triage band is off screen then, so no key may act on it. */
+export const fleetSessionOpen = ref(false)
 
 // error: the error line replaces the page, and with it the hub or the triage band.
 // zentrale: its own Needs you card lists them.

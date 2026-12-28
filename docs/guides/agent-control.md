@@ -20,7 +20,7 @@ kontor live --yolo   # adds --dangerously-skip-permissions
 
 ### Interrupting and stopping
 
-The agent's panel in Fleet and the agent dialog carry both controls. They cover Claude sessions that
+A session's page in Fleet and the agent dialog carry both controls. They cover Claude sessions that
 run on this machine, also ones you started by hand; a session on another machine or in the cloud has neither.
 
 - **Interrupt** presses `Esc` in the session's terminal: the current turn ends, the session stays. It shows

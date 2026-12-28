@@ -18,7 +18,7 @@ import AppModal from './components/ui/AppModal.vue'
 import AppModalHeader from './components/ui/AppModalHeader.vue'
 import { fleetFocusKey, noteFocusPath } from './composables/crossLinks'
 import { useKontorDock } from './composables/kontorDock'
-import { bandAgents, needsYouPlacement, triageKeysActive, triageListFor } from './composables/needsYouPlacement'
+import { bandAgents, fleetSessionOpen, needsYouPlacement, triageKeysActive, triageListFor } from './composables/needsYouPlacement'
 import { AGENT_INJECTED, FINISHED, NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_LOAD, NEEDS_YOU_QUEUES, OPEN_SETTINGS, OPEN_TASK, PENDING_PERMISSIONS } from './composables/openTask'
 import { requestPrimary } from './composables/primaryAction'
 import { reconnectSse } from './composables/sseConnection'
@@ -390,7 +390,7 @@ function handleKeydown(e: KeyboardEvent) {
   if (overlayOpen || settings.value || isTyping || e.ctrlKey || e.metaKey || e.altKey)
     return
 
-  if (activeView.value !== 'fleet') {
+  if (activeView.value !== 'fleet' || fleetSessionOpen.value) {
     handleTriageKey(e, key)
     return
   }

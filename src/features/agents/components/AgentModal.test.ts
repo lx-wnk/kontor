@@ -38,13 +38,12 @@ const baseAgent: Agent = {
 
 const stubs = {
   AppModal: { template: '<div><slot /></div>' },
-  AgentChatStream: true,
+  AgentChatStream: { name: 'AgentChatStream', template: '<div><slot name="subagents" /><slot /></div>' },
   CrossLinkBanner: true,
   MachineBadge: true,
   PromptInput: { name: 'PromptInput', template: '<div />', methods: { focus() {} } },
   SubAgentList: true,
   TaskList: true,
-  ToolTimeline: true,
   AppBadge: true,
   AgentTerminal: true,
 }
@@ -77,7 +76,7 @@ describe('agentModal subagent transcript', () => {
     expect(w.find('[data-testid="subagent-transcript"]').exists()).toBe(false)
 
     await w.get('[data-testid="subagent-open"]').trigger('click')
-    expect(w.get('[data-testid="subagent-transcript"]').attributes('sessionid')).toBe(subagent.id)
+    expect(w.get('[data-testid="subagent-transcript"]').attributes('session-id')).toBe(subagent.id)
   })
 
   it('returns to the session transcript', async () => {
@@ -149,17 +148,17 @@ describe('agentModal session context', () => {
     subagents: [],
   } as unknown as Agent
 
-  // The bottom drawer is gone: what you read while reading the transcript sits
-  // beside it, and the modal keeps no tab bar at its foot.
-  it('renders session context beside the transcript, not in a drawer', () => {
+  // Folded lines of the conversation itself: no drawer, and no box with a scroll of its own.
+  it('folds the tasks into the conversation', () => {
     const w = mount(AgentModal, { props: { agent: withContext }, global: { stubs: { ...stubs, TaskList: false } } })
-    expect(w.find('[data-testid="agent-context"]').exists()).toBe(true)
-    expect(w.find('details').exists()).toBe(false)
+    const fold = w.get('details[data-testid="agent-tasks"]')
+    expect(fold.get('summary').text()).toBe('Tasks, 0 of 1 done')
+    expect(fold.text()).toContain('Ship it')
   })
 
-  it('omits the context block when the agent has none', () => {
+  it('folds nothing when the agent has no context', () => {
     const w = mountModal({ ...baseAgent, lastTools: [], tasks: [], subagents: [], recentHookEvents: [] } as unknown as Agent)
-    expect(w.find('[data-testid="agent-context"]').exists()).toBe(false)
+    expect(w.find('details').exists()).toBe(false)
   })
 
   it('offers the token breakdown from the header instead of a token table', async () => {

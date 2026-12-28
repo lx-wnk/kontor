@@ -20,7 +20,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Fleet lists everything on claude.ai.** Next to the cloud sessions you started or imported, Fleet lists every cloud session claude.ai serves each account, including Remote Control sessions on any of your computers (marked as such, with *offline* when that computer is not connected). *Track in Kontor* adds one; *Show archived* includes archived ones. Kontor asks your own `claude` CLI, so no token passes through Kontor, no prompt is sent and your hooks do not fire.
 - **A redesigned interface.** The sidebar groups the pages as Monitor (Zentrale, Fleet, Know-how, GitHub), Build (Pipeline, Schedules) and Insights, with your own pages under *Pages* and History in the footer; each item shows a count, gold when something needs you. The top bar holds Search (`Cmd+K`), the Kontor session toggle (`Cmd+J` / `Ctrl+J`) and the page's one primary action (New agent, New note, New task, New schedule). The window never scrolls; panes and lists do.
 - **Zentrale is the landing page:** how many things need you, a composer for the Kontor session, *Needs you* with inline actions (allow, allow for this routine, deny, answer, open), *Live work*, *Today* (cost, tokens and sessions against yesterday), *Know-how* (notes agents changed) and *GitHub* (failing checks, review requests).
-- **Fleet** lists every local agent and claude.ai cloud session in one list, with chips (*All*, *Needs you*, *This Mac*, *Remote control*, *Cloud*) and counts, search, a *View options* menu (sort, group, project, spawner), the triage band, and a side panel with the agent's facts, the vault notes it used, *Ask Kontor session* and its transcript. New cloud session, Import by link, Show archived, Track in Kontor and Refresh live here.
+- **Fleet** lists every local agent and claude.ai cloud session in one list, with chips (*All*, *Needs you*, *This Mac*, *Remote control*, *Cloud*) and counts, search, a *View options* menu (sort, group, project, spawner), the triage band, and a page for each session with its conversation, facts, tasks, changed files, the vault notes it used and *Ask Kontor session*. New cloud session, Import by link, Show archived, Track in Kontor and Refresh live here.
 - **Know-how page:** the vault's notes by folder, with search, the rendered note, linked notes, the agents that read or wrote it (opening in Fleet), *Edit with Kontor session* and *Open in Obsidian*. Two new routes behind the graph's `memory.read` gate: `GET /api/obsidian/note?path=` (only notes the vault graph lists; empty, absolute and `..` paths answer 400) and `GET /api/obsidian/references`. See [Obsidian](docs/guides/obsidian.md#know-how-page).
 - **History page:** every recorded session as a searchable table, with resume; it replaces the *Sessions* dialog and keeps its footer entry.
 - **The Kontor session is a dock on every page.** `Enter` sends, `Shift+Enter` adds a line, `Esc` closes and keeps the draft. Each message carries the page you are on; notes and agents you attach go with the next message as a short `Context:` block. Nothing is sent unless you send it.
@@ -29,7 +29,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - `GET /api/stream` delivers all live topics (agents, attention, tasks, projects, spawners, cloud sessions, plan usage) on one connection, with the topic as the event name. The single-topic streams stay.
 - Prices and model choices for Opus 5.6 and 5.5, Sonnet 5.6 and 5.5, Haiku 5.5 and Fable 5.2, including Haiku's higher price for prompts over 100K tokens and the 1-hour cache write.
 - The task page shows a task's cost budget next to its token budget.
-- **Interrupt and Stop for running sessions.** The agent panel in Fleet and the agent dialog can end the current turn (like `Esc` in the terminal) or stop a local Claude session, also one you started by hand. Stop asks once; the conversation is kept and can be resumed from History. The agent of a pipeline task offers *Cancel task* instead.
+- **Interrupt and Stop for running sessions.** A session's page in Fleet and the agent dialog can end the current turn (like `Esc` in the terminal) or stop a local Claude session, also one you started by hand. Stop asks once; the conversation is kept and can be resumed from History. The agent of a pipeline task offers *Cancel task* instead.
 - **Notifications when you are away:** on the computer Kontor runs on (macOS and Linux), in the browser and to a webhook, for *Something needs you*, *A task failed* and *A task finished*. They also arrive while no Kontor tab is open. Each place has *Send a test* and shows its last result. Everything is off by default. See [Notifications](docs/guides/notifications.md).
 - Fleet, the agent detail and the needs-you list say what a Claude session waits for: a permission, an answer, or something in its terminal.
 - **Permission prompts answered in the browser.** With Kontor's hooks, a prompt of any Claude Code session can be allowed or denied in the needs-you list, the agent dialog and Fleet, while the terminal prompt stays open. Whichever answer comes first counts.
@@ -94,6 +94,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Models are named as in *Opus 5.6*, not *opus-5 6*.
 - The collapsed sidebar no longer keeps the empty rows of its group headings.
 - Saving a project, its folders, its pipeline settings or the pipeline defaults says so in a message.
+- **A session in Fleet has the whole page** instead of a narrow panel beside the list. The list comes back with its filter and position when you close the session.
+- A transcript folds what an agent did between two messages into one line (*Read 6 files, ran 2 commands*) and names the command, path or search of every call; its subagents, tasks and hook events are folded lines too. This also holds in the agent dialog, the Kontor session and a running pipeline task. A permission or question the session waits for stands at the end of its conversation and can be answered there. The box with the last tool calls beside the transcript is gone.
 
 ### Removed
 
@@ -151,6 +153,9 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A draft pull request is no longer opened against the task's own branch.
 - The task card and overview show why a draft pull request was not created.
 - Starting an agent in a project with several folders no longer loses the prompt.
+- A line of dashes in a transcript is drawn as a line instead of a code block, also when Claude puts it in backticks.
+- New output no longer pulls a transcript to its end while you read further up.
+- The result of a tool call that ran next to others is shown under that call, not under the last one.
 - Fleet, Schedules and Insights no longer hang: a tab now holds one live connection instead of five or six, which had left no room for any other request in the browser.
 - Several Kontor tabs load side by side. A hidden tab releases its live connection and catches up when you return to it; its needs-you count in the title refreshes once a minute for tasks, and for agents when you return.
 - A schedule with an unknown timezone is refused instead of silently running in UTC.

@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { fleetFocusKey } from '@/composables/crossLinks'
+import { fleetSessionOpen } from '@/composables/needsYouPlacement'
 import { NEEDS_YOU, NEEDS_YOU_LOAD } from '@/composables/openTask'
 import { useViewState } from '@/composables/useViewState'
 import FleetView from '../FleetView.vue'
@@ -244,20 +245,48 @@ describe('fleetView detail', () => {
     agents.value = [makeAgent('a1'), makeAgent('a2')]
   })
 
-  it('opens the detail panel beside the list, not as a dialog, and closes it with focus back on the row', async () => {
+  it('gives the session the page, not a dialog, and brings the list back with focus on the row', async () => {
     const wrapper = mountView()
+    const list = wrapper.get<HTMLElement>('.fleet__main').element
     expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(false)
     await wrapper.findAll('[data-testid="fleet-row-open"]')[1]!.trigger('click')
     expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="fleet-view"]').classes()).toContain('has-detail')
+    expect(list.style.display).toBe('none')
+    expect(fleetSessionOpen.value).toBe(true)
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
-    expect(wrapper.findAll('[data-testid="fleet-row"]')[1]!.attributes('aria-selected')).toBe('true')
 
     await wrapper.get('[data-testid="stub-close"]').trigger('click')
     await nextTick()
     expect(wrapper.find('[data-testid="fleet-detail"]').exists()).toBe(false)
+    expect(list.style.display).toBe('')
+    expect(fleetSessionOpen.value).toBe(false)
     expect(document.activeElement).toBe(wrapper.findAll('[data-testid="fleet-row-open"]')[1]!.element)
     wrapper.unmount()
+  })
+
+  it('switches between the listed sessions without going back', async () => {
+    const wrapper = mountView()
+    await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('click')
+    const rows = () => wrapper.findAll('[data-testid="fleet-switch"] button')
+    expect(rows().map(r => r.attributes('aria-current'))).toEqual(['true', undefined])
+    await rows()[1]!.trigger('click')
+    expect(rows().map(r => r.attributes('aria-current'))).toEqual([undefined, 'true'])
+    expect(wrapper.get('[data-testid="fleet-detail"]').text()).toContain(wrapper.findAll('[data-testid="fleet-row"]')[1]!.attributes('data-key')!)
+    wrapper.unmount()
+  })
+
+  it('finds the list where it was left', async () => {
+    const main = document.createElement('div')
+    main.id = 'main-content'
+    document.body.append(main)
+    const wrapper = mountView()
+    main.scrollTop = 420
+    await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('click')
+    main.scrollTop = 0
+    await wrapper.get('[data-testid="stub-close"]').trigger('click')
+    expect(main.scrollTop).toBe(420)
+    wrapper.unmount()
+    main.remove()
   })
 
   it('closes the detail with Escape wherever focus is in the view', async () => {
@@ -293,7 +322,7 @@ describe('fleetView detail', () => {
     wrapper.unmount()
   })
 
-  it('keeps Escape inside the prompt or a send box from closing the panel', async () => {
+  it('keeps Escape inside the prompt or a send box from closing the session', async () => {
     const wrapper = mountView()
     await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('click')
     const box = document.createElement('textarea')
@@ -304,7 +333,7 @@ describe('fleetView detail', () => {
     wrapper.unmount()
   })
 
-  it('keeps an Escape another control already handled from closing the panel', async () => {
+  it('keeps an Escape another control already handled from closing the session', async () => {
     const wrapper = mountView()
     await wrapper.findAll('[data-testid="fleet-row-open"]')[0]!.trigger('click')
     const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })

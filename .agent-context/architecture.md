@@ -80,7 +80,7 @@ Vue 3 + TypeScript SPA (unchanged structure from TypeScript-server era).
 - `src/App.vue` — root: header stats + view toggle + search + agent list/cards/kanban + modal
 - `src/components/AgentRow.vue` / `SubAgentRow.vue` — list view rows
 - `src/components/AgentCard.vue` — card view tile
-- `src/components/AgentModal.vue` — full session modal (transcript, ToolTimeline, TaskList, SubAgentList, prompt)
+- `src/components/AgentModal.vue` — full session modal (transcript with folded subagents and tasks, prompt)
 - `src/components/KanbanBoard.vue` — task kanban across agents
 - `src/components/PluginSlot.vue` — generic mount host (`<script setup generic="S extends SlotName">`) that renders plugin addons into a named slot; typed `name: SlotName` + `ctx: SlotContracts[name]`. Mounted in RefinementChat (`refinement-input-addon`), TaskModal (`task-modal-footer`), AgentModal (`agent-modal-footer`), TaskCard (`kanban-card-badge`), PluginSettings (`settings-panel`)
 - `src/types.ts` — shared TypeScript interfaces (`Agent`, `TokenUsage`, `SessionMeta`, etc.)
