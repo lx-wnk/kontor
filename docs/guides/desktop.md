@@ -77,4 +77,4 @@ Real Mac:
 7. In the `.app`, *Send a test* under Settings › General › Notifications asks for permission once, then shows Kontor's icon, also while the window is in front. After switching it off in System Settings, a test fails with a sentence that names that page.
 8. A signed older `.app` in `/Applications` updates itself: *Update and restart* ends the app and opens the new version once, without a permission prompt or an "app is damaged" message, and `/Applications` holds no `.kontor-update-*` folder.
 9. Deleting a schedule asks first: *Cancel* keeps it, *OK* deletes it.
-10. *Choose folders…* under Settings › Agents › Projects › *Add projects…* opens the Finder dialog in front of the window and takes several folders; cancelling it adds nothing.
+10. *Choose folders…* under Settings › Agents › Projects › *Add projects…* opens the folder dialog in the window at once and takes several folders; cancelling it adds nothing. From a browser tab on the same Kontor it brings the app to the front.

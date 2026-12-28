@@ -89,7 +89,7 @@ test.describe('app shell', () => {
     await page.keyboard.press('Control+2')
     await expect(page.getByTestId('nav-item-fleet')).toHaveAttribute('aria-current', 'page')
     await page.keyboard.press('Control+9')
-    await expect(page.getByTestId('footer-sessions')).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByTestId('nav-page-zentrale')).toHaveAttribute('aria-current', 'page')
   })
 
   test('the topbar Search button and Ctrl+K open the command palette, ready to type', async ({ page }) => {

@@ -109,7 +109,7 @@ What is only finished does not count as needing you: the Zentrale's *Finished* c
 
 **History** — every past Claude Code session on this machine, newest first, with project, agent time and cost from the same data as Insights; the search covers titles, projects and the conversations of all sessions, and a session found in its conversation opens at the match (of a very long session, only the last 10 MB are shown). Tool output and subagents' own conversations are not searched. A session that is still running is in Fleet and joins History when it ends; its cost follows with the next cost scan (five minutes by default). A row opens the transcript and resumes the session in the folder it started in; when Claude Code has deleted the transcript, the row stays but can't be read or resumed.
 
-**Shortcuts** — `Cmd+,` opens the settings, `Cmd+B` pins the sidebar. In the Mac app and in an installed window, `Cmd+1` to `Cmd+8` open the pages in the order of the sidebar, your own included, and `Cmd+9` always the last one; in a browser tab those keys belong to the browser. On Linux use `Ctrl`.
+**Shortcuts** — `Cmd+,` opens the settings, `Cmd+B` pins the sidebar. In the Mac app and in an installed window, `Cmd+1` to `Cmd+8` open the pages in the order of the sidebar, your own included, and `Cmd+9` always the last one (History and Settings in the footer are left out); in a browser tab those keys belong to the browser. On Linux use `Ctrl`.
 
 **Search** — `Cmd+K` lists pages and actions (New agent, Open Kontor session, Open settings, Run setup again) and searches tasks, agents and notes; a note opens in Know-how.
 

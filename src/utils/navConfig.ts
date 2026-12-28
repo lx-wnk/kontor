@@ -47,13 +47,11 @@ export function viewTitle(view: ActiveView, pages: ReadonlyArray<{ id: string, t
   return NAV_ITEMS.find(i => i.view === view)?.label ?? ''
 }
 
-/** Cmd+1 to Cmd+9 in the order of the sidebar, History last; 9 is always the last one. */
+/** Cmd+1 to Cmd+9 in the order of the sidebar, without its footer; 9 is always the last one. */
 export function viewForDigit(digit: number, pages: ReadonlyArray<{ id: string }>): ActiveView | undefined {
-  const footer = NAV_ITEMS.filter(i => i.group === 'Footer').map(i => i.view)
   const views: ActiveView[] = [
     ...NAV_GROUPS.flatMap(g => NAV_ITEMS.filter(i => i.group === g).map(i => i.view)),
     ...pages.map(p => pageView(p.id)),
-    ...footer,
   ]
   return digit === 9 ? views.at(-1) : views[digit - 1]
 }

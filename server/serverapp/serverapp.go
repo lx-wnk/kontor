@@ -17,6 +17,7 @@ import (
 
 	"github.com/lx-wnk/kontor/server/internal/agentbroadcast"
 	"github.com/lx-wnk/kontor/server/internal/config"
+	"github.com/lx-wnk/kontor/server/internal/folderdialog"
 	"github.com/lx-wnk/kontor/server/internal/mcp"
 	"github.com/lx-wnk/kontor/server/internal/notify"
 	"github.com/lx-wnk/kontor/server/internal/pairing"
@@ -221,6 +222,12 @@ type NativeNotifications = notify.Native
 // UseNativeNotifications shows desktop notifications through the app that hosts
 // the server, so they carry its name and icon. It may be called while serving.
 func UseNativeNotifications(n NativeNotifications) { notify.UseNative(n) }
+
+// UseNativeFolderDialog lets the app that hosts the server ask for folders in its
+// own window, which opens faster than osascript. It may be called while serving.
+func UseNativeFolderDialog(choose func(ctx context.Context, multiple bool) ([]string, error)) {
+	folderdialog.UseNative(choose)
+}
 
 // Serve runs the server on the held listener until ctx is cancelled. It returns
 // after graceful shutdown and cleanup, with the listener closed.

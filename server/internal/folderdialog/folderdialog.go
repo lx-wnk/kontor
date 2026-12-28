@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/lx-wnk/kontor/server/internal/platform"
 )
@@ -24,8 +25,19 @@ var ErrUnavailable = errors.New("this computer has no folder dialog Kontor can o
 
 var open sync.Mutex
 
+// native is nil unless a desktop app hosts the server.
+var native atomic.Pointer[func(ctx context.Context, multiple bool) ([]string, error)]
+
+// UseNative makes Choose ask through the app instead of a command. No folder means the user cancelled.
+func UseNative(choose func(ctx context.Context, multiple bool) ([]string, error)) {
+	native.Store(&choose)
+}
+
 // Available reports whether Choose has a dialog to open.
 func Available() bool {
+	if native.Load() != nil {
+		return true
+	}
 	name, _ := command(platform.IsLinux, lookPath, os.Getenv, false)
 	return name != ""
 }
@@ -33,14 +45,18 @@ func Available() bool {
 // Choose opens the dialog and waits for the user. No folder means they cancelled.
 // The dialog closes when ctx ends.
 func Choose(ctx context.Context, multiple bool) ([]string, error) {
+	app := native.Load()
 	name, args := command(platform.IsLinux, lookPath, os.Getenv, multiple)
-	if name == "" {
+	if app == nil && name == "" {
 		return nil, ErrUnavailable
 	}
 	if !open.TryLock() {
 		return nil, ErrBusy
 	}
 	defer open.Unlock()
+	if app != nil {
+		return (*app)(ctx, multiple)
+	}
 	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, name, args...) // #nosec G204 -- constant commands and arguments
 	cmd.Stderr = &stderr
