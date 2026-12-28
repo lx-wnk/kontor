@@ -20,6 +20,9 @@ const sampleFolder = {
   createdAt: '',
 }
 
+// Asks the server whether there is a folder dialog; the calls here are counted.
+vi.mock('./ChooseFolders.vue', () => ({ default: { template: '<div />' } }))
+
 describe('quickCreateProjectPanel', () => {
   let fetchMock: ReturnType<typeof vi.fn>
 

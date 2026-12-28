@@ -3,26 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { useOnboarding } from '@/composables/useOnboarding'
 import { useTheme } from '@/composables/useTheme'
-import ApiKeySettings from '@/features/settings/components/ApiKeySettings.vue'
 import { SECTIONS } from '@/features/settings/sections'
+import SettingsView from '@/features/settings/SettingsView.vue'
 
-// The dialog is data-driven by SECTIONS (five sections, each with groups). These specs
-// guard that every section keeps its groups, that old section ids still land on the
-// right group, and that each group renders the panel it names.
+// The page is data-driven by SECTIONS (five sections, each with groups). These specs
+// guard that every group is offered, that old section ids still land on the right
+// group, and that each group renders the panel it names, alone.
 
 // useTheme's watchers belong to its first caller; give them a scope that outlives a test's auto-unmount.
 effectScope(true).run(() => useTheme())
 
-function mountSettings(props: { open?: boolean, section?: string } = {}) {
-  return mount(ApiKeySettings, {
-    props: { open: true, ...props },
-    global: {
-      stubs: {
-        transition: false,
-        AppModal: { template: '<div><slot /></div>' },
-      },
-    },
-  })
+function mountSettings(section?: string) {
+  return mount(SettingsView, { props: { target: { section } } })
 }
 
 async function ready(wrapper: ReturnType<typeof mountSettings>, marker: string) {
@@ -30,59 +22,78 @@ async function ready(wrapper: ReturnType<typeof mountSettings>, marker: string) 
   await flushPromises()
 }
 
-const navButtons = (w: ReturnType<typeof mountSettings>) => w.findAll('nav[aria-label="Settings sections"] > button')
+const navItems = (w: ReturnType<typeof mountSettings>) => w.findAll('nav .k-nav__item').map(b => b.text())
+const shown = (w: ReturnType<typeof mountSettings>) => w.findAll('.set-pane .set-grp').map(g => g.attributes('id'))
 
-describe('apiKeySettings dialog', () => {
+describe('settings page', () => {
   beforeEach(() => {
-    // Every panel in a section mounts together; an empty list suits most of them.
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => [] })))
   })
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  it('renders one nav item per section, General first', async () => {
+  it('lists every group and starts with the first; Remotes needs logins', async () => {
     const wrapper = mountSettings()
     await ready(wrapper, '#s-appearance')
-    expect(navButtons(wrapper).map(b => b.text())).toEqual(SECTIONS.map(s => s.label))
-    expect(navButtons(wrapper)[0].attributes('aria-current')).toBe('page')
+    expect(navItems(wrapper)).toEqual(SECTIONS.flatMap(s => [...s.groups]).filter(g => g !== 'Remotes'))
+    expect(wrapper.get('[data-testid="settings-nav-appearance"]').attributes('aria-current')).toBe('page')
+    expect(shown(wrapper)).toEqual(['s-appearance'])
   })
 
-  it('marks the clicked section current and lists its groups', async () => {
+  it('shows only the clicked group, of the same section and of another one', async () => {
     const wrapper = mountSettings()
     await ready(wrapper, '#s-appearance')
-    const access = wrapper.get('[data-testid="settings-nav-access"]')
-    await access.trigger('click')
+    await wrapper.get('[data-testid="settings-nav-updates"]').trigger('click')
+    expect(shown(wrapper)).toEqual(['s-updates'])
+    await wrapper.get('[data-testid="settings-nav-grants"]').trigger('click')
     await ready(wrapper, '#s-grants')
-    expect(access.attributes('aria-current')).toBe('page')
-    const groups = SECTIONS.find(s => s.id === 'access')!.groups.filter(g => g !== 'Remotes')
-    const ids = wrapper.findAll('.set-pane .set-grp').map(g => g.attributes('id'))
-    // Remotes is auth-gated: absent from the body, the sub-nav and the chips while auth is off.
-    expect(wrapper.find('[aria-label="Access groups"]').text()).not.toContain('Remotes')
-    expect(ids).toEqual(['s-mcp-keys', 's-grants', 's-saved-permissions'])
-    expect(wrapper.findAll('.set-jump .k-chip').map(c => c.text())).toEqual([...groups])
+    expect(shown(wrapper)).toEqual(['s-grants'])
+    expect(wrapper.findAll('nav [aria-current="page"]').map(b => b.text())).toEqual(['Grants'])
+  })
+
+  it('finds a group by what it holds and opens the first hit on Enter', async () => {
+    const wrapper = mountSettings()
+    await ready(wrapper, '#s-appearance')
+    const search = wrapper.get('[data-testid="settings-search"]')
+    await search.setValue('Slack')
+    expect(navItems(wrapper)).toEqual(['Notifications'])
+    await search.trigger('keydown', { key: 'Enter' })
+    expect(shown(wrapper)).toEqual(['s-notifications'])
+    await search.setValue('no such thing')
+    expect(wrapper.text()).toContain('No setting found.')
   })
 
   it.each([
-    ['updates', 'general', '#s-updates'],
-    ['obsidian', 'integrations', '#s-obsidian'],
-    ['github', 'integrations', '#s-github'],
-    ['spawners', 'agents', '#s-spawners'],
-    ['permissionPresets', 'access', '#s-saved-permissions'],
-    ['server', 'advanced', '#s-server'],
-  ])('opens old id %s on section %s', async (old, section, marker) => {
-    const wrapper = mountSettings({ section: old })
+    ['updates', '#s-updates'],
+    ['agents', '#s-projects'],
+    ['obsidian', '#s-obsidian'],
+    ['github', '#s-github'],
+    ['spawners', '#s-spawners'],
+    ['permissionPresets', '#s-saved-permissions'],
+    ['server', '#s-server'],
+  ])('opens id %s on %s', async (id, marker) => {
+    const wrapper = mountSettings(id)
     await ready(wrapper, marker)
-    expect(wrapper.get(`[data-testid="settings-nav-${section}"]`).attributes('aria-current')).toBe('page')
-    expect(wrapper.find('.k-nav__item[aria-current="location"]').text()).toBe(wrapper.get(marker).get('h3').text())
+    expect(shown(wrapper)).toEqual([marker.slice(1)])
+    expect(wrapper.get('nav [aria-current="page"]').text()).toBe(wrapper.get(marker).get('h2').text())
+  })
+
+  it('opens the asked group again when it is asked for a second time', async () => {
+    const wrapper = mountSettings('updates')
+    await ready(wrapper, '#s-updates')
+    await wrapper.get('[data-testid="settings-nav-setup"]').trigger('click')
+    await wrapper.setProps({ target: { section: 'updates' } })
+    expect(shown(wrapper)).toEqual(['s-updates'])
   })
 
   // Registry and Memory are sibling panels in Integrations; a swapped or deleted one is
   // invisible without pinning which panel each group opens.
   it('renders the Registry list under Applications and Memory under Memory', async () => {
-    const wrapper = mountSettings({ section: 'registry' })
+    const wrapper = mountSettings('registry')
     await ready(wrapper, '[data-testid="resource-kind-application"]')
     expect(wrapper.get('#s-applications').find('[data-testid="resource-kind-application"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="settings-nav-memory"]').trigger('click')
     await ready(wrapper, '[data-testid="memory-space-new"]')
     expect(wrapper.get('#s-memory').find('[data-testid="memory-space-new"]').exists()).toBe(true)
   })
@@ -95,14 +106,14 @@ describe('apiKeySettings dialog', () => {
     ['hooks', 'Claude Code hooks'],
     ['notifications', 'Notifications'],
   ])('shows the %s group title once', async (old, title) => {
-    const wrapper = mountSettings({ section: old })
+    const wrapper = mountSettings(old)
     await vi.waitUntil(() => wrapper.findAll(`.set-grp h3`).some(h => h.classes().includes('set-panel-title') && h.text() === title), { timeout: 10000, interval: 10 })
-    const same = wrapper.findAll('.set-grp h3').filter(h => h.text() === title)
+    const same = wrapper.findAll('.set-grp h2, .set-grp h3').filter(h => h.text() === title)
     expect(same.filter(h => !h.classes().includes('set-panel-title'))).toHaveLength(1)
   })
 
   it('does not offer the workflow patterns section any more', async () => {
-    const wrapper = mountSettings({ section: 'analytics' })
+    const wrapper = mountSettings('analytics')
     await ready(wrapper, '#s-appearance')
     expect(wrapper.text()).not.toContain('Workflow Patterns')
   })
@@ -122,8 +133,8 @@ describe('apiKeySettings dialog', () => {
     expect(document.documentElement.dataset.theme).toBe('light')
   })
 
-  it('re-runs setup: shows the wizard and closes the dialog', async () => {
-    const wrapper = mountSettings()
+  it('re-runs setup: shows the wizard and closes the settings', async () => {
+    const wrapper = mountSettings('setup')
     await ready(wrapper, '[data-testid="settings-run-setup"]')
     await wrapper.get('[data-testid="settings-run-setup"]').trigger('click')
     expect(useOnboarding().visible.value).toBe(true)

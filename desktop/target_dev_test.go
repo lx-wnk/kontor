@@ -175,9 +175,9 @@ func TestWaitForFrontendRejectsADeadBackendBehindTheProxy(t *testing.T) {
 }
 
 // Only the dev and production tags link the wails window. Fails when wails
-// renames its delegate class or brings the method itself.
-func TestOpenLinksOutsideFindsTheWailsDelegate(t *testing.T) {
-	if !openLinksOutside() {
-		t.Fatal("could not add the new-window method to WailsContext")
+// renames its delegate class or brings a method itself.
+func TestCompleteUIDelegateFindsTheWailsDelegate(t *testing.T) {
+	if !completeUIDelegate() {
+		t.Fatal("could not add the missing methods to WailsContext")
 	}
 }

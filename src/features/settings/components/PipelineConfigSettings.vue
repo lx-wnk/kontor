@@ -136,7 +136,7 @@ async function handleSave() {
 
       <!-- Save bar -->
       <div class="flex items-center gap-3">
-        <AppButton variant="info" :disabled="loading" @click="handleSave">
+        <AppButton variant="primary" :disabled="loading" @click="handleSave">
           {{ loading ? 'Saving…' : 'Save Changes' }}
         </AppButton>
       </div>

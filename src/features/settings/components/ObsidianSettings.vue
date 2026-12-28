@@ -316,7 +316,7 @@ async function runIndex() {
       </div>
 
       <div>
-        <AppButton variant="info" data-testid="obsidian-save" :disabled="saving || !trioComplete" @click="save">
+        <AppButton variant="primary" data-testid="obsidian-save" :disabled="saving || !trioComplete" @click="save">
           {{ saving ? 'Saving…' : 'Save' }}
         </AppButton>
       </div>

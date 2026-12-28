@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Agent, PipelineTask } from './types'
 import type { NextThing } from '@/features/mission'
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, ref, watch, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, watch, watchEffect } from 'vue'
 import { useAgents } from '@/features/agents/composables/useAgents'
 import BacklogForm from '@/features/pipeline/components/BacklogForm.vue'
 import { findOrFetchTask, useTasks } from '@/features/pipeline/composables/useTasks'
@@ -18,6 +18,7 @@ import SpotlightSearch from './components/SpotlightSearch.vue'
 import ToastHost from './components/ToastHost.vue'
 import AppModal from './components/ui/AppModal.vue'
 import AppModalHeader from './components/ui/AppModalHeader.vue'
+import { fleetFocusKey, noteFocusPath } from './composables/crossLinks'
 import { useKontorDock } from './composables/kontorDock'
 import { bandAgents, needsYouPlacement, triageKeysActive, triageListFor } from './composables/needsYouPlacement'
 import { AGENT_INJECTED, FINISHED, NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_LOAD, NEEDS_YOU_QUEUES, OPEN_SETTINGS, OPEN_TASK, PENDING_PERMISSIONS } from './composables/openTask'
@@ -80,7 +81,7 @@ const PlanReviewPanel = defineAsyncComponent(() => import('@/features/pipeline/c
 const EditGateModal = defineAsyncComponent(() => import('./components/EditGateModal.vue'))
 const OnboardingFlow = defineAsyncComponent(() => import('./components/onboarding/OnboardingFlow.vue'))
 // The settings panel and its tabs are the largest module reachable from the entry chunk — load on demand.
-const ApiKeySettings = defineAsyncComponent(() => import('@/features/settings/components/ApiKeySettings.vue'))
+const SettingsView = defineAsyncComponent(() => import('@/features/settings/SettingsView.vue'))
 
 const { user, authEnabled, loaded, loadUser } = useUser()
 const { loadServerConfig } = useServerConfig()
@@ -230,7 +231,8 @@ const showRefinementChat = ref(false)
 const showPlanReview = ref(false)
 const activePlanTask = ref<PipelineTask | null>(null)
 const showBacklogForm = ref(false)
-const showSettings = ref(false)
+// Settings take the page's place, the view behind them stays. null = closed.
+const settings = shallowRef<{ section?: string } | null>(null)
 const dock = useKontorDock()
 const spotlight = ref<InstanceType<typeof SpotlightSearch> | null>(null)
 
@@ -351,7 +353,7 @@ function handleKeydown(e: KeyboardEvent) {
   // key normalised so CapsLock doesn't break the lower-case shortcuts
   const key = e.key.toLowerCase()
   // Any open modal/dialog (incl. Spotlight) suppresses the dock toggle and the single-key shortcuts.
-  const overlayOpen = selectedAgent.value || showSettings.value || showSpawnDialog.value
+  const overlayOpen = selectedAgent.value || showSpawnDialog.value
     || showBacklogForm.value || showRefinementChat.value || activeConceptTask.value || showPlanReview.value || activePlanTask.value
     || document.querySelector('[role="dialog"], [aria-modal="true"]') !== null
 
@@ -364,7 +366,7 @@ function handleKeydown(e: KeyboardEvent) {
   const command = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey
   if (command && key === ',' && !overlayOpen) {
     e.preventDefault()
-    showSettings.value = true
+    settings.value ??= {}
     return
   }
   // In a browser these switch its own tabs.
@@ -373,6 +375,7 @@ function handleKeydown(e: KeyboardEvent) {
     if (view) {
       e.preventDefault()
       activeView.value = view
+      settings.value = null
     }
     return
   }
@@ -382,7 +385,7 @@ function handleKeydown(e: KeyboardEvent) {
     return
   }
 
-  if (overlayOpen || isTyping || e.ctrlKey || e.metaKey || e.altKey)
+  if (overlayOpen || settings.value || isTyping || e.ctrlKey || e.metaKey || e.altKey)
     return
 
   if (activeView.value !== 'fleet') {
@@ -450,11 +453,13 @@ provide(AGENT_INJECTED, (agent: Agent) => {
   void markOutcomeSeen(agent, 'failed')
 })
 provide(OPEN_TASK, (taskId: string) => navigateTo({ taskId }))
-// The section a caller asked for, e.g. 'updates' from the topbar badge.
-const settingsSection = ref<string>()
+// `section`: what the caller asks for, e.g. 'obsidian' from the Know-how card.
 provide(OPEN_SETTINGS, (section?: string) => {
-  settingsSection.value = section
-  showSettings.value = true
+  settings.value = { section }
+})
+// The links count too: the view they lead to may be the one behind the settings.
+watch([activeView, fleetFocusKey, noteFocusPath], () => {
+  settings.value = null
 })
 
 // Before the layout has loaded a page id cannot be judged missing; loaded is a
@@ -498,22 +503,24 @@ onMounted(() => usageComposable.start())
           :live="live"
           :theme="theme"
           :can-install="canInstall"
+          :settings-open="settings !== null"
           @toggle-theme="toggleTheme"
           @install="promptInstall"
-          @open-settings="showSettings = true"
+          @open-settings="settings ??= {}"
+          @navigate="settings = null"
         />
       </template>
 
       <template #topbar>
         <AppTopbar
-          :title="viewTitle(activeView, workspace.layout.value.pages)"
+          :title="settings ? 'Settings' : viewTitle(activeView, workspace.layout.value.pages)"
           :dock-open="dock.open.value"
           @open-search="spotlight?.open()"
           @toggle-dock="dock.toggle()"
         >
           <template #cta>
             <button
-              v-if="primary"
+              v-if="primary && !settings"
               type="button"
               data-testid="topbar-primary"
               class="k-btn k-btn--primary"
@@ -522,7 +529,7 @@ onMounted(() => usageComposable.start())
               {{ primary.label }}
             </button>
             <button
-              v-if="currentPageId !== null && !error && !workspaceChunkFailed && workspace.loaded.value && !workspace.locked.value && !workspace.editing.value"
+              v-if="!settings && currentPageId !== null && !error && !workspaceChunkFailed && workspace.loaded.value && !workspace.locked.value && !workspace.editing.value"
               type="button"
               data-testid="workspace-edit-toggle"
               class="h-8 shrink-0 whitespace-nowrap rounded-md border border-line-strong px-3 text-[0.78125rem] text-fg-soft"
@@ -534,7 +541,8 @@ onMounted(() => usageComposable.start())
         </AppTopbar>
       </template>
 
-      <div class="p-5 flex flex-col min-h-full" :class="{ 'h-full': currentPageId !== null }">
+      <SettingsView v-if="settings" :target="settings" @close="settings = null" />
+      <div v-else class="p-5 flex flex-col min-h-full" :class="{ 'h-full': currentPageId !== null }">
         <NeedsYouQueue v-if="needsYouPlace.strip" variant="strip" :kinds="needsYouPlace.kinds" class="mb-3" :class="{ 'max-w-[1200px] mx-auto w-full': CENTRED_VIEWS.includes(activeView) }" />
         <div v-if="isLoading && activeView === 'fleet'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           <SkeletonCard v-for="n in 6" :key="n" />
@@ -621,7 +629,6 @@ onMounted(() => usageComposable.start())
         <BacklogForm @created-and-refine="onCreateTaskAndRefine" />
       </div>
     </AppModal>
-    <ApiKeySettings :open="showSettings" :section="settingsSection" @close="showSettings = false; settingsSection = undefined" />
     <OnboardingFlow :open="showOnboarding" @close="hideOnboardingFlow" @spawned="selectAgentWhenAvailable" />
     <EditGateModal />
     <ServerReconnectOverlay />

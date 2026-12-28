@@ -292,8 +292,8 @@ Supported stages for both maps: `backlog` (the concept chat), `plan_review`, `im
 4. Global `stageModel.<stage>` config row
 5. Coded default per stage
 
-The UI exposes these pickers in **Settings → Agents → Pipeline defaults** (global) and on each project's
-settings page (per-project). *Use …* next to a stage switches it to the newest model of the series it has; the button below does that
+The UI exposes these pickers in **Settings → Agents → Pipeline defaults** (global) and in the
+*Pipeline* tab of each project under **Settings → Agents → Projects** (per-project). *Use …* next to a stage switches it to the newest model of the series it has; the button below does that
 for all stages. A model you never changed moves on with new releases by itself.
 
 ## Scheduler (pipeline DB config keys)

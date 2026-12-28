@@ -111,11 +111,26 @@ static WKWebView *openNewWindowOutside(id self, SEL _cmd, WKWebView *webView, WK
 	return nil;
 }
 
-// Adds the method that wails' WKUIDelegate lacks. WebKit looks for it when the delegate is set, so this must run before wails.Run.
-static bool openLinksOutside(void) {
-	return class_addMethod(NSClassFromString(@"WailsContext"),
+// WKUIDelegate: window.confirm. Without it the page always gets "no" and shows nothing.
+static void confirmInAlert(id self, SEL _cmd, WKWebView *webView, NSString *message, WKFrameInfo *frame, void (^answer)(BOOL)) {
+	NSAlert *alert = [[NSAlert alloc] init];
+	[alert setMessageText:message];
+	[alert addButtonWithTitle:@"OK"];
+	[alert addButtonWithTitle:@"Cancel"];
+	answer([alert runModal] == NSAlertFirstButtonReturn);
+	[alert release];
+}
+
+// Adds the methods that wails' WKUIDelegate lacks. WebKit looks for them when the delegate is set, so this must run before wails.Run.
+static bool completeUIDelegate(void) {
+	Class delegate = NSClassFromString(@"WailsContext");
+	bool links = class_addMethod(delegate,
 		@selector(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:),
 		(IMP)openNewWindowOutside, "@@:@@@@");
+	bool confirm = class_addMethod(delegate,
+		@selector(webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:),
+		(IMP)confirmInAlert, "v@:@@@@?");
+	return links && confirm;
 }
 */
 import "C"
@@ -144,8 +159,8 @@ func pageZoomFor(width, height float64) float64 {
 	return float64(C.kontorPageZoom(C.double(width), C.double(height), designWidth, designHeight, minPageZoom))
 }
 
-// openLinksOutside makes links with target="_blank" open in the default browser. Call it before wails.Run.
-func openLinksOutside() bool { return bool(C.openLinksOutside()) }
+// completeUIDelegate makes links with target="_blank" open in the default browser and window.confirm ask. Call it before wails.Run.
+func completeUIDelegate() bool { return bool(C.completeUIDelegate()) }
 
 func opensOutside(url string) bool {
 	cURL := C.CString(url)

@@ -16,11 +16,14 @@ defineProps<{
   live: boolean
   theme: 'dark' | 'light'
   canInstall: boolean
+  settingsOpen?: boolean
 }>()
 const emit = defineEmits<{
   toggleTheme: []
   install: []
   openSettings: []
+  /** A menu item was picked, also when its view is the current one already. */
+  navigate: []
 }>()
 
 const { narrow, expanded, pinned, togglePinned, setHovering, setFocused, collapseAfterSelect, newPageRequests } = useSidebar()
@@ -49,6 +52,7 @@ function onFocusOut(event: FocusEvent): void {
 
 function selectView(view: ActiveView): void {
   activeView.value = view
+  emit('navigate')
   collapseAfterSelect()
 }
 
@@ -154,7 +158,7 @@ async function createPage(event: KeyboardEvent): Promise<void> {
             :data-testid="navItemTestId(item.view)"
             :icon="item.icon"
             :label="item.label"
-            :active="activeView === item.view"
+            :active="!settingsOpen && activeView === item.view"
             :expanded="expanded"
             @select="selectView(item.view)"
           >
@@ -176,7 +180,7 @@ async function createPage(event: KeyboardEvent): Promise<void> {
             :data-testid="navItemTestId(pageView(p.id))"
             icon="layout"
             :label="viewTitle(pageView(p.id), pages)"
-            :active="activeView === pageView(p.id)"
+            :active="!settingsOpen && activeView === pageView(p.id)"
             :expanded="expanded"
             @select="selectView(pageView(p.id))"
           />
@@ -218,11 +222,12 @@ async function createPage(event: KeyboardEvent): Promise<void> {
         :expanded="expanded"
         :theme="theme"
         :can-install="canInstall"
-        :history-active="activeView === 'history'"
+        :history-active="!settingsOpen && activeView === 'history'"
+        :settings-active="settingsOpen"
         @open-history="selectView('history')"
         @toggle-theme="emit('toggleTheme')"
         @install="emit('install')"
-        @open-settings="emit('openSettings')"
+        @open-settings="emit('openSettings'); collapseAfterSelect()"
       />
     </nav>
   </div>

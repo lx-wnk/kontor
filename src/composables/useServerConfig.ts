@@ -4,6 +4,7 @@ const mcpServerName = ref('')
 const mcpEndpoint = ref('')
 const homedir = ref('')
 const scriptPath = ref('')
+const folderDialog = ref(false)
 const loaded = ref(false)
 let inFlight: Promise<void> | null = null
 
@@ -22,11 +23,13 @@ async function loadServerConfig(): Promise<void> {
         mcpEndpoint?: string
         homedir?: string
         scriptPath?: string
+        folderDialog?: boolean
       }
       mcpServerName.value = data.mcpServerName ?? ''
       mcpEndpoint.value = data.mcpEndpoint ?? ''
       homedir.value = data.homedir ?? ''
       scriptPath.value = data.scriptPath ?? ''
+      folderDialog.value = data.folderDialog ?? false
       loaded.value = true
     }
     catch {
@@ -45,6 +48,8 @@ export function useServerConfig() {
     mcpEndpoint: readonly(mcpEndpoint),
     homedir: readonly(homedir),
     scriptPath: readonly(scriptPath),
+    /** Kontor can open the folder dialog of the computer it runs on. */
+    folderDialog: readonly(folderDialog),
     loaded: readonly(loaded),
     loadServerConfig,
   }

@@ -87,8 +87,8 @@ func main() {
 		fatalf("vite dev server not reachable — run `task dev:desktop`, which starts it for you: %v", err)
 	}
 
-	if !openLinksOutside() {
-		log.Print("links that open a new window will do nothing: wails' WailsContext class has changed")
+	if !completeUIDelegate() {
+		log.Print("links that open a new window and confirmations will do nothing: wails' WailsContext class has changed")
 	}
 
 	err = wails.Run(&options.App{

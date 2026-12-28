@@ -25,7 +25,8 @@
 | Shared type constants | `src/types.ts` | `AGENT_STATUSES`, `AgentStatus` |
 | Shared UI utilities | `src/utils/format.ts`, `src/utils/sse.ts` | `formatCost` (also marks an incomplete cost), `COST_UNKNOWN_TITLE`; a pipeline run: `runCostUnknown` in `src/utils/taskFormat.ts`; `homeRelative` (home dir as `~`), `SSE_RETRY_DELAY_MS` |
 | Shared form helper text (client) | `src/utils/slugHint.ts` | `SLUG_FORMAT_HINT`, `derivedSlugHint` |
-| Folders of past sessions offered as projects (client; hand-kept parity with Go `suggestionView` in `server/internal/api/projects/suggestions.go`), a project with its folder | `src/composables/projectSuggestions.ts` | `ProjectSuggestion`, `projectForFolder` (name and slug), `createProjectWithFolder`; the list: `src/components/ProjectSuggestions.vue` |
+| Adding projects: folders of past sessions (client; hand-kept parity with Go `suggestionView` in `server/internal/api/projects/suggestions.go`), a project with its folders | `src/composables/projectSuggestions.ts` | `ProjectSuggestion`, `projectForFolder` (name and slug), `freeSlug`, `chooseFolders`, `createProjectWithFolders`; the dialog: `src/components/AddProjectsDialog.vue` |
+| The system's folder dialog (Go; client `src/components/ChooseFolders.vue`) | `server/internal/folderdialog/folderdialog.go` | `Choose`, `Available` (`folderDialog` in `GET /api/config`); the route answers only without a login |
 | Shared model/config lists | `src/utils/models.ts` | `AVAILABLE_MODELS`, `latestModel`, `newerModel` |
 | Claude model catalog + default models (Go) | `server/internal/claudemodel/catalog.go` | `IDs`, `IsKnown`, `Latest` — never pin a default model ID |
 | Counting responses and their usage from a JSONL log (Go) | `server/internal/parser/responses.go` | `Responses` (one count per `message.id`; `Merge` adds a subagent file), `MessageUsage`; a session with its subagents: `SessionUsage` in `parser.go` |
@@ -105,7 +106,8 @@
 | Nav items, groups, counts, page titles | `src/utils/navConfig.ts` | `NAV_GROUPS`, `NAV_ITEMS`, `NavCount`, `viewTitle` (the zentrale page id reads *Ops board*), `navItemTestId`, `navItemSelector` |
 | Theme ids, palettes and modes (client) | `src/utils/themes.ts` | `MODES`, `PALETTES`, `THEME_IDS`, `themeId`, `isPaletteId` — each id has a `[data-theme]` block in `src/styles/tokens.css` |
 | Icon set | `src/components/ui/icons.ts` (drawn by `AppIcon.vue`) | `ICONS`, `IconName` — every glyph (nav, hub launchers, settings sections, Know-how) is a name here |
-| Settings sections, groups, old-id aliases | `src/features/settings/sections.ts` | `SECTIONS`, `groupId`, `resolveSection` (old ids → section + group), `groupVisible` |
+| Settings sections, groups, old-id aliases | `src/features/settings/sections.ts` | `SECTIONS`, `groupId`, `resolveSection` (old ids → section + group), `groupVisible`, `groupMatches` (the search); one group shows at a time: `SettingsGroup.vue` |
+| Unsaved changes of a project's settings (client) | `src/features/settings/projectDrafts.ts` | `projectDrafts` — kept until saved or discarded |
 | Kontor session dock state | `src/composables/kontorDock.ts` | `useKontorDock` (open, pop-out, width), `DOCK_WIDTH`, `DockRef` |
 | Kontor dock message rules | `src/features/dock/dockMessage.ts` | `composeMessage`, `kontorConfirms`, `KS_SUGGEST`, `KS_HELLO`, `dockDraft` |
 | Cross-page links (Fleet agent, Know-how note) | `src/composables/crossLinks.ts` | `openFleetAgent`, `fleetFocusKey` (a plain sessionId or cloud row key), `openNote`, `noteFocusPath` |

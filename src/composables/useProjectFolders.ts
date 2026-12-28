@@ -4,7 +4,7 @@ import { errorMessage } from '../utils/errorMessage'
 
 export interface CreateFolderInput {
   path: string
-  label?: string
+  label?: string | null
   isDefault?: boolean
 }
 

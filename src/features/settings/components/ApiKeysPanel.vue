@@ -252,7 +252,7 @@ onUnmounted(() => {
           Manage MCP API keys for external access to this dashboard.
         </p>
       </div>
-      <AppButton variant="info" @click="openCreateDialog">
+      <AppButton variant="primary" @click="openCreateDialog">
         + Add Key
       </AppButton>
     </div>
@@ -374,7 +374,7 @@ onUnmounted(() => {
           <AppButton variant="secondary" @click="closeCreateDialog">
             Cancel
           </AppButton>
-          <AppButton variant="info" :disabled="isCreating || !newKeyName.trim()" @click="handleCreate">
+          <AppButton variant="primary" :disabled="isCreating || !newKeyName.trim()" @click="handleCreate">
             {{ isCreating ? 'Creating...' : 'Create Key' }}
           </AppButton>
         </footer>
@@ -409,7 +409,7 @@ onUnmounted(() => {
             </button>
           </div>
           <div class="flex justify-end">
-            <AppButton variant="info" @click="copyValue('token', revealedToken ?? '')">
+            <AppButton variant="primary" @click="copyValue('token', revealedToken ?? '')">
               <span v-if="errorTarget === 'token'">Copy failed</span>
               <span v-else-if="copiedTarget === 'token'">Copied!</span>
               <span v-else>Copy to clipboard</span>

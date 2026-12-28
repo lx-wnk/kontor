@@ -32,7 +32,7 @@ export const NEEDS_YOU_FOCUS: InjectionKey<Ref<string | null>> = Symbol('needsYo
 // Counts the mounted needs-you queues; App.vue's keys act only while one is on screen.
 export const NEEDS_YOU_QUEUES: InjectionKey<Ref<number>> = Symbol('needsYouQueues')
 
-// App.vue owns the settings panel; the hub opens it through this.
+// App.vue owns the settings page; everything else opens it through this.
 export const OPEN_SETTINGS: InjectionKey<(section?: string) => void> = Symbol('openSettings')
 
 // App.vue provides what runs after a prompt reached an agent; PromptInput must not import the mission feature.
