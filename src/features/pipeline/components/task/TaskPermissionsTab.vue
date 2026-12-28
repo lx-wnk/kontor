@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
-import TaskPendingRequests from '@/features/pipeline/components/task/TaskPendingRequests.vue'
 import { useInjectedTaskActions, useInjectedTaskDetails } from '@/features/pipeline/composables/taskModalContext'
 
-const { permissions, pendingRequests } = useInjectedTaskDetails()
+const { permissions } = useInjectedTaskDetails()
 const { onGrantPermission, isGranting, permError } = useInjectedTaskActions()
 
 const newPermTool = ref('')
@@ -21,13 +20,6 @@ async function submitGrant(): Promise<void> {
 
 <template>
   <section class="p-5">
-    <div v-if="pendingRequests.length > 0" class="mb-4">
-      <h3 class="text-[0.6875rem] uppercase text-fg-mute mb-2 tracking-[0.5px]">
-        Pending runtime requests ({{ pendingRequests.length }})
-      </h3>
-      <TaskPendingRequests />
-    </div>
-
     <div class="border border-line rounded-md px-3.5 py-3 mb-3 bg-app">
       <h3 class="text-[0.6875rem] uppercase text-fg-mute mb-1 tracking-[0.5px]">
         Grant a tool permission
@@ -72,7 +64,7 @@ async function submitGrant(): Promise<void> {
         <span class="text-[0.625rem] text-fg-mute">{{ p.decidedBy }}</span>
       </div>
     </div>
-    <div v-if="permissions.length === 0 && pendingRequests.length === 0" class="text-fg-mute text-xs text-center py-8">
+    <div v-if="permissions.length === 0" class="text-fg-mute text-xs text-center py-8">
       No permissions granted yet.
     </div>
   </section>

@@ -131,6 +131,7 @@ func useAppNotifications(ctx context.Context) {
 		log.Printf("notifications go through osascript: %v", err)
 		return
 	}
+	openWhatIsClicked(ctx)
 	serverapp.UseNativeNotifications(serverapp.NativeNotifications{
 		Authorize:  func() (bool, error) { return runtime.RequestNotificationAuthorization(ctx) },
 		Authorized: func() (bool, error) { return runtime.CheckNotificationAuthorization(ctx) },

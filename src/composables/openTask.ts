@@ -3,7 +3,8 @@ import type { usePendingPermissions } from './usePendingPermissions'
 import type { NextThing } from '@/features/mission'
 import type { Agent } from '@/types'
 
-// How a widget opens a task: App.vue owns navigation and provides this.
+// How a needs-you item opens its task: in the chat, session or plan where it waits (openPlaceOf), else the task.
+// App.vue owns navigation and provides this.
 export const OPEN_TASK: InjectionKey<(taskId: string) => void> = Symbol('openTask')
 
 // App.vue owns the one usePendingPermissions(tasks) instance and provides it —

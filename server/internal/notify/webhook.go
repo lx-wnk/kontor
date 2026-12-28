@@ -95,14 +95,14 @@ func CheckWebhookURL(ctx context.Context, raw string) error {
 type Webhook struct {
 	URL    func() string
 	Secret func(ctx context.Context) (string, error)
-	// Link is where a reader of the message opens Kontor.
-	Link   string
+	// Origin is where a reader of the message opens Kontor.
+	Origin string
 	client *http.Client
 }
 
 // NewWebhook builds a Webhook that only ever connects to public addresses.
-func NewWebhook(link string, url func() string, secret func(ctx context.Context) (string, error)) *Webhook {
-	return &Webhook{URL: url, Secret: secret, Link: link, client: webhookClient(publicAddress)}
+func NewWebhook(origin string, url func() string, secret func(ctx context.Context) (string, error)) *Webhook {
+	return &Webhook{URL: url, Secret: secret, Origin: origin, client: webhookClient(publicAddress)}
 }
 
 // webhookClient connects only to addresses allow accepts. The check sits on the
@@ -143,7 +143,7 @@ func (h *Webhook) Send(ctx context.Context, m Message) error {
 		"title":   m.Title,
 		"message": m.Body,
 		"text":    escapeMarkup.Replace(m.Title + "\n" + m.Body),
-		"url":     h.Link,
+		"url":     h.Origin + m.Path(),
 	})
 	if err != nil {
 		return err

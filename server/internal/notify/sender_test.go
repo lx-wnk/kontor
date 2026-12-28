@@ -219,6 +219,31 @@ func TestAnItemThatComesBackSendsAgain(t *testing.T) {
 	})
 }
 
+// The run of a backlog task waits for the user all the time; the refinement says whose turn it is.
+func TestARefinementNotifiesOnlyWhenTheAssistantStopped(t *testing.T) {
+	refinement := func(status string) map[string]any {
+		task := taskWith("a", "backlog", "awaiting_user", "needsUser")
+		task["refineStatus"] = status
+		return task
+	}
+	run(t, []map[string]any{refinement("refining")}, Events, func(f *fixture) {
+		for range 2 {
+			f.taskEvent(refinement("refining"))
+			f.pass(time.Minute)
+			assert.Empty(t, f.taken(), "nobody has to do anything while it works")
+			f.taskEvent(refinement("draft_ready"))
+			f.pass(longEnough)
+			assert.Equal(t, []string{"Refinement waits for you"}, titles(f.taken()))
+		}
+	})
+}
+
+func TestAClickOpensWhatTheMessageIsAbout(t *testing.T) {
+	assert.Equal(t, "/?open=task%3Aa", Message{Event: EventNeedsYou, Key: "task:a"}.Path())
+	assert.Equal(t, "/", Message{Event: EventSummary, Key: "summary:1"}.Path())
+	assert.Equal(t, "/", Message{Event: EventTest, Key: EventTest}.Path())
+}
+
 // With no browser open the agents are scanned every BackgroundInterval.
 func TestAPromptGoneAtTheNextBackgroundScanSendsNothing(t *testing.T) {
 	run(t, nil, Events, func(f *fixture) {

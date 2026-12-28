@@ -3,7 +3,7 @@
 import type { PendingMessage } from './utils/pendingMessages'
 import { DB_NAME, DB_VERSION, STORE } from './utils/pendingMessages'
 import { parsePushNotice } from './utils/pushPayload'
-import { BACKGROUND_SYNC_TAG, isWorkboxCache, SW_MSG_MESSAGES_REPLAYED, SW_MSG_SKIP_WAITING } from './utils/swConstants'
+import { BACKGROUND_SYNC_TAG, isWorkboxCache, SW_MSG_MESSAGES_REPLAYED, SW_MSG_OPEN, SW_MSG_SKIP_WAITING } from './utils/swConstants'
 
 // __WB_MANIFEST was typed by workbox-precaching, which is no longer imported.
 declare const self: ServiceWorkerGlobalScope & {
@@ -199,8 +199,10 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     const open = windows.find(w => 'focus' in w)
-    if (open)
+    if (open) {
+      open.postMessage({ type: SW_MSG_OPEN, url })
       return (open as WindowClient).focus()
+    }
     return self.clients.openWindow(url)
   })())
 })

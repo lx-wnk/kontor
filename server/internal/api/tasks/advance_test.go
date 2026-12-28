@@ -3,6 +3,7 @@ package tasks_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/api/tasks"
 	"github.com/lx-wnk/kontor/server/internal/db"
@@ -233,6 +234,7 @@ func TestAdvance_TerminalTask_NoDispatch(t *testing.T) {
 type stubRefineReader struct{ status string }
 
 func (s stubRefineReader) State(_ string) (string, string) { return s.status, "" }
+func (s stubRefineReader) ChangedAt(_ string) time.Time    { return time.Time{} }
 
 // TestAdvance_ConceptRefining_Dispatches verifies that when the refine runner
 // reports "refining" on a concept task, Advance computes primary=advance (and

@@ -27,14 +27,16 @@ const TASK: PipelineTask = {
   needsUser: false,
 }
 
-async function stubPipelineBoard(page: import('@playwright/test').Page) {
+async function stubPipelineBoard(page: import('@playwright/test').Page, task: PipelineTask = TASK) {
   await stubAuthDisabled(page)
 
   await stubJson(page, '/api/agents', [])
   await stubStream(page)
   await stubJson(page, '/api/projects', [])
 
-  await stubJson(page, '/api/tasks', [TASK])
+  await stubJson(page, '/api/tasks', [task])
+  // A link may ask for its task before the list is there.
+  await stubJson(page, '/api/tasks/t1', task)
 
   // The task-detail composables (useTaskDetails, useCheckpoints) fire eagerly
   // once the modal opens — stub each so no request is left pending.
@@ -88,12 +90,30 @@ test.describe('Pipeline board', () => {
     const overviewTab = tablist.getByRole('tab', { name: 'Overview' })
     await expect(overviewTab).toHaveAttribute('aria-selected', 'true')
 
-    const stagesTab = tablist.getByRole('tab', { name: /^Stages/ })
-    await stagesTab.click()
-    await expect(stagesTab).toHaveAttribute('aria-selected', 'true')
+    const activityTab = tablist.getByRole('tab', { name: 'Activity' })
+    await activityTab.click()
+    await expect(activityTab).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByText('No stage runs yet.')).toBeVisible()
 
     await dialog.getByRole('button', { name: 'Close' }).click()
     await expect(dialog).not.toBeVisible()
+  })
+
+  test('a notification link opens the task, and only once', async ({ page }) => {
+    await stubPipelineBoard(page)
+    await page.goto('/?open=failed%3At1')
+
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'My Task' })).toBeVisible()
+    await expect(page).toHaveURL(url => url.search === '')
+  })
+
+  test('a notification about a refinement opens its chat, not the task', async ({ page }) => {
+    await stubPipelineBoard(page, { ...TASK, currentStage: 'backlog', latestStageRunStatus: 'awaiting_user', refineStatus: 'draft_ready', needsUser: true })
+    await stubJson(page, '/api/refine/t1/turns', [{ id: 'a', role: 'assistant', content: 'Shall I go ahead?', phase: null }])
+    await stubJson(page, '/api/refine/t1/status', { status: 'draft_ready' })
+    await page.goto('/?open=task%3At1')
+
+    await expect(page.getByRole('dialog').getByText('Shall I go ahead?')).toBeVisible()
+    await expect(page.getByRole('tablist', { name: 'Task details' })).toHaveCount(0)
   })
 })

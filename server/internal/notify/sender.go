@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -47,6 +48,15 @@ type Message struct {
 	Key   string
 	Title string
 	Body  string
+}
+
+// Path is the page a click on the notification opens. Key names the task or
+// session; src/utils/openTarget.ts reads it.
+func (m Message) Path() string {
+	if m.Key == "" || m.Event == EventSummary || m.Event == EventTest {
+		return "/"
+	}
+	return "/?" + url.Values{"open": {m.Key}}.Encode()
 }
 
 // Channel is one way to reach the user.
