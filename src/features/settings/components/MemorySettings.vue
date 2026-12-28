@@ -347,7 +347,7 @@ async function handleExpire(id: string) {
           class="bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
         >
       </div>
-      <AppButton variant="info" data-testid="memory-space-submit" :disabled="spaceSaving" class="col-span-2 justify-self-start" @click="handleCreateSpace">
+      <AppButton variant="primary" data-testid="memory-space-submit" :disabled="spaceSaving" class="col-span-2 justify-self-start" @click="handleCreateSpace">
         {{ spaceSaving ? 'Creating…' : 'Create space' }}
       </AppButton>
     </div>
@@ -504,7 +504,7 @@ async function handleExpire(id: string) {
       <div v-if="entryFailure" data-testid="memory-entry-error" role="alert" class="col-span-2 rounded border border-danger-line bg-danger-soft text-danger-text px-3 py-2 text-xs">
         {{ failureText(entryFailure) }}
       </div>
-      <AppButton variant="info" data-testid="memory-entry-submit" :disabled="entrySaving" class="col-span-2 justify-self-start" @click="handleCreateEntry">
+      <AppButton variant="primary" data-testid="memory-entry-submit" :disabled="entrySaving" class="col-span-2 justify-self-start" @click="handleCreateEntry">
         {{ entrySaving ? 'Creating…' : 'Create entry' }}
       </AppButton>
     </div>
@@ -588,7 +588,7 @@ async function handleExpire(id: string) {
             placeholder="id of the replacing entry"
             class="w-64 bg-card border border-line rounded px-2 py-1 text-xs text-fg font-mono"
           >
-          <AppButton size="sm" variant="info" :data-testid="`memory-supersede-confirm-${e.id}`" @click="handleSupersede(e.id)">
+          <AppButton size="sm" variant="primary" :data-testid="`memory-supersede-confirm-${e.id}`" @click="handleSupersede(e.id)">
             Confirm
           </AppButton>
           <AppButton size="sm" variant="ghost" @click="closeSupersede(e.id)">

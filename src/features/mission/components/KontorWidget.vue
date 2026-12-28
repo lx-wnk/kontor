@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onKeyStroke, useEventListener } from '@vueuse/core'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { PAGE_COVERED } from '@/composables/openTask'
 import { blocksOnOperator } from '@/utils/attention'
 import { isTypingTarget } from '@/utils/isTypingTarget'
 import { useKontorAgent, useKontorSession } from '../composables/useKontorSession'
@@ -18,6 +19,8 @@ const state = computed(() => {
   return a.working ? 'working' : 'idle'
 })
 const last = computed(() => agent.value?.lastOutput ?? (agent.value ? '' : 'Start Kontor — ask for anything'))
+
+const covered = inject(PAGE_COVERED, ref(false))
 
 const cell = ref<HTMLElement | null>(null)
 const overlay = ref<HTMLElement | null>(null)
@@ -95,13 +98,13 @@ async function collapse() {
 }
 
 onKeyStroke('/', (e) => {
-  if (open.value || isTypingTarget(e.target))
+  if (covered.value || open.value || isTypingTarget(e.target))
     return
   e.preventDefault()
   grow()
 })
 onKeyStroke('Escape', () => {
-  if (open.value)
+  if (open.value && !covered.value)
     collapse()
 })
 </script>
@@ -126,7 +129,7 @@ onKeyStroke('Escape', () => {
   </div>
 
   <Teleport to="body">
-    <div v-if="open" ref="overlay" data-testid="kontor-expanded" class="fixed z-40 flex flex-col overflow-hidden rounded-xl border border-accent bg-card shadow-2xl transition-[height] duration-200 motion-reduce:transition-none" :style="box">
+    <div v-if="open" v-show="!covered" ref="overlay" data-testid="kontor-expanded" class="fixed z-40 flex flex-col overflow-hidden rounded-xl border border-accent bg-card shadow-2xl transition-[height] duration-200 motion-reduce:transition-none" :style="box">
       <KontorTile class="h-full min-h-0 flex-1">
         <template #actions>
           <button type="button" data-testid="kontor-collapse" title="Minimize Kontor (Esc)" class="h-7 rounded-md border border-line-strong px-2.5 text-[0.75rem] text-fg-soft hover:border-accent hover:text-fg" @click="collapse">

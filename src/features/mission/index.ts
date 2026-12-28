@@ -9,5 +9,5 @@ export { markOutcomeSeen, markSeen, useAttentionMarks, visibleNextThings } from 
 export { KONTOR_STATE_LABELS, useKontorAgent, useKontorSession } from './composables/useKontorSession'
 export { useNeedsYouTriage } from './composables/useNeedsYouTriage'
 export type { NextKind, NextThing } from './composables/useNextThing'
-export { agentOutcome, DOCKED_KINDS, KIND_RANK, outcomeKey, rankNextThings } from './composables/useNextThing'
+export { agentOutcome, KIND_RANK, outcomeKey, rankNextThings } from './composables/useNextThing'
 export { SLASH_COMMAND_REFUSAL } from './composables/useReading'

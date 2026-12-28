@@ -59,7 +59,19 @@ type Handler struct {
 	graphClient *obsidianapp.Client
 
 	noteRefs NoteRefsFn
+	config   repo.PipelineConfigRepo // keeps lastIndex across restarts; may be nil
 }
+
+const lastIndexKey = "obsidian.lastIndex"
+
+// lastIndex is the last full run of the index; ObsidianSettings.vue reads it from the status.
+type lastIndex struct {
+	At      time.Time `json:"at"`
+	Matched int       `json:"matched"`
+}
+
+// SetConfigRepo sets where the time of the last index run is kept.
+func (h *Handler) SetConfigRepo(config repo.PipelineConfigRepo) { h.config = config }
 
 // NewHandler creates a Handler. clients holds nil while the vault is
 // unconfigured (see serverapp.buildObsidianClient's own doc comment) — index
@@ -97,6 +109,15 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) error {
 	defer cancel()
 
 	resp := map[string]any{"configured": true, "reachable": true}
+	if at := h.graphs.builtAt(); !at.IsZero() {
+		resp["listReadAt"] = at
+	}
+	if h.config != nil {
+		var last lastIndex
+		if json.Unmarshal([]byte(h.config.GetString(ctx, lastIndexKey, "")), &last) == nil {
+			resp["lastIndex"] = last
+		}
+	}
 	if err := client.Ping(ctx); err != nil {
 		slog.Warn("obsidian status ping failed", "err", err)
 		cause, hint := classifyPingError(err)
@@ -170,6 +191,12 @@ func (h *Handler) index(w http.ResponseWriter, r *http.Request) error {
 			return apierr.NewAppError(http.StatusForbidden, err.Error())
 		}
 		return err
+	}
+	if h.config != nil {
+		raw, _ := json.Marshal(lastIndex{At: time.Now().UTC(), Matched: matched})
+		if err := h.config.Set(r.Context(), lastIndexKey, string(raw)); err != nil {
+			slog.Warn("obsidian: the time of the index run was not saved", "err", err)
+		}
 	}
 	apierr.WriteJSON(w, http.StatusOK, map[string]int{"indexed": indexed, "matched": matched})
 	return nil

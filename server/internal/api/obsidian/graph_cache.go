@@ -41,6 +41,16 @@ func (c *graphCache) reset() {
 	c.graph = nil
 }
 
+// builtAt is when the cached graph was read from the vault, or zero.
+func (c *graphCache) builtAt() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.graph == nil {
+		return time.Time{}
+	}
+	return c.at
+}
+
 func (c *graphCache) cached() (obsidianapp.Graph, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

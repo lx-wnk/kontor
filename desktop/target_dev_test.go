@@ -173,3 +173,11 @@ func TestWaitForFrontendRejectsADeadBackendBehindTheProxy(t *testing.T) {
 		t.Fatalf("waitForFrontend() = %v, want the error to name DASHBOARD_PORT", err)
 	}
 }
+
+// Only the dev and production tags link the wails window. Fails when wails
+// renames its delegate class or brings a method itself.
+func TestCompleteUIDelegateFindsTheWailsDelegate(t *testing.T) {
+	if !completeUIDelegate() {
+		t.Fatal("could not add the missing methods to WailsContext")
+	}
+}

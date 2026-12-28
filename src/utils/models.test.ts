@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AVAILABLE_MODELS, compareModelVersions, latestModel } from './models'
+import { AVAILABLE_MODELS, compareModelVersions, latestModel, newerModel } from './models'
 
 describe('aVAILABLE_MODELS', () => {
   it('is non-empty', () => {
@@ -55,5 +55,14 @@ describe('latestModel', () => {
     expect(latest.startsWith(prefix)).toBe(true)
     for (const id of AVAILABLE_MODELS.filter(m => m.startsWith(prefix)))
       expect(compareModelVersions(id.slice(prefix.length), latest.slice(prefix.length))).toBeLessThanOrEqual(0)
+  })
+})
+
+describe('newerModel', () => {
+  it('stays in the series and says nothing for the newest or an unknown model', () => {
+    expect(newerModel('claude-opus-4-8')).toBe(latestModel('opus'))
+    expect(newerModel(latestModel('opus'))).toBeNull()
+    expect(newerModel('gpt-4o')).toBeNull()
+    expect(newerModel('')).toBeNull()
   })
 })

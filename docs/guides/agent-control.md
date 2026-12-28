@@ -20,7 +20,7 @@ kontor live --yolo   # adds --dangerously-skip-permissions
 
 ### Interrupting and stopping
 
-The agent's panel in Fleet and the agent dialog carry both controls. They cover Claude sessions that
+A session's page in Fleet and the agent dialog carry both controls. They cover Claude sessions that
 run on this machine, also ones you started by hand; a session on another machine or in the cloud has neither.
 
 - **Interrupt** presses `Esc` in the session's terminal: the current turn ends, the session stays. It shows
@@ -148,7 +148,7 @@ Settings are read when a session starts, so restart anything already running.
 and leaves every other hook alone.
 
 An installation from before 0.4.0-rc.4 registered a `PreToolUse` entry instead.
-**Settings › Integrations › Claude Code hooks** then reads *Installed by an older version* —
+After an update of Kontor that brings newer hooks, a message offers **Update hooks** when you open it. **Settings › Integrations › Claude Code hooks** then reads *Installed by an older version* —
 click **Update hooks** (or re-run `kontor hooks install`), which replaces that
 entry, and restart the sessions. Until then their prompts stay in the terminal.
 

@@ -16,8 +16,9 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/permissions"
 )
 
-// validStageModelKeys lists the agent-driven stages that support per-stage model and spawner overrides.
-var validStageModelKeys = [4]string{"implementation", "self_review", "finalization", "plan_review"}
+// validStageModelKeys lists the stages with their own model and spawner; hand-kept
+// parity with AGENT_STAGES in src/utils/stageLabels.ts. "backlog" is the concept chat.
+var validStageModelKeys = [5]string{"backlog", "implementation", "self_review", "finalization", "plan_review"}
 
 const (
 	stageModelKeyPrefix   = "stageModel."

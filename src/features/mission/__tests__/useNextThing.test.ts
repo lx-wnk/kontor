@@ -3,7 +3,7 @@ import type { PendingCapabilityDecision } from '@/sdk.generated'
 import type { Agent, PermissionRequest, PipelineTask } from '@/types'
 import { describe, expect, it } from 'vitest'
 import { visibleNextThings } from '../composables/useAttentionMarks'
-import { DOCKED_KINDS, KIND_RANK, outcomeKey, rankNextThings, WHY } from '../composables/useNextThing'
+import { KIND_RANK, outcomeKey, rankNextThings, WHY } from '../composables/useNextThing'
 
 function task(id: string, over: Partial<PipelineTask> = {}): PipelineTask {
   return { id, slug: id, title: `task ${id}`, currentStage: 'implementation', cwd: '/repo', ...over } as PipelineTask
@@ -337,7 +337,23 @@ describe('rankNextThings', () => {
       const failed = task('t1', { needsUser: true, latestStageRunStatus: 'failed' })
       const own = agent(1, { pipelineTaskId: 't1', status: 'finished' } as Partial<Agent>)
       const other = agent(2, { pipelineTaskId: 't2', status: 'finished' } as Partial<Agent>)
-      expect(kinds([failed, task('t2')], [own, other])).toEqual(['task:t1', 'finished:s-2'])
+      expect(kinds([failed, task('t2')], [own, other])).toEqual(['task:t1'])
+    })
+
+    it('has one row for a finished task, not one per agent of its stages', () => {
+      const of = (pid: number, over: object) => agent(pid, { pipelineTaskId: 't1', lastActivity: '2026-01-01T00:00:00Z', ...over } as Partial<Agent>)
+      const agents = [of(1, { status: 'finished' }), of(2, { errorState: 'rate_limited' }), of(3, { status: 'finished', lastActivity: '2099-01-01T00:00:00Z' })]
+      const out = rankNextThings([], [task('t1', { currentStage: 'done', title: 'Add search' })], agents)
+      expect(out).toHaveLength(1)
+      expect(out[0]).toMatchObject({ kind: 'finished', key: 'finished:t1', taskId: 't1', title: 'Add search', since: '2099-01-01T00:00:00Z' })
+      expect(out[0].sessionId).toBeUndefined()
+      expect(kinds([task('t1', { currentStage: 'cancelled' })], agents)).toEqual([])
+    })
+
+    it('lists a finished task whose pull request needs the user, with the reason', () => {
+      const out = rankNextThings([], [task('t1', { currentStage: 'done', needsUser: true, waitReason: 'The checks still fail.' })], [agent(1, { pipelineTaskId: 't1', status: 'finished' } as Partial<Agent>)])
+      expect(out).toHaveLength(1)
+      expect(out[0]).toMatchObject({ kind: 'task_waiting', key: 'task:t1', detail: 'The checks still fail.' })
     })
 
     // The requests are fetched per task; until they are here, the task itself says that it waits.
@@ -462,10 +478,5 @@ describe('rankNextThings', () => {
     it('leaves out an agent that is only silent', () => {
       expect(rank({ pendingToolUse: { id: 'tu1', tool: 'Bash', pattern: 'x' } })).toEqual([])
     })
-  })
-
-  it('docks every kind but finished', () => {
-    expect(DOCKED_KINDS).not.toContain('finished')
-    expect([...DOCKED_KINDS].sort()).toEqual(Object.keys(KIND_RANK).filter(k => k !== 'finished').sort())
   })
 })

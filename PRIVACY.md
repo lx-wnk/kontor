@@ -95,7 +95,7 @@ To erase everything at once, stop the dashboard and delete the database file at 
 
 ### Update check (on by default)
 
-Once a day Kontor asks `api.github.com` (US) for the latest release of `lx-wnk/kontor`. The request carries your IP address and a `User-Agent: kontor/<version>` header, nothing else. Turn it off with **Check for updates** under Settings › Advanced › Raw keys (`updates.check`); the **Check now** button in Settings › General › Updates still asks when you press it. A source build never asks on its own. With **Beta: release candidates** on (`updates.prerelease`, off by default) the check asks for the list of recent releases (`/releases`) instead of the latest one (`/releases/latest`); the request carries the same data. Installing an update downloads the release archive and `checksums.txt` from `github.com`. **Transfer basis:** GitHub Inc. is a US entity covered by the EU–US Data Privacy Framework (DPF).
+Once a day Kontor asks `api.github.com` (US) for the latest release of `lx-wnk/kontor`. The request carries your IP address and a `User-Agent: kontor/<version>` header, nothing else. Turn it off with **Check for updates** under Settings › Advanced › Raw keys (`updates.check`); the **Check now** button in Settings › General › Updates still asks when you press it. A source build never asks on its own. With **Beta: release candidates** on (`updates.prerelease`, off by default) the check asks for the list of recent releases (`/releases`) instead of the latest one (`/releases/latest`); the request carries the same data. Installing an update (one-liner copies and the macOS app), which only happens when you press **Update and restart**, downloads the release archive and `checksums.txt` from `github.com`, which forwards to GitHub's download servers. These requests carry the same data. **Transfer basis:** GitHub Inc. is a US entity covered by the EU–US Data Privacy Framework (DPF).
 
 None of the integrations below are active by default. Data only leaves your machine through them when you explicitly configure and enable them.
 
@@ -144,7 +144,7 @@ Off by default. When you switch on *Webhook* under Settings › General › Noti
 - **To whom:** the operator of that URL, who also sees your IP address. You are responsible for that endpoint's data handling and transfer basis. Kontor refuses private and local addresses and does not follow redirects.
 - **What is stored:** the URL in clear text and the optional signing secret encrypted, both in the SQLite database. The result of the last delivery is kept in memory only.
 
-Notifications *On this computer* are handed to the operating system (`osascript` or `notify-send`) with the same text and leave the machine only if your desktop forwards notifications. Kontor sends no e-mail.
+Notifications *On this computer* are handed to the operating system (by the macOS app itself, else by `osascript` or `notify-send`) with the same text and leave the machine only if your desktop forwards notifications. Kontor sends no e-mail.
 
 ### Cloud sessions (`claude` CLI)
 
@@ -169,6 +169,7 @@ Notifications *On this computer* are handed to the operating system (`osascript`
 - Used with the GitHub CLI you logged in yourself; Kontor passes no token of its own
 - **Open pull request** and **Push update** push the task's branch to `origin` and send the pull request's title and text to GitHub. With `git.allowPush` on, a finished task does this by itself
 - Opening a task that has a pull request asks GitHub for its state and checks, again every 30 seconds while checks run
+- Where the pipeline may push, Kontor also asks GitHub every five minutes for the state, checks, reviews and comments of the open pull requests of finished tasks. Failed logs and comments of the repository's owner, members and collaborators, with their GitHub names, go to the task's agent and are stored with its run. Turn it off with `git.followPullRequests`
 - **Request changes** on such a task fetches its branch from `origin`
 - **Send failing checks to the agent** downloads excerpts of the checks' logs and puts them, with known secrets masked, into the agent's prompt, so they reach the agent's model provider
 

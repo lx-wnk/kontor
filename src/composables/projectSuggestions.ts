@@ -20,12 +20,23 @@ export async function fetchProjectSuggestions(): Promise<ProjectSuggestion[]> {
   return res.json() as Promise<ProjectSuggestion[]>
 }
 
-/** Creates the project with `path` as its default folder; without the folder there is no project either. */
-export async function createProjectWithFolder(input: CreateProjectInput, path: string): Promise<Project> {
+/** Opens the system's folder dialog. An empty list means the user cancelled. */
+export async function chooseFolders(multiple: boolean): Promise<string[]> {
+  const res = await fetch(`/api/projects/choose-folders${multiple ? '?multiple=1' : ''}`, { method: 'POST' })
+  const body = await res.json().catch(() => ({})) as { paths?: string[], error?: string }
+  if (!res.ok)
+    throw new Error(body.error || `HTTP ${res.status}`)
+  return body.paths ?? []
+}
+
+/** Creates the project with these folders, the first one its default; without its folders there is no project either. */
+export async function createProjectWithFolders(input: CreateProjectInput, paths: string[]): Promise<Project> {
   const project = await createProject(input)
   try {
-    const folder = await createFolder(project.id, { path, isDefault: true })
-    return { ...project, folders: [folder] }
+    const folders = []
+    for (const [i, path] of paths.entries())
+      folders.push(await createFolder(project.id, { path, isDefault: i === 0 }))
+    return { ...project, folders }
   }
   catch (e) {
     await deleteProject(project.id).catch(() => {})
@@ -37,9 +48,14 @@ export async function createProjectWithFolder(input: CreateProjectInput, path: s
 export function projectForFolder(s: Pick<ProjectSuggestion, 'name' | 'path'>, existing: Pick<Project, 'name' | 'slug'>[]): { name: string, slug: string } {
   const parent = s.path.split('/').at(-2)
   const name = parent && existing.some(p => p.name === s.name) ? `${s.name} (${parent})` : s.name
+  return { name, slug: freeSlug(name, existing) }
+}
+
+/** The slug of the name, with a number when a project has it already. */
+export function freeSlug(name: string, existing: Pick<Project, 'slug'>[]): string {
   const base = slugify(name) || 'project'
   let slug = base
   for (let n = 2; existing.some(p => p.slug === slug); n++)
     slug = `${base.slice(0, 60)}-${n}`
-  return { name, slug }
+  return slug
 }

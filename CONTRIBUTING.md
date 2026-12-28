@@ -172,8 +172,8 @@ Two single sources feed CI, so neither has to be edited per module:
 1. `task release:prepare -- 0.2.0` turns `[Unreleased]` in `CHANGELOG.md` into
    `[0.2.0] - <today>`, opens a new empty `[Unreleased]` and sets the version in
    `package.json`, `channel/package.json` and `desktop/wails.json`. Read the section: it
-   becomes the GitHub release notes and the "What's new" text users see in
-   Settings › General › Updates. `task release:notes -- 0.2.0` prints it as it will ship;
+   becomes the GitHub release notes and the "What is new" text users see in
+   the update dialog. `task release:notes -- 0.2.0` prints it as it will ship;
    a section over 120000 bytes ships cut at the last whole entry, with a link to
    the full `CHANGELOG.md` (GitHub caps a release body at 125000 characters).
 2. Merge that change to `main`. **The merge is the release:** once CI is green on `main`,
@@ -182,7 +182,7 @@ Two single sources feed CI, so neither has to be edited per module:
 3. `.github/workflows/release.yml` runs `scripts/release-notes.sh` first and stops
    when the tag has no section, then GoReleaser builds the archives,
    `checksums.txt` and the Docker image. Running dashboards see
-   the release within a day; installer copies can update themselves from it.
+   the release within a day; installer copies and the signed macOS app can update themselves from it.
 
 ### Release candidates
 

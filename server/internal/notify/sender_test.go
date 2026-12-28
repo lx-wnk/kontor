@@ -482,6 +482,13 @@ func TestNamesAreOneSafeShortLine(t *testing.T) {
 	assert.LessOrEqual(t, len([]rune(long)), maxNameRunes+1)
 }
 
+func TestFinishedTaskNeedsYouOnlyForItsPullRequest(t *testing.T) {
+	it, _ := taskItem(task{ID: "a", CurrentStage: "done"})
+	assert.Equal(t, EventTaskFinished, it.event)
+	it, _ = taskItem(task{ID: "a", CurrentStage: "done", NeedsUser: true})
+	assert.Equal(t, EventNeedsYou+" Pull request needs you", it.event+" "+it.title)
+}
+
 func TestEventsCoverEveryItem(t *testing.T) {
 	for _, stage := range []string{"done", "on_hold", "implementation"} {
 		it, ok := taskItem(task{ID: "a", CurrentStage: stage, NeedsUser: true})

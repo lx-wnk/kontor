@@ -1,17 +1,12 @@
-// Package update tells the dashboard whether a newer Kontor release exists and,
-// for a binary installed by the one-line installer, replaces it in place.
-// Homebrew, Docker, the desktop shell and source builds get the command or
+// Package update tells the dashboard whether a newer Kontor release exists and
+// replaces the running copy with it: the one-line installer's binary, or the
+// macOS app (app.go). Homebrew, Docker and source builds get the command or
 // link that updates them instead, so their own bookkeeping stays right.
 package update
 
 import (
-	"archive/tar"
-	"bufio"
 	"cmp"
-	"compress/gzip"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,7 +15,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,13 +36,36 @@ const checkEvery = 24 * time.Hour
 // maxDownloadBytes caps the archive download; a release archive is ~30 MB.
 const maxDownloadBytes = 256 << 20
 
+const (
+	requestTimeout = 30 * time.Second // one small GitHub answer
+	applyTimeout   = 30 * time.Minute // a whole update, on a slow line
+)
+
 // Install methods.
 const (
-	MethodSelf     = "self"     // the one-line installer's binary: replaced in place
+	MethodSelf     = "self"     // the one-line installer's binary or the macOS app: replaced in place
 	MethodHomebrew = "homebrew" // brew owns the file
 	MethodDocker   = "docker"   // the image is replaced, not the binary
-	MethodManual   = "manual"   // desktop shell, source build, unwritable directory
+	MethodManual   = "manual"   // cannot replace itself; Status.Reason says why
 )
+
+// States of a running update.
+const (
+	StateDownloading = "downloading"
+	StateChecking    = "checking"
+	StateInstalling  = "installing" // from here on it cannot be cancelled
+	StateRestarting  = "restarting"
+	StateFailed      = "failed"
+)
+
+// Progress is the update that runs, or the one that failed last.
+type Progress struct {
+	State   string `json:"state"`
+	Version string `json:"version"`
+	Done    int64  `json:"done"`  // bytes downloaded
+	Total   int64  `json:"total"` // 0 when the server did not say
+	Error   string `json:"error,omitempty"`
+}
 
 // Release is the newest published release.
 type Release struct {
@@ -67,11 +84,16 @@ type Status struct {
 	Enabled   bool     `json:"enabled"`
 	Latest    *Release `json:"latest,omitempty"`
 	Available bool     `json:"available"`
-	Method    string   `json:"method"`
+	// Skipped: the user does not want to hear about Latest (updates.skipped).
+	Skipped bool   `json:"skipped"`
+	Method  string `json:"method"`
 	// Command updates a Homebrew or Docker install.
-	Command   string `json:"command,omitempty"`
-	CheckedAt string `json:"checkedAt,omitempty"`
-	Error     string `json:"error,omitempty"`
+	Command string `json:"command,omitempty"`
+	// Reason says why a manual install cannot replace itself.
+	Reason    string    `json:"reason,omitempty"`
+	CheckedAt string    `json:"checkedAt,omitempty"`
+	Error     string    `json:"error,omitempty"`
+	Progress  *Progress `json:"progress,omitempty"`
 }
 
 // Checker caches the latest release and applies it.
@@ -79,12 +101,25 @@ type Checker struct {
 	current    string
 	enabled    func() bool
 	prerelease func() bool
+	skipped    func() string
 	client     *http.Client
 	url        string // stable channel
 	listURL    string // beta channel
 	exe        string // resolved path of the running binary
 	now        func() time.Time
 	docker     bool
+	run        runFunc  // runs the macOS tools an app update needs
+	caskrooms  []string // where Homebrew keeps its casks
+
+	signerOnce sync.Once
+	signer     string // designated requirement of the running app
+	signerErr  error
+
+	// A lock of its own: mu is held while GitHub is asked.
+	progressMu sync.Mutex
+	progress   *Progress
+	cancel     context.CancelFunc
+	finished   chan struct{}
 
 	mu      sync.Mutex
 	latest  *Release
@@ -93,10 +128,10 @@ type Checker struct {
 	err     error
 }
 
-// New builds a Checker for the running binary. enabled reads the
-// updates.check setting and prerelease the updates.prerelease setting on every
-// call, so turning either on or off applies at once.
-func New(current string, enabled, prerelease func() bool) *Checker {
+// New builds a Checker for the running binary. enabled, prerelease and skipped
+// read the settings updates.check, updates.prerelease and updates.skipped on
+// every call, so a change applies at once.
+func New(current string, enabled, prerelease func() bool, skipped func() string) *Checker {
 	exe, err := os.Executable()
 	if err == nil {
 		if resolved, rerr := filepath.EvalSymlinks(exe); rerr == nil {
@@ -108,13 +143,26 @@ func New(current string, enabled, prerelease func() bool) *Checker {
 		current:    strings.TrimPrefix(current, "v"),
 		enabled:    enabled,
 		prerelease: prerelease,
-		client:     &http.Client{Timeout: 30 * time.Second},
+		skipped:    skipped,
+		client:     &http.Client{CheckRedirect: httpsOnly},
 		url:        LatestURL,
 		listURL:    ReleasesURL,
 		exe:        exe,
 		now:        time.Now,
 		docker:     dockerErr == nil,
+		run:        runCommand,
+		caskrooms:  []string{"/opt/homebrew/Caskroom", "/usr/local/Caskroom"},
 	}
+}
+
+func httpsOnly(req *http.Request, via []*http.Request) error {
+	if req.URL.Scheme != "https" {
+		return fmt.Errorf("refusing a redirect to %s", req.URL.Redacted())
+	}
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	return nil
 }
 
 // Status returns the cached state, asking GitHub first when the cache is a day
@@ -136,7 +184,10 @@ func (c *Checker) Status(ctx context.Context, force bool) Status {
 		c.checked = c.now()
 	}
 	method, command := c.method(c.latest)
-	s := Status{Current: c.current, Enabled: enabled, Latest: c.latest, Method: method, Command: command}
+	s := Status{Current: c.current, Enabled: enabled, Latest: c.latest, Method: method, Command: command, Progress: c.currentProgress()}
+	if method == MethodManual {
+		s.Reason = c.blocked()
+	}
 	if !c.checked.IsZero() {
 		s.CheckedAt = c.checked.UTC().Format(time.RFC3339)
 	}
@@ -145,6 +196,7 @@ func (c *Checker) Status(ctx context.Context, force bool) Status {
 	}
 	if c.latest != nil {
 		s.Available = newer(c.latest.Version, c.current)
+		s.Skipped = c.skipped != nil && c.skipped() == c.latest.Version
 	}
 	return s
 }
@@ -159,17 +211,35 @@ func (c *Checker) method(latest *Release) (string, string) {
 		return MethodDocker, "docker pull ghcr.io/lx-wnk/kontor:" + latest.Version
 	case c.docker:
 		return MethodDocker, "docker pull ghcr.io/lx-wnk/kontor:latest"
-	case strings.Contains(c.exe, "/Caskroom/") || strings.Contains(c.exe, "/Homebrew/") || strings.Contains(c.exe, "/homebrew/"):
+	case strings.Contains(c.exe, "/Caskroom/") || strings.Contains(c.exe, "/Homebrew/") || strings.Contains(c.exe, "/homebrew/") || c.caskOwnsApp():
 		return MethodHomebrew, "brew upgrade --cask lx-wnk/tap/kontor"
-	case c.exe == "" || filepath.Base(c.exe) != "kontor" || strings.Contains(c.exe, ".app/Contents/"):
-		return MethodManual, ""
-	case syscall.Access(filepath.Dir(c.exe), 2 /* W_OK */) != nil:
+	case c.blocked() != "":
 		return MethodManual, ""
 	}
 	return MethodSelf, ""
 }
 
+// blocked says why this copy cannot replace itself, or "" when it can.
+func (c *Checker) blocked() string {
+	if bundle := c.App(); bundle != "" {
+		return c.appBlocked(bundle)
+	}
+	dir := filepath.Dir(c.exe)
+	switch {
+	case filepath.Base(c.exe) != "kontor":
+		return "This copy was not installed with the one-line installer or as the Mac app."
+	case !writable(dir):
+		return "Kontor may not write to " + dir + "."
+	}
+	return ""
+}
+
+func writable(path string) bool { return syscall.Access(path, 2 /* W_OK */) == nil }
+
 func (c *Checker) get(ctx context.Context, url string) (*http.Response, error) {
+	if !strings.HasPrefix(url, "https://") {
+		return nil, fmt.Errorf("refusing %q: not https", url)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -202,6 +272,8 @@ type ghRelease struct {
 // fetch asks for releases/latest, or on the beta channel for the release list
 // and takes its highest version, stable or release candidate.
 func (c *Checker) fetch(ctx context.Context, beta bool) (*Release, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
 	url := c.url
 	if beta {
 		url = c.listURL
@@ -242,123 +314,6 @@ func (c *Checker) fetch(ctx context.Context, beta bool) (*Release, error) {
 		r.assets[a.Name] = a.URL
 	}
 	return r, nil
-}
-
-// ErrNotApplicable means this install cannot replace itself.
-var ErrNotApplicable = errors.New("update: this install is not updated in place")
-
-// Apply downloads the latest release for this platform, checks it against the
-// release's checksums.txt, and replaces the running binary. The caller restarts.
-func (c *Checker) Apply(ctx context.Context) (string, error) {
-	beta := c.betaOn()
-	c.mu.Lock()
-	latest := c.latest
-	if c.beta != beta { // fetched for the other channel; Status has not seen the switch yet
-		latest = nil
-	}
-	c.mu.Unlock()
-	if method, _ := c.method(latest); method != MethodSelf {
-		return "", ErrNotApplicable
-	}
-	if latest == nil || !newer(latest.Version, c.current) {
-		return "", errors.New("update: no newer release known; check first")
-	}
-	name := fmt.Sprintf("kontor_%s_%s_%s.tar.gz", latest.Version, runtime.GOOS, runtime.GOARCH)
-	archiveURL, sumsURL := latest.assets[name], latest.assets["checksums.txt"]
-	if archiveURL == "" || sumsURL == "" {
-		return "", fmt.Errorf("update: release %s has no %s or checksums.txt", latest.Version, name)
-	}
-	want, err := c.checksum(ctx, sumsURL, name)
-	if err != nil {
-		return "", err
-	}
-
-	dir := filepath.Dir(c.exe)
-	tmp, err := os.CreateTemp(dir, ".kontor-update-*")
-	if err != nil {
-		return "", fmt.Errorf("update: %w", err)
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	if err := c.extract(ctx, archiveURL, want, tmp); err != nil {
-		_ = tmp.Close()
-		return "", err
-	}
-	if err := tmp.Close(); err != nil {
-		return "", fmt.Errorf("update: %w", err)
-	}
-	if err := os.Chmod(tmp.Name(), 0o755); err != nil { // #nosec G302 -- an executable on PATH
-		return "", fmt.Errorf("update: %w", err)
-	}
-	// Rename over the running file: the process keeps its open inode, and the
-	// re-exec that follows starts the new one.
-	if err := os.Rename(tmp.Name(), c.exe); err != nil {
-		return "", fmt.Errorf("update: %w", err)
-	}
-	return latest.Version, nil
-}
-
-func (c *Checker) checksum(ctx context.Context, url, name string) (string, error) {
-	resp, err := c.get(ctx, url)
-	if err != nil {
-		return "", fmt.Errorf("update: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	sc := bufio.NewScanner(io.LimitReader(resp.Body, 1<<20))
-	for sc.Scan() {
-		if f := strings.Fields(sc.Text()); len(f) == 2 && f[1] == name && len(f[0]) == 64 {
-			return strings.ToLower(f[0]), nil
-		}
-	}
-	return "", fmt.Errorf("update: checksums.txt has no entry for %s", name)
-}
-
-// extract downloads the archive, verifies its sha256 over the whole stream,
-// and writes the kontor binary to dst only once the hash matched.
-func (c *Checker) extract(ctx context.Context, url, want string, dst *os.File) error {
-	resp, err := c.get(ctx, url)
-	if err != nil {
-		return fmt.Errorf("update: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	buf, err := os.CreateTemp("", "kontor-archive-*")
-	if err != nil {
-		return fmt.Errorf("update: %w", err)
-	}
-	defer func() { _ = buf.Close(); _ = os.Remove(buf.Name()) }()
-	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(buf, h), io.LimitReader(resp.Body, maxDownloadBytes+1))
-	if err != nil {
-		return fmt.Errorf("update: download: %w", err)
-	}
-	if n > maxDownloadBytes {
-		return fmt.Errorf("update: archive is over %d bytes", maxDownloadBytes)
-	}
-	if got := hex.EncodeToString(h.Sum(nil)); got != want {
-		return fmt.Errorf("update: archive sha256 %s, checksums.txt says %s", got, want)
-	}
-	if _, err := buf.Seek(0, io.SeekStart); err != nil {
-		return fmt.Errorf("update: %w", err)
-	}
-	gz, err := gzip.NewReader(buf)
-	if err != nil {
-		return fmt.Errorf("update: %w", err)
-	}
-	tr := tar.NewReader(gz)
-	for {
-		hdr, err := tr.Next()
-		if errors.Is(err, io.EOF) {
-			return errors.New("update: archive has no kontor binary")
-		}
-		if err != nil {
-			return fmt.Errorf("update: %w", err)
-		}
-		if hdr.Typeflag == tar.TypeReg && strings.TrimPrefix(hdr.Name, "./") == "kontor" {
-			if _, err := io.Copy(dst, io.LimitReader(tr, maxDownloadBytes)); err != nil {
-				return fmt.Errorf("update: %w", err)
-			}
-			return nil
-		}
-	}
 }
 
 // version is a parsed SemVer 2.0 version without build metadata.

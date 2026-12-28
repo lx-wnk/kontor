@@ -3,6 +3,7 @@ package projects
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/require"
 )
 
 // The setup and the settings offer the folders of past sessions as projects:
@@ -100,4 +102,11 @@ func TestSuggestions(t *testing.T) {
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
+}
+
+func TestChooseFoldersNeedsTheSingleUserMode(t *testing.T) {
+	require.ErrorContains(t, newTestHandler(t, false).ChooseFolders(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/projects/choose-folders", nil)), "without logins")
+
+	t.Setenv("PATH", t.TempDir())
+	require.ErrorContains(t, newTestHandler(t, true).ChooseFolders(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/projects/choose-folders", nil)), "no folder dialog")
 }

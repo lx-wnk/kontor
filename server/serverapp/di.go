@@ -901,6 +901,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 			Grants:       repo.NewGrantRepo(entClient),
 			GrantUsage:   grantUsageRepo,
 		}, obsidianSpaceID)
+		obsidianHandler.SetConfigRepo(repo.NewPipelineConfigRepo(entClient))
 	}
 
 	// Skill materialization — POST /api/skills/materialize. Shares the single
@@ -978,9 +979,18 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 				if spawnerResolver == nil {
 					return nil, services.SpawnerSourceDefault, nil
 				}
-				// Refinement is not a per-stage-configurable stage; resolve with empty
-				// stage so it falls through to task -> project default -> claude default.
-				return spawnerResolver.Resolve(ctx, taskID, "")
+				sp, source, err := spawnerResolver.Resolve(ctx, taskID, "backlog")
+				if err != nil || (sp.AdapterType != "" && sp.AdapterType != "claude") || (sp.ModelOverride != nil && *sp.ModelOverride != "") {
+					return sp, source, err
+				}
+				task, err := taskRepoForResolver.GetByID(ctx, taskID)
+				if err != nil {
+					return nil, "", err
+				}
+				if model := orch.EffectiveStageModelForProject(ctx, task.ProjectID, "backlog"); model != "" {
+					sp.ModelOverride = &model
+				}
+				return sp, source, nil
 			},
 		})
 	}
@@ -1212,6 +1222,11 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	}
 
 	restartValidator := restart.NewAuthProviderValidator(pluginRegistry, activePluginIDs(pluginRepo), cfg.PluginDir)
+	updateChecker := update.New(version.Version,
+		func() bool { return settingsSvc.Bool("updates.check") },
+		func() bool { return settingsSvc.Bool("updates.prerelease") },
+		func() string { return settingsSvc.String("updates.skipped") },
+	)
 	routerDeps := api.RouterDeps{
 		Ctx:                    ctx,
 		Config:                 routerConfig,
@@ -1283,19 +1298,20 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 			restart.OSRestarter{},
 			restartCtl.Trigger,
 		),
-		UpdatesHandler: updates.New(
-			update.New(version.Version,
-				func() bool { return settingsSvc.Bool("updates.check") },
-				func() bool { return settingsSvc.Bool("updates.prerelease") },
-			),
-			func(ctx context.Context) error {
-				if err := restartValidator.Validate(ctx); err != nil {
+		UpdatesHandler: updates.New(updateChecker, func(ctx context.Context) error {
+			if err := restartValidator.Validate(ctx); err != nil {
+				return err
+			}
+			if app := updateChecker.App(); app != "" {
+				if err := restart.OpenAfterExit(app); err != nil {
 					return err
 				}
-				restartCtl.Trigger()
+				restartCtl.TriggerExit()
 				return nil
-			},
-		),
+			}
+			restartCtl.Trigger()
+			return nil
+		}),
 	}
 	router := api.NewRouter(routerDeps)
 	server := provideServer(cfg, settingsSvc, router, ln)

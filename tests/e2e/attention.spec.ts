@@ -233,7 +233,7 @@ test.describe('put away persists', () => {
     const controlSid = `e2e-${Date.now()}-control`
     let agents: unknown[] = []
     await stubLive(page, () => agents)
-    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'insights'))
+    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'zentrale'))
 
     // On a fresh DB the first read writes the server baseline (R12); activity must be newer than it.
     const [baselineRes] = await Promise.all([
@@ -245,7 +245,7 @@ test.describe('put away persists', () => {
     const lastActivity = new Date().toISOString()
     agents = [finished(sid, lastActivity), finished(controlSid, lastActivity), finished(oldSid, '2020-01-01T00:00:00Z')]
     await page.reload()
-    const shown = (p: Page, id: string) => p.locator(`[data-testid="needs-you"] li[data-key="finished:${id}"]`)
+    const shown = (p: Page, id: string) => p.locator(`[data-testid="zentrale-finished"] li[data-key="finished:${id}"]`)
     await expect(shown(page, sid)).toBeVisible()
     await expect(shown(page, controlSid)).toBeVisible()
     await expect(shown(page, oldSid)).toHaveCount(0)
@@ -263,7 +263,7 @@ test.describe('put away persists', () => {
     try {
       const page2 = await other.newPage()
       await stubLive(page2, () => agents)
-      await page2.addInitScript(() => localStorage.setItem('agent-active-view', 'insights'))
+      await page2.addInitScript(() => localStorage.setItem('agent-active-view', 'zentrale'))
       await page2.goto('/')
       await expect(shown(page2, controlSid)).toBeVisible()
       await expect(shown(page2, sid)).toHaveCount(0)
@@ -284,13 +284,13 @@ test.describe('put away persists', () => {
     await stubLive(page, () => agents)
     await stubJson(page, `/api/agents/${sid}/output`, { messages: [] })
     await stubJson(page, `/api/agents/${sid}/replies`, { replies: [] })
-    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'insights'))
+    await page.addInitScript(() => localStorage.setItem('agent-active-view', 'zentrale'))
     await page.goto('/')
 
     const lastActivity = new Date().toISOString()
     agents = [finished(sid, lastActivity), finished(controlSid, lastActivity)]
     await page.reload()
-    const shown = (id: string) => page.locator(`[data-testid="needs-you"] li[data-key="finished:${id}"]`)
+    const shown = (id: string) => page.locator(`[data-testid="zentrale-finished"] li[data-key="finished:${id}"]`)
     await expect(shown(sid)).toBeVisible()
     await expect(shown(controlSid)).toBeVisible()
 
@@ -317,7 +317,7 @@ test.describe('put away persists', () => {
   })
 })
 
-test('the docked hub queue leaves out finished agents but keeps permissions', async ({ page }) => {
+test('a finished agent is not among what needs you', async ({ page }) => {
   await stubPermissions(page, ['p1'])
   await stubAgents(page, [{
     pid: 4343,
@@ -340,7 +340,7 @@ test('the docked hub queue leaves out finished agents but keeps permissions', as
   await landOnOpsBoard(page)
   await page.goto('/')
   await expect(card(page)).toBeVisible()
-  await expect(page).toHaveTitle(/^\(2\)/)
+  await expect(page).toHaveTitle(/^\(1\)/)
   await expect(page.locator('[data-testid="needs-you"] li[data-key^="finished:"]')).toHaveCount(0)
 })
 

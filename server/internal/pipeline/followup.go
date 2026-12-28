@@ -44,6 +44,11 @@ const followUpOpening = "The earlier run of this task has ended. What follows is
 // FollowUp reopens a task whose agent has finished or stopped: it goes back to
 // implementation with prompt. A *taskwork.Refusal says why that is not possible.
 func (o *PipelineOrchestrator) FollowUp(ctx context.Context, taskID, prompt string) (*ent.StageRun, error) {
+	return o.followUp(ctx, taskID, prompt, nil)
+}
+
+// followUp is FollowUp. step is set when Kontor asks by itself, for the pull request.
+func (o *PipelineOrchestrator) followUp(ctx context.Context, taskID, prompt string, step *prFollowStep) (*ent.StageRun, error) {
 	ctx = context.WithoutCancel(ctx)
 	mu := o.getTaskMutex(taskID)
 	mu.Lock()
@@ -53,6 +58,9 @@ func (o *PipelineOrchestrator) FollowUp(ctx context.Context, taskID, prompt stri
 	task, runs, err := o.reopenable(ctx, taskID, o.opts.TaskRepo, o.opts.StageRunRepo)
 	if err != nil {
 		return nil, err
+	}
+	if step != nil && !step.was.current(task) {
+		return nil, &taskwork.Refusal{Code: taskwork.CodeBusy, Message: "The user went on with this task in the meantime."}
 	}
 	// Before the agent is stopped, too: after a refusal it should still wait for its answer.
 	if err := o.refuseUnusableWorktree(ctx, task); err != nil {
@@ -90,6 +98,13 @@ func (o *PipelineOrchestrator) FollowUp(ctx context.Context, taskID, prompt stri
 		for _, key := range []string{"pr_error", "review_feedback", "review_cycles", taskwork.LandingKey} {
 			delete(metadata, key)
 		}
+		actor := "user"
+		if follow, ok := prFollowOf(task); step != nil {
+			actor = "kontor"
+			metadata[prFollowKey] = step.next
+		} else if ok {
+			metadata[prFollowKey] = prFollow{URL: follow.URL, Since: follow.Since}
+		}
 		fromStage := task.CurrentStage
 		task, err = tasks.Update(ctx, taskID, repo.UpdateTaskInput{
 			CurrentStage: strPtr("implementation"), Metadata: metadata, MetadataClear: len(metadata) == 0,
@@ -114,7 +129,7 @@ func (o *PipelineOrchestrator) FollowUp(ctx context.Context, taskID, prompt stri
 			return err
 		}
 		return repo.NewAuditEventRepo(tx.Client()).RecordTaskAudit(ctx, taskID, nil, "follow_up_requested", "task:"+taskID,
-			map[string]any{"actor": "user", "fromStage": fromStage, "iteration": iteration})
+			map[string]any{"actor": actor, "fromStage": fromStage, "iteration": iteration})
 	})
 	if err != nil {
 		return nil, fmt.Errorf("orchestrator.FollowUp: %w", err)
@@ -471,6 +486,14 @@ func withLaterRequests(ctx *StageContext, bundle PromptBundle) PromptBundle {
 		if run.ID != ctx.StageRun.ID { // its own follows as the additional prompt
 			requests = append(requests, *run.PendingUserPrompt)
 		}
+	}
+	// What Kontor sent back from the pull request was for that round only.
+	if last := len(requests) - 1; last > 0 {
+		newest := requests[last]
+		requests = slices.DeleteFunc(requests[:last:last], func(r string) bool {
+			return strings.HasPrefix(r, followUpOpening+"\n\n"+followRequest)
+		})
+		requests = append(requests, newest)
 	}
 	if len(requests) == 0 {
 		return bundle

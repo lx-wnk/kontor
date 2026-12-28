@@ -204,3 +204,10 @@ func SetFollowUpFetchTimeoutForTest(t *testing.T, d time.Duration) {
 func (o *PipelineOrchestrator) ReapTerminatedTaskForTest(ctx context.Context, taskID string) {
 	o.reapTerminatedTask(ctx, taskID)
 }
+
+// FollowPullRequestsForTest runs one pass of the pull request follower.
+func (o *PipelineOrchestrator) FollowPullRequestsForTest(ctx context.Context) {
+	o.followPullRequests(ctx)
+}
+
+const MaxPRRoundsForTest = maxPRRounds

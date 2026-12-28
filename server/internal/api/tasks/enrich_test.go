@@ -2,6 +2,7 @@ package tasks_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -307,5 +308,33 @@ func TestEnrichOne_AutoRetryCount_HiddenOnceTheRunHasEnded(t *testing.T) {
 				t.Errorf("expected autoRetryCount=%d for a %s run, got %v", *tc.want, tc.status, got)
 			}
 		})
+	}
+}
+
+// Only its pull request can make a finished task need the user.
+func TestEnrichOne_FinishedTask(t *testing.T) {
+	bundle, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	t.Cleanup(func() { _ = bundle.Client.Close() })
+	taskRepo, srRepo, permRepo := repo.NewTaskRepo(bundle.Client), repo.NewStageRunRepo(bundle.Client), repo.NewPermissionRepo(bundle.Client)
+	ctx := context.Background()
+	for name, tc := range map[string]struct {
+		metadata map[string]any
+		want     string
+	}{
+		"plain":           {nil, ""},
+		"follows its pr":  {map[string]any{"pr_follow": map[string]any{"url": "https://github.com/o/r/pull/7"}}, ""},
+		"stopped its pr ": {map[string]any{"pr_follow": map[string]any{"url": "https://github.com/o/r/pull/7", "stopped": "look at it"}}, "look at it"},
+	} {
+		task, err := taskRepo.Create(ctx, repo.CreateTaskInput{Slug: strings.ReplaceAll(strings.TrimSpace(name), " ", "-"), Title: name, Cwd: "/tmp/x", CurrentStage: "done", Priority: "medium", Metadata: tc.metadata})
+		if err != nil {
+			t.Fatalf("create task: %v", err)
+		}
+		e := enrichForTest(ctx, t, task, srRepo, permRepo)
+		if e.WaitReason != tc.want || e.NeedsUser != (tc.want != "") || (e.NeedsUserSince != nil) != (tc.want != "") {
+			t.Errorf("%s: needsUser=%v since=%v reason=%q, want reason %q", name, e.NeedsUser, e.NeedsUserSince, e.WaitReason, tc.want)
+		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"text/template"
 
@@ -111,6 +112,9 @@ func runExecPath(ctx context.Context, cfg SpawnConfig, sp *ent.Spawner, prompt s
 			binary = sp.Command
 		}
 		extraArgs = append(extraArgs, sp.Args...)
+	}
+	if sp != nil && sp.ModelOverride != nil && *sp.ModelOverride != "" && !slices.Contains(extraArgs, "--model") {
+		extraArgs = append(extraArgs, "--model", *sp.ModelOverride)
 	}
 	finalArgs := append(extraArgs, "-p", prompt)
 	cmd := exec.CommandContext(ctx, binary, finalArgs...)

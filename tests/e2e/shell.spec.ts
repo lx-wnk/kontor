@@ -76,6 +76,22 @@ test.describe('app shell', () => {
   // -------------------------------------------------------------------------
   // Topbar: Search, the Kontor session dock, one primary action per page
   // -------------------------------------------------------------------------
+  test('Ctrl+, opens the settings, and in the app Ctrl+digit switches the page', async ({ page }) => {
+    await page.keyboard.press('Control+,')
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+    await page.getByTestId('nav-item-zentrale').click()
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toHaveCount(0)
+
+    await page.keyboard.press('Control+2')
+    await expect(page.getByTestId('nav-item-fleet')).not.toHaveAttribute('aria-current', 'page')
+    await page.goto('/?shell=desktop')
+    await page.getByTestId('topbar-search').waitFor()
+    await page.keyboard.press('Control+2')
+    await expect(page.getByTestId('nav-item-fleet')).toHaveAttribute('aria-current', 'page')
+    await page.keyboard.press('Control+9')
+    await expect(page.getByTestId('footer-sessions')).toHaveAttribute('aria-current', 'page')
+  })
+
   test('the topbar Search button and Ctrl+K open the command palette, ready to type', async ({ page }) => {
     const field = page.getByPlaceholder('Search pages, actions, tasks and agents…')
     await page.getByTestId('topbar-search').click()

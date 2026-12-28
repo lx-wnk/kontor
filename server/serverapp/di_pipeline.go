@@ -179,7 +179,8 @@ func provideOrchestrator(
 			return worktreeManager.HasUnpushedWork(ctx, task)
 		},
 		PushFn:                pipeline.ProductionPushFn,
-		CreateDraftPRFn:       pipeline.ProductionCreateDraftPRFn,
+		CreatePRFn:            pipeline.ProductionCreatePRFn,
+		FollowPullRequests:    func() bool { return settingsSvc.Bool("git.followPullRequests") },
 		ResolveSpawner:        resolveFn,
 		ResolveAdditionalDirs: resolveAdditionalDirs(folderRepo),
 		// InjectMemory is a bound method value, not a function reference: it

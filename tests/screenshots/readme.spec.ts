@@ -89,7 +89,7 @@ test.describe('README screenshots', () => {
     await assertNoNetworkLeaks(guard)
   })
 
-  test('agent detail — Fleet side panel with transcript and tools', async ({ page, baseURL }) => {
+  test('agent detail — a session in Fleet with its transcript', async ({ page, baseURL }) => {
     const guard = installNetworkGuard(page, new URL(baseURL!).origin)
     await installDemoRoutes(page)
     // This screenshot's Fleet shows exactly one agent — the detail agent's

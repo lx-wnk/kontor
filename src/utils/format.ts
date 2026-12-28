@@ -1,7 +1,7 @@
 import type { ErrorState } from '../sdk.generated'
 import type { TokenUsage } from '../types'
 
-const MODEL_TRAILING_VERSION_RE = /-\d+$/
+const MODEL_RE = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/
 
 const ERROR_STATE_LABELS: Record<ErrorState, string> = {
   quota_exhausted: 'Quota exhausted',
@@ -103,7 +103,10 @@ export const formatDuration = formatUptime
 export function shortModel(model: string | null): string {
   if (!model)
     return '—'
-  return model.replace('claude-', '').replace(MODEL_TRAILING_VERSION_RE, m => ` ${m.slice(1)}`)
+  const m = MODEL_RE.exec(model)
+  if (!m)
+    return model.replace('claude-', '')
+  return `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}`
 }
 
 export function maskToken(token: string): string {

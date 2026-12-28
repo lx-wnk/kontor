@@ -1,29 +1,27 @@
 <script setup lang="ts">
 import type { SubAgent } from '@/types'
-import AppBadge from '@/components/ui/AppBadge.vue'
+import { computed } from 'vue'
+import { formatUptime } from '@/utils/format'
 
-defineProps<{ subagent: SubAgent }>()
+const props = defineProps<{ subagent: SubAgent }>()
 defineEmits<{ open: [subagent: SubAgent] }>()
+
+const state = computed(() => {
+  const time = formatUptime(props.subagent.durationSeconds)
+  return props.subagent.status === 'active' ? `Working for ${time}` : `Done after ${time}`
+})
 </script>
 
 <template>
   <button
     type="button"
-    class="w-full text-left p-2 rounded-md bg-app mb-1.5 hover:bg-raised transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+    class="flex w-full items-baseline gap-2 rounded-md px-2 py-1 text-left hover:bg-raised"
     :aria-label="`Open subagent ${subagent.id} transcript`"
     data-testid="subagent-open"
     @click="$emit('open', subagent)"
   >
-    <div class="flex items-center gap-2">
-      <AppBadge :variant="subagent.status" />
-      <span class="font-mono text-[0.6875rem] text-fg-mute">{{ subagent.id.substring(0, 16) }}</span>
-      <span aria-hidden="true" class="ml-auto text-[0.6875rem] text-fg-faint">›</span>
-    </div>
-    <div v-if="subagent.type !== 'unknown'" class="text-[0.6875rem] text-fg-mute mt-1 truncate">
-      {{ subagent.type }}
-    </div>
-    <div v-if="subagent.currentAction" class="text-[0.6875rem] text-fg-mute mt-0.5">
-      Last tool: {{ subagent.currentAction }}
-    </div>
+    <span class="mono-small shrink-0 text-fg-soft">{{ ['subagent', 'unknown'].includes(subagent.type) ? subagent.id.substring(0, 16) : subagent.type }}</span>
+    <span class="small min-w-0 flex-1 truncate text-fg-mute">{{ state }}<template v-if="subagent.currentAction">, last tool {{ subagent.currentAction }}</template></span>
+    <span aria-hidden="true" class="text-fg-mute">›</span>
   </button>
 </template>

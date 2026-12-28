@@ -12,6 +12,18 @@ export const STAGE_LABELS: Record<PipelineStage, string> = {
   on_hold: 'On Hold',
 }
 
+// The stages with their own spawner and model, in pipeline order; hand-kept parity
+// with Go validStageModelKeys (server/internal/api/tasks/pipeline_config_routes.go).
+export const AGENT_STAGES = ['backlog', 'plan_review', 'implementation', 'self_review', 'finalization'] as const
+export type AgentStage = typeof AGENT_STAGES[number]
+export const AGENT_STAGE_LABELS: Record<AgentStage, string> = {
+  backlog: 'Concept',
+  plan_review: 'Plan',
+  implementation: STAGE_LABELS.implementation,
+  self_review: STAGE_LABELS.self_review,
+  finalization: STAGE_LABELS.finalization,
+}
+
 export const STAGE_DESCRIPTIONS: Record<PipelineStage, string> = {
   ready: 'Task is ready to enter the pipeline',
   plan_review: 'Reviewing the generated execution plan before implementation',

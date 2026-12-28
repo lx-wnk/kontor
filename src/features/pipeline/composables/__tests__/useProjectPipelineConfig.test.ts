@@ -4,8 +4,8 @@ import { useProjectPipelineConfig } from '@/features/pipeline/composables/usePro
 
 function makeConfig(overrides: Partial<ProjectPipelineConfig> = {}): ProjectPipelineConfig {
   return {
-    stageModels: { implementation: 'sonnet', self_review: 'sonnet', finalization: 'sonnet' },
-    stageSpawners: { implementation: 's1', self_review: 's1', finalization: 's1' },
+    stageModels: { backlog: '', plan_review: '', implementation: 'sonnet', self_review: 'sonnet', finalization: 'sonnet' },
+    stageSpawners: { backlog: '', plan_review: '', implementation: 's1', self_review: 's1', finalization: 's1' },
     ...overrides,
   }
 }
@@ -68,7 +68,7 @@ describe('useProjectPipelineConfig.fetch', () => {
 
 describe('useProjectPipelineConfig.save', () => {
   it('pUTs the partial config and stores the returned full config', async () => {
-    const saved = makeConfig({ stageModels: { implementation: 'opus', self_review: 'sonnet', finalization: 'sonnet' } })
+    const saved = makeConfig({ stageModels: { backlog: '', plan_review: '', implementation: 'opus', self_review: 'sonnet', finalization: 'sonnet' } })
     vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => saved } as Response)
     const { config, save } = useProjectPipelineConfig()
 

@@ -8,7 +8,7 @@ import { useServerConfig } from '../../composables/useServerConfig'
 import { useSessions } from '../../composables/useSessions'
 import { errorMessage } from '../../utils/errorMessage'
 import { buildMcpAddCommand } from '../../utils/mcpCommand'
-import ProjectSuggestions from '../ProjectSuggestions.vue'
+import AddProjectsDialog from '../AddProjectsDialog.vue'
 import ChannelScriptCallout from '../shell/ChannelScriptCallout.vue'
 import AppButton from '../ui/AppButton.vue'
 import AppModal from '../ui/AppModal.vue'
@@ -28,6 +28,7 @@ const { projects, refetch: loadProjects } = useProjects({ autoStart: false })
 type StepId = 'cli' | 'mcp' | 'projects' | 'session'
 const skipped = ref<Set<StepId>>(new Set())
 const sessionConnected = ref(false)
+const addingProjects = ref(false)
 
 const controllableSessions = computed(() => sessions.value.filter(s => !s.isRunning))
 
@@ -262,12 +263,13 @@ async function finish() {
                 Skipped. Add them later under Settings › Agents › Projects.
               </p>
               <template v-else-if="currentStep === 2">
-                <ProjectSuggestions>
-                  <p class="small">
-                    No folders found in your Claude sessions. Add projects later under Settings › Agents › Projects.
-                  </p>
-                </ProjectSuggestions>
+                <p class="small">
+                  Pick the folders your agents work in, from your past Claude sessions or any other.
+                </p>
                 <div class="wiz-actions">
+                  <AppButton data-testid="onboarding-add-projects" variant="primary" @click="addingProjects = true">
+                    Add projects…
+                  </AppButton>
                   <AppButton data-testid="onboarding-skip-projects" variant="ghost" @click="skipStep('projects')">
                     Skip
                   </AppButton>
@@ -353,6 +355,7 @@ async function finish() {
       </footer>
     </div>
   </AppModal>
+  <AddProjectsDialog v-if="addingProjects" @close="addingProjects = false" />
 </template>
 
 <style scoped>

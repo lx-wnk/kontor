@@ -35,6 +35,9 @@ func desktopCommand(linux bool, title, body string) (string, []string) {
 
 // DesktopUnavailable says why this machine cannot show a notification, "" when it can.
 func DesktopUnavailable() string {
+	if n := native.Load(); n != nil {
+		return n.unavailable()
+	}
 	command, _ := desktopCommand(platform.IsLinux, "", "")
 	if _, err := exec.LookPath(command); err != nil {
 		return command + " is not installed on the computer Kontor runs on."
@@ -43,6 +46,12 @@ func DesktopUnavailable() string {
 		return "Kontor runs without a desktop session, for example in Docker or on a server."
 	}
 	return ""
+}
+
+// DesktopReachable is false where no notification can be shown at all. A refused
+// permission does not count: the user can lift it at any time, and nothing tells Kontor.
+func DesktopReachable() bool {
+	return native.Load() != nil || DesktopUnavailable() == ""
 }
 
 func hasSessionBus() bool {
@@ -59,11 +68,14 @@ func hasSessionBus() bool {
 
 // SendDesktop shows m on the computer the server runs on.
 func SendDesktop(ctx context.Context, m Message) error {
+	ctx, cancel := context.WithTimeout(ctx, desktopTimeout)
+	defer cancel()
+	if n := native.Load(); n != nil {
+		return n.send(ctx, m)
+	}
 	if reason := DesktopUnavailable(); reason != "" {
 		return errors.New(reason)
 	}
-	ctx, cancel := context.WithTimeout(ctx, desktopTimeout)
-	defer cancel()
 	command, args := desktopCommand(platform.IsLinux, "Kontor: "+m.Title, m.Body)
 	out, err := exec.CommandContext(ctx, command, args...).CombinedOutput() // #nosec G204 -- constant command, text only in argv, no shell
 	if err != nil {

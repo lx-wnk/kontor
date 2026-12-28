@@ -18,9 +18,12 @@ While *Something needs you* is on and no browser is open, Kontor looks for agent
 
 ## Where
 
-- **On this computer** uses `osascript` on macOS and `notify-send` (package `libnotify-bin` on Debian and Ubuntu) on Linux. It
-  appears on the computer Kontor runs on. It is not available in Docker or without a desktop session. A click does not open
-  Kontor: Linux closes the notification, macOS may open Script Editor.
+- **On this computer** appears on the computer Kontor runs on. It is not available in Docker or without a desktop session.
+  - The macOS app shows it under its own name and icon, and a click brings Kontor to the front. macOS asks for permission
+    when the first notification is sent, so press *Send a test* once. If you refused, allow it under System Settings ›
+    Notifications › Kontor.
+  - `kontor serve` uses `osascript` on macOS and `notify-send` (package `libnotify-bin` on Debian and Ubuntu) on Linux. A
+    click does not open Kontor: Linux closes the notification, macOS may open Script Editor.
 - **In this browser** uses Web Push and is set per browser. The browser must be running; a click opens Kontor. The desktop
   app cannot receive it, use *On this computer* there.
 - **Webhook** posts JSON to a URL of yours.

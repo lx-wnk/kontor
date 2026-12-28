@@ -26,6 +26,15 @@ describe('appShell', () => {
     expect(dock.element.parentElement?.previousElementSibling?.contains(w.get('#main-content').element)).toBe(true)
   })
 
+  it('puts the cover over the page, which stays mounted but unseen', async () => {
+    const w = mount(AppShell, { slots: { default: '<p>PAGE</p>', cover: '<p>COVER</p>' } })
+    expect(w.get('#main-content').text()).toBe('PAGE')
+    await w.setProps({ covered: true })
+    expect(w.findAll('#main-content').map(m => m.text())).toEqual(['COVER'])
+    expect(w.findAll('main')[0].text()).toBe('PAGE')
+    expect(w.findAll('main')[0].classes()).toContain('invisible')
+  })
+
   it('has a skip-to-content link targeting #main-content', () => {
     const w = mount(AppShell)
     const link = w.find('a[href="#main-content"]')

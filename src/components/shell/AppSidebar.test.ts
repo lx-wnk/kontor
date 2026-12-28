@@ -177,54 +177,18 @@ describe('appSidebar', () => {
     expect(w.get('[data-testid="sidebar-brand"] .k-dot').classes()).toEqual(['k-dot'])
   })
 
-  it('the rule is the visible one when collapsed', async () => {
-    const { AppSidebar } = await load()
-    const w = mount(AppSidebar, { props })
-    // Four groups (three core, one of pages), so three rules — always in the DOM, crossfaded against the
-    // caption inside the same reserved box so nothing resizes on expansion.
-    const dividers = w.findAll('[data-testid="nav-group-divider"]')
-    expect(dividers).toHaveLength(3)
-    for (const divider of dividers)
-      expect(divider.classes()).toContain('opacity-100')
-
-    const captions = w.findAll('[data-testid="nav-group-slot"] span').filter(s => s.text() === 'Monitor')
-    expect(captions).toHaveLength(1)
-    expect(captions[0]!.classes()).toContain('opacity-0')
-  })
-
-  // Expanding must not change how many rows sit above any nav item. The caption
-  // used to render only when expanded, so hovering inserted three rows and slid
-  // every item down by a different amount per group — the pointer was already
-  // travelling toward an icon and landed on its neighbour.
-  it('reserves the group caption row in both states, so nothing slides', async () => {
+  it('names the groups only while pinned; the rail and its hover expansion are laid out the same', async () => {
     const { AppSidebar, useSidebar } = await load()
-
-    const collapsed = mount(AppSidebar, { props })
-    const collapsedSlots = collapsed.findAll('[data-testid="nav-group-slot"]').length
-    expect(collapsedSlots).toBeGreaterThan(0)
-
-    useSidebar().togglePinned()
-    const expanded = mount(AppSidebar, { props })
-    expect(expanded.findAll('[data-testid="nav-group-slot"]')).toHaveLength(collapsedSlots)
-
-    // Same box, same height class, whichever state it is in.
-    for (const slot of [...collapsed.findAll('[data-testid="nav-group-slot"]'), ...expanded.findAll('[data-testid="nav-group-slot"]')])
-      expect(slot.classes()).toContain('h-8')
-  })
-
-  it('the caption is the visible one once the rules are back to hairlines', async () => {
-    const { AppSidebar, useSidebar } = await load()
-    useSidebar().togglePinned()
     const w = mount(AppSidebar, { props })
-    // Still in the DOM (crossfade, not removal) — just faded out.
-    const dividers = w.findAll('[data-testid="nav-group-divider"]')
-    expect(dividers).toHaveLength(3)
-    for (const divider of dividers)
-      expect(divider.classes()).toContain('opacity-0')
-
-    const captions = w.findAll('[data-testid="nav-group-slot"] span').filter(s => s.text() === 'Monitor')
-    expect(captions).toHaveLength(1)
-    expect(captions[0]!.classes()).toContain('opacity-100')
+    const layout = () => [w.findAll('[data-testid="nav-group-caption"]').length, w.findAll('[data-testid="nav-group-divider"]').length]
+    // Three groups and the pages; nothing stands above the first one.
+    expect(layout()).toEqual([0, 3])
+    await w.get('nav').trigger('mouseenter')
+    expect(layout()).toEqual([0, 3])
+    useSidebar().togglePinned()
+    await nextTick()
+    expect(layout()).toEqual([4, 0])
+    expect(w.get('[data-testid="nav-group-caption"]').text()).toBe('Monitor')
   })
 
   it('keeps the rail at icon width while the hovered nav floats over the content', async () => {

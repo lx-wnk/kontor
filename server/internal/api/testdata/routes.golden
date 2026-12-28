@@ -175,6 +175,7 @@ POST /api/permission-requests/bulk-resolve
 POST /api/plugins/{id}/proxy/*
 POST /api/plugins/{id}/{action}
 POST /api/projects
+POST /api/projects/choose-folders
 POST /api/projects/{id}/folders
 POST /api/refine/{taskId}/concept
 POST /api/refine/{taskId}/confirm

@@ -17,7 +17,7 @@ Bearer token (`Authorization: Bearer mcp_<hex>`). Tokens are never stored — on
 - `server/mcp/mcpServer.ts` — `buildMcpServer(orchestrator, scopes, broadcast)` — all tool registrations
 - `server/mcp/mcpRouter.ts` — `createMcpRouter` — thin Express router that creates a transport per request
 - `server/routes/apiKeyRoutes.ts` — REST CRUD for API keys (`GET/POST/DELETE /api/settings/api-keys`)
-- `src/components/ApiKeySettings.vue` — UI for creating/revoking keys
+- `src/features/settings/components/ApiKeysPanel.vue` — UI for creating/revoking keys
 
 ## Layering
 

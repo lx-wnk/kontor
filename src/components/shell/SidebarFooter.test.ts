@@ -7,6 +7,7 @@ const base = {
   theme: 'dark' as const,
   canInstall: false,
   historyActive: false,
+  settingsActive: false,
 }
 
 describe('sidebarFooter', () => {

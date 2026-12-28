@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { Project, Spawner } from '../types'
 import { computed, ref, watch } from 'vue'
-import { createProjectWithFolder } from '../composables/projectSuggestions'
+import { createProjectWithFolders } from '../composables/projectSuggestions'
 import { toast } from '../composables/useToast'
 import { errorMessage } from '../utils/errorMessage'
 import { derivedSlugHint } from '../utils/slugHint'
 import { MAX_DESCRIPTION_CHARS, MAX_PROJECT_NAME_CHARS, slugFollowingName } from '../utils/validation'
+import ChooseFolders from './ChooseFolders.vue'
 import AppButton from './ui/AppButton.vue'
 import AppSelect from './ui/AppSelect.vue'
 
@@ -36,6 +37,11 @@ watch(defaultClaudeSpawner, (v) => {
   if (v && !defaultSpawnerId.value)
     defaultSpawnerId.value = v.id
 }, { immediate: true })
+
+function onChosen([chosen]: string[]): void {
+  path.value = chosen
+  name.value ||= chosen.split('/').at(-1) ?? ''
+}
 
 function onSlugInput(e: Event): void {
   slugTouched.value = (e.target as HTMLInputElement).value.length > 0
@@ -68,7 +74,7 @@ async function submit(): Promise<void> {
   }
 
   try {
-    emit('created', await createProjectWithFolder(projectInput, path.value.trim()))
+    emit('created', await createProjectWithFolders(projectInput, [path.value.trim()]))
   }
   catch (e) {
     toast.error(errorMessage(e))
@@ -107,6 +113,7 @@ async function submit(): Promise<void> {
           placeholder="/home/me/projects/my-project"
           :class="inputClass"
         >
+        <ChooseFolders single class="mt-2" @chosen="onChosen" />
       </div>
       <div class="mb-2">
         <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-slug">Slug *</label>

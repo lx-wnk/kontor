@@ -1,4 +1,4 @@
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, shallowRef, watch } from 'vue'
 import { readErrorMessage } from '@/utils/errorMessage'
 
 // Mirrors grantResponse and capabilityResponse in
@@ -65,7 +65,12 @@ export interface CreateGrantInput {
   reason: string
 }
 
+// The last change, so the other panels that list grants load them again.
+const lastChange = shallowRef<{ by: symbol } | null>(null)
+
 export function useGrants() {
+  const me = Symbol('useGrants')
+  let filter: string | undefined
   const grants = ref<Grant[]>([])
   const capabilities = ref<Capability[]>([])
   const loading = ref(true)
@@ -79,6 +84,7 @@ export function useGrants() {
   }
 
   async function fetchGrants(capabilityFilter?: string): Promise<void> {
+    filter = capabilityFilter
     loading.value = true
     error.value = null
     try {
@@ -106,6 +112,7 @@ export function useGrants() {
       throw new Error(await readErrorMessage(res, 'Failed to create grant'))
     const grant = await res.json() as Grant
     grants.value.unshift(grant)
+    lastChange.value = { by: me }
     return grant
   }
 
@@ -115,8 +122,14 @@ export function useGrants() {
     const res = await fetch(`/api/grants/${id}`, { method: 'DELETE' })
     if (!res.ok)
       throw new Error(await readErrorMessage(res, 'Failed to revoke grant'))
+    lastChange.value = { by: me }
     await fetchGrants(capabilityFilter)
   }
+
+  watch(lastChange, (change) => {
+    if (change && change.by !== me)
+      void fetchGrants(filter)
+  })
 
   onMounted(() => {
     void fetchCapabilities()

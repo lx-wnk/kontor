@@ -360,11 +360,15 @@ type OrchestratorOptions struct {
 	// ProductionPushFn; tests inject a stub. When nil, push is skipped.
 	PushFn func(ctx context.Context, task *ent.Task) error
 
-	// CreateDraftPRFn creates a draft PR for the task branch against the given
+	// CreatePRFn creates a PR for the task branch against the given
 	// base. Returns the PR number and URL. Production wires
-	// ProductionCreateDraftPRFn; tests inject a stub. When nil, PR creation is
+	// ProductionCreatePRFn; tests inject a stub. When nil, PR creation is
 	// skipped.
-	CreateDraftPRFn func(ctx context.Context, worktreePath, branch, base, title, prBody string) (prNumber int, prURL string, err error)
+	CreatePRFn func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (prNumber int, prURL string, err error)
+
+	// FollowPullRequests reports whether finished tasks go back to their agent for
+	// what comes up on their pull request. Asked on every pass; nil means no.
+	FollowPullRequests func() bool
 
 	// ResolveSpawner returns the effective DB spawner row for a task right
 	// before the native Claude path is taken. When nil, stage handlers spawn

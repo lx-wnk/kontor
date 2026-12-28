@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"syscall"
 	"time"
 )
@@ -149,10 +150,28 @@ func Execute(mode Mode, r Restarter) {
 	}
 }
 
+// reopenScript waits for process $1 to end and opens app $3 with $2. The
+// second try is for a macOS that still lists the ended app as running.
+const reopenScript = `while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; "$2" "$3" || { sleep 2; "$2" "$3"; }`
+
+// OpenAfterExit starts a helper that opens the macOS app bundle once this
+// process has ended. A new app cannot be started by re-exec: macOS would go on
+// treating the process as the app it launched before.
+func OpenAfterExit(bundle string) error {
+	return reopen(os.Getpid(), "/usr/bin/open", bundle)
+}
+
+func reopen(pid int, open, bundle string) error {
+	cmd := exec.Command("/bin/sh", "-c", reopenScript, "sh", strconv.Itoa(pid), open, bundle) // #nosec G204 -- constant script, values only as its arguments
+	// A session of its own: launchd ends the process group of an app that quits.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	return cmd.Start()
+}
+
 // Controller carries the restart signal from the HTTP handler to the run-loop
 // and records the configured mode.
 type Controller struct {
-	ch   chan struct{}
+	ch   chan Mode
 	mode Mode
 }
 
@@ -161,19 +180,25 @@ func NewController(mode string) *Controller {
 	if m != ModeExit {
 		m = ModeReexec
 	}
-	return &Controller{ch: make(chan struct{}, 1), mode: m}
+	return &Controller{ch: make(chan Mode, 1), mode: m}
 }
 
 // Trigger requests a restart; non-blocking and coalescing (buffered size 1).
-func (c *Controller) Trigger() {
+func (c *Controller) Trigger() { c.send(c.mode) }
+
+// TriggerExit requests an exit whatever mode is configured, for a caller that
+// arranged for the next start itself.
+func (c *Controller) TriggerExit() { c.send(ModeExit) }
+
+func (c *Controller) send(m Mode) {
 	select {
-	case c.ch <- struct{}{}:
+	case c.ch <- m:
 	default:
 	}
 }
 
-// C is the receive end the run-loop selects on.
-func (c *Controller) C() <-chan struct{} { return c.ch }
+// C is the receive end the run-loop selects on; it yields how to relaunch.
+func (c *Controller) C() <-chan Mode { return c.ch }
 
-// Mode is the configured relaunch mode (for the 202 response + Execute).
+// Mode is the configured relaunch mode (for the 202 response).
 func (c *Controller) Mode() Mode { return c.mode }

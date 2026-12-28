@@ -28,6 +28,24 @@ describe('renderMarkdown', () => {
       expect(html).toContain('<code>')
     })
 
+    it('draws a line of dashes as a rule, never as code', () => {
+      const insight = renderMarkdown('`★ Insight ─────────────`\nText\n`─────────────────────`\nMore')
+      expect(insight).not.toContain('<code>')
+      expect(insight).toContain('<strong>★ Insight</strong>')
+      expect(insight).toMatch(/Text<\/p>\s*<hr>\s*<p>More/)
+      expect(renderMarkdown('- a\n- b\n`─────────────`')).not.toContain('<code>')
+      expect(renderMarkdown('Text\n\n    ----------\n\nMore')).toBe('<p>Text</p>\n<hr>\n<p>More</p>\n')
+      expect(renderMarkdown('One\n─────────\nTwo')).toBe('<p>One</p>\n<hr>\n<p>Two</p>\n')
+    })
+
+    it('keeps headings, fenced code and tables that contain dashes', () => {
+      expect(renderMarkdown('Title\n---')).toMatch(/<h2[^>]*>Title<\/h2>/)
+      expect(renderMarkdown('```\n-----\n```')).toContain('<pre><code>-----')
+      expect(renderMarkdown('`a ---`')).toContain('<code>a ---</code>')
+      expect(renderMarkdown('| a | b |\n|---|---|\n| 1 | 2 |')).toContain('<table>')
+      expect(renderMarkdown('`<b> ─────`')).toContain('<strong>&lt;b&gt;</strong>')
+    })
+
     it('converts single newlines to <br> (breaks: true)', () => {
       expect(renderMarkdown('line one\nline two')).toContain('<br>')
     })
@@ -78,6 +96,16 @@ describe('renderMarkdown', () => {
       const html = renderMarkdown('<iframe src="https://evil.example"></iframe>')
       expect(html).not.toContain('<iframe')
     })
+  })
+
+  it('ends a paragraph at a rule and looks for one no further than the paragraph', () => {
+    expect(renderMarkdown('text\n`─────`\nmore')).toMatch(/<p>text<\/p>\s*<hr>\s*<p>more<\/p>/)
+    expect(renderMarkdown('one\n\ntwo\n─────')).toMatch(/<p>one<\/p>\s*<p>two<\/p>\s*<hr>/)
+  })
+
+  it('opens links to other sites outside Kontor', () => {
+    expect(renderMarkdown('[a](https://example.com)')).toContain('target="_blank" rel="noopener noreferrer"')
+    expect(renderMarkdown('[a](#heading)')).not.toContain('target=')
   })
 
   it('returns an empty string for empty input', () => {

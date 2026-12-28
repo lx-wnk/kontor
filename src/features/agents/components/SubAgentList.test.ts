@@ -21,71 +21,32 @@ describe('subAgentList', () => {
   const completedAgents = Array.from({ length: 8 }, (_, i) => makeSubagent(`completed-${i}`, 'completed'))
   const longList = [...activeAgents, ...completedAgents]
 
-  it('shows active subagents without interaction and collapses completed ones behind a closed disclosure', () => {
+  it('is one folded line that says how many there are and how many work', () => {
     const w = mount(SubAgentList, { props: { subagents: longList } })
-
-    expect(w.text()).toContain('2 active of 10')
-
-    const details = w.get('details')
-    expect(details.element.open).toBe(false)
-
-    const openButtons = w.findAll('[data-testid="subagent-open"]')
-    expect(openButtons).toHaveLength(10)
-    for (const sa of activeAgents) {
-      expect(details.element.contains(w.get(`[aria-label="Open subagent ${sa.id} transcript"]`).element)).toBe(false)
-    }
-  })
-
-  it('reveals completed subagents when the disclosure is opened', async () => {
-    const w = mount(SubAgentList, { props: { subagents: longList } })
-    const details = w.get('details')
-    expect(details.element.open).toBe(false)
-
-    await w.get('[data-testid="subagent-completed-summary"]').trigger('click')
-    expect(details.element.open).toBe(true)
-  })
-
-  it('emits open from a row inside the collapsed completed section', async () => {
-    const w = mount(SubAgentList, { props: { subagents: longList } })
-    const target = completedAgents[0]
-
-    await w.get(`[aria-label="Open subagent ${target.id} transcript"]`).trigger('click')
-
-    expect(w.emitted('open')?.[0]).toEqual([target])
-  })
-
-  it('leaves the disclosure open by default when completed count is at or below the threshold', () => {
-    const shortList = [...activeAgents, makeSubagent('completed-only', 'completed')]
-    const w = mount(SubAgentList, { props: { subagents: shortList } })
-
-    expect(w.get('details').element.open).toBe(true)
-  })
-
-  it('scopes its own scroll instead of expanding into the shared modal region', () => {
-    const w = mount(SubAgentList, { props: { subagents: longList } })
-    const scroll = w.get('[data-testid="subagent-scroll"]')
-    expect(scroll.classes()).toContain('overflow-y-auto')
-    expect(scroll.classes()).toContain('overflow-x-hidden')
-    expect(scroll.classes().some(c => c.startsWith('max-h-'))).toBe(true)
-  })
-
-  // SSE re-renders the modal every few seconds with a fresh subagents array.
-  // A plain `:open="completedCount <= threshold"` binding is a one-way patch:
-  // once a later render flips the computed default, Vue force-writes the
-  // <details> attribute and discards whatever the user set natively via
-  // clicking <summary>. This pins the fix (a local override ref) in place.
-  it('keeps a user-closed disclosure closed across prop updates that flip the auto-collapse default', async () => {
-    const belowThreshold = [...activeAgents, makeSubagent('completed-only', 'completed')]
-    const w = mount(SubAgentList, { props: { subagents: belowThreshold } })
-    expect(w.get('details').element.open).toBe(true)
-
-    await w.get('[data-testid="subagent-completed-summary"]').trigger('click')
+    expect(w.findAll('details')).toHaveLength(1)
     expect(w.get('details').element.open).toBe(false)
+    expect(w.get('summary').text()).toContain('10 subagents')
+    expect(w.get('[data-testid="subagents-state"]').text()).toBe('2 working')
+    expect(w.findAll('[data-testid="subagent-open"]')).toHaveLength(10)
+  })
 
+  it('reads as done once none works any more', () => {
+    const w = mount(SubAgentList, { props: { subagents: [completedAgents[0]] } })
+    expect(w.get('summary').text()).toContain('1 subagent')
+    expect(w.get('[data-testid="subagents-state"]').text()).toBe('Done')
+  })
+
+  it('emits open from a row', async () => {
+    const w = mount(SubAgentList, { props: { subagents: longList } })
+    await w.get(`[aria-label="Open subagent ${completedAgents[0].id} transcript"]`).trigger('click')
+    expect(w.emitted('open')?.[0]).toEqual([completedAgents[0]])
+  })
+
+  // Live updates bring a fresh array every few seconds; they must not fold back what the reader opened.
+  it('stays open across updates', async () => {
+    const w = mount(SubAgentList, { props: { subagents: activeAgents } })
+    w.get('details').element.open = true
     await w.setProps({ subagents: longList })
-    expect(w.get('details').element.open).toBe(false)
-
-    await w.setProps({ subagents: belowThreshold })
-    expect(w.get('details').element.open).toBe(false)
+    expect(w.get('details').element.open).toBe(true)
   })
 })
