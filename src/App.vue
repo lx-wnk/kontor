@@ -38,7 +38,7 @@ import { useUsage } from './composables/useUsage'
 import { useUser } from './composables/useUser'
 import { pageIdOf, resolveView, useViewState } from './composables/useViewState'
 import { agentOutcome, markOutcomeSeen, markSeen, NeedsYouQueue, rankNextThings, useAttentionMarks, useNeedsYouTriage, visibleNextThings } from './features/mission'
-import { offerHooksUpdate } from './features/settings'
+import { offerHooksUpdate, useUpdate } from './features/settings'
 import { failedWidgets, HUB_WIDGET, useWorkspace, watchExternalChanges, ZENTRALE_PAGE_ID } from './features/workspace'
 import { isOwnWindow } from './utils/desktopShell'
 import { formatCost } from './utils/format'
@@ -82,6 +82,8 @@ const EditGateModal = defineAsyncComponent(() => import('./components/EditGateMo
 const OnboardingFlow = defineAsyncComponent(() => import('./components/onboarding/OnboardingFlow.vue'))
 // The settings panel and its tabs are the largest module reachable from the entry chunk — load on demand.
 const SettingsView = defineAsyncComponent(() => import('@/features/settings/SettingsView.vue'))
+const UpdateDialog = defineAsyncComponent(() => import('@/features/settings/components/UpdateDialog.vue'))
+const { dialogOpen: showUpdate } = useUpdate()
 
 const { user, authEnabled, loaded, loadUser } = useUser()
 const { loadServerConfig } = useServerConfig()
@@ -629,6 +631,7 @@ onMounted(() => usageComposable.start())
         <BacklogForm @created-and-refine="onCreateTaskAndRefine" />
       </div>
     </AppModal>
+    <UpdateDialog v-if="showUpdate" />
     <OnboardingFlow :open="showOnboarding" @close="hideOnboardingFlow" @spawned="selectAgentWhenAvailable" />
     <EditGateModal />
     <ServerReconnectOverlay />

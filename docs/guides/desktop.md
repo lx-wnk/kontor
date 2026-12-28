@@ -55,6 +55,15 @@ the app that handles them. `file:` links never open.
 [Notifications](notifications.md#where) *On this computer* carry Kontor's name and icon. The binary without a bundle
 (`task desktop:run`) uses `osascript` instead, because macOS shows notifications only for an app bundle.
 
+## Updates
+
+The app updates itself from the dialog described under [Updating](install.md#updating)
+(`server/internal/update/app.go`). It unpacks the release zip into a hidden `.kontor-update-*` folder next to
+the app, runs `codesign --verify --deep --strict` with the designated requirement of the running app
+(`codesign -d -r-`), and swaps the two by renaming; if that fails, the old app is put back. Then the
+server shuts down, the app ends, and a small helper opens the new one. An ad-hoc signed build names no
+certificate, so it cannot update itself.
+
 ## Manual smoke checklist
 
 Real Mac:
@@ -66,3 +75,4 @@ Real Mac:
 5. After entering and leaving fullscreen, the window still cannot shrink below the minimum size.
 6. A GitHub link opens in the default browser, and the window keeps its page.
 7. In the `.app`, *Send a test* under Settings › General › Notifications asks for permission once, then shows Kontor's icon, also while the window is in front. After switching it off in System Settings, a test fails with a sentence that names that page.
+8. A signed older `.app` in `/Applications` updates itself: *Update and restart* ends the app and opens the new version once, without a permission prompt or an "app is damaged" message, and `/Applications` holds no `.kontor-update-*` folder.

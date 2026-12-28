@@ -5,7 +5,7 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Each release's GitHub notes, and the "What's new" text in Settings › Updates, are
+Each release's GitHub notes, and the "What is new" text in the update dialog, are
 its section of this file: `scripts/release-prepare.sh VERSION` turns `[Unreleased]`
 into that section, and the release workflow refuses a tag that has none. A release
 candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
@@ -46,6 +46,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Know-how searches the text of your notes,** not only their names, and shows the passage it found. New route: `GET /api/obsidian/search?q=`, behind the same `memory.read` gate.
 - **The Kontor session can be made larger.** Drag its left edge (or use the arrow keys on it) to set its width, or *Pop out* to work with it in a large window. *Open in window* does the same for a local session in Fleet.
 - **Kontor follows the pull request of a finished task.** Every five minutes it looks for failed checks and for comments and reviews of the repository's owner, members and collaborators, and sends the task back to its agent with them. After five rounds, or when the same commit keeps failing, the task needs you. Only where the pipeline may push; off with `git.followPullRequests`.
+- **Update without leaving Kontor.** The update badge and Settings › General › Updates open a dialog with what is new, *Skip this version*, *Later* and *Update and restart*. It shows the progress, can be cancelled until installing starts, says what the restart interrupts, and the page reloads by itself. **The signed macOS app now updates itself too;** it accepts only an app signed by the same developer. Where Kontor cannot replace itself, the dialog says why and what to do. New: `POST /api/update/cancel` and the setting `updates.skipped`; `POST /api/update/apply` now answers at once and `GET /api/update` reports the progress.
 - **Shortcuts:** `Cmd+,` opens the settings. In the Mac app and in an installed window, `Cmd+1` to `Cmd+8` open the pages in the order of the sidebar and `Cmd+9` the last one (`Ctrl` on Linux).
 - **Concept and plan have their own spawner and model** in the pipeline defaults and in each project, and a button moves one stage or all of them to the newest model of the series they have.
 - After an update that brings newer Claude Code hooks, Kontor offers to update the installed ones.
@@ -103,7 +104,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Fixed
 
-- The macOS app shows confirmations such as *Delete schedule?* again. It answered them with no by itself, so deleting a schedule, reverting a checkpoint and closing a dialog with unsaved changes did nothing.
+- The macOS app shows confirmations such as *Delete schedule?*. It used to answer them with no by itself, so deleting a schedule, reverting a checkpoint and closing a dialog with unsaved changes did nothing.
+- An update on a slow connection no longer fails after 30 seconds.
 - The first two models in *Cost per Day (stacked by model)* and in the Workflows charts have different colors again.
 - Finder and the Dock show the Kontor logo for the macOS app; its Info.plist named no icon file, so macOS fell back to the blank app icon.
 - The whole window no longer scrolls. Screen-reader-only content inside the main pane (for example the hidden data table under the Insights cost chart) took the window as its positioning frame, so it stretched the page below the shell and the sidebar, chart and status bar could be scrolled away over an empty band. The main pane now holds that content and only the panes scroll.

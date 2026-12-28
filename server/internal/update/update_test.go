@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -79,7 +80,7 @@ func archiveWith(t *testing.T, binary string) []byte {
 func fakeGitHub(t *testing.T, archive []byte, sum string) *httptest.Server {
 	name := fmt.Sprintf("kontor_0.2.0_%s_%s.tar.gz", runtime.GOOS, runtime.GOARCH)
 	var srv *httptest.Server
-	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/latest":
 			_ = json.NewEncoder(w).Encode(map[string]any{
@@ -107,6 +108,24 @@ func checkerFor(t *testing.T, srv *httptest.Server) (*Checker, string) {
 	return &Checker{current: "0.1.0", client: srv.Client(), url: srv.URL + "/latest", listURL: srv.URL + "/releases", exe: exe, now: time.Now}, exe
 }
 
+// applyNow runs an update to its end and returns what became of it: nil when
+// it was cancelled.
+func applyNow(t *testing.T, c *Checker) *Progress {
+	t.Helper()
+	if err := c.Start(func(context.Context) error { return nil }); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	<-c.finished
+	return c.currentProgress()
+}
+
+func wantFailed(t *testing.T, p *Progress, text string) {
+	t.Helper()
+	if p == nil || p.State != StateFailed || !strings.Contains(p.Error, text) {
+		t.Fatalf("progress = %+v, want failed with %q", p, text)
+	}
+}
+
 func TestStatusThenApplyReplacesTheBinary(t *testing.T) {
 	archive := archiveWith(t, "new binary")
 	h := sha256.Sum256(archive)
@@ -116,9 +135,12 @@ func TestStatusThenApplyReplacesTheBinary(t *testing.T) {
 	if !s.Available || s.Latest.Version != "0.2.0" || s.Method != MethodSelf || !strings.Contains(s.Latest.Notes, "Added") {
 		t.Fatalf("status = %+v", s)
 	}
-	v, err := c.Apply(context.Background())
-	if err != nil || v != "0.2.0" {
-		t.Fatalf("apply: %q %v", v, err)
+	p := applyNow(t, c)
+	if p.State != StateRestarting || p.Version != "0.2.0" || p.Done != int64(len(archive)) || p.Total != p.Done {
+		t.Fatalf("progress = %+v", p)
+	}
+	if err := c.Start(nil); err != ErrRunning {
+		t.Fatalf("a second update while the first restarts: %v", err)
 	}
 	if got, _ := os.ReadFile(exe); string(got) != "new binary" {
 		t.Fatalf("binary = %q", got)
@@ -128,9 +150,7 @@ func TestStatusThenApplyReplacesTheBinary(t *testing.T) {
 func TestApplyRefusesAnArchiveThatDoesNotMatchItsChecksum(t *testing.T) {
 	c, exe := checkerFor(t, fakeGitHub(t, archiveWith(t, "tampered"), strings.Repeat("a", 64)))
 	c.Status(context.Background(), false)
-	if _, err := c.Apply(context.Background()); err == nil || !strings.Contains(err.Error(), "sha256") {
-		t.Fatalf("err = %v", err)
-	}
+	wantFailed(t, applyNow(t, c), "sha256")
 	if got, _ := os.ReadFile(exe); string(got) != "old" {
 		t.Fatalf("binary was touched: %q", got)
 	}
@@ -145,9 +165,9 @@ func TestOnlyTheInstallerBinaryUpdatesItself(t *testing.T) {
 	if m, cmd := c.method(nil); m != MethodHomebrew || !strings.HasPrefix(cmd, "brew upgrade") {
 		t.Fatalf("homebrew: %s %q", m, cmd)
 	}
-	c.exe = "/Applications/Kontor.app/Contents/MacOS/kontor"
+	c.exe = "/src/bin/kontor-desktop"
 	if m, _ := c.method(nil); m != MethodManual {
-		t.Fatalf("desktop: %s", m)
+		t.Fatalf("source build: %s", m)
 	}
 	c.docker = true
 	if m, cmd := c.method(nil); m != MethodDocker || cmd != "docker pull ghcr.io/lx-wnk/kontor:latest" {
@@ -156,14 +176,14 @@ func TestOnlyTheInstallerBinaryUpdatesItself(t *testing.T) {
 	if _, cmd := c.method(&Release{Version: "0.4.0-rc.1", Prerelease: true}); cmd != "docker pull ghcr.io/lx-wnk/kontor:0.4.0-rc.1" {
 		t.Fatalf("docker, release candidate: %q", cmd)
 	}
-	if _, err := c.Apply(context.Background()); err != ErrNotApplicable {
+	if err := c.Start(nil); err != ErrNotApplicable {
 		t.Fatalf("apply on docker: %v", err)
 	}
 }
 
 func TestDisabledChecksAskNothingUntilForced(t *testing.T) {
 	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		calls++
 		_, _ = w.Write([]byte(`{"tag_name":"v0.1.0"}`))
 	}))
@@ -187,7 +207,7 @@ func TestDisabledChecksAskNothingUntilForced(t *testing.T) {
 // draft, a tag that is not a version, the stable release and two candidates.
 func channels(t *testing.T, list string) (*httptest.Server, *[]string) {
 	var calls []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls = append(calls, r.URL.Path)
 		switch r.URL.Path {
 		case "/latest":
@@ -288,7 +308,7 @@ func TestSwitchingTheChannelWithChecksOffDropsTheOtherChannelsRelease(t *testing
 	if s := c.Status(context.Background(), false); s.Latest != nil || s.Available || s.CheckedAt != "" || len(*calls) != 1 {
 		t.Fatalf("kept the candidate or asked with checks off: %+v calls=%v", s, *calls)
 	}
-	if _, err := c.Apply(context.Background()); err == nil {
+	if err := c.Start(nil); err == nil {
 		t.Fatal("applied a release from the other channel")
 	}
 }
@@ -298,7 +318,7 @@ func TestApplyInstallsAReleaseCandidate(t *testing.T) {
 	h := sha256.Sum256(archive)
 	name := fmt.Sprintf("kontor_0.4.0-rc.1_%s_%s.tar.gz", runtime.GOOS, runtime.GOARCH)
 	var srv *httptest.Server
-	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/releases":
 			_ = json.NewEncoder(w).Encode([]map[string]any{{
@@ -318,8 +338,8 @@ func TestApplyInstallsAReleaseCandidate(t *testing.T) {
 	c, exe := checkerFor(t, srv)
 	c.prerelease = func() bool { return true }
 	c.Status(context.Background(), false)
-	if v, err := c.Apply(context.Background()); err != nil || v != "0.4.0-rc.1" {
-		t.Fatalf("apply: %q %v", v, err)
+	if p := applyNow(t, c); p.State != StateRestarting || p.Version != "0.4.0-rc.1" {
+		t.Fatalf("progress = %+v", p)
 	}
 	if got, _ := os.ReadFile(exe); string(got) != "candidate" {
 		t.Fatalf("binary = %q", got)
@@ -327,7 +347,7 @@ func TestApplyInstallsAReleaseCandidate(t *testing.T) {
 }
 
 func TestStableChannelNeverOffersAReleaseCandidateTag(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		// A candidate whose GitHub prerelease flag was cleared by hand.
 		_, _ = w.Write([]byte(`{"tag_name":"v0.4.0-rc.1","prerelease":false}`))
 	}))
@@ -364,10 +384,117 @@ func TestApplyRefusesAReleaseFetchedForTheOtherChannel(t *testing.T) {
 		t.Fatalf("beta: %+v", s)
 	}
 	beta = false // switched, and no Status call in between
-	if _, err := c.Apply(context.Background()); err == nil || !strings.Contains(err.Error(), "no newer release known") {
+	if err := c.Start(nil); err == nil || !strings.Contains(err.Error(), "no newer release known") {
 		t.Fatalf("err = %v", err)
 	}
 	if got, _ := os.ReadFile(exe); string(got) != "old" {
 		t.Fatalf("binary was touched: %q", got)
+	}
+}
+
+func TestARefusedRestartSaysTheUpdateIsInstalled(t *testing.T) {
+	archive := archiveWith(t, "new binary")
+	h := sha256.Sum256(archive)
+	c, _ := checkerFor(t, fakeGitHub(t, archive, hex.EncodeToString(h[:])))
+	c.Status(context.Background(), false)
+	if err := c.Start(func(context.Context) error { return errors.New("auth plugin down") }); err != nil {
+		t.Fatal(err)
+	}
+	<-c.finished
+	wantFailed(t, c.currentProgress(), "installed 0.2.0, but restart refused: auth plugin down")
+}
+
+func TestCancelStopsTheDownloadAndLeavesNothingBehind(t *testing.T) {
+	name := fmt.Sprintf("kontor_0.2.0_%s_%s.tar.gz", runtime.GOOS, runtime.GOARCH)
+	var srv *httptest.Server
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/latest":
+			_ = json.NewEncoder(w).Encode(map[string]any{"tag_name": "v0.2.0", "assets": []map[string]string{
+				{"name": name, "browser_download_url": srv.URL + "/a"},
+				{"name": "checksums.txt", "browser_download_url": srv.URL + "/sums"},
+			}})
+		case "/sums":
+			fmt.Fprintf(w, "%s  %s\n", strings.Repeat("a", 64), name)
+		case "/a": // sends a first piece, then hangs
+			w.Header().Set("Content-Length", "1000")
+			_, _ = w.Write([]byte("0123456789"))
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("TMPDIR", t.TempDir())
+	c, exe := checkerFor(t, srv)
+	c.Status(context.Background(), false)
+	if c.Cancel() {
+		t.Fatal("cancelled an update that does not run")
+	}
+	if err := c.Start(func(context.Context) error { t.Error("restarted"); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		if p := c.Status(context.Background(), false).Progress; p != nil && p.Done == 10 && p.Total == 1000 && p.State == StateDownloading {
+			break
+		} else if time.Now().After(deadline) {
+			t.Fatalf("progress = %+v", p)
+		}
+	}
+	if !c.Cancel() {
+		t.Fatal("could not cancel the download")
+	}
+	if p := c.currentProgress(); p != nil {
+		t.Fatalf("progress after cancel = %+v", p)
+	}
+	for _, dir := range []string{os.Getenv("TMPDIR"), filepath.Dir(exe)} {
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			if e.Name() != "kontor" {
+				t.Errorf("left behind: %s", filepath.Join(dir, e.Name()))
+			}
+		}
+	}
+}
+
+func TestInstallingCannotBeCancelled(t *testing.T) {
+	c := &Checker{progress: &Progress{State: StateChecking}}
+	if err := c.beginInstall(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if c.Cancel() {
+		t.Fatal("cancelled while installing")
+	}
+	c.progress.State = StateChecking
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := c.beginInstall(ctx); err == nil || c.progress.State != StateChecking {
+		t.Fatalf("installs after a cancel: %v %+v", err, c.progress)
+	}
+}
+
+func TestOnlyHTTPSIsFetched(t *testing.T) {
+	c, _ := checkerFor(t, fakeGitHub(t, nil, ""))
+	if _, err := c.get(context.Background(), "http://example.invalid/a"); err == nil || !strings.Contains(err.Error(), "not https") {
+		t.Fatalf("err = %v", err)
+	}
+	srv := httptest.NewTLSServer(http.RedirectHandler("http://example.invalid/a", http.StatusFound))
+	t.Cleanup(srv.Close)
+	c.client = srv.Client()
+	c.client.CheckRedirect = httpsOnly
+	if _, err := c.get(context.Background(), srv.URL); err == nil || !strings.Contains(err.Error(), "refusing a redirect") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestASkippedVersionStaysAvailableUntilANewerOne(t *testing.T) {
+	c, _ := checkerFor(t, fakeGitHub(t, nil, ""))
+	skipped := "0.2.0"
+	c.skipped = func() string { return skipped }
+	if s := c.Status(context.Background(), false); !s.Skipped || !s.Available {
+		t.Fatalf("status = %+v", s)
+	}
+	skipped = "0.1.5"
+	if s := c.Status(context.Background(), false); s.Skipped {
+		t.Fatal("0.2.0 counts as skipped although 0.1.5 was")
 	}
 }

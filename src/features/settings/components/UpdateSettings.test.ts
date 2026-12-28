@@ -5,7 +5,7 @@ import { useSettings } from '../composables/useSettings'
 import { useUpdate } from '../composables/useUpdate'
 import UpdateSettings from './UpdateSettings.vue'
 
-const latest = { version: '0.2.0', prerelease: false, notes: '### Added\n- a thing', url: 'https://github.com/lx-wnk/kontor/releases/tag/v0.2.0', publishedAt: '' }
+const latest = { version: '0.2.0', prerelease: false, notes: '', url: 'https://github.com/lx-wnk/kontor/releases/tag/v0.2.0', publishedAt: '' }
 
 const beta = { key: 'updates.prerelease', type: 'bool', value: 'false', default: 'false', apply: 'live', category: 'updates' }
 
@@ -14,10 +14,7 @@ function serve(status: UpdateStatus, calls: string[] = [], afterSave?: UpdateSta
   vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? 'GET'} ${url}${init?.body ? ` ${init.body}` : ''}`)
     let body: unknown = saved && afterSave ? afterSave : status
-    if (url === '/api/update/apply') {
-      body = { status: 'restarting' }
-    }
-    else if (url === '/api/settings') {
+    if (url === '/api/settings') {
       body = [beta]
     }
     else if (url === '/api/settings/updates.prerelease') {
@@ -26,7 +23,7 @@ function serve(status: UpdateStatus, calls: string[] = [], afterSave?: UpdateSta
     }
     if (url === '/api/update' && failUpdate)
       return Promise.resolve(new Response('{"error":"down"}', { status: 500 }))
-    return Promise.resolve(new Response(JSON.stringify(body), { status: url === '/api/update/apply' ? 202 : 200 }))
+    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }))
   }))
 }
 
@@ -34,32 +31,30 @@ describe('updateSettings', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     useUpdate().status.value = null
+    useUpdate().dialogOpen.value = false
   })
 
-  it('updates an installer copy in place and shows what is new', async () => {
-    const calls: string[] = []
-    serve({ current: '0.1.0', enabled: true, available: true, method: 'self', latest }, calls)
+  it('says what is available and opens the update dialog', async () => {
+    serve({ current: '0.1.0', enabled: true, available: true, skipped: false, method: 'self', latest })
     const w = mount(UpdateSettings)
     await flushPromises()
     expect(w.get('[data-testid="update-state"]').text()).toContain('0.2.0 is available')
-    expect(w.text()).toContain('a thing')
-    await w.get('[data-testid="update-apply"]').trigger('click')
-    await flushPromises()
-    expect(calls).toContain('POST /api/update/apply')
+    await w.get('[data-testid="update-show"]').trigger('click')
+    expect(useUpdate().dialogOpen.value).toBe(true)
   })
 
-  it('gives a Homebrew copy the brew command instead of a button', async () => {
-    serve({ current: '0.1.0', enabled: true, available: true, method: 'homebrew', command: 'brew upgrade --cask lx-wnk/tap/kontor', latest })
+  it('offers no update dialog when nothing is new', async () => {
+    serve({ current: '0.2.0', enabled: true, available: false, skipped: false, method: 'self', latest })
     const w = mount(UpdateSettings)
     await flushPromises()
-    expect(w.find('[data-testid="update-apply"]').exists()).toBe(false)
-    expect(w.get('[data-testid="update-command"]').text()).toBe('brew upgrade --cask lx-wnk/tap/kontor')
+    expect(w.find('[data-testid="update-show"]').exists()).toBe(false)
+    expect(w.get('[data-testid="update-state"]').text()).toContain('This is the latest release')
   })
 
   it('labels a release candidate and lets you opt in to the beta channel', async () => {
     const calls: string[] = []
     const rc = { ...latest, version: '0.4.0-rc.1', prerelease: true }
-    serve({ current: '0.1.0', enabled: true, available: true, method: 'self', latest }, calls, { current: '0.1.0', enabled: true, available: true, method: 'self', latest: rc })
+    serve({ current: '0.1.0', enabled: true, available: true, skipped: false, method: 'self', latest }, calls, { current: '0.1.0', enabled: true, available: true, skipped: false, method: 'self', latest: rc })
     const w = mount(UpdateSettings)
     await flushPromises()
     expect(w.find('[data-testid="update-rc"]').exists()).toBe(false)
@@ -76,7 +71,7 @@ describe('updateSettings', () => {
   })
 
   it('shows the beta switch when the update status does not load', async () => {
-    serve({ current: '0.1.0', enabled: true, available: false, method: 'self' }, [], undefined, true)
+    serve({ current: '0.1.0', enabled: true, available: false, skipped: false, method: 'self' }, [], undefined, true)
     const w = mount(UpdateSettings)
     await flushPromises()
     expect(w.text()).toContain('Loading…')
@@ -86,7 +81,7 @@ describe('updateSettings', () => {
   it('refreshes the update status when the beta setting is saved elsewhere, e.g. Advanced › Raw keys', async () => {
     const calls: string[] = []
     const rc = { ...latest, version: '0.4.0-rc.1', prerelease: true }
-    serve({ current: '0.1.0', enabled: true, available: false, method: 'self', latest: { ...latest, version: '0.1.0' } }, calls, { current: '0.1.0', enabled: true, available: true, method: 'self', latest: rc })
+    serve({ current: '0.1.0', enabled: true, available: false, skipped: false, method: 'self', latest: { ...latest, version: '0.1.0' } }, calls, { current: '0.1.0', enabled: true, available: true, skipped: false, method: 'self', latest: rc })
     const w = mount(UpdateSettings)
     await flushPromises()
     expect(w.find('[data-testid="update-rc"]').exists()).toBe(false)

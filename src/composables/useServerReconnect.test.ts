@@ -57,6 +57,15 @@ describe('useServerReconnect', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
+  it('reloads on the first answer when the caller already saw the server down', async () => {
+    const reload = vi.fn()
+    vi.stubGlobal('location', { reload } as any)
+    ;(fetch as any).mockResolvedValue({ ok: true, status: 200 })
+    useServerReconnect().beginReconnect(true)
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
   it('stalls after STALL_THRESHOLD consecutive failures', async () => {
     ;(fetch as any).mockRejectedValue(new Error('down'))
     const { stalled, beginReconnect } = useServerReconnect()

@@ -149,13 +149,12 @@ func runComponents(runCtx context.Context, cancel context.CancelFunc, comps *Ser
 		})
 	}
 
-	restarting := false
+	var restartMode restart.Mode // empty: no restart was asked for
 	g.Go(func() error {
 		select {
 		case <-gCtx.Done():
 			return nil
-		case <-restartCtl.C():
-			restarting = true
+		case restartMode = <-restartCtl.C():
 			cancel() // cancel our own derived context → graceful shutdown of all g.Go members
 			return nil
 		}
@@ -163,9 +162,9 @@ func runComponents(runCtx context.Context, cancel context.CancelFunc, comps *Ser
 
 	err := g.Wait()
 	cleanup() // stop plugins etc. BEFORE any re-exec (deferred funcs won't run after Exec)
-	if restarting {
-		slog.Info("restart: relaunching", "mode", restartCtl.Mode())
-		restart.Execute(restartCtl.Mode(), restart.OSRestarter{})
+	if restartMode != "" {
+		slog.Info("restart: relaunching", "mode", restartMode)
+		restart.Execute(restartMode, restart.OSRestarter{})
 	}
 	return err
 }

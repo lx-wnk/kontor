@@ -128,6 +128,7 @@ var definitions = func() map[string]Definition {
 		{Key: "auth.mode", Type: TypeEnum, Enum: []string{"none", "plugin"}, Default: "none", Apply: ApplyRestart, Category: "auth"},
 		{Key: "updates.check", Type: TypeBool, Default: "true", Apply: ApplyLive, Category: "updates"},
 		{Key: "updates.prerelease", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "updates"},
+		{Key: "updates.skipped", Type: TypeString, Default: "", Apply: ApplyLive, Category: "updates"},
 		{Key: "git.allowPush", Type: TypeBool, Default: "false", Apply: ApplyRestart, Category: "git"},
 		{Key: "git.followPullRequests", Type: TypeBool, Default: "true", Apply: ApplyLive, Category: "git"},
 		{Key: "git.allowPull", Type: TypeBool, Default: "false", Apply: ApplyRestart, Category: "git"},

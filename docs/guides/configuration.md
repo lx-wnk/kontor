@@ -108,6 +108,7 @@ These keys live in the database `app_setting` table — the single source of tru
 | `features.preview` | bool | `false` | live |
 | `updates.check` | bool | `true` | live |
 | `updates.prerelease` | bool | `false` | live |
+| `updates.skipped` | string (a version) | — | live |
 | `usage.budget.session` | int | `0` | live |
 | `usage.budget.weekly` | int | `0` | live |
 | `usageGate.fiveHourPct` | int | `90` | live |

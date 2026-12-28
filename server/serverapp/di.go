@@ -1222,6 +1222,11 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	}
 
 	restartValidator := restart.NewAuthProviderValidator(pluginRegistry, activePluginIDs(pluginRepo), cfg.PluginDir)
+	updateChecker := update.New(version.Version,
+		func() bool { return settingsSvc.Bool("updates.check") },
+		func() bool { return settingsSvc.Bool("updates.prerelease") },
+		func() string { return settingsSvc.String("updates.skipped") },
+	)
 	routerDeps := api.RouterDeps{
 		Ctx:                    ctx,
 		Config:                 routerConfig,
@@ -1293,19 +1298,20 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 			restart.OSRestarter{},
 			restartCtl.Trigger,
 		),
-		UpdatesHandler: updates.New(
-			update.New(version.Version,
-				func() bool { return settingsSvc.Bool("updates.check") },
-				func() bool { return settingsSvc.Bool("updates.prerelease") },
-			),
-			func(ctx context.Context) error {
-				if err := restartValidator.Validate(ctx); err != nil {
+		UpdatesHandler: updates.New(updateChecker, func(ctx context.Context) error {
+			if err := restartValidator.Validate(ctx); err != nil {
+				return err
+			}
+			if app := updateChecker.App(); app != "" {
+				if err := restart.OpenAfterExit(app); err != nil {
 					return err
 				}
-				restartCtl.Trigger()
+				restartCtl.TriggerExit()
 				return nil
-			},
-		),
+			}
+			restartCtl.Trigger()
+			return nil
+		}),
 	}
 	router := api.NewRouter(routerDeps)
 	server := provideServer(cfg, settingsSvc, router, ln)

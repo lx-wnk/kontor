@@ -55,7 +55,7 @@ kontor serve
 
 Then run `kontor open` in a second terminal: it opens **http://127.0.0.1:13120** and lets that browser answer permission prompts. Any running Claude Code agents appear automatically.
 
-For Docker, manual binary download, and all options, see [Install guide](docs/guides/install.md). Kontor shows when a new release is out and updates itself where it can, see [Updating](docs/guides/install.md#updating). To try release candidates first, turn on **Beta: release candidates** in Settings › General › Updates, see [Beta: release candidates](docs/guides/install.md#beta-release-candidates).
+For Docker, manual binary download, and all options, see [Install guide](docs/guides/install.md). Kontor shows when a new release is out, what is new in it, and updates itself in one click where it can (the one-line install and the signed macOS app), see [Updating](docs/guides/install.md#updating). To try release candidates first, turn on **Beta: release candidates** in Settings › General › Updates, see [Beta: release candidates](docs/guides/install.md#beta-release-candidates).
 
 ### Develop from source
 

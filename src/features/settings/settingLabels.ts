@@ -5,6 +5,7 @@ export interface SettingLabel {
 
 export const PREVIEW_FEATURES_KEY = 'features.preview'
 export const PRERELEASE_KEY = 'updates.prerelease'
+export const SKIPPED_KEY = 'updates.skipped'
 
 export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   [PREVIEW_FEATURES_KEY]: {
@@ -18,6 +19,10 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   [PRERELEASE_KEY]: {
     label: 'Beta: release candidates',
     help: 'Offers release candidates before the final release. They may have bugs. Turn it off to get only full releases again.',
+  },
+  [SKIPPED_KEY]: {
+    label: 'Skipped version',
+    help: 'The version you chose to skip. Kontor does not announce it at the top; the next one it does.',
   },
   'git.followPullRequests': {
     label: 'Follow pull requests of finished tasks',
