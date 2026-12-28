@@ -20,6 +20,7 @@ type OutboundMailRepo interface {
 	ListByTask(ctx context.Context, taskID string) ([]*ent.OutboundMail, error)
 	ListPending(ctx context.Context) ([]*ent.OutboundMail, error)
 	Update(ctx context.Context, id string, input UpdateOutboundMailInput) (*ent.OutboundMail, error)
+	ClaimPending(ctx context.Context, id, newStatus, decidedBy string) (bool, error)
 }
 
 type CreateOutboundMailInput struct {
@@ -130,4 +131,18 @@ func (r *entOutboundMailRepo) Update(ctx context.Context, id string, in UpdateOu
 		return nil, fmt.Errorf("outboundmail.Update: %w", err)
 	}
 	return row, nil
+}
+
+func (r *entOutboundMailRepo) ClaimPending(ctx context.Context, id, newStatus, decidedBy string) (bool, error) {
+	now := time.Now()
+	n, err := r.client.OutboundMail.Update().
+		Where(outboundmail.ID(id), outboundmail.Status("pending")).
+		SetStatus(newStatus).
+		SetDecidedBy(decidedBy).
+		SetDecidedAt(now).
+		Save(ctx)
+	if err != nil {
+		return false, fmt.Errorf("outboundmail.ClaimPending: %w", err)
+	}
+	return n > 0, nil
 }

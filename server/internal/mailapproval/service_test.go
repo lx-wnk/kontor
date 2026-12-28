@@ -142,6 +142,16 @@ func (r *fakeMailRepo) ListPending(_ context.Context) ([]*ent.OutboundMail, erro
 	return out, nil
 }
 
+func (r *fakeMailRepo) ClaimPending(_ context.Context, id, newStatus, decidedBy string) (bool, error) {
+	row := r.find(id)
+	if row == nil || row.Status != StatusPending {
+		return false, nil
+	}
+	row.Status = newStatus
+	row.DecidedBy = &decidedBy
+	return true, nil
+}
+
 func (r *fakeMailRepo) Update(_ context.Context, id string, in repo.UpdateOutboundMailInput) (*ent.OutboundMail, error) {
 	row := r.find(id)
 	if row == nil {
@@ -818,9 +828,9 @@ func TestSweepTimedOut(t *testing.T) {
 			wantStatuses: []string{StatusSent},
 		},
 		{
-			name:         "no rows resumes with the empty prompt",
-			wantDone:     true,
-			wantPrompt:   "No outbound mail requests.",
+			name:         "no rows is not a mail run — skipped",
+			wantDone:     false,
+			wantPrompt:   "",
 			wantStatuses: nil,
 		},
 		{
@@ -860,6 +870,43 @@ func TestSweepTimedOut(t *testing.T) {
 			require.Equal(t, tc.wantStatuses, got)
 		})
 	}
+}
+
+// ── HasUndecidedMail ────────────────────────────────────────────────────────
+
+func TestHasUndecidedMail_NoRows(t *testing.T) {
+	f := newFixture()
+	has, err := f.svc.HasUndecidedMail(t.Context(), testRunID)
+	require.NoError(t, err)
+	require.False(t, has, "no rows means not a mail-approval run")
+}
+
+func TestHasUndecidedMail_AllTerminal(t *testing.T) {
+	f := newFixture()
+	f.mails.seed(ent.OutboundMail{Status: StatusSent})
+	f.mails.seed(ent.OutboundMail{Status: StatusRejected})
+
+	has, err := f.svc.HasUndecidedMail(t.Context(), testRunID)
+	require.NoError(t, err)
+	require.False(t, has)
+}
+
+func TestHasUndecidedMail_PendingReturnsTrue(t *testing.T) {
+	f := newFixture()
+	f.mails.seed(ent.OutboundMail{Status: StatusPending})
+
+	has, err := f.svc.HasUndecidedMail(t.Context(), testRunID)
+	require.NoError(t, err)
+	require.True(t, has)
+}
+
+func TestHasUndecidedMail_ApprovedInFlightReturnsTrue(t *testing.T) {
+	f := newFixture()
+	f.mails.seed(ent.OutboundMail{Status: StatusApproved})
+
+	has, err := f.svc.HasUndecidedMail(t.Context(), testRunID)
+	require.NoError(t, err)
+	require.True(t, has, "approved-in-flight is not terminal")
 }
 
 // ── ContentHash / IdempotencyKey ─────────────────────────────────────────────

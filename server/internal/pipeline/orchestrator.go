@@ -32,10 +32,10 @@ const (
 	defaultPollInterval        = 2 * time.Second
 	stageTimeoutKey            = "stageTimeoutSeconds"
 	defaultStageTimeoutSeconds = db.DefaultStageTimeoutSeconds
-	awaitingUserTimeoutKey        = "awaitingUserTimeoutSeconds"
-	defaultAwaitingUserTimeout    = 14400 // 4h
-	mailApprovalTimeoutKey        = "mailApprovalTimeoutSeconds"
-	defaultMailApprovalTimeout    = 259200 // 72h
+	awaitingUserTimeoutKey     = "awaitingUserTimeoutSeconds"
+	defaultAwaitingUserTimeout = 14400 // 4h
+	mailApprovalTimeoutKey     = "mailApprovalTimeoutSeconds"
+	defaultMailApprovalTimeout = 259200 // 72h
 	pendingStaleDuration       = 5 * time.Minute
 	maxReviewCyclesKey         = "maxReviewCycles"
 	defaultMaxReviewCycles     = 3
@@ -219,6 +219,12 @@ func NewOrchestrator(opts OrchestratorOptions) (*PipelineOrchestrator, error) {
 // separately from the orchestrator options.
 func (o *PipelineOrchestrator) SetMailApprovalSweepFn(fn func(ctx context.Context, stageRunID string, timeout time.Duration) (bool, string, error)) {
 	o.opts.MailApprovalSweepFn = fn
+}
+
+// SetHasPendingMailFn configures the pending-mail check used by
+// decideCompletedTransition. Called from DI alongside SetMailApprovalSweepFn.
+func (o *PipelineOrchestrator) SetHasPendingMailFn(fn func(ctx context.Context, stageRunID string) (bool, error)) {
+	o.opts.HasPendingMailFn = fn
 }
 
 // SetHandlerOverride replaces a stage handler — test seam only.

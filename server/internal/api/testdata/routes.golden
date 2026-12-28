@@ -59,6 +59,8 @@ GET /api/notifications/config
 GET /api/notifications/preferences
 GET /api/obsidian/graph
 GET /api/obsidian/status
+GET /api/outbound-mail
+GET /api/outbound-mail/{id}
 GET /api/pipeline/config
 GET /api/pipeline/recommendation
 GET /api/plugins
@@ -148,6 +150,9 @@ POST /api/memory/entries
 POST /api/memory/spaces
 POST /api/obsidian/index
 POST /api/obsidian/open
+POST /api/outbound-mail/request
+POST /api/outbound-mail/{id}/approve
+POST /api/outbound-mail/{id}/reject
 POST /api/permission-requests
 POST /api/permission-requests/bulk
 POST /api/permission-requests/bulk-resolve

@@ -29,7 +29,6 @@ import (
 	apianalytics "github.com/lx-wnk/kontor/server/internal/api/analytics"
 	apiapplications "github.com/lx-wnk/kontor/server/internal/api/applications"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudroutines"
-	"github.com/lx-wnk/kontor/server/internal/api/outboundmail"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudsessions"
 	coordapi "github.com/lx-wnk/kontor/server/internal/api/coord"
 	apicost "github.com/lx-wnk/kontor/server/internal/api/cost"
@@ -42,6 +41,7 @@ import (
 	apimemory "github.com/lx-wnk/kontor/server/internal/api/memory"
 	apiobsidian "github.com/lx-wnk/kontor/server/internal/api/obsidian"
 	"github.com/lx-wnk/kontor/server/internal/api/onboarding"
+	"github.com/lx-wnk/kontor/server/internal/api/outboundmail"
 	planapi "github.com/lx-wnk/kontor/server/internal/api/plan"
 	apiplugins "github.com/lx-wnk/kontor/server/internal/api/plugins"
 	"github.com/lx-wnk/kontor/server/internal/api/presets"
@@ -79,9 +79,9 @@ import (
 	histsvc "github.com/lx-wnk/kontor/server/internal/history"
 	"github.com/lx-wnk/kontor/server/internal/hookstore"
 	"github.com/lx-wnk/kontor/server/internal/kontorsession"
+	"github.com/lx-wnk/kontor/server/internal/mailapproval"
 	"github.com/lx-wnk/kontor/server/internal/materializer"
 	mcppkg "github.com/lx-wnk/kontor/server/internal/mcp"
-	"github.com/lx-wnk/kontor/server/internal/mailapproval"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 	"github.com/lx-wnk/kontor/server/internal/memory"
 	"github.com/lx-wnk/kontor/server/internal/merger"
@@ -767,6 +767,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// outbound-mail HTTP handler now that the orchestrator is available.
 	if orch != nil && mailService != nil {
 		orch.SetMailApprovalSweepFn(mailService.SweepTimedOut)
+		orch.SetHasPendingMailFn(mailService.HasUndecidedMail)
 		outboundMailRepo := repo.NewOutboundMailRepo(entClient)
 		outboundMailHandler = outboundmail.NewHandler(
 			mailService,

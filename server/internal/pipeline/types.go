@@ -432,6 +432,11 @@ type OrchestratorOptions struct {
 	// them, and returns true + a resume prompt when all mails are decided (so the
 	// orchestrator can requeue). nil disables mail-approval sweeping.
 	MailApprovalSweepFn func(ctx context.Context, stageRunID string, timeout time.Duration) (allDone bool, resumePrompt string, err error)
+
+	// HasPendingMailFn is called during decideCompletedTransition to check
+	// whether the run has outbound mail rows awaiting approval. Returns true
+	// when there are mail rows and not all are terminal. nil disables the check.
+	HasPendingMailFn func(ctx context.Context, stageRunID string) (bool, error)
 }
 
 // UsageGateDecision is the outcome of a plan-usage gate check. Defined here

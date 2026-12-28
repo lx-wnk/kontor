@@ -24,6 +24,7 @@ import (
 	apikontorsession "github.com/lx-wnk/kontor/server/internal/api/kontorsession"
 	apimemory "github.com/lx-wnk/kontor/server/internal/api/memory"
 	apiobsidian "github.com/lx-wnk/kontor/server/internal/api/obsidian"
+	"github.com/lx-wnk/kontor/server/internal/api/outboundmail"
 	apiplugins "github.com/lx-wnk/kontor/server/internal/api/plugins"
 	"github.com/lx-wnk/kontor/server/internal/api/presets"
 	refineapi "github.com/lx-wnk/kontor/server/internal/api/refine"
@@ -208,6 +209,17 @@ func buildBypassRouter(t *testing.T) http.Handler {
 		func() bool { return true },
 	)
 
+	// Mail-approval handler: mounted so the bypass-auth walk covers its
+	// operator routes. The ingress route (/api/outbound-mail/request) is
+	// bearer-auth and goes into bypassSkip.
+	deps.OutboundMailHandler = outboundmail.NewHandler(
+		nil, // no service needed for route walk
+		repo.NewOutboundMailRepo(c),
+		repo.NewStageRunRepo(c),
+		noopOrchestrator{},
+		nil, // no broadcaster
+	)
+
 	return NewRouter(deps)
 }
 
@@ -251,7 +263,8 @@ func bypassSkip(method, pattern string) bool {
 		return true
 	case pattern == "/api/mcp", pattern == "/api/channel-reply",
 		pattern == "/api/channel-stage-output",
-		pattern == "/api/permission-requests", pattern == "/api/permission-requests/bulk": // bearer-token auth, outside JWT group
+		pattern == "/api/permission-requests", pattern == "/api/permission-requests/bulk",
+		pattern == "/api/outbound-mail/request": // bearer-token auth, outside JWT group
 		return true
 	case strings.HasSuffix(pattern, "/replies"): // channel-reply read, bearer auth
 		return true

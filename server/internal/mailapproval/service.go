@@ -165,12 +165,13 @@ func (s *Service) Approve(ctx context.Context, mailID, userID string) (*ent.Outb
 		})
 	}
 
-	// Mark approved before sending (so a crash doesn't lose the decision).
-	if _, err := s.d.Mails.Update(ctx, mailID, repo.UpdateOutboundMailInput{
-		Status:    strPtr(StatusApproved),
-		DecidedBy: &userID,
-	}); err != nil {
-		return nil, fmt.Errorf("mailapproval.Approve: mark approved: %w", err)
+	// Atomically claim the row — prevents double-send on concurrent approves.
+	claimed, claimErr := s.d.Mails.ClaimPending(ctx, mailID, StatusApproved, userID)
+	if claimErr != nil {
+		return nil, fmt.Errorf("mailapproval.Approve: claim: %w", claimErr)
+	}
+	if !claimed {
+		return nil, ErrAlreadyDecided
 	}
 
 	// Send the mail.
@@ -267,6 +268,25 @@ func (s *Service) AllDecided(ctx context.Context, stageRunID string) (bool, erro
 		}
 	}
 	return true, nil
+}
+
+// HasUndecidedMail returns true when there are outbound_mail rows for the
+// stage run and at least one is not in a terminal status. Returns false for
+// runs with no mail rows (not a mail-approval run).
+func (s *Service) HasUndecidedMail(ctx context.Context, stageRunID string) (bool, error) {
+	rows, err := s.d.Mails.ListByStageRun(ctx, stageRunID)
+	if err != nil {
+		return false, err
+	}
+	if len(rows) == 0 {
+		return false, nil
+	}
+	for _, row := range rows {
+		if !terminal(row.Status) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // BuildResumePrompt builds the message that resumes the agent with the outcome
@@ -423,7 +443,8 @@ func (s *Service) markFailed(ctx context.Context, mail *ent.OutboundMail, userID
 		return nil, fmt.Errorf("mailapproval: mark failed: %w", err)
 	}
 	s.audit(ctx, mail.TaskID, "mail_send_failed", mail.ID, map[string]any{
-		"error": errMsg,
+		"decided_by": userID,
+		"error":      errMsg,
 	})
 	return row, nil
 }
@@ -465,16 +486,24 @@ func (s *Service) SweepTimedOut(ctx context.Context, stageRunID string, timeout 
 		return false, "", err
 	}
 	if !found {
-		// No pending mails — check if all are decided (could be all already resolved).
-		done, err := s.AllDecided(ctx, stageRunID)
+		// No pending mails. If there are no rows at all, this is not a
+		// mail-approval run — the sweep must skip it.
+		rows, err := s.d.Mails.ListByStageRun(ctx, stageRunID)
 		if err != nil {
 			return false, "", err
 		}
-		if !done {
+		if len(rows) == 0 {
 			return false, "", nil
 		}
+		// Rows exist but none pending: check if all are terminal
+		// (approved-in-flight would be non-terminal).
+		for _, row := range rows {
+			if !terminal(row.Status) {
+				return false, "", nil
+			}
+		}
 		prompt, err := s.BuildResumePrompt(ctx, stageRunID)
-		return done, prompt, err
+		return true, prompt, err
 	}
 	if time.Since(earliest) < timeout {
 		return false, "", nil

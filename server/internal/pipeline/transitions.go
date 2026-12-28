@@ -3,6 +3,7 @@ package pipeline
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"maps"
 	"time"
 
@@ -402,6 +403,22 @@ func resumesWork(t StageTransition) bool {
 // decideCompletedTransition maps a completed stage_run to its next transition.
 // self_review may loop back to implementation; finalization may fail on a failed push or unpushed work.
 func (o *PipelineOrchestrator) decideCompletedTransition(ctx context.Context, task *ent.Task, run *ent.StageRun, output map[string]any) StageTransition {
+	// If the run has undecided outbound mails, park for mail approval
+	// regardless of stage. The sweep or maybeResume will re-queue once all
+	// mails are decided.
+	if o.opts.HasPendingMailFn != nil {
+		hasPending, err := o.opts.HasPendingMailFn(ctx, run.ID)
+		if err != nil {
+			slog.Warn("decideCompletedTransition: HasPendingMailFn", "runID", run.ID, "err", err)
+		} else if hasPending {
+			return WaitUserTransition{
+				Reason:    "Awaiting mail approval",
+				Output:    output,
+				AgentDone: true,
+			}
+		}
+	}
+
 	if run.Stage == StageJob {
 		return DoneTransition{Output: output}
 	}

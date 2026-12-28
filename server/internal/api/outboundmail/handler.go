@@ -8,6 +8,7 @@ package outboundmail
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -98,10 +99,10 @@ func (h *Handler) request(w http.ResponseWriter, r *http.Request) error {
 
 	mail, err := h.service.RequestSend(r.Context(), sr.TaskID, body.StageRunID, body.Application, body.DraftRef)
 	if err != nil {
-		switch err {
-		case mailapproval.ErrAttachmentsNotSupported:
+		switch {
+		case errors.Is(err, mailapproval.ErrAttachmentsNotSupported):
 			return apierr.NewAppError(http.StatusUnprocessableEntity, err.Error())
-		case mailapproval.ErrApplicationNotAttached:
+		case errors.Is(err, mailapproval.ErrApplicationNotAttached):
 			return apierr.NewAppError(http.StatusForbidden, err.Error())
 		default:
 			return fmt.Errorf("request_send: %w", err)
@@ -156,7 +157,7 @@ func (h *Handler) approve(w http.ResponseWriter, r *http.Request) error {
 	if ent.IsNotFound(err) {
 		return apierr.ErrNotFound
 	}
-	if err == mailapproval.ErrAlreadyDecided {
+	if errors.Is(err, mailapproval.ErrAlreadyDecided) {
 		return apierr.NewAppError(http.StatusConflict, "mail already decided")
 	}
 	if err != nil {
@@ -182,7 +183,7 @@ func (h *Handler) reject(w http.ResponseWriter, r *http.Request) error {
 	if ent.IsNotFound(err) {
 		return apierr.ErrNotFound
 	}
-	if err == mailapproval.ErrAlreadyDecided {
+	if errors.Is(err, mailapproval.ErrAlreadyDecided) {
 		return apierr.NewAppError(http.StatusConflict, "mail already decided")
 	}
 	if err != nil {
