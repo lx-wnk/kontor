@@ -515,7 +515,9 @@ func TestStatus_SaysWhenTheVaultWasIndexed(t *testing.T) {
 		h.SetConfigRepo(config)
 		return h
 	}
-	status := func(h *apiobsidian.Handler) string { return serve(h, http.MethodGet, "/api/obsidian/status", "").Body.String() }
+	status := func(h *apiobsidian.Handler) string {
+		return serve(h, http.MethodGet, "/api/obsidian/status", "").Body.String()
+	}
 
 	vault, _ := newFakeVault(t)
 	h := newHandler(vault)

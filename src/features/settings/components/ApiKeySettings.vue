@@ -87,6 +87,7 @@ function unpin() {
 }
 
 // The groups load one by one, and those above push the one that was asked for away.
+// Over once the user does something in the pane.
 const grown = typeof ResizeObserver === 'undefined'
   ? undefined
   : new ResizeObserver(() => {
@@ -172,7 +173,7 @@ onBeforeUnmount(() => {
             rel="noopener noreferrer"
           >Report an issue</a>
         </nav>
-        <div id="set-pane" ref="pane" class="set-pane" tabindex="-1" data-testid="settings-pane" @scroll.passive="syncCurrent">
+        <div id="set-pane" ref="pane" class="set-pane" tabindex="-1" data-testid="settings-pane" @pointerdown="grown?.disconnect()" @keydown="grown?.disconnect()" @scroll.passive="syncCurrent">
           <div class="set-jump" role="group" aria-label="Jump to group" data-testid="settings-jump">
             <button
               v-for="g in groupsOf(active)"
