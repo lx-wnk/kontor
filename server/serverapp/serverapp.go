@@ -18,6 +18,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/agentbroadcast"
 	"github.com/lx-wnk/kontor/server/internal/config"
 	"github.com/lx-wnk/kontor/server/internal/mcp"
+	"github.com/lx-wnk/kontor/server/internal/notify"
 	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/restart"
@@ -97,6 +98,10 @@ func runComponents(runCtx context.Context, cancel context.CancelFunc, comps *Ser
 	})
 
 	g.Go(orchestratorLoop)
+	g.Go(func() error {
+		comps.Orchestrator.RunPullRequestFollower(gCtx)
+		return nil
+	})
 
 	if comps.Scheduler != nil {
 		g.Go(func() error {
@@ -144,13 +149,12 @@ func runComponents(runCtx context.Context, cancel context.CancelFunc, comps *Ser
 		})
 	}
 
-	restarting := false
+	var restartMode restart.Mode // empty: no restart was asked for
 	g.Go(func() error {
 		select {
 		case <-gCtx.Done():
 			return nil
-		case <-restartCtl.C():
-			restarting = true
+		case restartMode = <-restartCtl.C():
 			cancel() // cancel our own derived context → graceful shutdown of all g.Go members
 			return nil
 		}
@@ -158,9 +162,9 @@ func runComponents(runCtx context.Context, cancel context.CancelFunc, comps *Ser
 
 	err := g.Wait()
 	cleanup() // stop plugins etc. BEFORE any re-exec (deferred funcs won't run after Exec)
-	if restarting {
-		slog.Info("restart: relaunching", "mode", restartCtl.Mode())
-		restart.Execute(restartCtl.Mode(), restart.OSRestarter{})
+	if restartMode != "" {
+		slog.Info("restart: relaunching", "mode", restartMode)
+		restart.Execute(restartMode, restart.OSRestarter{})
 	}
 	return err
 }
@@ -210,6 +214,13 @@ func (i *Instance) PairingFragment() string {
 	}
 	return "#" + pairing.FragmentKey + "=" + code
 }
+
+// NativeNotifications is what UseNativeNotifications needs from the host.
+type NativeNotifications = notify.Native
+
+// UseNativeNotifications shows desktop notifications through the app that hosts
+// the server, so they carry its name and icon. It may be called while serving.
+func UseNativeNotifications(n NativeNotifications) { notify.UseNative(n) }
 
 // Serve runs the server on the held listener until ctx is cancelled. It returns
 // after graceful shutdown and cleanup, with the listener closed.

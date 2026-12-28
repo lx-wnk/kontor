@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Agent } from '@/types'
 import { computed, ref, useId } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import { runAction } from '@/composables/useRunAction'
 import { toast } from '@/composables/useToast'
@@ -96,25 +97,26 @@ async function confirm() {
   <button
     v-if="inTurn && agent.liveInjectable"
     type="button"
-    class="k-btn k-btn--ghost"
+    class="k-btn k-btn--secondary"
     title="Ends the current turn, like Esc in the session's terminal. The session stays."
     :aria-label="`Interrupt ${name}`"
     :disabled="busy"
     data-testid="agent-interrupt"
     @click="interrupt"
   >
-    Interrupt
+    <AppIcon name="pause" /><span class="agent-control-label">Interrupt</span>
   </button>
   <button
     v-if="canStop || byPipeline"
     ref="stopButton"
     type="button"
-    class="k-btn k-btn--ghost"
+    class="k-btn k-btn--secondary text-danger-text"
+    :title="byPipeline ? 'Cancel task' : 'Stop'"
     :aria-label="byPipeline ? `Cancel task ${agent.pipelineTaskTitle ?? ''}`.trim() : `Stop ${name}`"
     data-testid="agent-stop"
     @click="ask"
   >
-    {{ byPipeline ? 'Cancel task' : 'Stop' }}
+    <AppIcon name="stop" /><span class="agent-control-label">{{ byPipeline ? 'Cancel task' : 'Stop' }}</span>
   </button>
   <span v-if="inTurn && !agent.liveInjectable" class="small text-fg-mute self-center" data-testid="agent-interrupt-why">To interrupt, press Esc in its terminal.</span>
 

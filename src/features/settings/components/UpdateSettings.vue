@@ -9,8 +9,8 @@ import { PRERELEASE_KEY, SETTING_LABELS } from '@/features/settings/settingLabel
 import { errorMessage } from '@/utils/errorMessage'
 import { parseBool } from '@/utils/parseBool'
 
-const { status, check, apply } = useUpdate()
-const busy = ref<'check' | 'apply' | null>(null)
+const { status, dialogOpen, check } = useUpdate()
+const checking = ref(false)
 
 const { items, refetch, update } = useSettings()
 const betaLabel = SETTING_LABELS[PRERELEASE_KEY]
@@ -27,22 +27,16 @@ async function toggleBeta() {
 
 onMounted(refetch)
 
-async function run(what: 'check' | 'apply') {
-  busy.value = what
+async function checkNow() {
+  checking.value = true
   try {
-    if (what === 'check') {
-      await check()
-    }
-    else {
-      await apply()
-      toast.success('Update installed. Kontor is restarting.')
-    }
+    await check()
   }
   catch (e) {
-    toast.error(errorMessage(e, what === 'check' ? 'Could not check for updates' : 'Could not install the update'))
+    toast.error(errorMessage(e, 'Could not check for updates'))
   }
   finally {
-    busy.value = null
+    checking.value = false
   }
 }
 </script>
@@ -64,7 +58,7 @@ async function run(what: 'check' | 'apply') {
     </div>
     <template v-else>
       <p class="text-sm text-fg" data-testid="update-state">
-        Running {{ status.current }}.
+        You are running {{ status.current }}.
         <template v-if="status.available && status.latest">
           {{ status.latest.version }} is available.
           <AppChip v-if="status.latest.prerelease" tone="neutral" data-testid="update-rc">
@@ -79,40 +73,14 @@ async function run(what: 'check' | 'apply') {
         {{ status.error }}
       </p>
 
-      <div v-if="status.available && status.latest" class="flex flex-col gap-2">
-        <AppButton
-          v-if="status.method === 'self'"
-          variant="primary"
-          size="sm"
-          class="self-start"
-          data-testid="update-apply"
-          :disabled="busy !== null"
-          @click="run('apply')"
-        >
-          Update to {{ status.latest.version }} and restart
+      <div class="flex gap-2">
+        <AppButton v-if="status.available" variant="primary" size="sm" data-testid="update-show" @click="dialogOpen = true">
+          Show update…
         </AppButton>
-        <p v-else-if="status.command" class="text-xs text-fg-mute">
-          This copy is managed by {{ status.method === 'homebrew' ? 'Homebrew' : 'Docker' }}. Update it with
-          <code class="font-mono text-fg select-all" data-testid="update-command">{{ status.command }}</code>
-        </p>
-        <p v-else class="text-xs text-fg-mute">
-          This copy cannot replace itself (desktop app, source build, or a folder Kontor may not write to).
-          Download the new release from the release page.
-        </p>
-        <a :href="status.latest.url" target="_blank" rel="noopener noreferrer" class="text-xs text-accent underline self-start">
-          Release page
-        </a>
-        <details class="text-xs">
-          <summary class="cursor-pointer text-fg-soft">
-            What's new in {{ status.latest.version }}
-          </summary>
-          <pre class="mt-2 whitespace-pre-wrap font-sans text-fg-soft max-h-80 overflow-y-auto">{{ status.latest.notes }}</pre>
-        </details>
+        <AppButton variant="secondary" size="sm" data-testid="update-check" :disabled="checking" @click="checkNow">
+          Check now
+        </AppButton>
       </div>
-
-      <AppButton variant="secondary" size="sm" class="self-start" data-testid="update-check" :disabled="busy !== null" @click="run('check')">
-        Check now
-      </AppButton>
     </template>
 
     <div class="set-row">

@@ -70,7 +70,7 @@ async function server(input: string, init?: RequestInit): Promise<Response> {
     case `/api/tasks/${task.id}/changes`: return Response.json(changes)
     case `/api/tasks/${task.id}/changes/file`: return Response.json(patch)
     case `/api/tasks/${task.id}/pull-request`: return pr ? Response.json(pr) : Response.json({ error: 'gh: not logged in' }, { status: 502 })
-    default: return Response.json(url.pathname.startsWith('/api/tasks/') ? [] : {})
+    default: return Response.json(url.pathname.startsWith('/api/tasks/') || url.pathname === '/api/agents' ? [] : {})
   }
 }
 const fetchMock = vi.fn(server)

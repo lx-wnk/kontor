@@ -24,34 +24,29 @@ func TestPageZoomFor(t *testing.T) {
 	}
 }
 
-func TestIsExternalURLScheme(t *testing.T) {
-	cases := []struct {
-		url  string
-		want bool
-	}{
-		{"https://github.com/lx-wnk/kontor/pull/42", true},
-		{"http://example.com", true},
-		{"HTTP://EXAMPLE.COM", true},
-		{"HTTPS://secure.example.com", true},
-		{"file:///tmp/test.html", false},
-		{"javascript:alert(1)", false},
-		{"custom-scheme://app/page", false},
-		{"", false},
-		{"no-scheme-at-all", false},
-		{"://empty-scheme", false},
-	}
-	for _, tc := range cases {
-		got := isExternalURLScheme(tc.url)
-		if got != tc.want {
-			t.Errorf("isExternalURLScheme(%q) = %v, want %v", tc.url, got, tc.want)
-		}
-	}
-}
-
 // The minimum window must still fit the whole layout at the zoom floor.
 func TestMinimumWindowFitsTheLayoutAtTheFloor(t *testing.T) {
 	if z := pageZoomFor(float64(minWidth), float64(minHeight)); float64(minWidth)/z < designWidth-1 || float64(minHeight)/z < designHeight-1 {
 		t.Fatalf("minimum window %dx%d at zoom %v shows only %vx%v of the %dx%d layout",
 			minWidth, minHeight, z, float64(minWidth)/z, float64(minHeight)/z, designWidth, designHeight)
+	}
+}
+
+func TestOpensOutside(t *testing.T) {
+	for url, want := range map[string]bool{
+		"https://github.com/lx-wnk/kontor/pull/1": true,
+		"HTTP://127.0.0.1:13120/":                 true,
+		"mailto:a@example.com":                    true,
+		"vscode://file/Users/me/project":          true,
+		"cursor://file/Users/me/project":          true,
+		"file:///etc/passwd":                      false,
+		"javascript:alert(1)":                     false,
+		"httpsfoo://example.com":                  false,
+		"about:blank":                             false,
+		"":                                        false,
+	} {
+		if got := opensOutside(url); got != want {
+			t.Errorf("opensOutside(%q) = %v, want %v", url, got, want)
+		}
 	}
 }

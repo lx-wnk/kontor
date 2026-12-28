@@ -51,7 +51,9 @@ function poll() {
   }, RECONNECT_POLL_MS)
 }
 
-function beginReconnect() {
+/** down: the caller already saw the old server gone, so the next answer comes from the new one. */
+function beginReconnect(down = false) {
+  seenDown ||= down
   if (isReconnecting.value)
     return
   isReconnecting.value = true

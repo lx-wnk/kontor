@@ -19,7 +19,7 @@ test('without a vault the page shows one notice that opens the Obsidian settings
   await expect(page.getByTestId('knowhow-unconfigured')).toBeVisible()
   await expect(page.locator('[data-testid="knowhow-view"] .k-notice')).toHaveCount(1)
   await page.getByTestId('knowhow-configure').click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.locator('#s-obsidian')).toBeVisible()
 })
 
 const now = Date.now()

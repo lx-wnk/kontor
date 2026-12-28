@@ -16,6 +16,11 @@ export interface AttentionCause {
   title?: string
 }
 
+/** The refinement assistant is working: the run waits for the user all through the refinement, the user for nothing. */
+export function isRefining(task: PipelineTask): boolean {
+  return task.currentStage === 'backlog' && task.refineStatus === 'refining'
+}
+
 /**
  * Determine the single most important attention cause for a pipeline task.
  * Fixed precedence: permission > plan_approval > needs_input > usage_limit > unsatisfiable > blocked.
@@ -33,7 +38,7 @@ export function taskAttentionCause(task: PipelineTask): AttentionCause | null {
   }
 
   // 3. Any other awaiting_user — generic "needs input".
-  if (task.latestStageRunStatus === 'awaiting_user') {
+  if (task.latestStageRunStatus === 'awaiting_user' && !isRefining(task)) {
     return {
       kind: 'needs_input',
       label: 'Needs input',

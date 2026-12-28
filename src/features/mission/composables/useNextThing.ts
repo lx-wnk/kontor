@@ -2,10 +2,12 @@ import type { PermissionItem } from '@/composables/usePendingPermissions'
 import type { HeldQuestion, PendingCapabilityDecision, PendingPermission } from '@/sdk.generated'
 import type { Agent, PermissionRequest, PipelineTask } from '@/types'
 import type { DetectedConfirm, DetectedQuestion } from '@/utils/askQuestionScreen'
+import type { OpenPlace } from '@/utils/openTarget'
 import { permissionLabel } from '@/composables/heldPermission'
 import { projectNameFromTask } from '@/composables/usePendingPermissions'
 import { answerableQuestion, attentionFor } from '@/utils/attention'
 import { formatErrorState } from '@/utils/format'
+import { openPlaceOf } from '@/utils/openTarget'
 import { boardColumnOf, STAGE_LABELS } from '@/utils/stageLabels'
 import { taskAttentionCause } from '@/utils/taskAttentionCause'
 
@@ -50,6 +52,8 @@ export interface NextThing {
   held?: PendingPermission
   /** Why it stopped, or what the title leaves out, in words. */
   detail?: string
+  /** Where opening the task's item leads. */
+  opens?: OpenPlace
   /** What the server offers to do about that task; undefined leaves only opening it. */
   action?: 'resume' | 'retry'
   /** Why this one is first, shown verbatim — never a rank number. */
@@ -59,10 +63,9 @@ export interface NextThing {
 /** Lower sorts first. Exported so a new kind has to state its place. */
 export const KIND_RANK: Record<NextKind, number> = { permission: 0, blocked: 1, question: 2, dialog: 3, capability: 4, task_waiting: 5, plan: 6, task_failed: 7, failed: 8, finished: 9 }
 
-export const DOCKED_KINDS: readonly NextKind[] = (Object.keys(KIND_RANK) as NextKind[]).filter(k => k !== 'finished')
-
-export function outcomeKey(outcome: 'failed' | 'finished', sessionId: string): string {
-  return `${outcome}:${sessionId}`
+/** id: the session, or the task when the task is what finished. */
+export function outcomeKey(outcome: 'failed' | 'finished', id: string): string {
+  return `${outcome}:${id}`
 }
 
 export const WHY: Record<NextKind, string> = {
@@ -92,6 +95,9 @@ export function agentOutcome(agent: Agent): 'failed' | 'finished' | null {
 }
 
 function taskAction(task: PipelineTask): NextThing['action'] {
+  // A refinement goes on with an answer in its chat; resuming its run does nothing for it.
+  if (task.currentStage === 'backlog')
+    return undefined
   const offers = (name: string) => task.availableActions?.some(a => a.action === name && a.enabled)
   if (offers('resume'))
     return 'resume'
@@ -99,6 +105,8 @@ function taskAction(task: PipelineTask): NextThing['action'] {
 }
 
 function taskDetail(task: PipelineTask): string {
+  if (task.currentStage === 'done')
+    return task.waitReason ?? ''
   if (task.latestStageRunStatus === 'failed')
     return task.failReason ? `Failed: ${task.failReason}` : 'Failed'
   const cause = taskAttentionCause(task)
@@ -191,6 +199,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
         projectName: item.projectName,
         stage: task?.currentStage ?? '',
         request,
+        opens: task ? openPlaceOf(task, agents).place : 'task',
         title: request.pattern ? `${request.tool}(${request.pattern})` : request.tool,
         why: WHY.permission,
       })
@@ -281,7 +290,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
   const listed = new Set(out.map(t => t.taskId).filter(Boolean))
   const newestJob = newestEndedJobs(tasks)
   for (const task of tasks) {
-    if (listed.has(task.id) || boardColumnOf(task.currentStage) === 'done')
+    if (listed.has(task.id) || (boardColumnOf(task.currentStage) === 'done' && !(task.currentStage === 'done' && task.needsUser)))
       continue
     const cause = taskAttentionCause(task)?.kind
     const plan = cause === 'plan_approval'
@@ -303,6 +312,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
       stage: task.kind === 'job' ? 'Scheduled run' : STAGE_LABELS[task.currentStage],
       title: task.title,
       detail: taskDetail(task),
+      opens: openPlaceOf(task, agents).place,
       action: plan ? undefined : taskAction(task),
       why: WHY[kind],
     })
@@ -311,6 +321,24 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
   for (const agent of agents) {
     const outcome = agentOutcome(agent)
     if (!outcome || (agent.pipelineTaskId && listed.has(agent.pipelineTaskId)))
+      continue
+    // The agents of a task's stages end one after the other; only the end of the task is worth a row.
+    const task = tasks.find(t => t.id === agent.pipelineTaskId)
+    if (task?.currentStage === 'done') {
+      out.push({
+        kind: 'finished',
+        key: outcomeKey('finished', task.id),
+        since: agent.lastActivity,
+        taskId: task.id,
+        taskTitle: task.title,
+        projectName: projectNameFromTask(task, agents),
+        stage: STAGE_LABELS.done,
+        title: task.title,
+        why: WHY.finished,
+      })
+      continue
+    }
+    if (task && (outcome === 'finished' || task.currentStage === 'cancelled'))
       continue
     out.push({
       kind: outcome,

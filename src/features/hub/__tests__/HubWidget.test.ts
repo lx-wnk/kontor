@@ -8,7 +8,6 @@ import { computed, ref, shallowRef } from 'vue'
 import { NEEDS_YOU, OPEN_SETTINGS, OPEN_TASK, PENDING_PERMISSIONS } from '@/composables/openTask'
 import { useSidebar } from '@/composables/useSidebar'
 import { useViewState } from '@/composables/useViewState'
-import { DOCKED_KINDS } from '@/features/mission'
 import { DEFAULT_LAYOUT, failedWidgets, useWorkspace } from '@/features/workspace'
 import HubBrainCanvas from '../components/HubBrainCanvas.vue'
 import { useHealthLens } from '../composables/useHealthLens'
@@ -61,7 +60,6 @@ vi.mock('@/features/agents', () => ({
   useAgents: () => ({ agents: computed(() => agents.value.map(a => ({ ...a, cwd: a.cwd ?? `/code/${a.projectName}` }))), selectAgent: vi.fn() }),
 }))
 vi.mock('@/features/mission', () => ({
-  DOCKED_KINDS: ['permission', 'question', 'dialog', 'capability', 'plan', 'failed'],
   NeedsYouQueue: {
     name: 'NeedsYouQueue',
     props: ['variant', 'kinds'],
@@ -299,15 +297,9 @@ describe('hubWidget', () => {
     w.unmount()
   })
 
-  it('counts only the docked queue in the core badge', async () => {
-    const w = await mountHub(undefined, 0, 0, ['permission', 'finished'])
-    expect(w.findComponent({ name: 'HubOrbit' }).props('needsYou')).toBe(1)
-    w.unmount()
-  })
-
-  it('docks the queue without finished turns', async () => {
-    const w = await mountHub()
-    expect(w.findComponent({ name: 'NeedsYouQueue' }).props('kinds')).toEqual(DOCKED_KINDS)
+  it('counts what needs the user in the core badge', async () => {
+    const w = await mountHub(undefined, 0, 0, ['permission', 'plan'])
+    expect(w.findComponent({ name: 'HubOrbit' }).props('needsYou')).toBe(2)
     w.unmount()
   })
 

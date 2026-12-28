@@ -9,6 +9,10 @@ booting with the vault silently disabled — a vault you configured and that qui
 worse than a refused start. Clearing all three in the panel (the API key field included) turns the
 integration back off.
 
+The panel shows two times: *Full index* is the last run of **Index now**, which never runs by itself;
+*Notes and links* is when Kontor last read the list of notes for Know-how and the hub, which it does by
+itself while one of them is open, at most once a minute.
+
 Once configured, **Index now** in the same panel (or `POST /api/obsidian/index`) turns vault notes
 into searchable memory pointers — but only once the `obsidian.read`, `obsidian.search`, and
 `memory.write` capability grants exist. A fresh install denies the run otherwise:

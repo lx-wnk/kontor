@@ -29,6 +29,14 @@ func TestExecuteExitMode(t *testing.T) {
 	require.Equal(t, 0, f.reexec)
 }
 
+func TestTriggerExitOverridesTheConfiguredMode(t *testing.T) {
+	c := restart.NewController("reexec")
+	c.TriggerExit()
+	require.Equal(t, restart.ModeExit, <-c.C())
+	c.Trigger()
+	require.Equal(t, restart.ModeReexec, <-c.C())
+}
+
 func TestControllerTriggerIsNonBlocking(t *testing.T) {
 	c := restart.NewController("reexec")
 	c.Trigger() // must not block even with no reader

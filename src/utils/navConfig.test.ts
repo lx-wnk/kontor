@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ACTIVE_VIEWS } from '../composables/useViewState'
-import { NAV_GROUPS, NAV_ITEMS, navItemTestId, viewTitle } from './navConfig'
+import { NAV_GROUPS, NAV_ITEMS, navItemTestId, viewForDigit, viewTitle } from './navConfig'
 
 describe('navConfig', () => {
   // Derived from ACTIVE_VIEWS, not from a list typed out here. The earlier
@@ -24,6 +24,16 @@ describe('navConfig', () => {
     expect(viewsOf('Build')).toEqual(['pipeline', 'schedules'])
     expect(viewsOf('Insights')).toEqual(['insights'])
     expect(viewsOf('Footer')).toEqual(['history'])
+  })
+
+  it('counts the views from 1 in sidebar order, pages included, with 9 as the last one', () => {
+    const pages = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+    expect(viewForDigit(1, pages)).toBe('zentrale')
+    expect(viewForDigit(7, pages)).toBe('insights')
+    expect(viewForDigit(8, pages)).toBe('page:a')
+    expect(viewForDigit(9, pages)).toBe('history')
+    expect(viewForDigit(8, [])).toBe('history')
+    expect(viewForDigit(9, [])).toBe('history')
   })
 
   it('names its icons instead of drawing them with emoji', () => {

@@ -46,6 +46,13 @@ export function latestModel(series: ModelSeries): AvailableModel {
   return latest
 }
 
+/** The newest model of the same series as id, or null when id is it or its series is unknown. */
+export function newerModel(id: string): AvailableModel | null {
+  const series = (['opus', 'sonnet', 'haiku', 'fable'] as const).find(s => id.startsWith(`claude-${s}-`))
+  const latest = series && latestModel(series)
+  return latest && latest !== id ? latest : null
+}
+
 // Reasoning-effort levels for the claude adapter's adapter_config.effort key
 // (server/internal/services/effort_resolver.go). The server stores this as an
 // arbitrary string — no Go-side enum exists to derive from — so this list is

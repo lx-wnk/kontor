@@ -148,6 +148,8 @@ type PipelineOrchestrator struct {
 	finalizationInFlight sync.Map
 
 	worktreeLocks sync.Map // map[taskID string]*sync.Mutex, see lockWorktree
+	// prReadFailures counts per task ID; only the pull request follower touches it.
+	prReadFailures map[string]int
 
 	// startedAt is when this orchestrator was constructed. Used by sweepOrphanRuns
 	// to distinguish a "running" run left behind by a crashed/killed prior process
@@ -203,6 +205,7 @@ func NewOrchestrator(opts OrchestratorOptions) (*PipelineOrchestrator, error) {
 	cc := newConfigCache(opts.ConfigRepo)
 	cleanups := newSpawnCleanupRegistry()
 	o := &PipelineOrchestrator{
+		prReadFailures:   map[string]int{},
 		opts:             opts,
 		handlers:         NewStageHandlers(sf),
 		detectCompletion: DetectCompletion,

@@ -47,6 +47,23 @@ macOS remembers the window's size and position between launches (`setFrameAutosa
 `NSWindow Frame KontorMainWindow` in the `com.lxwnk.kontor` defaults) and keeps a restored window on
 the attached screens; the very first launch shrinks the default size into the screen's visible area. `defaults delete com.lxwnk.kontor "NSWindow Frame KontorMainWindow"` resets it.
 
+## Links and notifications
+
+Links that open a new window (web pages, mail, *Open in editor* with VS Code or Cursor) open in your default browser or
+the app that handles them. `file:` links never open.
+
+[Notifications](notifications.md#where) *On this computer* carry Kontor's name and icon. The binary without a bundle
+(`task desktop:run`) uses `osascript` instead, because macOS shows notifications only for an app bundle.
+
+## Updates
+
+The app updates itself from the dialog described under [Updating](install.md#updating)
+(`server/internal/update/app.go`). It unpacks the release zip into a hidden `.kontor-update-*` folder next to
+the app, runs `codesign --verify --deep --strict` with the designated requirement of the running app
+(`codesign -d -r-`), and swaps the two by renaming; if that fails, the old app is put back. Then the
+server shuts down, the app ends, and a small helper opens the new one. An ad-hoc signed build names no
+certificate, so it cannot update itself.
+
 ## Manual smoke checklist
 
 Real Mac:
@@ -56,3 +73,8 @@ Real Mac:
 3. No App Transport Security block appears in Console.app.
 4. Shrinking the window scales the page down without cutting anything off; quitting and reopening restores the last size and position.
 5. After entering and leaving fullscreen, the window still cannot shrink below the minimum size.
+6. A GitHub link opens in the default browser, and the window keeps its page.
+7. In the `.app`, *Send a test* under Settings › General › Notifications asks for permission once, then shows Kontor's icon, also while the window is in front. After switching it off in System Settings, a test fails with a sentence that names that page.
+8. A signed older `.app` in `/Applications` updates itself: *Update and restart* ends the app and opens the new version once, without a permission prompt or an "app is damaged" message, and `/Applications` holds no `.kontor-update-*` folder.
+9. Deleting a schedule asks first: *Cancel* keeps it, *OK* deletes it.
+10. *Choose folders…* under Settings › Agents › Projects › *Add projects…* opens the Finder dialog in front of the window and takes several folders; cancelling it adds nothing.

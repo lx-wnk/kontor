@@ -2,6 +2,7 @@ package parser
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"io"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/lx-wnk/kontor/sdk"
+	"github.com/lx-wnk/kontor/server/internal/sanitize"
 )
 
 const (
@@ -41,6 +43,9 @@ type OutputMessage struct {
 	Timestamp    *string `json:"timestamp,omitempty"`
 	ToolName     *string `json:"toolName,omitempty"`
 	FilePath     *string `json:"filePath,omitempty"`
+	Detail       string  `json:"detail,omitempty"`    // what the call works on, for display only
+	Elided       int     `json:"elided,omitempty"`    // characters cut from Detail
+	ToolUseID    string  `json:"toolUseId,omitempty"` // pairs a call with its tool_result
 	TaskStatus   *string `json:"taskStatus,omitempty"`
 	TaskID       *string `json:"taskId,omitempty"`
 	SubagentType *string `json:"subagentType,omitempty"`
@@ -451,6 +456,9 @@ type agentInput struct {
 type toolInput struct {
 	FilePath string `json:"file_path"`
 	Path     string `json:"path"`
+	Pattern  string `json:"pattern"`
+	Query    string `json:"query"`
+	URL      string `json:"url"`
 }
 
 type queuedAttachment struct {
@@ -526,7 +534,7 @@ func (a *outputAccumulator) handleUserMessage(msg rawMessage, ts *string) {
 				}
 			}
 		}
-		a.messages = append(a.messages, OutputMessage{Role: "tool_result", Content: content, Timestamp: ts})
+		a.messages = append(a.messages, OutputMessage{Role: "tool_result", Content: content, Timestamp: ts, ToolUseID: b.ToolUseID})
 	}
 }
 
@@ -593,6 +601,7 @@ func (a *outputAccumulator) handleToolUse(b rawBlock, ts *string) {
 			Content:      content,
 			Timestamp:    ts,
 			SubagentType: &subType,
+			ToolUseID:    b.ID,
 		})
 
 	default:
@@ -604,6 +613,10 @@ func (a *outputAccumulator) handleToolUse(b rawBlock, ts *string) {
 		} else if inp.Path != "" {
 			fp = &inp.Path
 		}
+		detail, elided := toolDetail(b.Input)
+		if detail == "" {
+			detail, elided = sanitize.ForDisplayCapped(cmp.Or(inp.Pattern, inp.Query, inp.URL, inp.Path), toolDetailMaxLen)
+		}
 		toolName := b.Name
 		a.messages = append(a.messages, OutputMessage{
 			Role:      "tool_call",
@@ -611,6 +624,9 @@ func (a *outputAccumulator) handleToolUse(b rawBlock, ts *string) {
 			Timestamp: ts,
 			ToolName:  &toolName,
 			FilePath:  fp,
+			Detail:    detail,
+			Elided:    elided,
+			ToolUseID: b.ID,
 		})
 	}
 }

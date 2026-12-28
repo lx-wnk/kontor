@@ -500,6 +500,37 @@ func TestStatus_ReportsWhetherTheVaultIsConfigured(t *testing.T) {
 	assert.JSONEq(t, `{"configured":true,"reachable":true}`, rec.Body.String())
 }
 
+// The last full run is kept in the database, the last read of the list only in memory.
+func TestStatus_SaysWhenTheVaultWasIndexed(t *testing.T) {
+	mem, gate, spaceID := testDeps(t)
+	for _, capability := range []string{repo.CapabilityMemoryWrite, repo.CapabilityMemoryRead, obsidianapp.CapabilitySearch, obsidianapp.CapabilityRead} {
+		grantCapability(t, gate.Grants, capability)
+	}
+	bundle, err := db.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = bundle.Client.Close() })
+	config := repo.NewPipelineConfigRepo(bundle.Client)
+	newHandler := func(vault *httptest.Server) *apiobsidian.Handler {
+		h := apiobsidian.NewHandler(obsidianapp.NewClientHolder(newTestClient(t, vault)), mem, gate, spaceID)
+		h.SetConfigRepo(config)
+		return h
+	}
+	status := func(h *apiobsidian.Handler) string {
+		return serve(h, http.MethodGet, "/api/obsidian/status", "").Body.String()
+	}
+
+	vault, _ := newFakeVault(t)
+	h := newHandler(vault)
+	assert.NotContains(t, status(h), "lastIndex")
+	require.Equal(t, http.StatusOK, serve(h, http.MethodPost, "/api/obsidian/index", "").Code)
+
+	h = newHandler(newGraphVault(t, http.StatusOK).Server) // as after a restart
+	assert.Regexp(t, `"lastIndex":\{"at":"\d{4}-[^"]+Z","matched":1\}`, status(h))
+	assert.NotContains(t, status(h), "listReadAt")
+	require.Equal(t, http.StatusOK, serve(h, http.MethodGet, "/api/obsidian/graph", "").Code)
+	assert.Contains(t, status(h), "listReadAt")
+}
+
 // TestStatus_UntrustedCertificateReportsTheSelfSignedHint pins the actual
 // failure mode of a freshly configured vault: the Local REST API's
 // self-signed certificate under TLSVerify, which index/graph/open all fail

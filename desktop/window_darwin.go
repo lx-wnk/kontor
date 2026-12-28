@@ -8,9 +8,10 @@ package main
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
+#include <strings.h>
 
 static double kontorPageZoom(double width, double height, double designWidth, double designHeight, double minScale) {
 	double scale = MIN(width / designWidth, height / designHeight);
@@ -58,20 +59,6 @@ static void fitIntoVisibleFrame(NSWindow *window) {
 	[window setFrame:frame display:NO];
 }
 
-static int isExternalURLScheme(const char *urlStr) {
-	if (urlStr == NULL || urlStr[0] == '\0') return 0;
-	const char *sep = strstr(urlStr, "://");
-	if (sep == NULL) return 0;
-	size_t schemeLen = sep - urlStr;
-	if (schemeLen == 0 || schemeLen > 8) return 0;
-	char scheme[9];
-	for (size_t i = 0; i < schemeLen; i++) {
-		scheme[i] = tolower((unsigned char)urlStr[i]);
-	}
-	scheme[schemeLen] = '\0';
-	return (strcmp(scheme, "http") == 0 || strcmp(scheme, "https") == 0) ? 1 : 0;
-}
-
 // Runs before wails' own queued show, so the restored frame never visibly jumps.
 static void setUpMainWindow(const char *name, double designWidth, double designHeight, double minScale, double minWidth, double minHeight) {
 	NSString *frameName = [NSString stringWithUTF8String:name];
@@ -98,32 +85,52 @@ static void setUpMainWindow(const char *name, double designWidth, double designH
 						applyContentMinSize(window, minWidth, minHeight);
 					});
 				}];
-			// Open target=_blank links (http/https) in the system browser.
-			WKWebView *wv = findWebView([window contentView]);
-			if (wv != nil) {
-				id delegate = [wv UIDelegate];
-				if (delegate != nil) {
-					SEL sel = @selector(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:);
-					if (![delegate respondsToSelector:sel]) {
-						Class cls = [delegate class];
-						class_addMethod(cls, sel,
-							imp_implementationWithBlock(^WKWebView *(id self, WKWebView *webView, WKWebViewConfiguration *config, WKNavigationAction *action, WKWindowFeatures *features) {
-								NSURL *url = action.request.URL;
-								if (url != nil && isExternalURLScheme([[url absoluteString] UTF8String])) {
-									[[NSWorkspace sharedWorkspace] openURL:url];
-								}
-								return nil;
-							}),
-							"@@:@@@@");
-						// WebKit reads the delegate's selectors only when it is set.
-						[wv setUIDelegate:delegate];
-					}
-				}
-			}
 			return;
 		}
 		NSLog(@"kontor: no WailsWindow found; window frame and page zoom are not managed");
 	});
+}
+
+// Every scheme the page links to: web pages, mail and the editors in src/utils/worktree.ts. Never file: or javascript:.
+static bool opensOutside(const char *url) {
+	static const char *const schemes[] = {"http:", "https:", "mailto:", "vscode:", "cursor:"};
+	for (size_t i = 0; url != NULL && i < sizeof(schemes) / sizeof(schemes[0]); i++) {
+		if (strncasecmp(url, schemes[i], strlen(schemes[i])) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// WKUIDelegate: the page asks for a new window. It gets none (nil), the user's browser opens the link.
+static WKWebView *openNewWindowOutside(id self, SEL _cmd, WKWebView *webView, WKWebViewConfiguration *configuration, WKNavigationAction *action, WKWindowFeatures *features) {
+	NSURL *url = [[action request] URL];
+	if (opensOutside([[url absoluteString] UTF8String])) {
+		[[NSWorkspace sharedWorkspace] openURL:url];
+	}
+	return nil;
+}
+
+// WKUIDelegate: window.confirm. Without it the page always gets "no" and shows nothing.
+static void confirmInAlert(id self, SEL _cmd, WKWebView *webView, NSString *message, WKFrameInfo *frame, void (^answer)(BOOL)) {
+	NSAlert *alert = [[NSAlert alloc] init];
+	[alert setMessageText:message];
+	[alert addButtonWithTitle:@"OK"];
+	[alert addButtonWithTitle:@"Cancel"];
+	answer([alert runModal] == NSAlertFirstButtonReturn);
+	[alert release];
+}
+
+// Adds the methods that wails' WKUIDelegate lacks. WebKit looks for them when the delegate is set, so this must run before wails.Run.
+static bool completeUIDelegate(void) {
+	Class delegate = NSClassFromString(@"WailsContext");
+	bool links = class_addMethod(delegate,
+		@selector(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:),
+		(IMP)openNewWindowOutside, "@@:@@@@");
+	bool confirm = class_addMethod(delegate,
+		@selector(webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:),
+		(IMP)confirmInAlert, "v@:@@@@?");
+	return links && confirm;
 }
 */
 import "C"
@@ -148,12 +155,15 @@ func setUpMainWindow() {
 	C.setUpMainWindow(name, designWidth, designHeight, minPageZoom, C.double(minWidth), C.double(minHeight))
 }
 
-func isExternalURLScheme(url string) bool {
-	cs := C.CString(url)
-	defer C.free(unsafe.Pointer(cs))
-	return C.isExternalURLScheme(cs) != 0
-}
-
 func pageZoomFor(width, height float64) float64 {
 	return float64(C.kontorPageZoom(C.double(width), C.double(height), designWidth, designHeight, minPageZoom))
+}
+
+// completeUIDelegate makes links with target="_blank" open in the default browser and window.confirm ask. Call it before wails.Run.
+func completeUIDelegate() bool { return bool(C.completeUIDelegate()) }
+
+func opensOutside(url string) bool {
+	cURL := C.CString(url)
+	defer C.free(unsafe.Pointer(cURL))
+	return bool(C.opensOutside(cURL))
 }

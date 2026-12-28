@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -24,9 +25,9 @@ const testRepo = "lx-wnk/kontor"
 // defaultUpstream is the fake GitHub every ordinary test runs against: one
 // open pull request, one successful merge, one successful comment, an empty
 // search result.
-func defaultUpstream(called *bool) http.HandlerFunc {
+func defaultUpstream(called *atomic.Bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		*called = true
+		called.Store(true)
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/pulls"):
 			_ = json.NewEncoder(w).Encode([]map[string]any{{
@@ -88,11 +89,11 @@ func newEnvWithConfig(t *testing.T, upstream http.HandlerFunc, cfg githubapp.Con
 // newEnv is newEnvWithUpstream fixed to defaultUpstream, plus a flag
 // reporting whether it was ever reached — the proof every exclusion and
 // gate test needs that GitHub was never called.
-func newEnv(t *testing.T) (http.Handler, repo.GrantRepo, *bool, context.Context) {
+func newEnv(t *testing.T) (http.Handler, repo.GrantRepo, *atomic.Bool, context.Context) {
 	t.Helper()
-	called := false
-	h, grants, ctx := newEnvWithUpstream(t, defaultUpstream(&called))
-	return h, grants, &called, ctx
+	called := &atomic.Bool{}
+	h, grants, ctx := newEnvWithUpstream(t, defaultUpstream(called))
+	return h, grants, called, ctx
 }
 
 func allowGlobally(t *testing.T, grants repo.GrantRepo, ctx context.Context, capName string) {
@@ -132,7 +133,7 @@ func TestMergeIsDeniedWithNoGrantAndTheReasonNamesTheClassDefault(t *testing.T) 
 	require.Contains(t, rec.Body.String(), "capability denied")
 	require.Contains(t, rec.Body.String(), "spend")
 	require.Contains(t, rec.Body.String(), "defaults to deny")
-	require.False(t, *called, "GitHub must not be reached before the gate allows the merge")
+	require.False(t, called.Load(), "GitHub must not be reached before the gate allows the merge")
 }
 
 // TestMergeIsAllowedWithAnExplicitGlobalGrant is spec §6 row 2.
@@ -142,7 +143,7 @@ func TestMergeIsAllowedWithAnExplicitGlobalGrant(t *testing.T) {
 	rec := do(t, h, http.MethodPost, "/api/github/merge", `{"repo":"`+testRepo+`","number":42}`)
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, rec.Body.String(), "deadbeef")
-	require.True(t, *called)
+	require.True(t, called.Load())
 }
 
 // TestExcludedRepoIsRefusedBeforeTheGate is spec §6 row 3 and decision D4: no
@@ -157,7 +158,7 @@ func TestMergeIsAllowedWithAnExplicitGlobalGrant(t *testing.T) {
 // would deny with "capability denied" (class default), a different message
 // than the exclusion's, and this test would catch the swap.
 func TestExcludedRepoIsRefusedBeforeTheGate(t *testing.T) {
-	called := false
+	var called atomic.Bool
 	h, _, _ := newEnvWithConfig(t, defaultUpstream(&called), githubapp.Config{Exclude: []string{"evil/*", "lx-wnk/Secret"}})
 	for _, repoName := range []string{"evil/repo", "EVIL/Other", "lx-wnk/secret"} {
 		rec := do(t, h, http.MethodPost, "/api/github/merge", `{"repo":"`+repoName+`","number":1}`)
@@ -165,7 +166,7 @@ func TestExcludedRepoIsRefusedBeforeTheGate(t *testing.T) {
 		require.Contains(t, rec.Body.String(), "excluded", repoName)
 		require.NotContains(t, rec.Body.String(), "capability denied", repoName)
 	}
-	require.False(t, called, "GitHub must not be reached for an excluded repository")
+	require.False(t, called.Load(), "GitHub must not be reached for an excluded repository")
 }
 
 // Writes are not limited to a configured list any more: any repository that is
@@ -179,7 +180,7 @@ func TestARepoNobodyListedIsWritableOnceTheGateAllows(t *testing.T) {
 	denied := merge()
 	require.Equal(t, http.StatusForbidden, denied.Code)
 	require.Contains(t, denied.Body.String(), "capability denied", "with no grant the gate, not an allow-list, refuses")
-	require.False(t, *called)
+	require.False(t, called.Load())
 
 	allowGlobally(t, grants, ctx, githubapp.CapabilityMerge)
 	require.Equal(t, http.StatusOK, merge().Code)
@@ -195,7 +196,7 @@ func TestMalformedRepoIsRefusedBeforeTheGate(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, rec.Code, repoName)
 		require.Contains(t, rec.Body.String(), "not an owner/name pair", repoName)
 	}
-	require.False(t, *called)
+	require.False(t, called.Load())
 }
 
 func TestSummaryAndSearchAndCommentEachGateOnTheirOwnCapability(t *testing.T) {
@@ -1001,10 +1002,10 @@ func TestSummaryReadsExcludePerRequest(t *testing.T) {
 // github.exclude still applies to the second one; ?refresh=1 searches again.
 func TestSummaryReusesSearchesButAppliesExcludeAndRefresh(t *testing.T) {
 	exclude := []string{}
-	var searches int
+	var searches atomic.Int32
 	h, grants, ctx := newEnvWithConfig(t, func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/search/issues") {
-			searches++
+			searches.Add(1)
 			searchItems(w, r, []map[string]any{{
 				"number": 5, "title": "t", "html_url": "u", "updated_at": "2026-09-01T00:00:00Z",
 				"repository_url": "https://api.github.com/repos/noisy/app",
@@ -1025,13 +1026,13 @@ func TestSummaryReusesSearchesButAppliesExcludeAndRefresh(t *testing.T) {
 		return len(body.Repos)
 	}
 	require.Equal(t, 1, repos("/api/github/summary"))
-	first := searches
+	first := searches.Load()
 	require.Positive(t, first)
 
 	exclude = []string{"noisy/*"}
 	require.Equal(t, 0, repos("/api/github/summary"), "exclude applies on the very next request")
-	require.Equal(t, first, searches, "no second search round inside the window")
+	require.Equal(t, first, searches.Load(), "no second search round inside the window")
 
 	require.Equal(t, 0, repos("/api/github/summary?refresh=1"))
-	require.Greater(t, searches, first, "refresh searches again")
+	require.Greater(t, searches.Load(), first, "refresh searches again")
 }

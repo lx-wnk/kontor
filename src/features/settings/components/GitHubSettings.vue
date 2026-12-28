@@ -185,7 +185,7 @@ async function save() {
       </div>
 
       <div>
-        <AppButton variant="info" data-testid="github-save" :disabled="saving" @click="save">
+        <AppButton variant="primary" data-testid="github-save" :disabled="saving" @click="save">
           {{ saving ? 'Saving…' : 'Save' }}
         </AppButton>
       </div>

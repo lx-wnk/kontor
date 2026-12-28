@@ -345,7 +345,7 @@ async function handleSetDefault(id: string) {
           Configure LLM adapters per spawner row. Each row picks an adapter type (claude, ollama, openai, custom) and supplies the adapter-specific config keys. The <strong>Default</strong> row is used whenever a task or its project names no spawner. Built-in rows are editable but cannot be deleted or renamed (slug locked).
         </p>
       </div>
-      <AppButton variant="info" class="ml-auto" @click="openCreate">
+      <AppButton variant="primary" class="ml-auto" @click="openCreate">
         + New Spawner
       </AppButton>
     </div>
@@ -655,7 +655,7 @@ async function handleSetDefault(id: string) {
         </div>
 
         <div class="flex gap-2">
-          <AppButton variant="info" :disabled="formSaving" @click="handleSave">
+          <AppButton variant="primary" :disabled="formSaving" @click="handleSave">
             {{ formSaving ? 'Saving…' : (isCreating ? 'Create Spawner' : 'Save Changes') }}
           </AppButton>
           <AppButton variant="secondary" @click="closeForm">

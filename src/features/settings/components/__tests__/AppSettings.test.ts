@@ -77,6 +77,7 @@ describe('appSettings', () => {
   describe('setting labels', () => {
     const settings = [
       { key: 'features.preview', type: 'bool', value: 'false', default: 'false', apply: 'live', category: 'features' },
+      { key: 'updates.check', type: 'bool', value: 'true', default: 'true', apply: 'live', category: 'updates' },
       { key: 'git.allowPush', type: 'bool', value: 'false', default: 'false', apply: 'live', category: 'git' },
     ]
 
@@ -89,16 +90,16 @@ describe('appSettings', () => {
 
     it('shows the label, help text and raw key for a mapped setting', async () => {
       const w = await mountWithSettings()
-      const row = w.findAll('li').find(li => li.text().includes('features.preview'))!
-      expect(row.text()).toContain('Preview features')
-      expect(row.text()).toContain('features.preview')
-      expect(row.text()).toContain('Turns on features that may change or go away.')
+      const row = w.findAll('li').find(li => li.text().includes('updates.check'))!
+      expect(row.text()).toContain('Check for updates')
+      expect(row.text()).toContain('Asks GitHub once a day')
+      expect(w.find('input[aria-label="Check for updates"]').exists()).toBe(true)
+      expect(w.find('input[aria-label="updates.check"]').exists()).toBe(false)
     })
 
-    it('uses the label as the aria-label of a mapped switch', async () => {
+    it('leaves out preview features, which have their own switch', async () => {
       const w = await mountWithSettings()
-      expect(w.find('input[aria-label="Preview features"]').exists()).toBe(true)
-      expect(w.find('input[aria-label="features.preview"]').exists()).toBe(false)
+      expect(w.text()).not.toContain('features.preview')
     })
 
     it('renders an unmapped key as the raw key only', async () => {

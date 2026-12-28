@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
+import { PAGE_COVERED } from '@/composables/openTask'
 
 const session = {
   pid: ref<number | null>(42),
@@ -104,6 +105,30 @@ describe('kontorWidget', () => {
     await nextTick()
     expect(document.querySelector('[data-testid="kontor-expanded"]')).toBeNull()
     input.remove()
+    w.unmount()
+  })
+
+  it('hides and hears nothing while the settings cover the page', async () => {
+    const covered = ref(false)
+    const w = mount(KontorWidget, { attachTo: document.body, global: { provide: { [PAGE_COVERED as symbol]: covered } } })
+    const press = (key: string) => {
+      const e = new KeyboardEvent('keydown', { key, cancelable: true })
+      window.dispatchEvent(e)
+      return nextTick().then(() => e)
+    }
+    const overlay = () => document.querySelector<HTMLElement>('[data-testid="kontor-expanded"]')
+    covered.value = true
+    expect((await press('/')).defaultPrevented).toBe(false)
+    expect(overlay()).toBeNull()
+    covered.value = false
+    await press('/')
+    expect(overlay()!.style.display).toBe('')
+    covered.value = true
+    await press('Escape')
+    expect(overlay()!.style.display).toBe('none')
+    covered.value = false
+    await nextTick()
+    expect(overlay()!.style.display).toBe('')
     w.unmount()
   })
 

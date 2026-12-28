@@ -67,7 +67,7 @@ func TestDecideFinalization_CleanPushed_CreatesPR(t *testing.T) {
 	orch := makeFinalizationOrchestrator(t, func(o *pipeline.OrchestratorOptions) {
 		o.AllowGitPush = true
 		o.HasUnpushedWorkFn = func(ctx context.Context, task *ent.Task) bool { return false }
-		o.CreateDraftPRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string) (int, string, error) {
+		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
 			return 42, "https://github.com/lx-wnk/kontor/pull/42", nil
 		}
 	})
@@ -85,8 +85,8 @@ func TestDecideFinalization_Dirty_Fails(t *testing.T) {
 	orch := makeFinalizationOrchestrator(t, func(o *pipeline.OrchestratorOptions) {
 		o.AllowGitPush = true
 		o.HasUnpushedWorkFn = func(ctx context.Context, task *ent.Task) bool { return true }
-		o.CreateDraftPRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string) (int, string, error) {
-			failIfCalled(t, "CreateDraftPRFn")
+		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
+			failIfCalled(t, "CreatePRFn")
 			return 0, "", nil
 		}
 	})
@@ -108,7 +108,7 @@ func TestDecideFinalization_UnpushedPushSucceeds_CreatesPR(t *testing.T) {
 			return nil
 		}
 		o.HasUnpushedWorkFn = func(ctx context.Context, task *ent.Task) bool { return false }
-		o.CreateDraftPRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string) (int, string, error) {
+		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
 			return 7, "https://github.com/lx-wnk/kontor/pull/7", nil
 		}
 	})
@@ -128,8 +128,8 @@ func TestDecideFinalization_UnpushedPushFails(t *testing.T) {
 		o.PushFn = func(ctx context.Context, task *ent.Task) error {
 			return errors.New("remote rejected")
 		}
-		o.CreateDraftPRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string) (int, string, error) {
-			failIfCalled(t, "CreateDraftPRFn")
+		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
+			failIfCalled(t, "CreatePRFn")
 			return 0, "", nil
 		}
 	})
@@ -154,8 +154,8 @@ func TestDecideFinalization_PushDisabled_DoneWithoutChecks(t *testing.T) {
 			failIfCalled(t, "HasUnpushedWorkFn")
 			return true
 		}
-		o.CreateDraftPRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string) (int, string, error) {
-			failIfCalled(t, "CreateDraftPRFn")
+		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
+			failIfCalled(t, "CreatePRFn")
 			return 0, "", nil
 		}
 	})
@@ -172,7 +172,7 @@ func TestDecideFinalization_PRCreateFails_DoneWithWarning(t *testing.T) {
 	orch := makeFinalizationOrchestrator(t, func(o *pipeline.OrchestratorOptions) {
 		o.AllowGitPush = true
 		o.HasUnpushedWorkFn = func(ctx context.Context, task *ent.Task) bool { return false }
-		o.CreateDraftPRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string) (int, string, error) {
+		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
 			return 0, "", errors.New("gh: not logged in")
 		}
 	})
@@ -191,7 +191,7 @@ func TestDecideFinalization_ExistingPRIdempotent(t *testing.T) {
 	orch := makeFinalizationOrchestrator(t, func(o *pipeline.OrchestratorOptions) {
 		o.AllowGitPush = true
 		o.HasUnpushedWorkFn = func(ctx context.Context, task *ent.Task) bool { return false }
-		o.CreateDraftPRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string) (int, string, error) {
+		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
 			calls++
 			return 9, "https://github.com/lx-wnk/kontor/pull/9", nil
 		}
@@ -205,9 +205,9 @@ func TestDecideFinalization_ExistingPRIdempotent(t *testing.T) {
 		require.True(t, ok, "expected DoneTransition, got %T", transition)
 		require.Equal(t, 9, done.MetadataPatch["pr_number"])
 	}
-	// The pipeline always calls CreateDraftPRFn on each finalization; idempotency
-	// lives inside ProductionCreateDraftPRFn (findExistingPR), not the pipeline itself.
-	require.Equal(t, 2, calls, "pipeline delegates both calls; ProductionCreateDraftPRFn owns the idempotency guard")
+	// The pipeline always calls CreatePRFn on each finalization; idempotency
+	// lives inside ProductionCreatePRFn (findExistingPR), not the pipeline itself.
+	require.Equal(t, 2, calls, "pipeline delegates both calls; ProductionCreatePRFn owns the idempotency guard")
 }
 
 func TestDecideFinalization_NoWorktree_Passthrough(t *testing.T) {
@@ -221,8 +221,8 @@ func TestDecideFinalization_NoWorktree_Passthrough(t *testing.T) {
 			failIfCalled(t, "PushFn")
 			return nil
 		}
-		o.CreateDraftPRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string) (int, string, error) {
-			failIfCalled(t, "CreateDraftPRFn")
+		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
+			failIfCalled(t, "CreatePRFn")
 			return 0, "", nil
 		}
 	})
@@ -302,11 +302,11 @@ func TestBuildPRBody_Format(t *testing.T) {
 	require.Contains(t, body, "Generated with")
 }
 
-// TestProductionCreateDraftPRFn_ReusesExistingPR exercises the findExistingPR
-// code path inside ProductionCreateDraftPRFn using a PATH-injected fake gh
+// TestProductionCreatePRFn_ReusesExistingPR exercises the findExistingPR
+// code path inside ProductionCreatePRFn using a PATH-injected fake gh
 // binary. The fake returns an existing open PR for pr list and fails for any
 // other subcommand, so the test asserts that pr create is never reached.
-func TestProductionCreateDraftPRFn_ReusesExistingPR(t *testing.T) {
+func TestProductionCreatePRFn_ReusesExistingPR(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("fake sh script not supported on windows")
 	}
@@ -322,8 +322,8 @@ exit 1
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "gh"), []byte(script), 0700))
 	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
 
-	number, url, err := pipeline.ProductionCreateDraftPRFn(
-		context.Background(), dir, "feat/my-task", "develop", "feat: my task", "body",
+	number, url, err := pipeline.ProductionCreatePRFn(
+		context.Background(), dir, "feat/my-task", "develop", "feat: my task", "body", true,
 	)
 	require.NoError(t, err)
 	require.Equal(t, 7, number)
@@ -417,7 +417,7 @@ func asyncFinalizationFixture(t *testing.T, pushFn func(context.Context, *ent.Ta
 		RemoveWorktreeFn:  func(context.Context, *ent.Task, bool) error { return nil },
 		PushFn:            pushFn,
 		HasUnpushedWorkFn: func(context.Context, *ent.Task) bool { return false },
-		CreateDraftPRFn: func(context.Context, string, string, string, string, string) (int, string, error) {
+		CreatePRFn: func(context.Context, string, string, string, string, string, bool) (int, string, error) {
 			prCalls.Add(1)
 			return 7, "https://github.com/lx-wnk/kontor/pull/7", nil
 		},

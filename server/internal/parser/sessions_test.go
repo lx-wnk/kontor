@@ -116,6 +116,25 @@ func TestParseOutputMessages_ToolUseBlock(t *testing.T) {
 	require.Equal(t, "/foo/bar.go", *msgs[0].FilePath)
 }
 
+func TestParseOutputMessages_ToolCallsSayWhatTheyWorkOn(t *testing.T) {
+	raw := `{"type":"assistant","message":{"role":"assistant","content":[
+		{"type":"tool_use","id":"a","name":"Bash","input":{"command":"go test ./...\n"}},
+		{"type":"tool_use","id":"b","name":"Grep","input":{"pattern":"Math.round","path":"src"}},
+		{"type":"tool_use","id":"c","name":"Agent","input":{"description":"Check callers"}},
+		{"type":"tool_use","id":"d","name":"Bash","input":{"command":"` + strings.Repeat("x", toolDetailMaxLen+7) + `"}}]}}`
+	raw = strings.ReplaceAll(raw, "\n\t\t", "") + "\n" +
+		`{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"b","content":"3 matches"}]}}`
+
+	msgs := parseOutputMessages(raw, false)
+	require.Len(t, msgs, 5)
+	require.Equal(t, "go test ./...", msgs[0].Detail)
+	require.Zero(t, msgs[0].Elided)
+	require.Equal(t, "Math.round", msgs[1].Detail)
+	require.Equal(t, "c", msgs[2].ToolUseID)
+	require.Equal(t, 7, msgs[3].Elided)
+	require.Equal(t, msgs[1].ToolUseID, msgs[4].ToolUseID)
+}
+
 // TestParseOutputMessages_EmptyInput verifies that parseOutputMessages does not
 // panic and returns an empty (non-nil) slice for empty input.
 func TestParseOutputMessages_EmptyInput(t *testing.T) {

@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted } from 'vue'
+import { computed, defineAsyncComponent, inject, onMounted } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { useHistoryImport } from '@/composables/useHistoryImport'
 import { toast } from '@/composables/useToast'
 import { errorMessage } from '@/utils/errorMessage'
 import { parseBool } from '@/utils/parseBool'
 import { useSettings } from '../composables/useSettings'
+import { CURRENT_GROUP, groupId, SECTIONS } from '../sections'
 import { PREVIEW_FEATURES_KEY, SETTING_LABELS } from '../settingLabels'
 import SettingsGroup from './SettingsGroup.vue'
 
-// Declared so the dialog shell's listeners do not fall through a multi-root component.
+// Declared so the page's listeners do not fall through a multi-root component.
 defineEmits<{ close: [], goto: [group: string] }>()
 
 const AppSettings = defineAsyncComponent(() => import('../components/AppSettings.vue'))
@@ -29,11 +30,15 @@ async function togglePreview() {
   }
 }
 
+// This section stays mounted while another one shows.
+const current = inject(CURRENT_GROUP, undefined)
+const shown = computed(() => !current || SECTIONS.find(s => s.id === 'advanced')!.groups.some(g => groupId(g) === current.value))
+
 onMounted(refetch)
 </script>
 
 <template>
-  <div class="k-notice k-notice--info">
+  <div v-if="shown" class="k-notice k-notice--info">
     <span>These settings are for troubleshooting. A wrong value can stop Kontor from starting; some apply only after a restart.</span>
   </div>
   <SettingsGroup title="Preview features">

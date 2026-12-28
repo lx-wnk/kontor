@@ -215,9 +215,10 @@ const (
 	summaryIssueCap = 20
 )
 
-// summaryLookupParallelism bounds the concurrent head-commit and check-run
-// lookups, so a full panel costs a few round trips rather than forty in a row.
-const summaryLookupParallelism = 8
+// summaryLookupParallelism bounds the concurrent repository, head-commit,
+// check-run and review lookups, so a full panel costs a few round trips rather
+// than sixty in a row.
+const summaryLookupParallelism = 16
 
 // summaryCandidate is one pull request still competing for a place in the
 // capped, merged summary — either returned by a watched repository's own pull
@@ -262,29 +263,48 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	// The sources do not depend on each other, so they are asked at once.
+	var involvedPRs, issues []githubapp.InvolvedItem
+	watchedPRs := make([][]githubapp.PullRequest, len(watched))
+	watchedErrs := make([]error, len(watched))
+	var searches, sources errgroup.Group
+	sources.SetLimit(summaryLookupParallelism)
+	searches.Go(func() (err error) {
+		involvedPRs, err = h.client.InvolvedPullRequests(ctx)
+		return err
+	})
+	searches.Go(func() (err error) {
+		issues, err = h.client.InvolvedIssues(ctx)
+		return err
+	})
+	for i, name := range watched {
+		sources.Go(func() error {
+			watchedPRs[i], watchedErrs[i] = h.client.OpenPullRequests(ctx, name, summaryPRLimit)
+			return nil
+		})
+	}
+	_ = sources.Wait()
+	if err := searches.Wait(); err != nil {
+		return githubStatusError(err)
+	}
+
 	var merged []summaryCandidate
 	seen := make(map[string]bool)
 	repoErrors := make(map[string]string, len(watched))
-
-	for _, name := range watched {
-		prs, err := h.client.OpenPullRequests(ctx, name, summaryPRLimit)
-		if err != nil {
+	for i, name := range watched {
+		if err := watchedErrs[i]; err != nil {
 			// A per-repository failure is embedded as text, not surfaced as
 			// an HTTP status: the summary as a whole still answers 200 so the
 			// other repositories are not blanked by one that failed.
 			repoErrors[name] = err.Error()
 			continue
 		}
-		for _, p := range prs {
+		for _, p := range watchedPRs[i] {
 			seen[itemKey(name, p.Number)] = true
 			merged = append(merged, summaryCandidate{repo: name, pr: p})
 		}
 	}
 
-	involvedPRs, err := h.client.InvolvedPullRequests(ctx)
-	if err != nil {
-		return githubStatusError(err)
-	}
 	involvement := make(map[string][]string, len(involvedPRs))
 	for _, ip := range involvedPRs {
 		involvement[itemKey(ip.Repo, ip.Number)] = ip.Involvement
@@ -303,10 +323,6 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 		merged = merged[:summaryPRCap]
 	}
 
-	issues, err := h.client.InvolvedIssues(ctx)
-	if err != nil {
-		return githubStatusError(err)
-	}
 	if len(issues) > summaryIssueCap {
 		issues = issues[:summaryIssueCap]
 	}
@@ -318,6 +334,9 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 	for i, m := range merged {
 		lookups.Go(func() error {
 			checks[i] = h.checksFor(ctx, m)
+			return nil
+		})
+		lookups.Go(func() error {
 			reviews[i] = h.reviewStateFor(ctx, m)
 			return nil
 		})

@@ -1,5 +1,6 @@
 import { defineAsyncComponent } from 'vue'
 
+export { tasksLabel } from './chatEntries'
 export { default as AgentChatStream } from './components/AgentChatStream.vue'
 export { default as AgentControls } from './components/AgentControls.vue'
 export { default as AgentSessionPane } from './components/AgentSessionPane.vue'

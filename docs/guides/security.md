@@ -158,7 +158,7 @@ browser like the two above:
 | Route | What it does |
 | --- | --- |
 | `POST /api/tasks/{id}/merge` | Merge the branch into the project folder's checked-out target. Your hooks and signing run; nothing is pushed |
-| `POST /api/tasks/{id}/pull-request` | Push the branch to `origin`, never by force, and open or update a draft pull request with your `gh` login, **even with `git.allowPush` off** |
+| `POST /api/tasks/{id}/pull-request` | Push the branch to `origin`, never by force, and open or update a pull request with your `gh` login, **even with `git.allowPush` off** |
 | `POST /api/tasks/{id}/discard` | Save a recovery copy, then remove the worktree and, if Kontor created it, the branch |
 
 They change your own checkout, publish under your name, or remove work. Without

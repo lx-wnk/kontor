@@ -6,6 +6,7 @@ defineProps<{
   theme: 'dark' | 'light'
   canInstall: boolean
   historyActive: boolean
+  settingsActive: boolean
 }>()
 defineEmits<{
   openHistory: []
@@ -55,6 +56,7 @@ defineEmits<{
         data-testid="footer-settings"
         class="k-nav__item w-full"
         :title="!expanded ? 'Settings' : undefined"
+        :aria-current="settingsActive ? 'page' : undefined"
         @click="$emit('openSettings')"
       >
         <AppIcon name="gear" />

@@ -87,6 +87,10 @@ func main() {
 		fatalf("vite dev server not reachable — run `task dev:desktop`, which starts it for you: %v", err)
 	}
 
+	if !completeUIDelegate() {
+		log.Print("links that open a new window and confirmations will do nothing: wails' WailsContext class has changed")
+	}
+
 	err = wails.Run(&options.App{
 		Title:  "Kontor",
 		Width:  designWidth,
@@ -96,6 +100,7 @@ func main() {
 		OnStartup: func(ctx context.Context) {
 			setUpMainWindow()
 			runtime.WindowShow(ctx)
+			useAppNotifications(ctx)
 		},
 		AssetServer: &assetserver.Options{
 			Handler: bootstrapHandler("http://"+frontendAddr(instance.Addr())+"/?shell=desktop", instance.PairingFragment),
@@ -116,6 +121,24 @@ func main() {
 		cancel()
 		fatalf("wails run: %v", err)
 	}
+}
+
+// useAppNotifications makes the server's notifications come from this app instead
+// of osascript, which shows the Script Editor's icon.
+func useAppNotifications(ctx context.Context) {
+	// Fails for the bare binary: macOS shows notifications only for an app bundle.
+	if err := runtime.InitializeNotifications(ctx); err != nil {
+		log.Printf("notifications go through osascript: %v", err)
+		return
+	}
+	openWhatIsClicked(ctx)
+	serverapp.UseNativeNotifications(serverapp.NativeNotifications{
+		Authorize:  func() (bool, error) { return runtime.RequestNotificationAuthorization(ctx) },
+		Authorized: func() (bool, error) { return runtime.CheckNotificationAuthorization(ctx) },
+		Send: func(id, title, body string) error {
+			return runtime.SendNotification(ctx, runtime.NotificationOptions{ID: id, Title: title, Body: body})
+		},
+	})
 }
 
 // fatalf reports a startup failure and exits 1. A .app launched from Finder has

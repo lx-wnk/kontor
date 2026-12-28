@@ -4,6 +4,12 @@ export interface Toast {
   id: string
   message: string
   type: 'error' | 'success' | 'info'
+  action?: ToastAction
+}
+
+export interface ToastAction {
+  label: string
+  run: () => void
 }
 
 const DEFAULT_DURATION_MS = 5000
@@ -18,10 +24,11 @@ interface TimerEntry {
 }
 const timers = new Map<string, TimerEntry>()
 
-function add(message: string, type: Toast['type'], duration = DEFAULT_DURATION_MS): string {
+function add(message: string, type: Toast['type'], duration = DEFAULT_DURATION_MS, action?: ToastAction): string {
   const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  toasts.value.push({ id, message, type })
-  schedule(id, duration)
+  toasts.value.push({ id, message, type, action })
+  if (!action) // one that asks for something waits for the answer
+    schedule(id, duration)
   return id
 }
 
@@ -47,6 +54,8 @@ export function pauseToast(id: string) {
 
 export function resumeToast(id: string) {
   const entry = timers.get(id)
+  if (!entry && toasts.value.find(t => t.id === id)?.action)
+    return
   if (!entry || entry.remaining <= 0) {
     dismiss(id)
     return
@@ -58,6 +67,7 @@ export const toast = {
   error: (msg: string, duration?: number) => add(msg, 'error', duration),
   success: (msg: string, duration?: number) => add(msg, 'success', duration),
   info: (msg: string, duration?: number) => add(msg, 'info', duration),
+  offer: (msg: string, action: ToastAction) => add(msg, 'info', undefined, action),
 }
 
 export function useToast() {

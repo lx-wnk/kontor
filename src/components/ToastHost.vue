@@ -30,6 +30,15 @@ const typeClasses: Record<string, string> = {
       >
         <span>{{ t.message }}</span>
         <button
+          v-if="t.action"
+          type="button"
+          class="k-btn k-btn--secondary k-btn--sm shrink-0"
+          data-testid="toast-action"
+          @click="t.action.run(); dismiss(t.id)"
+        >
+          {{ t.action.label }}
+        </button>
+        <button
           type="button"
           aria-label="Dismiss"
           class="-mr-1.5 shrink-0 leading-none text-base opacity-60 hover:opacity-100"

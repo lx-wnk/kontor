@@ -115,8 +115,10 @@ test.describe('onboarding flow', () => {
     await expect(page.getByTestId('onboarding-step-mcp')).toContainText('Connected')
 
     // Step 3: the folder of a past session becomes a project.
-    await page.getByTestId('onboarding-step-projects').getByRole('checkbox', { name: /shop/ }).check()
-    await page.getByTestId('project-suggestions-add').click()
+    await page.getByTestId('onboarding-add-projects').click()
+    await page.getByTestId('add-projects').getByRole('checkbox', { name: /shop/ }).check()
+    await page.getByTestId('add-projects-next').click()
+    await page.getByTestId('add-projects-add').click()
     await expect.poll(() => folderBody).toEqual({ path: '/home/u/code/shop', isDefault: true })
     await expect(page.getByTestId('onboarding-step-projects')).toContainText('1 project')
 

@@ -38,7 +38,7 @@ func provideNotifySender(ctx context.Context, cfg config.Config, svc *settings.S
 	})
 
 	webhook := notify.NewWebhook(
-		fmt.Sprintf("http://127.0.0.1:%d/", cfg.Port),
+		fmt.Sprintf("http://127.0.0.1:%d", cfg.Port),
 		func() string { return svc.String("notify.webhookUrl") },
 		func(ctx context.Context) (string, error) { return svc.Secret(ctx, "notify.webhookSecret") },
 	)
@@ -51,7 +51,7 @@ func provideNotifySender(ctx context.Context, cfg config.Config, svc *settings.S
 			{
 				Name:        "desktop",
 				Unavailable: notify.DesktopUnavailable,
-				Enabled:     func(context.Context) bool { return svc.Bool("notify.desktop") && notify.DesktopUnavailable() == "" },
+				Enabled:     func(context.Context) bool { return svc.Bool("notify.desktop") && notify.DesktopReachable() },
 				Send:        notify.SendDesktop,
 			},
 			{
@@ -79,7 +79,7 @@ func provideNotifySender(ctx context.Context, cfg config.Config, svc *settings.S
 
 // sendBrowserPush sends the shape src/utils/pushPayload.ts reads.
 func sendBrowserPush(ctx context.Context, push *wpservice.Service, m notify.Message) error {
-	payload, err := json.Marshal(map[string]string{"title": m.Title, "body": m.Body, "url": "/", "tag": m.Key})
+	payload, err := json.Marshal(map[string]string{"title": m.Title, "body": m.Body, "url": m.Path(), "tag": m.Key})
 	if err != nil {
 		return err
 	}

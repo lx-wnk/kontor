@@ -21,7 +21,7 @@ import (
 func anyAddress(net.IP) error { return nil }
 
 func webhookTo(url, secret string, allow func(net.IP) error) *Webhook {
-	h := NewWebhook("http://127.0.0.1:13120/", func() string { return url }, func(context.Context) (string, error) { return secret, nil })
+	h := NewWebhook("http://127.0.0.1:13120", func() string { return url }, func(context.Context) (string, error) { return secret, nil })
 	h.client = webhookClient(allow)
 	return h
 }
@@ -42,7 +42,7 @@ func TestWebhookPostsASignedMessage(t *testing.T) {
 	require.NoError(t, json.Unmarshal(body, &got))
 	assert.Equal(t, map[string]string{
 		"event": "task_failed", "title": "Task failed", "message": "Ship <!channel> & rest",
-		"text": "Task failed\nShip &lt;!channel&gt; &amp; rest", "url": "http://127.0.0.1:13120/",
+		"text": "Task failed\nShip &lt;!channel&gt; &amp; rest", "url": "http://127.0.0.1:13120/?open=failed%3Aa",
 	}, got)
 	mac := hmac.New(sha256.New, []byte("s3cret"))
 	mac.Write(body)

@@ -69,7 +69,7 @@ func (o *PipelineOrchestrator) MergeTask(ctx context.Context, taskID, expectedHe
 	return result, err
 }
 
-// OpenPullRequest pushes the task's branch and opens a draft pull request, or
+// OpenPullRequest pushes the task's branch and opens a pull request, or
 // updates the open one.
 func (o *PipelineOrchestrator) OpenPullRequest(ctx context.Context, taskID, expectedHead string) error {
 	return o.land(ctx, taskID, "open_pull_request", expectedHead,
@@ -79,7 +79,7 @@ func (o *PipelineOrchestrator) OpenPullRequest(ctx context.Context, taskID, expe
 			if err != nil {
 				return nil, err
 			}
-			task, err = o.updateMetadataKeys(ctx, task.ID, map[string]any{"pr_number": number, "pr_url": url}, "pr_error")
+			task, err = o.updateMetadataKeys(ctx, task.ID, withPRFollow(task, map[string]any{"pr_number": number, "pr_url": url}), "pr_error")
 			if err != nil {
 				return nil, refuseLanding("The pull request %s is open, but Kontor could not record it: %s", url, err)
 			}

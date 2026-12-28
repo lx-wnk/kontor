@@ -6,9 +6,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/lx-wnk/kontor/server/internal/apps/github"
@@ -242,11 +245,21 @@ func TestSearchIssuesReportsTheOwningRepository(t *testing.T) {
 // qualifier is its own search, none is limited to a list of repositories, and a
 // pull request several searches found comes back once with all its tags.
 func TestInvolvedPullRequestsTagsEachItemWithTheSearchesThatFoundIt(t *testing.T) {
+	var mu sync.Mutex
 	var queries []string
+	// The five pull request searches are answered once all have arrived: they must run at the same time.
+	var arrived sync.WaitGroup
+	arrived.Add(5)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "/search/issues", r.URL.Path)
+		assert.Equal(t, "/search/issues", r.URL.Path)
 		q := r.URL.Query().Get("q")
+		mu.Lock()
 		queries = append(queries, q)
+		mu.Unlock()
+		if strings.HasPrefix(q, "is:pr") {
+			arrived.Done()
+			arrived.Wait()
+		}
 		item := func(n int, updated string) map[string]any {
 			return map[string]any{
 				"number": n, "title": "pr", "draft": n == 7,
@@ -275,7 +288,7 @@ func TestInvolvedPullRequestsTagsEachItemWithTheSearchesThatFoundIt(t *testing.T
 
 	prs, err := c.InvolvedPullRequests(context.Background())
 	require.NoError(t, err)
-	require.Equal(t, []string{
+	require.ElementsMatch(t, []string{
 		"is:pr is:open involves:@me", "is:pr is:open review-requested:@me", "is:pr is:open author:@me",
 		"is:pr is:open assignee:@me", "is:pr is:open mentions:@me",
 	}, queries)
@@ -292,7 +305,7 @@ func TestInvolvedPullRequestsTagsEachItemWithTheSearchesThatFoundIt(t *testing.T
 	queries = nil
 	_, err = c.InvolvedIssues(context.Background())
 	require.NoError(t, err)
-	require.Equal(t, []string{"is:issue is:open involves:@me", "is:issue is:open author:@me", "is:issue is:open assignee:@me", "is:issue is:open mentions:@me"}, queries)
+	require.ElementsMatch(t, []string{"is:issue is:open involves:@me", "is:issue is:open author:@me", "is:issue is:open assignee:@me", "is:issue is:open mentions:@me"}, queries)
 }
 
 func TestReviewStateMapsTheLatestDecisiveReviewPerReviewer(t *testing.T) {
@@ -570,9 +583,9 @@ func TestSearchHitsCarryTheWatchedRepoSpelling(t *testing.T) {
 // One summary costs nine searches against a limit of 30 a minute, so the raw
 // answers are reused for a short while; an explicit refresh bypasses that.
 func TestInvolvedSearchesAreCachedAndRefreshBypasses(t *testing.T) {
-	var searches int
+	var searches atomic.Int32
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		searches++
+		searches.Add(1)
 		_, _ = w.Write([]byte(`{"items":[]}`))
 	}))
 	t.Cleanup(ts.Close)
@@ -583,9 +596,9 @@ func TestInvolvedSearchesAreCachedAndRefreshBypasses(t *testing.T) {
 	require.NoError(t, err)
 	_, err = c.InvolvedPullRequests(context.Background())
 	require.NoError(t, err)
-	require.Equal(t, 5, searches, "the second round is served from the cache")
+	require.EqualValues(t, 5, searches.Load(), "the second round is served from the cache")
 
 	_, err = c.InvolvedPullRequests(github.WithFreshSearch(context.Background()))
 	require.NoError(t, err)
-	require.Equal(t, 10, searches)
+	require.EqualValues(t, 10, searches.Load())
 }

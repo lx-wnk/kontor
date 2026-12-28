@@ -5,7 +5,7 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 import { RestartError, useServerReconnect } from '@/composables/useServerReconnect'
 import { toast } from '@/composables/useToast'
 import { useSettings } from '@/features/settings/composables/useSettings'
-import { SETTING_LABELS } from '@/features/settings/settingLabels'
+import { PREVIEW_FEATURES_KEY, SETTING_LABELS } from '@/features/settings/settingLabels'
 import { errorMessage } from '@/utils/errorMessage'
 
 // The Advanced section shows the restart controls and the raw keys as separate groups.
@@ -34,8 +34,9 @@ function showNotice(kind: 'success' | 'warning', text: string) {
 const HIDDEN_CATEGORIES = new Set(['workspace'])
 
 const groups = computed(() => {
+  // Preview features have their own switch right above this list.
   const byCategory = new Map<string, SettingView[]>()
-  for (const item of items.value.filter(i => !HIDDEN_CATEGORIES.has(i.category))) {
+  for (const item of items.value.filter(i => !HIDDEN_CATEGORIES.has(i.category) && i.key !== PREVIEW_FEATURES_KEY)) {
     const list = byCategory.get(item.category) ?? []
     list.push(item)
     byCategory.set(item.category, list)

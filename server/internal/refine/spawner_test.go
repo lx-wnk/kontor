@@ -2,6 +2,8 @@ package refine_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
@@ -34,5 +36,26 @@ func TestRunRefinementTurn_UnsupportedAdapterReturnsError(t *testing.T) {
 	_, err := refine.RunRefinementTurn(context.Background(), refine.SpawnConfig{UserMessage: "hi"}, sp)
 	if err == nil {
 		t.Fatal("expected error for unknown adapter")
+	}
+}
+
+// The concept chat runs with the model of its spawner, unless the arguments name one.
+func TestRunRefinementTurn_PassesTheModel(t *testing.T) {
+	model := "claude-haiku-5-5"
+	for want, args := range map[string][]string{"--model claude-haiku-5-5 -p": nil, "--model other -p": {"--model", "other"}} {
+		script := filepath.Join(t.TempDir(), "agent")
+		if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$1 $2 $3\"\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		ch, err := refine.RunRefinementTurn(context.Background(), refine.SpawnConfig{UserMessage: "hi"},
+			&ent.Spawner{AdapterType: "claude", Command: script, Args: args, ModelOverride: &model})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := <-ch; got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+		for range ch { //nolint:revive // drain until the process has ended
+		}
 	}
 }

@@ -411,11 +411,14 @@ func (h *staticHandler) Execute(ctx *StageContext) (StageTransition, error) {
 	return h.executeFn(ctx)
 }
 
+// BacklogWaitReason is what a backlog task waits for until its refinement starts.
+const BacklogWaitReason = "Continue in the refinement chat"
+
 var backlogHandler StageHandler = &staticHandler{
 	stage: "backlog",
 	executeFn: func(ctx *StageContext) (StageTransition, error) {
 		ctx.RecordAudit("backlog_chat_pending", nil)
-		return WaitUserTransition{Reason: "Refinement chat in progress"}, nil
+		return WaitUserTransition{Reason: BacklogWaitReason}, nil
 	},
 }
 

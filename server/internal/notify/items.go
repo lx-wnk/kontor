@@ -40,6 +40,7 @@ type task struct {
 	NeedsUser             bool    `json:"needsUser"`
 	HasPendingPermissions bool    `json:"hasPendingPermissions"`
 	IsUnsatisfiable       bool    `json:"isUnsatisfiable"`
+	RefineStatus          *string `json:"refineStatus"`
 }
 
 func taskKey(id string) string { return "task:" + id }
@@ -53,6 +54,8 @@ func taskItem(t task) (item, bool) {
 	switch {
 	case t.CurrentStage == "cancelled":
 		return item{}, false
+	case t.CurrentStage == "done" && t.NeedsUser:
+		it.title = "Pull request needs you"
 	case t.CurrentStage == "done":
 		it.event, it.key, it.title = EventTaskFinished, "finished:"+t.ID, "Task finished"
 	case status == "failed":
@@ -61,6 +64,12 @@ func taskItem(t task) (item, bool) {
 		it.title = "Permission needed"
 	case status == "awaiting_user" && t.CurrentStage == "plan_review":
 		it.title = "Plan ready for review"
+	case status == "awaiting_user" && t.CurrentStage == "backlog":
+		// The run waits all through the refinement; the assistant works in between.
+		if t.RefineStatus != nil && *t.RefineStatus == "refining" {
+			return item{}, false
+		}
+		it.title = "Refinement waits for you"
 	case status == "awaiting_user":
 		it.title = "Task needs your input"
 	case t.NeedsUser:

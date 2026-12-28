@@ -1,4 +1,6 @@
 import { ref } from 'vue'
+import { toast } from '@/composables/useToast'
+import { errorMessage } from '@/utils/errorMessage'
 
 /** GET /api/hooks/bridge (hand-kept parity with Go `hooks.bridgeView`). */
 export interface HooksBridge {
@@ -32,4 +34,19 @@ export function useHooksBridge() {
   }
 
   return { bridge, refresh: load, install }
+}
+
+/** After an update of Kontor: hooks of an older version stay until the user replaces them. */
+export async function offerHooksUpdate(): Promise<void> {
+  const { bridge, install } = useHooksBridge()
+  await loading
+  if (bridge.value?.hooks !== 'outdated')
+    return
+  toast.offer('Kontor has newer Claude Code hooks than the ones installed.', {
+    label: 'Update hooks',
+    run: () => void install().then(
+      () => toast.success('Hooks updated. Restart running Claude Code sessions to pick them up.'),
+      e => toast.error(errorMessage(e, 'Could not update the hooks')),
+    ),
+  })
 }

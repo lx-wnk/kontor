@@ -60,6 +60,8 @@ const DENIED_FALLBACK = 'The GitHub route refused this read (HTTP 403) without g
 export function useGitHubSummary() {
   const repos = ref<GitHubRepoSummary[]>([])
   const loading = ref(true)
+  // The first answer is in. A later load keeps it on screen until the next one arrives.
+  const loaded = ref(false)
   const error = ref<string | null>(null)
   const denied = ref<string | null>(null)
   // 503 from the route means github.token is unset: the request was answered,
@@ -91,18 +93,18 @@ export function useGitHubSummary() {
 
   async function load(refresh: boolean): Promise<void> {
     loading.value = true
-    error.value = null
-    denied.value = null
-    unconfigured.value = false
+    let failure: string | null = null
+    let refusal: string | null = null
+    let withoutToken = false
     try {
       const res = await fetch(refresh ? '/api/github/summary?refresh=1' : '/api/github/summary')
       if (res.status === 503) {
-        unconfigured.value = true
+        withoutToken = true
         repos.value = []
         return
       }
       if (res.status === 403) {
-        denied.value = await readErrorMessage(res, DENIED_FALLBACK)
+        refusal = await readErrorMessage(res, DENIED_FALLBACK)
         repos.value = []
         return
       }
@@ -115,14 +117,18 @@ export function useGitHubSummary() {
       // Cleared on failure: leaving the previous answer on screen under a
       // failure notice would misreport what GitHub holds now.
       repos.value = []
-      error.value = errorMessage(e, 'Failed to load the GitHub summary')
+      failure = errorMessage(e, 'Failed to load the GitHub summary')
     }
     finally {
+      error.value = failure
+      denied.value = refusal
+      unconfigured.value = withoutToken
       loading.value = false
+      loaded.value = true
     }
   }
 
-  return { repos, loading, error, denied, unconfigured, fetchSummary }
+  return { repos, loading, loaded, error, denied, unconfigured, fetchSummary }
 }
 
 /**

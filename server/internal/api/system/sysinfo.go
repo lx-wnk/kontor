@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lx-wnk/kontor/server/internal/folderdialog"
 	"github.com/lx-wnk/kontor/server/internal/mcp"
 	"github.com/lx-wnk/kontor/server/internal/platform"
 )
@@ -100,7 +101,8 @@ func Config(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"folderDialog":  folderdialog.Available(),
 		"scriptPath":    scriptPath,
 		"homedir":       home,
 		"mcpServerName": mcp.ServerName,

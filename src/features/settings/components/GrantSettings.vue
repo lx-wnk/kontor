@@ -173,7 +173,7 @@ function isLegacy(grantedBy: string): boolean {
           Capability grants control which agents may exercise a capability, where, and under what limits. Revoking keeps the grant visible as history.
         </p>
       </div>
-      <AppButton variant="info" data-testid="grant-new" @click="openCreate">
+      <AppButton variant="primary" data-testid="grant-new" @click="openCreate">
         + New Grant
       </AppButton>
     </div>
@@ -205,7 +205,7 @@ function isLegacy(grantedBy: string): boolean {
       No grants yet. Create one to allow a capability in a given context.
     </div>
 
-    <!-- The table is wider than the settings dialog. Without this the whole
+    <!-- The table is wider than the settings page. Without this the whole
          dialog body scrolls sideways and the last columns are simply gone; the
          table scrolls inside its own box instead. -->
     <div v-else-if="!loading && !formVisible" data-testid="grant-table-scroll" class="overflow-x-auto">
@@ -434,7 +434,7 @@ function isLegacy(grantedBy: string): boolean {
       </div>
 
       <div class="flex gap-2">
-        <AppButton variant="info" data-testid="grant-submit" :disabled="formSaving" @click="handleCreate">
+        <AppButton variant="primary" data-testid="grant-submit" :disabled="formSaving" @click="handleCreate">
           {{ formSaving ? 'Creating…' : 'Create Grant' }}
         </AppButton>
         <AppButton variant="secondary" @click="closeForm">

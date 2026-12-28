@@ -14,7 +14,7 @@ import { formatCost, formatDuration } from '@/utils/format'
 import { secondsUntil } from '@/utils/retryCountdown'
 import { STAGE_LABELS } from '@/utils/stageLabels'
 import { agentStatusTone, runStatusLabel, runStatusTone, stageTone } from '@/utils/statusColors'
-import { taskAttentionCause } from '@/utils/taskAttentionCause'
+import { isRefining, taskAttentionCause } from '@/utils/taskAttentionCause'
 import { runCostUnknown } from '@/utils/taskFormat'
 
 const props = withDefaults(defineProps<{
@@ -142,7 +142,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
       <span v-if="task.currentStage === 'plan_review'" class="k-pill k-pill--waiting shrink-0" data-testid="task-plan-ready">Plan ready</span>
       <span v-else-if="task.currentStage === 'cancelled'" class="k-pill k-pill--idle shrink-0" data-testid="task-cancelled">Cancelled</span>
       <span v-else-if="task.currentStage === 'on_hold'" class="k-pill k-pill--waiting shrink-0" data-testid="task-on-hold">On hold</span>
-      <span v-else-if="task.needsUser && task.currentStage !== 'done'" class="k-pill k-pill--waiting shrink-0" data-testid="task-needs-you">Needs you</span>
+      <span v-else-if="task.needsUser" class="k-pill k-pill--waiting shrink-0" data-testid="task-needs-you">Needs you</span>
     </div>
     <div v-if="task.description" class="text-[0.6875rem] text-fg-mute leading-snug line-clamp-2">
       {{ task.description }}
@@ -218,8 +218,11 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
       <AppChip v-if="!['plan_review', 'cancelled', 'on_hold'].includes(task.currentStage)" :tone="stageTone(task.currentStage)" mono>
         {{ stageLabel(task.currentStage) }}
       </AppChip>
+      <AppChip v-if="isRefining(task)" tone="info" mono uppercase>
+        Refining
+      </AppChip>
       <AppChip
-        v-if="task.latestStageRunStatus && attentionCause?.kind !== 'usage_limit'"
+        v-else-if="task.latestStageRunStatus && attentionCause?.kind !== 'usage_limit'"
         :tone="runStatusTone(task.latestStageRunStatus)"
         mono
         uppercase

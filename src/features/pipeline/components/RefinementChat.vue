@@ -264,6 +264,9 @@ function handleOptionClick(option: string) {
   <div
     v-if="open"
     class="fixed inset-0 bg-black/60 flex items-center justify-center z-[100] backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    :aria-label="chatTitle"
     @click.self="emit('close')"
   >
     <div
@@ -274,6 +277,8 @@ function handleOptionClick(option: string) {
       <div class="flex justify-between items-center px-5 py-4 border-b border-line shrink-0">
         <span class="text-base font-semibold tracking-tight text-fg">{{ chatTitle }}</span>
         <button
+          type="button"
+          aria-label="Close"
           class="bg-transparent border-none cursor-pointer text-base text-fg-faint px-2 py-1 rounded-md transition-all hover:text-fg-soft hover:bg-raised"
           @click="emit('close')"
         >

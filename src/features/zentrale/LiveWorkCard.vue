@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { openFleetAgent } from '@/composables/crossLinks'
 import { useViewState } from '@/composables/useViewState'
 import { useAgents } from '@/features/agents'
 import { COST_UNKNOWN_TITLE, formatCost } from '@/utils/format'
@@ -8,7 +7,7 @@ import { agentLabel, liveAgents, liveStatus } from './zentrale'
 
 const LIVE_ROWS = 5
 
-const { agents } = useAgents({ autoStart: false })
+const { agents, selectAgent } = useAgents({ autoStart: false })
 const { activeView } = useViewState()
 const live = computed(() => liveAgents(agents.value, Infinity))
 const rows = computed(() => live.value.slice(0, LIVE_ROWS).map(a => ({ agent: a, status: liveStatus(a) })))
@@ -26,7 +25,7 @@ const rows = computed(() => live.value.slice(0, LIVE_ROWS).map(a => ({ agent: a,
     </div>
     <ul v-if="rows.length" class="live">
       <li v-for="{ agent: a, status } in rows" :key="a.sessionId">
-        <button type="button" data-testid="zentrale-live-row" class="k-row live__row" @click="openFleetAgent(a.sessionId)">
+        <button type="button" data-testid="zentrale-live-row" class="k-row live__row" @click="selectAgent(a)">
           <span class="k-dot" :class="status.tone !== 'idle' && `k-dot--${status.tone}`" aria-hidden="true" />
           <span class="min-w-0">
             <span class="k-row__title z-line">{{ agentLabel(a) }}</span>

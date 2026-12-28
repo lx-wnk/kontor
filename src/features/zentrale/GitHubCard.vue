@@ -2,15 +2,16 @@
 import { computed, inject, onMounted } from 'vue'
 import { OPEN_SETTINGS } from '@/composables/openTask'
 import { useViewState } from '@/composables/useViewState'
-import { useGitHubSummary } from '@/features/cockpit'
+import { useGitHubInbox } from '@/features/github'
 import { githubCounts } from './zentrale'
 
-const { repos, loading, error, denied, unconfigured, fetchSummary } = useGitHubSummary()
+// Shared with the sidebar count and the GitHub page, so what they loaded shows at once.
+const { repos, loaded, error, denied, unconfigured, fetchSummary } = useGitHubInbox()
 const { activeView } = useViewState()
 const openSettings = inject(OPEN_SETTINGS, undefined)
 const counts = computed(() => githubCounts(repos.value))
 
-onMounted(fetchSummary)
+onMounted(() => void fetchSummary())
 </script>
 
 <template>
@@ -31,7 +32,7 @@ onMounted(fetchSummary)
     <p v-else-if="error || denied" class="k-card__body small text-danger-text" role="alert">
       {{ error || denied }}
     </p>
-    <p v-else-if="loading" class="k-card__body small text-fg-mute" role="status">
+    <p v-else-if="!loaded" class="k-card__body small text-fg-mute" role="status">
       Loading GitHub…
     </p>
     <div v-else class="z-links">
