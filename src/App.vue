@@ -3,7 +3,6 @@ import type { Agent, PipelineTask } from './types'
 import type { NextThing } from '@/features/mission'
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, watch, watchEffect } from 'vue'
 import { useAgents } from '@/features/agents/composables/useAgents'
-import BacklogForm from '@/features/pipeline/components/BacklogForm.vue'
 import { findOrFetchTask, useTasks } from '@/features/pipeline/composables/useTasks'
 import LoginPage from './components/LoginPage.vue'
 import ServerReconnectOverlay from './components/ServerReconnectOverlay.vue'
@@ -13,7 +12,6 @@ import AppStatusBar from './components/shell/AppStatusBar.vue'
 import AppTopbar from './components/shell/AppTopbar.vue'
 import PageLoadError from './components/shell/PageLoadError.vue'
 import SkeletonCard from './components/shell/SkeletonCard.vue'
-import SpawnDialog from './components/SpawnDialog.vue'
 import SpotlightSearch from './components/SpotlightSearch.vue'
 import ToastHost from './components/ToastHost.vue'
 import AppModal from './components/ui/AppModal.vue'
@@ -79,6 +77,8 @@ const TaskModal = defineAsyncComponent(() => import('@/features/pipeline/compone
 const RefinementChat = defineAsyncComponent(() => import('@/features/pipeline/components/RefinementChat.vue'))
 const PlanReviewPanel = defineAsyncComponent(() => import('@/features/pipeline/components/PlanReviewPanel.vue'))
 const EditGateModal = defineAsyncComponent(() => import('./components/EditGateModal.vue'))
+const BacklogForm = defineAsyncComponent(() => import('@/features/pipeline/components/BacklogForm.vue'))
+const SpawnDialog = defineAsyncComponent(() => import('./components/SpawnDialog.vue'))
 const OnboardingFlow = defineAsyncComponent(() => import('./components/onboarding/OnboardingFlow.vue'))
 // The settings panel and its tabs are the largest module reachable from the entry chunk — load on demand.
 const SettingsView = defineAsyncComponent(() => import('@/features/settings/SettingsView.vue'))
