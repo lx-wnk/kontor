@@ -10,6 +10,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Newer Node versions define their own localStorage, which hides the one from jsdom.
+    execArgv: ['--no-experimental-webstorage'],
     setupFiles: ['./src/test/setup.ts'],
     // Server tests transitively import `bun:sqlite` (via server/db/client.ts).
     // Vitest runs under Node's ESM loader, which cannot resolve the `bun:`

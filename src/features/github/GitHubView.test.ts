@@ -78,7 +78,7 @@ describe('gitHubView', () => {
   it('defaults to updated-newest sort order', async () => {
     const w = await mountView()
     await w.get('[data-testid="github-chip-all"]').trigger('click')
-    const rows = w.findAll('[data-testid^="github-row-"]')
+    const rows = w.findAll('li.gh-row')
     expect(rows[0].text()).toContain('Noisy PR')
     expect(rows[1].text()).toContain('Mine PR')
   })
