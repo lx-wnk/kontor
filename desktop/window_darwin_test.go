@@ -24,6 +24,30 @@ func TestPageZoomFor(t *testing.T) {
 	}
 }
 
+func TestIsExternalURLScheme(t *testing.T) {
+	cases := []struct {
+		url  string
+		want bool
+	}{
+		{"https://github.com/lx-wnk/kontor/pull/42", true},
+		{"http://example.com", true},
+		{"HTTP://EXAMPLE.COM", true},
+		{"HTTPS://secure.example.com", true},
+		{"file:///tmp/test.html", false},
+		{"javascript:alert(1)", false},
+		{"custom-scheme://app/page", false},
+		{"", false},
+		{"no-scheme-at-all", false},
+		{"://empty-scheme", false},
+	}
+	for _, tc := range cases {
+		got := isExternalURLScheme(tc.url)
+		if got != tc.want {
+			t.Errorf("isExternalURLScheme(%q) = %v, want %v", tc.url, got, tc.want)
+		}
+	}
+}
+
 // The minimum window must still fit the whole layout at the zoom floor.
 func TestMinimumWindowFitsTheLayoutAtTheFloor(t *testing.T) {
 	if z := pageZoomFor(float64(minWidth), float64(minHeight)); float64(minWidth)/z < designWidth-1 || float64(minHeight)/z < designHeight-1 {
