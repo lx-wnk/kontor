@@ -254,6 +254,9 @@ async function answer(intent: AnswerIntent) {
         </button>
         <span v-else data-testid="mission-dialog-tmux" class="small text-fg-soft">Answer it in its terminal</span>
       </template>
+      <button v-else-if="next.kind === 'finished' && next.taskId && !next.sessionId" type="button" data-testid="mission-open" class="k-btn k-btn--secondary k-btn--sm" @click="emit('open', next.taskId)">
+        Open task
+      </button>
       <button v-else-if="next.kind === 'blocked' || next.kind === 'failed' || next.kind === 'finished'" type="button" data-testid="mission-open-agent" class="k-btn k-btn--secondary k-btn--sm" @click="openAgent">
         Open session
       </button>

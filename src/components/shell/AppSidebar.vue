@@ -16,11 +16,14 @@ defineProps<{
   live: boolean
   theme: 'dark' | 'light'
   canInstall: boolean
+  settingsOpen?: boolean
 }>()
 const emit = defineEmits<{
   toggleTheme: []
   install: []
   openSettings: []
+  /** A menu item was picked, also when its view is the current one already. */
+  navigate: []
 }>()
 
 const { narrow, expanded, pinned, togglePinned, setHovering, setFocused, collapseAfterSelect, newPageRequests } = useSidebar()
@@ -38,6 +41,7 @@ const newPageDisabled = computed(() => !workspace.loaded.value || !!workspace.lo
 
 // Unpinned expansion floats above the content instead of widening the rail, so
 // hovering the nav never reflows the page behind it.
+const captioned = computed(() => pinned.value && !narrow.value)
 const floating = computed(() => expanded.value && (!pinned.value || narrow.value))
 
 function onFocusOut(event: FocusEvent): void {
@@ -48,6 +52,7 @@ function onFocusOut(event: FocusEvent): void {
 
 function selectView(view: ActiveView): void {
   activeView.value = view
+  emit('navigate')
   collapseAfterSelect()
 }
 
@@ -97,7 +102,7 @@ async function createPage(event: KeyboardEvent): Promise<void> {
 <template>
   <div
     class="relative shrink-0 h-full transition-[width] duration-200 motion-reduce:transition-none"
-    :class="pinned && !narrow ? 'w-[232px]' : 'w-[56px]'"
+    :class="captioned ? 'w-[232px]' : 'w-[56px]'"
     data-testid="sidebar-rail"
   >
     <nav
@@ -146,18 +151,14 @@ async function createPage(event: KeyboardEvent): Promise<void> {
           class="flex flex-col gap-0.5"
           :class="{ 'mt-auto': gi === grouped.length - 1 }"
         >
-          <!-- One box of a fixed height in both states. The heading used to
-               render only when expanded, so hovering inserted three rows and
-               pushed every nav item down by a different amount per group —
-               you aimed at an icon and clicked whatever slid under the cursor. -->
-          <NavGroupCaption :label="g.group" :show-divider="gi > 0" :expanded="expanded" />
+          <NavGroupCaption :label="g.group" :show-divider="gi > 0" :captioned="captioned" />
           <NavItem
             v-for="item in g.items"
             :key="item.view"
             :data-testid="navItemTestId(item.view)"
             :icon="item.icon"
             :label="item.label"
-            :active="activeView === item.view"
+            :active="!settingsOpen && activeView === item.view"
             :expanded="expanded"
             @select="selectView(item.view)"
           >
@@ -172,14 +173,14 @@ async function createPage(event: KeyboardEvent): Promise<void> {
         </div>
 
         <div class="flex flex-col gap-0.5" data-testid="nav-pages">
-          <NavGroupCaption label="Pages" :show-divider="true" :expanded="expanded" />
+          <NavGroupCaption label="Pages" :show-divider="true" :captioned="captioned" />
           <NavItem
             v-for="p in pages"
             :key="p.id"
             :data-testid="navItemTestId(pageView(p.id))"
             icon="layout"
             :label="viewTitle(pageView(p.id), pages)"
-            :active="activeView === pageView(p.id)"
+            :active="!settingsOpen && activeView === pageView(p.id)"
             :expanded="expanded"
             @select="selectView(pageView(p.id))"
           />
@@ -221,11 +222,12 @@ async function createPage(event: KeyboardEvent): Promise<void> {
         :expanded="expanded"
         :theme="theme"
         :can-install="canInstall"
-        :history-active="activeView === 'history'"
+        :history-active="!settingsOpen && activeView === 'history'"
+        :settings-active="settingsOpen"
         @open-history="selectView('history')"
         @toggle-theme="emit('toggleTheme')"
         @install="emit('install')"
-        @open-settings="emit('openSettings')"
+        @open-settings="emit('openSettings'); collapseAfterSelect()"
       />
     </nav>
   </div>

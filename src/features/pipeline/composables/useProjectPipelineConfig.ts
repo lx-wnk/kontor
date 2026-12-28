@@ -1,10 +1,9 @@
+import type { AgentStage } from '@/utils/stageLabels'
 import { ref } from 'vue'
 
-type SpawnerStage = 'implementation' | 'self_review' | 'finalization'
-
 export interface ProjectPipelineConfig {
-  stageModels: Record<SpawnerStage, string>
-  stageSpawners: Record<SpawnerStage, string>
+  stageModels: Record<AgentStage, string>
+  stageSpawners: Record<AgentStage, string>
 }
 
 export interface PartialProjectPipelineConfig {

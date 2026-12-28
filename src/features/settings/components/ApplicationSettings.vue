@@ -290,7 +290,7 @@ async function writeAppVersion(name: string) {
         :data-testid="`application-drift-found-${name}`"
       >
         <span>Found {{ name }} — import?</span>
-        <AppButton variant="info" size="sm" @click="run(() => importApplication(name))">
+        <AppButton variant="primary" size="sm" @click="run(() => importApplication(name))">
           Import
         </AppButton>
       </div>
@@ -306,7 +306,7 @@ async function writeAppVersion(name: string) {
           <AppButton variant="secondary" size="sm" title="Stop mirroring, so the edit in Claude's config stays" @click="run(() => takeFileVersion(name))">
             Take the change
           </AppButton>
-          <AppButton variant="info" size="sm" title="Overwrite the edit with the definition stored here" @click="run(() => writeAppVersion(name))">
+          <AppButton variant="primary" size="sm" title="Overwrite the edit with the definition stored here" @click="run(() => writeAppVersion(name))">
             Write the app's version back
           </AppButton>
         </div>
@@ -463,7 +463,7 @@ async function writeAppVersion(name: string) {
             />
           </div>
           <div class="flex items-center gap-2">
-            <AppButton variant="info" size="sm" :data-testid="`application-edit-save-${app.resourceId}`" @click="submitEdit(app)">
+            <AppButton variant="primary" size="sm" :data-testid="`application-edit-save-${app.resourceId}`" @click="submitEdit(app)">
               Save
             </AppButton>
             <AppButton variant="secondary" size="sm" @click="editingId = null">
@@ -546,7 +546,7 @@ async function writeAppVersion(name: string) {
           </h5>
           <AppButton
             v-if="!setupSessions[app.resourceId]"
-            variant="info"
+            variant="primary"
             size="sm"
             :data-testid="`application-setup-start-${app.resourceId}`"
             @click="run(() => startSetup(app.resourceId))"
@@ -702,7 +702,7 @@ async function writeAppVersion(name: string) {
     </section>
 
     <div v-if="panelState === 'rows' || panelState === 'empty'">
-      <AppButton v-if="!showAddForm" variant="info" size="sm" data-testid="application-add-toggle" @click="showAddForm = true">
+      <AppButton v-if="!showAddForm" variant="primary" size="sm" data-testid="application-add-toggle" @click="showAddForm = true">
         Add server
       </AppButton>
       <form
@@ -728,7 +728,7 @@ async function writeAppVersion(name: string) {
           <textarea v-model="newApp.env" rows="3" class="border border-line rounded px-2 py-1 bg-raised w-full" data-testid="application-add-env" />
         </div>
         <div class="flex items-center gap-2">
-          <AppButton variant="info" size="sm" type="submit" data-testid="application-add-submit">
+          <AppButton variant="primary" size="sm" type="submit" data-testid="application-add-submit">
             Save
           </AppButton>
           <AppButton variant="secondary" size="sm" data-testid="application-add-cancel" @click="showAddForm = false; resetNewApp()">

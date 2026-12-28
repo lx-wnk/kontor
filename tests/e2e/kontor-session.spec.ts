@@ -149,6 +149,7 @@ test.describe('Kontor session dock', () => {
     const dragged = await width()
     await page.reload()
     await page.getByTestId('topbar-dock').click()
+    await expect(page.getByTestId('shell-dock')).toBeVisible()
     await expect.poll(width).toBe(dragged)
   })
 

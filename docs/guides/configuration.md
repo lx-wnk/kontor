@@ -87,6 +87,7 @@ These keys live in the database `app_setting` table — the single source of tru
 |---|---|---|---|
 | `auth.mode` | enum (`none`, `plugin`) | `none` | restart |
 | `git.allowPush` | bool | `false` | restart |
+| `git.followPullRequests` | bool | `true` | live |
 | `git.allowPull` | bool | `false` | restart |
 | `worktree.force` | bool | `true` | restart |
 | `sse.intervalMs` | int | `3000` | restart |
@@ -107,6 +108,7 @@ These keys live in the database `app_setting` table — the single source of tru
 | `features.preview` | bool | `false` | live |
 | `updates.check` | bool | `true` | live |
 | `updates.prerelease` | bool | `false` | live |
+| `updates.skipped` | string (a version) | — | live |
 | `usage.budget.session` | int | `0` | live |
 | `usage.budget.weekly` | int | `0` | live |
 | `usageGate.fiveHourPct` | int | `90` | live |
@@ -124,7 +126,7 @@ These keys live in the database `app_setting` table — the single source of tru
 | `github.exclude` | string list (comma) | — | live |
 | `github.baseURL` | string | `https://api.github.com` | restart |
 
-`git.allowPush` governs what happens unasked: whether an agent may run `git push`, and whether the pipeline pushes a finished task and opens its draft pull request. `metadata.allowGitPush=true` switches it on for one task. It does not govern **Open pull request** on a finished task: that is your own click, and it needs a [paired browser](security.md#landing-a-tasks-work) instead.
+`git.allowPush` governs what happens unasked: whether an agent may run `git push`, and whether the pipeline pushes a finished task and opens its pull request. Only then does `git.followPullRequests` have an effect: Kontor [follows that pull request](github.md#kontor-follows-the-pull-request). `metadata.allowGitPush=true` switches it on for one task. It does not govern **Open pull request** on a finished task: that is your own click, and it needs a [paired browser](security.md#landing-a-tasks-work) instead.
 
 The UI marks restart-only changes with a warning. A change made with the CLI reaches a running server only after a restart, whatever the table says: the server reads its settings once at startup.
 
@@ -273,7 +275,7 @@ exposed via two endpoints:
 | `GET`/`PUT /api/pipeline/config` | Global defaults — `stageModels` and `stageSpawners` maps are included in the response |
 | `GET`/`PUT /api/projects/{id}/pipeline-config` | Per-project overrides — same `stageModels` / `stageSpawners` shape; empty string means "inherit global" |
 
-Supported stages for both maps: `implementation`, `self_review`, `finalization`.
+Supported stages for both maps: `backlog` (the concept chat), `plan_review`, `implementation`, `self_review`, `finalization`. Without a model for `backlog`, the concept chat uses the default of its CLI; the task's `metadata.model` does not apply to it.
 
 **Spawner resolution order** (first match wins):
 
@@ -291,8 +293,9 @@ Supported stages for both maps: `implementation`, `self_review`, `finalization`.
 4. Global `stageModel.<stage>` config row
 5. Coded default per stage
 
-The UI exposes these pickers in **Settings → Agents → Pipeline defaults** (global) and on each project's
-settings page (per-project).
+The UI exposes these pickers in **Settings → Agents → Pipeline defaults** (global) and in the
+*Pipeline* tab of each project under **Settings → Agents → Projects** (per-project). *Use …* next to a stage switches it to the newest model of the series it has; the button below does that
+for all stages. A model you never changed moves on with new releases by itself.
 
 ## Scheduler (pipeline DB config keys)
 

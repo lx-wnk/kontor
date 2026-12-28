@@ -55,12 +55,12 @@ async function openSettings(page: import('@playwright/test').Page) {
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 }
 
-/** The dashboard's own sidebar has nav items too, so scope to the dialog's own <nav>. */
+/** The dashboard's own sidebar has nav items too, so scope to the page's own <nav>. */
 function settingsSectionNav(page: import('@playwright/test').Page) {
   return page.getByRole('navigation', { name: 'Settings sections' })
 }
 
-test.describe('Settings dialog', () => {
+test.describe('Settings page', () => {
   test.beforeEach(async ({ page }) => {
     await stubAuthDisabled(page)
     await stubJson(page, '/api/agents', [])
@@ -85,14 +85,14 @@ test.describe('Settings dialog', () => {
     })
 
     await openSettings(page)
-    await settingsSectionNav(page).getByRole('button', { name: 'Access' }).click()
+    await settingsSectionNav(page).getByRole('button', { name: 'MCP keys' }).click()
     await expect(page.getByText('No API keys yet. Create one to allow MCP clients to connect.')).toBeVisible()
 
     await page.getByRole('button', { name: '+ Add Key' }).click()
     await expect(page.getByRole('heading', { name: 'Create API Key' })).toBeVisible()
 
     await page.locator('#key-name').fill('CI pipeline key')
-    // Label for value 'developer' — see KEY_GROUP_OPTIONS in ApiKeySettings.vue.
+    // Label for value 'developer' — see KEY_GROUP_OPTIONS in ApiKeysPanel.vue.
     await selectListboxOption(page, page.locator('#key-group'), 'Developer — tasks:read, tasks:write, pipeline:control')
     await page.getByRole('button', { name: 'Create Key' }).click()
 
@@ -117,7 +117,7 @@ test.describe('Settings dialog', () => {
     await stubJson(page, '/api/settings/api-keys', [])
 
     await openSettings(page)
-    await settingsSectionNav(page).getByRole('button', { name: 'Agents' }).click()
+    await settingsSectionNav(page).getByRole('button', { name: 'Spawners' }).click()
 
     await expect(page.getByRole('table').getByText('Claude Code')).toBeVisible()
     await expect(page.getByRole('button', { name: '+ New Spawner' })).toBeVisible()
@@ -128,7 +128,7 @@ test.describe('Settings dialog', () => {
     await stubJson(page, '/api/pipeline/config', pipelineConfigFixture())
 
     await openSettings(page)
-    await settingsSectionNav(page).getByRole('button', { name: 'Agents' }).click()
+    await settingsSectionNav(page).getByRole('button', { name: 'Pipeline defaults' }).click()
 
     await expect(page.locator('#pc-parallel')).toHaveValue('4')
     await expect(page.locator('#pc-timeout')).toHaveValue('1800')
@@ -147,23 +147,73 @@ test.describe('Settings dialog', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'forest-dark')
   })
 
-  test('the jump chips replace the sub-nav on a phone and scroll to the group', async ({ page }) => {
+  test('on a phone the groups are one row above the page', async ({ page }) => {
     await stubJson(page, '/api/settings/api-keys', [])
+    await stubJson(page, '/api/pipeline/config', pipelineConfigFixture())
     await page.setViewportSize({ width: 390, height: 844 })
 
     await openSettings(page)
-    await settingsSectionNav(page).getByRole('button', { name: 'Agents' }).click()
-    const jump = page.getByRole('group', { name: 'Jump to group' })
-    await expect(jump).toBeVisible()
-    await jump.getByRole('button', { name: 'Pipeline defaults' }).click()
-    await expect(jump.getByRole('button', { name: 'Pipeline defaults' })).toHaveAttribute('aria-pressed', 'true')
+    await settingsSectionNav(page).getByRole('button', { name: 'Pipeline defaults' }).click()
+    await expect(page.locator('#pc-parallel')).toBeVisible()
+    const nav = (await settingsSectionNav(page).boundingBox())!
+    expect(nav.height).toBeLessThan(64)
+    expect((await page.getByTestId('settings-pane').boundingBox())!.y).toBeGreaterThanOrEqual(nav.y + nav.height)
+  })
+
+  test('opens with the keyboard, keeps the app around it and closes with the menu', async ({ page }) => {
+    await stubJson(page, '/api/settings/api-keys', [])
+    await page.goto('/')
+    await page.getByTestId('nav-item-fleet').click()
+    await page.getByRole('searchbox', { name: 'Search sessions' }).fill('half a thought')
+    await page.keyboard.press('ControlOrMeta+,')
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(page.getByTestId('nav-item-fleet')).not.toHaveAttribute('aria-current', 'page')
+    // The view behind the settings is the one that was open: picking it again leads back.
+    await page.getByTestId('nav-item-fleet').click()
+    await expect(page.getByTestId('settings-view')).toBeHidden()
+    await expect(page.getByTestId('nav-item-fleet')).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('searchbox', { name: 'Search sessions' })).toHaveValue('half a thought')
+  })
+
+  // Real API: the projects and folders below are stored and removed again.
+  test('adds two folders as projects and edits one with one save', async ({ page, request, baseURL }) => {
+    const tag = `e2e${Date.now()}`
+    const paths = [`/tmp/${tag}-a`, `/tmp/${tag}-b`]
+    await openSettings(page)
+    await settingsSectionNav(page).getByRole('button', { name: 'Projects' }).click()
+    await page.getByTestId('proj-new').click()
+    for (const path of paths) {
+      await page.getByTestId('add-projects').getByTestId('folder-path').fill(path)
+      await page.getByTestId('add-projects').getByTestId('folder-path-add').click()
+    }
+    await page.getByTestId('add-projects-next').click()
+    await page.getByTestId('add-projects-add').click()
+    await expect(page.getByTestId('add-projects')).toBeHidden()
+    try {
+      await page.getByTestId(`proj-edit-${tag}-a`).click()
+      await page.getByTestId('proj-name').fill(`${tag} shop`)
+      await page.getByTestId('proj-tab-folders').click()
+      await page.getByTestId('folder-path').fill(`/tmp/${tag}-c`)
+      await page.getByTestId('folder-path-add').click()
+      await page.getByTestId('proj-save').click()
+      await expect(page.getByText(`Project ${tag} shop saved.`)).toBeVisible()
+      await page.getByTestId('proj-back').click()
+      const row = page.getByTestId(`proj-edit-${tag}-a`)
+      await expect(row).toContainText(`${tag} shop`)
+      await expect(row).toContainText(`/tmp/${tag}-a, /tmp/${tag}-c`)
+    }
+    finally {
+      const list = await (await request.get('/api/projects')).json() as { id: string, slug: string }[]
+      for (const p of list.filter(x => x.slug.startsWith(tag)))
+        await request.delete(`/api/projects/${p.id}`, { headers: { Origin: baseURL! } })
+    }
   })
 
   test('a grouped panel shows its title once', async ({ page }) => {
     await stubJson(page, '/api/settings/api-keys', [])
 
     await openSettings(page)
-    await settingsSectionNav(page).getByRole('button', { name: 'Integrations' }).click()
+    await settingsSectionNav(page).getByRole('button', { name: 'GitHub' }).click()
     await expect(page.locator('#s-github')).toBeVisible()
     await expect(page.locator('#s-github').getByRole('heading', { name: 'GitHub', exact: true })).toHaveCount(1)
   })
@@ -174,6 +224,7 @@ test.describe('Settings dialog', () => {
     await stubJson(page, '/api/update', { current: '0.3.0', enabled: true, available: true, method: 'self', latest: rc })
 
     await openSettings(page)
+    await settingsSectionNav(page).getByRole('button', { name: 'Updates' }).click()
     await expect(page.getByTestId('update-rc')).toHaveText('Release candidate')
     await expect(page.getByTestId('update-badge-rc')).toHaveText('Release candidate')
     const toggle = page.getByRole('switch', { name: 'Beta: release candidates' })
@@ -184,6 +235,7 @@ test.describe('Settings dialog', () => {
     // The real settings API kept it: a reload reads it back.
     await page.reload()
     await page.getByTestId('footer-settings').click()
+    await settingsSectionNav(page).getByRole('button', { name: 'Updates' }).click()
     await expect(page.getByRole('switch', { name: 'Beta: release candidates' })).toHaveAttribute('aria-checked', 'true')
     await page.getByRole('switch', { name: 'Beta: release candidates' }).click()
     await expect(page.getByRole('switch', { name: 'Beta: release candidates' })).toHaveAttribute('aria-checked', 'false')

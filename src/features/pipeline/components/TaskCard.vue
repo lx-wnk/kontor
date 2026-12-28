@@ -142,7 +142,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
       <span v-if="task.currentStage === 'plan_review'" class="k-pill k-pill--waiting shrink-0" data-testid="task-plan-ready">Plan ready</span>
       <span v-else-if="task.currentStage === 'cancelled'" class="k-pill k-pill--idle shrink-0" data-testid="task-cancelled">Cancelled</span>
       <span v-else-if="task.currentStage === 'on_hold'" class="k-pill k-pill--waiting shrink-0" data-testid="task-on-hold">On hold</span>
-      <span v-else-if="task.needsUser && task.currentStage !== 'done'" class="k-pill k-pill--waiting shrink-0" data-testid="task-needs-you">Needs you</span>
+      <span v-else-if="task.needsUser" class="k-pill k-pill--waiting shrink-0" data-testid="task-needs-you">Needs you</span>
     </div>
     <div v-if="task.description" class="text-[0.6875rem] text-fg-mute leading-snug line-clamp-2">
       {{ task.description }}

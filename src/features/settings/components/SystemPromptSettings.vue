@@ -149,7 +149,7 @@ onMounted(fetchPrompts)
           Prepend custom instructions to the built-in system prompt for pipeline stage agents. Higher priority is applied first.
         </p>
       </div>
-      <AppButton variant="info" @click="openCreate">
+      <AppButton variant="primary" @click="openCreate">
         + Add Prompt
       </AppButton>
     </div>
@@ -273,7 +273,7 @@ onMounted(fetchPrompts)
         <AppButton variant="secondary" @click="closeDialog">
           Cancel
         </AppButton>
-        <AppButton variant="info" :disabled="saving || !form.content.trim()" @click="save">
+        <AppButton variant="primary" :disabled="saving || !form.content.trim()" @click="save">
           {{ saving ? 'Saving…' : (editing ? 'Update' : 'Create') }}
         </AppButton>
       </footer>

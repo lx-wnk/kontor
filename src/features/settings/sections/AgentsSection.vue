@@ -2,7 +2,7 @@
 import { defineAsyncComponent } from 'vue'
 import SettingsGroup from './SettingsGroup.vue'
 
-// Declared so the dialog shell's listeners do not fall through a multi-root component.
+// Declared so the page's listeners do not fall through a multi-root component.
 defineEmits<{ close: [], goto: [group: string] }>()
 
 const SpawnerSettings = defineAsyncComponent(() => import('../components/SpawnerSettings.vue'))

@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/platform"
@@ -37,6 +35,9 @@ func desktopCommand(linux bool, title, body string) (string, []string) {
 
 // DesktopUnavailable says why this machine cannot show a notification, "" when it can.
 func DesktopUnavailable() string {
+	if n := native.Load(); n != nil {
+		return n.unavailable()
+	}
 	command, _ := desktopCommand(platform.IsLinux, "", "")
 	if _, err := exec.LookPath(command); err != nil {
 		return command + " is not installed on the computer Kontor runs on."
@@ -45,6 +46,12 @@ func DesktopUnavailable() string {
 		return "Kontor runs without a desktop session, for example in Docker or on a server."
 	}
 	return ""
+}
+
+// DesktopReachable is false where no notification can be shown at all. A refused
+// permission does not count: the user can lift it at any time, and nothing tells Kontor.
+func DesktopReachable() bool {
+	return native.Load() != nil || DesktopUnavailable() == ""
 }
 
 func hasSessionBus() bool {
@@ -59,26 +66,16 @@ func hasSessionBus() bool {
 	return err == nil
 }
 
-// desktopApp shows a notification as the app Kontor runs in, so that a click comes back to it.
-var desktopApp atomic.Pointer[func(m Message) error]
-
-// UseDesktopApp makes SendDesktop hand every notification to show first.
-func UseDesktopApp(show func(m Message) error) { desktopApp.Store(&show) }
-
 // SendDesktop shows m on the computer the server runs on.
 func SendDesktop(ctx context.Context, m Message) error {
-	if show := desktopApp.Load(); show != nil {
-		err := (*show)(m)
-		if err == nil {
-			return nil
-		}
-		slog.Warn("notify: the app could not show a notification, using the system's tool", "err", err)
+	ctx, cancel := context.WithTimeout(ctx, desktopTimeout)
+	defer cancel()
+	if n := native.Load(); n != nil {
+		return n.send(ctx, m)
 	}
 	if reason := DesktopUnavailable(); reason != "" {
 		return errors.New(reason)
 	}
-	ctx, cancel := context.WithTimeout(ctx, desktopTimeout)
-	defer cancel()
 	command, args := desktopCommand(platform.IsLinux, "Kontor: "+m.Title, m.Body)
 	out, err := exec.CommandContext(ctx, command, args...).CombinedOutput() // #nosec G204 -- constant command, text only in argv, no shell
 	if err != nil {

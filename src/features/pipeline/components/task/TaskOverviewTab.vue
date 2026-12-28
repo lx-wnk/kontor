@@ -33,7 +33,7 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
         <span aria-hidden="true">⚠</span> Pull request not created
       </h3>
       <p class="text-[0.75rem] text-fg-soft leading-relaxed break-words">
-        The branch was pushed, but GitHub has no draft pull request for it: {{ task.prError }}
+        The branch was pushed, but GitHub has no pull request for it: {{ task.prError }}
       </p>
     </div>
 

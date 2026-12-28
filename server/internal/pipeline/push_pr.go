@@ -22,7 +22,7 @@ import (
 // decideFinalizationTransition decides what happens once the finalization
 // stage completes. Tasks with no worktree, or whose push is disabled, reach
 // done unchanged with the worktree kept. Otherwise it pushes the branch,
-// refuses to finish with unpushed work, and opens (or reuses) a draft PR. A
+// refuses to finish with unpushed work, and opens (or reuses) a PR. A
 // failed PR creation does not block done: the error lands in pr_error.
 func (o *PipelineOrchestrator) decideFinalizationTransition(ctx context.Context, task *ent.Task, run *ent.StageRun, output map[string]any) StageTransition {
 	if !o.finalizationPushes(task) {
@@ -47,7 +47,7 @@ func (o *PipelineOrchestrator) decideFinalizationTransition(ctx context.Context,
 		return FailTransition{Reason: "finalization: task cancelled during push", Output: output}
 	}
 
-	if o.opts.CreateDraftPRFn == nil {
+	if o.opts.CreatePRFn == nil {
 		return DoneTransition{Output: output}
 	}
 
@@ -56,22 +56,30 @@ func (o *PipelineOrchestrator) decideFinalizationTransition(ctx context.Context,
 		slog.Warn("finalization: self_review lookup failed; PR omits its findings", "taskID", task.ID, "err", err)
 	}
 	title, prBody := buildFinalizationPRArgs(task, output, selfRun)
+	draft := !o.passedReview(ctx, task.ID, selfRun)
 	branch := worktree.CreateBranch(task.SourceBranch, task.Slug)
 	base := resolveBase(ctx, *task.WorktreePath, branch, task)
 
-	prNumber, prURL, err := o.opts.CreateDraftPRFn(ctx, *task.WorktreePath, branch, base, title, prBody)
+	prNumber, prURL, err := o.opts.CreatePRFn(ctx, *task.WorktreePath, branch, base, title, prBody, draft)
 	if err != nil {
-		slog.Warn("finalization: create draft PR failed; task still reaches done", "taskID", task.ID, "err", err)
+		slog.Warn("finalization: create PR failed; task still reaches done", "taskID", task.ID, "err", err)
 		return DoneTransition{Output: output, MetadataPatch: map[string]any{"pr_error": err.Error()}}
 	}
 
-	return DoneTransition{
-		Output: output,
-		MetadataPatch: map[string]any{
-			"pr_number": prNumber,
-			"pr_url":    prURL,
-		},
+	return DoneTransition{Output: output, MetadataPatch: withPRFollow(task, map[string]any{"pr_number": prNumber, "pr_url": prURL})}
+}
+
+// passedReview reports whether the agent's own review passed and no later
+// implementation run changed the work. Only then is a pull request opened as ready.
+func (o *PipelineOrchestrator) passedReview(ctx context.Context, taskID string, selfRun *ent.StageRun) bool {
+	if selfRun == nil {
+		return false
 	}
+	if passed, _ := selfRun.Output["passed"].(bool); !passed {
+		return false
+	}
+	impl, err := o.stageRuns.GetLatestByTaskAndStage(ctx, taskID, "implementation")
+	return ent.IsNotFound(err) || (err == nil && !impl.CreatedAt.After(selfRun.CreatedAt))
 }
 
 func (o *PipelineOrchestrator) finalizationPushes(task *ent.Task) bool {
@@ -90,7 +98,7 @@ func (o *PipelineOrchestrator) taskTerminatedDuringPush(ctx context.Context, tas
 // finalizationInFlight holds the push's cancel func per task, so a later tick
 // skips the task and NotifyTaskTerminated can abort the push. A restart
 // mid-push drops the marker; recovery re-runs finalization, and both the push
-// and ProductionCreateDraftPRFn are idempotent.
+// and ProductionCreatePRFn are idempotent.
 func (o *PipelineOrchestrator) startFinalizationPush(ctx context.Context, task *ent.Task, run *ent.StageRun, output map[string]any) {
 	pushCtx, cancel := context.WithCancel(ctx)
 	if _, loaded := o.finalizationInFlight.LoadOrStore(task.ID, cancel); loaded {
@@ -161,7 +169,7 @@ func refuseDefaultBranch(ctx context.Context, work *taskwork.Work) error {
 	return refuseLanding("%s was not pushed, because Kontor could not find out which branch is the default of origin: %s", work.Branch, gitSaid(out))
 }
 
-// publish pushes work's branch and opens a draft pull request for it, or returns
+// publish pushes work's branch and opens a pull request for it, or returns
 // the open one. A failed gh call lands in pr_error; the push stays.
 func (o *PipelineOrchestrator) publish(ctx context.Context, task *ent.Task, work *taskwork.Work) (number int, url string, err error) {
 	ref := "refs/heads/" + work.Branch
@@ -190,7 +198,7 @@ func (o *PipelineOrchestrator) publish(ctx context.Context, task *ent.Task, work
 	// The worktree is on the branch; the project folder, used once the worktree is gone, usually isn't.
 	checkedOut, _ := landingGit(ctx, work.Dir, "symbolic-ref", "--quiet", "HEAD")
 
-	number, url, err = createDraftPR(ctx, work.Dir, work.Branch, base, title, prBody, checkedOut != ref)
+	number, url, err = createPR(ctx, work.Dir, work.Branch, base, title, prBody, !o.passedReview(ctx, task.ID, selfRun), checkedOut != ref)
 	if err != nil {
 		if _, saveErr := o.updateMetadataKeys(ctx, task.ID, map[string]any{"pr_error": err.Error()}); saveErr != nil {
 			slog.Warn("open pull request: recording the error failed", "taskID", task.ID, "err", saveErr)
@@ -206,21 +214,24 @@ type ghPRListEntry struct {
 	URL    string `json:"url"`
 }
 
-// ProductionCreateDraftPRFn is the production wiring for
-// OrchestratorOptions.CreateDraftPRFn. It is idempotent: an already-open PR
+// ProductionCreatePRFn is the production wiring for
+// OrchestratorOptions.CreatePRFn. It is idempotent: an already-open PR
 // for branch is returned as-is instead of creating a duplicate.
-func ProductionCreateDraftPRFn(ctx context.Context, worktreePath, branch, base, title, prBody string) (int, string, error) {
-	return createDraftPR(ctx, worktreePath, branch, base, title, prBody, false)
+func ProductionCreatePRFn(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
+	return createPR(ctx, worktreePath, branch, base, title, prBody, draft, false)
 }
 
-// createDraftPR passes --head only when asked to: with it, gh no longer finds
+// createPR passes --head only when asked to: with it, gh no longer finds
 // out itself whether the branch was pushed to a fork.
-func createDraftPR(ctx context.Context, worktreePath, branch, base, title, prBody string, withHead bool) (int, string, error) {
+func createPR(ctx context.Context, worktreePath, branch, base, title, prBody string, draft, withHead bool) (int, string, error) {
 	if number, url, ok := findExistingPR(ctx, worktreePath, branch); ok {
 		return number, url, nil
 	}
 
-	args := []string{"pr", "create", "--draft", "--title", title, "--body", prBody}
+	args := []string{"pr", "create", "--title", title, "--body", prBody}
+	if draft {
+		args = append(args, "--draft")
+	}
 	if base != "" {
 		args = append(args, "--base", base)
 	}
@@ -317,7 +328,7 @@ func resolveBase(ctx context.Context, worktreePath, branch string, task *ent.Tas
 	return ""
 }
 
-// buildFinalizationPRArgs derives the title and body for the draft PR opened
+// buildFinalizationPRArgs derives the title and body for the PR opened
 // when a worktree task's finalization stage completes.
 func buildFinalizationPRArgs(task *ent.Task, finOutput map[string]any, selfRun *ent.StageRun) (title, prBody string) {
 	title = deriveConventionalTitle(task)
@@ -329,7 +340,7 @@ func buildFinalizationPRArgs(task *ent.Task, finOutput map[string]any, selfRun *
 	return title, prBody
 }
 
-// buildPRBody renders the draft PR description from the finalization stage's
+// buildPRBody renders the PR description from the finalization stage's
 // output (summary, testPlan, openTodos) and the self_review stage's findings.
 func buildPRBody(task *ent.Task, finOutput map[string]any, selfRunOutput map[string]any) string {
 	var b strings.Builder

@@ -244,5 +244,14 @@
     "context": "History should find a session by what was said in it. A full-text index would copy every conversation into Kontor's database, grow it, and has to follow deletions.",
     "decision": "Scan the main-session logs per search, at most four files at once, with a cheap byte filter before a line is parsed. The last search's hits are kept in memory per file and modification time, so a refresh or the next page reads only changed files. Matches by title and project are shown first.",
     "consequences": "346 MB took 0.4 s here with a warm file cache; the first search after a start depends on the disk. Text the byte filter cannot use (such as Japanese) or that is in every raw line (such as \"message\") takes several times as long. Tool output, subagents' conversations and other providers' logs are not searched. An index is worth it once a search regularly takes several seconds."
+  },
+  {
+    "id": "ADR-0033",
+    "title": "The macOS app replaces its own bundle",
+    "status": "accepted",
+    "date": "2026-12-28",
+    "context": "Users had to open GitHub to update the app, while the one-line installer's binary already replaced itself.",
+    "decision": "The server hosted by the app downloads the release zip, checks it against checksums.txt and against the designated requirement of the running app, and swaps the bundles by renaming. No team ID or certificate name is in the source: the running app says who may replace it. The process then exits and a detached shell opens the new app; it is not re-executed. The client polls GET /api/update for the progress. Sparkle was rejected: a second framework and an appcast to sign and host for a release check that exists.",
+    "consequences": "An ad-hoc signed build cannot update itself. A change of the signing certificate's team breaks the update for installed apps once; they then need the DMG. The bundle version has no pre-release suffix, so only its x.y.z part is compared."
   }
 ]

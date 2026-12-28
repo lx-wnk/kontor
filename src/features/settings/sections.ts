@@ -1,11 +1,13 @@
-// SSOT for the Settings dialog: five sections, their groups, and the old section ids
-// that `OPEN_SETTINGS(section)` callers still pass.
+import type { InjectionKey, Ref } from 'vue'
+
+// SSOT for the Settings page: five sections, their groups (one page each), and the old
+// section ids that `OPEN_SETTINGS(section)` callers still pass.
 export const SECTIONS = [
-  { id: 'general', label: 'General', icon: 'sliders', groups: ['Appearance', 'Notifications', 'Updates', 'Setup'] },
-  { id: 'agents', label: 'Agents', icon: 'bot', groups: ['Spawners', 'Also watch', 'Projects', 'System prompts', 'Pipeline defaults'] },
-  { id: 'integrations', label: 'Integrations', icon: 'plug', groups: ['GitHub', 'Claude Code hooks', 'Obsidian', 'Tracker', 'Plugins', 'Applications', 'Memory'] },
-  { id: 'access', label: 'Access', icon: 'lock', groups: ['MCP keys', 'Grants', 'Saved permissions', 'Remotes'] },
-  { id: 'advanced', label: 'Advanced', icon: 'wrench', groups: ['Preview features', 'Server', 'Raw keys'] },
+  { id: 'general', label: 'General', groups: ['Appearance', 'Notifications', 'Updates', 'Setup'] },
+  { id: 'agents', label: 'Agents', groups: ['Projects', 'Spawners', 'Pipeline defaults', 'System prompts', 'Also watch'] },
+  { id: 'integrations', label: 'Integrations', groups: ['GitHub', 'Claude Code hooks', 'Obsidian', 'Tracker', 'Plugins', 'Applications', 'Memory'] },
+  { id: 'access', label: 'Access', groups: ['MCP keys', 'Grants', 'Saved permissions', 'Remotes'] },
+  { id: 'advanced', label: 'Advanced', groups: ['Preview features', 'Server', 'Raw keys'] },
 ] as const
 
 export type SectionId = typeof SECTIONS[number]['id']
@@ -52,8 +54,40 @@ export function resolveSection(id?: string): SettingsTarget {
   return (id && ALIASES[id]) || { section: 'general' }
 }
 
-// Groups only meaningful with auth on; the nav, the chips and the section body all ask here.
+// Groups only meaningful with auth on; the nav and the section body both ask here.
 const AUTH_ONLY_GROUPS: readonly string[] = ['Remotes']
 export function groupVisible(label: string, authEnabled: boolean): boolean {
   return authEnabled || !AUTH_ONLY_GROUPS.includes(label)
+}
+
+/** The group the page shows, as `groupId`. */
+export const CURRENT_GROUP: InjectionKey<Readonly<Ref<string>>> = Symbol('settingsGroup')
+
+// What a group holds beyond its name, for the search.
+const KEYWORDS: Readonly<Record<string, string>> = {
+  'Appearance': 'theme dark light mode palette colour color',
+  'Notifications': 'webhook slack desktop sound',
+  'Updates': 'version release beta candidate',
+  'Setup': 'wizard first run onboarding',
+  'Projects': 'folder directory repository vault setup command slug',
+  'Spawners': 'agent command model claude codex environment variables',
+  'Pipeline defaults': 'stage model timeout parallel concept plan review',
+  'System prompts': 'instructions',
+  'Also watch': 'providers codex gemini',
+  'GitHub': 'token pull request issues repository',
+  'Claude Code hooks': 'permission bridge',
+  'Obsidian': 'vault notes know-how index',
+  'Tracker': 'jira linear issues',
+  'Applications': 'registry mcp',
+  'MCP keys': 'api key token',
+  'Grants': 'capabilities permission',
+  'Saved permissions': 'presets allow',
+  'Server': 'port budget history import git push',
+  'Raw keys': 'config',
+}
+
+const SPACE_RE = /\s+/
+export function groupMatches(section: string, group: string, query: string): boolean {
+  const text = `${section} ${group} ${KEYWORDS[group] ?? ''}`.toLowerCase()
+  return query.toLowerCase().split(SPACE_RE).every(word => text.includes(word))
 }

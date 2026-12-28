@@ -70,7 +70,8 @@ func TestOpenPullRequest(t *testing.T) {
 
 	calls, err := os.ReadFile(log)
 	require.NoError(t, err)
-	require.Contains(t, string(calls), "pr create --draft --title feat: add task")
+	require.Contains(t, string(calls), "pr create --title feat: add task")
+	require.Contains(t, string(calls), "--draft")
 	require.Contains(t, string(calls), "What it does.")
 	require.Contains(t, string(calls), "[high] no validation")
 	require.Contains(t, string(calls), "--base main")
@@ -79,6 +80,43 @@ func TestOpenPullRequest(t *testing.T) {
 	requireRefusal(t, l.orch.OpenPullRequest(ctx, task.ID, head), "unavailable", "already has the latest commit")
 	_, err = l.orch.MergeTask(ctx, task.ID, head)
 	requireRefusal(t, err, "unavailable", "Merge it on GitHub")
+}
+
+// Ready for review only when the agent's own review passed and nothing changed after it.
+func TestOpenPullRequest_DraftOrReady(t *testing.T) {
+	for name, tc := range map[string]struct {
+		runs  []string
+		draft bool
+	}{
+		"review passed":              {[]string{"implementation", "passed"}, false},
+		"review failed":              {[]string{"implementation", "failed"}, true},
+		"no review":                  {[]string{"implementation"}, true},
+		"changed after the review":   {[]string{"implementation", "passed", "implementation"}, true},
+		"reviewed again and passed":  {[]string{"implementation", "failed", "implementation", "passed"}, false},
+		"review of no known changes": {[]string{"passed"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLandingLab(t)
+			log := stubGH(t, ghCreates)
+			task := l.task("task")
+			ctx := context.Background()
+			for i, stage := range tc.runs {
+				output := map[string]any{}
+				if stage != "implementation" {
+					output["passed"], stage = stage == "passed", "self_review"
+				}
+				run, err := l.runs.Create(ctx, repo.CreateStageRunInput{TaskID: task.ID, Stage: stage, Iteration: i, SessionName: stage})
+				require.NoError(t, err)
+				_, err = l.runs.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: ptr("done"), Output: output})
+				require.NoError(t, err)
+			}
+			require.NoError(t, l.orch.OpenPullRequest(ctx, task.ID, l.work(task).HeadSHA))
+			calls, err := os.ReadFile(log)
+			require.NoError(t, err)
+			require.Contains(t, string(calls), "pr create")
+			require.Equal(t, tc.draft, strings.Contains(string(calls), " --draft"))
+		})
+	}
 }
 
 func TestOpenPullRequest_UpdatesTheOpenOne(t *testing.T) {

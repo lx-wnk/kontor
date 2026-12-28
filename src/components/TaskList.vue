@@ -13,19 +13,15 @@ function statusIcon(status: string): string {
 </script>
 
 <template>
-  <div v-if="tasks.length > 0">
-    <h4 class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
-      Tasks
-    </h4>
-    <ul class="list-none p-0 m-0">
-      <li
-        v-for="task in tasks"
-        :key="task.id"
-        class="flex items-center gap-2 py-1 text-xs text-fg-mute"
-      >
-        <span class="text-[0.625rem] w-3.5 text-center text-green-600 dark:text-green-400">{{ statusIcon(task.status) }}</span>
-        <span>{{ task.subject }}</span>
-      </li>
-    </ul>
-  </div>
+  <ul class="list-none p-0 m-0">
+    <li
+      v-for="task in tasks"
+      :key="task.id"
+      class="flex items-baseline gap-2 py-0.5"
+      :class="task.status === 'completed' ? 'text-fg-mute' : 'text-fg'"
+    >
+      <span class="w-3.5 shrink-0 text-center" :class="task.status === 'pending' ? 'text-fg-mute' : 'text-success-text'" role="img" :aria-label="task.status.replace('_', ' ')">{{ statusIcon(task.status) }}</span>
+      <span class="min-w-0 break-words">{{ task.subject }}</span>
+    </li>
+  </ul>
 </template>

@@ -84,6 +84,12 @@ export interface OutputMessage {
   timestamp?: string
   toolName?: string
   filePath?: string
+  /** What the call works on: the command, path, pattern or address. */
+  detail?: string
+  /** Characters cut from `detail`. */
+  elided?: number
+  /** Pairs a call with its result. */
+  toolUseId?: string
   taskStatus?: 'pending' | 'in_progress' | 'completed'
   taskId?: string
   subagentType?: string

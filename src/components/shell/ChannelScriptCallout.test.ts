@@ -15,6 +15,7 @@ function mountWithScriptPath(path: string) {
     mcpServerName: ref(''),
     mcpEndpoint: ref(''),
     homedir: ref(''),
+    folderDialog: ref(false),
     loaded: ref(true),
     loadServerConfig: vi.fn().mockResolvedValue(undefined),
   })

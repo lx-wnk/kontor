@@ -81,7 +81,7 @@ function mountTab(taskOverrides: Record<string, unknown> = {}, concept: { spec?:
 }
 
 describe('taskOverviewTab — pull request notice', () => {
-  it('says why the draft pull request was not created', () => {
+  it('says why the pull request was not created', () => {
     const notice = mountTab({ currentStage: 'done', prError: 'gh: not logged in' }).find('[data-testid="task-pr-error"]')
     expect(notice.text()).toContain('gh: not logged in')
   })

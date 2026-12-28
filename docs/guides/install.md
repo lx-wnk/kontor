@@ -20,7 +20,8 @@ One build runs on Apple silicon and Intel.
 A release without an Apple Developer ID signature is blocked on the first start: macOS says it
 cannot verify Kontor. Close the dialog with **Done**, choose **Open Anyway** in System Settings ›
 Privacy & Security, and confirm. Later starts open normally. Notarized releases open right away.
-To update, drag the app from the new DMG onto Applications and replace the old one.
+A notarized app updates itself, see [Updating](#updating); otherwise drag the app from the new DMG onto
+Applications and replace the old one.
 
 Or install it from the terminal, which skips the blocked first start:
 
@@ -122,17 +123,29 @@ running agents, use the binary install.
 ## Updating
 
 Kontor checks once a day for a new release and shows **Kontor x.y.z available**
-in the top bar; Settings › General › Updates lists what is new. How it updates depends on
-how you installed it:
+in the top bar. That badge, and **Show update…** in Settings › General › Updates, open a dialog with
+what is new:
 
-- **One-liner (Option A):** **Update to x.y.z and restart** downloads the release
-  archive, checks it against the release's `checksums.txt`, replaces the binary
-  and restarts. Running the one-liner again does the same.
+- **Update and restart** downloads the update, checks it, installs it and restarts Kontor. The page
+  reloads by itself. You can cancel until installing starts. Local sessions keep running; what runs
+  inside Kontor (refinement chats and stages of ACP or API spawners) is interrupted, and the dialog says so.
+- **Skip this version** hides the badge until a newer version is out. Settings still offers the skipped one.
+- **Later** closes the dialog.
+
+How it updates depends on how you installed it:
+
+- **One-liner (Option A):** Kontor downloads the release archive, checks it against the release's
+  `checksums.txt` and replaces the binary. Running the one-liner again does the same.
+- **Desktop app:** Kontor downloads `Kontor_<version>_macos.zip`, checks it against `checksums.txt`,
+  its version, and its signature: only an app signed by the same developer as the running one is
+  accepted. Then it replaces the app and opens the new one. The dialog says so when that is not
+  possible: the app runs from the disk image or from a temporary place macOS chose (move it to
+  Applications), your user may not replace it, or it is not signed with a certificate. Then use the
+  DMG, or quit the app and run the `--app` one-liner again.
+- **Homebrew:** the dialog shows the `brew upgrade` command, also for an app a cask installed.
 - **Docker:** `docker pull ghcr.io/lx-wnk/kontor:latest`, then recreate the container.
   A release candidate is not tagged `latest`: pull its version tag, e.g.
   `ghcr.io/lx-wnk/kontor:0.4.0-rc.1`.
-- **Desktop app:** the dashboard links the release page; it does not replace itself. Quit the
-  app and run the `--app` one-liner again.
 - **Source build:** no automatic check, since it has no version to compare; pull and rebuild.
 
 The check asks `api.github.com`; turn it off with **Check for updates** under

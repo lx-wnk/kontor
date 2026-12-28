@@ -63,10 +63,9 @@ export interface NextThing {
 /** Lower sorts first. Exported so a new kind has to state its place. */
 export const KIND_RANK: Record<NextKind, number> = { permission: 0, blocked: 1, question: 2, dialog: 3, capability: 4, task_waiting: 5, plan: 6, task_failed: 7, failed: 8, finished: 9 }
 
-export const DOCKED_KINDS: readonly NextKind[] = (Object.keys(KIND_RANK) as NextKind[]).filter(k => k !== 'finished')
-
-export function outcomeKey(outcome: 'failed' | 'finished', sessionId: string): string {
-  return `${outcome}:${sessionId}`
+/** id: the session, or the task when the task is what finished. */
+export function outcomeKey(outcome: 'failed' | 'finished', id: string): string {
+  return `${outcome}:${id}`
 }
 
 export const WHY: Record<NextKind, string> = {
@@ -106,6 +105,8 @@ function taskAction(task: PipelineTask): NextThing['action'] {
 }
 
 function taskDetail(task: PipelineTask): string {
+  if (task.currentStage === 'done')
+    return task.waitReason ?? ''
   if (task.latestStageRunStatus === 'failed')
     return task.failReason ? `Failed: ${task.failReason}` : 'Failed'
   const cause = taskAttentionCause(task)
@@ -289,7 +290,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
   const listed = new Set(out.map(t => t.taskId).filter(Boolean))
   const newestJob = newestEndedJobs(tasks)
   for (const task of tasks) {
-    if (listed.has(task.id) || boardColumnOf(task.currentStage) === 'done')
+    if (listed.has(task.id) || (boardColumnOf(task.currentStage) === 'done' && !(task.currentStage === 'done' && task.needsUser)))
       continue
     const cause = taskAttentionCause(task)?.kind
     const plan = cause === 'plan_approval'
@@ -320,6 +321,24 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
   for (const agent of agents) {
     const outcome = agentOutcome(agent)
     if (!outcome || (agent.pipelineTaskId && listed.has(agent.pipelineTaskId)))
+      continue
+    // The agents of a task's stages end one after the other; only the end of the task is worth a row.
+    const task = tasks.find(t => t.id === agent.pipelineTaskId)
+    if (task?.currentStage === 'done') {
+      out.push({
+        kind: 'finished',
+        key: outcomeKey('finished', task.id),
+        since: agent.lastActivity,
+        taskId: task.id,
+        taskTitle: task.title,
+        projectName: projectNameFromTask(task, agents),
+        stage: STAGE_LABELS.done,
+        title: task.title,
+        why: WHY.finished,
+      })
+      continue
+    }
+    if (task && (outcome === 'finished' || task.currentStage === 'cancelled'))
       continue
     out.push({
       kind: outcome,

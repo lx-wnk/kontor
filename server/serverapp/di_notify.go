@@ -51,7 +51,7 @@ func provideNotifySender(ctx context.Context, cfg config.Config, svc *settings.S
 			{
 				Name:        "desktop",
 				Unavailable: notify.DesktopUnavailable,
-				Enabled:     func(context.Context) bool { return svc.Bool("notify.desktop") && notify.DesktopUnavailable() == "" },
+				Enabled:     func(context.Context) bool { return svc.Bool("notify.desktop") && notify.DesktopReachable() },
 				Send:        notify.SendDesktop,
 			},
 			{

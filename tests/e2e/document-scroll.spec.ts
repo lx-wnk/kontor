@@ -72,9 +72,9 @@ for (const viewport of [{ width: 1560, height: 1050 }, { width: 1440, height: 90
       expect(await documentOverflow(page)).toEqual({ x: 0, y: 0 })
     })
 
-    test('with the settings dialog open', async ({ page }) => {
+    test('on the settings page', async ({ page }) => {
       await page.getByTestId('footer-settings').click()
-      await expect(page.getByRole('dialog')).toBeVisible()
+      await expect(page.getByTestId('settings-view')).toBeVisible()
       expect(await documentOverflow(page)).toEqual({ x: 0, y: 0 })
     })
   })

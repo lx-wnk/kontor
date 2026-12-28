@@ -14,6 +14,8 @@ export const PENDING_PERMISSIONS: InjectionKey<ReturnType<typeof usePendingPermi
 
 // App.vue ranks once per tick and provides the list; every queue and the hub core read it.
 export const NEEDS_YOU: InjectionKey<ComputedRef<NextThing[]>> = Symbol('needsYou')
+// The same ranking's finished sessions and tasks: news, not something that waits for the user.
+export const FINISHED: InjectionKey<ComputedRef<NextThing[]>> = Symbol('finished')
 
 // Whether that list is complete. An empty list means "all clear" only when it is 'ready'.
 export type NeedsYouState = 'loading' | 'failed' | 'ready'
@@ -31,8 +33,11 @@ export const NEEDS_YOU_FOCUS: InjectionKey<Ref<string | null>> = Symbol('needsYo
 // Counts the mounted needs-you queues; App.vue's keys act only while one is on screen.
 export const NEEDS_YOU_QUEUES: InjectionKey<Ref<number>> = Symbol('needsYouQueues')
 
-// App.vue owns the settings panel; the hub opens it through this.
+// App.vue owns the settings page; everything else opens it through this.
 export const OPEN_SETTINGS: InjectionKey<(section?: string) => void> = Symbol('openSettings')
+
+// Whether the settings cover the page: what it draws or hears outside its own element has to stop.
+export const PAGE_COVERED: InjectionKey<Readonly<Ref<boolean>>> = Symbol('pageCovered')
 
 // App.vue provides what runs after a prompt reached an agent; PromptInput must not import the mission feature.
 export const AGENT_INJECTED: InjectionKey<(agent: Agent) => void> = Symbol('agentInjected')

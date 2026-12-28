@@ -89,7 +89,10 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
   return res.json() as Promise<Project>
 }
 
-export async function updateProject(id: string, input: Partial<CreateProjectInput>): Promise<Project> {
+/** null clears a field. */
+type UpdateProjectInput = Partial<Omit<CreateProjectInput, 'description' | 'color'> & { description: string | null, color: string | null }>
+
+export async function updateProject(id: string, input: UpdateProjectInput): Promise<Project> {
   const res = await fetch(`/api/projects/${id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

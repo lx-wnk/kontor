@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { useKontorDock } from '@/composables/kontorDock'
 
+/** `covered`: the `cover` slot takes the page's place. The page keeps its size and scroll position, unseen. */
+defineProps<{ covered?: boolean }>()
+
 const { width: dockWidth } = useKontorDock()
 </script>
 
@@ -16,9 +19,14 @@ const { width: dockWidth } = useKontorDock()
       <div class="flex-1 flex flex-col min-w-0">
         <slot name="topbar" />
         <!-- relative: absolutely positioned content (every sr-only) must scroll inside this pane, not stretch the document -->
-        <main id="main-content" tabindex="-1" class="relative flex-1 min-h-0 overflow-y-auto" style="scroll-margin-top: 48px">
-          <slot />
-        </main>
+        <div class="relative flex-1 flex flex-col min-h-0">
+          <main :id="covered ? undefined : 'main-content'" tabindex="-1" class="relative flex-1 min-h-0 overflow-y-auto" :class="{ invisible: covered }" style="scroll-margin-top: 48px">
+            <slot />
+          </main>
+          <main v-if="covered" id="main-content" tabindex="-1" class="absolute inset-0 overflow-y-auto">
+            <slot name="cover" />
+          </main>
+        </div>
       </div>
       <!-- Only shown while the slot holds an element: a closed dock renders a comment node. -->
       <div class="shell-dock" data-testid="shell-dock" :style="{ '--dock-w': `${dockWidth}px` }">

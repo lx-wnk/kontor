@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Agent, PipelineTask } from '../types'
+import type { ActiveView } from '@/composables/useViewState'
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { openNote } from '@/composables/crossLinks'
 import { useKontorDock } from '@/composables/kontorDock'
@@ -16,6 +17,8 @@ const emit = defineEmits<{
   navigateAgent: [agent: Agent]
   // App.vue owns the spawn dialog.
   newAgent: []
+  /** A page was picked, also when its view is the current one already. */
+  navigate: []
 }>()
 
 const { activeView } = useViewState()
@@ -50,18 +53,23 @@ const recentNoteEntries = computed<NoteEntry[]>(() => graphStatus.value === 'rea
   ? recentNotes(NOTE_ENTRY_CAP).map(n => ({ id: `note:${n.path}`, path: n.path, label: n.title, hint: folderOf(n.path) }))
   : [])
 
+function goTo(view: ActiveView) {
+  activeView.value = view
+  emit('navigate')
+}
+
 // Derived from ACTIVE_VIEWS so a view added there shows up here without a
 // second list to keep in step.
 const pageCommands = computed<Command[]>(() => [
   ...ACTIVE_VIEWS.map(view => ({
     id: `view:${view}`,
     label: `Go to ${viewTitle(view)}`,
-    run: () => { activeView.value = view },
+    run: () => goTo(view),
   })),
   ...layout.value.pages.map(p => ({
     id: `view:${pageView(p.id)}`,
     label: `Go to ${viewTitle(pageView(p.id), layout.value.pages)}`,
-    run: () => { activeView.value = pageView(p.id) },
+    run: () => goTo(pageView(p.id)),
   })),
 ])
 

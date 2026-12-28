@@ -164,20 +164,11 @@ describe('shortModel', () => {
     expect(shortModel('')).toBe('—')
   })
 
-  it('strips the claude- prefix and converts the trailing digit segment to a space-prefixed version', () => {
-    // /-\d+$/ also matches the trailing single-segment digit e.g. "claude-opus-4" -> "opus 4"
-    expect(shortModel('claude-opus-4')).toBe('opus 4')
-    expect(shortModel('claude-haiku-3')).toBe('haiku 3')
-  })
-
-  it('replaces trailing date with a space-prefixed version', () => {
-    // "-20250514" becomes " 20250514"
-    expect(shortModel('claude-sonnet-4-20250514')).toBe('sonnet-4 20250514')
-  })
-
-  it('replaces any trailing digit segment (not just long dates)', () => {
-    // "claude-sonnet-4-6": trailing "-6" becomes " 6", so result is "sonnet-4 6"
-    expect(shortModel('claude-sonnet-4-6')).toBe('sonnet-4 6')
+  it('names the series and the version, without the date of a snapshot', () => {
+    expect(shortModel('claude-opus-4')).toBe('Opus 4')
+    expect(shortModel('claude-opus-5-5')).toBe('Opus 5.5')
+    expect(shortModel('claude-sonnet-4-20250514')).toBe('Sonnet 4')
+    expect(shortModel('claude-haiku-4-5-20251001')).toBe('Haiku 4.5')
   })
 
   it('handles model names that do not start with claude-', () => {
@@ -186,7 +177,7 @@ describe('shortModel', () => {
 
   it('does not strip mid-string digits — only a single trailing number segment', () => {
     // "claude-opus-4-6" — the trailing "-6" is a version digit so it becomes " 6"
-    expect(shortModel('claude-opus-4-6')).toBe('opus-4 6')
+    expect(shortModel('claude-opus-4-6')).toBe('Opus 4.6')
   })
 })
 

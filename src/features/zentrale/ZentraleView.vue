@@ -4,6 +4,7 @@ import { useKontorDock } from '@/composables/kontorDock'
 import { NEEDS_YOU, NEEDS_YOU_LOAD } from '@/composables/openTask'
 import { useAgents } from '@/features/agents'
 import { NeedsYouQueue } from '@/features/mission'
+import FinishedCard from './FinishedCard.vue'
 import GitHubCard from './GitHubCard.vue'
 import KnowHowCard from './KnowHowCard.vue'
 import LiveWorkCard from './LiveWorkCard.vue'
@@ -35,6 +36,7 @@ const working = computed(() => agents.value.filter(a => liveStatus(a).tone === '
     <div class="zentrale__grid">
       <div class="zentrale__col">
         <NeedsYouQueue variant="card" />
+        <FinishedCard />
         <LiveWorkCard />
       </div>
       <div class="zentrale__col">

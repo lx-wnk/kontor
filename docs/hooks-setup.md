@@ -26,7 +26,7 @@ as before (process/JSONL scan only), and SSE payloads are byte-identical.
 
 When installed, the receiver also records a small, bounded history of recent hook
 events per session (`PreToolUse`, `PostToolUse`, `Stop`, …) and surfaces them in the
-agent modal under **Hook events**. This adds per-event detail on top of the periodic
+agent dialog, and in Fleet under the session's details, as **Hook events**. This adds per-event detail on top of the periodic
 scan. The history is in-memory only — nothing is written to disk or a database — and
 the stored payload preview is truncated to 512 bytes, so raw `tool_input` /
 `tool_response` are never persisted. The cap is the `hooks.eventsPerSession` setting

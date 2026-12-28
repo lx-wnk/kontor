@@ -5,7 +5,7 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Each release's GitHub notes, and the "What's new" text in Settings › Updates, are
+Each release's GitHub notes, and the "What is new" text in the update dialog, are
 its section of this file: `scripts/release-prepare.sh VERSION` turns `[Unreleased]`
 into that section, and the release workflow refuses a tag that has none. A release
 candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
@@ -20,7 +20,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Fleet lists everything on claude.ai.** Next to the cloud sessions you started or imported, Fleet lists every cloud session claude.ai serves each account, including Remote Control sessions on any of your computers (marked as such, with *offline* when that computer is not connected). *Track in Kontor* adds one; *Show archived* includes archived ones. Kontor asks your own `claude` CLI, so no token passes through Kontor, no prompt is sent and your hooks do not fire.
 - **A redesigned interface.** The sidebar groups the pages as Monitor (Zentrale, Fleet, Know-how, GitHub), Build (Pipeline, Schedules) and Insights, with your own pages under *Pages* and History in the footer; each item shows a count, gold when something needs you. The top bar holds Search (`Cmd+K`), the Kontor session toggle (`Cmd+J` / `Ctrl+J`) and the page's one primary action (New agent, New note, New task, New schedule). The window never scrolls; panes and lists do.
 - **Zentrale is the landing page:** how many things need you, a composer for the Kontor session, *Needs you* with inline actions (allow, allow for this routine, deny, answer, open), *Live work*, *Today* (cost, tokens and sessions against yesterday), *Know-how* (notes agents changed) and *GitHub* (failing checks, review requests).
-- **Fleet** lists every local agent and claude.ai cloud session in one list, with chips (*All*, *Needs you*, *This Mac*, *Remote control*, *Cloud*) and counts, search, a *View options* menu (sort, group, project, spawner), the triage band, and a side panel with the agent's facts, the vault notes it used, *Ask Kontor session* and its transcript. New cloud session, Import by link, Show archived, Track in Kontor and Refresh live here.
+- **Fleet** lists every local agent and claude.ai cloud session in one list, with chips (*All*, *Needs you*, *This Mac*, *Remote control*, *Cloud*) and counts, search, a *View options* menu (sort, group, project, spawner), the triage band, and a page for each session with its conversation, facts, tasks, changed files, the vault notes it used and *Ask Kontor session*. New cloud session, Import by link, Show archived, Track in Kontor and Refresh live here.
 - **Know-how page:** the vault's notes by folder, with search, the rendered note, linked notes, the agents that read or wrote it (opening in Fleet), *Edit with Kontor session* and *Open in Obsidian*. Two new routes behind the graph's `memory.read` gate: `GET /api/obsidian/note?path=` (only notes the vault graph lists; empty, absolute and `..` paths answer 400) and `GET /api/obsidian/references`. See [Obsidian](docs/guides/obsidian.md#know-how-page).
 - **History page:** every recorded session as a searchable table, with resume; it replaces the *Sessions* dialog and keeps its footer entry.
 - **The Kontor session is a dock on every page.** `Enter` sends, `Shift+Enter` adds a line, `Esc` closes and keeps the draft. Each message carries the page you are on; notes and agents you attach go with the next message as a short `Context:` block. Nothing is sent unless you send it.
@@ -29,7 +29,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - `GET /api/stream` delivers all live topics (agents, attention, tasks, projects, spawners, cloud sessions, plan usage) on one connection, with the topic as the event name. The single-topic streams stay.
 - Prices and model choices for Opus 5.6 and 5.5, Sonnet 5.6 and 5.5, Haiku 5.5 and Fable 5.2, including Haiku's higher price for prompts over 100K tokens and the 1-hour cache write.
 - The task page shows a task's cost budget next to its token budget.
-- **Interrupt and Stop for running sessions.** The agent panel in Fleet and the agent dialog can end the current turn (like `Esc` in the terminal) or stop a local Claude session, also one you started by hand. Stop asks once; the conversation is kept and can be resumed from History. The agent of a pipeline task offers *Cancel task* instead.
+- **Interrupt and Stop for running sessions.** A session's page in Fleet and the agent dialog can end the current turn (like `Esc` in the terminal) or stop a local Claude session, also one you started by hand. Stop asks once; the conversation is kept and can be resumed from History. The agent of a pipeline task offers *Cancel task* instead.
 - **Notifications when you are away:** on the computer Kontor runs on (macOS and Linux), in the browser and to a webhook, for *Something needs you*, *A task failed* and *A task finished*. They also arrive while no Kontor tab is open. Each place has *Send a test* and shows its last result. Everything is off by default. See [Notifications](docs/guides/notifications.md).
 - Fleet, the agent detail and the needs-you list say what a Claude session waits for: a permission, an answer, or something in its terminal.
 - **Permission prompts answered in the browser.** With Kontor's hooks, a prompt of any Claude Code session can be allowed or denied in the needs-you list, the agent dialog and Fleet, while the terminal prompt stays open. Whichever answer comes first counts.
@@ -42,9 +42,15 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Search in conversations.** The search in History also finds what you and the agent said, shows the passage and opens the session there, with buttons for the next match. It reads the session logs directly; nothing is copied or indexed.
 - **Spend by project and week.** The Cost tab of Insights shows what each project cost in each week of the period, with the sum of all projects, instead of one bar per project.
 - **Limit forecast.** The status bar warns when an account will reach its five-hour or weekly limit before it resets, and lists the limits of every account when opened. The *Plan usage* widget shows the forecast for each limit. It takes the average pace since the limit window started and needs Kontor's Claude Code hooks.
-- **Projects from your Claude sessions.** Setup has a new step, and Settings › Agents › Projects a list, with the folders you already used Claude Code in and that are in no project yet, last used first. Tick the ones you want and add them in one go. Subfolders and worktrees of a repository count as that repository; deleted folders are left out, and nothing is added by itself. New: `GET /api/projects/suggestions`.
+- **Add several projects at once.** *Add projects…* in Settings › Agents › Projects and in the setup lists the folders you already used Claude Code in and that are in no project yet, last used first, and *Choose folders…* opens the folder dialog of your system (macOS; Linux with `zenity` or `kdialog`). Turn the folders you pick into one project each or into one for all, name them and add them in one go. A path can be typed as well; without a folder dialog, and when logins are on, that is the only way. Subfolders and worktrees of a repository count as that repository; deleted folders are left out. New: `GET /api/projects/suggestions`, `POST /api/projects/choose-folders`, and `folderDialog` in `GET /api/config`; `GET /api/projects` lists the `folders` of each project.
 - **Know-how searches the text of your notes,** not only their names, and shows the passage it found. New route: `GET /api/obsidian/search?q=`, behind the same `memory.read` gate.
 - **The Kontor session can be made larger.** Drag its left edge (or use the arrow keys on it) to set its width, or *Pop out* to work with it in a large window. *Open in window* does the same for a local session in Fleet.
+- **Kontor follows the pull request of a finished task.** Every five minutes it looks for failed checks and for comments and reviews of the repository's owner, members and collaborators, and sends the task back to its agent with them. After five rounds, or when the same commit keeps failing, the task needs you. Only where the pipeline may push; off with `git.followPullRequests`.
+- **Update without leaving Kontor.** The update badge and Settings › General › Updates open a dialog with what is new, *Skip this version*, *Later* and *Update and restart*. It shows the progress, can be cancelled until installing starts, says what the restart interrupts, and the page reloads by itself. **The signed macOS app now updates itself too;** it accepts only an app signed by the same developer. Where Kontor cannot replace itself, the dialog says why and what to do. New: `POST /api/update/cancel` and the setting `updates.skipped`; `POST /api/update/apply` now answers at once and `GET /api/update` reports the progress.
+- **Shortcuts:** `Cmd+,` opens the settings. In the Mac app and in an installed window, `Cmd+1` to `Cmd+8` open the pages in the order of the sidebar and `Cmd+9` the last one (`Ctrl` on Linux).
+- **Concept and plan have their own spawner and model** in the pipeline defaults and in each project, and a button moves one stage or all of them to the newest model of the series they have.
+- After an update that brings newer Claude Code hooks, Kontor offers to update the installed ones.
+- Settings › Integrations › Obsidian shows when the full index last ran and when the notes were last read.
 
 ### Changed
 
@@ -54,7 +60,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **GitHub is a page.** Monitor › GitHub lists every item you are involved in with a CI pill and a review pill, five filter chips (Review requested, Your pull requests, Assigned issues, Mentioned, All), Manage and Refresh. A row's menu excludes its repository (writes `github.exclude`, with Undo). `github.exclude` now applies on the next request without a restart. `GET /api/github/summary` gains `involvement` on pull requests and issues and `reviewState` on pull requests; each reason is now its own search, so a summary costs more search requests than before.
 - IBM Plex Sans and Mono, self-hosted, replace Fira Code; colours, spacing and components come from design tokens (`src/styles/tokens.css`) shared by every theme.
 - **The customisable grid is now the Ops board.** The page that held the hub, tiles and *Edit layout* is listed under Pages as *Ops board*, with the same stored layout; the hub ring can open it.
-- **Settings has five sections:** General, Agents, Integrations, Access and Advanced, with sub-navigation and jump chips; every old link into a settings panel still opens the right place. Setup is a four-step dialog (Claude CLI, Connect the dashboard, Make a session controllable, Done), reachable from Settings › General › Setup and the palette.
+- **Settings is a page** instead of a dialog: the list on the left holds every group of its five sections (General, Agents, Integrations, Access, Advanced), a search finds a group also by what it holds, and one group shows at a time. Every old link into a settings panel still opens the right place. Setup is a five-step dialog (Claude CLI, Connect the dashboard, Add your projects, Make a session controllable, Done), reachable from Settings › General › Setup and the palette.
+- **A project is edited in one place.** Settings › Agents › Projects shows each project with its folders; opened, it has the tabs *General*, *Folders* and *Pipeline* and one *Save* for all of them, which says when it is done. Unsaved changes stay until you save or discard them, also when you leave the page.
 - **The palette** (`Cmd+K`) lists pages and actions (New agent, Open Kontor session, Open settings, Run setup again) next to tasks, agents and notes. Text that matches nothing goes to the Kontor session dock, and a note opens in Know-how instead of the hub.
 - **Pipeline has five columns:** Backlog, Ready, Plan review, In progress (implementation, self-review, finalization and on-hold) and Done (done and cancelled, the latter with a *Cancelled* pill). A card that needs you carries a gold *Needs you* or *On hold* word.
 - **Schedules** creates a schedule from the top bar's *New schedule* and shows each schedule's last result. Cloud routines (preview) moved here from Cloud sessions; while Preview features is off, a hint points to Settings › Advanced.
@@ -82,10 +89,17 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Open pull request** on a finished task works with `git.allowPush` off. The setting still governs what agents and the pipeline push unasked.
 - Kontor no longer writes `.claude/settings.json` or `settings.local.json` into the folder an agent works in, so an agent that commits everything can't put it on your branch. The task's rules reach the agent on its command line, as they already did; a second `claude` that the agent starts itself does not get them.
 - Fleet shows where a session runs, its spawner and *Offline* as badges next to its status. A row is named after the session alone; its project is a badge unless the list is grouped by project.
+- What is only finished no longer counts as *Needs you*, neither in the headline nor in the window title and the strips. The Zentrale lists it in a *Finished* card, with one row per finished task instead of one per agent.
+- A pull request opens ready for review when the agent's self-review passed. Without a passed review of the latest changes it is still a draft.
+- Models are named as in *Opus 5.6*, not *opus-5 6*.
+- The collapsed sidebar no longer keeps the empty rows of its group headings.
+- Saving a project, its folders, its pipeline settings or the pipeline defaults says so in a message.
+- **A session in Fleet has the whole page** instead of a narrow panel beside the list. The list comes back with its filter and position when you close the session.
+- A transcript folds what an agent did between two messages into one line (*Read 6 files, ran 2 commands*) and names the command, path or search of every call; its subagents, tasks and hook events are folded lines too. This also holds in the agent dialog, the Kontor session and a running pipeline task. A permission or question the session waits for stands at the end of its conversation and can be answered there. The box with the last tool calls beside the transcript is gone.
 - **The task view shows what happens next and one button for it.** A bar at the bottom of every tab says what the task waits for, with one main action (*Open session*, *Open chat*, *Approve spec*, *Retry*, …) and the permission requests to answer. *Hold*, *Mark done*, *Cancel* and *Analyze the failure* are under *More*. Four tabs replace nine: *Overview* (what was asked, spec and plan, latest output), *Changes*, *Activity* (stages, cost, checkpoints, audit log, coordination) and *Details* (settings, worktree, permissions, dependencies).
 - *Needs you* opens a task where it waits: its refinement chat, its plan or its running session, and the task only when none of them can take the answer.
 - *Live work* on the Zentrale opens the session in a dialog instead of going to Fleet.
-- A click on a notification opens what it is about: the session, the refinement chat or the task. That works in the browser and for *On this computer* in the macOS app, which now shows the notification itself. A webhook's `url` points there too.
+- A click on a notification opens what it is about: the session, the refinement chat or the task. That works in the browser and for *On this computer* in the macOS app. A webhook's `url` points there too.
 
 ### Removed
 
@@ -96,6 +110,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Fixed
 
+- The macOS app shows confirmations such as *Delete schedule?*. It used to answer them with no by itself, so deleting a schedule, reverting a checkpoint and closing a dialog with unsaved changes did nothing.
+- An update on a slow connection no longer fails after 30 seconds.
 - The first two models in *Cost per Day (stacked by model)* and in the Workflows charts have different colors again.
 - Finder and the Dock show the Kontor logo for the macOS app; its Info.plist named no icon file, so macOS fell back to the blank app icon.
 - The whole window no longer scrolls. Screen-reader-only content inside the main pane (for example the hidden data table under the Insights cost chart) took the window as its positioning frame, so it stretched the page below the shell and the sidebar, chart and status bar could be scrolled away over an empty band. The main pane now holds that content and only the panes scroll.
@@ -141,6 +157,9 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A draft pull request is no longer opened against the task's own branch.
 - The task card and overview show why a draft pull request was not created.
 - Starting an agent in a project with several folders no longer loses the prompt.
+- A line of dashes in a transcript is drawn as a line instead of a code block, also when Claude puts it in backticks.
+- New output no longer pulls a transcript to its end while you read further up.
+- The result of a tool call that ran next to others is shown under that call, not under the last one.
 - Fleet, Schedules and Insights no longer hang: a tab now holds one live connection instead of five or six, which had left no room for any other request in the browser.
 - Several Kontor tabs load side by side. A hidden tab releases its live connection and catches up when you return to it; its needs-you count in the title refreshes once a minute for tasks, and for agents when you return.
 - A schedule with an unknown timezone is refused instead of silently running in UTC.
@@ -175,6 +194,15 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Cloud sessions no longer end up in projects called *Remote control* and *Cloud session*. They are grouped under the project of their repository or, for a Remote Control session of this computer, of its folder. What Kontor cannot place is listed last under *No project*.
 - A task whose refinement assistant is still working no longer counts as *Needs you* (*Needs input: Refinement chat in progress*) and sends no notification. It does once the assistant has answered or stopped with an error.
 - The GitHub card on the Zentrale loads faster: Kontor asks GitHub for everything at the same time instead of one search after another, and the card shows what the GitHub page or the sidebar already loaded while it refreshes.
+- Choosing another default folder of a project could not be saved.
+- The update badge leads to the updates; the settings stopped a few sections too early.
+- Preview features appeared twice in the settings.
+- The concept chat ignored the model set on its spawner.
+- Saving the pipeline defaults pinned the model of every stage, so a stage nobody had changed stayed on an old model. Pinned models stay; the new button updates them.
+- *Report an issue* led to the old name of the repository.
+- A web link in a message, a note or a plan opens outside Kontor instead of replacing it.
+- Links that open a new window (pull requests, issues, claude.ai, *Open in editor*) work in the macOS app. They did nothing; now your default browser or editor opens them.
+- Notifications from the macOS app show Kontor's name and icon instead of the Script Editor's, and a click opens Kontor at what it is about. macOS asks for permission when the first one is sent.
 
 ## [0.3.0] - 2026-12-18
 

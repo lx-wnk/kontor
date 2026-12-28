@@ -144,6 +144,7 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Get("/api/projects", apierr.ErrorMiddleware(h.List))
 	r.Post("/api/projects", apierr.ErrorMiddleware(h.Create))
 	r.Get("/api/projects/suggestions", apierr.ErrorMiddleware(h.Suggestions))
+	r.Post("/api/projects/choose-folders", apierr.ErrorMiddleware(h.ChooseFolders))
 	r.Get("/api/projects/{id}", apierr.ErrorMiddleware(h.Get))
 	r.Patch("/api/projects/{id}", apierr.ErrorMiddleware(h.Update))
 	r.Delete("/api/projects/{id}", apierr.ErrorMiddleware(h.Delete))
@@ -219,7 +220,7 @@ func toFolderView(f *ent.ProjectFolder, projectID string) folderView {
 	}
 }
 
-// List returns all projects with their folder counts.
+// List returns all projects with their folders.
 // GET /api/projects
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) error {
 	rows, err := h.projects.ListWithFolderCount(r.Context())
@@ -229,7 +230,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) error {
 	out := make([]projectView, len(rows))
 	for i, row := range rows {
 		count := row.FolderCount
-		out[i] = toProjectView(row.Project, &count, nil, "")
+		out[i] = toProjectView(row.Project, &count, row.Edges.Folders, row.ID)
 	}
 	apierr.WriteJSON(w, http.StatusOK, out)
 	return nil

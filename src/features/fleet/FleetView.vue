@@ -3,12 +3,11 @@ import type { PermissionItem } from '@/composables/usePendingPermissions'
 import type { PermissionDecision } from '@/features/pipeline'
 import type { Agent } from '@/types'
 import type { FleetFilter } from '@/utils/agentGroup'
-import { useMediaQuery } from '@vueuse/core'
-import { computed, inject, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue'
 import AutoApprovingStrip from '@/components/AutoApprovingStrip.vue'
 import ChannelScriptCallout from '@/components/shell/ChannelScriptCallout.vue'
 import { fleetFocusKey } from '@/composables/crossLinks'
-import { FLEET_KINDS } from '@/composables/needsYouPlacement'
+import { FLEET_KINDS, fleetSessionOpen } from '@/composables/needsYouPlacement'
 import { NEEDS_YOU, NEEDS_YOU_LOAD, NEEDS_YOU_UNKNOWN } from '@/composables/openTask'
 import { useNow } from '@/composables/useNow'
 import { useServerConfig } from '@/composables/useServerConfig'
@@ -23,7 +22,7 @@ import FleetChips from './FleetChips.vue'
 import FleetDetail from './FleetDetail.vue'
 import FleetImportForm from './FleetImportForm.vue'
 import FleetListRow from './FleetListRow.vue'
-import { accountLabel, agentRow, cloudRows } from './fleetRows'
+import { accountLabel, agentRow, cloudRows, FLEET_STATUS_LABEL, rowName } from './fleetRows'
 import FleetToolbar from './FleetToolbar.vue'
 import './fleet.css'
 
@@ -72,6 +71,21 @@ const chips = ref<InstanceType<typeof FleetChips> | null>(null)
 const selectedKey = ref<string | null>(null)
 const selected = computed(() => rows.value.find(r => r.key === selectedKey.value) ?? null)
 const listEl = ref<HTMLElement | null>(null)
+
+// The hidden list gives the page's scroller nothing to scroll, which resets its position.
+const scroller = () => document.getElementById('main-content')
+let listScroll = 0
+watch(() => !!selected.value, (open) => {
+  fleetSessionOpen.value = open
+  if (open)
+    listScroll = scroller()?.scrollTop ?? 0
+}, { immediate: true, flush: 'pre' })
+watch(() => !!selected.value, (open) => {
+  const el = scroller()
+  if (!open && el)
+    el.scrollTop = listScroll
+}, { flush: 'post' })
+onUnmounted(() => (fleetSessionOpen.value = false))
 
 // A cross-link shows its session whatever the saved project and spawner filters say, without rewriting them.
 const ignoreSavedFilters = ref(false)
@@ -146,15 +160,12 @@ function closeDetail() {
     void nextTick(() => shown.value.some(r => r.key === key) ? focusRow(key) : listEl.value?.focus())
 }
 
-// Typing in the prompt or a send box keeps its draft: Escape there is not for the panel.
+// Typing in the prompt or a send box keeps its draft: Escape there is not for the page.
 function onEscape(e: KeyboardEvent) {
   if (!selected.value || e.defaultPrevented || isTypingTarget(e.target))
     return
   closeDetail()
 }
-
-// Where the detail overlays the list (<=1000px), the list behind it must not take focus.
-const overlay = useMediaQuery('(max-width: 1000px)')
 
 // The removed session's row is gone: put focus on its neighbour, else on the list.
 function onRemoved() {
@@ -251,8 +262,9 @@ const accountNotices = computed(() => {
 </script>
 
 <template>
-  <div class="fleet" :class="{ 'has-detail': selected }" data-testid="fleet-view" @keydown.esc="onEscape">
-    <div class="fleet__main" :inert="!!selected && overlay">
+  <div class="fleet" :class="{ 'has-session': selected }" data-testid="fleet-view" @keydown.esc="onEscape">
+    <!-- Hidden, not removed: closing a session finds the filter, the open form and the scroll position as they were. -->
+    <div v-show="!selected" class="fleet__main">
       <p v-if="unknown" data-testid="triage-not-clear" class="small text-fg-soft flex flex-wrap items-center gap-3">
         {{ unknown }}
         <button v-if="loadState === 'failed'" type="button" data-testid="triage-retry" class="k-btn k-btn--secondary k-btn--sm" @click="load?.retry()">
@@ -353,6 +365,13 @@ const accountNotices = computed(() => {
         <ChannelScriptCallout />
       </div>
     </div>
+    <nav v-if="selected" class="fleet-switch" aria-label="Sessions" data-testid="fleet-switch">
+      <button v-for="r in shown" :key="r.key" type="button" class="fleet-switch__row" :aria-current="r.key === selectedKey || undefined" @click="selectedKey = r.key">
+        <span class="body-strong truncate">{{ rowName(r) }}</span>
+        <span v-if="r.title" class="small text-fg-mute truncate">{{ r.project }}</span>
+        <span class="k-pill justify-self-start" :class="`k-pill--${r.status}`">{{ FLEET_STATUS_LABEL[r.status] }}</span>
+      </button>
+    </nav>
     <FleetDetail v-if="selected" :key="selected.key" :row="selected" @close="closeDetail" @removed="onRemoved" @navigate="emit('navigate', $event)" />
   </div>
 </template>

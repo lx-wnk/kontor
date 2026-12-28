@@ -6,6 +6,7 @@ import { AGENT_INJECTED } from '@/composables/openTask'
 import { useAgentPrompt } from '@/features/agents/composables/useAgentPrompt'
 import { emptyCommandSet, fetchDynamicCommands, isInteractiveCommand, SLASH_COMMAND_DEFS } from '../composables/useSlashCommands'
 import TemplatePicker from './TemplatePicker.vue'
+import AppIcon from './ui/AppIcon.vue'
 
 const props = withDefaults(defineProps<{
   agent: Agent | null
@@ -378,19 +379,22 @@ defineExpose({ focus, prefill, trackedMessages })
       @update:model-value="(val) => { promptInput = val; nextTick(autoResize) }"
     />
     <div
-      class="border-t border-line flex items-end focus-within:ring-[3px] focus-within:ring-accent"
-      :class="variant === 'full' ? 'px-4 py-2.5 gap-2 flex-shrink-0' : 'px-3 py-2 gap-1.5 items-center'"
+      class="flex items-end"
+      :class="variant === 'full' ? 'px-4 py-3 gap-2 flex-shrink-0' : 'border-t border-line focus-within:ring-[3px] focus-within:ring-accent px-3 py-2 gap-1.5 items-center'"
     >
       <button
         v-if="variant === 'full'"
         type="button"
         title="Attach image"
         aria-label="Attach image"
-        class="w-8 h-8 flex-shrink-0 rounded-full border border-line bg-raised text-fg-mute text-base cursor-pointer flex items-center justify-center hover:border-accent hover:text-accent disabled:opacity-35 disabled:cursor-default transition-colors"
+        class="k-btn k-btn--secondary k-btn--icon h-10 w-10 flex-shrink-0"
         :disabled="isSending || isUploading"
         @click="fileInputEl?.click()"
       >
-        {{ isUploading ? '…' : '+' }}
+        <template v-if="isUploading">
+          …
+        </template>
+        <AppIcon v-else name="plus" />
       </button>
       <span
         v-else
@@ -401,13 +405,14 @@ defineExpose({ focus, prefill, trackedMessages })
         ref="inputEl"
         v-model="promptInput"
         rows="1"
-        :placeholder="isResumeMode ? 'Prompt… (resumes as a new session)' : 'Enter prompt...'"
+        :placeholder="isResumeMode ? 'Message (resumes as a new session)' : 'Message to this session'"
         :disabled="isSending"
         role="combobox"
+        aria-label="Message to this session"
         :aria-expanded="showSuggestions"
         :aria-describedby="hintId"
         :aria-controls="showSuggestions ? listboxId : undefined"
-        class="flex-1 bg-transparent border-none text-fg text-[0.8125rem] font-mono focus-visible:outline-none placeholder:text-fg-faint disabled:opacity-50 resize-none leading-snug min-h-[22px] max-h-36 overflow-y-auto"
+        class="k-input min-w-0 flex-1 resize-none px-3 py-2.5 leading-5 min-h-10 max-h-36 h-10 overflow-y-auto disabled:opacity-50"
         @keydown="onKeydown"
         @input="autoResize"
         @paste="onPaste"
@@ -430,7 +435,7 @@ defineExpose({ focus, prefill, trackedMessages })
         type="button"
         title="Approve pending permission"
         aria-label="Approve pending permission"
-        class="w-8 h-8 flex-shrink-0 rounded-full border-none bg-success text-on-success text-sm font-bold cursor-pointer flex items-center justify-center hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+        class="h-10 w-10 flex-shrink-0 rounded-md border-none bg-success text-on-success text-sm font-bold cursor-pointer flex items-center justify-center hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
         :disabled="isSending"
         @click="approveHandler?.()"
       >
@@ -440,14 +445,19 @@ defineExpose({ focus, prefill, trackedMessages })
         type="button"
         :aria-label="isResumeMode ? 'Resume session with prompt (creates a new session)' : 'Send message'"
         :title="isResumeMode ? 'No live channel — resumes this session as a new session' : 'Send'"
-        class="border-none rounded font-bold cursor-pointer flex-shrink-0 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed bg-accent text-accent-contrast"
-        :class="[
-          variant === 'full' ? 'px-3.5 py-1.5 text-[0.875rem]' : 'px-2.5 py-1 text-[0.8125rem]',
-        ]"
+        class="flex-shrink-0"
+        :class="variant === 'full'
+          ? 'k-btn k-btn--primary h-10'
+          : 'border-none rounded font-bold cursor-pointer hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed bg-accent text-accent-contrast px-2.5 py-1 text-[0.8125rem]'"
         :disabled="isSending || (promptInput.trim().length === 0 && attachments.length === 0)"
         @click="handleSend"
       >
-        {{ isSending ? '...' : (isResumeMode ? '⤳' : '↵') }}
+        <template v-if="variant === 'full'">
+          {{ isSending ? 'Sending…' : (isResumeMode ? 'Resume' : 'Send') }}
+        </template>
+        <template v-else>
+          {{ isSending ? '...' : (isResumeMode ? '⤳' : '↵') }}
+        </template>
       </button>
     </div>
     <!-- Resume confirmation strip — shown when a send was intercepted on a non-injectable session -->
