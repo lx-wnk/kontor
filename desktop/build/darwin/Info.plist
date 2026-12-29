@@ -21,6 +21,11 @@
 	<true/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
+	<!-- macOS 14 and later read the first key, macOS 13 the second. -->
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Kontor shows your appointments of today and tomorrow. It only reads them.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Kontor shows your appointments of today and tomorrow. It only reads them.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

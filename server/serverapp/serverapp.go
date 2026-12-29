@@ -16,6 +16,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/lx-wnk/kontor/server/internal/agentbroadcast"
+	"github.com/lx-wnk/kontor/server/internal/calendar"
 	"github.com/lx-wnk/kontor/server/internal/config"
 	"github.com/lx-wnk/kontor/server/internal/folderdialog"
 	"github.com/lx-wnk/kontor/server/internal/mcp"
@@ -228,6 +229,24 @@ func UseNativeNotifications(n NativeNotifications) { notify.UseNative(n) }
 func UseNativeFolderDialog(choose func(ctx context.Context, multiple bool) ([]string, error)) {
 	folderdialog.UseNative(choose)
 }
+
+// What UseNativeCalendars needs from the host.
+type (
+	NativeCalendars = calendar.Native
+	NativeCalendar  = calendar.NativeCalendar
+	NativeEvent     = calendar.NativeEvent
+	CalendarAccess  = calendar.Access
+)
+
+const (
+	CalendarUnasked = calendar.AccessUnasked
+	CalendarGranted = calendar.AccessGranted
+	CalendarDenied  = calendar.AccessDenied
+)
+
+// UseNativeCalendars lets the server read the calendars of this Mac through the
+// app that hosts it. It may be called while serving.
+func UseNativeCalendars(n NativeCalendars) { calendar.UseNative(n) }
 
 // Serve runs the server on the held listener until ctx is cancelled. It returns
 // after graceful shutdown and cleanup, with the listener closed.
