@@ -49,8 +49,9 @@ empty tile. The response is `{"repos": [{"repo", "pullRequests", "issues", "erro
 `GET /api/github/search` reads what you are involved in too, unless the query names its own
 `repo:`, `org:`, `user:`, `owner:` or `involves:`; hits in excluded repositories are dropped.
 `POST /api/github/comment` and `POST /api/github/merge` act on any repository that is not excluded.
-Each route, and its matching `github_*` MCP tool, is gated by one of four capabilities. A fresh
-install denies all four by default:
+Each route, and its matching `github_*` MCP tool, is gated by one of four capabilities. On a fresh
+install `github.read`, `github.search` and `github.comment` ask you in the dashboard on every use, and are
+refused if nobody there can answer; `github.merge` is denied. To stop the questions for reading:
 
 ```bash
 kontor grants add github.read --pattern '*' --scope global --mode allow

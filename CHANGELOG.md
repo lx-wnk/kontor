@@ -207,6 +207,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A web link in a message, a note or a plan opens outside Kontor instead of replacing it.
 - Links that open a new window (pull requests, issues, claude.ai, *Open in editor*) work in the macOS app. They did nothing; now your default browser or editor opens them.
 - Notifications from the macOS app show Kontor's name and icon instead of the Script Editor's, and a click opens Kontor at what it is about. macOS asks for permission when the first one is sent.
+- **The guides describe plugins and grants as they work.** Turning a plugin on takes effect at once, grants can be managed in Settings and over HTTP, and `contract` and `name` are required in `plugin.json`. The plugin guide now has a setup for the GitHub and Microsoft login plugins that works, and says how to get back in when one of them keeps the server from starting.
 
 ## [0.3.0] - 2026-12-18
 
