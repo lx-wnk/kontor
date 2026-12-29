@@ -219,7 +219,7 @@ An application can also be limited to projects, with the **Allowed projects** ch
 
 ### Approving an agent's mail
 
-The `imap-mcp-server` preset denies agents every tool that sends. An agent writes a draft and calls `request_send` with the name of the mail server and the draft's account, folder and `uid`. Its run then waits, and the mail appears under **Needs you** and in the task. **Send mail** sends it and deletes the draft; **Reject** passes your note to the agent. After the decision on every mail of the run the task goes on, and the agent reads what became of each.
+The `imap-mcp-server` preset denies agents every tool that sends. An agent writes a draft and calls `request_send` with the name of the mail server and the draft's account, folder and `uid`. Its run then waits, and the mail appears under **Needs you** and in the task, folded until you open it; several mails of one mailbox stand under one line. **Later** and **Ignore** only hide it from the list; it stays unsent, and the 72 hours keep running. **Send mail** sends it and deletes the draft; **Reject** passes your note to the agent. After the decision on every mail of the run the task goes on, and the agent reads what became of each.
 
 - Kontor reads the draft again right before sending. If it changed after you read it, nothing is sent and the agent is told.
 - *The mail could not be sent: send: …* means the mail server gave no clear answer. Look into the mailbox before you have it sent again.

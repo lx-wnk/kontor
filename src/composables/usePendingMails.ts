@@ -20,6 +20,15 @@ export interface PendingMail {
   error?: string
 }
 
+export function mailTitle({ content }: PendingMail): string {
+  return `Send “${content.subject || '(no subject)'}” to ${content.to}?`
+}
+
+/** The mailbox a mail is sent from, as a heading reads it. */
+export function mailboxOf({ application, draftRef }: PendingMail): string {
+  return [application, draftRef.account].filter(Boolean).join(' · ')
+}
+
 const mails = shallowRef<PendingMail[]>([])
 const state = ref<NeedsYouState>('loading')
 let latest = 0

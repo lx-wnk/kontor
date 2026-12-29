@@ -1,10 +1,11 @@
 import type { PendingMail } from '@/composables/usePendingMails'
 import type { PermissionItem } from '@/composables/usePendingPermissions'
 import type { HeldQuestion, PendingCapabilityDecision, PendingPermission } from '@/sdk.generated'
-import type { Agent, PermissionRequest, PipelineTask } from '@/types'
+import type { Agent, PermissionRequest, PipelineTask, TaskPriority } from '@/types'
 import type { DetectedConfirm, DetectedQuestion } from '@/utils/askQuestionScreen'
 import type { OpenPlace } from '@/utils/openTarget'
 import { permissionLabel } from '@/composables/heldPermission'
+import { mailboxOf, mailTitle } from '@/composables/usePendingMails'
 import { projectNameFromTask } from '@/composables/usePendingPermissions'
 import { answerableQuestion, attentionFor } from '@/utils/attention'
 import { formatErrorState } from '@/utils/format'
@@ -47,6 +48,8 @@ export interface NextThing {
   heldQuestion?: HeldQuestion
   confirm?: DetectedConfirm
   decision?: PendingCapabilityDecision
+  /** Priority of the task behind it. */
+  priority?: TaskPriority
   /** The mail to send or reject, for the mail kind. */
   mail?: PendingMail
   /** What the centre puts in its headline. */
@@ -301,7 +304,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
       projectName: task ? projectNameFromTask(task, agents) : '',
       stage: '',
       mail,
-      title: `Send “${mail.content.subject || '(no subject)'}” to ${mail.content.to}?`,
+      title: mailTitle(mail),
       why: WHY.mail,
     })
   }
@@ -382,8 +385,24 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
       latest.set(t.key, t)
   }
 
+  // Mails of one mailbox stand together, as the needs-you list folds them.
+  const mailboxSince = new Map<string, number>()
+  for (const mail of mails)
+    mailboxSince.set(mailboxOf(mail), Math.min(mailboxSince.get(mailboxOf(mail)) ?? Infinity, Date.parse(mail.requestedAt)))
+
+  const priorities = new Map(tasks.map(t => [t.id, t.priority]))
+  for (const item of latest.values()) {
+    if (item.taskId && priorities.get(item.taskId))
+      item.priority = priorities.get(item.taskId)
+  }
+
   return [...latest.values()].sort((a, b) => {
     const byKind = KIND_RANK[a.kind] - KIND_RANK[b.kind]
+    if (a.mail && b.mail) {
+      const [boxA, boxB] = [mailboxOf(a.mail), mailboxOf(b.mail)]
+      if (boxA !== boxB)
+        return mailboxSince.get(boxA)! - mailboxSince.get(boxB)! || boxA.localeCompare(boxB)
+    }
     // Same kind: the longest wait first, so nothing starves behind a steady
     // trickle of newer requests.
     return byKind !== 0 ? byKind : waitedSince(a) - waitedSince(b)

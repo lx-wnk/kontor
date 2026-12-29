@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { NextThing } from '../composables/useNextThing'
+import type { NextKind, NextThing } from '../composables/useNextThing'
+import type { LaterChoice } from '../laterChoices'
 import type { PermissionDecision } from '@/features/pipeline'
 import type { AnswerIntent } from '@/utils/answerKeys'
 import type { HeldQuestionOutcome } from '@/utils/answerQuestion'
@@ -10,6 +11,7 @@ import HeldQuestionCard from '@/components/HeldQuestionCard.vue'
 import PairingHint from '@/components/PairingHint.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
 import { usePairing } from '@/composables/usePairing'
+import { mailboxOf } from '@/composables/usePendingMails'
 import { runAction } from '@/composables/useRunAction'
 import { toast } from '@/composables/useToast'
 import { AgentTerminalModal, useAgents, useCapabilityDecisions } from '@/features/agents'
@@ -19,11 +21,12 @@ import { capabilityValueLabel, elidedTitle, HIDDEN_CHARACTERS } from '@/utils/ca
 import { errorMessage } from '@/utils/errorMessage'
 import { formatRelativeThenDate } from '@/utils/format'
 import { OPEN_LABELS } from '@/utils/openTarget'
+import { laterChoices } from '../laterChoices'
 
 // row: one compact line with inline actions, for the Zentrale card and the dock.
 const props = defineProps<{ next: NextThing | null, position?: number, variant?: 'full' | 'row' }>()
 
-const emit = defineEmits<{ resolved: [], open: [taskId: string], putAway: [] }>()
+const emit = defineEmits<{ resolved: [], open: [taskId: string], putAway: [until?: string] }>()
 
 // Mails are rare, and reading their HTML needs a sanitizer the first page does without.
 const MailApproval = defineAsyncComponent(() => import('@/components/MailApproval.vue'))
@@ -35,6 +38,7 @@ const capabilityBusy = ref<'allow' | 'deny' | null>(null)
 // Pinned on click, so the terminal outlives a change of the item shown above it.
 const terminal = ref<{ pid: number, title: string } | null>(null)
 const problem = ref('')
+const choosingLater = ref<LaterChoice[] | null>(null)
 const answerOpen = ref(false)
 const { resolve: resolveCapability } = useCapabilityDecisions()
 const { paired } = usePairing()
@@ -56,6 +60,7 @@ let guardTimer: ReturnType<typeof setTimeout> | null = null
 watch([() => props.next?.key, () => props.position], () => {
   guarding.value = true
   answerOpen.value = false
+  choosingLater.value = null
   if (guardTimer)
     clearTimeout(guardTimer)
   guardTimer = setTimeout(() => {
@@ -82,7 +87,31 @@ const openLabel = computed(() => OPEN_LABELS[props.next?.opens ?? 'task'])
 // The task goes on with an answer there, so that is the step to take, not resuming it blind.
 const answersThere = computed(() => props.next?.opens === 'chat' || props.next?.opens === 'session')
 const isTask = computed(() => props.next?.kind === 'task_waiting' || props.next?.kind === 'task_failed')
-const putAwayLabel = computed(() => `Put away until ${isTask.value ? 'the task stops again' : 'the agent posts something new'}`)
+const putAwayWord = computed(() => props.next?.kind === 'finished' ? 'Put away' : 'Ignore')
+const putAwayLabel = computed(() => props.next?.mail
+  ? 'Ignore: the mail stays unsent and waits in its task until it expires'
+  : `${putAwayWord.value} until ${isTask.value ? 'the task stops again' : 'the agent posts something new'}`)
+const canWait = computed(() => props.next?.kind !== 'finished')
+
+const KIND_LABEL: Record<NextKind, string> = { permission: 'Permission', blocked: 'Permission', question: 'Question', dialog: 'Dialog', capability: 'Permission', mail: 'Mail', task_waiting: 'Task waits', plan: 'Plan', task_failed: 'Task failed', failed: 'Session failed', finished: 'Finished' }
+const KIND_TONE: Record<NextKind, 'warning' | 'info' | 'danger' | 'plain'> = { permission: 'warning', blocked: 'warning', question: 'info', dialog: 'info', capability: 'warning', mail: 'info', task_waiting: 'plain', plan: 'plain', task_failed: 'danger', failed: 'danger', finished: 'plain' }
+/** Where it comes from: the mailbox, the project, and the stage it stopped in. */
+const origins = computed(() => {
+  const n = props.next
+  return n ? [n.mail && mailboxOf(n.mail), n.projectName, n.stage].filter(Boolean) : []
+})
+const context = computed(() => props.next?.kind === 'capability' ? props.next.decision?.context : props.next?.taskTitle === props.next?.title ? '' : props.next?.taskTitle)
+
+function chooseLater() {
+  if (!guarding.value)
+    choosingLater.value = laterChoices(new Date(), props.next?.kind === 'mail')
+}
+
+function later(choice: LaterChoice) {
+  choosingLater.value = null
+  emit('putAway', choice.at.toISOString())
+  toast.info(`You see it again: ${choice.label.toLowerCase()}`)
+}
 
 function putAway() {
   if (guarding.value)
@@ -194,6 +223,11 @@ async function answer(intent: AnswerIntent) {
 
 <template>
   <div v-if="next && variant === 'row'" data-testid="mission-next" :data-kind="next.kind" class="need">
+    <div class="need__labels small">
+      <span data-testid="mission-kind" class="need__label" :class="`need__label--${KIND_TONE[next.kind]}`">{{ KIND_LABEL[next.kind] }}</span>
+      <span v-for="origin in origins" :key="origin" data-testid="mission-origin" class="need__label truncate">{{ origin }}</span>
+      <span v-if="next.priority && next.priority !== 'medium'" data-testid="mission-priority" class="need__label" :class="next.priority === 'high' && 'need__label--danger'">{{ next.priority === 'high' ? 'High' : 'Low' }} priority</span>
+    </div>
     <div class="min-w-0">
       <div data-testid="mission-row-title" class="body-strong need__title">
         <template v-if="next.kind === 'permission'">
@@ -210,7 +244,9 @@ async function answer(intent: AnswerIntent) {
         </template>
       </div>
       <div data-testid="mission-context" class="small text-fg-soft truncate">
-        {{ [next.kind === 'capability' ? next.decision?.context : (next.projectName || next.taskTitle), next.stage, formatRelativeThenDate(next.since)].filter(Boolean).join(' · ') }}
+        <template v-if="context">
+          {{ context }} ·
+        </template>{{ formatRelativeThenDate(next.since) }}
       </div>
       <p v-if="next.detail" data-testid="mission-detail" class="small need__detail" :class="next.kind === 'task_failed' ? 'text-danger-text' : 'text-fg-soft'" :title="next.detail">
         {{ next.detail }}
@@ -225,7 +261,24 @@ async function answer(intent: AnswerIntent) {
         {{ next.decision.reason }}
       </p>
     </div>
-    <div class="need__act">
+    <div v-if="choosingLater" class="need__act" role="group" aria-label="Remind me">
+      <span class="small text-fg-soft mr-auto">Remind me</span>
+      <button v-for="c in choosingLater" :key="c.label" type="button" data-testid="needs-you-later-choice" class="k-btn k-btn--secondary k-btn--sm" @click="later(c)">
+        {{ c.label }}
+      </button>
+      <button type="button" class="k-btn k-btn--ghost k-btn--sm" @click="choosingLater = null">
+        Back
+      </button>
+    </div>
+    <div v-else class="need__act">
+      <div class="need__aside">
+        <button v-if="canWait" type="button" data-testid="needs-you-later" class="k-btn k-btn--ghost k-btn--sm" :disabled="guarding" @click="chooseLater">
+          Later
+        </button>
+        <button type="button" data-testid="needs-you-put-away" :aria-label="putAwayLabel" :title="putAwayLabel" class="k-btn k-btn--ghost k-btn--sm" :disabled="guarding" @click="putAway">
+          {{ putAwayWord }}
+        </button>
+      </div>
       <template v-if="next.kind === 'permission'">
         <button type="button" data-testid="mission-open" class="k-btn k-btn--ghost k-btn--sm" @click="emit('open', next.taskId)">
           {{ openLabel }}
@@ -282,10 +335,6 @@ async function answer(intent: AnswerIntent) {
       </template>
       <button v-else type="button" data-testid="mission-open" class="k-btn k-btn--secondary k-btn--sm" @click="emit('open', next.taskId)">
         Review plan
-      </button>
-      <!-- A mail put away would stay unsent without a word. -->
-      <button v-if="next.kind !== 'mail'" type="button" data-testid="needs-you-put-away" :aria-label="putAwayLabel" class="k-btn k-btn--ghost k-btn--sm" :disabled="guarding" @click="putAway">
-        Put away
       </button>
     </div>
     <HeldPermission v-if="next.held" class="need__answer" :request="next.held" :project="next.projectName" />
@@ -401,15 +450,26 @@ async function answer(intent: AnswerIntent) {
         </button>
       </template>
       <template v-else-if="next.mail">
-        <MailApproval :mail="next.mail" />
-        <button
-          type="button"
-          data-testid="mission-open"
-          class="h-9 self-start rounded-lg border border-line-strong px-4 text-[0.84375rem] text-fg-soft"
-          @click="emit('open', next.taskId)"
-        >
-          {{ openLabel }}
-        </button>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button
+            type="button"
+            data-testid="mission-mail-read"
+            class="h-9 rounded-lg bg-accent px-4 text-[0.84375rem] font-semibold text-accent-contrast"
+            :aria-expanded="answerOpen"
+            @click="answerOpen = !answerOpen"
+          >
+            Read mail
+          </button>
+          <button
+            type="button"
+            data-testid="mission-open"
+            class="h-9 rounded-lg border border-line-strong px-4 text-[0.84375rem] text-fg-soft"
+            @click="emit('open', next.taskId)"
+          >
+            {{ openLabel }}
+          </button>
+        </div>
+        <MailApproval v-if="answerOpen" :mail="next.mail" />
       </template>
       <PairingHint v-else-if="next.kind === 'capability' && paired === false" instead="This browser may not decide this." />
       <div v-else-if="next.kind === 'capability'" class="flex flex-wrap gap-2 pt-1">
@@ -488,17 +548,22 @@ async function answer(intent: AnswerIntent) {
           Open
         </button>
       </div>
-      <button
-        v-if="next.kind !== 'mail'"
-        type="button"
-        data-testid="needs-you-put-away"
-        :aria-label="putAwayLabel"
-        :disabled="guarding"
-        class="self-end rounded border border-line-strong px-2 py-1 text-[0.75rem] text-fg-mute disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-accent"
-        @click="putAway"
-      >
-        Put away
-      </button>
+      <div v-if="choosingLater" class="flex flex-wrap items-center justify-end gap-2" role="group" aria-label="Remind me">
+        <button v-for="c in choosingLater" :key="c.label" type="button" data-testid="needs-you-later-choice" class="rounded border border-line-strong px-2 py-1 text-[0.75rem] text-fg-mute disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-accent" @click="later(c)">
+          {{ c.label }}
+        </button>
+        <button type="button" class="rounded border border-line-strong px-2 py-1 text-[0.75rem] text-fg-mute disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-accent" @click="choosingLater = null">
+          Back
+        </button>
+      </div>
+      <div v-else class="flex justify-end gap-2">
+        <button v-if="canWait" type="button" data-testid="needs-you-later" :disabled="guarding" class="rounded border border-line-strong px-2 py-1 text-[0.75rem] text-fg-mute disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-accent" @click="chooseLater">
+          Later
+        </button>
+        <button type="button" data-testid="needs-you-put-away" :aria-label="putAwayLabel" :title="putAwayLabel" :disabled="guarding" class="rounded border border-line-strong px-2 py-1 text-[0.75rem] text-fg-mute disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-accent" @click="putAway">
+          {{ putAwayWord }}
+        </button>
+      </div>
     </div>
   </div>
 
@@ -517,13 +582,15 @@ async function answer(intent: AnswerIntent) {
 </template>
 
 <style scoped>
-.need { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-8) var(--space-16); align-items: center; }
-.need__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.need { display: flex; flex-direction: column; gap: var(--space-8); height: 100%; }
+.need__labels { display: flex; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; flex-wrap: wrap; }
+.need__label { max-width: 100%; padding: 1px var(--space-8); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink-soft); }
+.need__label--warning { background: var(--warning-soft); color: var(--warning-text); }
+.need__label--info { background: var(--info-soft); color: var(--info-text); }
+.need__label--danger { background: var(--danger-soft); color: var(--danger-text); }
+.need__title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .need__detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .need__code { padding: 0 var(--space-4); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); }
-.need__act { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-8); }
-.need__answer { grid-column: 1 / -1; }
-@media (max-width: 720px) {
-  .need { grid-template-columns: minmax(0, 1fr); }
-}
+.need__act { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-8); margin-top: auto; }
+.need__aside { display: flex; margin-right: auto; }
 </style>

@@ -184,6 +184,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "item_key", Type: field.TypeString, Unique: true, Size: 160},
 		{Name: "seen_through", Type: field.TypeTime},
+		{Name: "hidden_until", Type: field.TypeTime, Nullable: true},
 	}
 	// AttentionMarksTable holds the schema information for the "attention_marks" table.
 	AttentionMarksTable = &schema.Table{

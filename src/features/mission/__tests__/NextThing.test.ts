@@ -213,7 +213,7 @@ describe('nextThing decision guard', () => {
     vi.mocked(resolvePermissionRequest).mockClear()
     const w = mount(NextThing, { props: { next: permission, position: 0 }, global: { stubs } })
     const putAway = w.get('[data-testid="needs-you-put-away"]')
-    expect(putAway.attributes('aria-label')).toBe('Put away until the agent posts something new')
+    expect(putAway.attributes('aria-label')).toBe('Ignore until the agent posts something new')
     expect(putAway.attributes('disabled')).toBeDefined()
     const decideButton = w.get('[data-testid="mission-decide-allow_once"]').element as HTMLButtonElement
     const putAwayButton = putAway.element as HTMLButtonElement
@@ -389,7 +389,7 @@ describe('a pipeline task that stopped', () => {
       vi.mocked(runAction).mockReset().mockResolvedValue()
       const w = mount(NextThing, { props: { next: failed, variant }, global: { stubs } })
       expect(w.get('[data-testid="mission-detail"]').text()).toBe('Failed: git push failed')
-      expect(w.get('[data-testid="needs-you-put-away"]').attributes('aria-label')).toBe('Put away until the task stops again')
+      expect(w.get('[data-testid="needs-you-put-away"]').attributes('aria-label')).toBe('Ignore until the task stops again')
       await w.get('[data-testid="mission-task-action"]').trigger('click')
       expect(runAction).not.toHaveBeenCalled() // still guarded
       await vi.advanceTimersByTimeAsync(500)
@@ -480,4 +480,61 @@ describe('an agent stopped at a permission prompt', () => {
       w.unmount()
     })
   }
+})
+
+describe('later and ignore', () => {
+  const mail: NextThingItem = {
+    ...permission,
+    kind: 'mail',
+    key: 'mail:m1',
+    request: undefined,
+    stage: '',
+    title: 'Send “Your offer” to client@example.com?',
+    mail: { id: 'm1', taskId: 't1', application: 'work', draftRef: { account: 'me' }, status: 'pending', content: {}, requestedAt: permission.since } as never,
+  }
+  const mailStubs = { ...stubs, MailApproval: { template: '<div data-testid="mail-body" />' } }
+
+  beforeEach(() => {
+    // A Tuesday.
+    vi.useFakeTimers({ now: new Date(2026, 11, 29, 20, 0) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each(['row', 'full'] as const)('brings an item back at the chosen time (%s)', async (variant) => {
+    const w = mount(NextThing, { props: { next: permission, variant }, global: { stubs } })
+    await w.get('[data-testid="needs-you-later"]').trigger('click')
+    expect(w.find('[data-testid="needs-you-later-choice"]').exists()).toBe(false) // still guarded
+    await vi.advanceTimersByTimeAsync(500)
+    await w.get('[data-testid="needs-you-later"]').trigger('click')
+    const choices = w.findAll('[data-testid="needs-you-later-choice"]')
+    expect(choices.map(c => c.text())).toEqual(['In 1 hour', 'Tomorrow, 9:00', 'Monday, 9:00'])
+    await choices[1].trigger('click')
+    expect(w.emitted('putAway')).toEqual([[new Date(2026, 11, 30, 9).toISOString()]])
+    expect(w.find('[data-testid="needs-you-later"]').exists()).toBe(true)
+  })
+
+  it.each(['row', 'full'] as const)('starts a mail folded and says what ignoring it means (%s)', async (variant) => {
+    const w = mount(NextThing, { props: { next: mail, variant }, global: { stubs: mailStubs } })
+    expect(w.find('[data-testid="mail-body"]').exists()).toBe(false)
+    expect(w.get('[data-testid="needs-you-put-away"]').attributes('aria-label')).toContain('stays unsent')
+    await w.get('[data-testid="mission-mail-read"]').trigger('click')
+    expect(w.find('[data-testid="mail-body"]').exists()).toBe(true)
+  })
+
+  it('has no later for what is only finished', () => {
+    const w = mount(NextThing, { props: { next: { ...permission, kind: 'finished', key: 'finished:s1' }, variant: 'row' }, global: { stubs } })
+    expect(w.find('[data-testid="needs-you-later"]').exists()).toBe(false)
+    expect(w.get('[data-testid="needs-you-put-away"]').text()).toBe('Put away')
+  })
+
+  it('labels a card with its kind, origin and a priority worth a word', async () => {
+    const w = mount(NextThing, { props: { next: { ...mail, priority: 'high' }, variant: 'row' }, global: { stubs: mailStubs } })
+    expect(w.get('[data-testid="mission-kind"]').text()).toBe('Mail')
+    expect(w.findAll('[data-testid="mission-origin"]').map(o => o.text())).toEqual(['work · me', 'Dashboard'])
+    expect(w.get('[data-testid="mission-priority"]').text()).toBe('High priority')
+    await w.setProps({ next: { ...mail, priority: 'medium' } })
+    expect(w.find('[data-testid="mission-priority"]').exists()).toBe(false)
+  })
 })
