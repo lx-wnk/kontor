@@ -253,5 +253,14 @@
     "context": "Users had to open GitHub to update the app, while the one-line installer's binary already replaced itself.",
     "decision": "The server hosted by the app downloads the release zip, checks it against checksums.txt and against the designated requirement of the running app, and swaps the bundles by renaming. No team ID or certificate name is in the source: the running app says who may replace it. The process then exits and a detached shell opens the new app; it is not re-executed. The client polls GET /api/update for the progress. Sparkle was rejected: a second framework and an appcast to sign and host for a release check that exists.",
     "consequences": "An ad-hoc signed build cannot update itself. A change of the signing certificate's team breaks the update for installed apps once; they then need the DMG. The bundle version has no pre-release suffix, so only its x.y.z part is compared."
+  },
+  {
+    "id": "ADR-0034",
+    "title": "A connection is a resource with limits; spawners say who may use it",
+    "status": "accepted",
+    "date": "2026-12-29",
+    "context": "Mail runs as an MCP application, a ticket system may not. Both need an identity, credentials, and a rule for who may use them. Putting the credentials on the spawner would copy them per Claude account and tie a mailbox to an agent's start command.",
+    "decision": "A connection is a row in the resource registry, its credentials are that resource's application_secret rows, and connection.Limits decides by spawner and by project. Nothing in that package knows MCP. No connection table or provider interface was added: there is one kind so far, and the second one shows what they share.",
+    "consequences": "The next connection reuses the resource, the secrets and Limits, and stores its two lists on its own row. A task without a project is refused by a project limit. Limits guard against wrong configuration, not against an agent that may create routines."
   }
 ]

@@ -27,7 +27,7 @@ type scheduleBody struct {
 	TokenBudget        *int      `json:"tokenBudget"`
 	CostBudgetCents    *int      `json:"costBudgetCents"`
 	SilverBullet       bool      `json:"silverBullet"`
-	ProjectID          string    `json:"projectId"`
+	ProjectID          *string   `json:"projectId"` // "" takes the schedule out of its project
 	SpawnerID          string    `json:"spawnerId"`
 	PermissionTemplate *string   `json:"permissionTemplate"`
 	Applications       *[]string `json:"applications"`

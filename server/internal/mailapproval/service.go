@@ -31,6 +31,9 @@ const (
 	StatusChanged  = "changed"
 )
 
+// WaitReason is why a run that asked for a mail is parked.
+const WaitReason = "Awaiting mail approval"
+
 // terminal returns true when no further action is possible on this row.
 func terminal(status string) bool {
 	switch status {
@@ -45,6 +48,9 @@ var ErrAttachmentsNotSupported = errors.New("mailapproval: drafts with attachmen
 
 // ErrDraftUnusable is returned for a draft that cannot be shown and sent in full.
 var ErrDraftUnusable = errors.New("mailapproval: draft cannot be sent")
+
+// ErrDraftUnreadable is returned when the mail server did not hand out the draft.
+var ErrDraftUnreadable = errors.New("mailapproval: the draft could not be read; check its account, folder and uid")
 
 // ErrAlreadyDecided is returned for approve/reject on a non-pending row.
 var ErrAlreadyDecided = errors.New("mailapproval: mail already decided")
@@ -92,8 +98,10 @@ func ContentHash(content map[string]any) string {
 
 // RequestSend is called by the channel bridge when an agent requests mail
 // sending. It fetches the draft from the mailbox, stores it, and returns the
-// outbound_mail row. The caller is responsible for parking the run.
-func (s *Service) RequestSend(ctx context.Context, taskID, stageRunID, resourceID string, draftRef map[string]any) (*ent.OutboundMail, error) {
+// outbound_mail row. The caller is responsible for parking the run. application
+// is the server name an agent sees in its tools (mcp__<name>__…), or the
+// resource ID.
+func (s *Service) RequestSend(ctx context.Context, taskID, stageRunID, application string, draftRef map[string]any) (*ent.OutboundMail, error) {
 	// Idempotency: if a row with this key exists, return it.
 	key := IdempotencyKey(stageRunID, draftRef)
 	if existing, err := s.d.Mails.GetByIdempotencyKey(ctx, key); err == nil {
@@ -105,8 +113,9 @@ func (s *Service) RequestSend(ctx context.Context, taskID, stageRunID, resourceI
 	if err != nil {
 		return nil, fmt.Errorf("mailapproval.RequestSend: task lookup: %w", err)
 	}
-	if !isAttached(task.Applications, resourceID) {
-		return nil, ErrApplicationNotAttached
+	resourceID, err := s.attached(ctx, task, application)
+	if err != nil {
+		return nil, err
 	}
 
 	// Fetch the draft from the mailbox.
@@ -280,23 +289,12 @@ func (s *Service) AllDecided(ctx context.Context, stageRunID string) (bool, erro
 	return true, nil
 }
 
-// HasUndecidedMail returns true when there are outbound_mail rows for the
-// stage run and at least one is not in a terminal status. Returns false for
-// runs with no mail rows (not a mail-approval run).
-func (s *Service) HasUndecidedMail(ctx context.Context, stageRunID string) (bool, error) {
+// HasMail reports whether the run asked for a mail. Such a run is parked even
+// when every mail was decided before its agent ended the turn: nobody has told
+// the agent the outcome yet, and the sweep resumes it with that.
+func (s *Service) HasMail(ctx context.Context, stageRunID string) (bool, error) {
 	rows, err := s.d.Mails.ListByStageRun(ctx, stageRunID)
-	if err != nil {
-		return false, err
-	}
-	if len(rows) == 0 {
-		return false, nil
-	}
-	for _, row := range rows {
-		if !terminal(row.Status) {
-			return true, nil
-		}
-	}
-	return false, nil
+	return len(rows) > 0, err
 }
 
 // BuildResumePrompt builds the message that resumes the agent with the outcome
@@ -365,7 +363,7 @@ func (s *Service) fetchDraft(ctx context.Context, resourceID string, draftRef ma
 	}
 	raw, err := s.d.Tools.Call(ctx, entry, env, "imap_get_email", args)
 	if err != nil {
-		return nil, fmt.Errorf("imap_get_email: %w", err)
+		return nil, fmt.Errorf("%w: imap_get_email: %w", ErrDraftUnreadable, err)
 	}
 	return draftContent(raw)
 }
@@ -525,13 +523,32 @@ func (s *Service) audit(ctx context.Context, taskID, action, target string, meta
 	_ = s.d.Audit.RecordTaskAudit(ctx, taskID, nil, action, target, meta)
 }
 
-func isAttached(applications []string, resourceID string) bool {
-	for _, id := range applications {
-		if id == resourceID {
-			return true
+// attached returns the resource ID of the application the task was given under
+// that name or ID. The project limit is checked again: it may have been set
+// after the run got its servers, and the answer to a request carries the mail.
+func (s *Service) attached(ctx context.Context, task *ent.Task, application string) (string, error) {
+	for _, id := range task.Applications {
+		app, err := s.d.Apps.GetByResourceID(ctx, id)
+		if ent.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("mailapproval.RequestSend: load app %s: %w", id, err)
+		}
+		if (id == application || app.ServerName == application) && mcpapps.LimitsOf(app).AllowsProject(task.ProjectID) {
+			return id, nil
 		}
 	}
-	return false
+	return "", ErrApplicationNotAttached
+}
+
+// ApplicationName is the name the operator gave the mailbox, or the ID of one
+// that is gone.
+func (s *Service) ApplicationName(ctx context.Context, resourceID string) string {
+	if app, err := s.d.Apps.GetByResourceID(ctx, resourceID); err == nil {
+		return app.ServerName
+	}
+	return resourceID
 }
 
 // hasAttachmentContent checks if the draft content has attachments.

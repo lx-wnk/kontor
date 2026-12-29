@@ -14240,6 +14240,8 @@ type MCPApplicationMutation struct {
 	appendrequired_env     []string
 	allowed_spawners       *[]string
 	appendallowed_spawners []string
+	allowed_projects       *[]string
+	appendallowed_projects []string
 	catalogue              *[]schema.CatalogueTool
 	appendcatalogue        []schema.CatalogueTool
 	catalogue_error        *string
@@ -14567,6 +14569,57 @@ func (m *MCPApplicationMutation) AppendedAllowedSpawners() ([]string, bool) {
 func (m *MCPApplicationMutation) ResetAllowedSpawners() {
 	m.allowed_spawners = nil
 	m.appendallowed_spawners = nil
+}
+
+// SetAllowedProjects sets the "allowed_projects" field.
+func (m *MCPApplicationMutation) SetAllowedProjects(s []string) {
+	m.allowed_projects = &s
+	m.appendallowed_projects = nil
+}
+
+// AllowedProjects returns the value of the "allowed_projects" field in the mutation.
+func (m *MCPApplicationMutation) AllowedProjects() (r []string, exists bool) {
+	v := m.allowed_projects
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAllowedProjects returns the old "allowed_projects" field's value of the MCPApplication entity.
+// If the MCPApplication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPApplicationMutation) OldAllowedProjects(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAllowedProjects is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAllowedProjects requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAllowedProjects: %w", err)
+	}
+	return oldValue.AllowedProjects, nil
+}
+
+// AppendAllowedProjects adds s to the "allowed_projects" field.
+func (m *MCPApplicationMutation) AppendAllowedProjects(s []string) {
+	m.appendallowed_projects = append(m.appendallowed_projects, s...)
+}
+
+// AppendedAllowedProjects returns the list of values that were appended to the "allowed_projects" field in this mutation.
+func (m *MCPApplicationMutation) AppendedAllowedProjects() ([]string, bool) {
+	if len(m.appendallowed_projects) == 0 {
+		return nil, false
+	}
+	return m.appendallowed_projects, true
+}
+
+// ResetAllowedProjects resets all changes to the "allowed_projects" field.
+func (m *MCPApplicationMutation) ResetAllowedProjects() {
+	m.allowed_projects = nil
+	m.appendallowed_projects = nil
 }
 
 // SetCatalogue sets the "catalogue" field.
@@ -14919,7 +14972,7 @@ func (m *MCPApplicationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MCPApplicationMutation) Fields() []string {
-	fields := make([]string, 0, 13)
+	fields := make([]string, 0, 14)
 	if m.resource_id != nil {
 		fields = append(fields, mcpapplication.FieldResourceID)
 	}
@@ -14934,6 +14987,9 @@ func (m *MCPApplicationMutation) Fields() []string {
 	}
 	if m.allowed_spawners != nil {
 		fields = append(fields, mcpapplication.FieldAllowedSpawners)
+	}
+	if m.allowed_projects != nil {
+		fields = append(fields, mcpapplication.FieldAllowedProjects)
 	}
 	if m.catalogue != nil {
 		fields = append(fields, mcpapplication.FieldCatalogue)
@@ -14977,6 +15033,8 @@ func (m *MCPApplicationMutation) Field(name string) (ent.Value, bool) {
 		return m.RequiredEnv()
 	case mcpapplication.FieldAllowedSpawners:
 		return m.AllowedSpawners()
+	case mcpapplication.FieldAllowedProjects:
+		return m.AllowedProjects()
 	case mcpapplication.FieldCatalogue:
 		return m.Catalogue()
 	case mcpapplication.FieldCatalogueError:
@@ -15012,6 +15070,8 @@ func (m *MCPApplicationMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldRequiredEnv(ctx)
 	case mcpapplication.FieldAllowedSpawners:
 		return m.OldAllowedSpawners(ctx)
+	case mcpapplication.FieldAllowedProjects:
+		return m.OldAllowedProjects(ctx)
 	case mcpapplication.FieldCatalogue:
 		return m.OldCatalogue(ctx)
 	case mcpapplication.FieldCatalogueError:
@@ -15071,6 +15131,13 @@ func (m *MCPApplicationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAllowedSpawners(v)
+		return nil
+	case mcpapplication.FieldAllowedProjects:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAllowedProjects(v)
 		return nil
 	case mcpapplication.FieldCatalogue:
 		v, ok := value.([]schema.CatalogueTool)
@@ -15200,6 +15267,9 @@ func (m *MCPApplicationMutation) ResetField(name string) error {
 		return nil
 	case mcpapplication.FieldAllowedSpawners:
 		m.ResetAllowedSpawners()
+		return nil
+	case mcpapplication.FieldAllowedProjects:
+		m.ResetAllowedProjects()
 		return nil
 	case mcpapplication.FieldCatalogue:
 		m.ResetCatalogue()

@@ -11,12 +11,12 @@ const pipelineTasks = computed(() => tasks.value.filter(t => t.kind !== 'job'))
 const selectedTask = ref<PipelineTask | null>(null)
 const isLoading = ref(true)
 const error = ref<string | null>(null)
-/** Counts full reads of the list and new permission requests. Whoever keeps a task's requests reads them again. */
+/** Counts full reads of the list, new permission requests and changed mails. Whoever keeps a task's requests or mails reads them again. */
 export const taskSyncs = ref(0)
 
 export interface TaskEvent {
   type: 'task_created' | 'task_updated' | 'task_deleted' | 'stage_run_updated' | 'permission_request' | 'checkpoint_added'
-    | 'schedule_changed' | 'applications_changed' | 'eval_drift'
+    | 'schedule_changed' | 'applications_changed' | 'eval_drift' | 'outbound_mail_created' | 'outbound_mail_updated'
   taskId: string
   payload?: unknown
 }
@@ -229,6 +229,10 @@ export function applyEvent(event: TaskEvent) {
       }
       break
     }
+    case 'outbound_mail_created':
+    case 'outbound_mail_updated':
+      taskSyncs.value++
+      break
     // Shared topic: useCheckpoints, useSchedules, useApplications and useEvalMetrics own these.
     case 'checkpoint_added':
     case 'schedule_changed':

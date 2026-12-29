@@ -570,6 +570,7 @@ export async function installDemoRoutes(page: Page): Promise<void> {
   await page.route('**/api/tasks/*/feedback', route => route.fulfill(json([])))
   await page.route('**/api/tasks/*/checkpoints', route => route.fulfill(json([])))
 
+  await page.route('**/api/outbound-mail', route => route.fulfill(json([])))
   await page.route('**/api/projects', route => route.fulfill(json(projectsApiResponse())))
   await page.route('**/api/projects/stream', route => route.fulfill(emptyStream()))
 

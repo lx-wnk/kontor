@@ -193,7 +193,8 @@ func (r *fakeTaskRepo) GetByID(_ context.Context, _ string) (*ent.Task, error) {
 
 type fakeAppRepo struct {
 	repo.MCPApplicationRepo
-	err error
+	projects []string
+	err      error
 }
 
 func (r *fakeAppRepo) GetByResourceID(_ context.Context, resourceID string) (*ent.MCPApplication, error) {
@@ -201,10 +202,10 @@ func (r *fakeAppRepo) GetByResourceID(_ context.Context, resourceID string) (*en
 		return nil, r.err
 	}
 	if resourceID != testAppID {
-		return nil, errNotFound
+		return nil, &ent.NotFoundError{}
 	}
 	// Command matches no mcpapps preset, so no isolated home is created.
-	return &ent.MCPApplication{ResourceID: resourceID, Entry: []byte(`{"type":"stdio","command":"fake-mail-server"}`)}, nil
+	return &ent.MCPApplication{ResourceID: resourceID, ServerName: "mail", AllowedProjects: r.projects, Entry: []byte(`{"type":"stdio","command":"fake-mail-server"}`)}, nil
 }
 
 type fakeSecretRepo struct {
@@ -469,6 +470,7 @@ func TestRequestSend_DependencyFailuresCreateNoRow(t *testing.T) {
 
 			require.ErrorIs(t, err, errBoom)
 			require.NotErrorIs(t, err, ErrApplicationNotAttached)
+			require.Equal(t, name == "draft fetch", errors.Is(err, ErrDraftUnreadable))
 			require.Nil(t, row)
 			require.Empty(t, f.mails.rows)
 		})
@@ -889,41 +891,25 @@ func TestSweepTimedOut(t *testing.T) {
 	}
 }
 
-// ── HasUndecidedMail ────────────────────────────────────────────────────────
+// ── HasMail ─────────────────────────────────────────────────────────────────
 
-func TestHasUndecidedMail_NoRows(t *testing.T) {
+func TestHasMail(t *testing.T) {
 	f := newFixture()
-	has, err := f.svc.HasUndecidedMail(t.Context(), testRunID)
+	has, err := f.svc.HasMail(t.Context(), testRunID)
 	require.NoError(t, err)
-	require.False(t, has, "no rows means not a mail-approval run")
-}
+	require.False(t, has, "no rows means the run asked for no mail")
 
-func TestHasUndecidedMail_AllTerminal(t *testing.T) {
-	f := newFixture()
-	f.mails.seed(ent.OutboundMail{Status: StatusSent})
-	f.mails.seed(ent.OutboundMail{Status: StatusRejected})
-
-	has, err := f.svc.HasUndecidedMail(t.Context(), testRunID)
-	require.NoError(t, err)
-	require.False(t, has)
-}
-
-func TestHasUndecidedMail_PendingReturnsTrue(t *testing.T) {
-	f := newFixture()
-	f.mails.seed(ent.OutboundMail{Status: StatusPending})
-
-	has, err := f.svc.HasUndecidedMail(t.Context(), testRunID)
+	// Decided while the agent was still in its turn: the run is parked all the
+	// same, and the next sweep hands the agent the outcome.
+	f.mails.seed(ent.OutboundMail{Status: StatusRejected, Content: map[string]any{"subject": "Hi"}, Note: ptr("shorter")})
+	has, err = f.svc.HasMail(t.Context(), testRunID)
 	require.NoError(t, err)
 	require.True(t, has)
-}
 
-func TestHasUndecidedMail_ApprovedInFlightReturnsTrue(t *testing.T) {
-	f := newFixture()
-	f.mails.seed(ent.OutboundMail{Status: StatusApproved})
-
-	has, err := f.svc.HasUndecidedMail(t.Context(), testRunID)
+	done, prompt, err := f.svc.SweepTimedOut(t.Context(), testRunID, time.Hour)
 	require.NoError(t, err)
-	require.True(t, has, "approved-in-flight is not terminal")
+	require.True(t, done)
+	require.Contains(t, prompt, "shorter")
 }
 
 // ── ContentHash / IdempotencyKey ─────────────────────────────────────────────
@@ -1096,4 +1082,32 @@ func TestDraftContent(t *testing.T) {
 		_, err := draftContent(json.RawMessage(raw))
 		require.ErrorIs(t, err, ErrDraftUnusable, name)
 	}
+}
+
+// The agent knows the server name from its tools, never the resource ID.
+func TestRequestSend_FindsTheApplicationByItsServerName(t *testing.T) {
+	f := newFixture()
+	row, err := f.svc.RequestSend(t.Context(), testTaskID, testRunID, "mail", sampleDraftRef())
+	require.NoError(t, err)
+	require.Equal(t, testAppID, row.ResourceID)
+
+	f = newFixture()
+	f.tasks.task.Applications = nil
+	_, err = f.svc.RequestSend(t.Context(), testTaskID, testRunID, "mail", sampleDraftRef())
+	require.ErrorIs(t, err, ErrApplicationNotAttached)
+}
+
+func TestRequestSend_RefusesAProjectTheApplicationIsNotFor(t *testing.T) {
+	f := newFixture()
+	f.apps.projects = []string{"p1"}
+	for _, project := range []*string{nil, ptr("p2")} {
+		f.tasks.task.ProjectID = project
+		_, err := f.svc.RequestSend(t.Context(), testTaskID, testRunID, "mail", sampleDraftRef())
+		require.ErrorIs(t, err, ErrApplicationNotAttached)
+	}
+	require.Empty(t, f.tools.calls)
+
+	f.tasks.task.ProjectID = ptr("p1")
+	_, err := f.svc.RequestSend(t.Context(), testTaskID, testRunID, "mail", sampleDraftRef())
+	require.NoError(t, err)
 }

@@ -3,7 +3,7 @@ import type { NextThing } from '../composables/useNextThing'
 import type { PermissionDecision } from '@/features/pipeline'
 import type { AnswerIntent } from '@/utils/answerKeys'
 import type { HeldQuestionOutcome } from '@/utils/answerQuestion'
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onUnmounted, ref, watch } from 'vue'
 import ConfirmCard from '@/components/ConfirmCard.vue'
 import HeldPermission from '@/components/HeldPermission.vue'
 import HeldQuestionCard from '@/components/HeldQuestionCard.vue'
@@ -22,7 +22,11 @@ import { OPEN_LABELS } from '@/utils/openTarget'
 
 // row: one compact line with inline actions, for the Zentrale card and the dock.
 const props = defineProps<{ next: NextThing | null, position?: number, variant?: 'full' | 'row' }>()
+
 const emit = defineEmits<{ resolved: [], open: [taskId: string], putAway: [] }>()
+
+// Mails are rare, and reading their HTML needs a sanitizer the first page does without.
+const MailApproval = defineAsyncComponent(() => import('@/components/MailApproval.vue'))
 
 const busy = ref<PermissionDecision | null>(null)
 const answering = ref(false)
@@ -248,6 +252,14 @@ async function answer(intent: AnswerIntent) {
       <button v-else-if="next.kind === 'question'" type="button" data-testid="mission-answer" class="k-btn k-btn--secondary k-btn--sm" :aria-expanded="answerOpen" @click="answerOpen = !answerOpen">
         Answer
       </button>
+      <template v-else-if="next.kind === 'mail'">
+        <button type="button" data-testid="mission-open" class="k-btn k-btn--ghost k-btn--sm" @click="emit('open', next.taskId)">
+          {{ openLabel }}
+        </button>
+        <button type="button" data-testid="mission-mail-read" class="k-btn k-btn--secondary k-btn--sm" :aria-expanded="answerOpen" @click="answerOpen = !answerOpen">
+          Read mail
+        </button>
+      </template>
       <template v-else-if="next.kind === 'dialog'">
         <button v-if="next.terminalAttachable" type="button" data-testid="mission-dialog-terminal" class="k-btn k-btn--secondary k-btn--sm" @click="next.pid !== undefined && (terminal = { pid: next.pid, title: next.projectName })">
           Open terminal
@@ -271,12 +283,14 @@ async function answer(intent: AnswerIntent) {
       <button v-else type="button" data-testid="mission-open" class="k-btn k-btn--secondary k-btn--sm" @click="emit('open', next.taskId)">
         Review plan
       </button>
-      <button type="button" data-testid="needs-you-put-away" :aria-label="putAwayLabel" class="k-btn k-btn--ghost k-btn--sm" :disabled="guarding" @click="putAway">
+      <!-- A mail put away would stay unsent without a word. -->
+      <button v-if="next.kind !== 'mail'" type="button" data-testid="needs-you-put-away" :aria-label="putAwayLabel" class="k-btn k-btn--ghost k-btn--sm" :disabled="guarding" @click="putAway">
         Put away
       </button>
     </div>
     <HeldPermission v-if="next.held" class="need__answer" :request="next.held" :project="next.projectName" />
     <PairingHint v-else-if="next.kind === 'capability' && paired === false" class="need__answer" instead="This browser may not decide this." />
+    <MailApproval v-if="next.mail && answerOpen" class="need__answer" :mail="next.mail" />
     <div v-if="next.kind === 'question' && answerOpen" data-testid="mission-question" class="need__answer" :class="(answering || guarding) ? 'opacity-60 pointer-events-none' : ''">
       <HeldQuestionCard v-if="next.heldQuestion" :question="next.heldQuestion" :disabled="guarding" @answer="answerHeld" />
       <QuestionCard v-else-if="next.question" :detected-question="next.question" :disabled="guarding" @answer="answer" />
@@ -386,6 +400,17 @@ async function answer(intent: AnswerIntent) {
           Open session
         </button>
       </template>
+      <template v-else-if="next.mail">
+        <MailApproval :mail="next.mail" />
+        <button
+          type="button"
+          data-testid="mission-open"
+          class="h-9 self-start rounded-lg border border-line-strong px-4 text-[0.84375rem] text-fg-soft"
+          @click="emit('open', next.taskId)"
+        >
+          {{ openLabel }}
+        </button>
+      </template>
       <PairingHint v-else-if="next.kind === 'capability' && paired === false" instead="This browser may not decide this." />
       <div v-else-if="next.kind === 'capability'" class="flex flex-wrap gap-2 pt-1">
         <button
@@ -464,6 +489,7 @@ async function answer(intent: AnswerIntent) {
         </button>
       </div>
       <button
+        v-if="next.kind !== 'mail'"
         type="button"
         data-testid="needs-you-put-away"
         :aria-label="putAwayLabel"
