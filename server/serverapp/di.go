@@ -30,6 +30,7 @@ import (
 	apianalytics "github.com/lx-wnk/kontor/server/internal/api/analytics"
 	apiapplications "github.com/lx-wnk/kontor/server/internal/api/applications"
 	"github.com/lx-wnk/kontor/server/internal/api/attention"
+	apicalendar "github.com/lx-wnk/kontor/server/internal/api/calendar"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudroutines"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudsessions"
 	coordapi "github.com/lx-wnk/kontor/server/internal/api/coord"
@@ -69,6 +70,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/appsetup"
 	"github.com/lx-wnk/kontor/server/internal/askgate"
 	authpkg "github.com/lx-wnk/kontor/server/internal/auth"
+	"github.com/lx-wnk/kontor/server/internal/calendar"
 	"github.com/lx-wnk/kontor/server/internal/capability"
 	"github.com/lx-wnk/kontor/server/internal/channelconfig"
 	"github.com/lx-wnk/kontor/server/internal/checkpoint"
@@ -1255,9 +1257,11 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 
 	var sender *notify.Sender
 	var notificationsHandler *notifications.Handler
+	var calendarHandler *apicalendar.Handler
 	if bundle != nil {
 		sender = provideNotifySender(ctx, cfg, settingsSvc, repo.NewPipelineConfigRepo(entClient), db.MarkerStore{DB: bundle.DB}, wpSvc, broadcaster, taskBroadcaster, taskHandler)
 		notificationsHandler = notifications.NewHandler(sender)
+		calendarHandler = apicalendar.NewHandler(calendar.New(settingsSvc))
 	}
 
 	restartValidator := restart.NewAuthProviderValidator(pluginRegistry, activePluginIDs(pluginRepo), cfg.PluginDir)
@@ -1292,6 +1296,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		CoordHandler:           coordapi.New(repo.NewScratchpadRepo(entClient), repo.NewCoordLockRepo(entClient)),
 		WebPushHandler:         webPushHandler,
 		NotificationsHandler:   notificationsHandler,
+		CalendarHandler:        calendarHandler,
 		RemotesHandler:         remotesHandler,
 		PresetsHandler:         presetsHandler,
 		PermissionPresetRepo:   permissionPresetRepo,

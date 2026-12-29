@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupId, resolveSection, SECTIONS } from './sections'
+import { groupId, groupVisible, resolveSection, SECTIONS } from './sections'
 
 // Every id the previous SECTIONS array carried, minus `analytics` (moved to Insights).
 const OLD_IDS = ['appearance', 'apiKeys', 'grants', 'registry', 'applications', 'memory', 'remotes', 'permissionPresets', 'systemPrompts', 'plugins', 'notifications', 'providers', 'tracker', 'projects', 'spawners', 'pipelineConfig', 'server', 'obsidian', 'github', 'hooks', 'updates']
@@ -21,5 +21,16 @@ describe('resolveSection', () => {
     expect(resolveSection('access')).toEqual({ section: 'access' })
     expect(resolveSection('analytics')).toEqual({ section: 'general' })
     expect(resolveSection(undefined)).toEqual({ section: 'general' })
+  })
+})
+
+describe('groupVisible', () => {
+  it.each([['Remotes', true], ['Calendar', false]])('shows %s only when a login is on: %s', (group, withLogin) => {
+    expect(groupVisible(group, true)).toBe(withLogin)
+    expect(groupVisible(group, false)).toBe(!withLogin)
+  })
+
+  it('always shows the others', () => {
+    expect([groupVisible('GitHub', true), groupVisible('GitHub', false)]).toEqual([true, true])
   })
 })

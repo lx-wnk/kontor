@@ -6,6 +6,7 @@ const emit = defineEmits<{ close: [], goto: [group: string] }>()
 const GitHubSettings = defineAsyncComponent(() => import('../components/GitHubSettings.vue'))
 const HooksSettings = defineAsyncComponent(() => import('../components/HooksSettings.vue'))
 const ObsidianSettings = defineAsyncComponent(() => import('../components/ObsidianSettings.vue'))
+const CalendarSettings = defineAsyncComponent(() => import('../components/CalendarSettings.vue'))
 const TrackerSettingsPanel = defineAsyncComponent(() => import('../components/TrackerSettingsPanel.vue'))
 const PluginSettings = defineAsyncComponent(() => import('@/features/plugins').then(m => m.PluginSettings))
 const ApplicationSettings = defineAsyncComponent(() => import('../components/ApplicationSettings.vue'))
@@ -22,6 +23,9 @@ const MemorySettings = defineAsyncComponent(() => import('../components/MemorySe
   </SettingsGroup>
   <SettingsGroup title="Obsidian">
     <ObsidianSettings @open-grants="emit('goto', 'grants')" />
+  </SettingsGroup>
+  <SettingsGroup title="Calendar">
+    <CalendarSettings />
   </SettingsGroup>
   <SettingsGroup title="Tracker">
     <TrackerSettingsPanel />

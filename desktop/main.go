@@ -102,6 +102,7 @@ func main() {
 			runtime.WindowShow(ctx)
 			useAppNotifications(ctx)
 			serverapp.UseNativeFolderDialog(chooseFolders)
+			useMacCalendars()
 		},
 		AssetServer: &assetserver.Options{
 			Handler: bootstrapHandler("http://"+frontendAddr(instance.Addr())+"/?shell=desktop", instance.PairingFragment),

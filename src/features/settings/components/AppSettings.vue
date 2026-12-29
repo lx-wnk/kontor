@@ -30,8 +30,9 @@ function showNotice(kind: 'success' | 'warning', text: string) {
 }
 
 // Categories edited on their own surface. A raw JSON field for the workspace
-// here would be a second editor that bypasses the page's placement rules.
-const HIDDEN_CATEGORIES = new Set(['workspace'])
+// here would be a second editor that bypasses the page's placement rules, and
+// one for the calendar links could only destroy them.
+const HIDDEN_CATEGORIES = new Set(['workspace', 'calendar'])
 
 const groups = computed(() => {
   // Preview features have their own switch right above this list.

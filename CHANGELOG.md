@@ -56,6 +56,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **An MCP application can be limited to projects,** next to its *Allowed spawners* (`allowedProjects` on `PATCH /api/applications/{resourceId}`; empty means every project). A task without a project never reaches a limited application. See [MCP](docs/guides/mcp.md#limiting-an-application-to-projects).
 - **A routine can belong to a project.** The routine form has a *Project* field, and the tasks the routine creates belong to it.
 - **GitHub page: sort and group.** Items can be sorted by last update or creation date, ascending or descending, and optionally grouped by repository. Both choices persist across page loads.
+- **Your calendar on the Zentrale.** A card shows what is left of today and one line about tomorrow, with a *Join* button for video calls. It reads the calendars of your Mac (in the macOS app) and iCal links from Google, Outlook, iCloud and others. Kontor only reads, stores no appointment and gives agents no tool for them. Connect one in Settings › Integrations › Calendar. See [Calendar](docs/guides/calendar.md).
 
 ### Changed
 

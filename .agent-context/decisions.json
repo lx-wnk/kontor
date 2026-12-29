@@ -262,5 +262,14 @@
     "context": "Mail runs as an MCP application, a ticket system may not. Both need an identity, credentials, and a rule for who may use them. Putting the credentials on the spawner would copy them per Claude account and tie a mailbox to an agent's start command.",
     "decision": "A connection is a row in the resource registry, its credentials are that resource's application_secret rows, and connection.Limits decides by spawner and by project. Nothing in that package knows MCP. No connection table or provider interface was added: there is one kind so far, and the second one shows what they share.",
     "consequences": "The next connection reuses the resource, the secrets and Limits, and stores its two lists on its own row. A task without a project is refused by a project limit. Limits guard against wrong configuration, not against an agent that may create routines."
+  },
+  {
+    "id": "ADR-0035",
+    "title": "Kontor reads calendars from macOS and from iCal links, not from provider APIs",
+    "status": "accepted",
+    "date": "2026-12-29",
+    "context": "The Zentrale should show the day's appointments from iCloud, Google, Outlook and others. The macOS calendar already holds most of them, but only the desktop app can read it, and it may lose Microsoft 365 when Microsoft shuts down EWS.",
+    "decision": "Two read-only sources: EventKit in the desktop app, and iCal links in every installation. OAuth with Microsoft and Google was rejected for now: both need a registered app and often the consent of an IT department. Appointments are never stored, and agents get no tool for them, because an invitation is text from outside. The links are one secret setting, not rows of their own.",
+    "consequences": "Outlook works only where publishing is allowed, and a link can lag hours behind. Writing or answering invitations needs a provider API or EventKit. Access for agents has to come with connection limits like those of mail."
   }
 ]

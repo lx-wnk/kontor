@@ -23,6 +23,7 @@ The tree has three tiers, and they are kept apart on purpose:
 | [Shell Statusline](guides/statusline.md) | `scripts/statusline.py` PS1 integration |
 | [Agent Skills](guides/agent-skills.md) | Registry-owned skills and how they reach disk |
 | [Obsidian vault](guides/obsidian.md) | Configuring the Local REST API and indexing notes into memory |
+| [Calendar](guides/calendar.md) | Calendars of the Mac and iCal links on the Zentrale |
 | [GitHub integration](guides/github.md) | Connecting to GitHub and excluding repositories |
 | [Plugins](plugin-guide.md) | Sidecar plugin architecture |
 | [Hooks setup](hooks-setup.md) | Optional hook-based rescan triggers |

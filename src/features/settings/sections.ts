@@ -5,7 +5,7 @@ import type { InjectionKey, Ref } from 'vue'
 export const SECTIONS = [
   { id: 'general', label: 'General', groups: ['Appearance', 'Notifications', 'Updates', 'Setup'] },
   { id: 'agents', label: 'Agents', groups: ['Projects', 'Spawners', 'Pipeline defaults', 'System prompts', 'Also watch'] },
-  { id: 'integrations', label: 'Integrations', groups: ['GitHub', 'Claude Code hooks', 'Obsidian', 'Tracker', 'Plugins', 'Applications', 'Memory'] },
+  { id: 'integrations', label: 'Integrations', groups: ['GitHub', 'Claude Code hooks', 'Obsidian', 'Calendar', 'Tracker', 'Plugins', 'Applications', 'Memory'] },
   { id: 'access', label: 'Access', groups: ['MCP keys', 'Grants', 'Saved permissions', 'Remotes'] },
   { id: 'advanced', label: 'Advanced', groups: ['Preview features', 'Server', 'Raw keys'] },
 ] as const
@@ -34,6 +34,7 @@ const ALIASES: Readonly<Record<string, SettingsTarget>> = {
   'github': t('integrations', 'GitHub'),
   'hooks': t('integrations', 'Claude Code hooks'),
   'obsidian': t('integrations', 'Obsidian'),
+  'calendar': t('integrations', 'Calendar'),
   'tracker': t('integrations', 'Tracker'),
   'plugins': t('integrations', 'Plugins'),
   'applications': t('integrations', 'Applications'),
@@ -56,8 +57,10 @@ export function resolveSection(id?: string): SettingsTarget {
 
 // Groups only meaningful with auth on; the nav and the section body both ask here.
 const AUTH_ONLY_GROUPS: readonly string[] = ['Remotes']
+// With a login every user would see the calendar of whoever runs Kontor, so the server has no routes for it.
+const NO_AUTH_GROUPS: readonly string[] = ['Calendar']
 export function groupVisible(label: string, authEnabled: boolean): boolean {
-  return authEnabled || !AUTH_ONLY_GROUPS.includes(label)
+  return !(authEnabled ? NO_AUTH_GROUPS : AUTH_ONLY_GROUPS).includes(label)
 }
 
 /** The group the page shows, as `groupId`. */
@@ -77,6 +80,7 @@ const KEYWORDS: Readonly<Record<string, string>> = {
   'GitHub': 'token pull request issues repository',
   'Claude Code hooks': 'permission bridge',
   'Obsidian': 'vault notes know-how index',
+  'Calendar': 'ical ics outlook google icloud appointments',
   'Tracker': 'jira linear issues',
   'Applications': 'registry mcp',
   'MCP keys': 'api key token',

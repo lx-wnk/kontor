@@ -429,6 +429,18 @@ export function demoForecast() {
 // GitHub / routines / memory widgets (Zentrale tiles)
 // ---------------------------------------------------------------------------
 
+function demoAgenda() {
+  const at = (minutes: number) => new Date(DEMO_NOW.getTime() + minutes * 60_000).toISOString()
+  return {
+    connected: true,
+    events: [
+      { id: '1', title: 'Sprint review', calendar: 'Work', start: at(-15), end: at(30), allDay: false, joinUrl: 'https://meet.google.com/demo' },
+      { id: '2', title: 'Release planning', calendar: 'Work', start: at(60), end: at(90), allDay: false },
+    ],
+    problems: [],
+  }
+}
+
 function demoGitHubSummary() {
   return {
     repos: [{
@@ -580,6 +592,7 @@ export async function installDemoRoutes(page: Page): Promise<void> {
   await page.route('**/api/cloud-accounts*', route => route.fulfill(json([])))
   await page.route('**/api/cloud-accounts/sessions*', route => route.fulfill(json([])))
   await page.route('**/api/github/summary', route => route.fulfill(json(demoGitHubSummary())))
+  await page.route('**/api/calendar/agenda*', route => route.fulfill(json(demoAgenda())))
   await page.route(RESOURCES_RE, (route) => {
     const kind = new URL(route.request().url()).searchParams.get('kind') ?? ''
     return route.fulfill(json(demoResources(kind)))

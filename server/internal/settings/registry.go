@@ -190,6 +190,10 @@ var definitions = func() map[string]Definition {
 		{Key: "notify.webhook", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify"},
 		{Key: "notify.webhookUrl", Type: TypeString, Default: "", Apply: ApplyLive, Category: "notify"},
 		{Key: "notify.webhookSecret", Type: TypeString, Secret: true, Apply: ApplyLive, Category: "notify"},
+		// calendar.feeds is the JSON list of iCal links, edited through /api/calendar.
+		{Key: "calendar.feeds", Type: TypeString, Secret: true, Apply: ApplyLive, Category: "calendar"},
+		{Key: "calendar.mac", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "calendar"},
+		{Key: "calendar.macHidden", Type: TypeStringSlice, Default: "", Apply: ApplyLive, Category: "calendar"},
 		{Key: "features.preview", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "features"},
 	}
 	m := make(map[string]Definition, len(list))
