@@ -47,6 +47,7 @@ const fields = computed(() => {
   const { content: c, draftRef, application } = props.mail
   return [
     ['Mailbox', [application, draftRef.account, draftRef.folder].filter(Boolean).join(' · ')],
+    ['From', c.from],
     ['To', c.to],
     ['Cc', c.cc],
     ['Bcc', c.bcc],

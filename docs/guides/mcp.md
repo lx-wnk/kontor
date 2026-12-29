@@ -223,6 +223,7 @@ The `imap-mcp-server` preset denies agents every tool that sends. An agent write
 
 - Kontor reads the draft again right before sending. If it changed after you read it, nothing is sent and the agent is told.
 - *The mail could not be sent: send: …* means the mail server gave no clear answer. Look into the mailbox before you have it sent again.
+- **From** is the sender in the draft. `imap-mcp-server` always sends from the account's own address, which it also writes into the drafts it saves; a draft made in another mail program can name a different sender than the one the mail goes out with.
 - `imap-mcp-server` 2.0.0 drops **Bcc** when it saves a draft, so such a mail goes out without it. A **default Bcc** set on the account is added by that server while sending and does not appear in the approval.
 - It sends only over TLS. Drafts with attachments are refused, and a reply goes out as a new mail.
 

@@ -371,6 +371,7 @@ func TestRequestSend_CreatesPendingRowFromFetchedDraft(t *testing.T) {
 	require.Equal(t, testAppID, row.ResourceID)
 	require.Equal(t, sampleDraftRef(), row.DraftRef)
 	require.Equal(t, "Quarterly report", row.Content["subject"])
+	require.Equal(t, "me@example.com", row.Content["from"])
 	require.False(t, row.HasAttachments)
 	require.Equal(t, ContentHash(row.Content), row.ContentHash)
 	require.Equal(t, IdempotencyKey(testRunID, sampleDraftRef()), row.IdempotencyKey)

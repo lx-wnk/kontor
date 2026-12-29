@@ -243,6 +243,9 @@ async function answer(intent: AnswerIntent) {
           {{ next.title }}
         </template>
       </div>
+      <div v-if="next.mail?.content.from" data-testid="mission-mail-from" class="small text-fg-soft truncate" :title="next.mail.content.from">
+        From {{ next.mail.content.from }}
+      </div>
       <div data-testid="mission-context" class="small text-fg-soft truncate">
         <template v-if="context">
           {{ context }} ·
@@ -388,6 +391,9 @@ async function answer(intent: AnswerIntent) {
           {{ next.title }}
         </template>
       </h3>
+      <p v-if="next.mail?.content.from" data-testid="mission-mail-from" class="text-[0.8125rem] text-fg-mute break-words">
+        From {{ next.mail.content.from }}
+      </p>
 
       <p v-if="next.detail" data-testid="mission-detail" class="text-[0.8125rem] leading-relaxed break-words" :class="next.kind === 'task_failed' ? 'text-danger-text' : 'text-fg-mute'">
         {{ next.detail }}

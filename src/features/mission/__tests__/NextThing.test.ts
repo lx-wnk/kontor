@@ -490,7 +490,7 @@ describe('later and ignore', () => {
     request: undefined,
     stage: '',
     title: 'Send “Your offer” to client@example.com?',
-    mail: { id: 'm1', taskId: 't1', application: 'work', draftRef: { account: 'me' }, status: 'pending', content: {}, requestedAt: permission.since } as never,
+    mail: { id: 'm1', taskId: 't1', application: 'work', draftRef: { account: 'me' }, status: 'pending', content: { from: 'me@example.com' }, requestedAt: permission.since } as never,
   }
   const mailStubs = { ...stubs, MailApproval: { template: '<div data-testid="mail-body" />' } }
 
@@ -518,6 +518,7 @@ describe('later and ignore', () => {
   it.each(['row', 'full'] as const)('starts a mail folded and says what ignoring it means (%s)', async (variant) => {
     const w = mount(NextThing, { props: { next: mail, variant }, global: { stubs: mailStubs } })
     expect(w.find('[data-testid="mail-body"]').exists()).toBe(false)
+    expect(w.get('[data-testid="mission-mail-from"]').text()).toBe('From me@example.com')
     expect(w.get('[data-testid="needs-you-put-away"]').attributes('aria-label')).toContain('stays unsent')
     await w.get('[data-testid="mission-mail-read"]').trigger('click')
     expect(w.find('[data-testid="mail-body"]').exists()).toBe(true)

@@ -13,7 +13,7 @@ export interface PendingMail {
   application: string
   draftRef: { account?: string, folder?: string }
   status: 'pending' | 'approved' | 'sent' | 'failed' | 'changed' | 'rejected' | 'expired'
-  content: { to?: string, cc?: string, bcc?: string, replyTo?: string, subject?: string, text?: string, html?: string }
+  content: { from?: string, to?: string, cc?: string, bcc?: string, replyTo?: string, subject?: string, text?: string, html?: string }
   /** Characters that show as nothing are written out as \u{…}. */
   hidden?: boolean
   requestedAt: string

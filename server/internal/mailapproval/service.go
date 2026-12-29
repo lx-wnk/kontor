@@ -381,6 +381,7 @@ const maxBodyChars = 1_000_000
 func draftContent(raw json.RawMessage) (map[string]any, error) {
 	var res struct {
 		Email *struct {
+			From             string         `json:"from"`
 			To               []string       `json:"to"`
 			Subject          string         `json:"subject"`
 			Text             string         `json:"textContent"`
@@ -405,6 +406,11 @@ func draftContent(raw json.RawMessage) (map[string]any, error) {
 		return nil, fmt.Errorf("%w: it has no recipient", ErrDraftUnusable)
 	}
 	content := map[string]any{"to": to, "subject": m.Subject}
+	// Shown only: imap_send_email takes no sender and uses the account's own
+	// address, the one imap_save_draft writes into the draft.
+	if m.From != "" {
+		content["from"] = m.From
+	}
 	// The server reports these only among the raw headers.
 	for header, field := range map[string]string{"cc": "cc", "bcc": "bcc", "reply-to": "replyTo"} {
 		switch v := m.Headers[header].(type) {
