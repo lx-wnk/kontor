@@ -207,6 +207,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A web link in a message, a note or a plan opens outside Kontor instead of replacing it.
 - Links that open a new window (pull requests, issues, claude.ai, *Open in editor*) work in the macOS app. They did nothing; now your default browser or editor opens them.
 - Notifications from the macOS app show Kontor's name and icon instead of the Script Editor's, and a click opens Kontor at what it is about. macOS asks for permission when the first one is sent.
+- A release no longer fails to appear without a word when GitHub has no macOS runner for the CI run on `main`: the version is tagged anyway, and any other red CI job now fails the Tag workflow with the reason.
 
 ## [0.3.0] - 2026-12-18
 
