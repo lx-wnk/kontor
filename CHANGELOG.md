@@ -53,6 +53,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Settings › Integrations › Obsidian shows when the full index last ran and when the notes were last read.
 - **An agent can ask to have a mail sent.** It writes a draft with an attached mail application (`imap-mcp-server`) and calls `request_send`; its run waits, and Kontor sends the mail only after an approval. Before sending it reads the draft again and sends nothing if it changed. After 72 hours (`mailApprovalTimeoutSeconds`) a request expires and the agent goes on. Drafts with attachments are refused, and a reply is sent as a new mail. There is no page for it yet: the approval is a call to `POST /api/outbound-mail/{id}/approve` or `/reject`, which without a login takes a paired browser, like a permission prompt.
 - **GitHub page: sort and group.** Items can be sorted by last update or creation date, ascending or descending, and optionally grouped by repository. Both choices persist across page loads.
+- **Your calendar on the Zentrale.** A card shows what is left of today and one line about tomorrow, with a *Join* button for video calls. It reads the calendars of your Mac (in the macOS app) and iCal links from Google, Outlook, iCloud and others. Kontor only reads, stores no appointment and gives agents no tool for them. Connect one in Settings › Integrations › Calendar. See [Calendar](docs/guides/calendar.md).
 
 ### Changed
 

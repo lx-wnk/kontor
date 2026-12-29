@@ -253,5 +253,14 @@
     "context": "Users had to open GitHub to update the app, while the one-line installer's binary already replaced itself.",
     "decision": "The server hosted by the app downloads the release zip, checks it against checksums.txt and against the designated requirement of the running app, and swaps the bundles by renaming. No team ID or certificate name is in the source: the running app says who may replace it. The process then exits and a detached shell opens the new app; it is not re-executed. The client polls GET /api/update for the progress. Sparkle was rejected: a second framework and an appcast to sign and host for a release check that exists.",
     "consequences": "An ad-hoc signed build cannot update itself. A change of the signing certificate's team breaks the update for installed apps once; they then need the DMG. The bundle version has no pre-release suffix, so only its x.y.z part is compared."
+  },
+  {
+    "id": "ADR-0035",
+    "title": "Kontor reads calendars from macOS and from iCal links, not from provider APIs",
+    "status": "accepted",
+    "date": "2026-12-29",
+    "context": "The Zentrale should show the day's appointments from iCloud, Google, Outlook and others. The macOS calendar already holds most of them, but only the desktop app can read it, and it may lose Microsoft 365 when Microsoft shuts down EWS.",
+    "decision": "Two read-only sources: EventKit in the desktop app, and iCal links in every installation. OAuth with Microsoft and Google was rejected for now: both need a registered app and often the consent of an IT department. Appointments are never stored, and agents get no tool for them, because an invitation is text from outside. The links are one secret setting, not rows of their own.",
+    "consequences": "Outlook works only where publishing is allowed, and a link can lag hours behind. Writing or answering invitations needs a provider API or EventKit. Access for agents has to come with connection limits like those of mail."
   }
 ]

@@ -2,6 +2,7 @@ CONNECT /*
 CONNECT /api/plugins/{id}/proxy/*
 DELETE /*
 DELETE /api/agents/{pid}/channel
+DELETE /api/calendar/feeds/{id}
 DELETE /api/cloud-routines/{id}
 DELETE /api/cloud-sessions/{id}
 DELETE /api/grants/{id}
@@ -35,6 +36,8 @@ GET /api/audit
 GET /api/auth/callback
 GET /api/auth/github
 GET /api/auth/login
+GET /api/calendar/agenda
+GET /api/calendar/sources
 GET /api/capabilities
 GET /api/cloud-accounts
 GET /api/cloud-accounts/sessions
@@ -147,6 +150,8 @@ POST /api/agents/{pid}/upload-image
 POST /api/analytics/patterns/refresh
 POST /api/auth/logout
 POST /api/auth/session
+POST /api/calendar/feeds
+POST /api/calendar/mac/connect
 POST /api/cloud-routines
 POST /api/cloud-routines/{id}/fire
 POST /api/cloud-sessions

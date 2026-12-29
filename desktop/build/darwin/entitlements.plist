@@ -8,6 +8,10 @@
 	<true/>
 	<key>com.apple.security.cs.allow-unsigned-executable-memory</key>
 	<true/>
+	<!-- under the hardened runtime macOS denies the calendars without asking
+	     unless the app carries this. -->
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
 	<!-- the in-process server listens on and the webview connects to
 	     127.0.0.1:13120 -->
 	<key>com.apple.security.network.client</key>

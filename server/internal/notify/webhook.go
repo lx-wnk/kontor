@@ -12,11 +12,8 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
-	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/httputil"
@@ -28,45 +25,6 @@ const (
 	// SignatureHeader carries "sha256=<hex HMAC-SHA256 of the body>" when a secret is set.
 	SignatureHeader = "X-Kontor-Signature"
 )
-
-// notPublic lists what the IANA special-purpose registries reserve; of IPv6 only
-// 2000::/3 is handed out at all.
-var notPublic = prefixes("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
-	"192.0.0.0/24", "192.0.2.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/3",
-	"2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20")
-
-var (
-	publicIPv6 = netip.MustParsePrefix("2000::/3")
-	// nat64 is how an IPv6-only network reaches IPv4; the last four bytes are the real address.
-	nat64 = netip.MustParsePrefix("64:ff9b::/96")
-)
-
-var errNotPublic = errors.New("the address is private, local or reserved")
-
-func prefixes(all ...string) []netip.Prefix {
-	out := make([]netip.Prefix, len(all))
-	for i, p := range all {
-		out[i] = netip.MustParsePrefix(p)
-	}
-	return out
-}
-
-func publicAddress(ip net.IP) error {
-	addr, ok := netip.AddrFromSlice(ip)
-	if !ok {
-		return errNotPublic
-	}
-	addr = addr.Unmap()
-	if nat64.Contains(addr) {
-		b := addr.As16()
-		addr = netip.AddrFrom4([4]byte(b[12:]))
-	}
-	if (addr.Is6() && !publicIPv6.Contains(addr)) ||
-		slices.ContainsFunc(notPublic, func(p netip.Prefix) bool { return p.Contains(addr) }) {
-		return errNotPublic
-	}
-	return nil
-}
 
 // CheckWebhookURL rejects a URL whose host does not resolve to public addresses
 // only. It gives an answer while the user types; the check that protects is the
@@ -84,7 +42,7 @@ func CheckWebhookURL(ctx context.Context, raw string) error {
 		return fmt.Errorf("webhook URL: the host %s was not found", u.Hostname())
 	}
 	for _, a := range addrs {
-		if err := publicAddress(a.IP); err != nil {
+		if err := httputil.PublicAddress(a.IP); err != nil {
 			return fmt.Errorf("webhook URL: %w", err)
 		}
 	}
@@ -102,24 +60,13 @@ type Webhook struct {
 
 // NewWebhook builds a Webhook that only ever connects to public addresses.
 func NewWebhook(origin string, url func() string, secret func(ctx context.Context) (string, error)) *Webhook {
-	return &Webhook{URL: url, Secret: secret, Origin: origin, client: webhookClient(publicAddress)}
+	return &Webhook{URL: url, Secret: secret, Origin: origin, client: webhookClient(httputil.PublicAddress)}
 }
 
-// webhookClient connects only to addresses allow accepts. The check sits on the
-// address being dialled, so a name that resolves differently after the save, or
-// between a lookup and the connection, does not get past it. No proxy: it would
-// do the lookup out of reach of the check.
 func webhookClient(allow func(net.IP) error) *http.Client {
-	dialer := &net.Dialer{Control: func(_, address string, _ syscall.RawConn) error {
-		host, _, err := net.SplitHostPort(address)
-		if err != nil {
-			return err
-		}
-		return allow(net.ParseIP(host))
-	}}
 	return &http.Client{
 		Timeout:       webhookTimeout,
-		Transport:     &http.Transport{DialContext: dialer.DialContext, ForceAttemptHTTP2: true, IdleConnTimeout: time.Minute},
+		Transport:     httputil.TransportTo(allow),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }
@@ -180,7 +127,7 @@ func (h *Webhook) post(ctx context.Context, target, secret string, body []byte) 
 		if ue := (*url.Error)(nil); errors.As(err, &ue) {
 			err = ue.Err
 		}
-		return !errors.Is(err, errNotPublic), err
+		return !errors.Is(err, httputil.ErrNotPublic), err
 	}
 	defer resp.Body.Close() //nolint:errcheck
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))

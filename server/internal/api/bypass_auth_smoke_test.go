@@ -22,6 +22,7 @@ import (
 
 	apianalytics "github.com/lx-wnk/kontor/server/internal/api/analytics"
 	"github.com/lx-wnk/kontor/server/internal/api/attention"
+	apicalendar "github.com/lx-wnk/kontor/server/internal/api/calendar"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudroutines"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudsessions"
 	apicost "github.com/lx-wnk/kontor/server/internal/api/cost"
@@ -145,6 +146,7 @@ func buildBypassRouter(t *testing.T) http.Handler {
 			rawrepo.NewPushSubscriptionRepo(rawDB),
 		)),
 		NotificationsHandler: notifications.NewHandler(notify.New(notify.Options{})),
+		CalendarHandler:      apicalendar.NewHandler(nil),
 		RemotesHandler:       remotes.NewHandler(repo.NewRemoteRegistrationRepo(c)),
 		PresetsHandler:       presets.NewHandler(repo.NewPermissionPresetRepo(c)),
 		SystemPromptsHandler: systemprompts.NewHandler(repo.NewSystemPromptRepo(c)),

@@ -147,6 +147,14 @@ Off by default. When you switch on *Webhook* under Settings › General › Noti
 
 Notifications *On this computer* are handed to the operating system (by the macOS app itself, else by `osascript` or `notify-send`) with the same text and leave the machine only if your desktop forwards notifications. Kontor sends no e-mail.
 
+### Calendar links
+
+- Nothing is fetched until you add a link in Settings › Integrations › Calendar. Kontor then requests it when you look at the Zentrale, at most every ten minutes.
+- **What is sent:** the request for the link itself. The provider of the calendar sees your IP address and the user agent `Kontor`.
+- **What is stored:** the links and their names, encrypted, in the SQLite database. Appointments are held in memory only.
+
+The calendars of your Mac are read through macOS inside the Kontor app, after you allowed it, and are not stored. Of these, Kontor stores whether they are on and the IDs of the calendars you hid.
+
 ### Cloud sessions (`claude` CLI)
 
 - When you start a cloud session in **Fleet**, Kontor runs `claude --cloud "<description>"` under the spawner's Claude account, in a project folder you stored in Kontor. The CLI sends the description to Anthropic. By default the cloud session clones the folder's GitHub remote at its current branch; if the folder has no GitHub remote or the repo is not connected to the Claude GitHub App, the CLI instead bundles and uploads the local repository (the history of all branches plus uncommitted changes to tracked files; on macOS and Linux it leaves out uncommitted changes to `.env`, `*.tfvars`, `id_rsa`, `*.pem` and LFS files). Kontor does not choose between the two, so either the repo and branch or that local repository reach Anthropic. Unlike a message, the description is passed in the CLI's arguments, so other local users can see it in the process list while the CLI runs (up to 90 s).

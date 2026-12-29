@@ -24,6 +24,7 @@ import (
 	apiapplications "github.com/lx-wnk/kontor/server/internal/api/applications"
 	"github.com/lx-wnk/kontor/server/internal/api/attention"
 	apiauth "github.com/lx-wnk/kontor/server/internal/api/auth"
+	apicalendar "github.com/lx-wnk/kontor/server/internal/api/calendar"
 	"github.com/lx-wnk/kontor/server/internal/api/capabilities"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudroutines"
 	"github.com/lx-wnk/kontor/server/internal/api/cloudsessions"
@@ -195,6 +196,7 @@ type RouterDeps struct {
 	CloudRoutinesHandler   *cloudroutines.Handler
 	WebPushHandler         *apiwp.Handler
 	NotificationsHandler   *notifications.Handler
+	CalendarHandler        *apicalendar.Handler
 	RemotesHandler         *remotes.Handler
 	PresetsHandler         *presets.Handler
 	SystemPromptsHandler   *systemprompts.Handler
@@ -434,6 +436,11 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 		if deps.NotificationsHandler != nil {
 			deps.NotificationsHandler.Mount(r)
+		}
+
+		// With a login every user would read the calendar of whoever runs Kontor.
+		if deps.CalendarHandler != nil && deps.Config.BypassAuth {
+			deps.CalendarHandler.Mount(r)
 		}
 
 		if deps.TaskHandler != nil {

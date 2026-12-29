@@ -120,6 +120,9 @@ These keys live in the database `app_setting` table — the single source of tru
 | `obsidian.baseURL`, `obsidian.vaultRoot` | string | — | live |
 | `obsidian.apiKey` | secret | — | live |
 | `obsidian.tlsMode` | enum (`verify`, `pinned`, `insecure-loopback`) | `verify` | live |
+| `calendar.feeds` | secret (JSON, edited in Settings › Integrations › Calendar) | — | live |
+| `calendar.mac` | bool | `false` | live |
+| `calendar.macHidden` | string list (calendar IDs) | — | live |
 | `github.tokenSource` | enum (`setting`, `gh-cli`) | `setting` | restart |
 | `github.token` | secret | — | restart |
 | `github.repos` | string list (comma) | — | restart |
