@@ -203,6 +203,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Preview features appeared twice in the settings.
 - The concept chat ignored the model set on its spawner.
 - Saving the pipeline defaults pinned the model of every stage, so a stage nobody had changed stayed on an old model. Pinned models stay; the new button updates them.
+- Building the macOS app from source (`task desktop:dist`, `desktop:release`, `dev:desktop`) uses the wails CLI in the version `desktop/go.mod` pins and no longer needs it installed. An older installed one failed the build with an unclear error.
 - *Report an issue* led to the old name of the repository.
 - A web link in a message, a note or a plan opens outside Kontor instead of replacing it.
 - Links that open a new window (pull requests, issues, claude.ai, *Open in editor*) work in the macOS app. They did nothing; now your default browser or editor opens them.
