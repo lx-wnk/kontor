@@ -63,7 +63,7 @@ func newMuxWithHome(t *testing.T, find mcpapps.PresetFinder, homeRoot string, se
 		setup = appsetup.NewManager(appsetup.Options{})
 	}
 	mux := chi.NewRouter()
-	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now}, grants, resources, schedules, setup, nil, repo.NewCapabilityRepo(bundle.Client), spawners).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
+	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now}, grants, resources, schedules, setup, nil, repo.NewCapabilityRepo(bundle.Client), spawners, repo.NewProjectRepo(bundle.Client)).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
 	return mux, apps, grants, secrets, resources, schedules, spawners
 }
 
@@ -913,7 +913,7 @@ func newMuxWithSetupHome(t *testing.T, setup applications.SetupRunner, find mcpa
 	mux := chi.NewRouter()
 	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now},
 		repo.NewGrantRepo(bundle.Client), repo.NewResourceRepo(bundle.Client),
-		repo.NewTaskScheduleRepo(bundle.Client), setup, nil, repo.NewCapabilityRepo(bundle.Client), repo.NewSpawnerRepo(bundle.Client)).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
+		repo.NewTaskScheduleRepo(bundle.Client), setup, nil, repo.NewCapabilityRepo(bundle.Client), repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
 	return mux, apps, secrets
 }
 
@@ -1053,7 +1053,7 @@ func newMuxWithToolsHome(t *testing.T, tools applications.ToolCaller, homeRoot s
 	mux := chi.NewRouter()
 	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now},
 		repo.NewGrantRepo(bundle.Client), repo.NewResourceRepo(bundle.Client),
-		repo.NewTaskScheduleRepo(bundle.Client), &fakeSetup{}, tools, repo.NewCapabilityRepo(bundle.Client), repo.NewSpawnerRepo(bundle.Client)).WithHomeRoot(homeRoot).Mount(mux)
+		repo.NewTaskScheduleRepo(bundle.Client), &fakeSetup{}, tools, repo.NewCapabilityRepo(bundle.Client), repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).WithHomeRoot(homeRoot).Mount(mux)
 	return mux, apps, secrets
 }
 
@@ -1153,7 +1153,7 @@ func newMuxWithCaps(t *testing.T) (*chi.Mux, repo.MCPApplicationRepo, repo.Grant
 	mux := chi.NewRouter()
 	applications.NewHandler(apps, repo.NewApplicationSecretRepo(bundle.Client, box),
 		mcpapps.Refresher{Now: time.Now}, grants, repo.NewResourceRepo(bundle.Client),
-		repo.NewTaskScheduleRepo(bundle.Client), &fakeSetup{}, &fakeTools{}, caps, repo.NewSpawnerRepo(bundle.Client)).Mount(mux)
+		repo.NewTaskScheduleRepo(bundle.Client), &fakeSetup{}, &fakeTools{}, caps, repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).Mount(mux)
 	return mux, apps, grants, caps
 }
 
@@ -1583,5 +1583,33 @@ func TestPatch_KeepsAStoredSpawnerIDThatNoLongerRunsClaude(t *testing.T) {
 	require.NoError(t, err)
 
 	rec := do(t, mux, http.MethodPatch, "/api/applications/res-mail", map[string]any{"allowedSpawners": []string{s.ID}})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+}
+
+func TestPatch_AllowedProjects(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	mux, apps, _, _, _, _, _ := newMuxWithSpawners(t, mcpapps.FindPreset)
+	patch := func(body map[string]any) *httptest.ResponseRecorder {
+		return do(t, mux, http.MethodPatch, "/api/applications/res-mail", body)
+	}
+
+	rec := patch(map[string]any{"allowedProjects": []string{"typo"}})
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Contains(t, rec.Body.String(), "allowedProjects: unknown project typo")
+
+	// A stored project that is gone stays until the user takes it out.
+	_, err := apps.SetAllowedProjects(context.Background(), "res-mail", []string{"gone"})
+	require.NoError(t, err)
+	rec = patch(map[string]any{"allowedProjects": []string{"gone", "gone"}})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Equal(t, []any{"gone"}, decodeView(t, rec)["allowedProjects"])
+
+	_, err = apps.SetEntry(context.Background(), "res-mail", json.RawMessage(`{"command":"uvx"}`))
+	require.NoError(t, err)
+	rec = patch(map[string]any{"exportToClaude": true})
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Contains(t, rec.Body.String(), "exportToClaude: not allowed while allowedProjects is set")
+
+	rec = patch(map[string]any{"allowedProjects": []string{}, "exportToClaude": true})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 }

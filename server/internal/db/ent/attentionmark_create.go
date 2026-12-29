@@ -63,6 +63,20 @@ func (_c *AttentionMarkCreate) SetSeenThrough(v time.Time) *AttentionMarkCreate 
 	return _c
 }
 
+// SetHiddenUntil sets the "hidden_until" field.
+func (_c *AttentionMarkCreate) SetHiddenUntil(v time.Time) *AttentionMarkCreate {
+	_c.mutation.SetHiddenUntil(v)
+	return _c
+}
+
+// SetNillableHiddenUntil sets the "hidden_until" field if the given value is not nil.
+func (_c *AttentionMarkCreate) SetNillableHiddenUntil(v *time.Time) *AttentionMarkCreate {
+	if v != nil {
+		_c.SetHiddenUntil(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *AttentionMarkCreate) SetID(v string) *AttentionMarkCreate {
 	_c.mutation.SetID(v)
@@ -185,6 +199,10 @@ func (_c *AttentionMarkCreate) createSpec() (*AttentionMark, *sqlgraph.CreateSpe
 		_spec.SetField(attentionmark.FieldSeenThrough, field.TypeTime, value)
 		_node.SeenThrough = value
 	}
+	if value, ok := _c.mutation.HiddenUntil(); ok {
+		_spec.SetField(attentionmark.FieldHiddenUntil, field.TypeTime, value)
+		_node.HiddenUntil = &value
+	}
 	return _node, _spec
 }
 
@@ -270,6 +288,24 @@ func (u *AttentionMarkUpsert) SetSeenThrough(v time.Time) *AttentionMarkUpsert {
 // UpdateSeenThrough sets the "seen_through" field to the value that was provided on create.
 func (u *AttentionMarkUpsert) UpdateSeenThrough() *AttentionMarkUpsert {
 	u.SetExcluded(attentionmark.FieldSeenThrough)
+	return u
+}
+
+// SetHiddenUntil sets the "hidden_until" field.
+func (u *AttentionMarkUpsert) SetHiddenUntil(v time.Time) *AttentionMarkUpsert {
+	u.Set(attentionmark.FieldHiddenUntil, v)
+	return u
+}
+
+// UpdateHiddenUntil sets the "hidden_until" field to the value that was provided on create.
+func (u *AttentionMarkUpsert) UpdateHiddenUntil() *AttentionMarkUpsert {
+	u.SetExcluded(attentionmark.FieldHiddenUntil)
+	return u
+}
+
+// ClearHiddenUntil clears the value of the "hidden_until" field.
+func (u *AttentionMarkUpsert) ClearHiddenUntil() *AttentionMarkUpsert {
+	u.SetNull(attentionmark.FieldHiddenUntil)
 	return u
 }
 
@@ -363,6 +399,27 @@ func (u *AttentionMarkUpsertOne) SetSeenThrough(v time.Time) *AttentionMarkUpser
 func (u *AttentionMarkUpsertOne) UpdateSeenThrough() *AttentionMarkUpsertOne {
 	return u.Update(func(s *AttentionMarkUpsert) {
 		s.UpdateSeenThrough()
+	})
+}
+
+// SetHiddenUntil sets the "hidden_until" field.
+func (u *AttentionMarkUpsertOne) SetHiddenUntil(v time.Time) *AttentionMarkUpsertOne {
+	return u.Update(func(s *AttentionMarkUpsert) {
+		s.SetHiddenUntil(v)
+	})
+}
+
+// UpdateHiddenUntil sets the "hidden_until" field to the value that was provided on create.
+func (u *AttentionMarkUpsertOne) UpdateHiddenUntil() *AttentionMarkUpsertOne {
+	return u.Update(func(s *AttentionMarkUpsert) {
+		s.UpdateHiddenUntil()
+	})
+}
+
+// ClearHiddenUntil clears the value of the "hidden_until" field.
+func (u *AttentionMarkUpsertOne) ClearHiddenUntil() *AttentionMarkUpsertOne {
+	return u.Update(func(s *AttentionMarkUpsert) {
+		s.ClearHiddenUntil()
 	})
 }
 
@@ -623,6 +680,27 @@ func (u *AttentionMarkUpsertBulk) SetSeenThrough(v time.Time) *AttentionMarkUpse
 func (u *AttentionMarkUpsertBulk) UpdateSeenThrough() *AttentionMarkUpsertBulk {
 	return u.Update(func(s *AttentionMarkUpsert) {
 		s.UpdateSeenThrough()
+	})
+}
+
+// SetHiddenUntil sets the "hidden_until" field.
+func (u *AttentionMarkUpsertBulk) SetHiddenUntil(v time.Time) *AttentionMarkUpsertBulk {
+	return u.Update(func(s *AttentionMarkUpsert) {
+		s.SetHiddenUntil(v)
+	})
+}
+
+// UpdateHiddenUntil sets the "hidden_until" field to the value that was provided on create.
+func (u *AttentionMarkUpsertBulk) UpdateHiddenUntil() *AttentionMarkUpsertBulk {
+	return u.Update(func(s *AttentionMarkUpsert) {
+		s.UpdateHiddenUntil()
+	})
+}
+
+// ClearHiddenUntil clears the value of the "hidden_until" field.
+func (u *AttentionMarkUpsertBulk) ClearHiddenUntil() *AttentionMarkUpsertBulk {
+	return u.Update(func(s *AttentionMarkUpsert) {
+		s.ClearHiddenUntil()
 	})
 }
 
