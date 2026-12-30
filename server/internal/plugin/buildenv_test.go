@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -116,5 +117,44 @@ func TestAppendModuleTokenEnv_WithoutAnIssuerAddsNothing(t *testing.T) {
 	env := r.appendModuleTokenEnv(context.Background(), []string{"PATH=/usr/bin"}, Descriptor{ID: "obsidian"})
 	if len(env) != 1 {
 		t.Errorf("env = %v, want it untouched", env)
+	}
+}
+
+// A login plugin cannot start without the auth plugin secret, so it gets that
+// one, on whichever name it lists. Every other server secret stays out, and so
+// does this one for any other plugin.
+func TestPluginEnv_AuthSecretReachesOnlyAuthProvidersThatListIt(t *testing.T) {
+	secrets := []string{"SECRET_KEY", "JWT_SECRET", "AUTH_PLUGIN_SECRET", "HOOKS_SECRET", "MCP_TOKEN"}
+	var all []string
+	for _, prefix := range []string{"DASHBOARD_", "KONTOR_"} {
+		for _, name := range secrets {
+			t.Setenv(prefix+name, "from-environment")
+			all = append(all, prefix+name)
+		}
+	}
+	auth := []string{CapAuthProvider}
+	for name, tc := range map[string]struct {
+		desc Descriptor
+		want []string
+	}{
+		"auth provider, old name":    {Descriptor{Capabilities: auth, Env: []string{"DASHBOARD_AUTH_PLUGIN_SECRET"}}, []string{"DASHBOARD_AUTH_PLUGIN_SECRET=configured"}},
+		"auth provider, new name":    {Descriptor{Capabilities: auth, Env: []string{"KONTOR_AUTH_PLUGIN_SECRET"}}, []string{"KONTOR_AUTH_PLUGIN_SECRET=configured"}},
+		"auth provider, all secrets": {Descriptor{Capabilities: auth, Env: all}, []string{"KONTOR_AUTH_PLUGIN_SECRET=configured", "DASHBOARD_AUTH_PLUGIN_SECRET=configured"}},
+		"auth provider, not listed":  {Descriptor{Capabilities: auth}, nil},
+		"other plugin":               {Descriptor{Capabilities: []string{CapRouteExtension, CapUIExtension}, Env: all}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := New(t.TempDir())
+			r.SetAuthPluginSecret("configured")
+			var got []string
+			for _, kv := range r.pluginEnv(context.Background(), tc.desc) {
+				if strings.HasPrefix(kv, "DASHBOARD_") || strings.HasPrefix(kv, "KONTOR_") {
+					got = append(got, kv)
+				}
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("server secrets in plugin env = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
