@@ -150,7 +150,7 @@ describe('appSidebar', () => {
     const { AppSidebar } = await load()
     const w = mount(AppSidebar, { props })
     const ids = w.get('[data-testid="nav-items"]').findAll('[data-testid^="nav-item-"]').map(b => b.attributes('data-testid'))
-    expect(ids).toEqual(['zentrale', 'fleet', 'knowhow', 'github', 'pipeline', 'schedules', 'insights'].map(v => `nav-item-${v}`))
+    expect(ids).toEqual(['zentrale', 'fleet', 'knowhow', 'github', 'pipeline', 'schedules', 'tickets', 'insights'].map(v => `nav-item-${v}`))
   })
 
   it('opens History from the footer and marks it current', async () => {

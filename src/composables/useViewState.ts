@@ -4,14 +4,14 @@ import { writeInsightsTab } from '@/features/insights/insightsTab'
 import { PAGE_ID_PATTERN } from '@/features/workspace/layout'
 import { AGENT_GROUP_OPTIONS, AGENT_SORT_OPTIONS, resolveGroup } from '../utils/agentGroup'
 
-export type CoreView = 'zentrale' | 'fleet' | 'knowhow' | 'github' | 'pipeline' | 'schedules' | 'insights' | 'history'
+export type CoreView = 'zentrale' | 'fleet' | 'knowhow' | 'github' | 'pipeline' | 'schedules' | 'tickets' | 'insights' | 'history'
 // A page the operator created. The prefix keeps "is this one of mine?"
 // answerable in one line everywhere a view is compared.
 export type ActiveView = CoreView | `page:${string}`
 
 // Exported: the command palette derives one navigation command per view, so
 // a view added here shows up there without a second list to keep in step.
-export const ACTIVE_VIEWS: CoreView[] = ['zentrale', 'fleet', 'knowhow', 'github', 'pipeline', 'schedules', 'insights', 'history']
+export const ACTIVE_VIEWS: CoreView[] = ['zentrale', 'fleet', 'knowhow', 'github', 'pipeline', 'schedules', 'tickets', 'insights', 'history']
 
 export function isCoreView(v: string): v is CoreView {
   return (ACTIVE_VIEWS as string[]).includes(v)

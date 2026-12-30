@@ -30,6 +30,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { view: 'github', label: 'GitHub', icon: 'pr', group: 'Monitor' },
   { view: 'pipeline', label: 'Pipeline', icon: 'kanban', group: 'Build' },
   { view: 'schedules', label: 'Schedules', icon: 'clock', group: 'Build' },
+  { view: 'tickets', label: 'Tickets', icon: 'issue', group: 'Build', hub: false },
   { view: 'insights', label: 'Insights', icon: 'chart', group: 'Insights' },
   { view: 'history', label: 'History', icon: 'history', group: 'Footer', hub: false },
 ]

@@ -261,6 +261,20 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
         {{ task.sourceBranch }}
       </AppChip>
       <a
+        v-if="task.ticket"
+        :href="task.ticket.url"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="relative z-10"
+        :aria-label="`Open ticket ${task.ticket.key}`"
+        data-testid="task-card-ticket"
+        @click.stop
+      >
+        <AppChip tone="neutral" mono>
+          {{ task.ticket.key }}
+        </AppChip>
+      </a>
+      <a
         v-if="task.draftPrUrl"
         :href="task.draftPrUrl"
         target="_blank"

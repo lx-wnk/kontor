@@ -25,6 +25,7 @@ vi.mock('@/composables/useSpawners', () => ({
 const createTaskMock = vi.fn().mockResolvedValue({ id: 't1', slug: 'demo', title: 'Demo' } as unknown)
 vi.mock('@/features/pipeline/composables/useTasks', () => ({
   createTask: (input: unknown) => createTaskMock(input),
+  refreshTask: vi.fn(),
 }))
 
 vi.mock('@/composables/useProjectFolders', () => ({
@@ -34,6 +35,7 @@ vi.mock('@/composables/useProjectFolders', () => ({
   createFolder: vi.fn(),
 }))
 
+const linkTicketMock = vi.fn().mockResolvedValue(undefined)
 const fetchIssueMock = vi.fn().mockResolvedValue({
   tracker: 'github',
   key: 'owner/repo#7',
@@ -44,6 +46,7 @@ const fetchIssueMock = vi.fn().mockResolvedValue({
 })
 vi.mock('@/composables/useTrackerImport', async importOriginal => ({
   ...await importOriginal<typeof import('@/composables/useTrackerImport')>(),
+  linkTicket: (...args: unknown[]) => linkTicketMock(...args),
   useTrackerImport: () => ({ fetchIssue: (...args: unknown[]) => fetchIssueMock(...args) }),
 }))
 
@@ -266,5 +269,57 @@ describe('backlogForm single-screen', () => {
     await flushPromises()
     expect(wrapper.emitted('createdAndRefine')).toBeTruthy()
     expect(wrapper.emitted('created')).toBeFalsy()
+  })
+
+  const ticket = (allowedProjects: string[]) => ({
+    key: 'AB-1',
+    title: 'Listed',
+    url: 'https://work.example/browse/AB-1',
+    type: 'Bug',
+    status: 'To Do',
+    statusCategory: 'new',
+    priority: '',
+    assignee: '',
+    updated: '',
+    connectionId: 'j1',
+    connectionName: 'Work',
+    allowedProjects,
+  })
+
+  it('imports the ticket it was opened for and links the created task to it', async () => {
+    fetchIssueMock.mockClear()
+    linkTicketMock.mockClear()
+    fetchIssueMock.mockResolvedValueOnce({ tracker: 'jira', key: 'AB-1', title: 'From Jira', body: '', url: 'https://work.example/browse/AB-1', labels: [], connectionId: 'j1' })
+    const wrapper = mount(BacklogForm, { attachTo: document.body, props: { ticket: ticket(['p1']) } })
+    await flushPromises()
+    expect(fetchIssueMock).toHaveBeenCalledExactlyOnceWith('https://work.example/browse/AB-1', 'p1', 'j1')
+    expect(wrapper.get('[data-testid="import-linked"]').text()).toContain('AB-1')
+    await wrapper.get('[data-testid="details-submit-refine"]').trigger('click')
+    await flushPromises()
+    expect(linkTicketMock).toHaveBeenCalledExactlyOnceWith('t1', 'https://work.example/browse/AB-1', 'j1')
+    expect(wrapper.emitted('createdAndRefine')).toBeTruthy()
+  })
+
+  it('waits for a project when the connection is limited to several', async () => {
+    fetchIssueMock.mockClear()
+    const wrapper = mount(BacklogForm, { attachTo: document.body, props: { ticket: ticket(['p1', 'p2']) } })
+    await flushPromises()
+    expect(fetchIssueMock).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="import-waits"]').exists()).toBe(true)
+    const panel = await openListbox(wrapper.get('[data-testid="backlog-project-select"]'))
+    optionByLabel(panel, 'Web').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    expect(fetchIssueMock).toHaveBeenCalledExactlyOnceWith('https://work.example/browse/AB-1', 'p1', 'j1')
+  })
+
+  it('does not link the task when the user said so', async () => {
+    linkTicketMock.mockClear()
+    const wrapper = mount(BacklogForm, { attachTo: document.body, props: { ticket: ticket(['p1']) } })
+    await flushPromises()
+    await wrapper.get('[data-testid="import-unlink"]').trigger('click')
+    await wrapper.get('[data-testid="details-submit-refine"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('createdAndRefine')).toBeTruthy()
+    expect(linkTicketMock).not.toHaveBeenCalled()
   })
 })
