@@ -426,7 +426,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 		// (non-admins legitimately edit name/color/folders); the RCE-equivalent
 		// setup_command field is admin-gated per-field inside the handler.
 		if deps.ProjectRepo != nil && deps.ProjectFolderRepo != nil {
-			projectsHandler := projects.NewHandler(deps.ProjectRepo, deps.ProjectFolderRepo, deps.TaskProjectOps, deps.ProjectBroadcaster, deps.Config.BypassAuth, isAdmin)
+			projectsHandler := projects.NewHandler(deps.ProjectRepo, deps.ProjectFolderRepo, deps.TaskProjectOps, deps.ProjectBroadcaster, deps.Config.BypassAuth, isAdmin, deps.AuditEventRepo)
 			projectsHandler.Mount(r)
 			r.Get("/api/projects/stream", projectsHandler.Stream)
 			streamTopics = append(streamTopics, projectsHandler.Topic())
