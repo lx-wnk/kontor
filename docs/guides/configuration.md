@@ -172,7 +172,7 @@ kontor grants revoke <id>                                                       
 kontor grants capabilities                                                              # list grantable capability names
 ```
 
-`--pattern` is required on `add`: `'*'` covers every value, `'git status*'` is a prefix pattern. A non-`global` `--scope` must carry a ref (`project:/home/me/app`, not bare `project`), and `--expires-in` must be a positive duration — both are rejected at write time rather than stored as a grant that can never apply. `revoke` refuses an already-revoked grant. `add` still writes the grant when no enforcement point reads that capability, but says so on stderr; `list`'s `ENFORCEMENT` column shows the same per row. Both know only the server's own checks: for a tool of an [MCP application](mcp.md#tools-and-grants) they say that nothing reads the grant, although pipeline runs do.
+`--pattern` is required on `add`: `'*'` covers every value, `'git status*'` is a prefix pattern. A non-`global` `--scope` must carry a ref (`project:/home/me/app`, not bare `project`), and `--expires-in` must be a positive duration — both are rejected at write time rather than stored as a grant that can never apply. `revoke` refuses an already-revoked grant. `add` still writes the grant when no enforcement point reads that capability, but says so on stderr; `list`'s `ENFORCEMENT` column shows the same per row. `server` means the server checks the grant on every use, `spawn` that it decides which tools of an [MCP application](mcp.md#tools-and-grants) a pipeline run may use, `none` that nothing reads it.
 
 It opens the same database as the settings CLI, see the resolution order above.
 

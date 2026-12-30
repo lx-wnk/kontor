@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -325,5 +326,28 @@ func TestAggregate_Singleflight(t *testing.T) {
 
 	if got := scanCount.Load(); got != 1 {
 		t.Errorf("want 1 scan for %d concurrent cold-cache calls, got %d", N, got)
+	}
+}
+
+// A forked session repeats the responses of its original under their message.id.
+func TestAggregate_CountsResponsesCopiedByAForkOnce(t *testing.T) {
+	now := time.Date(2026, 6, 29, 12, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	projDir := makeProjectDir(t, dir)
+	line := func(id string) string {
+		return strings.Replace(assistantLine(now.Add(-time.Hour), "claude-sonnet-4-6", 1000, 0), `"role"`, `"id":"`+id+`","role"`, 1)
+	}
+	writeJSONL(t, filepath.Join(projDir, "aaaaaaaa-0000-0000-0000-000000000001.jsonl"), []string{line("a"), line("b")})
+	writeJSONL(t, filepath.Join(projDir, "aaaaaaaa-0000-0000-0000-000000000002.jsonl"), []string{line("a"), line("c")})
+
+	res, err := usage.NewAggregator(usage.Options{
+		ConfigDirs: func() []string { return []string{dir} },
+		Now:        func() time.Time { return now },
+	}).Aggregate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := int64(3000); res.W5h.Tokens != want || res.W7d.Tokens != want {
+		t.Errorf("tokens: got %d and %d, want %d", res.W5h.Tokens, res.W7d.Tokens, want)
 	}
 }
