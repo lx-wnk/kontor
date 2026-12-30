@@ -101,7 +101,7 @@ the handover on; tasks created over MCP are unaffected because `create_task` car
 
 `create_project` accepts `description`, `color`, and `defaultSpawnerId`, but **not** `setupCommand` or
 `checkCommand`. Both are executed as `sh -c` in the project's worktrees, so `POST /api/projects`
-refuses them **when `auth.mode` is not `none`**; the MCP tool omits the fields
+accepts them only from [an admin](security.md#the-admin-role); the MCP tool omits the fields
 unconditionally. It is the one tool whose schema declares `"additionalProperties": false`, and the
 handler enforces it: any key outside `slug`, `name`, `description`, `color`, and `defaultSpawnerId`
 fails the call by name instead of being dropped in silence. `name` is capped at 200 characters and

@@ -301,7 +301,7 @@ task back. Without one, nothing changes.
 The time limit is the one of a stage (`stageTimeoutSeconds`); a check that reaches it counts as failed.
 The task keeps its runner slot while the check runs. Cancelling the task stops the check, and after a
 restart Kontor starts it again. The last 16 KB of the output are stored with the run, with known kinds
-of secrets masked, and shown in the task's *Overview* and *Stages* tabs.
+of secrets masked, and shown in the task's *Overview* and *Activity* tabs.
 
 The command gets the environment variables a stage agent gets, such as `PATH` and `HOME`, without any
 `KONTOR_…` or `DASHBOARD_…` variable. Files it leaves behind that git does not ignore count as
