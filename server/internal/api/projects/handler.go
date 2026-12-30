@@ -37,6 +37,7 @@ type Handler struct {
 	broadcaster *sse.ProjectBroadcaster
 	bypassAuth  bool
 	isAdmin     auth.AdminCheck
+	audit       repo.AuditEventRepo
 }
 
 // projectRepo is the subset of repo.ProjectRepo this handler needs.
@@ -63,9 +64,16 @@ type folderRepo interface {
 // NewHandler returns a Handler wired with the given repos and task ops.
 // broadcaster may be nil (e.g. in tests); emit becomes a no-op then.
 // bypassAuth is the single-user mode without a login; isAdmin decides who may
-// write setup_command, check_command and allow_push.
-func NewHandler(p repo.ProjectRepo, f repo.ProjectFolderRepo, tasks TaskProjectOps, broadcaster *sse.ProjectBroadcaster, bypassAuth bool, isAdmin auth.AdminCheck) *Handler {
-	return &Handler{projects: p, folders: f, tasks: tasks, broadcaster: broadcaster, bypassAuth: bypassAuth, isAdmin: isAdmin}
+// write setup_command, check_command and allow_push. audit may be nil: nothing is
+// recorded then.
+func NewHandler(p repo.ProjectRepo, f repo.ProjectFolderRepo, tasks TaskProjectOps, broadcaster *sse.ProjectBroadcaster, bypassAuth bool, isAdmin auth.AdminCheck, audit repo.AuditEventRepo) *Handler {
+	return &Handler{projects: p, folders: f, tasks: tasks, broadcaster: broadcaster, bypassAuth: bypassAuth, isAdmin: isAdmin, audit: audit}
+}
+
+// record writes the audit event of a project write made through the dashboard.
+func (h *Handler) record(r *http.Request, action string, p *ent.Project, fields ...string) {
+	origin := repo.UIAuditOrigin(auth.PayloadOrBypass(r.Context()).Sub)
+	repo.RecordProjectAudit(r.Context(), h.audit, origin, action, p, fields...)
 }
 
 // requireAdminFor refuses a request that may not write field, the per-project
@@ -300,6 +308,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) error {
 		}
 		return err
 	}
+	h.record(r, repo.AuditActionProjectCreated, p)
 	noFolders := 0
 	v := toProjectView(p, &noFolders, nil, "")
 	h.emit("project_created", p.ID, v)
@@ -406,6 +415,13 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 		return apierr.NewAppError(http.StatusBadRequest, "allowPush must be a boolean or null")
 	}
 
+	before, err := h.projects.GetByID(r.Context(), id)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return apierr.NewAppError(http.StatusNotFound, "project not found")
+		}
+		return err
+	}
 	p, err := h.projects.Update(r.Context(), id,
 		body.Name, body.Slug,
 		description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder, allowPush,
@@ -419,6 +435,9 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 			return apierr.NewAppError(http.StatusConflict, "slug already exists")
 		}
 		return err
+	}
+	if changed := repo.ChangedProjectFields(before, p); len(changed) > 0 {
+		h.record(r, repo.AuditActionProjectUpdated, p, changed...)
 	}
 	// The write already succeeded; a failed reload must not report it as failed.
 	v, err := h.loadView(r.Context(), p.ID)
@@ -435,7 +454,8 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 // DELETE /api/projects/{id}
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) error {
 	id := chi.URLParam(r, "id")
-	if _, err := h.projects.GetByID(r.Context(), id); err != nil {
+	p, err := h.projects.GetByID(r.Context(), id)
+	if err != nil {
 		if ent.IsNotFound(err) {
 			return apierr.NewAppError(http.StatusNotFound, "project not found")
 		}
@@ -459,6 +479,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) error {
 		}
 		return err
 	}
+	h.record(r, repo.AuditActionProjectDeleted, p)
 	h.emit("project_deleted", id, nil)
 	w.WriteHeader(http.StatusNoContent)
 	return nil

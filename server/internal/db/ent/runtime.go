@@ -903,12 +903,20 @@ func init() {
 	taskDescApplications := taskFields[23].Descriptor()
 	// task.DefaultApplications holds the default value on creation for the applications field.
 	task.DefaultApplications = taskDescApplications.Default.([]string)
+	// taskDescTicketURL is the schema descriptor for ticket_url field.
+	taskDescTicketURL := taskFields[24].Descriptor()
+	// task.DefaultTicketURL holds the default value on creation for the ticket_url field.
+	task.DefaultTicketURL = taskDescTicketURL.Default.(string)
+	// taskDescTicketConnectionID is the schema descriptor for ticket_connection_id field.
+	taskDescTicketConnectionID := taskFields[25].Descriptor()
+	// task.DefaultTicketConnectionID holds the default value on creation for the ticket_connection_id field.
+	task.DefaultTicketConnectionID = taskDescTicketConnectionID.Default.(string)
 	// taskDescCreatedAt is the schema descriptor for created_at field.
-	taskDescCreatedAt := taskFields[25].Descriptor()
+	taskDescCreatedAt := taskFields[27].Descriptor()
 	// task.DefaultCreatedAt holds the default value on creation for the created_at field.
 	task.DefaultCreatedAt = taskDescCreatedAt.Default.(func() time.Time)
 	// taskDescUpdatedAt is the schema descriptor for updated_at field.
-	taskDescUpdatedAt := taskFields[26].Descriptor()
+	taskDescUpdatedAt := taskFields[28].Descriptor()
 	// task.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	task.DefaultUpdatedAt = taskDescUpdatedAt.Default.(func() time.Time)
 	// task.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

@@ -1233,6 +1233,9 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 			slog.Warn("jira settings not turned into a connection, retrying on the next start", "err", err)
 		}
 		trackerHandler = trackerapi.NewHandler(pluginSettingsSvc, jira, nil, nil)
+		trackerHandler.SetLinks(trackerapi.Links{
+			Tasks: repo.NewTaskRepo(entClient), Audit: repo.NewAuditEventRepo(entClient), Changed: taskHandler.BroadcastTaskUpdate,
+		})
 	}
 
 	var kontorSessionHandler *kontorsessionapi.Handler

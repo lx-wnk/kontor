@@ -229,23 +229,12 @@ func registerCreateProject(registry mcp.ToolRegistry, d WriteDeps) {
 }
 
 // recordProjectCreated attributes an MCP-created project: a durable audit row
-// plus a log line carrying the API key that made the call, which the audit row
-// has no column for. Both carry the slug and id only — name and description are
-// agent-supplied free text and stay out of both sinks. Best-effort, like every
-// other audit write in this package.
+// plus a log line with the API key that made the call. Both carry the slug and
+// ids only: name and description are agent-supplied free text.
 func recordProjectCreated(ctx context.Context, auditRepo repo.AuditEventRepo, p *ent.Project) {
-	keyID := ""
-	if auth := mcp.AuthFromContext(ctx); auth != nil {
-		keyID = auth.KeyID
-	}
-	slog.Info("mcp: project created", "slug", p.Slug, "projectId", p.ID, "keyId", keyID)
-	if auditRepo == nil {
-		return
-	}
-	_ = auditRepo.RecordAudit(ctx, nil, "project_created", "project:"+p.ID, map[string]any{
-		"slug":   p.Slug,
-		"source": "mcp_create_project",
-	})
+	origin := originFromMCP(ctx)
+	slog.Info("mcp: project created", "slug", p.Slug, "projectId", p.ID, "keyId", origin.APIKeyID)
+	repo.RecordProjectAudit(ctx, auditRepo, origin, repo.AuditActionProjectCreated, p)
 }
 
 // nonBlankPtr returns a pointer to the named string argument, or nil when it is

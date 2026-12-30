@@ -229,6 +229,8 @@ export interface PipelineTask {
   spawnerId?: string | null
   /** Resource ids of the MCP applications its runs may use; set by a paired browser or its routine. */
   applications?: string[] | null
+  /** The ticket it works on; connectionId is empty for GitHub. Go: tasks.TicketView. */
+  ticket?: { key: string, url: string, connectionId: string } | null
   // Distinguishes routine-owned background jobs from pipeline tasks. Jobs are
   // excluded from board/stage groupings but still flow through needs-you.
   kind?: 'pipeline' | 'job'

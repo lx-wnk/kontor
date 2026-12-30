@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import type { JiraChoice } from '@/composables/useTrackerImport'
+import type { JiraChoice, TrackerIssue } from '@/composables/useTrackerImport'
+import type { JiraTicket } from '@/features/tickets'
 import type { PipelineTask, Project, ProjectFolder, TaskAutonomy } from '@/types'
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import ApplicationPicker from '@/components/ApplicationPicker.vue'
+import JiraChoices from '@/components/JiraChoices.vue'
 import PairingHint from '@/components/PairingHint.vue'
 import PermissionTemplatePicker from '@/components/PermissionTemplatePicker.vue'
 import QuickCreateProjectPanel from '@/components/QuickCreateProjectPanel.vue'
@@ -15,13 +17,15 @@ import { suggestFolders } from '@/composables/useProjectFolders'
 import { useProjects } from '@/composables/useProjects'
 import { useSpawners } from '@/composables/useSpawners'
 import { toast } from '@/composables/useToast'
-import { JiraChoiceError, useTrackerImport } from '@/composables/useTrackerImport'
-import { createTask, setTaskApplications } from '@/features/pipeline/composables/useTasks'
+import { JiraChoiceError, linkTicket, useTrackerImport } from '@/composables/useTrackerImport'
+import { createTask, refreshTask, setTaskApplications } from '@/features/pipeline/composables/useTasks'
 import { errorMessage } from '@/utils/errorMessage'
 import { derivedSlugHint } from '@/utils/slugHint'
 import { TASK_AUTONOMY_OPTIONS, TASK_PRIORITY_OPTIONS } from '@/utils/taskOptions'
 import { slugFollowingName } from '@/utils/validation'
 
+/** The ticket from the ticket list that this task is for. */
+const props = defineProps<{ ticket?: JiraTicket }>()
 const emit = defineEmits<{
   createdAndRefine: [task: PipelineTask]
 }>()
@@ -50,6 +54,8 @@ const importRef = ref('')
 const isImporting = ref(false)
 const jiraChoices = ref<JiraChoice[]>([])
 const { fetchIssue } = useTrackerImport()
+// The ticket the new task gets linked to.
+const linked = ref<TrackerIssue | null>(null)
 
 const sortedProjects = computed(() =>
   projects.value.slice().sort((a, b) => a.name.localeCompare(b.name)),
@@ -125,6 +131,7 @@ async function importFromIssue(connectionId?: string): Promise<void> {
     const iss = await fetchIssue(ref, projectId || undefined, connectionId)
     slugTouched.value = false
     title.value = iss.title
+    linked.value = iss
     const sourceLink = `\n\nSource: ${iss.url}`
     description.value = iss.body ? iss.body + sourceLink : iss.url
   }
@@ -138,6 +145,25 @@ async function importFromIssue(connectionId?: string): Promise<void> {
     isImporting.value = false
   }
 }
+
+const waitsForProject = ref(false)
+onMounted(() => {
+  if (!props.ticket)
+    return
+  importRef.value = props.ticket.url
+  const allowed = props.ticket.allowedProjects
+  waitsForProject.value = allowed.length > 0
+  if (allowed.length === 1)
+    projectChoice.value = allowed[0]
+  else if (!allowed.length)
+    void importFromIssue(props.ticket.connectionId)
+})
+watch(projectChoice, (id) => {
+  if (!waitsForProject.value || !props.ticket?.allowedProjects.includes(id))
+    return
+  waitsForProject.value = false
+  void importFromIssue(props.ticket.connectionId)
+})
 
 function onProjectCreated(p: Project): void {
   showCreate.value = false
@@ -182,6 +208,10 @@ async function buildTask(): Promise<PipelineTask | null> {
       // The task exists by now, so a failure here must not look like a failed create.
       await setTaskApplications(task.id, selectedApplications.value).catch((err: unknown) =>
         toast.error(`The task was created without its applications: ${errorMessage(err)}. Tick them in its Details.`))
+    }
+    if (linked.value) {
+      await linkTicket(task.id, linked.value.url, linked.value.connectionId).then(() => refreshTask(task.id)).catch((err: unknown) =>
+        toast.error(`The task was created without its ticket: ${errorMessage(err)}. Link it in its Details.`))
     }
     return task
   }
@@ -244,12 +274,16 @@ async function onCreateAndRefine(): Promise<void> {
           {{ isImporting ? 'Fetching…' : 'Fetch' }}
         </AppButton>
       </div>
-      <div v-if="jiraChoices.length" class="flex flex-wrap items-center gap-2" role="group" aria-labelledby="jira-choice-l" data-testid="jira-choice">
-        <span id="jira-choice-l" class="k-field__hint" role="status">Several Jira connections fit. Fetch from:</span>
-        <AppButton v-for="c in jiraChoices" :key="c.id" size="sm" :title="c.baseUrl" @click="importFromIssue(c.id)">
-          {{ c.name }}
+      <JiraChoices :choices="jiraChoices" @choose="importFromIssue" />
+      <p v-if="linked" class="k-field__hint flex items-center gap-2" role="status" data-testid="import-linked">
+        <span>The task will be linked to <a :href="linked.url" target="_blank" rel="noopener noreferrer" class="underline">{{ linked.key }}</a>.</span>
+        <AppButton size="sm" data-testid="import-unlink" @click="linked = null">
+          Don't link
         </AppButton>
-      </div>
+      </p>
+      <p v-else-if="waitsForProject" class="k-field__hint" role="status" data-testid="import-waits">
+        Choose a project to import {{ ticket?.key }}. Its Jira connection is limited to some projects.
+      </p>
     </div>
 
     <div class="flex flex-col gap-1">

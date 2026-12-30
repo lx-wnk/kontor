@@ -10,6 +10,7 @@ import TaskApplications from '@/features/pipeline/components/task/TaskApplicatio
 import TaskDependenciesTab from '@/features/pipeline/components/task/TaskDependenciesTab.vue'
 import TaskPermissionsTab from '@/features/pipeline/components/task/TaskPermissionsTab.vue'
 import TaskSection from '@/features/pipeline/components/task/TaskSection.vue'
+import TaskTicket from '@/features/pipeline/components/task/TaskTicket.vue'
 import { TaskWorkKey, useInjectedTask, useInjectedTaskDetails } from '@/features/pipeline/composables/taskModalContext'
 import { useTaskAssignment } from '@/features/pipeline/composables/useTaskAssignment'
 import { refreshTask } from '@/features/pipeline/composables/useTasks'
@@ -246,6 +247,8 @@ const spawnerAssignOptions = computed(() => [
         @update:model-value="onAutonomyChange"
       />
     </section>
+
+    <TaskTicket :key="`ticket-${task.id}`" />
 
     <TaskApplications :key="`applications-${task.id}`" />
 

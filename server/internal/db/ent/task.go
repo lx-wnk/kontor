@@ -64,6 +64,10 @@ type Task struct {
 	Kind string `json:"kind,omitempty"`
 	// Applications holds the value of the "applications" field.
 	Applications []string `json:"applications,omitempty"`
+	// TicketURL holds the value of the "ticket_url" field.
+	TicketURL string `json:"ticket_url,omitempty"`
+	// TicketConnectionID holds the value of the "ticket_connection_id" field.
+	TicketConnectionID string `json:"ticket_connection_id,omitempty"`
 	// Rank holds the value of the "rank" field.
 	Rank *float64 `json:"rank,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -140,7 +144,7 @@ func (*Task) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case task.FieldMaxIterations, task.FieldTokenBudget, task.FieldCostBudgetCents:
 			values[i] = new(sql.NullInt64)
-		case task.FieldID, task.FieldSlug, task.FieldTitle, task.FieldDescription, task.FieldCwd, task.FieldWorktreePath, task.FieldSourceBranch, task.FieldTargetBranch, task.FieldCurrentStage, task.FieldPriority, task.FieldUserID, task.FieldParentTaskID, task.FieldAutonomy, task.FieldProjectID, task.FieldSpawnerID, task.FieldRoutineID, task.FieldKind:
+		case task.FieldID, task.FieldSlug, task.FieldTitle, task.FieldDescription, task.FieldCwd, task.FieldWorktreePath, task.FieldSourceBranch, task.FieldTargetBranch, task.FieldCurrentStage, task.FieldPriority, task.FieldUserID, task.FieldParentTaskID, task.FieldAutonomy, task.FieldProjectID, task.FieldSpawnerID, task.FieldRoutineID, task.FieldKind, task.FieldTicketURL, task.FieldTicketConnectionID:
 			values[i] = new(sql.NullString)
 		case task.FieldCreatedAt, task.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -318,6 +322,18 @@ func (_m *Task) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field applications: %w", err)
 				}
 			}
+		case task.FieldTicketURL:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field ticket_url", values[i])
+			} else if value.Valid {
+				_m.TicketURL = value.String
+			}
+		case task.FieldTicketConnectionID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field ticket_connection_id", values[i])
+			} else if value.Valid {
+				_m.TicketConnectionID = value.String
+			}
 		case task.FieldRank:
 			if value, ok := values[i].(*sql.NullFloat64); !ok {
 				return fmt.Errorf("unexpected type %T for field rank", values[i])
@@ -483,6 +499,12 @@ func (_m *Task) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("applications=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Applications))
+	builder.WriteString(", ")
+	builder.WriteString("ticket_url=")
+	builder.WriteString(_m.TicketURL)
+	builder.WriteString(", ")
+	builder.WriteString("ticket_connection_id=")
+	builder.WriteString(_m.TicketConnectionID)
 	builder.WriteString(", ")
 	if v := _m.Rank; v != nil {
 		builder.WriteString("rank=")
