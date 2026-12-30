@@ -209,6 +209,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A task whose refinement assistant is still working no longer counts as *Needs you* (*Needs input: Refinement chat in progress*) and sends no notification. It does once the assistant has answered or stopped with an error.
 - A finished refinement of a task created in the app (*Create & Refine*) appears under *Needs you* and sends its notification. Before, only a task whose backlog stage had a run did.
 - **The refinement chat knows its task.** It opens with the title and description and a *Start refinement* button instead of asking what you would like to build, and the last button says what it does: *Approve specification*, not *Create Task*.
+- **A plan waiting for approval is readable.** Its summary, steps, files and test approach are laid out instead of shown as raw JSON, also in the task's *Stages*. A finding of the self-review shows what was found, not only its severity and file, and a self-review or final report that failed shows its error.
 - The GitHub card on the Zentrale loads faster: Kontor asks GitHub for everything at the same time instead of one search after another, and the card shows what the GitHub page or the sidebar already loaded while it refreshes.
 - Choosing another default folder of a project could not be saved.
 - The update badge leads to the updates; the settings stopped a few sections too early.
