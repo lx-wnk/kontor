@@ -22,6 +22,8 @@ type Issue struct {
 	Body    string   `json:"body"`
 	URL     string   `json:"url"`
 	Labels  []string `json:"labels"`
+	// ConnectionID is the Jira connection the issue was read with.
+	ConnectionID string `json:"connectionId,omitempty"`
 }
 
 // Tracker fetches a single issue by ref string.

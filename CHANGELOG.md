@@ -32,11 +32,15 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **MCP applications over HTTP.** *Add server* also takes an address and headers, not only a command. A token goes into a header as `${NAME}`, its value is stored encrypted under Secrets. Kontor now reads the tool list of `http` and `sse` servers. A sign-in in the browser (OAuth) is not supported ([guide](docs/guides/mcp.md#servers-reached-over-http)).
 - **Approve mails with attachments.** The approval lists each attachment with its type and size, and a click on its name saves it so you can look at it first. Kontor compares the content again before sending and sends nothing if it changed. Up to 25 MB per mail.
 - **A reply stays in its mail thread** when it goes to the sender of the original mail and keeps its subject; with `imap-mcp-server` 2.4.0 it may also have Cc. The approval says so, or gives the reason why a reply goes out as a new mail. See [Approving an agent's mail](docs/guides/mcp.md#approving-an-agents-mail).
+- **The audit log shows who created, changed or deleted a project**, in the dashboard or through an MCP key. A change names the fields, never their values. See Settings › Access › Grants › Audit log (#350).
 - **Several Jira connections.** Settings › Integrations › Tracker lists one connection per Jira site or account instead of a single global one, and each can be limited to projects. *Import from issue* reads a pasted link with the connection of its site, and asks which one you mean when a key such as `KEY-123` fits several.
+- **Tickets page.** It lists the open tickets of all your Jira connections, yours or everyone's, with a search, and *New task* starts a task from one.
+- **A task knows its ticket.** A task made from a Jira ticket or GitHub issue is linked to it: the card shows the key, the Tickets page shows the task and its stage, and the task's *Details* link or unlink a ticket. Tasks you imported earlier are not linked; link them there.
 
 ### Changed
 
 - The Jira account you had set up becomes a connection named *Jira* on the first start; an older version no longer finds it afterwards. A Jira link of a site without a connection is now refused instead of being looked up on the configured site. In the API, `tracker.jira.*` moved from `/api/tracker/settings` to `/api/tracker/jira-connections`.
+- `Cmd+7` opens Tickets in the Mac app and in an installed window; Insights and your own pages move up by one.
 - **With a login, only an admin can change** spawners, grants, applications, plugins and settings, install an update or restart the server. Until now every signed-in user could. The arrangement of the pages (`workspace.layout`) stays open to everyone (#427).
 
 ### Fixed

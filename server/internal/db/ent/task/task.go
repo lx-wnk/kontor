@@ -60,6 +60,10 @@ const (
 	FieldKind = "kind"
 	// FieldApplications holds the string denoting the applications field in the database.
 	FieldApplications = "applications"
+	// FieldTicketURL holds the string denoting the ticket_url field in the database.
+	FieldTicketURL = "ticket_url"
+	// FieldTicketConnectionID holds the string denoting the ticket_connection_id field in the database.
+	FieldTicketConnectionID = "ticket_connection_id"
 	// FieldRank holds the string denoting the rank field in the database.
 	FieldRank = "rank"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -132,6 +136,8 @@ var Columns = []string{
 	FieldRoutineID,
 	FieldKind,
 	FieldApplications,
+	FieldTicketURL,
+	FieldTicketConnectionID,
 	FieldRank,
 	FieldCreatedAt,
 	FieldUpdatedAt,
@@ -168,6 +174,10 @@ var (
 	DefaultKind string
 	// DefaultApplications holds the default value on creation for the "applications" field.
 	DefaultApplications []string
+	// DefaultTicketURL holds the default value on creation for the "ticket_url" field.
+	DefaultTicketURL string
+	// DefaultTicketConnectionID holds the default value on creation for the "ticket_connection_id" field.
+	DefaultTicketConnectionID string
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -287,6 +297,16 @@ func ByRoutineID(opts ...sql.OrderTermOption) OrderOption {
 // ByKind orders the results by the kind field.
 func ByKind(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldKind, opts...).ToFunc()
+}
+
+// ByTicketURL orders the results by the ticket_url field.
+func ByTicketURL(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTicketURL, opts...).ToFunc()
+}
+
+// ByTicketConnectionID orders the results by the ticket_connection_id field.
+func ByTicketConnectionID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTicketConnectionID, opts...).ToFunc()
 }
 
 // ByRank orders the results by the rank field.

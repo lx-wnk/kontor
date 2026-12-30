@@ -89,8 +89,12 @@ type UpdateTaskInput struct {
 	ClearSpawnerID    bool
 	ClearWorktreePath bool
 	Autonomy          *string
-	Applications      *[]string // nil = unchanged
+	Applications      *[]string   // nil = unchanged
+	Ticket            *TaskTicket // nil = unchanged, empty = unlinked
 }
+
+// TaskTicket links a task to its ticket; see the ticket fields of the schema.
+type TaskTicket struct{ URL, ConnectionID string }
 
 // rankGap is the spacing applied when a card is dropped at the top or bottom of
 // a column (no neighbor on one side). Between two neighbors the midpoint is used.
@@ -244,6 +248,9 @@ func (r *entTaskRepo) Update(ctx context.Context, id string, in UpdateTaskInput)
 	}
 	if in.Applications != nil {
 		q = q.SetApplications(*in.Applications)
+	}
+	if in.Ticket != nil {
+		q = q.SetTicketURL(in.Ticket.URL).SetTicketConnectionID(in.Ticket.ConnectionID)
 	}
 	if in.Rank != nil {
 		q = q.SetRank(*in.Rank)
