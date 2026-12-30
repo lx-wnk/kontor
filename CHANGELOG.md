@@ -231,6 +231,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - In a narrow window the stage settings, the raw keys, the Insights tabs and the status bar no longer cut off or overlap their contents: they stack or scroll.
 - Screen readers announce the name of the *New Task*, *New Agent*, *Edit Gate* and system prompt dialogs, and of the *Max Iterations* field of a schedule.
 - The date on a task card stays on one line, and a shortened slug shows in full when you point at it.
+- With a login, the Zentrale no longer shows a calendar card with an error. An unknown address under `/api/` now answers 404 instead of redirecting forever.
 
 ## [0.3.0] - 2026-12-18
 
