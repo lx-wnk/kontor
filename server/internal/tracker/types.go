@@ -29,7 +29,8 @@ type Tracker interface {
 	FetchIssue(ctx context.Context, ref string) (Issue, error)
 }
 
-// Config holds all tracker credentials resolved from the settings store.
+// Config holds the tracker credentials for one fetch. The Jira fields come from
+// the connection PickJira chose.
 type Config struct {
 	GitHubToken   string
 	GitHubDefRepo string // "owner/repo"; optional — bare #n refs only work when set

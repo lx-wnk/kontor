@@ -38,9 +38,9 @@ func Resolve(ref string, cfg Config, client *http.Client) (Tracker, error) {
 		client = &http.Client{Timeout: 30 * time.Second}
 	}
 	// Jira: KEY-123 pattern or a browse URL.
-	if resolveJiraKey.MatchString(ref) || resolveJiraBrowse.MatchString(ref) {
+	if IsJiraRef(ref) {
 		if cfg.JiraBaseURL == "" || cfg.JiraToken == "" {
-			return nil, errors.New("configure the Jira token and base URL in Settings")
+			return nil, errors.New("add a Jira connection in Settings › Integrations › Tracker")
 		}
 		return NewJiraClient(cfg.JiraBaseURL, cfg.JiraEmail, cfg.JiraToken, client), nil
 	}

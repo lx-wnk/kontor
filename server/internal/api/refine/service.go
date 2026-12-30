@@ -26,11 +26,23 @@ type ConfirmDeps struct {
 	Revoke func(ctx context.Context, stageRunID string) error
 	Audit  repo.AuditEventRepo
 	Origin repo.AuditOrigin
+	// Runner tells whether a refinement is still running. Nil skips that check.
+	Runner *refine.Runner
 }
 
 // ErrNotApprovable is returned when a spec cannot be approved in the current
-// state: the task has left the backlog, or its source branch is taken.
+// state: the task has left the backlog, its refinement is still running, or its
+// source branch is taken.
 var ErrNotApprovable = errors.New("spec cannot be approved")
+
+// RequireBacklog returns an error naming the stage unless the task is in the
+// backlog, the only stage where a spec can be refined or approved.
+func RequireBacklog(task *ent.Task) error {
+	if task.CurrentStage != "backlog" {
+		return fmt.Errorf("the task is in stage %s, not backlog", task.CurrentStage)
+	}
+	return nil
+}
 
 // confirmMu makes the checks in freezeConcept and the stage move one step, so
 // that of two approvals at the same time only one passes.
@@ -39,8 +51,7 @@ var confirmMu sync.Mutex
 // Confirm freezes the concept from refinement turns onto the task and advances
 // it past the backlog stage. It is the shared implementation called by both
 // the REST handler and the MCP approve_spec tool.
-// Returns the updated task on success, ErrNotApprovable when the task is not in
-// the backlog or its source branch is taken.
+// Returns the updated task on success, or ErrNotApprovable.
 func Confirm(ctx context.Context, d ConfirmDeps, taskID string) (*ent.Task, error) {
 	stageRunID, err := freezeConcept(ctx, d, taskID)
 	if err != nil {
@@ -72,8 +83,11 @@ func freezeConcept(ctx context.Context, d ConfirmDeps, taskID string) (string, e
 	if err != nil {
 		return "", err
 	}
-	if task.CurrentStage != "backlog" {
-		return "", fmt.Errorf("%w: the task is in stage %s, not backlog", ErrNotApprovable, task.CurrentStage)
+	if err := RequireBacklog(task); err != nil {
+		return "", fmt.Errorf("%w: %w", ErrNotApprovable, err)
+	}
+	if d.Runner != nil && d.Runner.IsRunning(taskID) {
+		return "", fmt.Errorf("%w: the refinement is still running", ErrNotApprovable)
 	}
 
 	ready := "ready"

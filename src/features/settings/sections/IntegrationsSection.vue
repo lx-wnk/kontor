@@ -8,6 +8,7 @@ const HooksSettings = defineAsyncComponent(() => import('../components/HooksSett
 const ObsidianSettings = defineAsyncComponent(() => import('../components/ObsidianSettings.vue'))
 const CalendarSettings = defineAsyncComponent(() => import('../components/CalendarSettings.vue'))
 const TrackerSettingsPanel = defineAsyncComponent(() => import('../components/TrackerSettingsPanel.vue'))
+const JiraConnections = defineAsyncComponent(() => import('../components/JiraConnections.vue'))
 const PluginSettings = defineAsyncComponent(() => import('@/features/plugins').then(m => m.PluginSettings))
 const ApplicationSettings = defineAsyncComponent(() => import('../components/ApplicationSettings.vue'))
 const ResourceSettings = defineAsyncComponent(() => import('../components/ResourceSettings.vue'))
@@ -29,6 +30,7 @@ const MemorySettings = defineAsyncComponent(() => import('../components/MemorySe
   </SettingsGroup>
   <SettingsGroup title="Tracker">
     <TrackerSettingsPanel />
+    <JiraConnections />
   </SettingsGroup>
   <SettingsGroup title="Plugins">
     <PluginSettings />

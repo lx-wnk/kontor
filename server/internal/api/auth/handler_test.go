@@ -338,6 +338,7 @@ func TestHandler_Callback_HappyPath(t *testing.T) {
 			require.NoError(t, err, "GetByID must find the upserted user")
 			require.Equal(t, "42", persisted.ID)
 			require.Equal(t, "alice", persisted.ProviderLogin)
+			require.True(t, persisted.IsAdmin, "the first to sign in is the admin")
 		})
 	}
 }

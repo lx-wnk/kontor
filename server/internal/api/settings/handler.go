@@ -48,12 +48,37 @@ func (h *Handler) MountRead(r chi.Router) {
 	r.Get("/api/settings/changes", apierr.ErrorMiddleware(h.listChanges))
 }
 
-// MountWrite registers PATCH /api/settings/{key} and the undo route: mounted in the protected
-// group (loopback host, same-origin for mutations, session auth unless
-// bypassed), no admin gate.
-func (h *Handler) MountWrite(r chi.Router) {
-	r.Patch("/api/settings/{key}", apierr.ErrorMiddleware(h.patch))
-	r.Post("/api/settings/changes/{id}/undo", apierr.ErrorMiddleware(h.undoChange))
+// MountWrite registers PATCH /api/settings/{key} and the undo route. Every key
+// needs requireAdmin, apart from the ones whose definition says AnyUser: settings
+// include auth.mode, git.allowPush and worktree.force, which are RCE- or
+// lockout-equivalent.
+func (h *Handler) MountWrite(r chi.Router, requireAdmin func(http.Handler) http.Handler) {
+	gate := func(handler http.Handler, key func(*http.Request) string) http.HandlerFunc {
+		gated := requireAdmin(handler)
+		return func(w http.ResponseWriter, r *http.Request) {
+			if def, ok := settingssvc.Lookup(key(r)); ok && def.AnyUser {
+				handler.ServeHTTP(w, r)
+				return
+			}
+			gated.ServeHTTP(w, r)
+		}
+	}
+	r.Patch("/api/settings/{key}", gate(apierr.ErrorMiddleware(h.patch), func(r *http.Request) string { return chi.URLParam(r, "key") }))
+	r.Post("/api/settings/changes/{id}/undo", gate(apierr.ErrorMiddleware(h.undoChange), h.changedKey))
+}
+
+// changedKey names the setting a recorded change is about; "" stays closed.
+func (h *Handler) changedKey(r *http.Request) string {
+	list, err := h.changes.List(r.Context())
+	if err != nil {
+		return ""
+	}
+	for _, c := range list {
+		if c.ID == chi.URLParam(r, "id") {
+			return c.Key
+		}
+	}
+	return ""
 }
 
 type settingView struct {

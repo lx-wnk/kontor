@@ -62,9 +62,17 @@ func ListTools(ctx context.Context, transport mcp.Transport) ([]schema.Catalogue
 	return out, nil
 }
 
+// Transport returns how Kontor itself reaches the server entry defines.
+func Transport(entry ServerEntry, secrets map[string]string) (mcp.Transport, error) {
+	if entry.IsRemote() {
+		return remoteTransport(entry, secrets)
+	}
+	return StdioTransport(entry, secrets)
+}
+
 func StdioTransport(entry ServerEntry, env map[string]string) (mcp.Transport, error) {
 	if !entry.IsStdio() {
-		return nil, fmt.Errorf("the tool catalogue supports stdio servers only, this one is %q", entry.Type)
+		return nil, fmt.Errorf("only servers with a command, http or sse are supported, this one is %q", entry.Type)
 	}
 	// #nosec G204 -- entry comes from the operator's user-scope ~/.claude.json, the file Claude Code itself reads to launch this
 	// same server for every session; the dashboard runs exactly that command, as the same OS user, and exec.Command uses no shell.

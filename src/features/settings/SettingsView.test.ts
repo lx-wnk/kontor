@@ -33,10 +33,10 @@ describe('settings page', () => {
     vi.unstubAllGlobals()
   })
 
-  it('lists every group and starts with the first; Remotes needs logins', async () => {
+  it('lists every group and starts with the first; Users and Remotes need logins', async () => {
     const wrapper = mountSettings()
     await ready(wrapper, '#s-appearance')
-    expect(navItems(wrapper)).toEqual(SECTIONS.flatMap(s => [...s.groups]).filter(g => g !== 'Remotes'))
+    expect(navItems(wrapper)).toEqual(SECTIONS.flatMap(s => [...s.groups]).filter(g => !['Users', 'Remotes'].includes(g)))
     expect(wrapper.get('[data-testid="settings-nav-appearance"]').attributes('aria-current')).toBe('page')
     expect(shown(wrapper)).toEqual(['s-appearance'])
   })
