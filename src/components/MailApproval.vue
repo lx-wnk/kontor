@@ -51,6 +51,7 @@ const fields = computed(() => {
     ['To', c.to],
     ['Cc', c.cc],
     ['Bcc', c.bcc],
+    ['Bcc set on the account', c.accountBcc],
     ['Reply to', c.replyTo],
     ['Subject', c.subject || '(no subject)'],
   ].filter(([, value]) => value)
