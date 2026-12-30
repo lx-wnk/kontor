@@ -19,7 +19,10 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/validation"
 )
 
-const testJWTSecret = "test-secret-projects"
+const (
+	testJWTSecret = "test-secret-projects"
+	adminID       = "admin-1"
+)
 
 // authedRouter mounts h behind RequireAuth so PayloadFromContext is populated
 // from the request's JWT cookie — matching production auth wiring.
@@ -30,12 +33,14 @@ func authedRouter(h *Handler) chi.Router {
 	return r
 }
 
-// withJWT attaches a signed session cookie. The bool parameter is retained so
-// call sites keep reading as "privileged / not privileged", but the JWT no
-// longer carries a role — privilege now follows the deployment mode.
-func withJWT(t *testing.T, req *http.Request, _ bool) *http.Request {
+// withJWT attaches a signed session cookie of an admin or of another user.
+func withJWT(t *testing.T, req *http.Request, admin bool) *http.Request {
 	t.Helper()
-	token, err := auth.SignJWT(auth.JWTPayload{Sub: "u1", Login: "tester"}, testJWTSecret, 3600)
+	sub := "u1"
+	if admin {
+		sub = adminID
+	}
+	token, err := auth.SignJWT(auth.JWTPayload{Sub: sub, Login: "tester"}, testJWTSecret, 3600)
 	if err != nil {
 		t.Fatalf("sign jwt: %v", err)
 	}
@@ -66,12 +71,7 @@ func TestUpdate_JWTSetupCommand_Forbidden(t *testing.T) {
 	}
 }
 
-// TestUpdate_PrivilegedJWTSetupCommand_StillForbidden pins the consequence of
-// removing the admin role: setup_command runs an arbitrary server-side `sh -c`,
-// so under JWT auth NO caller may set it any more. The case this replaces
-// asserted that an admin could — a privilege the codebase never granted to
-// anyone, since nothing ever set is_admin.
-func TestUpdate_PrivilegedJWTSetupCommand_StillForbidden(t *testing.T) {
+func TestUpdate_AdminJWTSetupCommand_Allowed(t *testing.T) {
 	h := newTestHandler(t, false)
 	id := seedProject(t, h)
 	req := httptest.NewRequest("PATCH", "/api/projects/"+id, bytes.NewBufferString(`{"setupCommand":"echo hi"}`))
@@ -79,8 +79,8 @@ func TestUpdate_PrivilegedJWTSetupCommand_StillForbidden(t *testing.T) {
 	req = withJWT(t, req, true)
 	rr := httptest.NewRecorder()
 	authedRouter(h).ServeHTTP(rr, req)
-	if rr.Code != http.StatusForbidden {
-		t.Fatalf("privileged JWT setupCommand: got %d, want 403, body=%s", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusOK {
+		t.Fatalf("admin JWT setupCommand: got %d, want 200, body=%s", rr.Code, rr.Body.String())
 	}
 }
 
@@ -124,29 +124,20 @@ func TestCreate_JWTSetupCommand_Forbidden(t *testing.T) {
 	}
 }
 
-func TestCheckCommand_OnlyWithoutLogin(t *testing.T) {
-	for _, bypass := range []bool{false, true} {
-		h := newTestHandler(t, bypass)
+func TestCheckCommand_OnlyAdmin(t *testing.T) {
+	for _, admin := range []bool{false, true} {
+		h := newTestHandler(t, false)
 		id := seedProject(t, h)
-		var router http.Handler = authedRouter(h)
-		if bypass {
-			r := chi.NewRouter()
-			h.Mount(r)
-			router = r
-		}
 		for _, call := range []struct{ method, path, body string }{
 			{"PATCH", "/api/projects/" + id, `{"checkCommand":"make test"}`},
 			{"POST", "/api/projects", `{"name":"P","slug":"p","checkCommand":"make test"}`},
 		} {
 			req := httptest.NewRequest(call.method, call.path, bytes.NewBufferString(call.body))
 			req.Header.Set("Content-Type", "application/json")
-			if !bypass {
-				req = withJWT(t, req, true)
-			}
 			rr := httptest.NewRecorder()
-			router.ServeHTTP(rr, req)
-			if bypass != strings.Contains(rr.Body.String(), `"checkCommand":"make test"`) || !bypass && rr.Code != http.StatusForbidden {
-				t.Fatalf("%s bypass=%v: got %d, body=%s", call.method, bypass, rr.Code, rr.Body.String())
+			authedRouter(h).ServeHTTP(rr, withJWT(t, req, admin))
+			if admin != strings.Contains(rr.Body.String(), `"checkCommand":"make test"`) || !admin && rr.Code != http.StatusForbidden {
+				t.Fatalf("%s admin=%v: got %d, body=%s", call.method, admin, rr.Code, rr.Body.String())
 			}
 		}
 	}
@@ -168,7 +159,8 @@ func newTestHandler(t *testing.T, bypassAuth bool) *Handler {
 		t.Fatalf("db.Open: %v", err)
 	}
 	t.Cleanup(func() { _ = bundle.Client.Close() })
-	return NewHandler(repo.NewProjectRepo(bundle.Client), repo.NewProjectFolderRepo(bundle.Client), nil, nil, bypassAuth)
+	return NewHandler(repo.NewProjectRepo(bundle.Client), repo.NewProjectFolderRepo(bundle.Client), nil, nil, bypassAuth,
+		auth.NewAdminCheck(bypassAuth, func(_ context.Context, id string) (bool, error) { return id == adminID, nil }))
 }
 
 func TestCreate_BroadcastsProjectCreated(t *testing.T) {

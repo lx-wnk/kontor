@@ -1,4 +1,5 @@
 import { onMounted, ref } from 'vue'
+import { resetSlotCaches } from '@/features/plugins/composables/usePluginSlots'
 import { errorMessage } from '@/utils/errorMessage'
 
 export interface SettingField {
@@ -25,11 +26,18 @@ export function usePluginSettings() {
   const loading = ref(true)
   const error = ref<string | null>(null)
 
+  // Scans the plugin directory, so a plugin added since the start is listed too.
+  // `loading` covers the first load only: a later one keeps the open settings form.
   async function fetchPlugins() {
-    loading.value = true
     error.value = null
     try {
-      const res = await fetch('/api/plugins', { credentials: 'same-origin' })
+      let res = await fetch('/api/plugins/discover', {
+        method: 'POST',
+        headers: { Origin: window.location.origin },
+      })
+      // Scanning needs the admin role, reading the list does not.
+      if (res.status === 403)
+        res = await fetch('/api/plugins')
       if (!res.ok)
         throw new Error(`Failed to load plugins (HTTP ${res.status})`)
       plugins.value = await res.json()
@@ -59,6 +67,9 @@ export function usePluginSettings() {
       catch { /* no body */ }
       throw new Error(detail)
     }
+    // The slot loader's list may predate this plugin.
+    if (active)
+      resetSlotCaches()
     plugins.value = plugins.value.map(p => (p.id === id ? { ...p, state: active ? 'active' : 'inactive' } : p))
   }
 

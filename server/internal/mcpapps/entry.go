@@ -12,6 +12,7 @@ type ServerEntry struct {
 	Command string            `json:"command,omitempty"`
 	Args    []string          `json:"args,omitempty"`
 	URL     string            `json:"url,omitempty"`
+	Headers map[string]string `json:"headers,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
 }
 
@@ -32,6 +33,19 @@ func (e ServerEntry) IsStdio() bool {
 // definition for this application yet.
 func IsEmptyEntry(raw json.RawMessage) bool {
 	return len(raw) == 0 || string(raw) == "{}"
+}
+
+// WithSecrets puts an application's secrets where its server reads them: the
+// environment of a command, the headers of a server reached over HTTP.
+func WithSecrets(raw json.RawMessage, secrets map[string]string) (json.RawMessage, error) {
+	entry, err := ParseEntry(raw)
+	if err != nil {
+		return nil, err
+	}
+	if entry.IsRemote() {
+		return withHeaderSecrets(raw, entry, secrets)
+	}
+	return WithEnv(raw, secrets)
 }
 
 // WithEnv merges env into the entry's "env" object. It works on the raw object

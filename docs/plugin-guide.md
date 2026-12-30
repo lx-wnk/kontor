@@ -1,7 +1,7 @@
 # Plugin Developer Guide
 
 Agent-dashboard supports a lightweight sidecar plugin system. Each plugin is an
-independent HTTP server that the dashboard discovers at startup, health-checks, and
+independent HTTP server that the dashboard discovers, health-checks, and
 optionally spawns as a child process.
 
 ---
@@ -62,7 +62,7 @@ assumes `plugins/<name>/plugin.json`.
 
 | Field          | Required | Description |
 |----------------|----------|-------------|
-| `contract`     | yes      | Contract version the plugin was built against, currently `1`. The server refuses to load a plugin without it, or with another version, at startup. |
+| `contract`     | yes      | Contract version the plugin was built against, currently `1`. The server refuses to load a plugin without it, or with another version. |
 | `id`           | yes      | Unique plugin slug (`[a-z0-9][a-z0-9-]*`). The plugin's directory must have the same name. |
 | `name`         | yes      | Display name. |
 | `version`      | no       | Semver string. |
@@ -414,10 +414,16 @@ its health check.
 
 4. Turn the plugin on in **Settings › Integrations › Plugins**. New plugins are off.
 
-The registry scans every subdirectory of `plugin_dir` for `plugin.json` at startup.
-Missing or malformed descriptors are skipped with a warning, and so is a plugin whose health
-check fails at startup. The exception is an active `auth_provider` plugin: if it fails, the server
-does not start. A plugin that keeps crashing later is restarted three times and then deactivated.
+The dashboard scans every subdirectory of `plugin_dir` for `plugin.json` at startup, when
+**Settings › Integrations › Plugins** opens, and on *Look for new plugins* there
+(`POST /api/plugins/discover`). So a plugin added to a running dashboard needs no restart,
+as long as `plugin_dir` was set when it started. Name the directory like the plugin's `id`.
+
+Scanning starts nothing. Turning a plugin on registers its tools, providers, routines and
+stage kinds; an `auth_provider` still needs a restart. A `plugin.json` that cannot be read is
+skipped with a warning in the log, and so is a plugin whose health check fails at startup. The
+exception is an active `auth_provider` plugin: if it fails, the server does not start. A plugin
+that keeps crashing later is restarted three times and then deactivated.
 
 ---
 

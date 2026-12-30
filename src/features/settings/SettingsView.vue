@@ -18,7 +18,7 @@ const LOADERS: Record<SectionId, () => Promise<{ default: Component }>> = {
   advanced: () => import('./sections/AdvancedSection.vue'),
 }
 
-const { authEnabled } = useUser()
+const { authEnabled, isAdmin } = useUser()
 
 const active = ref<SectionId>('general')
 const current = ref('')
@@ -109,6 +109,9 @@ watch(() => props.target, t => open(t.section), { immediate: true })
     </nav>
     <div ref="pane" class="set-pane" data-testid="settings-pane">
       <div class="set-page">
+        <p v-if="!isAdmin" class="k-notice k-notice--info" data-testid="settings-no-admin">
+          You do not have the admin role. You can look at spawners, grants, applications, plugins and server settings, but only an admin can change them.
+        </p>
         <component :is="v" v-for="(v, id) in views" :key="id" @close="emit('close')" @goto="open" />
         <p v-if="failed" class="k-notice k-notice--danger" role="alert">
           This page could not be loaded. Reload Kontor and try again.

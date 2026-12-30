@@ -24,11 +24,19 @@ func (h *Handler) MountRead(r chi.Router) {
 	r.Get("/api/settings", apierr.ErrorMiddleware(h.list))
 }
 
-// MountWrite registers PATCH /api/settings/{key}: mounted in the protected
-// group (loopback host, same-origin for mutations, session auth unless
-// bypassed), no admin gate.
-func (h *Handler) MountWrite(r chi.Router) {
-	r.Patch("/api/settings/{key}", apierr.ErrorMiddleware(h.patch))
+// MountWrite registers PATCH /api/settings/{key}. Every key needs requireAdmin,
+// apart from the ones whose definition says AnyUser: settings include auth.mode,
+// git.allowPush and worktree.force, which are RCE- or lockout-equivalent.
+func (h *Handler) MountWrite(r chi.Router, requireAdmin func(http.Handler) http.Handler) {
+	open := http.Handler(apierr.ErrorMiddleware(h.patch))
+	gated := requireAdmin(open)
+	r.Patch("/api/settings/{key}", func(w http.ResponseWriter, r *http.Request) {
+		if def, ok := settingssvc.Lookup(chi.URLParam(r, "key")); ok && def.AnyUser {
+			open.ServeHTTP(w, r)
+			return
+		}
+		gated.ServeHTTP(w, r)
+	})
 }
 
 type settingView struct {

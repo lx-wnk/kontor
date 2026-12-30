@@ -283,11 +283,20 @@
   },
   {
     "id": "ADR-0037",
+    "title": "The admin role gates what runs here and what agents may do, and only with a login",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Nothing granted is_admin, so its gate had been removed and every signed-in user could write spawners, settings and grants (#427).",
+    "decision": "The oldest user is appointed when nobody holds the role, at start and at sign-in; admins and the CLI change it later. The role is read from the database per request. Reads stay open. Settings are closed per key unless the definition says AnyUser. With auth.mode=none the single local user counts as admin: denying would lock a default installation out of its own settings.",
+    "consequences": "Under auth.mode=none there is still no boundary between Kontor and another local process. With a login the role guards against mistakes and curiosity, not against a user who starts an agent with Bash."
+  },
+  {
+    "id": "ADR-0038",
     "title": "Kontor runs a project's checks itself, between implementation and review",
     "status": "accepted",
     "date": "2026-12-30",
     "context": "Whether the tests pass was only ever the agent's own claim, and one run claimed it wrongly.",
-    "decision": "One optional command per project, run by the server after every implementation run and before the self-review. No new stage: the result belongs to the implementation run it judges, and that run stays running until it is known. A failure goes back to the agent under the limit of the review rounds; a command that cannot be started asks the user. Only a server without a login accepts the command, as with setup_command.",
+    "decision": "One optional command per project, run by the server after every implementation run and before the self-review. No new stage: the result belongs to the implementation run it judges, and that run stays running until it is known. A failure goes back to the agent under the limit of the review rounds; a command that cannot be started asks the user. Only an admin may set the command, as with setup_command.",
     "consequences": "The command executes code the agent wrote, as the user and without a sandbox. The task holds its runner slot during the check. Work that a later stage still changes is not checked again."
   }
 ]

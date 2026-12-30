@@ -18,6 +18,7 @@ func Register(root *cobra.Command) {
 		newPluginsCmd(),
 		newModuleCmd(),
 		newGrantsCmd(),
+		newUsersCmd(),
 	)
 }
 
@@ -25,7 +26,7 @@ func Register(root *cobra.Command) {
 // PersistentPreRunE to a single command instead of to root: cobra runs only the
 // nearest ancestor's PersistentPreRunE, so `serve` and the other server
 // subcommands must not inherit it — an unreadable config.json would otherwise
-// block starting the server. The direct-DB commands (settings, plugins, grants)
+// block starting the server. The direct-DB commands (settings, plugins, grants, users)
 // need no config at all.
 func withConfig(build func(*CLIConfig) *cobra.Command) *cobra.Command {
 	cfg := &CLIConfig{}

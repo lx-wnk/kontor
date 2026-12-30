@@ -965,3 +965,14 @@ func TestRegistry_NoProvider_NoSettingVars(t *testing.T) {
 	assert.NotContains(t, string(data), "PLUGIN_SETTING_",
 		"no provider means no PLUGIN_SETTING_ vars injected")
 }
+
+// Load refuses such a manifest on the next start, so a live start must too.
+func TestStartOne_RefusesAManifestWithoutContract(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "no-contract"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "no-contract", "plugin.json"),
+		[]byte(`{"id":"no-contract","name":"No contract","addr":"127.0.0.1:1"}`), 0o644))
+
+	err := plugin.New(dir).StartOne(context.Background(), "no-contract")
+	require.ErrorContains(t, err, "contract is required")
+}

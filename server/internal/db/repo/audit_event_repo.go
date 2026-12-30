@@ -27,8 +27,18 @@ const (
 	AuditActionPlanRejected       = "plan_rejected"
 	AuditActionSpecApproved       = "spec_approved"
 	AuditActionTaskCompleted      = "task_completed"
+	AuditActionAdminGrant         = "admin_grant"
+	AuditActionAdminRevoke        = "admin_revoke"
 	AuditActionTaskApplications   = "task_applications"
 )
+
+// AdminAuditAction is the audit action of giving (admin) or taking the admin role.
+func AdminAuditAction(admin bool) string {
+	if admin {
+		return AuditActionAdminGrant
+	}
+	return AuditActionAdminRevoke
+}
 
 // Audit sources: the channel an approval arrived on.
 const (

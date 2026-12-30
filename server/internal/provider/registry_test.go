@@ -19,7 +19,7 @@ func testRegistry(t *testing.T, enabled ...string) *Registry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg.SetEnabled(DefaultEnabled(reg.Descriptors(), enabled))
+	reg.SetEnabled(DefaultEnabled(reg.Descriptors, enabled))
 	return reg
 }
 
@@ -250,5 +250,37 @@ func TestExpandHome_ExpandsAgainstHome(t *testing.T) {
 	}
 	if got := expandHome("/abs/path", "/home/u"); got != "/abs/path" {
 		t.Fatalf("expandHome rewrote an absolute path: %q", got)
+	}
+}
+
+// A module activated at runtime adds its descriptor while scans read the
+// registry; run with -race. Its own enabled flag must count from then on.
+func TestLoadFile_WhileReading(t *testing.T) {
+	reg, err := NewRegistry(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg.SetEnabled(DefaultEnabled(reg.Descriptors, nil))
+	path := filepath.Join(t.TempDir(), "acme.yaml")
+	if err := os.WriteFile(path, []byte("id: acme\ndisplayName: Acme\nenabled: true\nexeNames: [acme]\nsource: jsonl\nsessionGlob: \"*.jsonl\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 100 {
+			reg.DetectProvider("acme")
+			reg.KnownProviders()
+		}
+	}()
+	for range 20 {
+		if err := reg.LoadFile(path); err != nil {
+			t.Error(err)
+		}
+	}
+	<-done
+	if got := reg.DetectProvider("acme"); got != "acme" {
+		t.Errorf("DetectProvider = %q, want acme", got)
 	}
 }

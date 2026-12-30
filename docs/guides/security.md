@@ -29,11 +29,8 @@ There is no third guard, except on what needs a
 [paired browser](#who-may-answer-a-permission-prompt): the two routes that allow a tool call or
 a capability, the three that [land or discard a task's work](#landing-a-tasks-work), the two
 that decide on [an agent's mail](mcp.md#approving-an-agents-mail), and
-[attaching an application](#attaching-an-application). The dashboard has **no admin role in effect**: nothing in the
-codebase writes `is_admin`, and `server/internal/api/router.go` installs no admin
-middleware. An admin gate did exist on spawner CRUD and was removed precisely because
-it was ungrantable — it rejected every authenticated user and passed everything through
-in bypass mode.
+[attaching an application](#attaching-an-application). The [admin role](#the-admin-role)
+adds nothing here: without a login there is one local user, and that user is the admin.
 
 ### What that permits
 
@@ -60,16 +57,43 @@ claiming. The gate is enforced correctly on every call site listed there — but
 `auth.mode = none`, whoever can write a grant never has to pass the gate at all. The
 gate constrains *agents*; it does not constrain whoever can write to the API.
 
-Two comments in the code state contracts that no caller currently meets — the mount
-sites do not wrap these routes in the admin middleware they ask for:
+### The admin role
 
-- `server/internal/api/spawners/handler.go` — "Caller must wrap r with RequireAuth +
-  RequireAdminOrBypass"
-- `server/internal/api/settings/handler.go` — "Callers must gate this behind admin
-  authorization"
+With a login (`auth.mode = plugin`), only an admin may make the changes that decide
+which commands run on this machine or what an agent may do. Everyone else gets a 403:
 
-They are kept as the specification of where the gate belongs once the role is
-grantable, tracked in [#427](https://github.com/lx-wnk/kontor/issues/427).
+| Only an admin | Routes |
+| --- | --- |
+| Spawners | `POST`, `PATCH`, `DELETE` under `/api/spawners` |
+| Settings | `PATCH /api/settings/{key}`, except `workspace.layout`, the arrangement of the pages. A key is open to everyone only if its definition says `AnyUser` (`server/internal/settings/registry.go`) |
+| Grants | `POST /api/grants`, `DELETE /api/grants/{id}` |
+| Applications, plugins | Every write under `/api/applications` and `/api/plugins`, so also looking for new plugins (a request that Kontor passes on to a plugin, `/api/plugins/{id}/proxy/…`, is not one of them) |
+| A project's setup and check command | The fields `setupCommand` and `checkCommand` of `POST /api/projects` and `PATCH /api/projects/{id}`; the other fields stay open |
+| Update and restart | The `POST` routes under `/api/update`, `POST /api/admin/restart` |
+| Users | `GET /api/users`, `PATCH /api/users/{id}` |
+
+Reading stays open to every signed-in user, apart from the list of users.
+
+- **The first admin** is the first person to sign in. On an installation that had users
+  before the role took effect, it is the oldest account, appointed when the server starts.
+  The same happens at the next start or sign-in if no admin is left, for example because
+  the only one deleted their account.
+- **Giving and taking the role:** an admin does it in **Settings → Access → Users**, or
+  whoever has a shell on the machine with `kontor users grant-admin <login>` and
+  `kontor users revoke-admin <login>`. The role cannot be taken from the only admin. Each
+  change is written to the audit log (`admin_grant`, `admin_revoke`).
+- The role is read from the database on every request, not from the session token, so a
+  change counts at once.
+
+**What the role does not do.** It is not a sandbox against a hostile user. A signed-in
+user without it can still start agents, and those run as the operating-system user of
+Kontor, with `Bash`: such an agent can open the database or run `kontor users`. Changes
+made another way are not covered either, such as a saved decision on an agent's permission
+request, which writes a grant for one routine or task. Only let people sign in whom you
+trust with that account.
+
+With `auth.mode = none` the role is not checked. That is a decision: there is nobody to
+tell apart, and refusing would lock a default installation out of its own settings.
 
 ### When this posture is wrong for you
 
@@ -199,8 +223,7 @@ just wrote**: an agent that may only edit files gets it executed that way. Konto
 removed from its environment, but the command can read whatever your account can read. Set one only
 for projects where you would run the tests of an agent's branch yourself.
 
-Like the setup command, it can only be set while no login is configured; with a login `POST` and
-`PATCH /api/projects` answer 403, and no MCP tool can set it. Its output goes into the prompt of the
+Like the setup command, only [an admin](#the-admin-role) can set it, and no MCP tool can. Its output goes into the prompt of the
 next agent, marked as untrusted data.
 
 ### Attaching an application
@@ -491,11 +514,11 @@ matchers stay separate on purpose.
 
 Application secrets (see [MCP applications](mcp.md#mcp-applications)) are encrypted at rest with AES-256-GCM and never returned by the API. That protects the database, not a running agent.
 
-- At spawn, the secrets of a run's attached applications are written in clear into the `env` of each server's own entry in the run's temporary MCP config, `$TMPDIR/dashboard-<uid>/dashboard-channel-mcp-*.json` (`/tmp/dashboard-<uid>/…` when `TMPDIR` is unset), mode `0600`. The file is removed when the run is cleaned up. A file a crash left behind is removed at the next dashboard start once it is a day old; a younger one may belong to another dashboard instance's live run.
+- At spawn, the secrets of a run's attached applications are written in clear into the `env` or the headers of each server's own entry in the run's temporary MCP config, `$TMPDIR/dashboard-<uid>/dashboard-channel-mcp-*.json` (`/tmp/dashboard-<uid>/…` when `TMPDIR` is unset), mode `0600`. The file is removed when the run is cleaned up. A file a crash left behind is removed at the next dashboard start once it is a day old; a younger one may belong to another dashboard instance's live run.
 - **An agent with Bash runs as the same OS user as that file and as the MCP server process, so it can read the secrets of every application attached to its own run.** Separate OS users per run are not implemented.
 - Use credentials you can revoke on their own — app-specific passwords where the provider offers them, never an account's main password — and attach an application only to routines and tasks whose agents you would trust with that credential.
 - Under `auth.mode=none` (see [Authentication and the local-trust default](#authentication-and-the-local-trust-default)), no authentication guards `/api`, so any local process, an agent's Bash included, can call the schedules and applications API — for example to replace a secret, though not to [attach an application](#attaching-an-application). With authentication enabled, these routes require a session.
-- **Refresh tool list** and every run start the server from the definition stored in the dashboard, as the same OS user, without a shell. Anyone who can add or edit an application through the API can therefore choose a command that runs as that user — under `auth.mode=none` that includes any local process. The definition is no longer read from `~/.claude.json` at run time.
+- **Refresh tool list** and every run start the server from the definition stored in the dashboard, as the same OS user, without a shell. Anyone who can add or edit an application through the API can therefore choose a command that runs as that user — under `auth.mode=none` that includes any local process. For a server reached over HTTP they choose the address the application's secrets are sent to, which may also be one on your machine or network. The definition is no longer read from `~/.claude.json` at run time.
 - Mirroring an application into `~/.claude.json` (**Also available in Claude Code sessions**) writes only `mcpServers.<name>`, keeps every other key and the file's mode, writes through a temporary file in the same directory, and refuses a symlinked config rather than following it. The exported entry is the stored definition, so **no secret value is ever written into that file** — secrets are merged only into the run's own temporary MCP config.
 - Removing an application revokes the grants on its tools, so a server that is gone cannot leave an allow behind for a tool of the same name later. It also removes that server from `~/.claude.json` when the application was mirrored there — only a mirror the dashboard itself wrote, never a server it never exported.
 - A known server's dangerous tools are denied the moment the application appears — on add, on import, and again after every catalogue refresh — and the denies cover tools the catalogue has not listed yet, so the gap between adding a server and reading its tools is closed. Until this release the shipped preset carried `"confirmed": false` and those denies were never applied at all.

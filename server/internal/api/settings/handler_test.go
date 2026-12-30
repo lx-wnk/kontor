@@ -62,7 +62,7 @@ func newRouterWithRepo(t *testing.T, repo settingssvc.Repo) (http.Handler, *sett
 	h := settingsapi.NewHandler(svc)
 	r := chi.NewRouter()
 	h.MountRead(r)
-	h.MountWrite(r)
+	h.MountWrite(r, func(next http.Handler) http.Handler { return next })
 	return r, svc
 }
 
