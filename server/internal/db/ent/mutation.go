@@ -22354,6 +22354,7 @@ type ProjectMutation struct {
 	default_spawner_id *string
 	setup_command      *string
 	check_command      *string
+	allow_push         *bool
 	vault_folder       *string
 	created_at         *time.Time
 	updated_at         *time.Time
@@ -22787,6 +22788,55 @@ func (m *ProjectMutation) ResetCheckCommand() {
 	delete(m.clearedFields, project.FieldCheckCommand)
 }
 
+// SetAllowPush sets the "allow_push" field.
+func (m *ProjectMutation) SetAllowPush(b bool) {
+	m.allow_push = &b
+}
+
+// AllowPush returns the value of the "allow_push" field in the mutation.
+func (m *ProjectMutation) AllowPush() (r bool, exists bool) {
+	v := m.allow_push
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAllowPush returns the old "allow_push" field's value of the Project entity.
+// If the Project object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProjectMutation) OldAllowPush(ctx context.Context) (v *bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAllowPush is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAllowPush requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAllowPush: %w", err)
+	}
+	return oldValue.AllowPush, nil
+}
+
+// ClearAllowPush clears the value of the "allow_push" field.
+func (m *ProjectMutation) ClearAllowPush() {
+	m.allow_push = nil
+	m.clearedFields[project.FieldAllowPush] = struct{}{}
+}
+
+// AllowPushCleared returns if the "allow_push" field was cleared in this mutation.
+func (m *ProjectMutation) AllowPushCleared() bool {
+	_, ok := m.clearedFields[project.FieldAllowPush]
+	return ok
+}
+
+// ResetAllowPush resets all changes to the "allow_push" field.
+func (m *ProjectMutation) ResetAllowPush() {
+	m.allow_push = nil
+	delete(m.clearedFields, project.FieldAllowPush)
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (m *ProjectMutation) SetVaultFolder(s string) {
 	m.vault_folder = &s
@@ -22996,7 +23046,7 @@ func (m *ProjectMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProjectMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.slug != nil {
 		fields = append(fields, project.FieldSlug)
 	}
@@ -23017,6 +23067,9 @@ func (m *ProjectMutation) Fields() []string {
 	}
 	if m.check_command != nil {
 		fields = append(fields, project.FieldCheckCommand)
+	}
+	if m.allow_push != nil {
+		fields = append(fields, project.FieldAllowPush)
 	}
 	if m.vault_folder != nil {
 		fields = append(fields, project.FieldVaultFolder)
@@ -23049,6 +23102,8 @@ func (m *ProjectMutation) Field(name string) (ent.Value, bool) {
 		return m.SetupCommand()
 	case project.FieldCheckCommand:
 		return m.CheckCommand()
+	case project.FieldAllowPush:
+		return m.AllowPush()
 	case project.FieldVaultFolder:
 		return m.VaultFolder()
 	case project.FieldCreatedAt:
@@ -23078,6 +23133,8 @@ func (m *ProjectMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldSetupCommand(ctx)
 	case project.FieldCheckCommand:
 		return m.OldCheckCommand(ctx)
+	case project.FieldAllowPush:
+		return m.OldAllowPush(ctx)
 	case project.FieldVaultFolder:
 		return m.OldVaultFolder(ctx)
 	case project.FieldCreatedAt:
@@ -23141,6 +23198,13 @@ func (m *ProjectMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCheckCommand(v)
+		return nil
+	case project.FieldAllowPush:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAllowPush(v)
 		return nil
 	case project.FieldVaultFolder:
 		v, ok := value.(string)
@@ -23208,6 +23272,9 @@ func (m *ProjectMutation) ClearedFields() []string {
 	if m.FieldCleared(project.FieldCheckCommand) {
 		fields = append(fields, project.FieldCheckCommand)
 	}
+	if m.FieldCleared(project.FieldAllowPush) {
+		fields = append(fields, project.FieldAllowPush)
+	}
 	if m.FieldCleared(project.FieldVaultFolder) {
 		fields = append(fields, project.FieldVaultFolder)
 	}
@@ -23240,6 +23307,9 @@ func (m *ProjectMutation) ClearField(name string) error {
 	case project.FieldCheckCommand:
 		m.ClearCheckCommand()
 		return nil
+	case project.FieldAllowPush:
+		m.ClearAllowPush()
+		return nil
 	case project.FieldVaultFolder:
 		m.ClearVaultFolder()
 		return nil
@@ -23271,6 +23341,9 @@ func (m *ProjectMutation) ResetField(name string) error {
 		return nil
 	case project.FieldCheckCommand:
 		m.ResetCheckCommand()
+		return nil
+	case project.FieldAllowPush:
+		m.ResetAllowPush()
 		return nil
 	case project.FieldVaultFolder:
 		m.ResetVaultFolder()

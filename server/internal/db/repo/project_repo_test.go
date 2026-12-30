@@ -107,7 +107,7 @@ func TestProjectRepo_Update(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Run("set name and slug", func(t *testing.T) {
-		updated, err := r.Update(t.Context(), p.ID, ptr("Gamma2"), ptr("gamma2"), nil, nil, nil, nil, nil, nil, false, false, false, false, false, false)
+		updated, err := r.Update(t.Context(), p.ID, ptr("Gamma2"), ptr("gamma2"), nil, nil, nil, nil, nil, nil, nil, false, false, false, false, false, false, false)
 		require.NoError(t, err)
 		require.Equal(t, "Gamma2", updated.Name)
 		require.Equal(t, "gamma2", updated.Slug)
@@ -116,20 +116,20 @@ func TestProjectRepo_Update(t *testing.T) {
 	t.Run("set description and color", func(t *testing.T) {
 		newDesc := "updated"
 		newColor := "#bbb"
-		updated, err := r.Update(t.Context(), p.ID, nil, nil, &newDesc, &newColor, nil, nil, nil, nil, false, false, false, false, false, false)
+		updated, err := r.Update(t.Context(), p.ID, nil, nil, &newDesc, &newColor, nil, nil, nil, nil, nil, false, false, false, false, false, false, false)
 		require.NoError(t, err)
 		require.Equal(t, "updated", *updated.Description)
 		require.Equal(t, "#bbb", *updated.Color)
 	})
 
 	t.Run("clear description", func(t *testing.T) {
-		updated, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, true, false, false, false, false, false)
+		updated, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, nil, true, false, false, false, false, false, false)
 		require.NoError(t, err)
 		require.Nil(t, updated.Description)
 	})
 
 	t.Run("clear color", func(t *testing.T) {
-		updated, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, false, true, false, false, false, false)
+		updated, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, true, false, false, false, false, false)
 		require.NoError(t, err)
 		require.Nil(t, updated.Color)
 	})
@@ -139,12 +139,12 @@ func TestProjectRepo_Update(t *testing.T) {
 		s, err := sr.Create(t.Context(), "S", "s-update", "claude", nil, nil, nil, nil, "", nil, false)
 		require.NoError(t, err)
 
-		updated, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, &s.ID, nil, nil, nil, false, false, false, false, false, false)
+		updated, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, &s.ID, nil, nil, nil, nil, false, false, false, false, false, false, false)
 		require.NoError(t, err)
 		require.NotNil(t, updated.DefaultSpawnerID)
 		require.Equal(t, s.ID, *updated.DefaultSpawnerID)
 
-		cleared, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, false, false, true, false, false, false)
+		cleared, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, false, true, false, false, false, false)
 		require.NoError(t, err)
 		require.Nil(t, cleared.DefaultSpawnerID)
 	})
@@ -160,7 +160,7 @@ func TestProjectRepo_SetupCommandRoundTrip(t *testing.T) {
 	require.NotNil(t, p.SetupCommand)
 	require.Equal(t, "pnpm install", *p.SetupCommand)
 
-	updated, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, false, false, false, true, false, false)
+	updated, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, false, false, true, false, false, false)
 	require.NoError(t, err)
 	require.Nil(t, updated.SetupCommand)
 }
@@ -174,9 +174,25 @@ func TestProjectRepo_CheckCommandRoundTrip(t *testing.T) {
 	require.Equal(t, "make test", *p.CheckCommand)
 	require.Nil(t, p.SetupCommand)
 
-	updated, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, false, false, false, false, true, false)
+	updated, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, false, false, false, true, false, false)
 	require.NoError(t, err)
 	require.Nil(t, updated.CheckCommand)
+}
+
+func TestProjectRepo_AllowPushRoundTrip(t *testing.T) {
+	r := repo.NewProjectRepo(openTestDB(t))
+	p, err := r.Create(t.Context(), "Test", "test-proj", nil, nil, nil, nil, nil, nil)
+	require.NoError(t, err)
+	require.Nil(t, p.AllowPush)
+
+	off := false
+	p, err = r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, &off, false, false, false, false, false, false, false)
+	require.NoError(t, err)
+	require.Equal(t, &off, p.AllowPush, "off is not the same as no setting")
+
+	p, err = r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, false, false, false, false, false, true)
+	require.NoError(t, err)
+	require.Nil(t, p.AllowPush)
 }
 
 func TestProjectRepo_VaultFolderRoundTrip(t *testing.T) {
@@ -189,7 +205,7 @@ func TestProjectRepo_VaultFolderRoundTrip(t *testing.T) {
 	require.NotNil(t, p.VaultFolder)
 	require.Equal(t, "work/shop", *p.VaultFolder)
 
-	updated, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, false, false, false, false, false, true)
+	updated, err := r.Update(t.Context(), p.ID, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, false, false, false, false, true, false)
 	require.NoError(t, err)
 	require.Nil(t, updated.VaultFolder)
 }

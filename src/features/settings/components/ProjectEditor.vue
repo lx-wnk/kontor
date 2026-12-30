@@ -49,6 +49,11 @@ const spawnerOptions = computed(() => [
   { value: '', label: 'Kontor\'s default' },
   ...spawners.value.map(s => ({ value: s.id, label: s.name })),
 ])
+const ALLOW_PUSH_OPTIONS = [
+  { value: '', label: 'Follow the setting git.allowPush' },
+  { value: 'true', label: 'Open automatically' },
+  { value: 'false', label: 'Only when I click' },
+]
 
 async function load() {
   const kept = projectDrafts[props.project.id]
@@ -73,6 +78,7 @@ async function load() {
         setupCommand: p.setupCommand ?? '',
         checkCommand: p.checkCommand ?? '',
         vaultFolder: p.vaultFolder ?? '',
+        allowPush: p.allowPush == null ? '' : p.allowPush ? 'true' : 'false',
       },
       folders: folders.map(f => ({ id: f.id, path: f.path, label: f.label ?? '', isDefault: f.isDefault })),
       stages: { stageModels: pipeline.config.value.stageModels, stageSpawners: pipeline.config.value.stageSpawners },
@@ -126,19 +132,21 @@ function removeFolder(folder: DraftFolder) {
 
 // Each step moves what it stored into `saved`, so after a failure only the rest is still unsaved.
 async function saveForm(d: ProjectDraft, s: ProjectDraft) {
-  const { name, slug, ...optional } = d.form
+  const { name, slug, allowPush, ...optional } = d.form
   const changes: Parameters<typeof updateProject>[1] = {}
   if (name.trim() !== s.form.name)
     changes.name = name.trim()
   if (slug.trim() !== s.form.slug)
     changes.slug = slug.trim()
+  if (allowPush !== s.form.allowPush)
+    changes.allowPush = allowPush === '' ? null : allowPush === 'true'
   for (const key of Object.keys(optional) as (keyof typeof optional)[]) {
     if (optional[key].trim() !== s.form[key])
       changes[key] = optional[key].trim() || null
   }
   if (Object.keys(changes).length > 0)
     await updateProject(props.project.id, changes)
-  for (const key of Object.keys(d.form) as (keyof typeof d.form)[])
+  for (const key of ['name', 'slug', ...Object.keys(optional)] as ('name' | 'slug' | keyof typeof optional)[])
     d.form[key] = d.form[key].trim()
   s.form = clone(d.form)
 }
@@ -282,6 +290,11 @@ onMounted(load)
             <label class="k-field__label" for="proj-check">Check command</label>
             <input id="proj-check" v-model="draft.form.checkCommand" class="k-input k-input--mono" data-testid="proj-check" placeholder="pnpm lint && pnpm test" aria-describedby="proj-check-hint">
             <span id="proj-check-hint" class="k-field__hint">Kontor runs it itself after every implementation, in the task's folder. The review starts only once it passes; what it printed goes back to the agent. Empty: the agent's word counts.</span>
+          </div>
+          <div class="k-field">
+            <label class="k-field__label" for="proj-allow-push">Pull request of a finished task</label>
+            <AppSelect id="proj-allow-push" v-model="draft.form.allowPush" :options="ALLOW_PUSH_OPTIONS" class="w-full" />
+            <span class="k-field__hint">Automatically: Kontor pushes the branch and opens the pull request when a task finishes, and the project's agents may run git push. It does not merge.</span>
           </div>
           <div class="k-field">
             <label class="k-field__label" for="proj-vault-folder">Vault folder</label>

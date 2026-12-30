@@ -183,6 +183,16 @@ func provideOrchestrator(
 			}
 			return *proj.CheckCommand, nil
 		},
+		ProjectPushFn: func(ctx context.Context, projectID string) (*bool, error) {
+			proj, err := projectRepo.GetByID(ctx, projectID)
+			if ent.IsNotFound(err) {
+				return nil, nil
+			}
+			if err != nil {
+				return nil, err
+			}
+			return proj.AllowPush, nil
+		},
 		CheckpointerStartFn:   checkpointerStart,
 		CheckpointerStopFn:    checkpointerStop,
 		UnpushedWorkFn:        worktreeManager.UnpushedWork,

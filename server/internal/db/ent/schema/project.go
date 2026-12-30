@@ -25,6 +25,8 @@ func (Project) Fields() []ent.Field {
 		field.String("setup_command").Optional().Nillable(),
 		// Run by Kontor itself after every implementation run, see pipeline/project_check.go.
 		field.String("check_command").Optional().Nillable(),
+		// Overrides the setting git.allowPush for the project's tasks; NULL follows it.
+		field.Bool("allow_push").Optional().Nillable(),
 		field.String("vault_folder").Optional().Nillable(),
 		field.Time("created_at").Default(time.Now).Immutable(),
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),

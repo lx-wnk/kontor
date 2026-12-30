@@ -81,4 +81,4 @@ The dashboard auto-resolves any entries already pre-granted (silent, no UI promp
 
 **Templates available:** `feature_implementation`, `research_only`, `test_only`, `review_only`.
 
-**Git push policy:** by default `git push` is hard-blocked even when granted. Set env `DASHBOARD_ALLOW_GIT_PUSH=true` (global) or task `metadata.allowGitPush=true` (per-task) to opt out.
+**Git push policy:** by default `git push` is hard-blocked even when granted. Opt out with the setting `git.allowPush` (global), the project's `allow_push` (overrides the setting in both directions) or task `metadata.allowGitPush=true` (per-task, only ever on).

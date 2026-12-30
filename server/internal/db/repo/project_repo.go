@@ -28,7 +28,7 @@ type ProjectRepo interface {
 	List(ctx context.Context) ([]*ent.Project, error)
 	ListByIDs(ctx context.Context, ids []string) ([]*ent.Project, error)
 	ListWithFolderCount(ctx context.Context) ([]ProjectWithCount, error)
-	Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder *string, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearVaultFolder bool) (*ent.Project, error)
+	Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder *string, allowPush *bool, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearVaultFolder, clearAllowPush bool) (*ent.Project, error)
 	Delete(ctx context.Context, id string) error
 }
 
@@ -132,7 +132,7 @@ func (r *entProjectRepo) ListWithFolderCount(ctx context.Context) ([]ProjectWith
 	return result, nil
 }
 
-func (r *entProjectRepo) Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder *string, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearVaultFolder bool) (*ent.Project, error) {
+func (r *entProjectRepo) Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder *string, allowPush *bool, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearVaultFolder, clearAllowPush bool) (*ent.Project, error) {
 	q := r.client.Project.UpdateOneID(id).SetUpdatedAt(time.Now())
 	if name != nil {
 		q = q.SetName(*name)
@@ -169,6 +169,11 @@ func (r *entProjectRepo) Update(ctx context.Context, id string, name, slug *stri
 		q = q.ClearVaultFolder()
 	} else if vaultFolder != nil {
 		q = q.SetVaultFolder(*vaultFolder)
+	}
+	if clearAllowPush {
+		q = q.ClearAllowPush()
+	} else if allowPush != nil {
+		q = q.SetAllowPush(*allowPush)
 	}
 	p, err := q.Save(ctx)
 	if err != nil {

@@ -91,7 +91,7 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
 }
 
 /** null clears a field. */
-type UpdateProjectInput = Partial<Omit<CreateProjectInput, 'description' | 'color'> & { description: string | null, color: string | null }>
+type UpdateProjectInput = Partial<Omit<CreateProjectInput, 'description' | 'color'> & { description: string | null, color: string | null, allowPush: boolean | null }>
 
 export async function updateProject(id: string, input: UpdateProjectInput): Promise<Project> {
   const res = await fetch(`/api/projects/${id}`, {

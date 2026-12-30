@@ -31,6 +31,8 @@ type Project struct {
 	SetupCommand *string `json:"setup_command,omitempty"`
 	// CheckCommand holds the value of the "check_command" field.
 	CheckCommand *string `json:"check_command,omitempty"`
+	// AllowPush holds the value of the "allow_push" field.
+	AllowPush *bool `json:"allow_push,omitempty"`
 	// VaultFolder holds the value of the "vault_folder" field.
 	VaultFolder *string `json:"vault_folder,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -66,6 +68,8 @@ func (*Project) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case project.FieldAllowPush:
+			values[i] = new(sql.NullBool)
 		case project.FieldID, project.FieldSlug, project.FieldName, project.FieldDescription, project.FieldColor, project.FieldDefaultSpawnerID, project.FieldSetupCommand, project.FieldCheckCommand, project.FieldVaultFolder:
 			values[i] = new(sql.NullString)
 		case project.FieldCreatedAt, project.FieldUpdatedAt:
@@ -137,6 +141,13 @@ func (_m *Project) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CheckCommand = new(string)
 				*_m.CheckCommand = value.String
+			}
+		case project.FieldAllowPush:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field allow_push", values[i])
+			} else if value.Valid {
+				_m.AllowPush = new(bool)
+				*_m.AllowPush = value.Bool
 			}
 		case project.FieldVaultFolder:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -227,6 +238,11 @@ func (_m *Project) String() string {
 	if v := _m.CheckCommand; v != nil {
 		builder.WriteString("check_command=")
 		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.AllowPush; v != nil {
+		builder.WriteString("allow_push=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteString(", ")
 	if v := _m.VaultFolder; v != nil {

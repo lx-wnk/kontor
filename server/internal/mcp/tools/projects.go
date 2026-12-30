@@ -252,7 +252,7 @@ func recordProjectCreated(ctx context.Context, auditRepo repo.AuditEventRepo, p 
 // absent or blank — the repo layer distinguishes "leave unset" (nil) from "set
 // to empty string", so an omitted optional must not become a pointer to "".
 // Create-only: an update path needs the absent/null/value distinction instead
-// (cf. api/projects.parseNullableString).
+// (cf. api/projects.parseNullable).
 func nonBlankPtr(args map[string]any, key string) (*string, error) {
 	raw, err := mcp.OptionalStringArg(args, key)
 	if err != nil {
