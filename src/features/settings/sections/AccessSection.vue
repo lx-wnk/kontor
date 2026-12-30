@@ -12,6 +12,7 @@ const ApiKeysPanel = defineAsyncComponent(() => import('../components/ApiKeysPan
 const GrantSettings = defineAsyncComponent(() => import('../components/GrantSettings.vue'))
 const PermissionPresetsPanel = defineAsyncComponent(() => import('../components/PermissionPresetsPanel.vue'))
 const RemoteSettings = defineAsyncComponent(() => import('../components/RemoteSettings.vue'))
+const UserSettings = defineAsyncComponent(() => import('../components/UserSettings.vue'))
 
 const { authEnabled } = useUser()
 </script>
@@ -29,6 +30,9 @@ const { authEnabled } = useUser()
   </SettingsGroup>
   <SettingsGroup title="Saved permissions">
     <PermissionPresetsPanel />
+  </SettingsGroup>
+  <SettingsGroup v-if="groupVisible('Users', authEnabled)" title="Users">
+    <UserSettings />
   </SettingsGroup>
   <SettingsGroup v-if="groupVisible('Remotes', authEnabled)" title="Remotes">
     <RemoteSettings />

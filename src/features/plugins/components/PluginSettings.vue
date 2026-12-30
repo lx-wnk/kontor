@@ -3,12 +3,14 @@ import { ref } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { useServerReconnect } from '@/composables/useServerReconnect'
 import { toast } from '@/composables/useToast'
+import { useUser } from '@/composables/useUser'
 import PluginSettingsForm from '@/features/plugins/components/PluginSettingsForm.vue'
 import PluginSlot from '@/features/plugins/components/PluginSlot.vue'
 import { usePluginSettings } from '@/features/plugins/composables/usePluginSettings'
 import { errorMessage } from '@/utils/errorMessage'
 
 const { plugins, loading, error, refetch, setActive, getSettings, putSettings, update } = usePluginSettings()
+const { isAdmin } = useUser()
 const { triggerRestart } = useServerReconnect()
 const saving = ref<string | null>(null)
 const searching = ref(false)
@@ -109,7 +111,7 @@ async function handleUpdate(id: string) {
       <h3 class="text-sm font-semibold text-fg-soft">
         Available plugins
       </h3>
-      <AppButton size="sm" data-action="look-for-plugins" :disabled="loading || searching" @click="lookForPlugins">
+      <AppButton v-if="isAdmin" size="sm" data-action="look-for-plugins" :disabled="loading || searching" @click="lookForPlugins">
         {{ searching ? 'Looking…' : 'Look for new plugins' }}
       </AppButton>
     </div>

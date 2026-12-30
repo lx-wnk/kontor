@@ -42,7 +42,10 @@ type Definition struct {
 	// every read that is not Service.Secret. A secret definition must not
 	// carry a Default: a default would be returned in clear by the
 	// registry-fallback path before anything was ever stored.
-	Secret   bool
+	Secret bool
+	// AnyUser lets every signed-in user change the setting. Without it only an
+	// admin may, so a new key is closed until someone decides otherwise.
+	AnyUser  bool
 	validate func(raw string) error // extra constraint beyond type parsing
 }
 
@@ -155,7 +158,7 @@ var definitions = func() map[string]Definition {
 		// workspace.layout is the operator's arrangement of pages and tiles, as
 		// JSON. Empty means the built-in layout. Edited on the page itself, never
 		// in the settings list (AppSettings hides the category).
-		{Key: "workspace.layout", Type: TypeString, Default: "", Apply: ApplyLive, Category: "workspace", validate: validWorkspaceLayout},
+		{Key: "workspace.layout", Type: TypeString, Default: "", Apply: ApplyLive, Category: "workspace", AnyUser: true, validate: validWorkspaceLayout},
 		{Key: "obsidian.apiKey", Type: TypeString, Secret: true, Apply: ApplyLive, Category: "obsidian"},
 		{Key: "obsidian.baseURL", Type: TypeString, Default: "", Apply: ApplyLive, Category: "obsidian"},
 		{Key: "obsidian.vaultRoot", Type: TypeString, Default: "", Apply: ApplyLive, Category: "obsidian"},

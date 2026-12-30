@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/lx-wnk/kontor/server/internal/apierr"
+	"github.com/lx-wnk/kontor/server/internal/auth"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/sse"
@@ -35,6 +36,7 @@ type Handler struct {
 	tasks       TaskProjectOps
 	broadcaster *sse.ProjectBroadcaster
 	bypassAuth  bool
+	isAdmin     auth.AdminCheck
 }
 
 // projectRepo is the subset of repo.ProjectRepo this handler needs.
@@ -60,20 +62,24 @@ type folderRepo interface {
 
 // NewHandler returns a Handler wired with the given repos and task ops.
 // broadcaster may be nil (e.g. in tests); emit becomes a no-op then.
-// bypassAuth mirrors the loopback single-user mode in which every request is
-// already treated as a local admin (see auth.RequireAdminOrBypass).
-func NewHandler(p repo.ProjectRepo, f repo.ProjectFolderRepo, tasks TaskProjectOps, broadcaster *sse.ProjectBroadcaster, bypassAuth bool) *Handler {
-	return &Handler{projects: p, folders: f, tasks: tasks, broadcaster: broadcaster, bypassAuth: bypassAuth}
+// bypassAuth is the single-user mode without a login; isAdmin decides who may
+// write setup_command.
+func NewHandler(p repo.ProjectRepo, f repo.ProjectFolderRepo, tasks TaskProjectOps, broadcaster *sse.ProjectBroadcaster, bypassAuth bool, isAdmin auth.AdminCheck) *Handler {
+	return &Handler{projects: p, folders: f, tasks: tasks, broadcaster: broadcaster, bypassAuth: bypassAuth, isAdmin: isAdmin}
 }
 
-// canSetSetupCommand reports whether the request may write the per-project
+// requireSetupCommand refuses a request that may not write the per-project
 // setup_command. That command runs an arbitrary server-side `sh -c` after
-// worktree creation (RCE-equivalent), so only loopback single-user mode may set
-// it: there the implicit user already controls the machine the command runs on.
-// Under JWT auth no caller may set it — the role that used to permit this was
-// never grantable, so gating on it admitted nobody.
-func (h *Handler) canSetSetupCommand(_ *http.Request) bool {
-	return h.bypassAuth
+// worktree creation (RCE-equivalent), so only an admin may set it.
+func (h *Handler) requireSetupCommand(r *http.Request) error {
+	ok, err := h.isAdmin(r.Context())
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return apierr.NewAppError(http.StatusForbidden, "setupCommand: "+auth.AdminRequired)
+	}
+	return nil
 }
 
 // emit broadcasts a typed project event. No-op when broadcaster is nil.
@@ -268,8 +274,10 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) error {
 	if body.Color != nil && *body.Color != "" && !ValidateColor(*body.Color) {
 		return apierr.NewAppError(http.StatusBadRequest, "color must be #rgb or #rrggbb hex")
 	}
-	if body.SetupCommand != nil && !h.canSetSetupCommand(r) {
-		return apierr.NewAppError(http.StatusForbidden, "setupCommand requires admin privileges")
+	if body.SetupCommand != nil {
+		if err := h.requireSetupCommand(r); err != nil {
+			return err
+		}
 	}
 	if body.VaultFolder != nil && !validation.IsValidVaultFolder(*body.VaultFolder) {
 		return apierr.NewAppError(http.StatusBadRequest, validation.VaultFolderMessage)
@@ -331,8 +339,10 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 	if body.Slug != nil && !ValidateSlug(*body.Slug) {
 		return apierr.NewAppError(http.StatusBadRequest, validation.SlugPatternMessage)
 	}
-	if len(body.SetupCommand) != 0 && !h.canSetSetupCommand(r) {
-		return apierr.NewAppError(http.StatusForbidden, "setupCommand requires admin privileges")
+	if len(body.SetupCommand) != 0 {
+		if err := h.requireSetupCommand(r); err != nil {
+			return err
+		}
 	}
 
 	description, clearDescription, err := parseNullableString(body.Description)
