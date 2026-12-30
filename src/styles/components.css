@@ -40,6 +40,8 @@
   /* Field: label above control, hint below; 8px inside the group. */
   .k-field { display: flex; flex-direction: column; gap: var(--space-8); }
   .k-field__label { font-weight: 500; color: var(--ink); }
+  /* A form of plain labels and fields: a label stands closer to its own field than to the one above. */
+  form > .k-field__label:not(:first-child) { margin-top: var(--space-8); }
   .k-field__hint { font-size: 0.75rem; line-height: 1rem; color: var(--ink-mute); }
   .k-field__error { font-size: 0.75rem; line-height: 1rem; color: var(--danger); display: flex; gap: var(--space-4); align-items: center; }
   .k-input, .k-select { height: var(--size-control); padding: 0 var(--space-8); border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink); font: 0.875rem/1.25rem var(--font-sans); width: 100%; }

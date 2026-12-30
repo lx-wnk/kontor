@@ -28,8 +28,13 @@ func configPath(t *testing.T) string {
 
 func writeConfig(t *testing.T, path string) {
 	t.Helper()
-	if err := os.WriteFile(path, []byte(`{}`), 0o600); err != nil {
+	// Renamed into place: truncate and write are two changes when a poll falls between them.
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(`{}`), 0o600); err != nil {
 		t.Fatalf("write config: %v", err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		t.Fatalf("rename config: %v", err)
 	}
 }
 
