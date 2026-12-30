@@ -5,7 +5,7 @@ import type { InjectionKey, Ref } from 'vue'
 export const SECTIONS = [
   { id: 'general', label: 'General', groups: ['Appearance', 'Notifications', 'Updates', 'Session changes', 'Setup'] },
   { id: 'agents', label: 'Agents', groups: ['Projects', 'Spawners', 'Pipeline defaults', 'System prompts', 'Also watch'] },
-  { id: 'integrations', label: 'Integrations', groups: ['GitHub', 'Claude Code hooks', 'Obsidian', 'Calendar', 'Tracker', 'Plugins', 'Applications', 'Memory'] },
+  { id: 'integrations', label: 'Integrations', groups: ['GitHub', 'Claude Code hooks', 'Obsidian', 'Calendar', 'Tracker', 'New tasks', 'Plugins', 'Applications', 'Memory'] },
   { id: 'access', label: 'Access', groups: ['MCP keys', 'Grants', 'Saved permissions', 'Users', 'Remotes'] },
   { id: 'advanced', label: 'Advanced', groups: ['Preview features', 'Server', 'Raw keys'] },
 ] as const
@@ -84,6 +84,7 @@ const KEYWORDS: Readonly<Record<string, string>> = {
   'Obsidian': 'vault notes know-how index',
   'Calendar': 'ical ics outlook google icloud appointments',
   'Tracker': 'jira linear issues',
+  'New tasks': 'mail inbox jira tickets rules automatic backlog',
   'Applications': 'registry mcp',
   'MCP keys': 'api key token',
   'Grants': 'capabilities permission',

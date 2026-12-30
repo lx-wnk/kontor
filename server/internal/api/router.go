@@ -37,6 +37,7 @@ import (
 	apihistory "github.com/lx-wnk/kontor/server/internal/api/history"
 	"github.com/lx-wnk/kontor/server/internal/api/hooks"
 	apiinsights "github.com/lx-wnk/kontor/server/internal/api/insights"
+	intakeapi "github.com/lx-wnk/kontor/server/internal/api/intake"
 	apikontorsession "github.com/lx-wnk/kontor/server/internal/api/kontorsession"
 	apimemory "github.com/lx-wnk/kontor/server/internal/api/memory"
 	"github.com/lx-wnk/kontor/server/internal/api/notifications"
@@ -234,6 +235,7 @@ type RouterDeps struct {
 	UpdatesHandler         *updates.Handler
 	UsageHandler           http.Handler
 	TrackerHandler         *trackerapi.Handler
+	IntakeHandler          *intakeapi.Handler
 	KontorSessionHandler   *apikontorsession.Handler
 	PlanUsageHandler       *hooks.PlanUsageHandler
 }
@@ -530,6 +532,11 @@ func NewRouter(deps RouterDeps) http.Handler {
 		if deps.ApplicationsHandler != nil {
 			// An application's definition is a command this server starts.
 			deps.ApplicationsHandler.Mount(adminWrites.With(pairingHandler.Recognize))
+		}
+
+		if deps.IntakeHandler != nil {
+			// A rule lets Kontor read a mailbox into tasks every agent can read.
+			deps.IntakeHandler.Mount(adminWrites.With(pairingHandler.Recognize))
 		}
 
 		if deps.OutboundMailHandler != nil {

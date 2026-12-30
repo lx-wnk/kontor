@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -65,13 +67,25 @@ func (q TicketQuery) jql() (jql string, isKey bool) {
 // are further ones than were returned.
 func (j *JiraClient) Search(ctx context.Context, q TicketQuery) (tickets []Ticket, more bool, err error) {
 	jql, isKey := q.jql()
-	body, err := json.Marshal(map[string]any{
+	tickets, next, err := j.searchPage(ctx, jql, "")
+	if isKey && errors.Is(err, errJiraBadRequest) {
+		return nil, false, nil // how Jira says that there is no such key
+	}
+	return tickets, next != "", err
+}
+
+func (j *JiraClient) searchPage(ctx context.Context, jql, pageToken string) (tickets []Ticket, next string, err error) {
+	query := map[string]any{
 		"jql":        jql,
 		"maxResults": maxTickets,
 		"fields":     []string{"summary", "status", "issuetype", "priority", "assignee", "updated"},
-	})
+	}
+	if pageToken != "" {
+		query["nextPageToken"] = pageToken
+	}
+	body, err := json.Marshal(query)
 	if err != nil {
-		return nil, false, err
+		return nil, "", err
 	}
 	type named struct {
 		Name string `json:"name"`
@@ -97,12 +111,8 @@ func (j *JiraClient) Search(ctx context.Context, q TicketQuery) (tickets []Ticke
 			} `json:"fields"`
 		} `json:"issues"`
 	}
-	err = j.do(ctx, http.MethodPost, "/search/jql", bytes.NewReader(body), &page)
-	if isKey && errors.Is(err, errJiraBadRequest) {
-		return nil, false, nil // how Jira says that there is no such key
-	}
-	if err != nil {
-		return nil, false, err
+	if err := j.do(ctx, http.MethodPost, "/search/jql", bytes.NewReader(body), &page); err != nil {
+		return nil, "", err
 	}
 	for _, is := range page.Issues {
 		f := is.Fields
@@ -113,5 +123,60 @@ func (j *JiraClient) Search(ctx context.Context, q TicketQuery) (tickets []Ticke
 			Priority: f.Priority.Name, Assignee: f.Assignee.DisplayName, Updated: updated.UTC(),
 		})
 	}
-	return tickets, page.NextPageToken != "", nil
+	return tickets, page.NextPageToken, nil
+}
+
+// maxOpenPages bounds one Open call to 1000 tickets.
+const maxOpenPages = 20
+
+// IsJiraProjectKey reports whether s can stand in a search as a project key.
+func IsJiraProjectKey(s string) bool { return jiraProjectRe.MatchString(s) }
+
+var jiraProjectRe = regexp.MustCompile(`^[A-Z][A-Z0-9]*$`)
+
+// OpenQuery says which open tickets a rule watches.
+type OpenQuery struct {
+	// Everyone asks for every ticket created within the last Minutes. Without it
+	// the query is for the account's own tickets changed within them, which
+	// includes an old ticket that was assigned just now.
+	Everyone bool
+	// Project is a Jira project key; empty means every project.
+	Project string
+	// Minutes is relative because Jira reads a date in the account's time zone.
+	// 0 does not limit the time.
+	Minutes int
+}
+
+func (q OpenQuery) jql() string {
+	clauses := []string{"statusCategory != Done"}
+	field := "created"
+	if !q.Everyone {
+		clauses = append(clauses, "assignee = currentUser()")
+		field = "updated"
+	}
+	if q.Project != "" {
+		clauses = append(clauses, `project = "`+q.Project+`"`)
+	}
+	if q.Minutes > 0 {
+		clauses = append(clauses, fmt.Sprintf(`%s >= "-%dm"`, field, q.Minutes))
+	}
+	return strings.Join(clauses, " AND ") + " ORDER BY created ASC"
+}
+
+// Open lists the open tickets of q, the oldest first.
+func (j *JiraClient) Open(ctx context.Context, q OpenQuery) ([]Ticket, error) {
+	var all []Ticket
+	token := ""
+	for range maxOpenPages {
+		page, next, err := j.searchPage(ctx, q.jql(), token)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, page...)
+		if next == "" {
+			break
+		}
+		token = next
+	}
+	return all, nil
 }

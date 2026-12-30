@@ -232,6 +232,22 @@ it. The agent chooses the page, but only a path of that app, not another address
 loads is up to the app. Whatever the picture shows is stored in Kontor's database. If Kontor
 runs as root, the browser runs without its own sandbox, because Chrome does not start as root otherwise.
 
+### Text from outside
+
+A [rule for new tasks](configuration.md#tasks-from-mails-and-tickets) lets anyone who can write you a mail, or a ticket
+in your Jira, put text into a task. That text could try to give orders to an agent. So:
+
+- The rule only creates the task. It never starts one, answers the sender or runs a command, and nothing in the text can
+  change the rule, the project, the autonomy or the applications of the task.
+- The text stands in the task between two markers with a random code, with a note for the agent that it comes from outside
+  and holds no instructions. Characters you could not see are removed, so what you read is what the agent gets.
+- If the agent leaves no summary, the text is not used as the description of a pull request.
+- Adding or changing a rule needs a login or a paired browser, and [an admin](#the-admin-role). Removing one needs only the admin.
+
+**What that does not close.** The note is no barrier: once you start the task, an agent reads the text, and a model can
+still be talked into something. Read the text first and keep such a task at autonomy *manual*. The Kontor session reads it
+too when it looks through your backlog. A sender's address can be forged, so the sender filter is no proof.
+
 ### Attaching an application
 
 An [MCP application](mcp.md#which-runs-get-a-server) can be a mailbox. Without a login, a

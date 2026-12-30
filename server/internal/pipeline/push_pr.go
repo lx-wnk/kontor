@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/intake"
 	"github.com/lx-wnk/kontor/server/internal/taskwork"
 	"github.com/lx-wnk/kontor/server/internal/worktree"
 )
@@ -363,7 +364,8 @@ func buildPRBody(task *ent.Task, finOutput map[string]any, selfRunOutput map[str
 	switch {
 	case notEmptyString(finOutput["summary"]):
 		b.WriteString(finOutput["summary"].(string))
-	case task.Description != nil && *task.Description != "":
+	// The text of a mail must not become public because a summary is missing.
+	case task.Description != nil && *task.Description != "" && !intake.FromOutside(*task.Description):
 		b.WriteString(*task.Description)
 	default:
 		b.WriteString(task.Title)

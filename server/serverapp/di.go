@@ -87,6 +87,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/heldquestion"
 	histsvc "github.com/lx-wnk/kontor/server/internal/history"
 	"github.com/lx-wnk/kontor/server/internal/hookstore"
+	"github.com/lx-wnk/kontor/server/internal/intake"
 	"github.com/lx-wnk/kontor/server/internal/kontorsession"
 	"github.com/lx-wnk/kontor/server/internal/mailapproval"
 	"github.com/lx-wnk/kontor/server/internal/materializer"
@@ -180,6 +181,7 @@ type ServerComponents struct {
 	Merger       *merger.Merger
 	Orchestrator *pipeline.PipelineOrchestrator
 	Scheduler    *scheduler.Scheduler
+	Intake       *intake.Service
 	HistImporter *histsvc.Importer
 	// ApiKeyRepo feeds mcp.SweepExpiredKeys in runComponents; nil when no
 	// database is configured, same as HistImporter and Eval above.
@@ -1238,6 +1240,8 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		})
 	}
 
+	intakeService, intakeHandler := provideIntake(entClient, box, taskHandler, mailService)
+
 	var kontorSessionHandler *kontorsessionapi.Handler
 	if apiKeyRepo != nil {
 		if cacheDir, err := os.UserCacheDir(); err != nil {
@@ -1372,6 +1376,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		UsageHandler:           usageHandler,
 		PlanUsageHandler:       planUsageHandler,
 		TrackerHandler:         trackerHandler,
+		IntakeHandler:          intakeHandler,
 		KontorSessionHandler:   kontorSessionHandler,
 		AdminHandler: admin.New(
 			restartValidator,
@@ -1402,6 +1407,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		Merger:              agentMerger,
 		Orchestrator:        orch,
 		Scheduler:           sched,
+		Intake:              intakeService,
 		HistImporter:        histImporter,
 		ApiKeyRepo:          apiKeyRepo,
 		Baseline:            baselineProvider,

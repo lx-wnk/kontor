@@ -301,6 +301,25 @@ OpenAI SSE stream.
 > A native `anthropic` adapter exists separately because the Anthropic Messages API is **not**
 > OpenAI-compatible. Aggregators almost always are, so they need no dedicated adapter.
 
+## Tasks from mails and tickets
+
+A rule under **Settings → Integrations → New tasks** turns new mails or Jira tickets into tasks in the backlog of one
+project. It needs a mailbox (an `imap-mcp-server` application) or a Jira connection. Kontor checks every rule every five
+minutes while it runs, and right after you save one.
+
+- **What counts as new:** what arrives after you saved the rule. Editing or resuming it starts over from that moment.
+  What arrives while Kontor is not running is picked up at the next start.
+- **Mail:** all new mails of one folder, `INBOX` unless you name another. *Sender contains* looks at the address, not the
+  display name; *Subject contains* at the subject. Both ignore case. Attachments are not taken over, and the mail stays unread.
+- **Jira:** tickets newly assigned to you, also older ones, or with *Also tickets that are not assigned to me* every newly
+  created ticket the connection can see. The task is linked to its ticket.
+- **What you get:** a task in the backlog that does not start. Its agents ask for every permission (autonomy *manual*), and it
+  has no application attached. Change both in its *Details* if you want to.
+- **Limit:** with 25 tasks of a rule waiting in the backlog, the rule pauses until you start or cancel some. Nothing is lost.
+- The spawner and project limits of the mailbox and the project limits of the Jira connection apply at every check.
+
+Why it is built this way: [text from outside](security.md#text-from-outside).
+
 ## Project check
 
 An agent may report that all tests pass when they do not. With a **Check command** under

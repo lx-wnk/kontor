@@ -15,6 +15,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 ### Added
 
 - **See the result, not only the diff.** Give a project a *Start command*, such as `pnpm dev --port $PORT`, under Settings › Agents › Projects. After every implementation Kontor starts the app in the task's worktree, takes a picture of the page that shows the change and puts it in the task's *Overview*; then it stops the app. It needs Chrome, Chromium, Edge or Brave on this machine. An app that does not start holds nothing up: the task says why and goes on.
+- **New mails and Jira tickets become tasks by themselves.** A rule under Settings › Integrations › New tasks takes the new mails of a folder or the tickets newly assigned to you and puts each into the backlog of a project. It looks every five minutes and takes only what arrives after you saved it. No task starts by itself, and what strangers wrote is marked as such for the agent ([guide](docs/guides/configuration.md#tasks-from-mails-and-tickets)).
+- `GET /api/intake`, `POST /api/intake/rules`, `PATCH` and `DELETE /api/intake/rules/{id}`. Adding or changing a rule needs a paired browser or a login, and the admin role.
 
 ## [0.6.0] - unreleased
 

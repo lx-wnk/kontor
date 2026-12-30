@@ -314,7 +314,7 @@
     "status": "accepted",
     "date": "2026-12-30",
     "context": "An imported ticket was only text in the description, so nothing could find the task of a ticket or write back to it. Task metadata is writable by agents and has no fixed form.",
-    "decision": "Two columns on the task: ticket_url and ticket_connection_id (empty for GitHub). The key follows from the URL. Only PUT /api/tasks/{id}/ticket sets them, and it reads the ticket first with the connection rules of ADR-0038; the create body and the MCP tools have no field for it. Several tasks may share a ticket. The ticket list is not stored, every view asks Jira.",
+    "decision": "Two columns on the task: ticket_url and ticket_connection_id (empty for GitHub). The key follows from the URL. Only PUT /api/tasks/{id}/ticket sets them (and a rule for new tasks, ADR-0043), and it reads the ticket first with the connection rules of ADR-0038; the create body and the MCP tools have no field for it. Several tasks may share a ticket. The ticket list is not stored, every view asks Jira.",
     "consequences": "The link is a reference, not a permission: without a login a local agent can call the route too, so anything that writes to the ticket has to check the connection's limits itself. Deleting a connection leaves the URL, but nothing can read the ticket with it. Moving a task to a project the connection does not allow keeps the link."
   },
   {
@@ -334,5 +334,14 @@
     "context": "A user who comes back to a finished task saw a diff and the agent's words, not the result. The worktree is often gone by then.",
     "decision": "One optional start command per project. After an implementation whose check passed, the server starts the app with a free port in PORT, takes one picture with the browser installed on the machine over a debugging pipe, and stops the app. The agent names the page in previewPath. The result belongs to the implementation run like the check, but it never sends work back or stops the task. The picture has its own table, one row per task.",
     "consequences": "No browser is shipped, so a machine without Chrome, Chromium, Edge or Brave gets no picture. Apps that ignore PORT, need a login or run in the background are not covered. The app stays off after the picture; using it live needs a start on request."
+  },
+  {
+    "id": "ADR-0043",
+    "title": "A new mail or ticket creates a task in the backlog and never starts it",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Work arrives as mail and Jira tickets, and each had to be turned into a task by hand. What stands in them comes from strangers and may try to give orders to an agent.",
+    "decision": "Rules (source, filter, project) with their position are one app_setting row, checked by the server every five minutes, without a model. Mail: position by UIDVALIDITY and UIDNEXT, read through imap-mcp-server. Jira: updated in the last n minutes plus the keys known when the rule started, because JQL has no reliable 'newly assigned since'. A task gets stage backlog, autonomy manual, no application, no metadata; its text stands between random markers and is never used as a pull request body. At most 25 waiting tasks per rule. Adding or changing a rule needs pairing or a login, and the admin role.",
+    "consequences": "No schema change, and editing a rule starts it over. An agent that reads the backlog reads the text too; the markers are a hint to the model, not a barrier. Sender addresses are not verified. GitHub issues and Linear are not covered, and nothing is written back to the mailbox or the ticket."
   }
 ]
