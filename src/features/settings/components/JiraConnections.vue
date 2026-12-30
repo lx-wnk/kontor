@@ -31,7 +31,7 @@ onMounted(refetch)
 function open(c?: JiraConnection) {
   form.value = c
     ? { ...c, allowedProjects: [...c.allowedProjects], token: '' }
-    : { id: '', name: '', baseUrl: '', email: '', token: '', allowedProjects: [] }
+    : { id: '', name: '', baseUrl: '', email: '', token: '', allowedProjects: [], startStatus: '', doneStatus: '' }
   error.value = ''
   confirmRemoveId.value = ''
   void nextTick(() => nameInput.value?.focus())
@@ -138,12 +138,19 @@ const projectOptions = computed(() => {
       <span id="jira-token-h" class="k-field__hint">
         {{ form.id ? 'Leave empty to keep the stored token. A new address needs the token again.' : 'Stored encrypted and not shown again.' }}
       </span>
+      <label class="k-field__label" for="jira-start">Status when Kontor starts</label>
+      <input id="jira-start" v-model="form.startStatus" type="text" maxlength="80" autocomplete="off" class="k-input" placeholder="In Progress" aria-describedby="jira-status-h">
+      <label class="k-field__label" for="jira-done">Status after the merge</label>
+      <input id="jira-done" v-model="form.doneStatus" type="text" maxlength="80" autocomplete="off" class="k-input" placeholder="Done" aria-describedby="jira-status-h">
+      <span id="jira-status-h" class="k-field__hint">
+        Only for projects that change the status of their tickets. Leave empty to take the one status that fits; needed when Jira offers several, such as Done and Won't do.
+      </span>
       <fieldset v-if="projectOptions.length" class="flex flex-col gap-2 mt-1">
         <legend class="k-field__label">
           Allowed projects
         </legend>
         <p class="k-field__hint">
-          Only tasks of the projects ticked here can import from this connection. None ticked means every task.
+          Only tasks of the projects ticked here can use this connection. None ticked means every task.
         </p>
         <label v-for="p in projectOptions" :key="p.id" class="flex items-center gap-2 text-sm text-fg">
           <input v-model="form.allowedProjects" type="checkbox" :value="p.id">

@@ -276,6 +276,8 @@ Finalization opens the pull request (a draft unless the latest self-review passe
 
 `pr_follow.go` reads the pull requests of done tasks every five minutes and calls `followUp` for failed checks and feedback. What it handled is in `metadata.pr_follow` (`since`, `checksSha`, `rounds`); `stopped` makes a done task need the user (`PullRequestStopped`, read by `enrichOne`).
 
+`server/internal/ticketreport/` is not part of the orchestrator: once a minute it compares the stage, landing and pull request of linked tasks with `task.ticket_report` and writes what is missing into the ticket (ADR-0042).
+
 Merge, pull request and discard of a finished task (`landing.go`) run under one lock over all tasks plus the task's mutex and read the task, `taskwork.Resolve` and `taskwork.Check` again there; what the request says is only compared. The landing record (`metadata.landing`) is written before the worktree and branch go, and what could not be removed is returned as `Kept`. A discard first writes the full state to `refs/kontor/discarded/<slug>-<unix time>`. These paths never remove a worktree by force without that copy.
 
 Worktree paths are stored on `task.WorktreePath`. When set, the path overrides `task.Cwd` as the working directory for agent spawns, ensuring stages run within the isolated worktree context.

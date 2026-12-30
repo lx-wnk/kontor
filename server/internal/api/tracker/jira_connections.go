@@ -21,10 +21,13 @@ type jiraView struct {
 	BaseURL         string   `json:"baseUrl"`
 	Email           string   `json:"email"`
 	AllowedProjects []string `json:"allowedProjects"`
+	StartStatus     string   `json:"startStatus"`
+	DoneStatus      string   `json:"doneStatus"`
 }
 
 func jiraViewOf(c tracker.JiraConnection) jiraView {
-	v := jiraView{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Email: c.Email, AllowedProjects: c.AllowedProjects}
+	v := jiraView{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Email: c.Email, AllowedProjects: c.AllowedProjects,
+		StartStatus: c.StartStatus, DoneStatus: c.DoneStatus}
 	if v.AllowedProjects == nil {
 		v.AllowedProjects = []string{}
 	}
@@ -89,11 +92,15 @@ func decodeJira(r *http.Request) (tracker.JiraConnection, error) {
 		Email           string   `json:"email"`
 		Token           string   `json:"token"`
 		AllowedProjects []string `json:"allowedProjects"`
+		StartStatus     string   `json:"startStatus"`
+		DoneStatus      string   `json:"doneStatus"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		return tracker.JiraConnection{}, apierr.NewAppError(http.StatusBadRequest, "invalid JSON body")
 	}
-	return tracker.NewJiraConnection(body.Name, body.BaseURL, body.Email, body.Token, body.AllowedProjects), nil
+	conn := tracker.NewJiraConnection(body.Name, body.BaseURL, body.Email, body.Token, body.AllowedProjects)
+	conn.StartStatus, conn.DoneStatus = body.StartStatus, body.DoneStatus
+	return conn, nil
 }
 
 func jiraError(err error) error {

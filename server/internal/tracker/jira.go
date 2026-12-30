@@ -123,7 +123,7 @@ func (j *JiraClient) FetchIssue(ctx context.Context, ref string) (Issue, error) 
 	}, nil
 }
 
-// do calls the REST API v3 at path and decodes the answer into out.
+// do calls the REST API v3 at path and decodes the answer into out, unless nil.
 func (j *JiraClient) do(ctx context.Context, method, path string, body io.Reader, out any) error {
 	req, err := http.NewRequestWithContext(ctx, method, j.baseURL+"/rest/api/3"+path, body)
 	if err != nil {
@@ -155,6 +155,9 @@ func (j *JiraClient) do(ctx context.Context, method, path string, body io.Reader
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("%w: HTTP %d", ErrTrackerUpstream, resp.StatusCode)
+	}
+	if out == nil {
+		return nil
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
 		return fmt.Errorf("%w: decode: %s", ErrTrackerUpstream, err)

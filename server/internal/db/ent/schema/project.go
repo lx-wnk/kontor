@@ -26,6 +26,9 @@ func (Project) Fields() []ent.Field {
 		// Run by Kontor itself after every implementation run, see pipeline/project_check.go.
 		field.String("check_command").Optional().Nillable(),
 		field.String("vault_folder").Optional().Nillable(),
+		// What Kontor writes into the tickets of this project's tasks, see
+		// internal/ticketreport: "" nothing, "comments", or "full" for the status too.
+		field.String("ticket_updates").Optional().Default(""),
 		field.Time("created_at").Default(time.Now).Immutable(),
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),
 	}

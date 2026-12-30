@@ -57,6 +57,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskschedule"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/user"
+	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 	"github.com/lx-wnk/kontor/server/internal/projectcheck"
 )
 
@@ -22355,6 +22356,7 @@ type ProjectMutation struct {
 	setup_command      *string
 	check_command      *string
 	vault_folder       *string
+	ticket_updates     *string
 	created_at         *time.Time
 	updated_at         *time.Time
 	clearedFields      map[string]struct{}
@@ -22836,6 +22838,55 @@ func (m *ProjectMutation) ResetVaultFolder() {
 	delete(m.clearedFields, project.FieldVaultFolder)
 }
 
+// SetTicketUpdates sets the "ticket_updates" field.
+func (m *ProjectMutation) SetTicketUpdates(s string) {
+	m.ticket_updates = &s
+}
+
+// TicketUpdates returns the value of the "ticket_updates" field in the mutation.
+func (m *ProjectMutation) TicketUpdates() (r string, exists bool) {
+	v := m.ticket_updates
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTicketUpdates returns the old "ticket_updates" field's value of the Project entity.
+// If the Project object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProjectMutation) OldTicketUpdates(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTicketUpdates is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTicketUpdates requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTicketUpdates: %w", err)
+	}
+	return oldValue.TicketUpdates, nil
+}
+
+// ClearTicketUpdates clears the value of the "ticket_updates" field.
+func (m *ProjectMutation) ClearTicketUpdates() {
+	m.ticket_updates = nil
+	m.clearedFields[project.FieldTicketUpdates] = struct{}{}
+}
+
+// TicketUpdatesCleared returns if the "ticket_updates" field was cleared in this mutation.
+func (m *ProjectMutation) TicketUpdatesCleared() bool {
+	_, ok := m.clearedFields[project.FieldTicketUpdates]
+	return ok
+}
+
+// ResetTicketUpdates resets all changes to the "ticket_updates" field.
+func (m *ProjectMutation) ResetTicketUpdates() {
+	m.ticket_updates = nil
+	delete(m.clearedFields, project.FieldTicketUpdates)
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *ProjectMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -22996,7 +23047,7 @@ func (m *ProjectMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProjectMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.slug != nil {
 		fields = append(fields, project.FieldSlug)
 	}
@@ -23020,6 +23071,9 @@ func (m *ProjectMutation) Fields() []string {
 	}
 	if m.vault_folder != nil {
 		fields = append(fields, project.FieldVaultFolder)
+	}
+	if m.ticket_updates != nil {
+		fields = append(fields, project.FieldTicketUpdates)
 	}
 	if m.created_at != nil {
 		fields = append(fields, project.FieldCreatedAt)
@@ -23051,6 +23105,8 @@ func (m *ProjectMutation) Field(name string) (ent.Value, bool) {
 		return m.CheckCommand()
 	case project.FieldVaultFolder:
 		return m.VaultFolder()
+	case project.FieldTicketUpdates:
+		return m.TicketUpdates()
 	case project.FieldCreatedAt:
 		return m.CreatedAt()
 	case project.FieldUpdatedAt:
@@ -23080,6 +23136,8 @@ func (m *ProjectMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldCheckCommand(ctx)
 	case project.FieldVaultFolder:
 		return m.OldVaultFolder(ctx)
+	case project.FieldTicketUpdates:
+		return m.OldTicketUpdates(ctx)
 	case project.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case project.FieldUpdatedAt:
@@ -23149,6 +23207,13 @@ func (m *ProjectMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetVaultFolder(v)
 		return nil
+	case project.FieldTicketUpdates:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTicketUpdates(v)
+		return nil
 	case project.FieldCreatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -23211,6 +23276,9 @@ func (m *ProjectMutation) ClearedFields() []string {
 	if m.FieldCleared(project.FieldVaultFolder) {
 		fields = append(fields, project.FieldVaultFolder)
 	}
+	if m.FieldCleared(project.FieldTicketUpdates) {
+		fields = append(fields, project.FieldTicketUpdates)
+	}
 	return fields
 }
 
@@ -23243,6 +23311,9 @@ func (m *ProjectMutation) ClearField(name string) error {
 	case project.FieldVaultFolder:
 		m.ClearVaultFolder()
 		return nil
+	case project.FieldTicketUpdates:
+		m.ClearTicketUpdates()
+		return nil
 	}
 	return fmt.Errorf("unknown Project nullable field %s", name)
 }
@@ -23274,6 +23345,9 @@ func (m *ProjectMutation) ResetField(name string) error {
 		return nil
 	case project.FieldVaultFolder:
 		m.ResetVaultFolder()
+		return nil
+	case project.FieldTicketUpdates:
+		m.ResetTicketUpdates()
 		return nil
 	case project.FieldCreatedAt:
 		m.ResetCreatedAt()
@@ -31946,6 +32020,7 @@ type TaskMutation struct {
 	appendapplications   []string
 	ticket_url           *string
 	ticket_connection_id *string
+	ticket_report        **tickets.Report
 	rank                 *float64
 	addrank              *float64
 	created_at           *time.Time
@@ -33231,6 +33306,55 @@ func (m *TaskMutation) ResetTicketConnectionID() {
 	delete(m.clearedFields, task.FieldTicketConnectionID)
 }
 
+// SetTicketReport sets the "ticket_report" field.
+func (m *TaskMutation) SetTicketReport(t *tickets.Report) {
+	m.ticket_report = &t
+}
+
+// TicketReport returns the value of the "ticket_report" field in the mutation.
+func (m *TaskMutation) TicketReport() (r *tickets.Report, exists bool) {
+	v := m.ticket_report
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTicketReport returns the old "ticket_report" field's value of the Task entity.
+// If the Task object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskMutation) OldTicketReport(ctx context.Context) (v *tickets.Report, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTicketReport is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTicketReport requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTicketReport: %w", err)
+	}
+	return oldValue.TicketReport, nil
+}
+
+// ClearTicketReport clears the value of the "ticket_report" field.
+func (m *TaskMutation) ClearTicketReport() {
+	m.ticket_report = nil
+	m.clearedFields[task.FieldTicketReport] = struct{}{}
+}
+
+// TicketReportCleared returns if the "ticket_report" field was cleared in this mutation.
+func (m *TaskMutation) TicketReportCleared() bool {
+	_, ok := m.clearedFields[task.FieldTicketReport]
+	return ok
+}
+
+// ResetTicketReport resets all changes to the "ticket_report" field.
+func (m *TaskMutation) ResetTicketReport() {
+	m.ticket_report = nil
+	delete(m.clearedFields, task.FieldTicketReport)
+}
+
 // SetRank sets the "rank" field.
 func (m *TaskMutation) SetRank(f float64) {
 	m.rank = &f
@@ -33623,7 +33747,7 @@ func (m *TaskMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TaskMutation) Fields() []string {
-	fields := make([]string, 0, 28)
+	fields := make([]string, 0, 29)
 	if m.slug != nil {
 		fields = append(fields, task.FieldSlug)
 	}
@@ -33699,6 +33823,9 @@ func (m *TaskMutation) Fields() []string {
 	if m.ticket_connection_id != nil {
 		fields = append(fields, task.FieldTicketConnectionID)
 	}
+	if m.ticket_report != nil {
+		fields = append(fields, task.FieldTicketReport)
+	}
 	if m.rank != nil {
 		fields = append(fields, task.FieldRank)
 	}
@@ -33766,6 +33893,8 @@ func (m *TaskMutation) Field(name string) (ent.Value, bool) {
 		return m.TicketURL()
 	case task.FieldTicketConnectionID:
 		return m.TicketConnectionID()
+	case task.FieldTicketReport:
+		return m.TicketReport()
 	case task.FieldRank:
 		return m.Rank()
 	case task.FieldCreatedAt:
@@ -33831,6 +33960,8 @@ func (m *TaskMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldTicketURL(ctx)
 	case task.FieldTicketConnectionID:
 		return m.OldTicketConnectionID(ctx)
+	case task.FieldTicketReport:
+		return m.OldTicketReport(ctx)
 	case task.FieldRank:
 		return m.OldRank(ctx)
 	case task.FieldCreatedAt:
@@ -34021,6 +34152,13 @@ func (m *TaskMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTicketConnectionID(v)
 		return nil
+	case task.FieldTicketReport:
+		v, ok := value.(*tickets.Report)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTicketReport(v)
+		return nil
 	case task.FieldRank:
 		v, ok := value.(float64)
 		if !ok {
@@ -34165,6 +34303,9 @@ func (m *TaskMutation) ClearedFields() []string {
 	if m.FieldCleared(task.FieldTicketConnectionID) {
 		fields = append(fields, task.FieldTicketConnectionID)
 	}
+	if m.FieldCleared(task.FieldTicketReport) {
+		fields = append(fields, task.FieldTicketReport)
+	}
 	if m.FieldCleared(task.FieldRank) {
 		fields = append(fields, task.FieldRank)
 	}
@@ -34223,6 +34364,9 @@ func (m *TaskMutation) ClearField(name string) error {
 		return nil
 	case task.FieldTicketConnectionID:
 		m.ClearTicketConnectionID()
+		return nil
+	case task.FieldTicketReport:
+		m.ClearTicketReport()
 		return nil
 	case task.FieldRank:
 		m.ClearRank()
@@ -34309,6 +34453,9 @@ func (m *TaskMutation) ResetField(name string) error {
 		return nil
 	case task.FieldTicketConnectionID:
 		m.ResetTicketConnectionID()
+		return nil
+	case task.FieldTicketReport:
+		m.ResetTicketReport()
 		return nil
 	case task.FieldRank:
 		m.ResetRank()

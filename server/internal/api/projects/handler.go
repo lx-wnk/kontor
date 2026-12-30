@@ -12,6 +12,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/auth"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 	"github.com/lx-wnk/kontor/server/internal/sse"
 	"github.com/lx-wnk/kontor/server/internal/validation"
 )
@@ -47,6 +48,7 @@ type projectRepo interface {
 	GetWithFolders(ctx context.Context, id string) (*ent.Project, error)
 	ListWithFolderCount(ctx context.Context) ([]repo.ProjectWithCount, error)
 	Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder *string, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearVaultFolder bool) (*ent.Project, error)
+	SetTicketUpdates(ctx context.Context, id, mode string) (*ent.Project, error)
 	Delete(ctx context.Context, id string) error
 }
 
@@ -75,9 +77,9 @@ func (h *Handler) record(r *http.Request, action string, p *ent.Project, fields 
 	repo.RecordProjectAudit(r.Context(), h.audit, origin, action, p, fields...)
 }
 
-// requireCommand refuses a request that may not write field, the per-project
-// setup_command or check_command. Both run an arbitrary server-side `sh -c`
-// (RCE-equivalent), so only an admin may set them.
+// requireCommand refuses a request that may not write field: setup_command or
+// check_command, which run an arbitrary server-side `sh -c` (RCE-equivalent), or
+// ticket_updates. Only an admin may set them.
 func (h *Handler) requireCommand(r *http.Request, field string) error {
 	ok, err := h.isAdmin(r.Context())
 	if err != nil {
@@ -179,6 +181,7 @@ type projectView struct {
 	DefaultSpawnerID *string      `json:"defaultSpawnerId,omitempty"`
 	SetupCommand     *string      `json:"setupCommand,omitempty"`
 	CheckCommand     *string      `json:"checkCommand,omitempty"`
+	TicketUpdates    string       `json:"ticketUpdates"` // see package tickets
 	VaultFolder      *string      `json:"vaultFolder,omitempty"`
 	FolderCount      *int         `json:"folderCount,omitempty"`
 	Folders          []folderView `json:"folders,omitempty"`
@@ -209,6 +212,7 @@ func toProjectView(p *ent.Project, folderCount *int, folders []*ent.ProjectFolde
 		DefaultSpawnerID: p.DefaultSpawnerID,
 		SetupCommand:     p.SetupCommand,
 		CheckCommand:     p.CheckCommand,
+		TicketUpdates:    p.TicketUpdates,
 		VaultFolder:      p.VaultFolder,
 		FolderCount:      folderCount,
 		CreatedAt:        tsFmt(p.CreatedAt),
@@ -336,6 +340,7 @@ type updateProjectBody struct {
 	SetupCommand     json.RawMessage `json:"setupCommand"`
 	CheckCommand     json.RawMessage `json:"checkCommand"`
 	VaultFolder      json.RawMessage `json:"vaultFolder"`
+	TicketUpdates    json.RawMessage `json:"ticketUpdates"`
 }
 
 // Update partially updates a project. JSON `null` clears the field; absent
@@ -364,6 +369,19 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 	if len(body.CheckCommand) != 0 {
 		if err := h.requireCommand(r, "checkCommand"); err != nil {
 			return err
+		}
+	}
+	ticketUpdates, clearTicketUpdates, err := parseNullableString(body.TicketUpdates)
+	if clearTicketUpdates {
+		ticketUpdates = new(tickets.UpdatesOff)
+	}
+	if len(body.TicketUpdates) != 0 {
+		// It writes where others read it, with the stored account.
+		if err := h.requireCommand(r, "ticketUpdates"); err != nil {
+			return err
+		}
+		if err != nil || !tickets.ValidUpdates(*ticketUpdates) {
+			return apierr.NewAppError(http.StatusBadRequest, `ticketUpdates must be null, "comments" or "full"`)
 		}
 	}
 
@@ -421,6 +439,11 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 			return apierr.NewAppError(http.StatusConflict, "slug already exists")
 		}
 		return err
+	}
+	if ticketUpdates != nil {
+		if p, err = h.projects.SetTicketUpdates(r.Context(), id, *ticketUpdates); err != nil {
+			return err
+		}
 	}
 	if changed := repo.ChangedProjectFields(before, p); len(changed) > 0 {
 		h.record(r, repo.AuditActionProjectUpdated, p, changed...)

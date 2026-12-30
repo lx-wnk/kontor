@@ -148,6 +148,15 @@ func ghMessage(out string, err error) error {
 // Without a usable URL on record, or with one on a host that is not the
 // repository's, it returns ErrNoPullRequest and asks nothing.
 func LoadPullRequest(ctx context.Context, task *ent.Task) (*PullRequest, error) {
+	pr, err := LoadPullRequestState(ctx, task)
+	if err != nil {
+		return nil, err
+	}
+	return pr, pr.loadChecks(ctx)
+}
+
+// LoadPullRequestState is LoadPullRequest without the checks.
+func LoadPullRequestState(ctx context.Context, task *ent.Task) (*PullRequest, error) {
 	raw, _ := task.Metadata["pr_url"].(string)
 	ref, ok := parsePullRequestURL(raw)
 	if !ok || !mayAsk(ctx, task.Cwd, ref.host) {
@@ -176,7 +185,7 @@ func LoadPullRequest(ctx context.Context, task *ent.Task) (*PullRequest, error) 
 	case pull.Draft:
 		pr.State = "draft"
 	}
-	return pr, pr.loadChecks(ctx)
+	return pr, nil
 }
 
 // loadChecks reads the check runs (GitHub Actions and apps) and the older commit

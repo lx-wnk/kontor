@@ -33,6 +33,8 @@ type Project struct {
 	CheckCommand *string `json:"check_command,omitempty"`
 	// VaultFolder holds the value of the "vault_folder" field.
 	VaultFolder *string `json:"vault_folder,omitempty"`
+	// TicketUpdates holds the value of the "ticket_updates" field.
+	TicketUpdates string `json:"ticket_updates,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -66,7 +68,7 @@ func (*Project) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case project.FieldID, project.FieldSlug, project.FieldName, project.FieldDescription, project.FieldColor, project.FieldDefaultSpawnerID, project.FieldSetupCommand, project.FieldCheckCommand, project.FieldVaultFolder:
+		case project.FieldID, project.FieldSlug, project.FieldName, project.FieldDescription, project.FieldColor, project.FieldDefaultSpawnerID, project.FieldSetupCommand, project.FieldCheckCommand, project.FieldVaultFolder, project.FieldTicketUpdates:
 			values[i] = new(sql.NullString)
 		case project.FieldCreatedAt, project.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -144,6 +146,12 @@ func (_m *Project) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.VaultFolder = new(string)
 				*_m.VaultFolder = value.String
+			}
+		case project.FieldTicketUpdates:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field ticket_updates", values[i])
+			} else if value.Valid {
+				_m.TicketUpdates = value.String
 			}
 		case project.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -233,6 +241,9 @@ func (_m *Project) String() string {
 		builder.WriteString("vault_folder=")
 		builder.WriteString(*v)
 	}
+	builder.WriteString(", ")
+	builder.WriteString("ticket_updates=")
+	builder.WriteString(_m.TicketUpdates)
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

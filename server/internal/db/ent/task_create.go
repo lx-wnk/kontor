@@ -16,6 +16,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskdependency"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
+	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 )
 
 // TaskCreate is the builder for creating a Task entity.
@@ -333,6 +334,12 @@ func (_c *TaskCreate) SetNillableTicketConnectionID(v *string) *TaskCreate {
 	if v != nil {
 		_c.SetTicketConnectionID(*v)
 	}
+	return _c
+}
+
+// SetTicketReport sets the "ticket_report" field.
+func (_c *TaskCreate) SetTicketReport(v *tickets.Report) *TaskCreate {
+	_c.mutation.SetTicketReport(v)
 	return _c
 }
 
@@ -715,6 +722,10 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.TicketConnectionID(); ok {
 		_spec.SetField(task.FieldTicketConnectionID, field.TypeString, value)
 		_node.TicketConnectionID = value
+	}
+	if value, ok := _c.mutation.TicketReport(); ok {
+		_spec.SetField(task.FieldTicketReport, field.TypeJSON, value)
+		_node.TicketReport = value
 	}
 	if value, ok := _c.mutation.Rank(); ok {
 		_spec.SetField(task.FieldRank, field.TypeFloat64, value)
@@ -1243,6 +1254,24 @@ func (u *TaskUpsert) UpdateTicketConnectionID() *TaskUpsert {
 // ClearTicketConnectionID clears the value of the "ticket_connection_id" field.
 func (u *TaskUpsert) ClearTicketConnectionID() *TaskUpsert {
 	u.SetNull(task.FieldTicketConnectionID)
+	return u
+}
+
+// SetTicketReport sets the "ticket_report" field.
+func (u *TaskUpsert) SetTicketReport(v *tickets.Report) *TaskUpsert {
+	u.Set(task.FieldTicketReport, v)
+	return u
+}
+
+// UpdateTicketReport sets the "ticket_report" field to the value that was provided on create.
+func (u *TaskUpsert) UpdateTicketReport() *TaskUpsert {
+	u.SetExcluded(task.FieldTicketReport)
+	return u
+}
+
+// ClearTicketReport clears the value of the "ticket_report" field.
+func (u *TaskUpsert) ClearTicketReport() *TaskUpsert {
+	u.SetNull(task.FieldTicketReport)
 	return u
 }
 
@@ -1799,6 +1828,27 @@ func (u *TaskUpsertOne) UpdateTicketConnectionID() *TaskUpsertOne {
 func (u *TaskUpsertOne) ClearTicketConnectionID() *TaskUpsertOne {
 	return u.Update(func(s *TaskUpsert) {
 		s.ClearTicketConnectionID()
+	})
+}
+
+// SetTicketReport sets the "ticket_report" field.
+func (u *TaskUpsertOne) SetTicketReport(v *tickets.Report) *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetTicketReport(v)
+	})
+}
+
+// UpdateTicketReport sets the "ticket_report" field to the value that was provided on create.
+func (u *TaskUpsertOne) UpdateTicketReport() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateTicketReport()
+	})
+}
+
+// ClearTicketReport clears the value of the "ticket_report" field.
+func (u *TaskUpsertOne) ClearTicketReport() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearTicketReport()
 	})
 }
 
@@ -2528,6 +2578,27 @@ func (u *TaskUpsertBulk) UpdateTicketConnectionID() *TaskUpsertBulk {
 func (u *TaskUpsertBulk) ClearTicketConnectionID() *TaskUpsertBulk {
 	return u.Update(func(s *TaskUpsert) {
 		s.ClearTicketConnectionID()
+	})
+}
+
+// SetTicketReport sets the "ticket_report" field.
+func (u *TaskUpsertBulk) SetTicketReport(v *tickets.Report) *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetTicketReport(v)
+	})
+}
+
+// UpdateTicketReport sets the "ticket_report" field to the value that was provided on create.
+func (u *TaskUpsertBulk) UpdateTicketReport() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateTicketReport()
+	})
+}
+
+// ClearTicketReport clears the value of the "ticket_report" field.
+func (u *TaskUpsertBulk) ClearTicketReport() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearTicketReport()
 	})
 }
 

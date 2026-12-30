@@ -177,6 +177,26 @@ func (_u *ProjectUpdate) ClearVaultFolder() *ProjectUpdate {
 	return _u
 }
 
+// SetTicketUpdates sets the "ticket_updates" field.
+func (_u *ProjectUpdate) SetTicketUpdates(v string) *ProjectUpdate {
+	_u.mutation.SetTicketUpdates(v)
+	return _u
+}
+
+// SetNillableTicketUpdates sets the "ticket_updates" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillableTicketUpdates(v *string) *ProjectUpdate {
+	if v != nil {
+		_u.SetTicketUpdates(*v)
+	}
+	return _u
+}
+
+// ClearTicketUpdates clears the value of the "ticket_updates" field.
+func (_u *ProjectUpdate) ClearTicketUpdates() *ProjectUpdate {
+	_u.mutation.ClearTicketUpdates()
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *ProjectUpdate) SetUpdatedAt(v time.Time) *ProjectUpdate {
 	_u.mutation.SetUpdatedAt(v)
@@ -310,6 +330,12 @@ func (_u *ProjectUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.VaultFolderCleared() {
 		_spec.ClearField(project.FieldVaultFolder, field.TypeString)
+	}
+	if value, ok := _u.mutation.TicketUpdates(); ok {
+		_spec.SetField(project.FieldTicketUpdates, field.TypeString, value)
+	}
+	if _u.mutation.TicketUpdatesCleared() {
+		_spec.ClearField(project.FieldTicketUpdates, field.TypeString)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(project.FieldUpdatedAt, field.TypeTime, value)
@@ -527,6 +553,26 @@ func (_u *ProjectUpdateOne) ClearVaultFolder() *ProjectUpdateOne {
 	return _u
 }
 
+// SetTicketUpdates sets the "ticket_updates" field.
+func (_u *ProjectUpdateOne) SetTicketUpdates(v string) *ProjectUpdateOne {
+	_u.mutation.SetTicketUpdates(v)
+	return _u
+}
+
+// SetNillableTicketUpdates sets the "ticket_updates" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillableTicketUpdates(v *string) *ProjectUpdateOne {
+	if v != nil {
+		_u.SetTicketUpdates(*v)
+	}
+	return _u
+}
+
+// ClearTicketUpdates clears the value of the "ticket_updates" field.
+func (_u *ProjectUpdateOne) ClearTicketUpdates() *ProjectUpdateOne {
+	_u.mutation.ClearTicketUpdates()
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *ProjectUpdateOne) SetUpdatedAt(v time.Time) *ProjectUpdateOne {
 	_u.mutation.SetUpdatedAt(v)
@@ -690,6 +736,12 @@ func (_u *ProjectUpdateOne) sqlSave(ctx context.Context) (_node *Project, err er
 	}
 	if _u.mutation.VaultFolderCleared() {
 		_spec.ClearField(project.FieldVaultFolder, field.TypeString)
+	}
+	if value, ok := _u.mutation.TicketUpdates(); ok {
+		_spec.SetField(project.FieldTicketUpdates, field.TypeString, value)
+	}
+	if _u.mutation.TicketUpdatesCleared() {
+		_spec.ClearField(project.FieldTicketUpdates, field.TypeString)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(project.FieldUpdatedAt, field.TypeTime, value)

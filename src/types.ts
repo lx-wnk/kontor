@@ -230,7 +230,7 @@ export interface PipelineTask {
   /** Resource ids of the MCP applications its runs may use; set by a paired browser or its routine. */
   applications?: string[] | null
   /** The ticket it works on; connectionId is empty for GitHub. Go: tasks.TicketView. */
-  ticket?: { key: string, url: string, connectionId: string } | null
+  ticket?: { key: string, url: string, connectionId: string, report?: TicketReport | null } | null
   // Distinguishes routine-owned background jobs from pipeline tasks. Jobs are
   // excluded from board/stage groupings but still flow through needs-you.
   kind?: 'pipeline' | 'job'
@@ -371,6 +371,20 @@ export interface NotificationPreference {
   enabled: boolean
 }
 
+/** What Kontor has written into a task's ticket. Hand-kept parity with Go `tickets.Report`. */
+export interface TicketReport {
+  started?: boolean
+  pullRequest?: string
+  merged?: string
+  rejected?: string
+  closed?: boolean
+  waiting?: boolean
+  error?: string
+}
+
+/** What Kontor writes into the tickets of a project's tasks; '' is nothing. Go: package tickets. */
+export type TicketUpdates = '' | 'comments' | 'full'
+
 // Projects, Folders & Spawners
 export interface Project {
   id: string
@@ -382,6 +396,7 @@ export interface Project {
   setupCommand?: string | null
   checkCommand?: string | null
   vaultFolder?: string | null
+  ticketUpdates?: TicketUpdates
   folderCount?: number
   folders?: ProjectFolder[]
   createdAt: string

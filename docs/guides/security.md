@@ -69,6 +69,8 @@ which commands run on this machine or what an agent may do. Everyone else gets a
 | Grants | `POST /api/grants`, `DELETE /api/grants/{id}` |
 | Applications, plugins | Every write under `/api/applications` and `/api/plugins`, so also looking for new plugins (a request that Kontor passes on to a plugin, `/api/plugins/{id}/proxy/…`, is not one of them) |
 | A project's setup and check command | The fields `setupCommand` and `checkCommand` of `POST /api/projects` and `PATCH /api/projects/{id}`; the other fields stay open |
+| A project's ticket updates | The field `ticketUpdates` of `PATCH /api/projects/{id}` |
+| Jira connections, GitHub token of the tracker | Every write under `/api/tracker/jira-connections`, `PUT /api/tracker/settings`; importing and linking a ticket stay open |
 | Update and restart | The `POST` routes under `/api/update`, `POST /api/admin/restart` |
 | Users | `GET /api/users`, `PATCH /api/users/{id}` |
 

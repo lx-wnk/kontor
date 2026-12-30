@@ -597,7 +597,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 		// Tracker issue fetch + encrypted token settings.
 		if deps.TrackerHandler != nil {
-			deps.TrackerHandler.Mount(r)
+			deps.TrackerHandler.Mount(r, adminWrites)
 		}
 
 		if deps.KontorSessionHandler != nil {

@@ -120,6 +120,20 @@ func (_c *ProjectCreate) SetNillableVaultFolder(v *string) *ProjectCreate {
 	return _c
 }
 
+// SetTicketUpdates sets the "ticket_updates" field.
+func (_c *ProjectCreate) SetTicketUpdates(v string) *ProjectCreate {
+	_c.mutation.SetTicketUpdates(v)
+	return _c
+}
+
+// SetNillableTicketUpdates sets the "ticket_updates" field if the given value is not nil.
+func (_c *ProjectCreate) SetNillableTicketUpdates(v *string) *ProjectCreate {
+	if v != nil {
+		_c.SetTicketUpdates(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *ProjectCreate) SetCreatedAt(v time.Time) *ProjectCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -204,6 +218,10 @@ func (_c *ProjectCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *ProjectCreate) defaults() {
+	if _, ok := _c.mutation.TicketUpdates(); !ok {
+		v := project.DefaultTicketUpdates
+		_c.mutation.SetTicketUpdates(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := project.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -295,6 +313,10 @@ func (_c *ProjectCreate) createSpec() (*Project, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)
 		_node.VaultFolder = &value
+	}
+	if value, ok := _c.mutation.TicketUpdates(); ok {
+		_spec.SetField(project.FieldTicketUpdates, field.TypeString, value)
+		_node.TicketUpdates = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(project.FieldCreatedAt, field.TypeTime, value)
@@ -501,6 +523,24 @@ func (u *ProjectUpsert) UpdateVaultFolder() *ProjectUpsert {
 // ClearVaultFolder clears the value of the "vault_folder" field.
 func (u *ProjectUpsert) ClearVaultFolder() *ProjectUpsert {
 	u.SetNull(project.FieldVaultFolder)
+	return u
+}
+
+// SetTicketUpdates sets the "ticket_updates" field.
+func (u *ProjectUpsert) SetTicketUpdates(v string) *ProjectUpsert {
+	u.Set(project.FieldTicketUpdates, v)
+	return u
+}
+
+// UpdateTicketUpdates sets the "ticket_updates" field to the value that was provided on create.
+func (u *ProjectUpsert) UpdateTicketUpdates() *ProjectUpsert {
+	u.SetExcluded(project.FieldTicketUpdates)
+	return u
+}
+
+// ClearTicketUpdates clears the value of the "ticket_updates" field.
+func (u *ProjectUpsert) ClearTicketUpdates() *ProjectUpsert {
+	u.SetNull(project.FieldTicketUpdates)
 	return u
 }
 
@@ -718,6 +758,27 @@ func (u *ProjectUpsertOne) UpdateVaultFolder() *ProjectUpsertOne {
 func (u *ProjectUpsertOne) ClearVaultFolder() *ProjectUpsertOne {
 	return u.Update(func(s *ProjectUpsert) {
 		s.ClearVaultFolder()
+	})
+}
+
+// SetTicketUpdates sets the "ticket_updates" field.
+func (u *ProjectUpsertOne) SetTicketUpdates(v string) *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetTicketUpdates(v)
+	})
+}
+
+// UpdateTicketUpdates sets the "ticket_updates" field to the value that was provided on create.
+func (u *ProjectUpsertOne) UpdateTicketUpdates() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateTicketUpdates()
+	})
+}
+
+// ClearTicketUpdates clears the value of the "ticket_updates" field.
+func (u *ProjectUpsertOne) ClearTicketUpdates() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearTicketUpdates()
 	})
 }
 
@@ -1104,6 +1165,27 @@ func (u *ProjectUpsertBulk) UpdateVaultFolder() *ProjectUpsertBulk {
 func (u *ProjectUpsertBulk) ClearVaultFolder() *ProjectUpsertBulk {
 	return u.Update(func(s *ProjectUpsert) {
 		s.ClearVaultFolder()
+	})
+}
+
+// SetTicketUpdates sets the "ticket_updates" field.
+func (u *ProjectUpsertBulk) SetTicketUpdates(v string) *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetTicketUpdates(v)
+	})
+}
+
+// UpdateTicketUpdates sets the "ticket_updates" field to the value that was provided on create.
+func (u *ProjectUpsertBulk) UpdateTicketUpdates() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateTicketUpdates()
+	})
+}
+
+// ClearTicketUpdates clears the value of the "ticket_updates" field.
+func (u *ProjectUpsertBulk) ClearTicketUpdates() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearTicketUpdates()
 	})
 }
 
