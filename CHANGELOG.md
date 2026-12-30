@@ -138,6 +138,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Fixed
 
+- The MCP tool `refine_task` uses the spawner and the model set for the concept stage, like the refinement chat. It always ran the plain `claude` command with its own default model.
+- **`refine_task` no longer runs into the time limit of the MCP client.** It answers after 30 seconds at the latest; a refinement that takes longer goes on, and the answer says how to fetch the result (`get_refine_status`, then `get_refine_draft`). A task that has left the backlog can no longer be refined, and a spec cannot be approved while its refinement is still running.
 - **A specification can be approved only once.** Approving it again, in Kontor or with the MCP tool `approve_spec`, put a task that was already further along back to *ready* and could start a second planning run. Now only a task in the backlog can be approved, also when two approvals arrive at the same moment. A refused approval says why, for example that the source branch is taken, instead of *confirmed but could not fetch updated task*.
 - **An agent can no longer give itself a mailbox through a schedule.** Without a login, attaching an MCP application to a routine, or to every run, now needs a [paired browser](docs/guides/security.md#attaching-an-application). Scripts that did it over HTTP get `401`; routines that already have one keep working.
 - A tool call to an MCP application no longer waits five seconds for a server that keeps running after its input is closed, such as `imap-mcp-server`; one second is enough.
@@ -238,6 +240,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A web link in a message, a note or a plan opens outside Kontor instead of replacing it.
 - Links that open a new window (pull requests, issues, claude.ai, *Open in editor*) work in the macOS app. They did nothing; now your default browser or editor opens them.
 - Notifications from the macOS app show Kontor's name and icon instead of the Script Editor's, and a click opens Kontor at what it is about. macOS asks for permission when the first one is sent.
+- The GitHub and Microsoft login plugins start again when Kontor starts them. Kontor kept the secret from them that they need to create a login. It now passes `DASHBOARD_AUTH_PLUGIN_SECRET` (or `KONTOR_AUTH_PLUGIN_SECRET`) to a plugin that declares `auth_provider` and lists the variable, and to no other. Such a plugin can log in as any user, so read a plugin's `plugin.json` before you turn it on.
 - Grants on tools of MCP applications show `spawn` instead of `none` as enforcement, in Settings and in `kontor grants list`, and `kontor grants add` no longer warns that nothing reads them. They always took effect.
 - **The guides describe plugins and grants as they work.** Turning a plugin on takes effect at once, grants can be managed in Settings and over HTTP, and `contract` and `name` are required in `plugin.json`. The plugin guide now has a setup for the GitHub and Microsoft login plugins that works, and says how to get back in when one of them keeps the server from starting.
 - A release no longer fails to appear without a word when GitHub has no macOS runner for the CI run on `main`: the version is tagged anyway, and any other red CI job now fails the Tag workflow with the reason.

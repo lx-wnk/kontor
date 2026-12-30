@@ -571,3 +571,14 @@ func TestConfirm_RecordsSpecApprovedAuditEvent(t *testing.T) {
 	require.Equal(t, "task:t1", evt.target)
 	require.Equal(t, "ui", evt.metadata["source"])
 }
+
+func TestSubmitTurn_RejectsATaskThatLeftTheBacklog(t *testing.T) {
+	task := defaultTask(t, "task-1")
+	task.CurrentStage = "implementation"
+	turns := &fakeTurnRepo{}
+	r := makeRouter(turns, newFakeTaskRepo(task), noopSpawner)
+	rr := httptest.NewRecorder()
+	r.ServeHTTP(rr, withAuth(t, httptest.NewRequest(http.MethodPost, "/api/refine/task-1/turn", strings.NewReader(`{"message":"go"}`))))
+	require.Equal(t, http.StatusConflict, rr.Code, rr.Body.String())
+	require.Empty(t, turns.turns)
+}
