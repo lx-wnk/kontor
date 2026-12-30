@@ -202,6 +202,7 @@ POST /api/spawners/{id}/default
 POST /api/tasks
 POST /api/tasks/{id}/advance
 POST /api/tasks/{id}/analyze
+POST /api/tasks/{id}/applications
 POST /api/tasks/{id}/approve-all-pending
 POST /api/tasks/{id}/cancel
 POST /api/tasks/{id}/complete

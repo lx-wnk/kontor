@@ -305,6 +305,7 @@ func bypassSkip(method, pattern string) bool {
 		pattern == "/api/capabilities/decisions/respond",
 		method == http.MethodPost && (pattern == "/api/tasks/{id}/merge" ||
 			pattern == "/api/tasks/{id}/pull-request" || pattern == "/api/tasks/{id}/discard" ||
+			pattern == "/api/tasks/{id}/applications" ||
 			pattern == "/api/outbound-mail/{id}/approve" || pattern == "/api/outbound-mail/{id}/reject"): // a paired browser only, see TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts
 		return true
 	case method == http.MethodDelete && pattern == "/api/me": // account deletion disabled in bypass mode (by design)
@@ -509,7 +510,7 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 		"another Origin": {func(r *http.Request) { paired(r); r.Header.Set("Origin", "http://127.0.0.1:4444") }, http.StatusForbidden},
 	}
 	mailPaths := []string{"/api/outbound-mail/x/approve", "/api/outbound-mail/x/reject"}
-	for _, path := range slices.Concat([]string{"/api/hooks/permission/respond", "/api/capabilities/decisions/respond"}, landingPaths, mailPaths) {
+	for _, path := range slices.Concat([]string{"/api/hooks/permission/respond", "/api/capabilities/decisions/respond"}, landingPaths, mailPaths, []string{applicationsPath}) {
 		for name, tc := range refused {
 			if got := send(router, http.MethodPost, path, allow, tc.edit).Code; got != tc.want {
 				t.Errorf("%s with %s = %d, want %d", path, name, got, tc.want)
@@ -532,6 +533,11 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 			t.Errorf("%s paired = %d, want the handler's 404", path, got)
 		}
 	}
+	const attach = `{"applications":["res-mail"]}`
+	attaching := func(r *http.Request) { r.Header.Set(pairing.ProofHeader, proof(r.URL.Path, attach)) }
+	if got := send(router, http.MethodPost, applicationsPath, attach, attaching).Code; got != http.StatusNotFound {
+		t.Errorf("%s paired = %d, want the handler's 404", applicationsPath, got)
+	}
 	// Asking an agent for more is no different from starting a task, which needs no pairing either.
 	if got := send(router, http.MethodPost, "/api/tasks/x/follow-up", `{"message":"more"}`, nil).Code; got == http.StatusUnauthorized {
 		t.Error("a follow-up must not need a paired browser")
@@ -539,6 +545,8 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 }
 
 var landingPaths = []string{"/api/tasks/x/merge", "/api/tasks/x/pull-request", "/api/tasks/x/discard"}
+
+const applicationsPath = "/api/tasks/x/applications"
 
 // With a login the session proves the human, and no pairing is asked for.
 func TestLandingRoutes_ALoginIsEnough(t *testing.T) {

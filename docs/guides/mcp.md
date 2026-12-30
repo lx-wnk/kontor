@@ -146,7 +146,7 @@ attribute it to.
 
 ## MCP applications
 
-An MCP server the dashboard knows is an *application*. The dashboard holds the server definition and its secrets, a pipeline run gets an application only when its routine attaches it, and grants decide which of its tools an agent may call.
+An MCP server the dashboard knows is an *application*. The dashboard holds the server definition and its secrets, a pipeline run gets an application only when its routine or a person attaches it, and grants decide which of its tools an agent may call.
 
 ### Add a server
 
@@ -159,7 +159,7 @@ An MCP server the dashboard knows is an *application*. The dashboard holds the s
 
 The same over HTTP: `POST /api/applications` with `{"name": "mail", "command": "npx", "args": ["-y", "imap-mcp-server"], "env": {"IMAP_HOST": "imap.example.com"}}`. Editing a definition is `PATCH /api/applications/{resourceId}` with `{"entry": {...}}` — it replaces the fields the app knows (`type`, `command`, `args`, `url`, `env`) and keeps any other key the entry carries, so a definition imported from Claude's config does not lose what the CLI wrote there.
 
-**Removing** a server (`DELETE /api/applications/{resourceId}`) revokes the grants on its tools, deletes its secrets and drops the definition. It also stops a running setup and removes the application's home directory with everything the server stored there. If it was mirrored into `~/.claude.json`, that entry goes with it; a server the app never mirrored stays in the file and is then offered as found. It is refused with `409` while a routine still attaches it, and the message names those routines. The registry row stays behind as `orphaned` so grants anchored to it still resolve.
+**Removing** a server (`DELETE /api/applications/{resourceId}`) revokes the grants on its tools, deletes its secrets and drops the definition. It also stops a running setup and removes the application's home directory with everything the server stored there. If it was mirrored into `~/.claude.json`, that entry goes with it; a server the app never mirrored stays in the file and is then offered as found. It is refused with `409` while a routine or an open task you created still attaches it, and the message names them. The registry row stays behind as `orphaned` so grants anchored to it still resolve.
 
 ### Servers registered with Claude Code
 
@@ -183,22 +183,24 @@ Export is also unavailable for an application that runs in [its own home](#setti
 
 ### Which runs get a server
 
-A run receives the dashboard's own servers, every application marked **Attach to every run**, and the applications of the routine that created its task — nothing else from `~/.claude.json`.
+A run receives the dashboard's own servers, every application marked **Attach to every run**, and the applications of its task — nothing else from `~/.claude.json`.
 
 - Servers that already existed when applications were introduced are marked **Attach to every run**, so existing setups keep working. Servers added later start unattached. Change it per application in Settings → Integrations → Applications.
 - To attach an application to a routine, tick it under **Applications** in the routine form (**Build → Schedules**), or send `applications` — a list of application resource ids — with `POST` or `PATCH /api/schedules`. An unknown id is rejected with `400`.
-- The scheduler copies the routine's list onto every task it creates. The task API does not accept `applications`; a task gets applications only from its routine.
+- The scheduler copies the routine's list onto every task it creates.
+- To give a single task an application, such as a mailbox, tick it under **Applications** in the *New task* form or later in the task's **Details**. A change applies from the next stage that starts; the refinement chat never gets applications.
+- **Only a [paired browser](security.md#giving-a-task-an-application) or a login can do that**, with `POST /api/tasks/{id}/applications` and `{"applications": ["<resource id>", …]}`, which replaces the list. Creating or editing a task, over HTTP or MCP, cannot set the list. An unknown id is rejected with `400`.
 - An application can be limited to chosen spawners, so a run reaches it only through a spawner on its list. See [Limiting an application to spawners](#limiting-an-application-to-spawners); it can be limited to [projects](#limiting-an-application-to-projects) the same way.
 
 ### Limiting an application to spawners
 
 **An application with a list of allowed spawners reaches only those spawners.** The list is empty by default, which means unrestricted, so existing applications behave as before. Use it to keep a mailbox from reaching the wrong Claude account: a spawner is what selects the account, through its `CLAUDE_CONFIG_DIR` (or `~/.claude` when it sets none).
 
-In **Settings → Integrations → Applications**, each application has an **Allowed spawners** checklist of the Claude spawners, labelled `<name> (<CLAUDE_CONFIG_DIR or ~/.claude>)`. None ticked means any spawner. An application using the `imap-mcp-server` preset with an empty list shows the warning `Any spawner can read this mailbox.` The routine form shows `Limited to: <names>` under each restricted application.
+In **Settings → Integrations → Applications**, each application has an **Allowed spawners** checklist of the Claude spawners, labelled `<name> (<CLAUDE_CONFIG_DIR or ~/.claude>)`. None ticked means any spawner. An application using the `imap-mcp-server` preset with an empty list shows the warning `Any spawner can read this mailbox.` The routine form and the task show `Limited to: <names>` under each restricted application.
 
 The same over HTTP: `PATCH /api/applications/{resourceId}` with `{"allowedSpawners": ["<spawner id>", …]}`; `[]` lifts the limit. A spawner ID that is not already stored and names no spawner is refused with `400` and `allowedSpawners: unknown spawner <id>`. Only Claude spawners can be listed: a new ID of a spawner that does not run Claude is refused with `400` and `allowedSpawners: spawner <id> does not run Claude`. The checklist is disabled while the application is exported (see above) and while a change is being saved.
 
-- **The check runs per stage, against that stage's resolved spawner.** An application attached to the routine explicitly and not allowed for the stage's spawner **fails the stage run before the agent starts**, with a reason beginning `MCP applications: application "<name>" is not allowed for spawner "<spawner>" (stage <stage>)`. An application reached only through **Attach to every run** is skipped for that run instead, and the skip is logged. A stage whose spawner cannot be resolved counts as not allowed.
+- **The check runs per stage, against that stage's resolved spawner.** An application attached to the routine or the task explicitly and not allowed for the stage's spawner **fails the stage run before the agent starts**, with a reason beginning `MCP applications: application "<name>" is not allowed for spawner "<spawner>" (stage <stage>)`. An application reached only through **Attach to every run** is skipped for that run instead, and the skip is logged. A stage whose spawner cannot be resolved counts as not allowed.
 - **Stages on a non-Claude spawner never receive applications.** Only the native Claude path attaches them, so such a stage is skipped by the up-front check below instead of failing it.
 - **A task does not spend early stages first.** Whenever a fresh agent-stage run is about to start — the first start and every retry — the spawners of the remaining agent stages are resolved too, and the run fails right away if a later stage would be refused.
 - **A deleted spawner stays on the list.** An ID already stored is still accepted after its spawner is deleted, and Settings shows it as `Removed spawner (<first 8 characters of the id>)`; untick it to remove it. It is never pruned silently, because an emptied list would mean unrestricted. A list whose IDs all belong to deleted spawners admits no spawner.
@@ -208,8 +210,8 @@ The same over HTTP: `PATCH /api/applications/{resourceId}` with `{"allowedSpawne
 
 An application can also be limited to projects, with the **Allowed projects** checklist or `{"allowedProjects": ["<project id>", …]}` on the same `PATCH`. Empty means every project. Both limits apply together: a run needs an allowed spawner and an allowed project.
 
-- **A task without a project never reaches an application that is limited to projects.** Give the routine a **Project** in its form; its tasks get it.
-- A run that may not use an application its routine attaches fails before the agent starts; one attached to every run is skipped. Export to `~/.claude.json` is refused while the list is set.
+- **A task without a project never reaches an application that is limited to projects.** Give the task a project, or the routine a **Project** in its form; its tasks get it.
+- A run that may not use an application its task attaches fails before the agent starts; one attached to every run is skipped. Export to `~/.claude.json` is refused while the list is set.
 - `request_send` checks the project again, so an agent whose run started before you set the limit cannot ask for a mail any more. A mail that already waits stays yours to send or reject.
 - **This guards against mistakes, not against an agent that may create work.** A token with `tasks:write` can create a routine in any project.
 
