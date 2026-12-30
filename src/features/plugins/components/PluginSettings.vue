@@ -119,7 +119,7 @@ async function handleUpdate(id: string) {
       Sidecar plugins loaded from
       <code class="font-mono bg-raised px-1 rounded text-[0.6875rem]">plugin_dir</code>. Add plugins by placing a
       <code class="font-mono bg-raised px-1 rounded text-[0.6875rem]">plugin.json</code> + binary in a directory of its own there, named like the plugin's id; no restart needed. A new plugin stays off until you enable it.
-      Set <code class="font-mono bg-raised px-1 rounded text-[0.6875rem]">DASHBOARD_PLUGIN_DIR</code> to enable.
+      Set <code class="font-mono bg-raised px-1 rounded text-[0.6875rem]">KONTOR_PLUGIN_DIR</code> to enable.
     </p>
 
     <div
@@ -152,7 +152,7 @@ async function handleUpdate(id: string) {
     <div v-else-if="plugins.length === 0 && !error" class="text-xs text-fg-mute italic space-y-1">
       <p>No plugins loaded.</p>
       <p>
-        Set <code class="font-mono bg-raised px-1 rounded">DASHBOARD_PLUGIN_DIR</code>
+        Set <code class="font-mono bg-raised px-1 rounded">KONTOR_PLUGIN_DIR</code>
         to a directory containing plugin subdirectories, each with a
         <code class="font-mono bg-raised px-1 rounded">plugin.json</code> manifest.
       </p>

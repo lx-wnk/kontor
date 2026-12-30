@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/stretchr/testify/require"
 )
@@ -374,4 +375,37 @@ func TestStageRunRepo_Update_WaitReasonFollowsStatusWrites(t *testing.T) {
 	run, err = sr.Update(ctx, run.ID, repo.UpdateStageRunInput{Status: &done})
 	require.NoError(t, err)
 	require.Nil(t, run.WaitReason, "a status write without a reason must clear the previous one")
+}
+
+func TestStageRunRepo_ListsRunsInTheOrderTheyStarted(t *testing.T) {
+	client := openDB(t)
+	ctx := context.Background()
+	sr := repo.NewStageRunRepo(client)
+	taskID := createTask(t, repo.NewTaskRepo(client), "sr-order")
+
+	// A failed project check repeats the implementation before the first review.
+	var want []string
+	for _, in := range []repo.CreateStageRunInput{
+		{Stage: "implementation", Iteration: 0},
+		{Stage: "implementation", Iteration: 1},
+		{Stage: "self_review", Iteration: 0},
+	} {
+		in.TaskID = taskID
+		run, err := sr.Create(ctx, in)
+		require.NoError(t, err)
+		want = append(want, run.ID)
+	}
+	ids := func(runs []*ent.StageRun) (out []string) {
+		for _, r := range runs {
+			out = append(out, r.ID)
+		}
+		return out
+	}
+
+	runs, err := sr.ListForTask(ctx, taskID)
+	require.NoError(t, err)
+	require.Equal(t, want, ids(runs))
+	byTask, err := sr.ListStageRunsByTaskIDs(ctx, []string{taskID})
+	require.NoError(t, err)
+	require.Equal(t, want, ids(byTask[taskID]))
 }
