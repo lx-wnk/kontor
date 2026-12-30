@@ -35,7 +35,7 @@ Key fields — see the schema for the full reference:
 | `capabilities` | `auth_provider`, `route_extension`, or `ui_extension`. |
 | `addr`         | `127.0.0.1:<port>` the plugin listens on. |
 | `command`      | Executable to spawn. Omit if the process is already running. |
-| `env`          | Env var names to forward from the dashboard process. Kontor's own secrets are never forwarded. |
+| `env`          | Env var names to forward from the dashboard process. Kontor's own secrets are never forwarded, except the auth plugin secret to an `auth_provider` plugin. |
 | `settings`     | User-configurable fields — `[{ "key", "type", "label", "secret" }]`. |
 | `lifecycle`    | Optional HTTP paths for lifecycle hooks (see below). |
 

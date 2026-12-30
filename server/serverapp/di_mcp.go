@@ -16,6 +16,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/refine"
 	"github.com/lx-wnk/kontor/server/internal/scheduler"
+	"github.com/lx-wnk/kontor/server/internal/services"
 	"github.com/lx-wnk/kontor/server/internal/sse"
 )
 
@@ -38,6 +39,7 @@ func provideMCPHandler(
 	tb *sse.TaskBroadcaster,
 	pb *sse.ProjectBroadcaster,
 	refineRunner *refine.Runner,
+	resolveConceptSpawner func(ctx context.Context, taskID string) (*ent.Spawner, services.SpawnerSource, error),
 	memRepo repo.MemoryRepo,
 	memRetriever *memory.Retriever,
 	grantUsageRepo repo.GrantUsageRepo,
@@ -107,10 +109,11 @@ func provideMCPHandler(
 		ApiKeyRepo: apiKeyRepo,
 	})
 	mcptools.RegisterRefineTools(registry, mcptools.RefineDeps{
-		Turns:     turnsRepo,
-		Tasks:     taskRepo,
-		StageRuns: srRepo,
-		Runner:    refineRunner,
+		Turns:          turnsRepo,
+		Tasks:          taskRepo,
+		StageRuns:      srRepo,
+		Runner:         refineRunner,
+		ResolveSpawner: resolveConceptSpawner,
 		Advance: func(ctx context.Context, taskID string) error {
 			_, err := orch.ProgressTask(ctx, taskID, nil)
 			return err
