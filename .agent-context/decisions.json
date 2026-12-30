@@ -271,5 +271,14 @@
     "context": "The Zentrale should show the day's appointments from iCloud, Google, Outlook and others. The macOS calendar already holds most of them, but only the desktop app can read it, and it may lose Microsoft 365 when Microsoft shuts down EWS.",
     "decision": "Two read-only sources: EventKit in the desktop app, and iCal links in every installation. OAuth with Microsoft and Google was rejected for now: both need a registered app and often the consent of an IT department. Appointments are never stored, and agents get no tool for them, because an invitation is text from outside. The links are one secret setting, not rows of their own.",
     "consequences": "Outlook works only where publishing is allowed, and a link can lag hours behind. Writing or answering invitations needs a provider API or EventKit. Access for agents has to come with connection limits like those of mail."
+  },
+  {
+    "id": "ADR-0036",
+    "title": "Later versions wait on prep branches",
+    "status": "accepted",
+    "date": "2026-12-29",
+    "context": "main is the only trunk and a release ships everything on it, so finished work for 0.5.0 and later would have landed in the 0.4.0 candidates.",
+    "decision": "One branch prep/X.Y.Z per later version, each containing the version before it. Changes move up by merge commit, and a version reaches main as one squashed pull request. Changelog entries wait in a section of their own above [Unreleased]. The steps are in CONTRIBUTING.md.",
+    "consequences": "The history of main shows a prepared version as one commit; its pull requests stay visible on GitHub. After each such release the next prep branch has to record main with an ours merge, or Git reports conflicts for changes it already has."
   }
 ]
