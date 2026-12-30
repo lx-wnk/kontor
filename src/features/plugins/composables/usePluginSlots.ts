@@ -23,7 +23,7 @@ let pluginListCache: Promise<PluginInfo[]> | null = null
 const manifestCache = new Map<string, Promise<UiManifest | null>>()
 const moduleCache = new Map<string, Promise<SlotAddonModule>>()
 
-/** Clear all memo caches. Test-only: keeps cases deterministic. */
+/** Clear all memo caches, so the next slot to render sees a plugin enabled since. */
 export function resetSlotCaches(): void {
   pluginListCache = null
   manifestCache.clear()

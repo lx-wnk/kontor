@@ -283,6 +283,15 @@
   },
   {
     "id": "ADR-0037",
+    "title": "The admin role gates what runs here and what agents may do, and only with a login",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Nothing granted is_admin, so its gate had been removed and every signed-in user could write spawners, settings and grants (#427).",
+    "decision": "The oldest user is appointed when nobody holds the role, at start and at sign-in; admins and the CLI change it later. The role is read from the database per request. Reads stay open. Settings are closed per key unless the definition says AnyUser. With auth.mode=none the single local user counts as admin: denying would lock a default installation out of its own settings.",
+    "consequences": "Under auth.mode=none there is still no boundary between Kontor and another local process. With a login the role guards against mistakes and curiosity, not against a user who starts an agent with Bash."
+  },
+  {
+    "id": "ADR-0038",
     "title": "A Jira connection keeps address, token and limits in one encrypted row",
     "status": "accepted",
     "date": "2026-12-30",

@@ -176,6 +176,18 @@ kontor grants capabilities                                                      
 
 It opens the same database as the settings CLI, see the resolution order above.
 
+### Users CLI
+
+The `kontor users` CLI manages who holds the [admin role](security.md#the-admin-role), directly in the SQLite database and without a running server. A running server sees the change at once.
+
+```bash
+kontor users list                    # everyone who has signed in, oldest first
+kontor users grant-admin <login>     # give a user the admin role
+kontor users revoke-admin <login>    # take it; refused for the only admin
+```
+
+It opens the same database as the settings CLI, see the resolution order above.
+
 ### Plugin CLI / lockout recovery
 
 The `kontor plugins` CLI also operates directly on the SQLite database — no HTTP, no auth gate, no running server required.
@@ -315,14 +327,15 @@ Each routine also carries a **run mode**, stored on the routine itself rather th
 
 ## Plugin lifecycle
 
-Plugins are discovered from `KONTOR_PLUGIN_DIR` and tracked in the database `plugin`
+Plugins are discovered from `KONTOR_PLUGIN_DIR` at startup, when the plugin settings open and
+on `POST /api/plugins/discover`, and tracked in the database `plugin`
 table, which is the source of truth for each plugin's state. The legacy `plugins.enabled`
 runtime setting is **superseded** by this table; on first boot the server migrates any
 existing `plugins.enabled` value into it automatically.
 
 ### Manifest (`plugin.json`)
 
-`contract` (currently `1`), `id` and `name` are required; at startup the server refuses a
+`contract` (currently `1`), `id` and `name` are required; the server refuses to start a
 plugin without them. Alongside `version`, `capabilities`, `addr`, `command` and `env`, a
 manifest may declare two optional sections. See the [plugin guide](../plugin-guide.md) for
 every field.
@@ -345,9 +358,8 @@ A plugin moves through three states, persisted in the `plugin` table:
 
 Activating takes effect at once: the server starts the plugin's process (if it has a
 `command`), waits for its health check, runs the `activate` hook, and from then on serves its
-routes under `/api/plugins/{id}/proxy/*`. UI slots load with the next page load. Deactivating
-stops the process, and the routes answer `503`. Two things need a restart: `auth_provider`
-plugins, and finding a plugin that was added to the directory while the server runs.
+routes under `/api/plugins/{id}/proxy/*`. UI slots load the next time they render. Deactivating
+stops the process, and the routes answer `503`. Only `auth_provider` plugins need a restart.
 
 ### Lifecycle API
 
@@ -357,6 +369,7 @@ addresses, commands, and secrets are never returned to the client.
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/plugins` | List plugins with `state`, `healthy`, `updateAvailable`, capabilities, and `hasSettings` |
+| `POST /api/plugins/discover` | Scan the plugin directory again; returns the list. Starts nothing |
 | `POST /api/plugins/{id}/install` | `discovered` → `inactive` |
 | `POST /api/plugins/{id}/activate` | `inactive` → `active`; installs a `discovered` plugin first |
 | `POST /api/plugins/{id}/deactivate` | `active` → `inactive` |

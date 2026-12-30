@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import AppButton from '@/components/ui/AppButton.vue'
 import { useServerReconnect } from '@/composables/useServerReconnect'
 import { toast } from '@/composables/useToast'
+import { useUser } from '@/composables/useUser'
 import PluginSettingsForm from '@/features/plugins/components/PluginSettingsForm.vue'
 import PluginSlot from '@/features/plugins/components/PluginSlot.vue'
 import { usePluginSettings } from '@/features/plugins/composables/usePluginSettings'
 import { errorMessage } from '@/utils/errorMessage'
 
-const { plugins, loading, setActive, getSettings, putSettings, update } = usePluginSettings()
+const { plugins, loading, error, refetch, setActive, getSettings, putSettings, update } = usePluginSettings()
+const { isAdmin } = useUser()
 const { triggerRestart } = useServerReconnect()
 const saving = ref<string | null>(null)
+const searching = ref(false)
 const expanded = ref<string | null>(null)
 
 function isBootWired(caps: string[]) {
@@ -75,6 +79,17 @@ async function handleToggle(id: string, next: boolean) {
   }
 }
 
+async function lookForPlugins() {
+  searching.value = true
+  const known = new Set(plugins.value.map(p => p.id))
+  await refetch()
+  searching.value = false
+  if (error.value)
+    return
+  const found = plugins.value.filter(p => !known.has(p.id)).map(p => p.id)
+  showNotice('success', found.length ? `Found ${found.join(', ')}` : 'No new plugins found')
+}
+
 async function handleUpdate(id: string) {
   saving.value = id
   try {
@@ -92,13 +107,18 @@ async function handleUpdate(id: string) {
 
 <template>
   <div class="space-y-4">
-    <h3 class="text-sm font-semibold text-fg-soft">
-      Loaded Plugins
-    </h3>
+    <div class="flex items-center justify-between gap-4">
+      <h3 class="text-sm font-semibold text-fg-soft">
+        Available plugins
+      </h3>
+      <AppButton v-if="isAdmin" size="sm" data-action="look-for-plugins" :disabled="loading || searching" @click="lookForPlugins">
+        {{ searching ? 'Looking…' : 'Look for new plugins' }}
+      </AppButton>
+    </div>
     <p class="text-xs text-fg-mute">
       Sidecar plugins loaded from
       <code class="font-mono bg-raised px-1 rounded text-[0.6875rem]">plugin_dir</code>. Add plugins by placing a
-      <code class="font-mono bg-raised px-1 rounded text-[0.6875rem]">plugin.json</code> + binary in the configured directory and restarting the server.
+      <code class="font-mono bg-raised px-1 rounded text-[0.6875rem]">plugin.json</code> + binary in a directory of its own there, named like the plugin's id; no restart needed. A new plugin stays off until you enable it.
       Set <code class="font-mono bg-raised px-1 rounded text-[0.6875rem]">DASHBOARD_PLUGIN_DIR</code> to enable.
     </p>
 
@@ -122,10 +142,14 @@ async function handleUpdate(id: string) {
       </button>
     </div>
 
+    <p v-if="error" role="alert" class="text-xs text-danger-text">
+      {{ error }}
+    </p>
+
     <div v-if="loading" class="text-xs text-slate-400" role="status" aria-live="polite">
       Loading plugins…
     </div>
-    <div v-else-if="plugins.length === 0" class="text-xs text-slate-400 italic space-y-1">
+    <div v-else-if="plugins.length === 0 && !error" class="text-xs text-slate-400 italic space-y-1">
       <p>No plugins loaded.</p>
       <p>
         Set <code class="font-mono bg-raised px-1 rounded">DASHBOARD_PLUGIN_DIR</code>
