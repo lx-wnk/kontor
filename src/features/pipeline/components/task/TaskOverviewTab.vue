@@ -53,12 +53,12 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
     />
 
     <div v-if="latestStageRun && showsRun" class="rounded-md border border-line bg-app px-3.5 py-3">
-      <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute font-semibold mb-2">
+      <div class="text-[0.6875rem] uppercase tracking-[0.5px] text-fg-mute font-semibold mb-2">
         Latest run
       </div>
       <div class="flex items-center gap-2 flex-wrap mb-2">
-        <span class="font-mono text-[0.625rem] uppercase bg-raised text-fg-mute px-2 py-0.5 rounded font-semibold">{{ STAGE_LABELS[latestStageRun.stage as PipelineStage] ?? latestStageRun.stage }}</span>
-        <span class="text-[0.625rem] text-fg-mute font-mono">iter {{ latestStageRun.iteration }}</span>
+        <span class="font-mono text-[0.6875rem] uppercase bg-raised text-fg-mute px-2 py-0.5 rounded font-semibold">{{ STAGE_LABELS[latestStageRun.stage as PipelineStage] ?? latestStageRun.stage }}</span>
+        <span class="text-[0.6875rem] text-fg-mute font-mono">iter {{ latestStageRun.iteration }}</span>
         <AppChip :tone="runStatusTone(latestStageRun.status)" mono uppercase class="ml-auto">
           {{ runStatusLabel(latestStageRun.status) }}
         </AppChip>
@@ -82,14 +82,14 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
         </div>
 
         <div v-if="latestRunAgentMessage" class="mt-2">
-          <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
+          <div class="text-[0.6875rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
             Agent output
           </div>
           <pre class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[300px] overflow-y-auto text-fg-mute leading-relaxed">{{ latestRunAgentMessage }}</pre>
         </div>
 
         <div v-else-if="sessionAgentText || sessionAgentTextLoading" class="mt-2">
-          <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
+          <div class="text-[0.6875rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
             Agent output
           </div>
           <div v-if="sessionAgentTextLoading" class="text-[0.6875rem] text-fg-mute animate-pulse">
@@ -113,7 +113,11 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
 
     <ProjectCheckResult v-if="checkedRun" :run="checkedRun" class="rounded-md border border-line bg-app px-3.5 py-3" />
 
-    <div>
+    <p v-if="!task.description && !spec && !plan && !latestStageRun" class="small muted" data-testid="overview-empty">
+      This task has only a title so far.
+    </p>
+
+    <div v-else>
       <TaskSection v-if="task.description" :key="`request-${task.id}`" title="What was asked" open class="first:border-t-0">
         <p class="whitespace-pre-wrap break-words text-[0.8125rem] leading-relaxed text-fg-soft">
           {{ task.description }}
@@ -122,13 +126,13 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
       <TaskSection v-if="spec || plan" :key="`concept-${task.id}`" title="Spec and plan" :open="task.currentStage === 'backlog'" data-testid="concept-viewer">
         <div class="flex flex-col gap-2">
           <div v-if="spec">
-            <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
+            <div class="text-[0.6875rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
               Spec
             </div>
             <pre class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[300px] overflow-y-auto text-fg leading-relaxed">{{ spec }}</pre>
           </div>
           <div v-if="plan">
-            <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
+            <div class="text-[0.6875rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
               Plan
             </div>
             <pre class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[300px] overflow-y-auto text-fg leading-relaxed">{{ plan }}</pre>

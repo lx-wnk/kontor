@@ -42,13 +42,12 @@ async function handleToggle(id: string, next: boolean) {
         v-for="p in providers"
         :key="p.id"
         class="flex items-center justify-between gap-3 px-3 py-2.5"
-        :class="{ 'opacity-50': !p.enabled }"
       >
         <div>
-          <p class="font-medium text-fg">
+          <p class="font-medium" :class="p.enabled ? 'text-fg' : 'text-fg-mute'">
             {{ p.displayName }}
           </p>
-          <p v-if="!p.configDirPresent" class="text-fg-faint text-[0.625rem] mt-0.5">
+          <p v-if="!p.configDirPresent" class="text-fg-faint text-[0.6875rem] mt-0.5">
             Config dir not found — start the agent once.
           </p>
         </div>
@@ -57,16 +56,10 @@ async function handleToggle(id: string, next: boolean) {
           role="switch"
           :aria-checked="p.enabled"
           :aria-label="`Monitor ${p.displayName} sessions`"
-          class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 disabled:cursor-not-allowed"
-          :class="p.enabled ? 'bg-accent' : 'bg-line-strong'"
+          class="k-toggle"
           :disabled="saving === p.id"
           @click="handleToggle(p.id, !p.enabled)"
-        >
-          <span
-            class="pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform"
-            :class="p.enabled ? 'translate-x-5' : 'translate-x-0'"
-          />
-        </button>
+        />
       </li>
     </ul>
   </div>

@@ -135,9 +135,9 @@ const places = computed(() => [
       Loading…
     </p>
     <template v-else-if="!settingsError">
-      <h4 class="text-sm font-semibold text-fg-soft">
+      <h3 class="text-sm font-semibold text-fg-soft">
         Tell me when
-      </h4>
+      </h3>
       <div v-for="key in EVENT_KEYS" :key="key" class="set-row">
         <div class="set-row__text">
           <span :id="`${key}-l`" class="k-field__label">{{ SETTING_LABELS[key].label }}</span>
@@ -155,9 +155,9 @@ const places = computed(() => [
         />
       </div>
 
-      <h4 class="text-sm font-semibold text-fg-soft">
+      <h3 class="text-sm font-semibold text-fg-soft">
         Where
-      </h4>
+      </h3>
       <div v-for="p in places" :key="p.channel" class="flex flex-col gap-2" :data-testid="`notify-place-${p.channel}`">
         <div class="set-row">
           <div class="set-row__text">

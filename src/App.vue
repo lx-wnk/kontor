@@ -15,6 +15,7 @@ import PageLoadError from './components/shell/PageLoadError.vue'
 import SkeletonCard from './components/shell/SkeletonCard.vue'
 import SpotlightSearch from './components/SpotlightSearch.vue'
 import ToastHost from './components/ToastHost.vue'
+import AppIcon from './components/ui/AppIcon.vue'
 import AppModal from './components/ui/AppModal.vue'
 import AppModalHeader from './components/ui/AppModalHeader.vue'
 import { fleetFocusKey, noteFocusPath } from './composables/crossLinks'
@@ -596,10 +597,11 @@ onMounted(() => usageComposable.start())
               v-if="!settings && currentPageId !== null && !error && !workspaceChunkFailed && workspace.loaded.value && !workspace.locked.value && !workspace.editing.value"
               type="button"
               data-testid="workspace-edit-toggle"
-              class="h-8 shrink-0 whitespace-nowrap rounded-md border border-line-strong px-3 text-[0.78125rem] text-fg-soft"
+              class="k-btn k-btn--secondary shrink-0 max-[800px]:w-8 max-[800px]:px-0 max-[800px]:justify-center"
+              title="Edit layout"
               @click="enterEditLayout"
             >
-              Edit layout
+              <AppIcon name="pencil" class="min-[801px]:hidden" /><span class="max-[800px]:sr-only">Edit layout</span>
             </button>
           </template>
         </AppTopbar>
@@ -691,8 +693,8 @@ onMounted(() => usageComposable.start())
       @approved="showPlanReview = false; activePlanTask = null"
       @rejected="showPlanReview = false; activePlanTask = null"
     />
-    <AppModal :open="showBacklogForm" width="560px" @close="showBacklogForm = false">
-      <AppModalHeader title="New Task" @close="showBacklogForm = false" />
+    <AppModal :open="showBacklogForm" width="560px" labelled-by="new-task-title" @close="showBacklogForm = false">
+      <AppModalHeader id="new-task-title" title="New Task" @close="showBacklogForm = false" />
       <div class="flex-1 min-h-0 overflow-y-auto p-5">
         <BacklogForm :ticket="newTaskTicket" @created-and-refine="onCreateTaskAndRefine" />
       </div>

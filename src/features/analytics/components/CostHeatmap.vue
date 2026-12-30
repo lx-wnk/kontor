@@ -50,7 +50,7 @@ function cellLabel(dow: string, hourIdx: number, cost: number): string {
     <h3 class="text-sm font-semibold mb-3 text-fg-soft">
       Cost by Day & Hour
     </h3>
-    <div v-if="loading" class="text-sm text-slate-500">
+    <div v-if="loading" class="text-sm text-fg-mute">
       Loading heatmap…
     </div>
     <div v-else class="overflow-x-auto">
@@ -66,7 +66,7 @@ function cellLabel(dow: string, hourIdx: number, cost: number): string {
               v-for="h in HOUR_LABELS"
               :key="h"
               scope="col"
-              class="text-[0.5625rem] text-slate-400 text-center font-normal px-0"
+              class="text-[0.6875rem] text-fg-mute text-center font-normal px-0"
               style="width: 28px; min-width: 28px;"
             >
               {{ h.slice(0, 2) }}
@@ -77,7 +77,7 @@ function cellLabel(dow: string, hourIdx: number, cost: number): string {
           <tr v-for="(dow, dowIdx) in DOW_LABELS" :key="dow" class="mb-0.5">
             <th
               scope="row"
-              class="text-[0.6875rem] text-slate-500 text-right pr-2 font-normal"
+              class="text-[0.6875rem] text-fg-mute text-right pr-2 font-normal"
               style="width: 40px; min-width: 40px;"
             >
               {{ dow }}
@@ -99,7 +99,7 @@ function cellLabel(dow: string, hourIdx: number, cost: number): string {
           </tr>
         </tbody>
       </table>
-      <p class="text-[0.625rem] text-slate-400 mt-2">
+      <p class="text-[0.6875rem] text-fg-mute mt-2">
         Cell intensity proportional to total cost.
       </p>
     </div>

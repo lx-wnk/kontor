@@ -342,15 +342,9 @@ async function writeAppVersion(name: string) {
               :disabled="limited(app) || exportUnavailable(app)"
               :aria-describedby="exportDescribedBy(app)"
               :data-testid="`application-export-${app.resourceId}`"
-              class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 disabled:cursor-not-allowed"
-              :class="app.exportToClaude ? 'bg-accent' : 'bg-line-strong'"
+              class="k-toggle"
               @click="run(() => setExport(app.resourceId, !app.exportToClaude))"
-            >
-              <span
-                class="pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform"
-                :class="app.exportToClaude ? 'translate-x-5' : 'translate-x-0'"
-              />
-            </button>
+            />
           </label>
         </div>
       </div>
@@ -622,7 +616,7 @@ async function writeAppVersion(name: string) {
             >denied by default</span>
             <span
               v-else-if="tool.state === 'allowed'"
-              class="text-xs text-emerald-600"
+              class="text-xs text-success-text"
               :data-testid="`application-tool-state-allowed-${tool.name}`"
             >allowed</span>
             <span
@@ -667,7 +661,7 @@ async function writeAppVersion(name: string) {
         @submit.prevent="submitCreate"
       >
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Name</label>
+          <label class="k-field__label block mb-1">Name</label>
           <input v-model="newName" type="text" class="border border-line rounded px-2 py-1 bg-raised w-full" data-testid="application-add-name">
         </div>
         <ServerEntryFields v-model="newEntry" :testid="field => `application-add-${field}`" />

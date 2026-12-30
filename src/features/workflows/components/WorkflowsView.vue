@@ -123,8 +123,8 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
 
 <template>
   <div class="workflows-view">
-    <!-- Design panels: Discovered Sequences + Tool Frequency + Recent Run Waterfalls -->
-    <div class="p-4 border-b border-line grid gap-4" style="grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); align-items: start;">
+    <!-- Design panels: Discovered Sequences + Tool Frequency -->
+    <div class="p-4 border-b border-line grid gap-4" style="grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); align-items: start;">
       <!-- Discovered Sequences -->
       <AppCard class="p-4">
         <h3 class="text-sm font-semibold text-fg-soft mb-1">
@@ -175,7 +175,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
         </div>
       </AppCard>
 
-      <!-- Tool Frequency + Recent Run Waterfalls stacked -->
+      <!-- Tool Frequency -->
       <div class="flex flex-col gap-4">
         <!-- Tool Frequency -->
         <AppCard class="p-4">
@@ -215,31 +215,18 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
             </div>
           </div>
         </AppCard>
-
-        <!-- Recent Run Waterfalls -->
-        <AppCard class="px-4 pt-4 pb-1">
-          <h3 class="text-sm font-semibold text-fg-soft mb-1">
-            Recent Run Waterfalls
-          </h3>
-          <p class="text-xs text-fg-mute mb-3">
-            Wall-clock split by tool for the latest pipeline runs.
-          </p>
-          <p class="text-xs text-fg-mute pb-3">
-            No per-run timing data available from the current data source. Run timing is not yet exported by the backend.
-          </p>
-        </AppCard>
       </div>
     </div>
 
     <!-- Filter bar -->
     <div class="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line bg-card">
-      <label class="text-xs text-fg-mute flex items-center gap-1">
+      <label class="text-xs text-fg-mute flex items-center gap-1 min-w-0 max-w-full">
         Session
         <AppSelect
           :model-value="filters.sessionId ?? ''"
           :options="sessionOptions"
           size="compact"
-          class="w-[260px] max-w-[260px] truncate"
+          class="w-[260px] min-w-0 shrink"
           @update:model-value="onSessionSelect($event)"
         />
       </label>
@@ -248,7 +235,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
         <input
           v-model="filters.sessionId"
           type="text"
-          class="bg-raised border border-line rounded-md px-2 py-1 text-[0.75rem] text-fg w-[150px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+          class="k-input !w-[150px]"
           placeholder="Session ID"
         >
       </label>
@@ -257,7 +244,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
         <input
           v-model="filters.from"
           type="datetime-local"
-          class="bg-raised border border-line rounded-md px-2 py-1 text-[0.75rem] text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+          class="k-input !w-auto"
         >
       </label>
       <label v-if="!followsPage" class="text-xs text-fg-mute flex items-center gap-1">
@@ -265,12 +252,12 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
         <input
           v-model="filters.to"
           type="datetime-local"
-          class="bg-raised border border-line rounded-md px-2 py-1 text-[0.75rem] text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+          class="k-input !w-auto"
         >
       </label>
       <button
         type="button"
-        class="ml-auto text-xs px-3 py-1 rounded-md bg-raised text-fg-mute hover:text-fg border border-line cursor-pointer"
+        class="k-btn k-btn--secondary k-btn--sm ml-auto"
         @click="onReset"
       >
         Reset

@@ -178,11 +178,11 @@ async function finish() {
 <template>
   <AppModal :open="open" size="auto" labelled-by="onboarding-title" @close="skip">
     <div data-testid="onboarding-flow" class="k-dialog" style="width: min(640px, calc(100vw - 2rem))">
-      <header class="k-dialog__head">
+      <div class="k-dialog__head">
         <h2 id="onboarding-title" class="k-dialog__title">
           Set up Kontor
         </h2>
-      </header>
+      </div>
 
       <div class="k-dialog__body">
         <p class="body soft">

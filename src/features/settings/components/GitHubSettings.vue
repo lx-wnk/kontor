@@ -114,7 +114,7 @@ async function save() {
     <template v-else>
       <div class="grid grid-cols-1 gap-3 max-w-md">
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Token source</label>
+          <label class="k-field__label block mb-1">Token source</label>
           <AppSelect
             v-model="form.tokenSource"
             :options="TOKEN_SOURCE_OPTIONS"
@@ -132,7 +132,7 @@ async function save() {
           </p>
         </div>
         <div v-if="!fromGhCLI">
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="github-token">Token</label>
+          <label class="k-field__label block mb-1" for="github-token">Token</label>
           <input
             id="github-token"
             v-model="form.token"
@@ -140,46 +140,46 @@ async function save() {
             type="password"
             autocomplete="off"
             placeholder="Fine-grained personal access token"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+            class="k-input"
           >
         </div>
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="github-exclude">Exclude repositories</label>
+          <label class="k-field__label block mb-1" for="github-exclude">Exclude repositories</label>
           <input
             id="github-exclude"
             v-model="form.exclude"
             data-testid="github-exclude"
             type="text"
             placeholder="owner/repo, owner/*"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+            class="k-input"
           >
           <p class="text-[0.6875rem] text-fg-mute mt-1">
             Kontor tracks every repository you are involved in. Exclude <code>owner/repo</code> or <code>owner/*</code>.
           </p>
         </div>
         <div v-if="showWatched">
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="github-repos">Also list pull requests of</label>
+          <label class="k-field__label block mb-1" for="github-repos">Also list pull requests of</label>
           <input
             id="github-repos"
             v-model="form.repos"
             data-testid="github-repos"
             type="text"
             placeholder="owner/repo, owner/other-repo"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+            class="k-input"
           >
           <p class="text-[0.6875rem] text-fg-mute mt-1">
             Older setting: every open pull request in these repositories, involved or not. Clear it to drop that.
           </p>
         </div>
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="github-baseurl">Base URL</label>
+          <label class="k-field__label block mb-1" for="github-baseurl">Base URL</label>
           <input
             id="github-baseurl"
             v-model="form.baseURL"
             data-testid="github-baseurl"
             type="url"
             placeholder="https://api.github.com"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+            class="k-input"
           >
         </div>
       </div>

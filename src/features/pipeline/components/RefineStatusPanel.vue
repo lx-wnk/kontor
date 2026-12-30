@@ -38,7 +38,7 @@ const badge = computed(() => {
 </script>
 
 <template>
-  <div v-if="show" class="rounded-md border border-line bg-surface px-3.5 py-2.5 text-sm">
+  <div v-if="show" class="rounded-md border border-line bg-raised px-3.5 py-2.5 text-sm">
     <button type="button" class="flex items-center gap-2 w-full text-left" @click="expanded = !expanded">
       <span v-if="status === 'refining'" class="inline-block h-2 w-2 rounded-full bg-info animate-pulse" />
       <span class="font-semibold" :class="badge.cls">Refinement: {{ badge.text }}</span>
@@ -52,7 +52,7 @@ const badge = computed(() => {
         :class="{
           'text-success-text': phaseState(p) === 'done',
           'text-info-text font-semibold': phaseState(p) === 'current',
-          'text-muted': phaseState(p) === 'pending',
+          'text-fg-mute': phaseState(p) === 'pending',
         }"
       >
         <span>{{ phaseState(p) === 'done' ? '✓' : phaseState(p) === 'current' ? '◷' : '○' }}</span>
@@ -64,7 +64,7 @@ const badge = computed(() => {
     </p>
     <pre
       v-else-if="lastOutput"
-      class="mt-1.5 text-[0.8rem] text-muted whitespace-pre-wrap overflow-hidden"
+      class="mt-1.5 text-[0.8rem] text-fg-mute whitespace-pre-wrap overflow-hidden"
       :class="expanded ? '' : 'max-h-16'"
     >{{ lastOutput }}</pre>
   </div>

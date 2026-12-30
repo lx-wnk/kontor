@@ -78,7 +78,7 @@ async function openObsidian(): Promise<void> {
 <template>
   <article class="kh-note" aria-labelledby="kh-note-title" data-testid="knowhow-note">
     <div class="kh-note__meta small">
-      <span class="mono-small kh-trunc kh-grow" data-testid="knowhow-note-path">{{ note.path }}</span>
+      <span class="mono-small kh-trunc kh-grow" :title="note.path" data-testid="knowhow-note-path">{{ note.path }}</span>
       <span>Updated {{ updated }}</span>
     </div>
     <h2 id="kh-note-title" class="title">

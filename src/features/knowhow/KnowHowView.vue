@@ -130,7 +130,7 @@ function agentsLabel(path: string): string {
                     </button>
                   </div>
                   <div class="k-row__meta">
-                    <span class="mono-small kh-trunc">{{ n.path }}</span>
+                    <span class="mono-small kh-trunc" :title="n.path">{{ n.path }}</span>
                   </div>
                   <p v-if="hits?.snippets.get(n.path)" class="kh-snippet" data-testid="knowhow-snippet">
                     <TranscriptText :text="hits.snippets.get(n.path)!" :find="searchText" />

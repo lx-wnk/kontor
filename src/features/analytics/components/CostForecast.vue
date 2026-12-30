@@ -70,12 +70,12 @@ function renderChart(trendData: ForecastTrendPoint[], forecastData: ForecastPoin
     .attr('transform', `translate(0,${H})`)
     .call(axisBottom(x).ticks(6))
     .selectAll('text')
-    .attr('font-size', '10px')
+    .attr('font-size', '11px')
 
   g.append('g')
     .call(axisLeft(y).ticks(5).tickFormat(d => `$${Number(d).toFixed(2)}`))
     .selectAll('text')
-    .attr('font-size', '10px')
+    .attr('font-size', '11px')
 }
 
 // Re-render chart whenever trend/forecast data changes after fetch completes
@@ -105,7 +105,7 @@ watch([trend, forecast, theme], ([t, f]) => {
         {{ alert.message }}
       </div>
       <svg ref="svgRef" class="w-full text-fg" style="min-height: 120px;" />
-      <p class="text-[0.625rem] text-fg-mute mt-1">
+      <p class="text-[0.6875rem] text-fg-mute mt-1">
         Blue = actual cumulative cost. Orange dashed = linear regression forecast.
       </p>
     </template>

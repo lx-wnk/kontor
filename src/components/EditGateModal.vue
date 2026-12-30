@@ -78,17 +78,17 @@ useVisibilityPolling(pollPending, 3000)
   <!-- No @close binding — this is a non-dismissable permission gate.
        AppModal will emit 'close' on Escape/backdrop, but with no handler
        bound it is simply ignored, keeping the gate open. -->
-  <AppModal :open="!!current" :z-index="1100">
-    <header class="shrink-0 px-5 py-3.5 border-b border-line flex items-center justify-between">
+  <AppModal :open="!!current" :z-index="1100" labelled-by="edit-gate-title">
+    <div class="shrink-0 px-5 py-3.5 border-b border-line flex items-center justify-between">
       <div>
-        <h2 class="text-sm font-semibold text-fg">
+        <h2 id="edit-gate-title" class="text-sm font-semibold text-fg">
           Edit Gate — {{ current?.toolName }}
         </h2>
         <p class="text-xs text-fg-mute font-mono mt-0.5">
           {{ current?.filePath }}
         </p>
       </div>
-    </header>
+    </div>
     <div class="flex-1 min-h-0 overflow-y-auto bg-app text-xs font-mono p-4">
       <div
         v-for="(line, idx) in current ? diffLines(current) : []"

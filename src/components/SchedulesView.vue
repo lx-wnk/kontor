@@ -13,6 +13,7 @@ import RoutineRuns from './RoutineRuns.vue'
 import ScheduleForm from './ScheduleForm.vue'
 import AppButton from './ui/AppButton.vue'
 import AppModal from './ui/AppModal.vue'
+import AppModalHeader from './ui/AppModalHeader.vue'
 
 const { schedules, isLoading, error } = useSchedules()
 const { tasks } = useTasks({ autoStart: false })
@@ -102,9 +103,17 @@ function toggleRuns(id: string) {
       Loading schedules…
     </div>
 
-    <p v-else-if="schedules.length === 0" class="small muted" data-testid="schedules-empty">
-      No schedules yet. Use “New schedule” to create one.
-    </p>
+    <div v-else-if="schedules.length === 0" class="k-card k-empty" data-testid="schedules-empty">
+      <p class="heading">
+        No schedules yet
+      </p>
+      <p class="body soft">
+        A schedule starts an agent at set times, for example every weekday at 9 am.
+      </p>
+      <AppButton variant="secondary" @click="openCreate">
+        Create a schedule
+      </AppButton>
+    </div>
 
     <div v-else class="k-card p-2">
       <ul class="flex flex-col list-none p-0">
@@ -180,20 +189,8 @@ function toggleRuns(id: string) {
     </section>
 
     <AppModal :open="showForm" labelled-by="schedule-form-title" @close="onCancel">
-      <div class="bg-raised px-4 py-3 flex items-center justify-between border-b border-line shrink-0">
-        <h2 id="schedule-form-title" class="heading">
-          {{ editTarget ? 'Edit schedule' : 'New schedule' }}
-        </h2>
-        <button
-          type="button"
-          class="k-btn k-btn--ghost k-btn--icon"
-          aria-label="Close"
-          @click="onCancel"
-        >
-          ✕
-        </button>
-      </div>
-      <div class="flex-1 overflow-y-auto p-4">
+      <AppModalHeader id="schedule-form-title" :title="editTarget ? 'Edit schedule' : 'New schedule'" @close="onCancel" />
+      <div class="flex-1 overflow-y-auto p-6">
         <ScheduleForm
           :schedule="editTarget"
           @saved="onSaved"

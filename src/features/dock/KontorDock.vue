@@ -225,7 +225,7 @@ onMounted(() => {
       @keydown.ctrl.j.exact.prevent.stop="close"
       @keydown.meta.j.exact.prevent.stop="close"
     >
-      <header class="ks__head">
+      <div class="ks__head">
         <div class="min-w-0 flex-1">
           <h2 id="kontor-dock-title" class="heading">
             Kontor session
@@ -246,7 +246,7 @@ onMounted(() => {
         <button type="button" data-testid="kontor-dock-close" class="k-btn k-btn--ghost k-btn--sm" aria-label="Close Kontor session" @click="close">
           Close
         </button>
-      </header>
+      </div>
 
       <AgentChatStream v-if="agent || sent.length" :agent="agent" :local-messages="localMessages" :tracked-messages="trackedMessages" class="ks__msgs" />
       <div v-else class="ks__msgs">

@@ -22,7 +22,7 @@ const testid = (state: PanelState) => `cockpit-${props.id}-${state}`
   >
     <header class="flex items-center gap-1.5">
       <span v-if="icon" aria-hidden="true" class="text-[0.6875rem] text-fg-mute">{{ icon }}</span>
-      <h2 class="text-[0.625rem] font-semibold uppercase tracking-[0.08em] text-fg-mute">
+      <h2 class="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-fg-mute">
         {{ title }}
       </h2>
       <span class="flex-1" />
@@ -47,7 +47,8 @@ const testid = (state: PanelState) => `cockpit-${props.id}-${state}`
     <div v-else-if="state === 'failed'" :data-testid="testid('failed')" class="text-[0.75rem] rounded-md px-3 py-2 bg-danger-soft text-danger-text" role="alert">
       {{ message ?? 'This panel could not load.' }}
     </div>
-    <div v-else class="min-w-0 min-h-0 overflow-y-auto">
+    <!-- Some panels hold nothing that takes focus; the body does, so the keyboard can scroll it. -->
+    <div v-else tabindex="0" role="group" :aria-label="title" class="min-w-0 min-h-0 overflow-y-auto">
       <slot />
     </div>
   </section>
