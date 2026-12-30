@@ -170,13 +170,14 @@ Two single sources feed CI, so neither has to be edited per module:
 ## Preparing later versions
 
 A release ships everything on `main`, so work for a later version waits on `prep/X.Y.Z`, one branch per
-version. Each one contains the version before it: `main` → `prep/0.5.0` → `prep/0.6.0` → and so on. CI runs on
-them; only `main` is ever tagged.
+version. Each one contains the version before it: `main` → `prep/0.5.0` → `prep/0.6.0` → and so on. CI runs
+on pull requests against them, not on pushes; only `main` is ever tagged.
 
 - **Pull requests** branch from the prep branch and target it. Their changelog entries go under
   `## [X.Y.Z] - unreleased`, a section above `[Unreleased]`, so a merge never mixes them into the release before.
 - **Changes on `main`, or on an earlier version, move up by merge commit**, never by a squashed pull request:
-  Git would not see them as merged and would report the same conflicts again.
+  Git would not see them as merged and would report the same conflicts again. Do it when you need the change or
+  your pull request conflicts, not after every merge: each push to an open pull request is a full CI run.
 
   ```bash
   git fetch origin && git switch prep/0.5.0 && git merge --ff-only origin/prep/0.5.0
