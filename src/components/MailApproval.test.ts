@@ -66,6 +66,19 @@ describe('mailApproval', () => {
     expect(has(w, 'mail-hidden')).toBe(true)
   })
 
+  it('lists the attachments to save and says whether a reply stays in its thread', () => {
+    const content = { to: 'a@example.com', thread: 'Stays in the thread of the mail it answers.', attachments: [
+      { filename: 'offer.pdf', contentType: 'application/pdf', size: 2_340_000 },
+      { filename: 'logo.png', contentType: 'image/png', size: 12, inline: true },
+    ] }
+    const w = mountIt({ content })
+    expect(w.findAll('dd').map(d => d.text())).toContain(content.thread)
+    const items = w.findAll('[data-testid="mail-attachments"] li')
+    expect(items.map(i => i.text())).toEqual(['offer.pdf · application/pdf · 2.3 MB', 'logo.png · image/png · 1 KB · shown in the text'])
+    expect(items[1]!.get('a').attributes('href')).toBe('/api/outbound-mail/m1/attachments/1')
+    expect(mountIt({ content, status: 'sent' }).find('[data-testid="mail-attachments"] a').exists()).toBe(false)
+  })
+
   it('sends only once the mail had time to be seen', async () => {
     const w = mountIt()
     await w.get('[data-testid="mail-send"]').trigger('click')

@@ -751,7 +751,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 			Secrets:  repo.NewApplicationSecretRepo(entClient, box),
 			Tasks:    repo.NewTaskRepo(entClient),
 			Audit:    repo.NewAuditEventRepo(entClient),
-			Tools:    apiapplications.StdioToolCaller{},
+			Open:     mailapproval.OpenStdio,
 			HomeRoot: appHomeRoot(),
 		})
 	}
@@ -856,7 +856,8 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	if entClient != nil {
 		costRepo := repo.NewAgentCostTrendRepo(entClient)
 		costProjectResolver := services.NewCostProjectResolver(projectFolderRepo)
-		histImporter = histsvc.NewImporter(costRepo).WithProjectResolver(costProjectResolver)
+		histImporter = histsvc.NewImporter(costRepo).WithProjectResolver(costProjectResolver).
+			WithResponseOwners(rawrepo.NewResponseOwnerRepo(bundle.DB))
 		historyHandler = apihistory.NewHandler(histImporter)
 	}
 
