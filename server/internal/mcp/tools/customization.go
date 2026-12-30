@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	mcp "github.com/lx-wnk/kontor/server/internal/mcp"
+	"github.com/lx-wnk/kontor/server/internal/owntiles"
 	"github.com/lx-wnk/kontor/server/internal/settings"
 )
 
@@ -15,7 +16,7 @@ const recentChanges = 10
 
 // RegisterCustomizationTools registers the tools the Kontor session changes
 // Kontor's looks and harmless settings with.
-func RegisterCustomizationTools(registry mcp.ToolRegistry, changes *settings.Changes) {
+func RegisterCustomizationTools(registry mcp.ToolRegistry, changes *settings.Changes, tiles *owntiles.Store) {
 	registry.Register(&mcp.ToolDef{
 		Name: "get_customization",
 		Description: "How Kontor is set up for the user, and what change_setting can change: each setting with its value, " +
@@ -29,6 +30,10 @@ func RegisterCustomizationTools(registry mcp.ToolRegistry, changes *settings.Cha
 			layout := changes.Current(settings.LayoutKey)
 			if strings.TrimSpace(layout) == "" {
 				layout = settings.DefaultLayout
+			}
+			own, err := tiles.List(ctx)
+			if err != nil {
+				return nil, err
 			}
 			values := []map[string]any{}
 			for _, d := range settings.Adjustables() {
@@ -46,8 +51,10 @@ func RegisterCustomizationTools(registry mcp.ToolRegistry, changes *settings.Cha
 				"layout":   json.RawMessage(layout),
 				"layoutRules": "A page is a grid of 12 columns; col and row start at 1. Tiles must not overlap, a widget appears at most once per page, " +
 					"and no tile may be smaller than its widget's minimum. Page ids use lowercase letters, digits and dashes. " +
+					"Own tiles (see get_own_tile) are placed by their widget id and need at least 2 columns and 2 rows. " +
 					"The page with id zentrale (shown as Ops board) must stay.",
 				"widgets":       settings.Widgets,
+				"ownTiles":      tileSummaries(own),
 				"recentChanges": changeSummaries(list[:min(len(list), recentChanges)]),
 			})
 		},

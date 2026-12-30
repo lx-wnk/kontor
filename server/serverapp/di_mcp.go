@@ -14,6 +14,7 @@ import (
 	mcp "github.com/lx-wnk/kontor/server/internal/mcp"
 	mcptools "github.com/lx-wnk/kontor/server/internal/mcp/tools"
 	"github.com/lx-wnk/kontor/server/internal/memory"
+	"github.com/lx-wnk/kontor/server/internal/owntiles"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/refine"
 	"github.com/lx-wnk/kontor/server/internal/scheduler"
@@ -50,6 +51,7 @@ func provideMCPHandler(
 	modules mcp.ModuleTools,
 	notifier *mcp.Notifier,
 	settingsHandler *settingsapi.Handler,
+	ownTiles *owntiles.Store,
 ) http.Handler {
 	if client == nil || orch == nil {
 		return nil
@@ -146,7 +148,8 @@ func provideMCPHandler(
 		Runner:     sched,
 		Broadcast:  scheduleBroadcast,
 	})
-	mcptools.RegisterCustomizationTools(registry, settingsHandler.Changes())
+	mcptools.RegisterCustomizationTools(registry, settingsHandler.Changes(), ownTiles)
+	mcptools.RegisterOwnTileTools(registry, ownTiles)
 	mcptools.RegisterCoordTools(registry, mcptools.CoordDeps{Scratch: scratchRepo, Locks: lockRepo})
 	mcptools.RegisterMemoryTools(registry, mcptools.MemoryDeps{
 		Repo:      memRepo,

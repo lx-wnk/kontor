@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { createSseResource } from '@/composables/useSseResource'
 import { applySharedTheme } from '@/composables/useTheme'
 import { dismiss, toast } from '@/composables/useToast'
-import { useWorkspace } from '@/features/workspace'
+import { useOwnTiles, useWorkspace } from '@/features/workspace'
 import { errorMessage } from '@/utils/errorMessage'
 import { PALETTES } from '@/utils/themes'
 import { SETTING_LABELS } from '../settingLabels'
@@ -25,7 +25,9 @@ export interface SettingChange {
 }
 
 /** Hand-kept parity with SettingsEvent in server/internal/sse/typed_broadcaster.go. */
-interface SettingsEvent { type: 'setting_changed', change: SettingChange }
+type SettingsEvent
+  = | { type: 'setting_changed', change: SettingChange }
+    | { type: 'own_tile_changed', tile: { id: string, title: string, proposed: boolean } }
 
 const changes = ref<SettingChange[]>([])
 const error = ref<string | null>(null)
@@ -85,14 +87,26 @@ function announce(c: SettingChange) {
   shownToast = toast.offer(`The Kontor session changed ${describeChange(c)}`, { label: 'Undo', run: () => void undo(c.id) }, TOAST_MS)
 }
 
+function ownTileChanged(tile: { id: string, title: string, proposed: boolean }) {
+  const own = useOwnTiles()
+  void own.refetch()
+  if (tile.proposed)
+    toast.offer(`The Kontor session built the tile ${tile.title}. It waits for your approval.`, { label: 'Review', run: () => (own.reviewing.value = tile.id) }, TOAST_MS)
+}
+
 function handleMessage(data: string) {
-  let c: SettingChange
+  let event: SettingsEvent
   try {
-    c = (JSON.parse(data) as SettingsEvent).change
+    event = JSON.parse(data) as SettingsEvent
   }
   catch {
     return
   }
+  if (event.type === 'own_tile_changed') {
+    ownTileChanged(event.tile)
+    return
+  }
+  const c = event.change
   if (c.key === LAYOUT_KEY)
     void useWorkspace().refresh()
   else if (c.key.startsWith('appearance.'))
@@ -103,7 +117,10 @@ function handleMessage(data: string) {
   void refetch()
 }
 
-async function fetchTheme(): Promise<void> {
+// Also after each connect: what changed while the stream was not open was announced to nobody here.
+async function fetchShared(): Promise<void> {
+  void useOwnTiles().refetch()
+  void useWorkspace().refresh()
   try {
     const res = await fetch('/api/settings')
     if (!res.ok)
@@ -118,7 +135,7 @@ async function fetchTheme(): Promise<void> {
   }
 }
 
-const sse = createSseResource({ topic: 'settings', fetchInitial: fetchTheme, onMessage: handleMessage })
+const sse = createSseResource({ topic: 'settings', fetchInitial: fetchShared, onMessage: handleMessage })
 
 export function useSettingChanges() {
   return { changes, error, refetch, undo, start: sse.startStream, stop: sse.stopStream }

@@ -25,14 +25,18 @@ type AttentionEvent struct {
 	Mark any    `json:"mark"`
 }
 
-const SettingChanged = "setting_changed"
+const (
+	SettingChanged = "setting_changed"
+	OwnTileChanged = "own_tile_changed"
+)
 
-// SettingsEvent is a server-sent event for a setting the Kontor session changed, or
-// for one that was undone. JSON keys MUST match SettingsEvent in
+// SettingsEvent is a server-sent event for a setting the Kontor session changed, for
+// one that was undone, or for an own tile. JSON keys MUST match SettingsEvent in
 // src/features/settings/composables/useSettingChanges.ts.
 type SettingsEvent struct {
 	Type   string `json:"type"`
-	Change any    `json:"change"`
+	Change any    `json:"change,omitempty"`
+	Tile   any    `json:"tile,omitempty"`
 }
 
 // TypedBroadcaster wraps Broadcaster with typed event publishing.

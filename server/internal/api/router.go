@@ -43,6 +43,7 @@ import (
 	apiobsidian "github.com/lx-wnk/kontor/server/internal/api/obsidian"
 	"github.com/lx-wnk/kontor/server/internal/api/onboarding"
 	"github.com/lx-wnk/kontor/server/internal/api/outboundmail"
+	"github.com/lx-wnk/kontor/server/internal/api/owntiles"
 	planapi "github.com/lx-wnk/kontor/server/internal/api/plan"
 	apiplugins "github.com/lx-wnk/kontor/server/internal/api/plugins"
 	"github.com/lx-wnk/kontor/server/internal/api/presets"
@@ -220,6 +221,7 @@ type RouterDeps struct {
 	AdapterHandler         *adapters.Handler
 	ProvidersHandler       *providersapi.Handler
 	SettingsHandler        *settingsapi.Handler
+	OwnTilesHandler        *owntiles.Handler
 	OnboardingHandler      *onboarding.Handler
 	MCPHandler             http.Handler
 	ChannelReply           *agents.ChannelReplyHandler
@@ -412,6 +414,10 @@ func NewRouter(deps RouterDeps) http.Handler {
 			deps.SettingsHandler.MountRead(r)
 			deps.SettingsHandler.MountWrite(r, requireAdmin)
 			streamTopics = append(streamTopics, deps.SettingsHandler.Topic())
+		}
+
+		if deps.OwnTilesHandler != nil {
+			deps.OwnTilesHandler.Mount(adminWrites)
 		}
 
 		// Without a login there are no users to manage.
@@ -684,8 +690,8 @@ func NewRouter(deps RouterDeps) http.Handler {
 		r.Get("/api/hooks/pending", hooksHandler.Pending)
 		r.Post("/api/hooks/respond", hooksHandler.Respond)
 		// The routes that release a tool call a human was asked about, and those that
-		// merge, publish or remove a task's work, send its mail or give it a mailbox. Without a login, loopback and an
-		// Origin header any process can set would be all that guards them, and an
+		// merge, publish or remove a task's work, send its mail, give it a mailbox or let
+		// a tile the Kontor session wrote run. Without a login, loopback and an Origin header any process can set would be all that guards them, and an
 		// agent could approve itself; pairing.Handler.Require closes that.
 		r.Get("/api/pairing", pairingHandler.Status)
 		r.Post("/api/pairing", pairingHandler.Pair)
@@ -700,6 +706,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 		}
 		if deps.OutboundMailHandler != nil {
 			deps.OutboundMailHandler.MountDecisions(answers)
+		}
+		if deps.OwnTilesHandler != nil {
+			deps.OwnTilesHandler.MountDecisions(adminWrites.With(pairingHandler.Require))
 		}
 		// Writes the caller's own ~/.claude/settings.json, the same thing
 		// `kontor hooks install` does; the global same-origin check applies.

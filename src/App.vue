@@ -21,6 +21,7 @@ import { useKontorDock } from './composables/kontorDock'
 import { bandAgents, fleetSessionOpen, needsYouPlacement, triageKeysActive, triageListFor } from './composables/needsYouPlacement'
 import { AGENT_INJECTED, FINISHED, NEEDS_YOU, NEEDS_YOU_FOCUS, NEEDS_YOU_LOAD, NEEDS_YOU_QUEUES, OPEN_SETTINGS, OPEN_TASK, PAGE_COVERED, PENDING_PERMISSIONS } from './composables/openTask'
 import { requestPrimary } from './composables/primaryAction'
+import { leaveSafeStart, safeStart } from './composables/safeStart'
 import { reconnectSse } from './composables/sseConnection'
 import { useInstallPrompt } from './composables/useInstallPrompt'
 import { useOnboarding } from './composables/useOnboarding'
@@ -38,7 +39,7 @@ import { useUser } from './composables/useUser'
 import { pageIdOf, resolveView, useViewState } from './composables/useViewState'
 import { agentOutcome, markOutcomeSeen, markSeen, NeedsYouQueue, rankNextThings, useAttentionMarks, useNeedsYouTriage, visibleNextThings } from './features/mission'
 import { offerHooksUpdate, useSettingChanges, useUpdate } from './features/settings'
-import { failedWidgets, HUB_WIDGET, useWorkspace, watchExternalChanges, ZENTRALE_PAGE_ID } from './features/workspace'
+import { failedWidgets, HUB_WIDGET, useOwnTiles, useWorkspace, watchExternalChanges, ZENTRALE_PAGE_ID } from './features/workspace'
 import { isOwnWindow } from './utils/desktopShell'
 import { formatCost } from './utils/format'
 import { isTypingTarget } from './utils/isTypingTarget'
@@ -85,6 +86,7 @@ const SpawnDialog = defineAsyncComponent(() => import('./components/SpawnDialog.
 const OnboardingFlow = defineAsyncComponent(() => import('./components/onboarding/OnboardingFlow.vue'))
 // The settings panel and its tabs are the largest module reachable from the entry chunk — load on demand.
 const SettingsView = defineAsyncComponent(() => import('@/features/settings/SettingsView.vue'))
+const OwnTileReview = defineAsyncComponent(() => import('@/features/workspace/components/OwnTileReview.vue'))
 const UpdateDialog = defineAsyncComponent(() => import('@/features/settings/components/UpdateDialog.vue'))
 const { dialogOpen: showUpdate } = useUpdate()
 
@@ -294,6 +296,7 @@ function onCreateTaskAndRefine(task: PipelineTask) {
 }
 
 const currentPageId = computed(() => pageIdOf(activeView.value))
+const { reviewing: reviewingTile } = useOwnTiles()
 const pageHasHub = computed(() => currentPageId.value !== null && !workspaceChunkFailed.value && !failedWidgets.has(HUB_WIDGET) && !!workspace.page(currentPageId.value)?.tiles.some(t => t.widget === HUB_WIDGET))
 const needsYouPlace = computed(() => needsYouPlacement({ view: activeView.value, pageHasHub: pageHasHub.value, error: !!error.value }))
 // These pages centre their content at 1200px; the strip lines up with it.
@@ -606,6 +609,17 @@ onMounted(() => usageComposable.start())
       </template>
 
       <div class="p-5 flex flex-col min-h-full" :class="{ 'h-full': currentPageId !== null }">
+        <div v-if="safeStart" role="status" data-testid="safe-start" class="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-warning-soft px-3 py-2 text-[0.78125rem] text-warning-text">
+          <p class="m-0">
+            Kontor started without your own tiles and plugin add-ons{{ safeStart === 'stuck' ? ', because the last start with them did not finish' : '' }}.
+          </p>
+          <button type="button" class="rounded-md border border-line-strong px-2.5 py-1" @click="leaveSafeStart">
+            Start with them
+          </button>
+          <button type="button" class="rounded-md border border-line-strong px-2.5 py-1" @click="settings = { section: 'ownTiles' }">
+            Own tiles
+          </button>
+        </div>
         <NeedsYouQueue v-if="needsYouPlace.strip" variant="strip" :kinds="needsYouPlace.kinds" class="mb-3" :class="{ 'max-w-[1200px] mx-auto w-full': CENTRED_VIEWS.includes(activeView) }" />
         <div v-if="isLoading && activeView === 'fleet'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           <SkeletonCard v-for="n in 6" :key="n" />
@@ -692,6 +706,7 @@ onMounted(() => usageComposable.start())
         <BacklogForm @created-and-refine="onCreateTaskAndRefine" />
       </div>
     </AppModal>
+    <OwnTileReview v-if="reviewingTile" :key="reviewingTile" :tile="reviewingTile" @close="reviewingTile = null" />
     <UpdateDialog v-if="showUpdate" />
     <OnboardingFlow :open="showOnboarding" @close="hideOnboardingFlow" @spawned="selectAgentWhenAvailable" />
     <EditGateModal />

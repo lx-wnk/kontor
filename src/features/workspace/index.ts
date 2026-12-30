@@ -1,6 +1,7 @@
 export { default as WorkspacePage } from './components/WorkspacePage.vue'
 export * from './gridGeometry'
 export * from './layout'
+export * from './ownTiles'
 export * from './useWorkspace'
 export * from './widgetRegistry'
 export * from './widgetSpecs'

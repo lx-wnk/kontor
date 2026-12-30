@@ -307,5 +307,14 @@
     "context": "Users should be able to have Kontor adapted by asking the Kontor session. That session runs in auto mode, so no write waits for an approval, and what it reads can carry instructions of others.",
     "decision": "A setting has to be marked Adjustable in the registry: layout, theme, notification events, usage bar budgets. Three MCP tools under settings:* scopes that only the Kontor session holds. The old value is stored before the change, in one app_setting row with the last 50 changes, and undoing is a recorded change too. The theme became a server setting that is empty by default, so a browser keeps its own choice until the session sets one.",
     "consequences": "No schema change. Channels, webhooks, preview features and anything that needs a restart stay with the user. A session with a shell can still call the loopback HTTP API, which has no record; only its briefing forbids that. Own tiles and pages with code (N6) need more than this list."
+  },
+  {
+    "id": "ADR-0040",
+    "title": "Own tiles run in a worker and are drawn from listed elements, not as plugins",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "The Kontor session should build tiles for the user. Plugins are processes with an add-on that runs in Kontor's page with full API access, which is too much for code a session wrote after reading foreign text. A sandboxed frame with default-src 'none' was tried first: Chromium still sent a full request for <link rel=prerender> and opened connections for navigations, so a tile could have carried data out.",
+    "decision": "A tile is stored as immutable versions in app_setting rows. Its code runs in a worker inside a sandboxed frame; it returns HTML, and the frame's own script, the only one its policy allows, rebuilds that from a list of elements and attributes. Data comes by message, only from the sources the version lists. Approving and deleting need a paired browser. A mark in the browser, set before own code runs and cleared after five seconds, makes the next start leave own code out if the page hung.",
+    "consequences": "No schema change. Tiles only read, have no document, links or inputs, and react only to clicks on data-action. A page of the user's own is a layout page with own tiles. What a tile may draw or read grows only by a change in Kontor."
   }
 ]

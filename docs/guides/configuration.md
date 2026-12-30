@@ -117,6 +117,7 @@ These keys live in the database `app_setting` table — the single source of tru
 | `claude.configDir` | string (absolute path) | — | restart |
 | `onboarding.completed` | bool | `false` | live |
 | `workspace.layout` | string (JSON) | — | live |
+| `workspace.ownTiles` | bool | `true` | live |
 | `appearance.mode` | enum (`dark`, `light`, `system`, empty) | — (each browser's own) | live |
 | `appearance.palette` | enum (`kontor`, `graphite`, `forest`, `plum`, empty) | — (each browser's own) | live |
 | `obsidian.baseURL`, `obsidian.vaultRoot` | string | — | live |
@@ -227,6 +228,28 @@ since. The undo is itself listed, so you can take it back too.
 The list of settings is the `Adjustable` field in `server/internal/settings/registry.go`. It limits the session's own
 tools. A session with a shell can still reach Kontor's local HTTP API like any other program of your user account; its
 instructions tell it not to.
+
+### Own tiles
+
+Ask the Kontor session for a tile that Kontor does not have, such as your costs per project as bars. It writes the tile,
+places it on a page if you want, and Kontor tells you that it waits for you.
+
+- **Preview and approval.** The review shows the tile with your data, the data it can see, and its code. It runs on your
+  pages only after **Approve and show**, which needs a [paired browser](security.md#who-may-answer-a-permission-prompt)
+  or a login as an [admin](security.md#the-admin-role). The session cannot approve.
+- **Versions.** A change is a new version that waits in the same way, while the approved one stays. The last 10 versions
+  are kept. **Settings › General › Own tiles** opens any of them, turns a tile off or deletes it for good.
+- **Data.** A tile reads only the sources it lists: sessions, tasks, projects, schedules, costs, limits, GitHub,
+  calendar. It gets them about every 30 seconds and cannot change anything. How it is closed off is in
+  [Security](security.md#own-tiles).
+- **Pages.** A page of your own is a page of the workspace with one or several of these tiles.
+
+Up to 30 tiles, each with up to 100,000 bytes of code.
+
+**Starting without them.** Kontor's page notes when own tiles or plugin add-ons start, and forgets it after five
+seconds. If a page hung or crashed in between, the next one starts without both and says so, with a button to start with
+them again. You can ask for it with `?safe` in the address (`http://127.0.0.1:13120/?safe`), or turn all own tiles off
+with `kontor settings set workspace.ownTiles false`.
 
 ## LLM adapters
 

@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	mcp "github.com/lx-wnk/kontor/server/internal/mcp"
+	"github.com/lx-wnk/kontor/server/internal/owntiles"
 	"github.com/lx-wnk/kontor/server/internal/settings"
 )
 
@@ -28,7 +29,7 @@ func (m memSettingsRepo) ListAll(context.Context) (map[string]string, error) { r
 func TestCustomizationTools(t *testing.T) {
 	svc := settings.New(memSettingsRepo{}, nil)
 	registry := mcp.ToolRegistry{}
-	RegisterCustomizationTools(registry, settings.NewChanges(svc, nil))
+	RegisterCustomizationTools(registry, settings.NewChanges(svc, nil), owntiles.NewStore(memSettingsRepo{}, nil))
 	call := func(tool, args string) (map[string]any, error) {
 		t.Helper()
 		var in map[string]any

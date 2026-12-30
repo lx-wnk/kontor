@@ -11,6 +11,7 @@ import (
 
 	"github.com/lx-wnk/kontor/server/internal/api/admin"
 	apiapplications "github.com/lx-wnk/kontor/server/internal/api/applications"
+	"github.com/lx-wnk/kontor/server/internal/api/owntiles"
 	settingsapi "github.com/lx-wnk/kontor/server/internal/api/settings"
 	"github.com/lx-wnk/kontor/server/internal/api/updates"
 	"github.com/lx-wnk/kontor/server/internal/auth"
@@ -44,6 +45,7 @@ func TestRouter_AdminRoutes(t *testing.T) {
 	deps.AdminHandler = &admin.Handler{}
 	deps.UpdatesHandler = &updates.Handler{}
 	deps.ApplicationsHandler = &apiapplications.Handler{}
+	deps.OwnTilesHandler = &owntiles.Handler{}
 	for _, login := range []string{"first", "second"} {
 		_, err := deps.UserRepo.Upsert(t.Context(), repo.ProviderUserInfo{ID: login, Login: login})
 		require.NoError(t, err)
@@ -71,6 +73,7 @@ func TestRouter_AdminRoutes(t *testing.T) {
 		"POST /api/applications", "POST /api/applications/import", "PATCH /api/applications/x", "PUT /api/applications/x/secrets/Y",
 		"POST /api/plugins/discover", "POST /api/plugins/x/activate", "PUT /api/plugins/x/settings",
 		"POST /api/update/apply", "POST /api/admin/restart",
+		"POST /api/own-tiles/x/off", "POST /api/own-tiles/x/versions/y/approve", "POST /api/own-tiles/x/delete",
 		"GET /api/users", "PATCH /api/users/second",
 	} {
 		method, path, _ := strings.Cut(route, " ")

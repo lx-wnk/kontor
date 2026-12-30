@@ -7,7 +7,8 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 import { cellAt } from '../gridGeometry'
 import { fitsMinimum, moveTile, readingOrder, removeTile, resizeTile, rowsUsed, swapTile, validatePlacement } from '../layout'
 import { widgetIds, WIDGETS } from '../widgetRegistry'
-import { isWidgetId } from '../widgetSpecs'
+import { isOwnWidget, isWidgetId, specOf } from '../widgetSpecs'
+import OwnTile from './OwnTile.vue'
 
 const props = defineProps<{ page: WorkspacePage, editing: boolean }>()
 const emit = defineEmits<{ change: [page: WorkspacePage], refuse: [reason: string] }>()
@@ -138,7 +139,7 @@ function widgetOf(tile: PlacedTile): WidgetDef | undefined {
 }
 
 function widgetTitle(tile: PlacedTile): string {
-  return widgetOf(tile)?.title ?? tile.widget
+  return specOf(tile.widget)?.title ?? tile.widget
 }
 
 function tileAriaLabel(tile: PlacedTile): string {
@@ -182,7 +183,7 @@ function swapOptions(index: number) {
   const placed = new Set(props.page.tiles.map(p => p.widget))
   return widgetIds().filter(id => !placed.has(id)).map((id) => {
     const reason = fitsMinimum(id, t.colSpan, t.rowSpan)
-    return { value: id, label: reason ? `${WIDGETS[id].title} — ${reason}` : WIDGETS[id].title, disabled: !!reason }
+    return { value: id, label: reason ? `${specOf(id)!.title} — ${reason}` : specOf(id)!.title, disabled: !!reason }
   })
 }
 </script>
@@ -226,6 +227,7 @@ function swapOptions(index: number) {
           </button>
         </div>
         <component :is="widget?.component" v-if="widget" />
+        <OwnTile v-else-if="isOwnWidget(tile.widget)" :widget="tile.widget" />
         <div v-else data-testid="workspace-unknown" class="h-full rounded-xl border border-dashed border-line p-4 text-[0.75rem] text-fg-mute">
           {{ tile.widget }} is not available — the module that provides it may be inactive.
         </div>

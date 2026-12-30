@@ -61,7 +61,8 @@ var ToolScopeMap = map[string]string{
 	// settings:read / settings:write: held by the Kontor session only. No other
 	// scope implies them, so neither a stage-run key nor keys:manage reaches them.
 	"get_customization": "settings:read",
-	"change_setting":    "settings:write", "undo_setting_change": "settings:write",
+	"get_own_tile":      "settings:read", "build_own_tile": "settings:write",
+	"change_setting": "settings:write", "undo_setting_change": "settings:write",
 }
 
 var scopeImplies = map[string][]string{

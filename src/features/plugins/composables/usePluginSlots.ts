@@ -1,5 +1,6 @@
 import type { PluginInfo } from '@/utils/plugins'
 import type { LoadedAddon, SlotAddonModule, SlotName } from '@/utils/pluginSlot'
+import { ownCodeStarts, safeStart } from '@/composables/safeStart'
 import { fetchPluginList } from '@/utils/plugins'
 import { PLUGIN_UI_CAPABILITY } from '@/utils/pluginSlot'
 
@@ -120,6 +121,10 @@ export async function loadSlotAddons(slot: SlotName, deps: LoadDeps = {}): Promi
 
   const candidates = plugins.filter(p =>
     p.capabilities.includes(PLUGIN_UI_CAPABILITY) || p.capabilities.includes('route_extension'))
+
+  if (safeStart.value || !candidates.length)
+    return []
+  ownCodeStarts()
 
   const addons: LoadedAddon[] = []
   for (const p of candidates) {

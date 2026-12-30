@@ -68,6 +68,7 @@ which commands run on this machine or what an agent may do. Everyone else gets a
 | Settings | `PATCH /api/settings/{key}` and undoing a change of the Kontor session, except for `workspace.layout`, the arrangement of the pages, and the theme (`appearance.*`). A key is open to everyone only if its definition says `AnyUser` (`server/internal/settings/registry.go`) |
 | Grants | `POST /api/grants`, `DELETE /api/grants/{id}` |
 | Applications, plugins | Every write under `/api/applications` and `/api/plugins`, so also looking for new plugins (a request that Kontor passes on to a plugin, `/api/plugins/{id}/proxy/…`, is not one of them) |
+| Own tiles | Every write under `/api/own-tiles`: approving, turning off, discarding, deleting |
 | A project's setup command | The field `setupCommand` of `POST /api/projects` and `PATCH /api/projects/{id}`; the other fields stay open |
 | Update and restart | The `POST` routes under `/api/update`, `POST /api/admin/restart` |
 | Users | `GET /api/users`, `PATCH /api/users/{id}` |
@@ -235,6 +236,25 @@ Everything else on the first two routes needs neither, taking an application awa
 process can still change the text of a routine or a task that already has an application and run it,
 lift an application's spawner or project limit, or replace its definition or a secret. Mail through the
 `imap-mcp-server` preset leaves only after [your approval](mcp.md#approving-an-agents-mail).
+
+### Own tiles
+
+An [own tile](configuration.md#own-tiles) is code that the Kontor session wrote, and what that session read can hold
+instructions by others. So its code never runs in Kontor's page, and not at all outside the review before you approve it:
+
+- `POST /api/own-tiles/{id}/versions/{version}/approve` and `POST /api/own-tiles/{id}/delete` need a login or a paired
+  browser, and with a login the [admin role](#the-admin-role). Turning a tile off or discarding a version that was never approved needs no pairing. A version never changes, so
+  what you approved is what runs.
+- The code runs in a worker inside a sandboxed frame with an origin of its own. It has no page, cookies or storage, and
+  the frame's policy blocks every request. It hands over HTML, from which the frame draws only a fixed list of plain
+  elements and attributes: no links, forms, frames or outside images.
+- Kontor's page sends it only the data its version lists. The review shows that list and marks what is new.
+- The code in the review has hidden characters written out.
+
+**What that does not close.** The preview in the review already runs the code, with your data, in the same closed-off way. A tile can show
+wrong numbers or a misleading text; its frame looks like any other tile. It can use CPU time: code that does not answer
+for ten seconds is stopped. And a program with a shell under your account can change
+Kontor's database directly.
 
 ## Capabilities and the permission gate
 
