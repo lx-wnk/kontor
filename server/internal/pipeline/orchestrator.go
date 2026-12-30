@@ -1160,10 +1160,10 @@ func (o *PipelineOrchestrator) cleanupTerminalWorktree(ctx context.Context, task
 	// Retain (do not remove) a terminal task's worktree when it still holds
 	// unpushed commits or uncommitted changes, so the work is not orphaned.
 	// Keep the checkpoint refs too — they are part of the retained work.
-	// taskwork.Unsaved is separate because finalization asks HasUnpushedWorkFn too,
+	// taskwork.Unsaved is separate because finalization asks UnpushedWorkFn too,
 	// and a project with submodules checked out has to get through there.
 	unsaved, err := taskwork.Unsaved(ctx, path)
-	if err != nil || len(unsaved) > 0 || (o.opts.HasUnpushedWorkFn != nil && o.opts.HasUnpushedWorkFn(ctx, task)) {
+	if err != nil || len(unsaved) > 0 || (o.opts.UnpushedWorkFn != nil && o.opts.UnpushedWorkFn(ctx, task) != "") {
 		slog.Warn("orchestrator: retaining terminal worktree with unpushed work", "taskID", task.ID, "path", path, "err", err)
 		_ = o.opts.AuditRepo.RecordTaskAudit(ctx, task.ID, nil, "worktree_retained_unpushed", "task:"+task.ID,
 			map[string]any{"path": path})

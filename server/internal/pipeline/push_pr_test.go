@@ -66,7 +66,7 @@ func TestDecideFinalization_CleanPushed_CreatesPR(t *testing.T) {
 	ctx := context.Background()
 	orch := makeFinalizationOrchestrator(t, func(o *pipeline.OrchestratorOptions) {
 		o.AllowGitPush = true
-		o.HasUnpushedWorkFn = func(ctx context.Context, task *ent.Task) bool { return false }
+		o.UnpushedWorkFn = func(ctx context.Context, task *ent.Task) string { return "" }
 		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
 			return 42, "https://github.com/lx-wnk/kontor/pull/42", nil
 		}
@@ -84,7 +84,7 @@ func TestDecideFinalization_Dirty_Fails(t *testing.T) {
 	ctx := context.Background()
 	orch := makeFinalizationOrchestrator(t, func(o *pipeline.OrchestratorOptions) {
 		o.AllowGitPush = true
-		o.HasUnpushedWorkFn = func(ctx context.Context, task *ent.Task) bool { return true }
+		o.UnpushedWorkFn = func(ctx context.Context, task *ent.Task) string { return "uncommitted files (1): go.work.sum" }
 		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
 			failIfCalled(t, "CreatePRFn")
 			return 0, "", nil
@@ -95,7 +95,7 @@ func TestDecideFinalization_Dirty_Fails(t *testing.T) {
 
 	fail, ok := transition.(pipeline.FailTransition)
 	require.True(t, ok, "expected FailTransition, got %T", transition)
-	require.Contains(t, fail.Reason, "unpushed")
+	require.Contains(t, fail.Reason, "unpushed work: uncommitted files (1): go.work.sum")
 }
 
 func TestDecideFinalization_UnpushedPushSucceeds_CreatesPR(t *testing.T) {
@@ -107,7 +107,7 @@ func TestDecideFinalization_UnpushedPushSucceeds_CreatesPR(t *testing.T) {
 			pushCalled = true
 			return nil
 		}
-		o.HasUnpushedWorkFn = func(ctx context.Context, task *ent.Task) bool { return false }
+		o.UnpushedWorkFn = func(ctx context.Context, task *ent.Task) string { return "" }
 		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
 			return 7, "https://github.com/lx-wnk/kontor/pull/7", nil
 		}
@@ -150,9 +150,9 @@ func TestDecideFinalization_PushDisabled_DoneWithoutChecks(t *testing.T) {
 			failIfCalled(t, "PushFn")
 			return nil
 		}
-		o.HasUnpushedWorkFn = func(ctx context.Context, task *ent.Task) bool {
-			failIfCalled(t, "HasUnpushedWorkFn")
-			return true
+		o.UnpushedWorkFn = func(ctx context.Context, task *ent.Task) string {
+			failIfCalled(t, "UnpushedWorkFn")
+			return "uncommitted files (1): go.work.sum"
 		}
 		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
 			failIfCalled(t, "CreatePRFn")
@@ -171,7 +171,7 @@ func TestDecideFinalization_PRCreateFails_DoneWithWarning(t *testing.T) {
 	ctx := context.Background()
 	orch := makeFinalizationOrchestrator(t, func(o *pipeline.OrchestratorOptions) {
 		o.AllowGitPush = true
-		o.HasUnpushedWorkFn = func(ctx context.Context, task *ent.Task) bool { return false }
+		o.UnpushedWorkFn = func(ctx context.Context, task *ent.Task) string { return "" }
 		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
 			return 0, "", errors.New("gh: not logged in")
 		}
@@ -190,7 +190,7 @@ func TestDecideFinalization_ExistingPRIdempotent(t *testing.T) {
 	calls := 0
 	orch := makeFinalizationOrchestrator(t, func(o *pipeline.OrchestratorOptions) {
 		o.AllowGitPush = true
-		o.HasUnpushedWorkFn = func(ctx context.Context, task *ent.Task) bool { return false }
+		o.UnpushedWorkFn = func(ctx context.Context, task *ent.Task) string { return "" }
 		o.CreatePRFn = func(ctx context.Context, worktreePath, branch, base, title, prBody string, draft bool) (int, string, error) {
 			calls++
 			return 9, "https://github.com/lx-wnk/kontor/pull/9", nil
@@ -213,9 +213,9 @@ func TestDecideFinalization_ExistingPRIdempotent(t *testing.T) {
 func TestDecideFinalization_NoWorktree_Passthrough(t *testing.T) {
 	ctx := context.Background()
 	orch := makeFinalizationOrchestrator(t, func(o *pipeline.OrchestratorOptions) {
-		o.HasUnpushedWorkFn = func(ctx context.Context, task *ent.Task) bool {
-			failIfCalled(t, "HasUnpushedWorkFn")
-			return false
+		o.UnpushedWorkFn = func(ctx context.Context, task *ent.Task) string {
+			failIfCalled(t, "UnpushedWorkFn")
+			return ""
 		}
 		o.PushFn = func(ctx context.Context, task *ent.Task) error {
 			failIfCalled(t, "PushFn")
@@ -352,7 +352,12 @@ func TestDecideFinalization_ReleasesSpawnArtefactsBeforeDirtyCheck(t *testing.T)
 	released := false
 	orch := makeFinalizationOrchestrator(t, func(o *pipeline.OrchestratorOptions) {
 		o.AllowGitPush = true
-		o.HasUnpushedWorkFn = func(context.Context, *ent.Task) bool { return !released }
+		o.UnpushedWorkFn = func(context.Context, *ent.Task) string {
+			if released {
+				return ""
+			}
+			return "uncommitted files (1): go.work.sum"
+		}
 	})
 	orch.RegisterSpawnCleanupForTest("run-1", func() { released = true })
 
@@ -408,15 +413,15 @@ func asyncFinalizationFixture(t *testing.T, pushFn func(context.Context, *ent.Ta
 	taskRepo := repo.NewTaskRepo(bundle.Client)
 	srRepo := repo.NewStageRunRepo(bundle.Client)
 	orch, err := pipeline.NewOrchestrator(pipeline.OrchestratorOptions{
-		TaskRepo:          taskRepo,
-		StageRunRepo:      srRepo,
-		PermissionRepo:    repo.NewPermissionRepo(bundle.Client),
-		AuditRepo:         repo.NewAuditEventRepo(bundle.Client),
-		ConfigRepo:        repo.NewPipelineConfigRepo(bundle.Client),
-		AllowGitPush:      true,
-		RemoveWorktreeFn:  func(context.Context, *ent.Task, bool) error { return nil },
-		PushFn:            pushFn,
-		HasUnpushedWorkFn: func(context.Context, *ent.Task) bool { return false },
+		TaskRepo:         taskRepo,
+		StageRunRepo:     srRepo,
+		PermissionRepo:   repo.NewPermissionRepo(bundle.Client),
+		AuditRepo:        repo.NewAuditEventRepo(bundle.Client),
+		ConfigRepo:       repo.NewPipelineConfigRepo(bundle.Client),
+		AllowGitPush:     true,
+		RemoveWorktreeFn: func(context.Context, *ent.Task, bool) error { return nil },
+		PushFn:           pushFn,
+		UnpushedWorkFn:   func(context.Context, *ent.Task) string { return "" },
 		CreatePRFn: func(context.Context, string, string, string, string, string, bool) (int, string, error) {
 			prCalls.Add(1)
 			return 7, "https://github.com/lx-wnk/kontor/pull/7", nil

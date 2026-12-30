@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import type { PipelineTask, Project, ProjectFolder, TaskAutonomy } from '@/types'
 import { computed, ref, watch } from 'vue'
+import ApplicationPicker from '@/components/ApplicationPicker.vue'
+import PairingHint from '@/components/PairingHint.vue'
 import PermissionTemplatePicker from '@/components/PermissionTemplatePicker.vue'
 import QuickCreateProjectPanel from '@/components/QuickCreateProjectPanel.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppFieldLabel from '@/components/ui/AppFieldLabel.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
+import { usePairing } from '@/composables/usePairing'
 import { suggestFolders } from '@/composables/useProjectFolders'
 import { useProjects } from '@/composables/useProjects'
 import { useSpawners } from '@/composables/useSpawners'
 import { toast } from '@/composables/useToast'
 import { useTrackerImport } from '@/composables/useTrackerImport'
-import { createTask } from '@/features/pipeline/composables/useTasks'
+import { createTask, setTaskApplications } from '@/features/pipeline/composables/useTasks'
 import { errorMessage } from '@/utils/errorMessage'
 import { derivedSlugHint } from '@/utils/slugHint'
 import { TASK_AUTONOMY_OPTIONS, TASK_PRIORITY_OPTIONS } from '@/utils/taskOptions'
@@ -38,6 +41,8 @@ const priority = ref<'high' | 'medium' | 'low'>('medium')
 const selectedTemplate = ref<PermissionTemplateId | null>('feature_implementation')
 const selectedSpawnerId = ref<string>('')
 const autonomy = ref<TaskAutonomy>('spec_gated')
+const selectedApplications = ref<string[]>([])
+const { paired } = usePairing()
 const folderSuggestions = ref<ProjectFolder[]>([])
 const isSubmitting = ref(false)
 const importRef = ref('')
@@ -150,7 +155,7 @@ async function buildTask(): Promise<PipelineTask | null> {
   isSubmitting.value = true
   try {
     const projectId = projectChoice.value
-    return await createTask({
+    const task = await createTask({
       slug: s,
       title: t,
       description: description.value.trim() || undefined,
@@ -161,6 +166,12 @@ async function buildTask(): Promise<PipelineTask | null> {
       autonomy: autonomy.value,
       ...(selectedSpawnerId.value ? { spawnerId: selectedSpawnerId.value } : {}),
     })
+    if (selectedApplications.value.length) {
+      // The task exists by now, so a failure here must not look like a failed create.
+      await setTaskApplications(task.id, selectedApplications.value).catch((err: unknown) =>
+        toast.error(`The task was created without its applications: ${errorMessage(err)}. Tick them in its Details.`))
+    }
+    return task
   }
   catch (err: unknown) {
     toast.error(errorMessage(err, 'Failed to create task'))
@@ -295,6 +306,14 @@ async function onCreateAndRefine(): Promise<void> {
     </div>
 
     <PermissionTemplatePicker v-model="selectedTemplate" />
+
+    <ApplicationPicker
+      v-model="selectedApplications"
+      :disabled="!paired"
+      hint="MCP servers this task may use, such as a mailbox. Its stages get them, the refinement chat does not."
+    >
+      <PairingHint v-if="paired === false" neutral instead="Only a paired browser can choose them." />
+    </ApplicationPicker>
 
     <div class="flex justify-end">
       <AppButton

@@ -77,6 +77,7 @@ type Handler struct {
 	projectRepo       repo.ProjectRepo
 	projectFolderRepo repo.ProjectFolderRepo
 	spawnerRepo       repo.SpawnerRepo
+	appRepo           repo.MCPApplicationRepo
 	orchestrator      OrchestratorIface
 	broadcaster       *sse.TaskBroadcaster
 	worktreeMgr       WorktreeStatusProvider
@@ -106,6 +107,7 @@ type Deps struct {
 	ProjectRepo       repo.ProjectRepo
 	ProjectFolderRepo repo.ProjectFolderRepo
 	SpawnerRepo       repo.SpawnerRepo
+	AppRepo           repo.MCPApplicationRepo
 	Orchestrator      OrchestratorIface
 	Broadcaster       *sse.TaskBroadcaster
 	WorktreeMgr       WorktreeStatusProvider
@@ -141,6 +143,7 @@ func NewHandler(deps Deps) *Handler {
 		projectRepo:       deps.ProjectRepo,
 		projectFolderRepo: deps.ProjectFolderRepo,
 		spawnerRepo:       deps.SpawnerRepo,
+		appRepo:           deps.AppRepo,
 		orchestrator:      deps.Orchestrator,
 		broadcaster:       deps.Broadcaster,
 		worktreeMgr:       deps.WorktreeMgr,
@@ -429,7 +432,7 @@ type CreateTaskParams struct {
 	// Applications is copied from the routine by the scheduler and is not part
 	// of the HTTP create body: attaching a mailbox is an authority decision, and
 	// a caller able to name applications on a task it creates could hand itself
-	// any mailbox.
+	// any mailbox. A person attaches them through MountApplications.
 	Applications []string
 	UserID       *string
 	Metadata     map[string]any

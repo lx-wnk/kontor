@@ -105,7 +105,7 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 		if ent.IsNotFound(err) {
 			// Deleted while the worktree was being created: no task points to it any more.
 			task.WorktreePath = &wtPath
-			if o.opts.HasUnpushedWorkFn == nil || !o.opts.HasUnpushedWorkFn(ctx, task) {
+			if o.opts.UnpushedWorkFn == nil || o.opts.UnpushedWorkFn(ctx, task) == "" {
 				if out, err := gitRunner.Combined(ctx, task.Cwd, "worktree", "remove", wtPath); err != nil {
 					slog.Warn("orchestrator: removing the worktree of a deleted task failed", "taskID", taskID, "path", wtPath, "err", err, "output", out)
 				}

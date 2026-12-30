@@ -15,7 +15,7 @@ function mail(over: Partial<PendingMail> = {}): PendingMail {
     application: 'mail-work',
     draftRef: { account: 'work', folder: 'Drafts' },
     status: 'pending',
-    content: { to: 'client@example.com', bcc: 'boss@example.com', subject: 'Offer', text: 'Hello\nthere' },
+    content: { to: 'client@example.com', bcc: 'boss@example.com', accountBcc: 'archive@example.com', subject: 'Offer', text: 'Hello\nthere' },
     requestedAt: '2026-12-29T09:00:00Z',
     ...over,
   }
@@ -54,7 +54,7 @@ describe('mailApproval', () => {
 
   it('shows the mailbox, every recipient and the text', () => {
     const w = mountIt()
-    expect(w.findAll('dd').map(d => d.text())).toEqual(['mail-work · work · Drafts', 'client@example.com', 'boss@example.com', 'Offer'])
+    expect(w.findAll('dd').map(d => d.text())).toEqual(['mail-work · work · Drafts', 'client@example.com', 'boss@example.com', 'archive@example.com', 'Offer'])
     expect(w.get('[data-testid="mail-text"]').element.textContent).toBe('Hello\nthere')
     expect(has(w, 'mail-hidden')).toBe(false)
   })

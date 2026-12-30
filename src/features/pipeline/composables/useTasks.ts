@@ -1,8 +1,9 @@
 import type { PermissionRequest, PipelineStage, PipelineTask, StageRun, TaskDependency, TaskFeedback, TaskPermission } from '@/types'
 import { computed, onUnmounted, ref, shallowRef } from 'vue'
+import { postDecision } from '@/composables/usePairing'
 import { runAction } from '@/composables/useRunAction'
 import { createSseResource } from '@/composables/useSseResource'
-import { errorMessage } from '@/utils/errorMessage'
+import { errorMessage, readErrorMessage } from '@/utils/errorMessage'
 
 const tasks = shallowRef<PipelineTask[]>([])
 // Routine-owned jobs never appear on the pipeline board — filter once here so
@@ -293,6 +294,14 @@ export async function createTask(input: CreateTaskInput): Promise<PipelineTask> 
     throw new Error(err.error || 'Failed to create task')
   }
   return await res.json() as PipelineTask
+}
+
+/** Replaces the MCP applications a task may use. Only a paired browser may: an agent must not hand itself a mailbox. */
+export async function setTaskApplications(taskId: string, applications: string[]): Promise<void> {
+  const res = await postDecision(`/api/tasks/${taskId}/applications`, { applications })
+  if (!res.ok)
+    throw new Error(await readErrorMessage(res, 'Failed to change the applications'))
+  await refreshTask(taskId)
 }
 
 export async function progressTask(taskId: string): Promise<void> {

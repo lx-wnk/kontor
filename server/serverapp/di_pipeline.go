@@ -183,11 +183,9 @@ func provideOrchestrator(
 			}
 			return *proj.CheckCommand, nil
 		},
-		CheckpointerStartFn: checkpointerStart,
-		CheckpointerStopFn:  checkpointerStop,
-		HasUnpushedWorkFn: func(ctx context.Context, task *ent.Task) bool {
-			return worktreeManager.HasUnpushedWork(ctx, task)
-		},
+		CheckpointerStartFn:   checkpointerStart,
+		CheckpointerStopFn:    checkpointerStop,
+		UnpushedWorkFn:        worktreeManager.UnpushedWork,
 		PushFn:                pipeline.ProductionPushFn,
 		CreatePRFn:            pipeline.ProductionCreatePRFn,
 		FollowPullRequests:    func() bool { return settingsSvc.Bool("git.followPullRequests") },

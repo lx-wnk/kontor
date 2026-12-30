@@ -434,7 +434,7 @@ func TestGrantPermission_RecordsDecidedBy(t *testing.T) {
 }
 
 // TestCreateTask_BodyCannotAttachApplications pins that applications reach a
-// task only through the scheduler: a caller that could name them on the task
+// task only through the scheduler or a paired browser: a caller that could name them on the task
 // it creates could hand itself any mailbox.
 func TestCreateTask_BodyCannotAttachApplications(t *testing.T) {
 	client, r := newTestHandlerWithRepos(t)

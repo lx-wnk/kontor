@@ -15,6 +15,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 ### Added
 
 - **Kontor runs a project's checks itself.** Give a project a *Check command*, such as `pnpm lint && pnpm test`, under Settings › Agents › Projects. Kontor runs it after every implementation instead of taking the agent's word for it, and the task shows the result with the command's output. The review starts only once it passes; a failed check goes back to the agent with its output, and after three failed attempts the task asks you. See [Project check](docs/guides/configuration.md#project-check).
+- **Give a single task a mailbox.** *New task* and a task's *Details* have an **Applications** list, as routines do. Only a paired browser or a login can change it, never an agent. An application attached to an open task cannot be removed.
 
 ## [Unreleased]
 
@@ -57,7 +58,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Concept and plan have their own spawner and model** in the pipeline defaults and in each project, and a button moves one stage or all of them to the newest model of the series they have.
 - After an update that brings newer Claude Code hooks, Kontor offers to update the installed ones.
 - Settings › Integrations › Obsidian shows when the full index last ran and when the notes were last read.
-- **An agent can ask to have a mail sent.** It writes a draft with an attached mail application (`imap-mcp-server`) and calls `request_send`; its run waits, and Kontor sends the mail only after an approval. Before sending it reads the draft again and sends nothing if it changed. After 72 hours (`mailApprovalTimeoutSeconds`) a request expires and the agent goes on. Drafts with attachments are refused, and a reply is sent as a new mail. The mail stands under *Needs you* and in its task, with the sender, the mailbox, every recipient and the whole text; hidden characters are written out, and a formatted mail is shown without styles and images, with the address behind each link. Every mail starts folded, and several from one mailbox stand under one line. **Send mail** sends it; **Reject** takes a note for the agent. Without a login this takes a paired browser, like a permission prompt.
+- **An agent can ask to have a mail sent.** It writes a draft with an attached mail application (`imap-mcp-server`) and calls `request_send`; its run waits, and Kontor sends the mail only after an approval. Before sending it reads the draft again and sends nothing if it changed. After 72 hours (`mailApprovalTimeoutSeconds`) a request expires and the agent goes on. Drafts with attachments are refused, and a reply is sent as a new mail. The mail stands under *Needs you* and in its task, with the sender, the mailbox, every recipient (also a default Bcc set on the mail account) and the whole text; hidden characters are written out, and a formatted mail is shown without styles and images, with the address behind each link. Every mail starts folded, and several from one mailbox stand under one line. **Send mail** sends it; **Reject** takes a note for the agent. Without a login this takes a paired browser, like a permission prompt.
 - **Needs you shows cards, with *Later* and *Ignore*.** Each card has labels for the kind, where it comes from (project and stage, or the mailbox) and a high or low priority. **Later** hides it for an hour, until tomorrow 9:00 or until Monday 9:00; **Ignore** replaces *Put away* and hides it until something new happens. Mails have both too: an ignored one stays unsent and waits in its task. `PUT /api/attention/marks` takes an optional `until`.
 - **An MCP application can be limited to projects,** next to its *Allowed spawners* (`allowedProjects` on `PATCH /api/applications/{resourceId}`; empty means every project). A task without a project never reaches a limited application. See [MCP](docs/guides/mcp.md#limiting-an-application-to-projects).
 - **A routine can belong to a project.** The routine form has a *Project* field, and the tasks the routine creates belong to it.
@@ -197,6 +198,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - The configuration viewer no longer reads or writes files other than Markdown through a symlink in a project, also when the file is swapped while it is being opened.
 - Installing, updating or removing the Claude Code hooks keeps a hook of yours that shares an entry with Kontor's.
 - An agent sent back by self-review now gets the review's findings when it resumes its session, and a second review looks at the new work.
+- When finalization stops because work is still unpushed, the error names it: the uncommitted files (up to ten) and how many commits are not on `origin`. A `git status` that fails no longer counts as a clean worktree; the error says so, and the worktree panel shows no status instead of *clean*.
 - A finished or cancelled task's worktree is kept while it holds files that are in no commit, including nested repositories and files your git settings hide.
 - The overview of a task without a worktree no longer shows the Git status of your own checkout or runs commands in it.
 - Retrying a run whose agent never answered keeps the message you sent with it.
@@ -219,6 +221,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A web link in a message, a note or a plan opens outside Kontor instead of replacing it.
 - Links that open a new window (pull requests, issues, claude.ai, *Open in editor*) work in the macOS app. They did nothing; now your default browser or editor opens them.
 - Notifications from the macOS app show Kontor's name and icon instead of the Script Editor's, and a click opens Kontor at what it is about. macOS asks for permission when the first one is sent.
+- **The guides describe plugins and grants as they work.** Turning a plugin on takes effect at once, grants can be managed in Settings and over HTTP, and `contract` and `name` are required in `plugin.json`. The plugin guide now has a setup for the GitHub and Microsoft login plugins that works, and says how to get back in when one of them keeps the server from starting.
 - A release no longer fails to appear without a word when GitHub has no macOS runner for the CI run on `main`: the version is tagged anyway, and any other red CI job now fails the Tag workflow with the reason.
 
 ## [0.3.0] - 2026-12-18

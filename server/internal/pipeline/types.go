@@ -356,11 +356,11 @@ type OrchestratorOptions struct {
 	// Nil-safe — no-op when absent.
 	CheckpointerStopFn func(taskID string)
 
-	// HasUnpushedWorkFn reports whether a task's worktree still holds unpushed
-	// commits or uncommitted changes. When it returns true, terminal cleanup
-	// retains the worktree instead of removing it, so the work is not
+	// UnpushedWorkFn names the unpushed commits and uncommitted changes a task's
+	// worktree still holds, "" when there are none. Unless it is "", terminal
+	// cleanup retains the worktree instead of removing it, so the work is not
 	// orphaned. Nil disables both this check and finalization's unpushed-work check.
-	HasUnpushedWorkFn func(ctx context.Context, task *ent.Task) bool
+	UnpushedWorkFn func(ctx context.Context, task *ent.Task) string
 
 	// PushFn pushes the task branch to origin. Called off the tick loop when
 	// finalization completes and the task allows git push. Production wires
