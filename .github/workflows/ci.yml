@@ -23,8 +23,11 @@ jobs:
       workspace_modules: ${{ steps.lists.outputs.workspace_modules }}
       plugins: ${{ steps.lists.outputs.plugins }}
       scan_modules: ${{ steps.lists.outputs.scan_modules }}
+      desktop: ${{ steps.lists.outputs.desktop }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # a PR is checked out as its merge commit, HEAD^1 is the base
       - name: Toolchain consistency
         # go has no way to inherit the `go` directive: go.work's own directive
         # only governs how go.work itself is parsed, and a module must stand
@@ -56,6 +59,13 @@ jobs:
       # macOS job.
       - id: lists
         run: |
+          # Runner slots are few, macOS ones above all, so a PR runs the macOS and the
+          # plugin jobs only when it touches what they build. main always runs them.
+          # A failing git diff counts as touched.
+          touched() {
+            [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- .go-version .github/workflows/ci.yml "$@"
+          }
+
           WORKSPACE_MODULES='["server", "sdk"]'
           # Derived from what is on disk, not from a list kept in step with it.
           # A module added or removed in plugins/ must not also have to be
@@ -63,7 +73,14 @@ jobs:
           # simply is not found — which is the point of the module contract.
           PLUGINS=$(find plugins -mindepth 1 -maxdepth 1 -type d -exec test -f '{}/go.mod' \; -print \
             | sed 's|^plugins/||' | sort | jq -Rnc '[inputs]')
+          touched plugins .golangci.yml || PLUGINS='[]'
+          # serverapp is the only server package desktop/ imports.
+          DESKTOP=false
+          if touched desktop server/serverapp server/go.mod server/go.sum go.work go.work.sum Taskfile.yml .github/workflows/desktop-release.yml; then
+            DESKTOP=true
+          fi
           {
+            echo "desktop=$DESKTOP"
             echo "workspace_modules=$WORKSPACE_MODULES"
             echo "plugins=$PLUGINS"
             echo "scan_modules=$(jq -nc --argjson m "$WORKSPACE_MODULES" --argjson p "$PLUGINS" '$m + ($p | map("plugins/" + .))')"
@@ -112,6 +129,7 @@ jobs:
     name: Test (plugins/${{ matrix.plugin }})
     runs-on: ubuntu-latest
     needs: matrix
+    if: needs.matrix.outputs.plugins != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -185,6 +203,7 @@ jobs:
     name: Lint (plugins/${{ matrix.plugin }})
     runs-on: ubuntu-latest
     needs: matrix
+    if: needs.matrix.outputs.plugins != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -265,6 +284,8 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     needs: [matrix, test, lint, test-plugins, lint-plugins]
+    # Without this, skipped plugin jobs would skip the build too.
+    if: ${{ !failure() && !cancelled() }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -395,6 +416,8 @@ jobs:
 
   desktop-build:
     name: Desktop Shell Build (macOS)
+    needs: matrix
+    if: needs.matrix.outputs.desktop == 'true'
     # Not macos-latest: Apple-silicon runners sometimes have no capacity, and the
     # job is cancelled after 15 minutes in the queue. The app is universal, and
     # release.yml still builds it on Apple silicon first.
@@ -430,7 +453,7 @@ jobs:
         run: CGO_ENABLED=1 go test -ldflags "-extldflags '-framework UniformTypeIdentifiers'" ./...
 
       # The release job (release.yml `desktop`) runs these same steps; doing them
-      # on every PR keeps that path green and hands reviewers a Kontor.app to try.
+      # here keeps that path green and hands reviewers a Kontor.app to try.
       - uses: pnpm/action-setup@v6
         with:
           version: 10.33.0
