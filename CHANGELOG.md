@@ -207,6 +207,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Wide tables in a session scroll inside their message, lists have their bullets and numbers again, and messages have more contrast in every theme. In the Kontor session, messages no longer stick to the edge, and the input stays at the bottom.
 - Cloud sessions no longer end up in projects called *Remote control* and *Cloud session*. They are grouped under the project of their repository or, for a Remote Control session of this computer, of its folder. What Kontor cannot place is listed last under *No project*.
 - A task whose refinement assistant is still working no longer counts as *Needs you* (*Needs input: Refinement chat in progress*) and sends no notification. It does once the assistant has answered or stopped with an error.
+- A finished refinement of a task created in the app (*Create & Refine*) appears under *Needs you* and sends its notification. Before, only a task whose backlog stage had a run did.
+- **The refinement chat knows its task.** It opens with the title and description and a *Start refinement* button instead of asking what you would like to build, and the last button says what it does: *Approve specification*, not *Create Task*.
 - The GitHub card on the Zentrale loads faster: Kontor asks GitHub for everything at the same time instead of one search after another, and the card shows what the GitHub page or the sidebar already loaded while it refreshes.
 - Choosing another default folder of a project could not be saved.
 - The update badge leads to the updates; the settings stopped a few sections too early.

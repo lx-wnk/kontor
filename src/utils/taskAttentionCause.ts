@@ -48,8 +48,9 @@ export function taskAttentionCause(task: PipelineTask): AttentionCause | null {
   if (waitsForMail(task))
     return { kind: 'needs_input', label: 'Mail to approve', tone: 'warning' }
 
-  // 3. Any other awaiting_user — generic "needs input".
-  if (task.latestStageRunStatus === 'awaiting_user' && !isRefining(task)) {
+  // 3. Any other awaiting_user — generic "needs input". A refinement needs no stage run to wait for its answer.
+  const waits = task.latestStageRunStatus === 'awaiting_user' || (task.currentStage === 'backlog' && task.needsUser)
+  if (waits && !isRefining(task)) {
     return {
       kind: 'needs_input',
       label: 'Needs input',

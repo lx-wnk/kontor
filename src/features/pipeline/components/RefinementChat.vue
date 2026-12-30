@@ -107,13 +107,6 @@ const showWorkingDots = computed(() => {
   return !last || last.role === 'user' || !last.content
 })
 
-const EXAMPLE_CHIPS = [
-  'Implement a new feature',
-  'Fix a bug',
-  'Refactor code',
-  'A new API integration',
-]
-
 // ── Dynamic title ─────────────────────────────
 const chatTitle = computed(() => {
   // Prefer a refinedTitle extracted from the agent's JSON output
@@ -125,19 +118,13 @@ const chatTitle = computed(() => {
       try {
         const parsed = JSON.parse(jsonMatch[1])
         if (typeof parsed.refinedTitle === 'string' && parsed.refinedTitle.trim()) {
-          const t = parsed.refinedTitle.trim()
-          return t.length > 30 ? `${t.slice(0, 27)}…` : t
+          return parsed.refinedTitle.trim()
         }
       }
       catch {}
     }
   }
-  // Fall back to first user message
-  const firstUser = messages.value.find(m => m.role === 'user')
-  if (!firstUser?.content)
-    return 'New Ticket'
-  const t = firstUser.content.replace(/\s+/g, ' ').trim()
-  return t.length > 30 ? `${t.slice(0, 27)}…` : t
+  return currentTask.value?.title ?? 'Refinement'
 })
 
 // ── Image handling ────────────────────────────
@@ -275,7 +262,7 @@ function handleOptionClick(option: string) {
     >
       <!-- Header -->
       <div class="flex justify-between items-center px-5 py-4 border-b border-line shrink-0">
-        <span class="text-base font-semibold tracking-tight text-fg">{{ chatTitle }}</span>
+        <span class="text-base font-semibold tracking-tight text-fg truncate" data-testid="refinement-title">{{ chatTitle }}</span>
         <button
           type="button"
           aria-label="Close"
@@ -299,22 +286,24 @@ function handleOptionClick(option: string) {
           </div>
           <div class="flex flex-col gap-2">
             <p class="text-xl font-bold tracking-tight m-0 text-fg">
-              What would you like to build?
+              Refine this task
             </p>
-            <p class="text-sm text-fg-mute leading-relaxed m-0 max-w-[380px]">
-              Describe your idea — I'll guide you through analysis, spec, and implementation plan.
+            <p v-if="currentTask?.description" class="text-sm text-fg-soft leading-relaxed m-0 max-w-[560px] whitespace-pre-wrap break-words text-left" data-testid="refinement-description">
+              {{ currentTask.description }}
+            </p>
+            <p class="text-sm text-fg-mute leading-relaxed m-0">
+              The assistant asks what is open and writes the specification. You approve it before the work starts.
             </p>
           </div>
-          <div class="flex flex-wrap gap-2 justify-center max-w-[480px]">
-            <button
-              v-for="chip in EXAMPLE_CHIPS"
-              :key="chip"
-              class="px-4 py-2 rounded-full border border-line bg-raised cursor-pointer text-sm font-medium text-fg-mute transition-all hover:border-accent hover:bg-raised hover:-translate-y-px active:translate-y-0"
-              @click="inputText = chip"
-            >
-              {{ chip }}
-            </button>
-          </div>
+          <button
+            type="button"
+            data-testid="refinement-start"
+            class="px-5 py-2.5 rounded-xl bg-accent text-accent-contrast border-none cursor-pointer text-sm font-semibold transition-all hover:enabled:opacity-85 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent disabled:opacity-35 disabled:cursor-default"
+            :disabled="isStreaming || !currentTask"
+            @click="sendMessage('Refine this task.')"
+          >
+            Start refinement
+          </button>
         </div>
 
         <!-- Message list -->
@@ -378,7 +367,7 @@ function handleOptionClick(option: string) {
           :disabled="isStreaming"
           @click="handleConfirm"
         >
-          Create Task →
+          Approve specification →
         </button>
       </div>
 
