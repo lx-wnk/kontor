@@ -14,6 +14,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Added
 
+- **Kontor runs a project's checks itself.** Give a project a *Check command*, such as `pnpm lint && pnpm test`, under Settings › Agents › Projects. Kontor runs it after every implementation instead of taking the agent's word for it, and the task shows the result with the command's output. The review starts only once it passes; a failed check goes back to the agent with its output, and after three failed attempts the task asks you. See [Project check](docs/guides/configuration.md#project-check).
 - **New plugins without a restart.** Settings › Integrations › Plugins looks into the plugin directory when it opens and with *Look for new plugins*. A new plugin stays off until you enable it; its tools, providers, routines and stages work right after that. Only `auth_provider` plugins still need a restart. API: `POST /api/plugins/discover`.
 - **Give a single task a mailbox.** *New task* and a task's *Details* have an **Applications** list, as routines do. Only a paired browser or a login can change it, never an agent. An application attached to an open task cannot be removed.
 - **Admin role for installations with a login.** The first person to sign in is the admin (on an existing installation, the oldest account) and can give others the role in Settings › Access › Users or with `kontor users grant-admin <login>`. Without a login nothing changes. See [the admin role](docs/guides/security.md#the-admin-role).

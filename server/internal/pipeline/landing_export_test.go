@@ -12,7 +12,9 @@ import (
 
 // MarkFinalizationPushForTest makes taskID look as if its final push is under way.
 func (o *PipelineOrchestrator) MarkFinalizationPushForTest(taskID string) {
-	o.finalizationInFlight.Store(taskID, context.CancelFunc(func() {}))
+	done := make(chan struct{})
+	close(done)
+	o.afterRunInFlight.Store(taskID, &backgroundWork{cancel: func() {}, done: done})
 }
 
 // SetHookTimeoutForTest shortens the limit for git commands that run hooks.

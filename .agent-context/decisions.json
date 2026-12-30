@@ -298,5 +298,14 @@
     "context": "Jira is the second kind of connection after mail (ADR-0034). It has no MCP server, so it has no mcp_application row for its address and its project limit.",
     "decision": "A Jira connection is a resource of kind jira with one application_secret row that holds address, email, token and allowed projects as JSON. No table was added. A browse URL is read only by a connection of its own site; a bare key that fits several connections is answered with a choice, never by trying them. There is no spawner limit, because only the user imports tickets and no run uses the connection.",
     "consequences": "Changing the address needs the token again, so a stored token is never sent to another server. When runs get to use Jira, connection.Limits.Spawners has to be stored and checked too. Listing connections decrypts them."
+  },
+  {
+    "id": "ADR-0039",
+    "title": "Kontor runs a project's checks itself, between implementation and review",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Whether the tests pass was only ever the agent's own claim, and one run claimed it wrongly.",
+    "decision": "One optional command per project, run by the server after every implementation run and before the self-review. No new stage: the result belongs to the implementation run it judges, and that run stays running until it is known. A failure goes back to the agent under the limit of the review rounds; a command that cannot be started asks the user. Only an admin may set the command, as with setup_command.",
+    "consequences": "The command executes code the agent wrote, as the user and without a sandbox. The task holds its runner slot during the check. Work that a later stage still changes is not checked again."
   }
 ]

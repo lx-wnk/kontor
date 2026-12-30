@@ -29,6 +29,8 @@ type Project struct {
 	DefaultSpawnerID *string `json:"default_spawner_id,omitempty"`
 	// SetupCommand holds the value of the "setup_command" field.
 	SetupCommand *string `json:"setup_command,omitempty"`
+	// CheckCommand holds the value of the "check_command" field.
+	CheckCommand *string `json:"check_command,omitempty"`
 	// VaultFolder holds the value of the "vault_folder" field.
 	VaultFolder *string `json:"vault_folder,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -64,7 +66,7 @@ func (*Project) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case project.FieldID, project.FieldSlug, project.FieldName, project.FieldDescription, project.FieldColor, project.FieldDefaultSpawnerID, project.FieldSetupCommand, project.FieldVaultFolder:
+		case project.FieldID, project.FieldSlug, project.FieldName, project.FieldDescription, project.FieldColor, project.FieldDefaultSpawnerID, project.FieldSetupCommand, project.FieldCheckCommand, project.FieldVaultFolder:
 			values[i] = new(sql.NullString)
 		case project.FieldCreatedAt, project.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -128,6 +130,13 @@ func (_m *Project) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.SetupCommand = new(string)
 				*_m.SetupCommand = value.String
+			}
+		case project.FieldCheckCommand:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field check_command", values[i])
+			} else if value.Valid {
+				_m.CheckCommand = new(string)
+				*_m.CheckCommand = value.String
 			}
 		case project.FieldVaultFolder:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -212,6 +221,11 @@ func (_m *Project) String() string {
 	builder.WriteString(", ")
 	if v := _m.SetupCommand; v != nil {
 		builder.WriteString("setup_command=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.CheckCommand; v != nil {
+		builder.WriteString("check_command=")
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")

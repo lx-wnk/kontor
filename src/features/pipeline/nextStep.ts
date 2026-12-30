@@ -82,6 +82,8 @@ export function nextStepOf(task: PipelineTask, ctx: StepContext): NextStep {
     return { tone: 'waiting', headline: cause.label, detail: 'It can never start like this. Remove the dependency under Details, or cancel the task.', buttons: [] }
   if (cause?.kind === 'blocked')
     return { tone: 'idle', headline: cause.label, detail: 'It starts by itself after that.', buttons: [] }
+  if (status === 'running' && task.checkRunning)
+    return { tone: 'running', headline: 'Kontor runs the project check', detail: 'The agent is done. The review starts once the check passes.', buttons: [] }
   if (status === 'running')
     return { tone: 'running', headline: `${stage} is running`, detail: 'Nothing to do right now.', buttons: session }
   if (status === 'pending')

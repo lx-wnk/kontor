@@ -22,6 +22,7 @@ describe('nextStepOf', () => {
     ['a refinement that failed', { currentStage: 'backlog', ...waiting, refineStatus: 'failed' }, {}, 'failed', ['chat']],
     ['a plan', { currentStage: 'plan_review', ...waiting }, {}, 'waiting', ['plan']],
     ['a run that works', {}, { hasSession: true }, 'running', ['session']],
+    ['a run whose work is being checked', { checkRunning: true }, { hasSession: true }, 'running', []],
     ['a run that waits in a live session', waiting, { hasSession: true }, 'waiting', ['session', 'resume']],
     ['a run that waits without a session', waiting, {}, 'waiting', ['resume']],
     ['a failed run', { latestStageRunStatus: 'failed', availableActions: on('retry', 'cancel') }, {}, 'failed', ['retry']],
