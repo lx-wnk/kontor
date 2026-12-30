@@ -313,7 +313,8 @@ Each routine also carries a **run mode**, stored on the routine itself rather th
 
 ## Plugin lifecycle
 
-Plugins are discovered from `KONTOR_PLUGIN_DIR` and tracked in the database `plugin`
+Plugins are discovered from `KONTOR_PLUGIN_DIR` at startup, when the plugin settings open and
+on `POST /api/plugins/discover`, and tracked in the database `plugin`
 table, which is the source of truth for each plugin's state. The legacy `plugins.enabled`
 runtime setting is **superseded** by this table; on first boot the server migrates any
 existing `plugins.enabled` value into it automatically.
@@ -352,6 +353,7 @@ addresses, commands, and secrets are never returned to the client.
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/plugins` | List plugins with `state`, capabilities, and `hasSettings` |
+| `POST /api/plugins/discover` | Scan the plugin directory again; returns the list. Starts nothing |
 | `POST /api/plugins/{id}/install` | `discovered` → `inactive` |
 | `POST /api/plugins/{id}/activate` | `inactive` → `active` |
 | `POST /api/plugins/{id}/deactivate` | `active` → `inactive` |

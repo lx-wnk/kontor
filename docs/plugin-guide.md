@@ -1,7 +1,7 @@
 # Plugin Developer Guide
 
 Agent-dashboard supports a lightweight sidecar plugin system. Each plugin is an
-independent HTTP server that the dashboard discovers at startup, health-checks, and
+independent HTTP server that the dashboard discovers, health-checks, and
 optionally spawns as a child process.
 
 ---
@@ -406,9 +406,15 @@ This writes directly to the database and takes effect on next boot.
 
    Or add `"plugin_dir": "/path/to/plugins"` to your JSON config file.
 
-The registry scans every subdirectory of `plugin_dir` for `plugin.json` at startup.
-Missing or malformed descriptors are skipped with a warning; a failed health check marks
-the plugin unhealthy and skips it.
+The dashboard scans every subdirectory of `plugin_dir` for `plugin.json` at startup, when
+**Settings → Integrations → Plugins** opens, and on *Look for new plugins* there
+(`POST /api/plugins/discover`). So a plugin added to a running dashboard needs no restart,
+as long as `plugin_dir` was set when it started. Name the directory like the plugin's `id`.
+
+Scanning starts nothing: a new plugin stays off until it is enabled. Its tools, providers,
+routines and stage kinds are registered at that moment; an `auth_provider` still needs a
+restart. A `plugin.json` that cannot be read is skipped with a warning in the log, and a
+plugin that fails its health check is not enabled.
 
 ---
 

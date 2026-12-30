@@ -12,6 +12,15 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ## [0.5.0] - unreleased
 
+### Added
+
+- **New plugins without a restart.** Settings › Integrations › Plugins looks into the plugin directory when it opens and with *Look for new plugins*. A new plugin stays off until you enable it; its tools, providers, routines and stages work right after that. Only `auth_provider` plugins still need a restart. API: `POST /api/plugins/discover`.
+
+### Fixed
+
+- A changed `plugin.json` of an installed plugin stays on offer as an update until you press *Update*; a restart used to take the new version over without running the plugin's update hook.
+- Enabling a plugin checks its manifest the way a start does, so a plugin the next start would refuse is no longer started.
+
 ## [Unreleased]
 
 **Before you update from 0.3.0 or an earlier release candidate:** schedules that ran once and then stayed silent start running again and use tokens, so disable the ones you no longer want. Budgets you set now really stop a task. If you copied `.env.dist` to `.env`, Kontor switches to the database in your home directory; the log names the old one. *Needs you* lists old failed and held tasks once. Costs and token figures drop, because they were counted too high.

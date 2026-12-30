@@ -400,3 +400,41 @@ func TestList_HealthProbeSetHealthy(t *testing.T) {
 		t.Error("p3: absent from registry should yield Healthy=false")
 	}
 }
+
+type discoverFunc func()
+
+func (f discoverFunc) Discover(context.Context) (plugin.Result, error) {
+	f()
+	return plugin.Result{}, nil
+}
+
+func TestDiscover_ListsWhatTheScanFound(t *testing.T) {
+	repo := &fakeRepo{}
+	c := pluginmgmt.NewWithLoader(repo, &fakeEngine{}, &fakeSettings{}, &fakeLoader{}, nil)
+	c.SetDiscoverer(discoverFunc(func() { repo.list = []*ent.Plugin{{ID: "fresh"}} }))
+
+	views, err := c.Discover(context.Background())
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	if len(views) != 1 || views[0].ID != "fresh" || views[0].State != "discovered" {
+		t.Errorf("views = %+v, want the new plugin as discovered", views)
+	}
+}
+
+func TestTransition_RunsOnActivatedOnlyForActivate(t *testing.T) {
+	repo := &fakeRepo{rows: map[string]*ent.Plugin{"p1": {ID: "p1"}}}
+	loader := &fakeLoader{manifests: map[string]plugin.Descriptor{"p1": {ID: "p1"}}}
+	c := pluginmgmt.NewWithLoader(repo, &fakeEngine{}, &fakeSettings{}, loader, nil)
+	calls := 0
+	c.SetOnActivated(func() { calls++ })
+
+	for _, action := range []string{"install", "activate", "deactivate"} {
+		if _, err := c.Transition(context.Background(), "p1", action); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+	}
+	if calls != 1 {
+		t.Errorf("onActivated ran %d times, want 1", calls)
+	}
+}

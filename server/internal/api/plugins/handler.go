@@ -32,6 +32,7 @@ type PluginView struct {
 // deactivate|uninstall.
 type controller interface {
 	List(ctx context.Context) ([]PluginView, error)
+	Discover(ctx context.Context) ([]PluginView, error)
 	Transition(ctx context.Context, id, action string) (PluginView, error)
 	GetSettings(ctx context.Context, id string) (schema []plugin.SettingField, values map[string]string, err error)
 	PutSettings(ctx context.Context, id string, values map[string]string) error
@@ -65,6 +66,7 @@ func (h *LifecycleHandler) MountList(r chi.Router) {
 // Mount registers the lifecycle + settings write routes on r. Callers must apply
 // an admin gate before calling Mount.
 func (h *LifecycleHandler) Mount(r chi.Router) {
+	r.Post("/api/plugins/discover", apierr.ErrorMiddleware(h.discover))
 	r.Post("/api/plugins/{id}/{action}", apierr.ErrorMiddleware(h.transition))
 	r.Get("/api/plugins/{id}/settings", apierr.ErrorMiddleware(h.getSettings))
 	r.Put("/api/plugins/{id}/settings", apierr.ErrorMiddleware(h.putSettings))
@@ -88,6 +90,19 @@ func (h *LifecycleHandler) list(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return fmt.Errorf("plugins.lifecycle.list: %w", err)
 	}
+	return writeViews(w, views)
+}
+
+// discover scans the plugin directory again and answers with the new list.
+func (h *LifecycleHandler) discover(w http.ResponseWriter, r *http.Request) error {
+	views, err := h.ctl.Discover(r.Context())
+	if err != nil {
+		return fmt.Errorf("plugins.lifecycle.discover: %w", err)
+	}
+	return writeViews(w, views)
+}
+
+func writeViews(w http.ResponseWriter, views []PluginView) error {
 	if views == nil {
 		views = []PluginView{}
 	}
