@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	mcp "github.com/lx-wnk/kontor/server/internal/mcp"
 	"github.com/lx-wnk/kontor/server/internal/refine"
+	"github.com/lx-wnk/kontor/server/internal/services"
 	"github.com/stretchr/testify/require"
 )
 
@@ -691,4 +693,47 @@ func TestRefineTask_RejectsATaskThatLeftTheBacklog(t *testing.T) {
 	turns, err := turnsRepo.ListForTask(ctx, task.ID, 0)
 	require.NoError(t, err)
 	require.Empty(t, turns)
+}
+
+func TestRefineTask_UsesTheResolvedSpawner(t *testing.T) {
+	bundle, err := db.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = bundle.Client.Close() })
+
+	ctx := context.Background()
+	taskRepo := repo.NewTaskRepo(bundle.Client)
+	turnsRepo := repo.NewRefinementTurnRepo(bundle.Client)
+	task := seedBacklogTask(t, ctx, taskRepo, repo.NewStageRunRepo(bundle.Client))
+
+	want := &ent.Spawner{ID: "configured"}
+	var got *ent.Spawner
+	var resolveErr error
+	registry := mcp.ToolRegistry{}
+	RegisterRefineTools(registry, RefineDeps{
+		Turns: turnsRepo, Tasks: taskRepo,
+		Runner: refine.NewRunner(turnsRepo, func(_ context.Context, _ refine.SpawnConfig, sp *ent.Spawner) (<-chan string, error) {
+			got = sp
+			ch := make(chan string, 1)
+			ch <- "reply"
+			close(ch)
+			return ch, nil
+		}),
+		ResolveSpawner: func(_ context.Context, taskID string) (*ent.Spawner, services.SpawnerSource, error) {
+			require.Equal(t, task.ID, taskID)
+			return want, services.SpawnerSourceDefault, resolveErr
+		},
+	})
+	args := map[string]any{"task_id": task.ID, "message": "go"}
+
+	resolveErr = errors.New("spawner gone")
+	_, err = registry["refine_task"].Handler(ctx, args)
+	require.ErrorContains(t, err, "spawner gone")
+	turns, err := turnsRepo.ListForTask(ctx, task.ID, 0)
+	require.NoError(t, err)
+	require.Empty(t, turns)
+
+	resolveErr = nil
+	_, err = registry["refine_task"].Handler(ctx, args)
+	require.NoError(t, err)
+	require.Same(t, want, got)
 }

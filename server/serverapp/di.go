@@ -849,7 +849,25 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// A kind that collides with a core stage is refused there and logged.
 	registerModuleStageKinds(orch, pluginRegistry)
 
-	mcpHandler := provideMCPHandler(entClient, taskHandler.BroadcastEnrichedEvent, orch, sched, taskBroadcaster, projectBroadcaster, refineRunner, memRepo, memRetriever, grantUsageRepo, askerArg, obsidianClients, githubClient, newModuleToolSource(pluginRegistry), mcpNotifier)
+	// The spawner and model for refinement, shared by the chat and refine_task.
+	resolveConceptSpawner := func(ctx context.Context, taskID string) (*ent.Spawner, services.SpawnerSource, error) {
+		if spawnerResolver == nil {
+			return nil, services.SpawnerSourceDefault, nil
+		}
+		sp, source, err := spawnerResolver.Resolve(ctx, taskID, "backlog")
+		if err != nil || (sp.AdapterType != "" && sp.AdapterType != "claude") || (sp.ModelOverride != nil && *sp.ModelOverride != "") {
+			return sp, source, err
+		}
+		task, err := taskRepoForResolver.GetByID(ctx, taskID)
+		if err != nil {
+			return nil, "", err
+		}
+		if model := orch.EffectiveStageModelForProject(ctx, task.ProjectID, "backlog"); model != "" {
+			sp.ModelOverride = &model
+		}
+		return sp, source, nil
+	}
+	mcpHandler := provideMCPHandler(entClient, taskHandler.BroadcastEnrichedEvent, orch, sched, taskBroadcaster, projectBroadcaster, refineRunner, resolveConceptSpawner, memRepo, memRetriever, grantUsageRepo, askerArg, obsidianClients, githubClient, newModuleToolSource(pluginRegistry), mcpNotifier)
 
 	var histImporter *histsvc.Importer
 	var historyHandler *apihistory.Handler
@@ -1016,25 +1034,9 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 				_, err := orch.ProgressTask(ctx, taskID, nil)
 				return err
 			},
-			Revoke: mcppkg.StageKeyIssuer{Keys: repo.NewApiKeyRepo(entClient)}.Revoke,
-			Audit:  repo.NewAuditEventRepo(entClient),
-			ResolveSpawner: func(ctx context.Context, taskID string) (*ent.Spawner, services.SpawnerSource, error) {
-				if spawnerResolver == nil {
-					return nil, services.SpawnerSourceDefault, nil
-				}
-				sp, source, err := spawnerResolver.Resolve(ctx, taskID, "backlog")
-				if err != nil || (sp.AdapterType != "" && sp.AdapterType != "claude") || (sp.ModelOverride != nil && *sp.ModelOverride != "") {
-					return sp, source, err
-				}
-				task, err := taskRepoForResolver.GetByID(ctx, taskID)
-				if err != nil {
-					return nil, "", err
-				}
-				if model := orch.EffectiveStageModelForProject(ctx, task.ProjectID, "backlog"); model != "" {
-					sp.ModelOverride = &model
-				}
-				return sp, source, nil
-			},
+			Revoke:         mcppkg.StageKeyIssuer{Keys: repo.NewApiKeyRepo(entClient)}.Revoke,
+			Audit:          repo.NewAuditEventRepo(entClient),
+			ResolveSpawner: resolveConceptSpawner,
 		})
 	}
 
