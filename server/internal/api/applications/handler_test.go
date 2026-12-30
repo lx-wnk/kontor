@@ -25,6 +25,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/schema"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
+	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/secretbox"
 )
 
@@ -63,8 +64,45 @@ func newMuxWithHome(t *testing.T, find mcpapps.PresetFinder, homeRoot string, se
 		setup = appsetup.NewManager(appsetup.Options{})
 	}
 	mux := chi.NewRouter()
+	mux.Use(confirmed)
 	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now}, grants, resources, schedules, repo.NewTaskRepo(bundle.Client), setup, nil, repo.NewCapabilityRepo(bundle.Client), spawners, repo.NewProjectRepo(bundle.Client)).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
 	return mux, apps, grants, secrets, resources, schedules, spawners
+}
+
+// unpaired is the header a test sets to be a program instead of a paired browser.
+const unpaired = "X-Test-Unpaired"
+
+func confirmed(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(unpaired) == "" {
+			r = r.WithContext(pairing.WithConfirmed(r.Context()))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func TestPatch_OnlyAPairedBrowserAttachesToEveryRun(t *testing.T) {
+	mux, apps, _, _, _, _ := newMux(t)
+	ctx := context.Background()
+	asProgram := func(body string) int {
+		req := httptest.NewRequest(http.MethodPatch, "/api/applications/res-mail", strings.NewReader(body))
+		req.Header.Set(unpaired, "1")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	require.Equal(t, http.StatusUnauthorized, asProgram(`{"attachAll":true,"requiredEnv":["X"]}`))
+	app, err := apps.GetByResourceID(ctx, "res-mail")
+	require.NoError(t, err)
+	require.False(t, app.AttachAll)
+	require.Empty(t, app.RequiredEnv, "a refused request must change nothing")
+	require.Equal(t, http.StatusOK, asProgram(`{"attachAll":false}`))
+
+	rec := do(t, mux, http.MethodPatch, "/api/applications/res-mail", map[string]any{"attachAll": true})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Equal(t, http.StatusOK, asProgram(`{"attachAll":true}`), "nothing changes")
+	require.Equal(t, http.StatusOK, asProgram(`{"attachAll":false}`), "taking it away needs no pairing")
 }
 
 func do(t *testing.T, mux http.Handler, method, path string, body any) *httptest.ResponseRecorder {

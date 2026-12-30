@@ -100,18 +100,20 @@ export async function startPairing(): Promise<void> {
   subscribeSse({ topic: 'agents', onMessage: () => {}, onUp: () => void refresh() })
 }
 
-/** POSTs a decision that only a paired browser may take. */
-export async function postDecision(url: string, body: unknown): Promise<Response> {
+/** Sends a change that only a paired browser may make. */
+export async function sendDecision(method: 'POST' | 'PATCH', url: string, body: unknown): Promise<Response> {
   const text = JSON.stringify(body)
   const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...await proof('POST', url, text) },
+    method,
+    headers: { 'Content-Type': 'application/json', ...await proof(method, url, text) },
     body: text,
   })
   if (res.status === 401)
     void refresh()
   return res
 }
+
+export const postDecision = (url: string, body: unknown) => sendDecision('POST', url, body)
 
 export function usePairing() {
   return { paired, pairCommand, address, obstacle }

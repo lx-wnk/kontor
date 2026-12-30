@@ -306,3 +306,30 @@ func TestACodeForAnotherPortIsRefused(t *testing.T) {
 		t.Fatalf("redeem = %d", status)
 	}
 }
+
+func TestRecognizeMarksOnlyAPairedBrowser(t *testing.T) {
+	path, p, h := setup(t)
+	code, _ := mustCode(t, path)
+	b, _ := redeem(t, h, code)
+	recognized := func(h *Handler, r *http.Request) (confirmed bool, body string) {
+		h.Recognize(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			raw, _ := io.ReadAll(r.Body)
+			confirmed, body = Confirmed(r.Context()), string(raw)
+		})).ServeHTTP(httptest.NewRecorder(), r)
+		return confirmed, body
+	}
+	for name, tc := range map[string]struct {
+		h    *Handler
+		r    *http.Request
+		want bool
+	}{
+		"a proof":              {h, b.allow(p), true},
+		"nothing":              {h, respond("", allowX), false},
+		"another body's proof": {h, respond(b.prove(p.Nonce(), "POST", respondPath, "{}"), allowX), false},
+		"a login":              {NewHandler(p, true), respond("", allowX), true},
+	} {
+		if got, body := recognized(tc.h, tc.r); got != tc.want || body != allowX {
+			t.Errorf("%s: confirmed = %v, body = %q", name, got, body)
+		}
+	}
+}

@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { subscribeSse } from '@/composables/sseConnection'
+import { sendDecision } from '@/composables/usePairing'
 
 export interface ApplicationTool {
   capability: string
@@ -95,11 +96,7 @@ export function useApplications() {
   }
 
   async function patch(resourceId: string, body: Record<string, unknown>): Promise<void> {
-    const res = await fetch(`/api/applications/${encodeURIComponent(resourceId)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
+    const res = await sendDecision('PATCH', `/api/applications/${encodeURIComponent(resourceId)}`, body)
     if (!res.ok)
       throw new Error(await readError(res, 'Failed to update application'))
     replace(await res.json() as ApplicationView)

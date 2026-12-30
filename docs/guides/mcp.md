@@ -200,10 +200,10 @@ Export is also unavailable for an application that runs in [its own home](#setti
 A run receives the dashboard's own servers, every application marked **Attach to every run**, and the applications of its task — nothing else from `~/.claude.json`.
 
 - Servers that already existed when applications were introduced are marked **Attach to every run**, so existing setups keep working. Servers added later start unattached. Change it per application in Settings → Integrations → Applications.
-- To attach an application to a routine, tick it under **Applications** in the routine form (**Build → Schedules**), or send `applications` — a list of application resource ids — with `POST` or `PATCH /api/schedules`. An unknown id is rejected with `400`.
+- To attach an application to a routine, tick it under **Applications** in the routine form (**Build → Schedules**), or send `applications` — a list of application resource ids — with `POST` or `PATCH /api/schedules`. An unknown id is rejected with `400`. Attaching one, to a routine or to every run, needs a login or a [paired browser](security.md#attaching-an-application); a script without one gets `401`.
 - The scheduler copies the routine's list onto every task it creates.
 - To give a single task an application, such as a mailbox, tick it under **Applications** in the *New task* form or later in the task's **Details**. A change applies from the next stage that starts; the refinement chat never gets applications.
-- **Only a [paired browser](security.md#giving-a-task-an-application) or a login can do that**, with `POST /api/tasks/{id}/applications` and `{"applications": ["<resource id>", …]}`, which replaces the list. Creating or editing a task, over HTTP or MCP, cannot set the list. An unknown id is rejected with `400`.
+- **Only a [paired browser](security.md#attaching-an-application) or a login can do that**, with `POST /api/tasks/{id}/applications` and `{"applications": ["<resource id>", …]}`, which replaces the list. Creating or editing a task, over HTTP or MCP, cannot set the list. An unknown id is rejected with `400`.
 - An application can be limited to chosen spawners, so a run reaches it only through a spawner on its list. See [Limiting an application to spawners](#limiting-an-application-to-spawners); it can be limited to [projects](#limiting-an-application-to-projects) the same way.
 
 ### Limiting an application to spawners
@@ -241,7 +241,9 @@ The `imap-mcp-server` preset denies agents every tool that sends. An agent write
 - *The mail could not be sent: send: …* means the mail server gave no clear answer. Look into the mailbox before you have it sent again.
 - **From** is the sender in the draft. `imap-mcp-server` always sends from the account's own address, which it also writes into the drafts it saves; a draft made in another mail program can name a different sender than the one the mail goes out with.
 - `imap-mcp-server` 2.0.0 drops **Bcc** when it saves a draft, so such a mail goes out without it. A **default Bcc** set on the account is added by that server while sending; the approval shows it as *Bcc set on the account*. Kontor reads it from the server's `~/.imap-mcp/accounts.json`. If that file cannot be read or does not hold the account, the request is refused.
-- It sends only over TLS. Drafts with attachments are refused, and a reply goes out as a new mail.
+- **Attached** lists every attachment with its type and size. Click a name to save the file and look at it before you decide; it is read from your mailbox at that moment. If the content of one changes after the request, nothing is sent. The attachments of one mail may hold 25 MB together, none may be empty, and each needs a name of its own; otherwise the request is refused and the agent is told why.
+- **Reply** says whether an answer stays in its thread. `imap-mcp-server` keeps a thread only with a tool that sets the recipient and the subject itself, so Kontor uses it only when that gives exactly the mail you see. The draft must name the mail it answers (`inReplyTo`), go **To** its sender alone (from 2.4.0 on, to its Reply-To address if it has one) and carry its subject with `Re: ` in front. **Cc** needs `imap-mcp-server` 2.4.0. Any other reply goes out as a new mail, and the approval gives the reason.
+- It sends only over TLS.
 
 ### Secrets
 
