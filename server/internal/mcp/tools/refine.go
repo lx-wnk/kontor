@@ -181,7 +181,7 @@ func registerGetRefineStatus(registry mcp.ToolRegistry, d RefineDeps) {
 func registerApproveSpec(registry mcp.ToolRegistry, d RefineDeps) {
 	registry.Register(&mcp.ToolDef{
 		Name:        "approve_spec",
-		Description: "Confirm the refined spec, freezing it onto the task and advancing it past the backlog stage.",
+		Description: "Confirm the refined spec, freezing it onto the task and advancing it past the backlog stage. Fails when the task has already left the backlog.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

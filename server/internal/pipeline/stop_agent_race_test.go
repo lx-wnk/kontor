@@ -188,7 +188,7 @@ func TestProgressTask_EndedWhileTheWorktreeIsCreated(t *testing.T) {
 				RemoveWorktreeFn: func(ctx context.Context, task *ent.Task, force bool) error {
 					return wm.RemoveWorktree(ctx, task.ID, force)
 				},
-				HasUnpushedWorkFn: wm.HasUnpushedWork,
+				UnpushedWorkFn: wm.UnpushedWork,
 			})
 			require.NoError(t, err)
 			task, err := taskRepo.Create(ctx, repo.CreateTaskInput{

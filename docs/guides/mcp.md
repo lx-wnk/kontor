@@ -122,7 +122,8 @@ has a backlog run). `actor` is `user` for a key a person created and
 `moduleId`. A rejection adds `rejectCount`, `requeued` and, when starting the next plan round
 failed, `requeueError`. `reject_plan` answers `status: "requeued"` when a new plan round started and
 `status: "rejected"` when the feedback was stored without one (iteration cap reached, or the
-orchestrator declined); both carry `requeued`. The same decisions made in the dashboard record `source: "ui"`,
+orchestrator declined); both carry `requeued`. `approve_spec` works only while the task is in the
+backlog; a second approval is an error and changes nothing. The same decisions made in the dashboard record `source: "ui"`,
 `actor: "user"` and the user's id.
 
 Each tool checks its required scope at call time and returns an MCP error if the token's scope is insufficient.

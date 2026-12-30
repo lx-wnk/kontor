@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 
@@ -45,8 +46,8 @@ func NewWorktreeManager(taskRepo repo.TaskRepo) *WorktreeManager {
 //     "no worktree" gracefully.
 //   - When `origin/<base>` cannot be resolved (e.g. the base branch is local-
 //     only), Ahead and Behind are returned as nil pointers — never an error.
-//   - Any underlying git error other than "task not found" is swallowed and
-//     surfaces as zeroed counts; the goal is best-effort UI enrichment.
+//   - A failed `git status` is an error, because "clean" would be a guess. Any
+//     other git error is swallowed: best-effort UI enrichment.
 func (m *WorktreeManager) WorktreeStatus(ctx context.Context, taskID string) (*sdk.WorktreeStatusDTO, error) {
 	task, err := m.taskRepo.GetByID(ctx, taskID)
 	if err != nil {
@@ -73,12 +74,17 @@ func (m *WorktreeManager) WorktreeStatus(ctx context.Context, taskID string) (*s
 		base = *task.SourceBranch
 	}
 
-	dirty, fileCount := m.dirtyState(ctx, cwd)
+	var files []string
+	if _, err := os.Stat(cwd); !errors.Is(err, os.ErrNotExist) {
+		if files, err = m.changedFiles(ctx, cwd); err != nil {
+			return nil, fmt.Errorf("worktree_status: %w", err)
+		}
+	}
 
 	dto := &sdk.WorktreeStatusDTO{
 		Branch:    branch,
-		Dirty:     dirty,
-		FileCount: fileCount,
+		Dirty:     len(files) > 0,
+		FileCount: len(files),
 	}
 
 	if base != "" && branch != "" && m.remoteRefExists(ctx, cwd, base) {
@@ -124,27 +130,40 @@ func (m *WorktreeManager) revListCount(ctx context.Context, cwd, rng string) *in
 	return &n
 }
 
-// HasUnpushedWork reports whether the task's worktree holds work that would be
-// lost by a force-remove: commits on the worktree branch not present on any
-// origin remote ref, or uncommitted changes in the working tree.
-func (m *WorktreeManager) HasUnpushedWork(ctx context.Context, task *ent.Task) bool {
+// maxNamedFiles bounds how many files UnpushedWork names.
+const maxNamedFiles = 10
+
+// UnpushedWork names the work in the task's worktree that would be lost by a
+// force-remove: uncommitted changes, and commits on no origin remote ref. ""
+// means there is none; when git cannot tell, it says so instead.
+func (m *WorktreeManager) UnpushedWork(ctx context.Context, task *ent.Task) string {
 	if task == nil || task.WorktreePath == nil || *task.WorktreePath == "" {
-		return false
+		return ""
 	}
 	cwd := *task.WorktreePath
 	// Directory already gone — nothing to retain; let the caller clear the stale path.
-	if _, err := os.Stat(cwd); os.IsNotExist(err) {
-		return false
+	if _, err := os.Stat(cwd); errors.Is(err, os.ErrNotExist) {
+		return ""
 	}
-	if dirty, _ := m.dirtyState(ctx, cwd); dirty {
-		return true
+	files, err := m.changedFiles(ctx, cwd)
+	if err != nil {
+		return "unknown, because " + err.Error()
 	}
-	n := m.unpushedCommitCount(ctx, cwd)
-	if n == nil {
-		// Conservative: retain rather than risk losing work if the git command fails.
-		return true
+	var found []string
+	if len(files) > 0 {
+		named := strings.Join(files[:min(len(files), maxNamedFiles)], ", ")
+		if more := len(files) - maxNamedFiles; more > 0 {
+			named += fmt.Sprintf(" and %d more", more)
+		}
+		found = append(found, fmt.Sprintf("uncommitted files (%d): %s", len(files), named))
 	}
-	return *n > 0
+	switch n := m.unpushedCommitCount(ctx, cwd); {
+	case n == nil:
+		found = append(found, "commits unknown, because git rev-list failed")
+	case *n > 0:
+		found = append(found, fmt.Sprintf("commits that are not on origin: %d", *n))
+	}
+	return strings.Join(found, "; ")
 }
 
 // unpushedCommitCount counts commits reachable from HEAD that are not present
@@ -163,17 +182,22 @@ func (m *WorktreeManager) unpushedCommitCount(ctx context.Context, cwd string) *
 	return &n
 }
 
-func (m *WorktreeManager) dirtyState(ctx context.Context, cwd string) (bool, int) {
-	out, err := m.runner.Output(ctx, cwd, "status", "--porcelain")
+// changedFiles lists the uncommitted files in cwd, an untracked folder as one
+// entry. An error means unknown, never "none".
+func (m *WorktreeManager) changedFiles(ctx context.Context, cwd string) ([]string, error) {
+	out, err := m.runner.Output(ctx, cwd, "-c", "core.quotePath=false", "status", "--porcelain")
 	if err != nil {
-		return false, 0
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && len(exit.Stderr) > 0 {
+			return nil, fmt.Errorf("git status failed: %s: %w", strings.TrimSpace(string(exit.Stderr)), err)
+		}
+		return nil, fmt.Errorf("git status failed: %w", err)
 	}
-	trimmed := strings.TrimRight(out, "\n")
-	if trimmed == "" {
-		return false, 0
+	var files []string
+	for line := range strings.Lines(out) {
+		files = append(files, strings.TrimSuffix(line[3:], "\n")) // after the two state letters
 	}
-	count := strings.Count(trimmed, "\n") + 1
-	return true, count
+	return files, nil
 }
 
 func (m *WorktreeManager) CreateWorktree(ctx context.Context, taskID string) (string, error) {
@@ -222,9 +246,11 @@ func (m *WorktreeManager) RemoveWorktree(ctx context.Context, taskID string, for
 	}
 	path := *task.WorktreePath
 
-	dirty, _ := m.dirtyState(ctx, path)
-	if dirty && !force {
-		return ErrWorktreeDirty
+	if !force {
+		// An error is left to git, which checks again below and refuses what it cannot read.
+		if files, _ := m.changedFiles(ctx, path); len(files) > 0 {
+			return ErrWorktreeDirty
+		}
 	}
 
 	if out, err := m.runner.Remove(ctx, task.Cwd, path, force); err != nil {

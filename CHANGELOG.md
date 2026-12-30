@@ -116,6 +116,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Fixed
 
+- **A specification can be approved only once.** Approving it again, in Kontor or with the MCP tool `approve_spec`, put a task that was already further along back to *ready* and could start a second planning run. Now only a task in the backlog can be approved, also when two approvals arrive at the same moment. A refused approval says why, for example that the source branch is taken, instead of *confirmed but could not fetch updated task*.
 - A tool call to an MCP application no longer waits five seconds for a server that keeps running after its input is closed, such as `imap-mcp-server`; one second is enough.
 - The macOS app shows confirmations such as *Delete schedule?*. It used to answer them with no by itself, so deleting a schedule, reverting a checkpoint and closing a dialog with unsaved changes did nothing.
 - An update on a slow connection no longer fails after 30 seconds.
@@ -190,6 +191,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - The configuration viewer no longer reads or writes files other than Markdown through a symlink in a project, also when the file is swapped while it is being opened.
 - Installing, updating or removing the Claude Code hooks keeps a hook of yours that shares an entry with Kontor's.
 - An agent sent back by self-review now gets the review's findings when it resumes its session, and a second review looks at the new work.
+- When finalization stops because work is still unpushed, the error names it: the uncommitted files (up to ten) and how many commits are not on `origin`. A `git status` that fails no longer counts as a clean worktree; the error says so, and the worktree panel shows no status instead of *clean*.
 - A finished or cancelled task's worktree is kept while it holds files that are in no commit, including nested repositories and files your git settings hide.
 - The overview of a task without a worktree no longer shows the Git status of your own checkout or runs commands in it.
 - Retrying a run whose agent never answered keeps the message you sent with it.
