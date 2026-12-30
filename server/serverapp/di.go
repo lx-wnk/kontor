@@ -920,7 +920,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 				Secrets:      repo.NewApplicationSecretRepo(entClient, box),
 				Capabilities: repo.NewCapabilityRepo(entClient),
 				HomeRoot:     appHomeRoot(),
-				Transport:    mcpapps.StdioTransport,
+				Transport:    mcpapps.Transport,
 				Now:          time.Now,
 			},
 			repo.NewGrantRepo(entClient),
