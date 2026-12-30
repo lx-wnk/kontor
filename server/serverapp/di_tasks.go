@@ -37,6 +37,7 @@ func provideTaskHandler(client *ent.Client, db *sql.DB, orch *pipeline.PipelineO
 		ProjectRepo:       repo.NewProjectRepo(client),
 		ProjectFolderRepo: repo.NewProjectFolderRepo(client),
 		SpawnerRepo:       repo.NewSpawnerRepo(client),
+		AppRepo:           repo.NewMCPApplicationRepo(client),
 		Orchestrator:      orch,
 		Broadcaster:       tb,
 		WorktreeMgr:       services.NewWorktreeManager(taskRepo),

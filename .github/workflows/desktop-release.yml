@@ -39,10 +39,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Install wails CLI (desktop/go.mod version) and task
-        run: |
-          go install "github.com/wailsapp/wails/v2/cmd/wails@$(go -C desktop list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
-          go install github.com/go-task/task/v3/cmd/task@v3.55.0
+      - name: Install task
+        run: go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
       # Without the MACOS_CERT_P12 secret the app stays ad-hoc signed and
       # Gatekeeper blocks its first launch after a browser download.

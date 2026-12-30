@@ -2,6 +2,7 @@ package pairing
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -39,12 +40,52 @@ func (h *Handler) Require(next http.Handler) http.Handler {
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		if !h.pairer.Paired(r, body) {
 			// 401, not 403: the respond route answers 403 for the user's own deny rules.
-			writeJSON(w, http.StatusUnauthorized, map[string]string{
-				"error": "this browser is not paired with Kontor — run `kontor open` in a terminal",
-			})
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": Unpaired})
 			return
 		}
 		next.ServeHTTP(w, r)
+	})
+}
+
+type confirmedKey struct{}
+
+// WithConfirmed marks ctx as coming from a logged-in or paired browser.
+func WithConfirmed(ctx context.Context) context.Context {
+	return context.WithValue(ctx, confirmedKey{}, true)
+}
+
+// Confirmed reports whether Recognize let the request through as one from a
+// logged-in or paired browser. Without Recognize it is false.
+func Confirmed(ctx context.Context) bool {
+	ok, _ := ctx.Value(confirmedKey{}).(bool)
+	return ok
+}
+
+// Unpaired is what a request that needs a paired browser is told.
+const Unpaired = "this browser is not paired with Kontor — run `kontor open` in a terminal"
+
+// Recognize lets every request through and marks those of a logged-in or paired
+// browser, for routes where only some changes need one; the handler asks
+// Confirmed. Like Require, it belongs behind the login and same-origin checks.
+func (h *Handler) Recognize(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !h.login {
+			if r.Header.Get(ProofHeader) == "" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid body"})
+				return
+			}
+			r.Body = io.NopCloser(bytes.NewReader(body))
+			if !h.pairer.Paired(r, body) {
+				next.ServeHTTP(w, r)
+				return
+			}
+		}
+		next.ServeHTTP(w, r.WithContext(WithConfirmed(r.Context())))
 	})
 }
 

@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import type { CreateScheduleBody, RunMode, SchedulePreview, ScheduleView, UpdateScheduleBody } from '../composables/useSchedules'
-import type { ApplicationView } from '@/features/settings/composables/useApplications'
-import { computed, onMounted, ref, watch } from 'vue'
-import { useApplications } from '@/features/settings/composables/useApplications'
+import { computed, ref, watch } from 'vue'
+import { usePairing } from '../composables/usePairing'
 import { useProjects } from '../composables/useProjects'
 import { createSchedule, previewSchedule, updateSchedule } from '../composables/useSchedules'
-import { useSpawners } from '../composables/useSpawners'
 import { formatDateTime } from '../utils/format'
 import { nextRadioGroupName } from '../utils/radioGroup'
-import { staleProjectLabel, staleSpawnerLabel } from '../utils/spawnerLabel'
+import { staleProjectLabel } from '../utils/spawnerLabel'
 import { TASK_PRIORITY_OPTIONS } from '../utils/taskOptions'
+import ApplicationPicker from './ApplicationPicker.vue'
+import PairingHint from './PairingHint.vue'
 import AppButton from './ui/AppButton.vue'
 import AppInput from './ui/AppInput.vue'
 import AppSelect from './ui/AppSelect.vue'
@@ -38,13 +38,8 @@ const priority = ref(props.schedule?.priority ?? 'medium')
 const maxIterations = ref(props.schedule?.maxIterations ?? 20)
 const permissionTemplate = ref(props.schedule?.permissionTemplate ?? '')
 
-const { applications, fetchApplications } = useApplications()
 const selectedApplications = ref<string[]>([...(props.schedule?.applications ?? [])])
-const { spawners, refetch: refetchSpawners } = useSpawners({ autoStart: false })
-onMounted(() => {
-  void fetchApplications()
-  void refetchSpawners()
-})
+const { paired } = usePairing()
 
 const { projects } = useProjects()
 const projectId = ref(props.schedule?.projectId ?? '')
@@ -52,14 +47,6 @@ const projectOptions = computed(() => {
   const options = [{ value: '', label: 'No project' }, ...projects.value.map(p => ({ value: p.id, label: p.name }))]
   return options.some(o => o.value === projectId.value) ? options : [...options, { value: projectId.value, label: staleProjectLabel(projectId.value) }]
 })
-
-function limitLine(app: ApplicationView) {
-  const names = [
-    ...app.allowedSpawners.map(id => spawners.value.find(s => s.id === id)?.name ?? staleSpawnerLabel(id)),
-    ...app.allowedProjects.map(id => projects.value.find(p => p.id === id)?.name ?? staleProjectLabel(id)),
-  ]
-  return `Limited to: ${names.join(', ')}`
-}
 
 const CATCHUP_OPTIONS: Array<{ value: 'none' | 'once', label: string }> = [
   { value: 'none', label: 'None' },
@@ -300,32 +287,13 @@ async function onSubmit() {
       placeholder="Optional permission template name"
     />
 
-    <fieldset v-if="applications.length" class="flex flex-col gap-1">
-      <legend class="text-sm font-medium text-fg">
-        Applications
-      </legend>
-      <p class="text-xs text-fg-mute">
-        MCP servers this routine's tasks may use. Tools still run only where a grant allows them.
-      </p>
-      <div v-for="app in applications" :key="app.resourceId" class="flex flex-col">
-        <label class="flex items-center gap-2 text-sm">
-          <input
-            v-model="selectedApplications"
-            type="checkbox"
-            :value="app.resourceId"
-            :disabled="app.attachAll"
-            :data-testid="`schedule-application-${app.resourceId}`"
-          >
-          {{ app.serverName }}
-          <span v-if="app.attachAll" class="text-xs text-fg-mute">attached to every run</span>
-        </label>
-        <span
-          v-if="app.allowedSpawners.length || app.allowedProjects.length"
-          class="text-xs text-fg-mute"
-          :data-testid="`schedule-application-limit-${app.resourceId}`"
-        >{{ limitLine(app) }}</span>
-      </div>
-    </fieldset>
+    <ApplicationPicker
+      v-model="selectedApplications"
+      :disabled="!paired"
+      hint="MCP servers this routine's tasks may use. Tools still run only where a grant allows them."
+    >
+      <PairingHint v-if="paired === false" neutral instead="Only a paired browser can change this." />
+    </ApplicationPicker>
 
     <div
       v-if="submitError"
