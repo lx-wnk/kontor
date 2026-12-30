@@ -217,8 +217,8 @@ func TestFinalizeCompletedAsyncRuns_FinalizationUnpushed_FailsNotDone(t *testing
 		AuditRepo:      repo.NewAuditEventRepo(bundle.Client),
 		ConfigRepo:     repo.NewPipelineConfigRepo(bundle.Client),
 		AllowGitPush:   true,
-		HasUnpushedWorkFn: func(_ context.Context, _ *ent.Task) bool {
-			return true
+		UnpushedWorkFn: func(_ context.Context, _ *ent.Task) string {
+			return "uncommitted files (1): go.work.sum"
 		},
 	})
 	require.NoError(t, err)

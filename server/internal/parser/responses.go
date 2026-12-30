@@ -24,7 +24,7 @@ type Response struct {
 	At    time.Time // of its first line, so a response never moves to a later day
 	Usage sdk.TokenUsage
 	Cost  pricing.Cost
-	id    string
+	ID    string // message.id; empty when the line has none
 }
 
 // Responses collects the responses of a session. Claude Code writes an
@@ -48,7 +48,7 @@ func (r *Responses) Add(id string, at time.Time, model string, u *MessageUsage) 
 		CacheCreationTokens: u.CacheCreationTokens,
 		CacheReadTokens:     u.CacheReadTokens,
 	}
-	resp := Response{id: id, At: at, Usage: usage, Cost: pricing.ResponseCost(usage, u.CacheCreation.OneHour, model)}
+	resp := Response{ID: id, At: at, Usage: usage, Cost: pricing.ResponseCost(usage, u.CacheCreation.OneHour, model)}
 	if i, seen := r.byID[id]; seen {
 		resp.At = r.list[i].At
 		r.list[i] = resp
@@ -58,20 +58,21 @@ func (r *Responses) Add(id string, at time.Time, model string, u *MessageUsage) 
 }
 
 func (r *Responses) append(resp Response) {
-	if resp.id != "" {
+	if resp.ID != "" {
 		if r.byID == nil {
 			r.byID = make(map[string]int)
 		}
-		r.byID[resp.id] = len(r.list)
+		r.byID[resp.ID] = len(r.list)
 	}
 	r.list = append(r.list, resp)
 }
 
-// Merge adds the responses of another file of the same session. A subagent log can
-// repeat responses of its parent, so an id that is already there is skipped.
+// Merge adds the responses of another file. A subagent log can repeat responses of
+// its parent and a forked session those of its original, so an id that is already
+// there is skipped.
 func (r *Responses) Merge(other *Responses) {
 	for _, resp := range other.list {
-		if _, seen := r.byID[resp.id]; !seen {
+		if _, seen := r.byID[resp.ID]; !seen {
 			r.append(resp)
 		}
 	}

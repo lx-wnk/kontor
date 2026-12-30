@@ -14,7 +14,28 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ## [0.6.0] - unreleased
 
+### Added
+
+- **Let the Kontor session set Kontor up for you.** Ask it for a page with your costs, a dark theme or a notification, and it changes the pages and tiles, the mode and palette, the three notification events or the token budgets of the usage bar. The change shows at once in every open window with an **Undo** button. **Settings › General › Session changes** lists the last 50 and undoes each one, also after a restart. Anything else, such as access, tokens, git and spawners, stays yours to change. A running Kontor session gets this after *End* and a new start. See [Changes by the Kontor session](docs/guides/configuration.md#changes-by-the-kontor-session).
+- `GET /api/settings/changes`, `POST /api/settings/changes/{id}/undo` and the topic `settings` on `GET /api/stream`.
+
+### Changed
+
+- The theme is still each browser's own choice until the Kontor session changes it. From then on that mode or palette applies to every browser, and picking another one in Settings changes it for all of them. Undoing the change gives each browser its own choice back.
+
 ## [0.5.0] - unreleased
+
+### Added
+
+- **New plugins without a restart.** Settings › Integrations › Plugins looks into the plugin directory when it opens and with *Look for new plugins*. A new plugin stays off until you enable it; its tools, providers, routines and stages work right after that. Only `auth_provider` plugins still need a restart. API: `POST /api/plugins/discover`.
+- **Give a single task a mailbox.** *New task* and a task's *Details* have an **Applications** list, as routines do. Only a paired browser or a login can change it, never an agent. An application attached to an open task cannot be removed.
+- **Approve mails with attachments.** The approval lists each attachment with its type and size, and a click on its name saves it so you can look at it first. Kontor compares the content again before sending and sends nothing if it changed. Up to 25 MB per mail.
+- **A reply stays in its mail thread** when it goes to the sender of the original mail and keeps its subject; with `imap-mcp-server` 2.4.0 it may also have Cc. The approval says so, or gives the reason why a reply goes out as a new mail. See [Approving an agent's mail](docs/guides/mcp.md#approving-an-agents-mail).
+
+### Fixed
+
+- A changed `plugin.json` of an installed plugin stays on offer as an update until you press *Update*; a restart used to take the new version over without running the plugin's update hook.
+- Enabling a plugin checks its manifest the way a start does, so a plugin the next start would refuse is no longer started.
 
 ## [Unreleased]
 
@@ -57,7 +78,10 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Concept and plan have their own spawner and model** in the pipeline defaults and in each project, and a button moves one stage or all of them to the newest model of the series they have.
 - After an update that brings newer Claude Code hooks, Kontor offers to update the installed ones.
 - Settings › Integrations › Obsidian shows when the full index last ran and when the notes were last read.
-- **An agent can ask to have a mail sent.** It writes a draft with an attached mail application (`imap-mcp-server`) and calls `request_send`; its run waits, and Kontor sends the mail only after an approval. Before sending it reads the draft again and sends nothing if it changed. After 72 hours (`mailApprovalTimeoutSeconds`) a request expires and the agent goes on. Drafts with attachments are refused, and a reply is sent as a new mail. There is no page for it yet: the approval is a call to `POST /api/outbound-mail/{id}/approve` or `/reject`, which without a login takes a paired browser, like a permission prompt.
+- **An agent can ask to have a mail sent.** It writes a draft with an attached mail application (`imap-mcp-server`) and calls `request_send`; its run waits, and Kontor sends the mail only after an approval. Before sending it reads the draft again and sends nothing if it changed. After 72 hours (`mailApprovalTimeoutSeconds`) a request expires and the agent goes on. Drafts with attachments are refused, and a reply is sent as a new mail. The mail stands under *Needs you* and in its task, with the sender, the mailbox, every recipient (also a default Bcc set on the mail account) and the whole text; hidden characters are written out, and a formatted mail is shown without styles and images, with the address behind each link. Every mail starts folded, and several from one mailbox stand under one line. **Send mail** sends it; **Reject** takes a note for the agent. Without a login this takes a paired browser, like a permission prompt.
+- **Needs you shows cards, with *Later* and *Ignore*.** Each card has labels for the kind, where it comes from (project and stage, or the mailbox) and a high or low priority. **Later** hides it for an hour, until tomorrow 9:00 or until Monday 9:00; **Ignore** replaces *Put away* and hides it until something new happens. Mails have both too: an ignored one stays unsent and waits in its task. `PUT /api/attention/marks` takes an optional `until`.
+- **An MCP application can be limited to projects,** next to its *Allowed spawners* (`allowedProjects` on `PATCH /api/applications/{resourceId}`; empty means every project). A task without a project never reaches a limited application. See [MCP](docs/guides/mcp.md#limiting-an-application-to-projects).
+- **A routine can belong to a project.** The routine form has a *Project* field, and the tasks the routine creates belong to it.
 - **GitHub page: sort and group.** Items can be sorted by last update or creation date, ascending or descending, and optionally grouped by repository. Both choices persist across page loads.
 - **Your calendar on the Zentrale.** A card shows what is left of today and one line about tomorrow, with a *Join* button for video calls. It reads the calendars of your Mac (in the macOS app) and iCal links from Google, Outlook, iCloud and others. Kontor only reads, stores no appointment and gives agents no tool for them. Connect one in Settings › Integrations › Calendar. See [Calendar](docs/guides/calendar.md).
 
@@ -84,7 +108,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - History shows title, project, agent time and cost from the same data as Insights, page by page. The Where and Outcome columns, which always said the same, are gone.
 - New schedules start in your browser's timezone instead of UTC, and the preview names the zone its times are in. Existing schedules keep their timezone.
 - Pipeline and routine runs start Claude with their own session ID. A run's session is known from the start, and a retry continues only that task's own session.
-- Usage is booked on the local day it happened. A session that runs over several days counts on each of them, and going on with it no longer moves its earlier usage to today. A forked session is the exception: it counts the responses it copied from the original again, on the days they came from. Kontor reads all session logs once more after the update; a session whose log is gone keeps its old figure on its last day.
+- Usage is booked on the local day it happened. A session that runs over several days counts on each of them, and going on with it no longer moves its earlier usage to today. Kontor reads all session logs once more after the update; a session whose log is gone keeps its old figure on its last day.
 - 7d, 30d and 90d mean that many local days, today included. Days without usage are shown as 0.
 - Budgets now hold. A task's cost or token budget counts the full usage of every run, subagents, running and cancelled runs included, and stops the agent once it is exceeded. A cost budget also stops a run whose model has no known price, because it could not be checked; use a token budget for such models. Budgets apply to runs whose session log Kontor reads, so not to runs of ACP and other adapter spawners.
 - Tasks without a budget have no limit besides iterations and stage time. Kontor used to give every task a budget of $5 and 15M tokens without showing the cost one. New tasks no longer get them, and the update removes budgets of exactly these amounts from open tasks once. If you set one of these amounts yourself, set it again.
@@ -119,6 +143,9 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Fixed
 
+- **A specification can be approved only once.** Approving it again, in Kontor or with the MCP tool `approve_spec`, put a task that was already further along back to *ready* and could start a second planning run. Now only a task in the backlog can be approved, also when two approvals arrive at the same moment. A refused approval says why, for example that the source branch is taken, instead of *confirmed but could not fetch updated task*.
+- **An agent can no longer give itself a mailbox through a schedule.** Without a login, attaching an MCP application to a routine, or to every run, now needs a [paired browser](docs/guides/security.md#attaching-an-application). Scripts that did it over HTTP get `401`; routines that already have one keep working.
+- A tool call to an MCP application no longer waits five seconds for a server that keeps running after its input is closed, such as `imap-mcp-server`; one second is enough.
 - The macOS app shows confirmations such as *Delete schedule?*. It used to answer them with no by itself, so deleting a schedule, reverting a checkpoint and closing a dialog with unsaved changes did nothing.
 - An update on a slow connection no longer fails after 30 seconds.
 - The first two models in *Cost per Day (stacked by model)* and in the Workflows charts have different colors again.
@@ -177,6 +204,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A second permission request on a task that already waits for one shows up in *Needs you* at once.
 - Permission requests from ACP agents show up in *Needs you* at once. In a stage started from the dashboard they were refused without anyone being asked.
 - A response with several content blocks was counted once per block, so tokens and estimated costs were too high.
+- A forked session (`/branch` or `--fork-session`) no longer counts the responses it copied from its original again, neither in Insights and *Today* nor in the 5-hour and 7-day usage. Its cost is marked as an estimate, because the total Claude Code reports for it can include the original. If the log of the original was deleted before this update, its forks keep counting the copy.
 - A model without a known price was billed as Sonnet. Its cost is now shown as `?`, and a sum that misses it as `≥`, on task pages, stage costs and task cards too.
 - The burn rate no longer drops when an agent switches to a model without a known price.
 - A task created over MCP without `maxIterations` gets the same limit as one created in the dashboard; it used to fail at its first repeated stage.
@@ -192,6 +220,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - The configuration viewer no longer reads or writes files other than Markdown through a symlink in a project, also when the file is swapped while it is being opened.
 - Installing, updating or removing the Claude Code hooks keeps a hook of yours that shares an entry with Kontor's.
 - An agent sent back by self-review now gets the review's findings when it resumes its session, and a second review looks at the new work.
+- When finalization stops because work is still unpushed, the error names it: the uncommitted files (up to ten) and how many commits are not on `origin`. A `git status` that fails no longer counts as a clean worktree; the error says so, and the worktree panel shows no status instead of *clean*.
 - A finished or cancelled task's worktree is kept while it holds files that are in no commit, including nested repositories and files your git settings hide.
 - The overview of a task without a worktree no longer shows the Git status of your own checkout or runs commands in it.
 - Retrying a run whose agent never answered keeps the message you sent with it.
@@ -209,10 +238,14 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Preview features appeared twice in the settings.
 - The concept chat ignored the model set on its spawner.
 - Saving the pipeline defaults pinned the model of every stage, so a stage nobody had changed stayed on an old model. Pinned models stay; the new button updates them.
+- Building the macOS app from source (`task desktop:dist`, `desktop:release`, `dev:desktop`) uses the wails CLI in the version `desktop/go.mod` pins and no longer needs it installed. An older installed one failed the build with an unclear error.
 - *Report an issue* led to the old name of the repository.
 - A web link in a message, a note or a plan opens outside Kontor instead of replacing it.
 - Links that open a new window (pull requests, issues, claude.ai, *Open in editor*) work in the macOS app. They did nothing; now your default browser or editor opens them.
 - Notifications from the macOS app show Kontor's name and icon instead of the Script Editor's, and a click opens Kontor at what it is about. macOS asks for permission when the first one is sent.
+- Grants on tools of MCP applications show `spawn` instead of `none` as enforcement, in Settings and in `kontor grants list`, and `kontor grants add` no longer warns that nothing reads them. They always took effect.
+- **The guides describe plugins and grants as they work.** Turning a plugin on takes effect at once, grants can be managed in Settings and over HTTP, and `contract` and `name` are required in `plugin.json`. The plugin guide now has a setup for the GitHub and Microsoft login plugins that works, and says how to get back in when one of them keeps the server from starting.
+- A release no longer fails to appear without a word when GitHub has no macOS runner for the CI run on `main`: the version is tagged anyway, and any other red CI job now fails the Tag workflow with the reason.
 
 ## [0.3.0] - 2026-12-18
 

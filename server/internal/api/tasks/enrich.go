@@ -40,6 +40,7 @@ type TaskResponse struct {
 	ParentTaskID    *string                `json:"parentTaskId"`
 	ProjectID       *string                `json:"projectId"`
 	SpawnerID       *string                `json:"spawnerId"`
+	Applications    []string               `json:"applications"`
 	MaxIterations   int                    `json:"maxIterations"`
 	TokenBudget     *int                   `json:"tokenBudget"`
 	CostBudgetCents *int                   `json:"costBudgetCents"`
@@ -76,6 +77,7 @@ func ToTaskResponse(t *ent.Task) TaskResponse {
 		ParentTaskID:    t.ParentTaskID,
 		ProjectID:       t.ProjectID,
 		SpawnerID:       t.SpawnerID,
+		Applications:    t.Applications,
 		MaxIterations:   t.MaxIterations,
 		TokenBudget:     t.TokenBudget,
 		CostBudgetCents: t.CostBudgetCents,

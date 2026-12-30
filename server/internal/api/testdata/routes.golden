@@ -74,6 +74,7 @@ GET /api/obsidian/search
 GET /api/obsidian/status
 GET /api/outbound-mail
 GET /api/outbound-mail/{id}
+GET /api/outbound-mail/{id}/attachments/{index}
 GET /api/pairing
 GET /api/pipeline/config
 GET /api/pipeline/recommendation
@@ -182,6 +183,7 @@ POST /api/pairing
 POST /api/permission-requests
 POST /api/permission-requests/bulk
 POST /api/permission-requests/bulk-resolve
+POST /api/plugins/discover
 POST /api/plugins/{id}/proxy/*
 POST /api/plugins/{id}/{action}
 POST /api/projects
@@ -202,6 +204,7 @@ POST /api/spawners/{id}/default
 POST /api/tasks
 POST /api/tasks/{id}/advance
 POST /api/tasks/{id}/analyze
+POST /api/tasks/{id}/applications
 POST /api/tasks/{id}/approve-all-pending
 POST /api/tasks/{id}/cancel
 POST /api/tasks/{id}/complete

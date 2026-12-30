@@ -3,7 +3,7 @@ import type { NextThing } from '@/features/mission'
 import type { Agent } from '@/types'
 import { ref } from 'vue'
 
-export const KS_HELLO = 'I am your Kontor session. I see every agent, the pipeline, GitHub and your vault. Ask me to start, stop or answer agents, or to change a note.'
+export const KS_HELLO = 'I am your Kontor session. I see every agent, the pipeline, GitHub and your vault. Ask me to start, stop or answer agents, to change a note, or how Kontor looks.'
 
 // Shared by the dock and the Zentrale composer; a chip sends its text as the user's message.
 export const KS_SUGGEST = ['What needs me?', 'Which agents are stuck?', 'Start an agent that fixes the failing tests', 'Summarise today'] as const

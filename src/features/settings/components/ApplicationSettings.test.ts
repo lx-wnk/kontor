@@ -1,12 +1,17 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
+import { usePairing } from '@/composables/usePairing'
 import ApplicationSettings from '@/features/settings/components/ApplicationSettings.vue'
 import { MockEventSource } from '@/test/mockEventSource'
 
 const spawnersRef = vi.hoisted(() => ({ current: null as unknown as { value: unknown[] } }))
 vi.mock('@/composables/useSpawners', () => ({
   useSpawners: () => ({ spawners: spawnersRef.current }),
+}))
+
+vi.mock('@/composables/useProjects', () => ({
+  useProjects: () => ({ projects: { value: [{ id: 'p1', name: 'Website' }] } }),
 }))
 
 function spawner(id: string, name: string, adapterType: string, env: Record<string, string> = {}) {
@@ -38,6 +43,7 @@ const MAIL = {
   entry: { command: 'node', args: ['mail-server.js'], env: {} },
   exportToClaude: false,
   allowedSpawners: [] as string[],
+  allowedProjects: [] as string[],
   isolatedHome: false,
   preset: '',
 }
@@ -60,6 +66,26 @@ afterEach(() => {
 })
 
 describe('applicationSettings', () => {
+  it('lets only a paired browser attach an application to every run, but any take it away', async () => {
+    const { paired } = usePairing()
+    paired.value = false
+    stubFetch({ 'GET /api/applications': [MAIL, { ...MAIL, resourceId: 'res-all', attachAll: true }] })
+    const wrapper = mount(ApplicationSettings)
+    await flushPromises()
+
+    const box = (id: string) => wrapper.find(`[data-testid="application-attach-all-${id}"]`).attributes('disabled')
+    expect(box(MAIL.resourceId)).toBeDefined()
+    expect(box('res-all')).toBeUndefined()
+    expect(wrapper.find('[data-testid="pairing-hint"]').exists()).toBe(true)
+
+    paired.value = true
+    await flushPromises()
+    expect(box(MAIL.resourceId)).toBeUndefined()
+    expect(wrapper.find('[data-testid="pairing-hint"]').exists()).toBe(false)
+    paired.value = null
+    wrapper.unmount()
+  })
+
   it('lists applications with their tools and marks a missing required secret', async () => {
     stubFetch({ 'GET /api/applications': [MAIL] })
     const wrapper = mount(ApplicationSettings)
@@ -570,6 +596,28 @@ describe('applicationSettings', () => {
     wrapper.unmount()
   })
 
+  describe('project restriction', () => {
+    it('ticks a project, keeps a removed one, and turns the export off', async () => {
+      const restricted = { ...IMAP, allowedProjects: ['gone-1234-abcd'] }
+      const calls = stubFetch({
+        'GET /api/applications': [restricted],
+        'PATCH /api/applications/res-imap': { ...IMAP, allowedProjects: ['gone-1234-abcd', 'p1'] },
+      })
+      const wrapper = mount(ApplicationSettings)
+      await flushPromises()
+
+      expect(wrapper.get('[data-testid="application-projects-res-imap"]').text()).toContain('Removed project (gone-123)')
+      expect(wrapper.get('[data-testid="application-export-res-imap"]').attributes('disabled')).toBeDefined()
+      await wrapper.get('[data-testid="application-project-res-imap-p1"]').setValue(true)
+      await flushPromises()
+
+      const patch = calls.find(c => c.init?.method === 'PATCH')
+      expect(JSON.parse(String(patch?.init?.body))).toEqual({ allowedProjects: ['gone-1234-abcd', 'p1'] })
+      expect((wrapper.get('[data-testid="application-project-res-imap-p1"]').element as HTMLInputElement).checked).toBe(true)
+      wrapper.unmount()
+    })
+  })
+
   describe('spawner restriction', () => {
     it('lists only claude spawners, labelled with their account directory', async () => {
       stubFetch({ 'GET /api/applications': [IMAP] })
@@ -731,7 +779,7 @@ describe('applicationSettings', () => {
 
       expect(wrapper.find('[data-testid="application-export-res-imap"]').attributes('disabled')).toBeDefined()
       const hint = wrapper.find('[data-testid="application-export-hint-res-imap"]')
-      expect(hint.text()).toBe('Export is off while the application is limited to spawners.')
+      expect(hint.text()).toBe('Export is off while the application is limited to spawners or projects.')
       expect(wrapper.find('[data-testid="application-export-res-imap"]').attributes('aria-describedby')).toBe(hint.attributes('id'))
       wrapper.unmount()
     })

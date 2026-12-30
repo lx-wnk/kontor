@@ -3,7 +3,7 @@ import type { InjectionKey, Ref } from 'vue'
 // SSOT for the Settings page: five sections, their groups (one page each), and the old
 // section ids that `OPEN_SETTINGS(section)` callers still pass.
 export const SECTIONS = [
-  { id: 'general', label: 'General', groups: ['Appearance', 'Notifications', 'Updates', 'Setup'] },
+  { id: 'general', label: 'General', groups: ['Appearance', 'Notifications', 'Updates', 'Session changes', 'Setup'] },
   { id: 'agents', label: 'Agents', groups: ['Projects', 'Spawners', 'Pipeline defaults', 'System prompts', 'Also watch'] },
   { id: 'integrations', label: 'Integrations', groups: ['GitHub', 'Claude Code hooks', 'Obsidian', 'Calendar', 'Tracker', 'Plugins', 'Applications', 'Memory'] },
   { id: 'access', label: 'Access', groups: ['MCP keys', 'Grants', 'Saved permissions', 'Remotes'] },
@@ -71,6 +71,7 @@ const KEYWORDS: Readonly<Record<string, string>> = {
   'Appearance': 'theme dark light mode palette colour color',
   'Notifications': 'webhook slack desktop sound',
   'Updates': 'version release beta candidate',
+  'Session changes': 'undo history kontor session layout theme',
   'Setup': 'wizard first run onboarding',
   'Projects': 'folder directory repository vault setup command slug',
   'Spawners': 'agent command model claude codex environment variables',

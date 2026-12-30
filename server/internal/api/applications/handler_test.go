@@ -25,6 +25,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/schema"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
+	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/secretbox"
 )
 
@@ -63,8 +64,45 @@ func newMuxWithHome(t *testing.T, find mcpapps.PresetFinder, homeRoot string, se
 		setup = appsetup.NewManager(appsetup.Options{})
 	}
 	mux := chi.NewRouter()
-	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now}, grants, resources, schedules, setup, nil, repo.NewCapabilityRepo(bundle.Client), spawners).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
+	mux.Use(confirmed)
+	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now}, grants, resources, schedules, repo.NewTaskRepo(bundle.Client), setup, nil, repo.NewCapabilityRepo(bundle.Client), spawners, repo.NewProjectRepo(bundle.Client)).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
 	return mux, apps, grants, secrets, resources, schedules, spawners
+}
+
+// unpaired is the header a test sets to be a program instead of a paired browser.
+const unpaired = "X-Test-Unpaired"
+
+func confirmed(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(unpaired) == "" {
+			r = r.WithContext(pairing.WithConfirmed(r.Context()))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func TestPatch_OnlyAPairedBrowserAttachesToEveryRun(t *testing.T) {
+	mux, apps, _, _, _, _ := newMux(t)
+	ctx := context.Background()
+	asProgram := func(body string) int {
+		req := httptest.NewRequest(http.MethodPatch, "/api/applications/res-mail", strings.NewReader(body))
+		req.Header.Set(unpaired, "1")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	require.Equal(t, http.StatusUnauthorized, asProgram(`{"attachAll":true,"requiredEnv":["X"]}`))
+	app, err := apps.GetByResourceID(ctx, "res-mail")
+	require.NoError(t, err)
+	require.False(t, app.AttachAll)
+	require.Empty(t, app.RequiredEnv, "a refused request must change nothing")
+	require.Equal(t, http.StatusOK, asProgram(`{"attachAll":false}`))
+
+	rec := do(t, mux, http.MethodPatch, "/api/applications/res-mail", map[string]any{"attachAll": true})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Equal(t, http.StatusOK, asProgram(`{"attachAll":true}`), "nothing changes")
+	require.Equal(t, http.StatusOK, asProgram(`{"attachAll":false}`), "taking it away needs no pairing")
 }
 
 func do(t *testing.T, mux http.Handler, method, path string, body any) *httptest.ResponseRecorder {
@@ -913,7 +951,7 @@ func newMuxWithSetupHome(t *testing.T, setup applications.SetupRunner, find mcpa
 	mux := chi.NewRouter()
 	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now},
 		repo.NewGrantRepo(bundle.Client), repo.NewResourceRepo(bundle.Client),
-		repo.NewTaskScheduleRepo(bundle.Client), setup, nil, repo.NewCapabilityRepo(bundle.Client), repo.NewSpawnerRepo(bundle.Client)).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
+		repo.NewTaskScheduleRepo(bundle.Client), repo.NewTaskRepo(bundle.Client), setup, nil, repo.NewCapabilityRepo(bundle.Client), repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
 	return mux, apps, secrets
 }
 
@@ -1053,7 +1091,7 @@ func newMuxWithToolsHome(t *testing.T, tools applications.ToolCaller, homeRoot s
 	mux := chi.NewRouter()
 	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now},
 		repo.NewGrantRepo(bundle.Client), repo.NewResourceRepo(bundle.Client),
-		repo.NewTaskScheduleRepo(bundle.Client), &fakeSetup{}, tools, repo.NewCapabilityRepo(bundle.Client), repo.NewSpawnerRepo(bundle.Client)).WithHomeRoot(homeRoot).Mount(mux)
+		repo.NewTaskScheduleRepo(bundle.Client), repo.NewTaskRepo(bundle.Client), &fakeSetup{}, tools, repo.NewCapabilityRepo(bundle.Client), repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).WithHomeRoot(homeRoot).Mount(mux)
 	return mux, apps, secrets
 }
 
@@ -1153,7 +1191,7 @@ func newMuxWithCaps(t *testing.T) (*chi.Mux, repo.MCPApplicationRepo, repo.Grant
 	mux := chi.NewRouter()
 	applications.NewHandler(apps, repo.NewApplicationSecretRepo(bundle.Client, box),
 		mcpapps.Refresher{Now: time.Now}, grants, repo.NewResourceRepo(bundle.Client),
-		repo.NewTaskScheduleRepo(bundle.Client), &fakeSetup{}, &fakeTools{}, caps, repo.NewSpawnerRepo(bundle.Client)).Mount(mux)
+		repo.NewTaskScheduleRepo(bundle.Client), repo.NewTaskRepo(bundle.Client), &fakeSetup{}, &fakeTools{}, caps, repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).Mount(mux)
 	return mux, apps, grants, caps
 }
 
@@ -1584,4 +1622,69 @@ func TestPatch_KeepsAStoredSpawnerIDThatNoLongerRunsClaude(t *testing.T) {
 
 	rec := do(t, mux, http.MethodPatch, "/api/applications/res-mail", map[string]any{"allowedSpawners": []string{s.ID}})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+}
+
+func TestPatch_AllowedProjects(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	mux, apps, _, _, _, _, _ := newMuxWithSpawners(t, mcpapps.FindPreset)
+	patch := func(body map[string]any) *httptest.ResponseRecorder {
+		return do(t, mux, http.MethodPatch, "/api/applications/res-mail", body)
+	}
+
+	rec := patch(map[string]any{"allowedProjects": []string{"typo"}})
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Contains(t, rec.Body.String(), "allowedProjects: unknown project typo")
+
+	// A stored project that is gone stays until the user takes it out.
+	_, err := apps.SetAllowedProjects(context.Background(), "res-mail", []string{"gone"})
+	require.NoError(t, err)
+	rec = patch(map[string]any{"allowedProjects": []string{"gone", "gone"}})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Equal(t, []any{"gone"}, decodeView(t, rec)["allowedProjects"])
+
+	_, err = apps.SetEntry(context.Background(), "res-mail", json.RawMessage(`{"command":"uvx"}`))
+	require.NoError(t, err)
+	rec = patch(map[string]any{"exportToClaude": true})
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Contains(t, rec.Body.String(), "exportToClaude: not allowed while allowedProjects is set")
+
+	rec = patch(map[string]any{"allowedProjects": []string{}, "exportToClaude": true})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+}
+
+func TestDeleteApplication_OnlyAnOpenTaskOfAPersonBlocksIt(t *testing.T) {
+	ctx := context.Background()
+	routine := "r1"
+	for name, tc := range map[string]struct {
+		stage   string
+		routine *string
+		want    int
+	}{
+		"open":         {"implementation", nil, http.StatusConflict},
+		"done":         {"done", nil, http.StatusNoContent},
+		"of a routine": {"implementation", &routine, http.StatusNoContent},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bundle, err := db.Open(":memory:")
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = bundle.Client.Close() })
+			box, err := secretbox.New(make([]byte, 32))
+			require.NoError(t, err)
+			apps, secrets := repo.NewMCPApplicationRepo(bundle.Client), repo.NewApplicationSecretRepo(bundle.Client, box)
+			grants, resources, tasks := repo.NewGrantRepo(bundle.Client), repo.NewResourceRepo(bundle.Client), repo.NewTaskRepo(bundle.Client)
+			mux := chi.NewRouter()
+			applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now}, grants, resources,
+				repo.NewTaskScheduleRepo(bundle.Client), tasks, appsetup.NewManager(appsetup.Options{}), nil, repo.NewCapabilityRepo(bundle.Client),
+				repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).Mount(mux)
+			resID := deletableApp(t, apps, grants, secrets, resources)
+			_, err = tasks.Create(ctx, repo.CreateTaskInput{Slug: "sort-mail", Title: "t", Cwd: "/tmp", Priority: "medium",
+				CurrentStage: tc.stage, RoutineID: tc.routine, Applications: []string{resID}})
+			require.NoError(t, err)
+			rec := do(t, mux, http.MethodDelete, "/api/applications/"+resID, nil)
+			require.Equal(t, tc.want, rec.Code, rec.Body.String())
+			if tc.want == http.StatusConflict {
+				require.Contains(t, rec.Body.String(), "task sort-mail")
+			}
+		})
+	}
 }

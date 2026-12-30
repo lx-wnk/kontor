@@ -82,6 +82,8 @@ func TestStageKeyIssuer_NeverGrantsEscalationScopes(t *testing.T) {
 		"pipeline:control reaches grant_permission, resolve_permission_request and approve_all_pending on scope alone — a spec_gated agent must not approve its own spec")
 	require.NotContains(t, row.Scopes, "tasks:write",
 		"tasks:write reaches manage_task's grant_permissions action, which lets a caller widen its own permissions")
+	require.NotContains(t, mcp.ResolveScopes(append(row.Scopes, "keys:manage")), "settings:write",
+		"only the Kontor session changes settings")
 	require.NotContains(t, row.Scopes, "keys:manage",
 		"keys:manage lets a caller mint a key with no stage run, escaping its own attribution")
 }

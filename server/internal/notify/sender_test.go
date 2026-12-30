@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/lx-wnk/kontor/server/internal/mailapproval"
 	"reflect"
 	"slices"
 	"strings"
@@ -568,4 +569,10 @@ func TestReportedWaits(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestATaskWaitingWithAMailSaysSo(t *testing.T) {
+	status := "awaiting_user"
+	it, _ := taskItem(task{ID: "a", CurrentStage: "job", NeedsUser: true, LatestStageRunStatus: &status, WaitReason: mailapproval.WaitReason})
+	assert.Equal(t, "Mail waits for your approval", it.title)
 }

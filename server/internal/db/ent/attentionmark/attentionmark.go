@@ -21,6 +21,8 @@ const (
 	FieldItemKey = "item_key"
 	// FieldSeenThrough holds the string denoting the seen_through field in the database.
 	FieldSeenThrough = "seen_through"
+	// FieldHiddenUntil holds the string denoting the hidden_until field in the database.
+	FieldHiddenUntil = "hidden_until"
 	// Table holds the table name of the attentionmark in the database.
 	Table = "attention_marks"
 )
@@ -32,6 +34,7 @@ var Columns = []string{
 	FieldUpdatedAt,
 	FieldItemKey,
 	FieldSeenThrough,
+	FieldHiddenUntil,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -81,4 +84,9 @@ func ByItemKey(opts ...sql.OrderTermOption) OrderOption {
 // BySeenThrough orders the results by the seen_through field.
 func BySeenThrough(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSeenThrough, opts...).ToFunc()
+}
+
+// ByHiddenUntil orders the results by the hidden_until field.
+func ByHiddenUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldHiddenUntil, opts...).ToFunc()
 }

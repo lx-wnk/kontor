@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
@@ -31,6 +30,9 @@ const (
 	StatusChanged  = "changed"
 )
 
+// WaitReason is why a run that asked for a mail is parked.
+const WaitReason = "Awaiting mail approval"
+
 // terminal returns true when no further action is possible on this row.
 func terminal(status string) bool {
 	switch status {
@@ -40,11 +42,11 @@ func terminal(status string) bool {
 	return false
 }
 
-// ErrAttachmentsNotSupported is returned when a draft has attachments (v1).
-var ErrAttachmentsNotSupported = errors.New("mailapproval: drafts with attachments are not supported in v1 — rewrite without attachments")
-
 // ErrDraftUnusable is returned for a draft that cannot be shown and sent in full.
 var ErrDraftUnusable = errors.New("mailapproval: draft cannot be sent")
+
+// ErrDraftUnreadable is returned when the mail server did not hand out the draft.
+var ErrDraftUnreadable = errors.New("mailapproval: the draft could not be read; check its account, folder and uid")
 
 // ErrAlreadyDecided is returned for approve/reject on a non-pending row.
 var ErrAlreadyDecided = errors.New("mailapproval: mail already decided")
@@ -55,11 +57,6 @@ var ErrDraftChanged = errors.New("mailapproval: draft content changed since it w
 // ErrApplicationNotAttached is returned when the application is not attached to the run's task.
 var ErrApplicationNotAttached = errors.New("mailapproval: application is not attached to this task")
 
-// ToolCaller executes one tool on an application's MCP server.
-type ToolCaller interface {
-	Call(ctx context.Context, entry mcpapps.ServerEntry, env map[string]string, tool string, args map[string]any) (json.RawMessage, error)
-}
-
 // Deps holds all dependencies for the mail approval service.
 type Deps struct {
 	Mails    repo.OutboundMailRepo
@@ -67,7 +64,7 @@ type Deps struct {
 	Secrets  repo.ApplicationSecretRepo
 	Tasks    repo.TaskRepo
 	Audit    repo.AuditEventRepo
-	Tools    ToolCaller
+	Open     func(ctx context.Context, entry mcpapps.ServerEntry, env map[string]string) (ToolSession, error)
 	HomeRoot string // isolated-home root for mcpapps.WithIsolatedHome
 }
 
@@ -92,8 +89,10 @@ func ContentHash(content map[string]any) string {
 
 // RequestSend is called by the channel bridge when an agent requests mail
 // sending. It fetches the draft from the mailbox, stores it, and returns the
-// outbound_mail row. The caller is responsible for parking the run.
-func (s *Service) RequestSend(ctx context.Context, taskID, stageRunID, resourceID string, draftRef map[string]any) (*ent.OutboundMail, error) {
+// outbound_mail row. The caller is responsible for parking the run. application
+// is the server name an agent sees in its tools (mcp__<name>__…), or the
+// resource ID.
+func (s *Service) RequestSend(ctx context.Context, taskID, stageRunID, application string, draftRef map[string]any) (*ent.OutboundMail, error) {
 	// Idempotency: if a row with this key exists, return it.
 	key := IdempotencyKey(stageRunID, draftRef)
 	if existing, err := s.d.Mails.GetByIdempotencyKey(ctx, key); err == nil {
@@ -105,23 +104,24 @@ func (s *Service) RequestSend(ctx context.Context, taskID, stageRunID, resourceI
 	if err != nil {
 		return nil, fmt.Errorf("mailapproval.RequestSend: task lookup: %w", err)
 	}
-	if !isAttached(task.Applications, resourceID) {
-		return nil, ErrApplicationNotAttached
+	resourceID, err := s.attached(ctx, task, application)
+	if err != nil {
+		return nil, err
 	}
 
 	// Fetch the draft from the mailbox.
-	content, err := s.fetchDraft(ctx, resourceID, draftRef)
+	boxCtx, cancel := context.WithTimeout(ctx, mailboxTimeout)
+	defer cancel()
+	box, err := s.openMailbox(boxCtx, resourceID, draftRef)
+	if err != nil {
+		return nil, fmt.Errorf("mailapproval.RequestSend: %w", err)
+	}
+	defer box.Close()
+	d, err := box.fetchDraft(boxCtx)
 	if err != nil {
 		return nil, fmt.Errorf("mailapproval.RequestSend: fetch draft: %w", err)
 	}
-
-	// v1: refuse drafts with attachments.
-	hasAttachments := hasAttachmentContent(content)
-	if hasAttachments {
-		return nil, ErrAttachmentsNotSupported
-	}
-
-	hash := ContentHash(content)
+	content := d.content
 
 	row, err := s.d.Mails.Create(ctx, repo.CreateOutboundMailInput{
 		TaskID:         taskID,
@@ -129,8 +129,8 @@ func (s *Service) RequestSend(ctx context.Context, taskID, stageRunID, resourceI
 		ResourceID:     resourceID,
 		DraftRef:       draftRef,
 		Content:        content,
-		ContentHash:    hash,
-		HasAttachments: hasAttachments,
+		ContentHash:    ContentHash(content),
+		HasAttachments: content["attachments"] != nil,
 		IdempotencyKey: key,
 	})
 	if err != nil {
@@ -157,14 +157,20 @@ func (s *Service) Approve(ctx context.Context, mailID, userID string) (*ent.Outb
 		return nil, ErrAlreadyDecided
 	}
 
-	// Re-fetch the draft to detect bait-and-switch.
-	content, err := s.fetchDraft(ctx, mail.ResourceID, mail.DraftRef)
+	boxCtx, cancel := context.WithTimeout(ctx, mailboxTimeout)
+	defer cancel()
+	box, err := s.openMailbox(boxCtx, mail.ResourceID, mail.DraftRef)
 	if err != nil {
 		return s.markFailed(ctx, mail, userID, fmt.Sprintf("re-fetch draft: %s", err))
 	}
+	defer box.Close()
 
-	currentHash := ContentHash(content)
-	if currentHash != mail.ContentHash {
+	// Re-fetch the draft to detect bait-and-switch.
+	d, err := box.fetchDraft(boxCtx)
+	if err != nil {
+		return s.markFailed(ctx, mail, userID, fmt.Sprintf("re-fetch draft: %s", err))
+	}
+	if ContentHash(d.content) != mail.ContentHash {
 		return s.d.Mails.Update(ctx, mailID, repo.UpdateOutboundMailInput{
 			Status:    strPtr(StatusChanged),
 			DecidedBy: &userID,
@@ -180,15 +186,13 @@ func (s *Service) Approve(ctx context.Context, mailID, userID string) (*ent.Outb
 		return nil, ErrAlreadyDecided
 	}
 
-	// Send the mail.
-	msgID, err := s.sendMail(ctx, mail.ResourceID, mail.DraftRef, content)
+	msgID, err := box.send(boxCtx, d)
 	if err != nil {
 		return s.markFailed(ctx, mail, userID, fmt.Sprintf("send: %s", err))
 	}
 
-	// Delete the draft from the mailbox.
-	if delErr := s.deleteDraft(ctx, mail.ResourceID, mail.DraftRef); delErr != nil {
-		slog.Warn("mailapproval: draft deletion failed (mail was sent)", "id", mailID, "err", delErr)
+	if _, err := box.Call(boxCtx, "imap_delete_email", box.with(nil)); err != nil {
+		slog.Warn("mailapproval: draft deletion failed (mail was sent)", "id", mailID, "err", err)
 	}
 
 	row, err := s.d.Mails.Update(ctx, mailID, repo.UpdateOutboundMailInput{
@@ -202,7 +206,7 @@ func (s *Service) Approve(ctx context.Context, mailID, userID string) (*ent.Outb
 	s.audit(ctx, mail.TaskID, "mail_sent", mailID, map[string]any{
 		"decided_by":      userID,
 		"sent_message_id": msgID,
-		"subject":         content["subject"],
+		"subject":         d.content["subject"],
 	})
 
 	return row, nil
@@ -280,23 +284,12 @@ func (s *Service) AllDecided(ctx context.Context, stageRunID string) (bool, erro
 	return true, nil
 }
 
-// HasUndecidedMail returns true when there are outbound_mail rows for the
-// stage run and at least one is not in a terminal status. Returns false for
-// runs with no mail rows (not a mail-approval run).
-func (s *Service) HasUndecidedMail(ctx context.Context, stageRunID string) (bool, error) {
+// HasMail reports whether the run asked for a mail. Such a run is parked even
+// when every mail was decided before its agent ended the turn: nobody has told
+// the agent the outcome yet, and the sweep resumes it with that.
+func (s *Service) HasMail(ctx context.Context, stageRunID string) (bool, error) {
 	rows, err := s.d.Mails.ListByStageRun(ctx, stageRunID)
-	if err != nil {
-		return false, err
-	}
-	if len(rows) == 0 {
-		return false, nil
-	}
-	for _, row := range rows {
-		if !terminal(row.Status) {
-			return true, nil
-		}
-	}
-	return false, nil
+	return len(rows) > 0, err
 }
 
 // BuildResumePrompt builds the message that resumes the agent with the outcome
@@ -344,162 +337,26 @@ func (s *Service) BuildResumePrompt(ctx context.Context, stageRunID string) (str
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-func (s *Service) fetchDraft(ctx context.Context, resourceID string, draftRef map[string]any) (map[string]any, error) {
-	app, entry, env, err := s.loadApp(ctx, resourceID)
-	if err != nil {
-		return nil, err
-	}
-	_ = app
-
-	// Call imap_get_email with the draft ref. bodyFormat html returns the body as
-	// written; the default converts it to Markdown and leaves the HTML out.
-	args := map[string]any{"bodyFormat": "html", "maxContentLength": maxBodyChars, "includeAttachmentText": false, "includeHeaders": true}
-	if account, ok := draftRef["account"]; ok {
-		args["accountName"] = account
-	}
-	if uid, ok := draftRef["uid"]; ok {
-		args["uid"] = uid
-	}
-	if folder, ok := draftRef["folder"]; ok {
-		args["folder"] = folder
-	}
-	raw, err := s.d.Tools.Call(ctx, entry, env, "imap_get_email", args)
-	if err != nil {
-		return nil, fmt.Errorf("imap_get_email: %w", err)
-	}
-	return draftContent(raw)
-}
-
-// maxBodyChars is what a draft body may hold; a longer one is refused, not cut.
-const maxBodyChars = 1_000_000
-
-// draftContent turns the answer of imap_get_email (imap-mcp-server 2.0.0) into
-// the fields the operator decides on, named like the arguments of
-// imap_send_email. Flags and dates stay out: they change without the mail
-// changing, and the hash covers everything returned here.
-//
-// shortcut: imap_send_email takes no In-Reply-To, so a reply is sent as a new
-// mail; use imap_reply_to_email when threading matters.
-func draftContent(raw json.RawMessage) (map[string]any, error) {
-	var res struct {
-		Email *struct {
-			To               []string       `json:"to"`
-			Subject          string         `json:"subject"`
-			Text             string         `json:"textContent"`
-			HTML             string         `json:"htmlContent"`
-			Attachments      []any          `json:"attachments"`
-			Headers          map[string]any `json:"headers"`
-			ContentTruncated any            `json:"contentTruncated"`
-		} `json:"email"`
-	}
-	if err := json.Unmarshal(raw, &res); err != nil {
-		return nil, fmt.Errorf("parse imap_get_email result: %w", err)
-	}
-	m := res.Email
-	if m == nil {
-		return nil, fmt.Errorf("%w: the mail server returned no email", ErrDraftUnusable)
-	}
-	if m.ContentTruncated != nil {
-		return nil, fmt.Errorf("%w: its body is longer than %d characters", ErrDraftUnusable, maxBodyChars)
-	}
-	to := strings.Join(m.To, ", ")
-	if strings.TrimSpace(to) == "" {
-		return nil, fmt.Errorf("%w: it has no recipient", ErrDraftUnusable)
-	}
-	content := map[string]any{"to": to, "subject": m.Subject}
-	// The server reports these only among the raw headers.
-	for header, field := range map[string]string{"cc": "cc", "bcc": "bcc", "reply-to": "replyTo"} {
-		switch v := m.Headers[header].(type) {
-		case nil:
-		case string:
-			content[field] = v
-		default:
-			return nil, fmt.Errorf("%w: unexpected %s header", ErrDraftUnusable, header)
-		}
-	}
-	if m.Text != "" {
-		content["text"] = m.Text
-	}
-	if m.HTML != "" {
-		content["html"] = m.HTML
-	}
-	if len(m.Attachments) > 0 {
-		content["attachments"] = m.Attachments
-	}
-	return content, nil
-}
-
-func (s *Service) sendMail(ctx context.Context, resourceID string, draftRef, content map[string]any) (string, error) {
-	_, entry, env, err := s.loadApp(ctx, resourceID)
-	if err != nil {
-		return "", err
-	}
-
-	// Build imap_send_email args from the draft content.
-	args := map[string]any{}
-	if account, ok := draftRef["account"]; ok {
-		args["accountName"] = account
-	}
-	for _, key := range []string{"to", "cc", "bcc", "replyTo", "subject", "text", "html"} {
-		if v, ok := content[key]; ok {
-			args[key] = v
-		}
-	}
-
-	raw, err := s.d.Tools.Call(ctx, entry, env, "imap_send_email", args)
-	if err != nil {
-		return "", fmt.Errorf("imap_send_email: %w", err)
-	}
-
-	// Try to extract a message ID from the response.
-	var result map[string]any
-	if err := json.Unmarshal(raw, &result); err == nil {
-		if msgID, ok := result["messageId"].(string); ok {
-			return msgID, nil
-		}
-	}
-	return "", nil
-}
-
-func (s *Service) deleteDraft(ctx context.Context, resourceID string, draftRef map[string]any) error {
-	_, entry, env, err := s.loadApp(ctx, resourceID)
-	if err != nil {
-		return err
-	}
-	args := map[string]any{}
-	if account, ok := draftRef["account"]; ok {
-		args["accountName"] = account
-	}
-	if uid, ok := draftRef["uid"]; ok {
-		args["uid"] = uid
-	}
-	if folder, ok := draftRef["folder"]; ok {
-		args["folder"] = folder
-	}
-	_, err = s.d.Tools.Call(ctx, entry, env, "imap_delete_email", args)
-	return err
-}
-
-func (s *Service) loadApp(ctx context.Context, resourceID string) (*ent.MCPApplication, mcpapps.ServerEntry, map[string]string, error) {
+func (s *Service) loadApp(ctx context.Context, resourceID string) (mcpapps.ServerEntry, map[string]string, error) {
 	app, err := s.d.Apps.GetByResourceID(ctx, resourceID)
 	if err != nil {
-		return nil, mcpapps.ServerEntry{}, nil, fmt.Errorf("load app %s: %w", resourceID, err)
+		return mcpapps.ServerEntry{}, nil, fmt.Errorf("load app %s: %w", resourceID, err)
 	}
 	entry, err := mcpapps.ParseEntry(app.Entry)
 	if err != nil {
-		return nil, mcpapps.ServerEntry{}, nil, fmt.Errorf("parse entry %s: %w", resourceID, err)
+		return mcpapps.ServerEntry{}, nil, fmt.Errorf("parse entry %s: %w", resourceID, err)
 	}
 	env, err := s.d.Secrets.Values(ctx, resourceID)
 	if err != nil {
-		return nil, mcpapps.ServerEntry{}, nil, fmt.Errorf("secrets for %s: %w", resourceID, err)
+		return mcpapps.ServerEntry{}, nil, fmt.Errorf("secrets for %s: %w", resourceID, err)
 	}
 	if preset, ok := mcpapps.FindPreset(entry); ok {
 		env, err = mcpapps.WithIsolatedHome(env, preset, s.d.HomeRoot, resourceID)
 		if err != nil {
-			return nil, mcpapps.ServerEntry{}, nil, err
+			return mcpapps.ServerEntry{}, nil, err
 		}
 	}
-	return app, entry, env, nil
+	return entry, env, nil
 }
 
 func (s *Service) markFailed(ctx context.Context, mail *ent.OutboundMail, userID, errMsg string) (*ent.OutboundMail, error) {
@@ -525,23 +382,32 @@ func (s *Service) audit(ctx context.Context, taskID, action, target string, meta
 	_ = s.d.Audit.RecordTaskAudit(ctx, taskID, nil, action, target, meta)
 }
 
-func isAttached(applications []string, resourceID string) bool {
-	for _, id := range applications {
-		if id == resourceID {
-			return true
+// attached returns the resource ID of the application the task was given under
+// that name or ID. The project limit is checked again: it may have been set
+// after the run got its servers, and the answer to a request carries the mail.
+func (s *Service) attached(ctx context.Context, task *ent.Task, application string) (string, error) {
+	for _, id := range task.Applications {
+		app, err := s.d.Apps.GetByResourceID(ctx, id)
+		if ent.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("mailapproval.RequestSend: load app %s: %w", id, err)
+		}
+		if (id == application || app.ServerName == application) && mcpapps.LimitsOf(app).AllowsProject(task.ProjectID) {
+			return id, nil
 		}
 	}
-	return false
+	return "", ErrApplicationNotAttached
 }
 
-// hasAttachmentContent checks if the draft content has attachments.
-func hasAttachmentContent(content map[string]any) bool {
-	attachments, ok := content["attachments"]
-	if !ok {
-		return false
+// ApplicationName is the name the operator gave the mailbox, or the ID of one
+// that is gone.
+func (s *Service) ApplicationName(ctx context.Context, resourceID string) string {
+	if app, err := s.d.Apps.GetByResourceID(ctx, resourceID); err == nil {
+		return app.ServerName
 	}
-	list, ok := attachments.([]any)
-	return ok && len(list) > 0
+	return resourceID
 }
 
 func strPtr(s string) *string { return &s }

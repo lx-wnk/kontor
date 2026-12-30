@@ -23,6 +23,8 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
+	"github.com/lx-wnk/kontor/server/internal/pairing"
+	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/validation"
 )
 
@@ -37,11 +39,13 @@ type Handler struct {
 	grants       repo.GrantRepo
 	resources    repo.ResourceRepo
 	schedules    repo.TaskScheduleRepo
+	tasks        repo.TaskRepo
 	setup        SetupRunner
 	tools        ToolCaller
 	capabilities repo.CapabilityRepo
 	findPreset   mcpapps.PresetFinder
 	spawners     repo.SpawnerRepo
+	projects     repo.ProjectRepo
 	homeRoot     string
 	patchMu      sync.Mutex
 }
@@ -74,11 +78,11 @@ type SetupRunner interface {
 	Get(resourceID string) (appsetup.Session, bool)
 }
 
-func NewHandler(apps repo.MCPApplicationRepo, secrets repo.ApplicationSecretRepo, refresher mcpapps.Refresher, grants repo.GrantRepo, resources repo.ResourceRepo, schedules repo.TaskScheduleRepo, setup SetupRunner, tools ToolCaller, capabilities repo.CapabilityRepo, spawners repo.SpawnerRepo) *Handler {
+func NewHandler(apps repo.MCPApplicationRepo, secrets repo.ApplicationSecretRepo, refresher mcpapps.Refresher, grants repo.GrantRepo, resources repo.ResourceRepo, schedules repo.TaskScheduleRepo, tasks repo.TaskRepo, setup SetupRunner, tools ToolCaller, capabilities repo.CapabilityRepo, spawners repo.SpawnerRepo, projects repo.ProjectRepo) *Handler {
 	if tools == nil {
 		tools = StdioToolCaller{}
 	}
-	return &Handler{apps: apps, secrets: secrets, refresher: refresher, grants: grants, resources: resources, schedules: schedules, setup: setup, tools: tools, capabilities: capabilities, findPreset: mcpapps.FindPreset, spawners: spawners}
+	return &Handler{apps: apps, secrets: secrets, refresher: refresher, grants: grants, resources: resources, schedules: schedules, tasks: tasks, setup: setup, tools: tools, capabilities: capabilities, findPreset: mcpapps.FindPreset, spawners: spawners, projects: projects}
 }
 
 // WithPresetLookup replaces the preset lookup every route in this handler uses.
@@ -145,6 +149,7 @@ type applicationView struct {
 	CatalogueError       string              `json:"catalogueError,omitempty"`
 	CatalogueRefreshedAt *string             `json:"catalogueRefreshedAt,omitempty"`
 	AllowedSpawners      []string            `json:"allowedSpawners"`
+	AllowedProjects      []string            `json:"allowedProjects"`
 	// "" when no preset matches.
 	Preset       string `json:"preset"`
 	IsolatedHome bool   `json:"isolatedHome"`
@@ -165,12 +170,16 @@ func (h *Handler) view(r *http.Request, app *ent.MCPApplication) (applicationVie
 		Tools:           make([]toolView, 0, len(app.Catalogue)),
 		CatalogueError:  app.CatalogueError,
 		AllowedSpawners: app.AllowedSpawners,
+		AllowedProjects: app.AllowedProjects,
 	}
 	if v.RequiredEnv == nil {
 		v.RequiredEnv = []string{}
 	}
 	if v.AllowedSpawners == nil {
 		v.AllowedSpawners = []string{}
+	}
+	if v.AllowedProjects == nil {
+		v.AllowedProjects = []string{}
 	}
 	if !mcpapps.IsEmptyEntry(app.Entry) {
 		entry, err := mcpapps.ParseEntry(app.Entry)
@@ -250,13 +259,24 @@ func (h *Handler) patch(w http.ResponseWriter, r *http.Request) error {
 		ExportToClaude *bool                `json:"exportToClaude"`
 
 		AllowedSpawners *[]string `json:"allowedSpawners"`
+		AllowedProjects *[]string `json:"allowedProjects"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "invalid JSON body")
 	}
+	// Every run would get it, an agent's own included.
+	if body.AttachAll != nil && *body.AttachAll && !app.AttachAll && !pairing.Confirmed(r.Context()) {
+		return apierr.NewAppError(http.StatusUnauthorized, pairing.Unpaired)
+	}
 	allowedSpawners := app.AllowedSpawners
 	if body.AllowedSpawners != nil {
 		if allowedSpawners, err = h.validSpawnerIDs(r.Context(), *body.AllowedSpawners, app.AllowedSpawners); err != nil {
+			return err
+		}
+	}
+	allowedProjects := app.AllowedProjects
+	if body.AllowedProjects != nil {
+		if allowedProjects, err = h.validProjectIDs(r.Context(), *body.AllowedProjects, app.AllowedProjects); err != nil {
 			return err
 		}
 	}
@@ -266,6 +286,9 @@ func (h *Handler) patch(w http.ResponseWriter, r *http.Request) error {
 	}
 	if len(allowedSpawners) > 0 && exporting {
 		return apierr.NewAppError(http.StatusBadRequest, "exportToClaude: not allowed while allowedSpawners is set")
+	}
+	if len(allowedProjects) > 0 && exporting {
+		return apierr.NewAppError(http.StatusBadRequest, "exportToClaude: not allowed while allowedProjects is set")
 	}
 	var entry json.RawMessage
 	if body.Entry != nil {
@@ -302,7 +325,7 @@ func (h *Handler) patch(w http.ResponseWriter, r *http.Request) error {
 	}
 	// Removing the export before storing a non-empty list means a failed
 	// config write never leaves the application restricted and still exported.
-	unexportFirst := body.ExportToClaude != nil && !exporting && len(allowedSpawners) > 0
+	unexportFirst := body.ExportToClaude != nil && !exporting && len(allowedSpawners)+len(allowedProjects) > 0
 	if unexportFirst {
 		if app, err = h.applyExport(r, app, false); err != nil {
 			return err
@@ -320,6 +343,11 @@ func (h *Handler) patch(w http.ResponseWriter, r *http.Request) error {
 	}
 	if body.AllowedSpawners != nil {
 		if app, err = h.apps.SetAllowedSpawners(r.Context(), app.ResourceID, allowedSpawners); err != nil {
+			return err
+		}
+	}
+	if body.AllowedProjects != nil {
+		if app, err = h.apps.SetAllowedProjects(r.Context(), app.ResourceID, allowedProjects); err != nil {
 			return err
 		}
 	}
@@ -366,6 +394,25 @@ func (h *Handler) validSpawnerIDs(ctx context.Context, ids, stored []string) ([]
 		}
 		if spawner.AdapterType != "" && spawner.AdapterType != "claude" {
 			return nil, apierr.NewAppError(http.StatusBadRequest, "allowedSpawners: spawner "+id+" does not run Claude")
+		}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+// An ID already stored passes even when its project is gone.
+func (h *Handler) validProjectIDs(ctx context.Context, ids, stored []string) ([]string, error) {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if slices.Contains(out, id) {
+			continue
+		}
+		if !slices.Contains(stored, id) {
+			if _, err := h.projects.GetByID(ctx, id); ent.IsNotFound(err) {
+				return nil, apierr.NewAppError(http.StatusBadRequest, "allowedProjects: unknown project "+id)
+			} else if err != nil {
+				return nil, err
+			}
 		}
 		out = append(out, id)
 	}
@@ -648,6 +695,16 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) error {
 	for _, s := range schedules {
 		if slices.Contains(s.Applications, app.ResourceID) {
 			attachedTo = append(attachedTo, s.Name)
+		}
+	}
+	tasks, err := h.tasks.ListForUser(r.Context(), "", true)
+	if err != nil {
+		return err
+	}
+	for _, t := range tasks {
+		// A routine's leftover failed runs are not on the board and must not block this.
+		if t.RoutineID == nil && !pipeline.IsTerminalStage(t.CurrentStage) && slices.Contains(t.Applications, app.ResourceID) {
+			attachedTo = append(attachedTo, "task "+t.Slug)
 		}
 	}
 	if len(attachedTo) > 0 {

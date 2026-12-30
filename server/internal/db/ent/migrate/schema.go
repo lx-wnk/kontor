@@ -184,6 +184,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "item_key", Type: field.TypeString, Unique: true, Size: 160},
 		{Name: "seen_through", Type: field.TypeTime},
+		{Name: "hidden_until", Type: field.TypeTime, Nullable: true},
 	}
 	// AttentionMarksTable holds the schema information for the "attention_marks" table.
 	AttentionMarksTable = &schema.Table{
@@ -477,6 +478,7 @@ var (
 		{Name: "attach_all", Type: field.TypeBool, Default: false},
 		{Name: "required_env", Type: field.TypeJSON, Default: "[]"},
 		{Name: "allowed_spawners", Type: field.TypeJSON, Default: "[]"},
+		{Name: "allowed_projects", Type: field.TypeJSON, Default: "[]"},
 		{Name: "catalogue", Type: field.TypeJSON, Default: "[]"},
 		{Name: "catalogue_error", Type: field.TypeString, Default: ""},
 		{Name: "catalogue_refreshed_at", Type: field.TypeTime, Nullable: true},

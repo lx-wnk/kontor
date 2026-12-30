@@ -1,8 +1,9 @@
 import type { PermissionRequest, PipelineStage, PipelineTask, StageRun, TaskDependency, TaskFeedback, TaskPermission } from '@/types'
 import { computed, onUnmounted, ref, shallowRef } from 'vue'
+import { postDecision } from '@/composables/usePairing'
 import { runAction } from '@/composables/useRunAction'
 import { createSseResource } from '@/composables/useSseResource'
-import { errorMessage } from '@/utils/errorMessage'
+import { errorMessage, readErrorMessage } from '@/utils/errorMessage'
 
 const tasks = shallowRef<PipelineTask[]>([])
 // Routine-owned jobs never appear on the pipeline board — filter once here so
@@ -11,12 +12,12 @@ const pipelineTasks = computed(() => tasks.value.filter(t => t.kind !== 'job'))
 const selectedTask = ref<PipelineTask | null>(null)
 const isLoading = ref(true)
 const error = ref<string | null>(null)
-/** Counts full reads of the list and new permission requests. Whoever keeps a task's requests reads them again. */
+/** Counts full reads of the list, new permission requests and changed mails. Whoever keeps a task's requests or mails reads them again. */
 export const taskSyncs = ref(0)
 
 export interface TaskEvent {
   type: 'task_created' | 'task_updated' | 'task_deleted' | 'stage_run_updated' | 'permission_request' | 'checkpoint_added'
-    | 'schedule_changed' | 'applications_changed' | 'eval_drift'
+    | 'schedule_changed' | 'applications_changed' | 'eval_drift' | 'outbound_mail_created' | 'outbound_mail_updated'
   taskId: string
   payload?: unknown
 }
@@ -229,6 +230,10 @@ export function applyEvent(event: TaskEvent) {
       }
       break
     }
+    case 'outbound_mail_created':
+    case 'outbound_mail_updated':
+      taskSyncs.value++
+      break
     // Shared topic: useCheckpoints, useSchedules, useApplications and useEvalMetrics own these.
     case 'checkpoint_added':
     case 'schedule_changed':
@@ -289,6 +294,14 @@ export async function createTask(input: CreateTaskInput): Promise<PipelineTask> 
     throw new Error(err.error || 'Failed to create task')
   }
   return await res.json() as PipelineTask
+}
+
+/** Replaces the MCP applications a task may use. Only a paired browser may: an agent must not hand itself a mailbox. */
+export async function setTaskApplications(taskId: string, applications: string[]): Promise<void> {
+  const res = await postDecision(`/api/tasks/${taskId}/applications`, { applications })
+  if (!res.ok)
+    throw new Error(await readErrorMessage(res, 'Failed to change the applications'))
+  await refreshTask(taskId)
 }
 
 export async function progressTask(taskId: string): Promise<void> {

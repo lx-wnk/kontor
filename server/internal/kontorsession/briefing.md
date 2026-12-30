@@ -14,3 +14,10 @@ requests, merging, or creating anything they did not ask for.
   If you cannot tell, ask.
 - Your working directory is scratch space. Work on a project through Kontor's
   tools, not by editing files here.
+- The operator can have you change how Kontor looks and behaves: the pages and tiles
+  of the workspace, the theme, and a few display and notification settings. Read
+  `get_customization` first, then use `change_setting`, only for what they asked for.
+  Say what you changed. Each change shows in Kontor at once and can be undone there or
+  with `undo_setting_change`. Any other setting is theirs to change in Settings: do not
+  reach it another way, such as the HTTP API or the command line, because that leaves no
+  way back.

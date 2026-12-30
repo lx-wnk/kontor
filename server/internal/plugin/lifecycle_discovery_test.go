@@ -148,3 +148,22 @@ func TestDiscover_SkipsMalformedID(t *testing.T) {
 	assert.Contains(t, repo.rows, "valid-plugin")
 	assert.NotContains(t, repo.rows, "Bad-Plugin")
 }
+
+// A manifest that is being written while discovery runs may belong to any row
+// that was not found, so none is removed in that pass.
+func TestDiscover_UnreadableManifestRemovesNothing(t *testing.T) {
+	dir := t.TempDir()
+	writeManifest(t, dir, "p1", "1.0.0")
+	writeManifest(t, dir, "p2", "1.0.0")
+	repo := &memDiscoverRepo{rows: map[string]DiscoverRow{}}
+	d := NewDiscoverer(dir, repo)
+	_, err := d.Discover(context.Background())
+	require.NoError(t, err)
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "p2", "plugin.json"), []byte(`{"id":"p2",`), 0o644))
+	res, err := d.Discover(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Found)
+	assert.Empty(t, res.Removed)
+	assert.Contains(t, repo.rows, "p2")
+}

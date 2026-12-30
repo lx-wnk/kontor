@@ -14,7 +14,7 @@ cd plugins/voice-webspeech && GOWORK=off go build -o voice-webspeech .
 ```
 
 ## Install
-Copy this directory into `DASHBOARD_PLUGIN_DIR`. Activate it via the Plugins settings
+Copy this directory into `KONTOR_PLUGIN_DIR`. Activate it via the Plugins settings
 panel (or `POST /api/plugins/voice-webspeech/activate`) — no restart required. Listens
 on `127.0.0.1:19011` (override via `VOICE_WEBSPEECH_ADDR`); reached via
 `/api/plugins/voice-webspeech/proxy/*`.

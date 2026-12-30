@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { subscribeSse } from '@/composables/sseConnection'
+import { sendDecision } from '@/composables/usePairing'
 
 export interface ApplicationTool {
   capability: string
@@ -37,7 +38,9 @@ export interface ApplicationView {
   catalogueRefreshedAt?: string
   entry: ApplicationEntry
   exportToClaude: boolean
+  /** Who may use the connection; an empty list does not limit. */
   allowedSpawners: string[]
+  allowedProjects: string[]
   /** True when the preset gives the application its own home, so it cannot be exported. */
   isolatedHome: boolean
   /** Server name of the matched preset, empty when none matched. */
@@ -92,11 +95,7 @@ export function useApplications() {
   }
 
   async function patch(resourceId: string, body: Record<string, unknown>): Promise<void> {
-    const res = await fetch(`/api/applications/${encodeURIComponent(resourceId)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
+    const res = await sendDecision('PATCH', `/api/applications/${encodeURIComponent(resourceId)}`, body)
     if (!res.ok)
       throw new Error(await readError(res, 'Failed to update application'))
     replace(await res.json() as ApplicationView)
@@ -107,6 +106,7 @@ export function useApplications() {
   const setEntry = (resourceId: string, entry: ApplicationEntry) => patch(resourceId, { entry })
   const setExport = (resourceId: string, exportToClaude: boolean) => patch(resourceId, { exportToClaude })
   const setAllowedSpawners = (resourceId: string, ids: string[]) => patch(resourceId, { allowedSpawners: ids })
+  const setAllowedProjects = (resourceId: string, ids: string[]) => patch(resourceId, { allowedProjects: ids })
 
   async function createApplication(input: { name: string, command: string, args: string[], env: Record<string, string> }): Promise<void> {
     const res = await fetch('/api/applications', {
@@ -226,5 +226,5 @@ export function useApplications() {
     unsubscribeSse = null
   }
 
-  return { applications, loading, error, drift, setupSessions, fetchApplications, setAttachAll, setRequiredEnv, setSecret, deleteSecret, refreshCatalogue, createApplication, deleteApplication, setEntry, setExport, setAllowedSpawners, fetchDrift, importApplication, startSetup, stopSetup, fetchAccountNames, subscribe, unsubscribe }
+  return { applications, loading, error, drift, setupSessions, fetchApplications, setAttachAll, setRequiredEnv, setSecret, deleteSecret, refreshCatalogue, createApplication, deleteApplication, setEntry, setExport, setAllowedSpawners, setAllowedProjects, fetchDrift, importApplication, startSetup, stopSetup, fetchAccountNames, subscribe, unsubscribe }
 }

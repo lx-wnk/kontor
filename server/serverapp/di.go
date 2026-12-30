@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"time"
 
 	sdk "github.com/lx-wnk/kontor/sdk"
@@ -254,7 +255,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	}
 	providerSettingsSvc := providersettings.New(
 		providerSettingRepo,
-		provider.DefaultEnabled(providerRegistry.Descriptors(), nil),
+		provider.DefaultEnabled(providerRegistry.Descriptors, nil),
 	)
 	if providerSettingRepo != nil {
 		if err := providerSettingsSvc.Load(ctx); err != nil {
@@ -580,27 +581,30 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		slog.Info("pre-rename MCP entries renamed in place", "entries", moved)
 	}
 
-	// A module carries its provider descriptors with it, so they are loaded
-	// once the modules are.
-	registerModuleProviders(pluginRegistry, providerRegistry)
-
-	// Routines a module ships are created once, owned by it, and disabled
-	// until the operator points them at a directory.
-	if entClient != nil {
+	// What loaded modules ship, registered here and again whenever a module is
+	// activated at runtime. Every part can be repeated.
+	registerModules := func() {
+		// A module carries its provider descriptors with it, so they are loaded
+		// once the modules are.
+		registerModuleProviders(pluginRegistry, providerRegistry)
+		if entClient == nil {
+			return
+		}
+		// Routines a module ships are created once, owned by it, and disabled
+		// until the operator points them at a directory.
 		registerModuleRoutines(ctx, pluginRegistry, repo.NewTaskScheduleRepo(entClient))
-	}
-
-	// A module's tools become grantable the moment the module is loaded: the
-	// catalogue is what the grants surface lists, so without a row nobody could
-	// allow the tool even though the gate is asked about it.
-	if entClient != nil {
+		// A module's tools become grantable the moment the module is loaded: the
+		// catalogue is what the grants surface lists, so without a row nobody could
+		// allow the tool even though the gate is asked about it.
 		registerModuleToolCapabilities(ctx, pluginRegistry, repo.NewCapabilityRepo(entClient))
 	}
+	registerModules()
 
 	// SP1 plugin lifecycle: DB-backed plugin state, per-plugin settings (secret
 	// fields encrypted at rest), lifecycle transitions, and on-disk discovery.
 	// Constructed only with a database — the handler stays nil otherwise.
 	var pluginLifecycleHandler *apiplugins.LifecycleHandler
+	var lifecycleController *pluginmgmt.Controller
 	if pluginSettingsSvc != nil {
 		pluginSettingRepo := repo.NewPluginSettingRepo(entClient)
 		lifecycleEngine := plugin.NewLifecycleEngine(
@@ -623,7 +627,8 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 			e, ok := pluginRegistry.Lookup(id)
 			return ok, ok && e.Healthy()
 		}
-		lifecycleController := pluginmgmt.New(pluginRepo, lifecycleEngine, pluginSettingsSvc, cfg.PluginDir, lifecycleProbe)
+		lifecycleController = pluginmgmt.New(pluginRepo, lifecycleEngine, pluginSettingsSvc, cfg.PluginDir, lifecycleProbe)
+		lifecycleController.SetDiscoverer(discoverer)
 		pluginLifecycleHandler = apiplugins.NewLifecycle(lifecycleController)
 
 		if res, discErr := discoverer.Discover(ctx); discErr != nil {
@@ -750,7 +755,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 			Secrets:  repo.NewApplicationSecretRepo(entClient, box),
 			Tasks:    repo.NewTaskRepo(entClient),
 			Audit:    repo.NewAuditEventRepo(entClient),
-			Tools:    apiapplications.StdioToolCaller{},
+			Open:     mailapproval.OpenStdio,
 			HomeRoot: appHomeRoot(),
 		})
 	}
@@ -795,7 +800,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// outbound-mail HTTP handler now that the orchestrator is available.
 	if orch != nil && mailService != nil {
 		orch.SetMailApprovalSweepFn(mailService.SweepTimedOut)
-		orch.SetHasPendingMailFn(mailService.HasUndecidedMail)
+		orch.SetHasMailFn(mailService.HasMail)
 		outboundMailRepo := repo.NewOutboundMailRepo(entClient)
 		outboundMailHandler = outboundmail.NewHandler(
 			mailService,
@@ -847,15 +852,29 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// A module's stage kinds become resolvable now that the orchestrator exists.
 	// A kind that collides with a core stage is refused there and logged.
 	registerModuleStageKinds(orch, pluginRegistry)
+	if lifecycleController != nil {
+		// Two activations at once would both find a routine missing and create it twice.
+		var registerMu sync.Mutex
+		lifecycleController.SetOnActivated(func() {
+			registerMu.Lock()
+			defer registerMu.Unlock()
+			registerModules()
+			registerModuleStageKinds(orch, pluginRegistry)
+			if mcpNotifier != nil {
+				mcpNotifier.NotifyToolsChanged()
+			}
+		})
+	}
 
-	mcpHandler := provideMCPHandler(entClient, taskHandler.BroadcastEnrichedEvent, orch, sched, taskBroadcaster, projectBroadcaster, refineRunner, memRepo, memRetriever, grantUsageRepo, askerArg, obsidianClients, githubClient, newModuleToolSource(pluginRegistry), mcpNotifier)
+	mcpHandler := provideMCPHandler(entClient, taskHandler.BroadcastEnrichedEvent, orch, sched, taskBroadcaster, projectBroadcaster, refineRunner, memRepo, memRetriever, grantUsageRepo, askerArg, obsidianClients, githubClient, newModuleToolSource(pluginRegistry), mcpNotifier, settingsHandler)
 
 	var histImporter *histsvc.Importer
 	var historyHandler *apihistory.Handler
 	if entClient != nil {
 		costRepo := repo.NewAgentCostTrendRepo(entClient)
 		costProjectResolver := services.NewCostProjectResolver(projectFolderRepo)
-		histImporter = histsvc.NewImporter(costRepo).WithProjectResolver(costProjectResolver)
+		histImporter = histsvc.NewImporter(costRepo).WithProjectResolver(costProjectResolver).
+			WithResponseOwners(rawrepo.NewResponseOwnerRepo(bundle.DB))
 		historyHandler = apihistory.NewHandler(histImporter)
 	}
 
@@ -907,10 +926,12 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 			repo.NewGrantRepo(entClient),
 			resourceRepo,
 			repo.NewTaskScheduleRepo(entClient),
+			repo.NewTaskRepo(entClient),
 			setupManager,
 			apiapplications.StdioToolCaller{},
 			repo.NewCapabilityRepo(entClient),
 			repo.NewSpawnerRepo(entClient),
+			repo.NewProjectRepo(entClient),
 		).WithHomeRoot(appHomeRoot())
 
 		watchCtx, stopConfigWatch := context.WithCancel(context.Background())

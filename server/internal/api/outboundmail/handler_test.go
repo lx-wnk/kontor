@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -33,12 +35,21 @@ const (
 // fakeTools stands in for the IMAP MCP server. drafts is keyed by the draft uid.
 type fakeTools struct {
 	drafts  map[string]map[string]any
+	file    string // content of every attachment
 	getErr  error
 	sendErr error
 	calls   []string
 }
 
-func (f *fakeTools) Call(_ context.Context, _ mcpapps.ServerEntry, _ map[string]string, tool string, args map[string]any) (json.RawMessage, error) {
+func (f *fakeTools) Open(context.Context, mcpapps.ServerEntry, map[string]string) (mailapproval.ToolSession, error) {
+	return f, nil
+}
+
+func (*fakeTools) Close() {}
+
+func (*fakeTools) Takes(context.Context, string, string) (bool, error) { return false, nil }
+
+func (f *fakeTools) Call(_ context.Context, tool string, args map[string]any) (json.RawMessage, error) {
 	f.calls = append(f.calls, tool)
 	switch tool {
 	case "imap_get_email":
@@ -50,6 +61,8 @@ func (f *fakeTools) Call(_ context.Context, _ mcpapps.ServerEntry, _ map[string]
 			return nil, errors.New("draft not found")
 		}
 		return json.Marshal(map[string]any{"email": draft})
+	case "imap_download_attachment":
+		return json.RawMessage(`{"saved":true}`), os.WriteFile(args["savePath"].(string), []byte(f.file), 0o600)
 	case "imap_send_email":
 		if f.sendErr != nil {
 			return nil, f.sendErr
@@ -138,7 +151,7 @@ func newFixture(t *testing.T) *fixture {
 		Apps:     apps,
 		Secrets:  fakeSecrets{},
 		Tasks:    f.tasks,
-		Tools:    f.tools,
+		Open:     f.tools.Open,
 		HomeRoot: t.TempDir(),
 	})
 	f.handler = outboundmail.NewHandler(f.service, f.mails, f.stageRuns, f.orch, f.broadcast)
@@ -408,30 +421,44 @@ func TestRequest_ApplicationNotAttachedToTask_Returns403(t *testing.T) {
 	require.Empty(t, f.tools.calls, "an unattached application must not be contacted")
 }
 
-func TestRequest_DraftWithAttachments_Returns422AndStoresNothing(t *testing.T) {
+func TestAttachment_IsHandedOutToSaveUntilTheDraftChanges(t *testing.T) {
 	f := newFixture(t)
 	draft := draftContent("Contract")
-	draft["attachments"] = []any{map[string]any{"filename": "contract.pdf"}}
-	f.tools.drafts["101"] = draft
+	draft["attachments"] = []any{map[string]any{"filename": "contract\u202Efdp.exe", "contentType": "text/html", "size": 11}}
+	f.tools.drafts["101"], f.tools.file = draft, "<b>terms</b>"[:11]
 
 	rr := serve(f.router, http.MethodPost, "/api/outbound-mail/request", f.requestBody(t, f.run.ID, appID, draftRef("101")))
+	require.Equal(t, http.StatusCreated, rr.Code, rr.Body.String())
+	mail := decodeMail(t, rr)
+	require.Equal(t, `contract\u{202e}fdp.exe`, mail.Content["attachments"].([]any)[0].(map[string]any)["filename"], "a name that shows as another one is written out")
+	require.Contains(t, rr.Body.String(), `"hidden":true`)
 
-	require.Equal(t, http.StatusUnprocessableEntity, rr.Code)
-	require.Equal(t, mailapproval.ErrAttachmentsNotSupported.Error(), errorMessage(t, rr))
-	rows, err := f.mails.ListByTask(t.Context(), f.task.ID)
+	path := "/api/outbound-mail/" + mail.ID + "/attachments/"
+	rr = serve(f.router, http.MethodGet, path+"0", "")
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+	require.Equal(t, f.tools.file, rr.Body.String())
+	require.Equal(t, "application/octet-stream", rr.Header().Get("Content-Type"), "never the type the agent chose")
+	require.Contains(t, rr.Header().Get("Content-Disposition"), "attachment;")
+
+	for _, index := range []string{"1", "-1", "x"} {
+		require.Equal(t, http.StatusNotFound, serve(f.router, http.MethodGet, path+index, "").Code, index)
+	}
+	f.tools.file = "other terms"
+	require.Equal(t, http.StatusNotFound, serve(f.router, http.MethodGet, path+"0", "").Code)
+	f.tools.file = "<b>terms</b>"[:11]
+	_, err := f.service.Reject(t.Context(), mail.ID, "local", "")
 	require.NoError(t, err)
-	require.Empty(t, rows)
-	require.Empty(t, f.events)
+	require.Equal(t, http.StatusNotFound, serve(f.router, http.MethodGet, path+"0", "").Code, "decided")
 }
 
-func TestRequest_MailboxFailure_Returns500WithoutLeakingDetail(t *testing.T) {
+func TestRequest_MailboxFailure_SaysWhatToCheckWithoutLeakingDetail(t *testing.T) {
 	f := newFixture(t)
 	f.tools.getErr = errors.New("imap down at 10.0.0.7")
 
 	rr := serve(f.router, http.MethodPost, "/api/outbound-mail/request", f.requestBody(t, f.run.ID, appID, draftRef("101")))
 
-	require.Equal(t, http.StatusInternalServerError, rr.Code)
-	require.Equal(t, "internal server error", errorMessage(t, rr))
+	require.Equal(t, http.StatusUnprocessableEntity, rr.Code)
+	require.Equal(t, mailapproval.ErrDraftUnreadable.Error(), errorMessage(t, rr))
 	require.Empty(t, f.events)
 }
 
@@ -758,4 +785,56 @@ func TestApprove_RequeueFailure_DoesNotFailTheDecision(t *testing.T) {
 	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
 	require.Equal(t, "sent", decodeMail(t, rr).Status)
 	require.Len(t, f.orch.calls, 1)
+}
+
+// The operator decides on this text: nothing in it may be invisible, and the
+// mailbox reads by the name they gave it. The stored mail stays as it was.
+func TestList_WritesHiddenCharactersOut(t *testing.T) {
+	f := newFixture(t)
+	f.tools.drafts["101"] = map[string]any{"to": []any{"client\u200b@example.com"}, "subject": "Hi", "textContent": "one\r\ntwo"}
+	serve(f.router, http.MethodPost, "/api/outbound-mail/request", f.requestBody(t, f.run.ID, "mail", draftRef("101")))
+
+	rr := serve(f.router, http.MethodGet, "/api/outbound-mail", "")
+
+	var got []struct {
+		Application string
+		Hidden      bool
+		Content     map[string]any
+		ID          string
+	}
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &got), rr.Body.String())
+	require.Len(t, got, 1)
+	require.Equal(t, "mail", got[0].Application)
+	require.True(t, got[0].Hidden)
+	require.Equal(t, `client\u{200b}@example.com`, got[0].Content["to"])
+	require.Equal(t, "one\ntwo", got[0].Content["text"])
+	stored, err := f.mails.GetByID(t.Context(), got[0].ID)
+	require.NoError(t, err)
+	require.Equal(t, "client\u200b@example.com", stored.Content["to"])
+}
+
+// The mail server's settings, read for the default Bcc, are looked for in HOME.
+func TestMain(m *testing.M) {
+	os.Exit(func() int {
+		home, err := os.MkdirTemp("", "mail-home")
+		if err != nil {
+			panic(err)
+		}
+		defer func() { _ = os.RemoveAll(home) }()
+		writeAccounts(home, `[{"name":"work"}]`)
+		if err := os.Setenv("HOME", home); err != nil {
+			panic(err)
+		}
+		return m.Run()
+	}())
+}
+
+func writeAccounts(home, accounts string) {
+	dir := filepath.Join(home, ".imap-mcp")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		panic(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "accounts.json"), []byte(accounts), 0o600); err != nil {
+		panic(err)
+	}
 }

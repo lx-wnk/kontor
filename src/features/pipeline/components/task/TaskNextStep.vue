@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { Agent, PipelineTask } from '@/types'
 import { onClickOutside } from '@vueuse/core'
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, useId, watch } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import { mailTitle, usePendingMails } from '@/composables/usePendingMails'
 import { actionLabel, renderableActions, runAction } from '@/composables/useRunAction'
 import { toast } from '@/composables/useToast'
 import { useAgents } from '@/features/agents'
@@ -14,6 +15,8 @@ import { nextStepOf, otherActions } from '@/features/pipeline/nextStep'
 import { OPEN_LABELS, sessionOf } from '@/utils/openTarget'
 
 const emit = defineEmits<{ openChat: [task: PipelineTask], openSession: [agent: Agent], openPlan: [taskId: string] }>()
+
+const MailApproval = defineAsyncComponent(() => import('@/components/MailApproval.vue'))
 
 const task = useInjectedTask()
 const { isActing, actionError, actionSuccess, handleAction, pendingRequests, latestRunError } = useInjectedTaskDetails()
@@ -28,8 +31,13 @@ watch(actionError, (msg) => {
 
 const { agents } = useAgents({ autoStart: false })
 const session = computed(() => task.value ? sessionOf(task.value, agents.value) : undefined)
+const { mails: allMails, state: mailsState } = usePendingMails()
+const mails = computed(() => allMails.value.filter(m => m.taskId === task.value?.id))
+const openMails = ref<Record<string, boolean>>({})
 const step = computed(() => task.value && nextStepOf(task.value, {
   pending: pendingRequests.value.length,
+  mails: mails.value.length,
+  mailsKnown: mailsState.value === 'ready',
   hasSession: !!session.value,
   readyToApprove: readyToApprove.value,
   runError: latestRunError.value,
@@ -119,6 +127,15 @@ const asking = computed(() => cancelConfirm.value ? 'cancel' : completeConfirm.v
 
       <div v-if="pendingRequests.length" class="max-h-[35dvh] w-full overflow-y-auto rounded-md border border-warning-line bg-warning-soft px-3.5 py-3">
         <TaskPendingRequests />
+      </div>
+
+      <div v-if="mails.length" class="flex max-h-[42dvh] w-full flex-col gap-3 overflow-y-auto">
+        <details v-for="mail in mails" :key="mail.id" data-testid="task-mail" @toggle="openMails[mail.id] = ($event.target as HTMLDetailsElement).open">
+          <summary class="cursor-pointer text-[0.8125rem] text-fg [overflow-wrap:anywhere]">
+            {{ mailTitle(mail) }}
+          </summary>
+          <MailApproval v-if="openMails[mail.id]" class="mt-2" :mail="mail" />
+        </details>
       </div>
 
       <div v-if="takesInstruction" class="relative w-full">

@@ -42,8 +42,13 @@ type Definition struct {
 	// every read that is not Service.Secret. A secret definition must not
 	// carry a Default: a default would be returned in clear by the
 	// registry-fallback path before anything was ever stored.
-	Secret   bool
-	validate func(raw string) error // extra constraint beyond type parsing
+	Secret bool
+	// Adjustable, when set, lets the Kontor session change this setting (see
+	// Changes) and tells it what the setting does. Only for display and
+	// notification choices: never for a setting that grants access, spends
+	// money, moves data or needs a restart.
+	Adjustable string
+	validate   func(raw string) error // extra constraint beyond type parsing
 }
 
 // Validate checks raw against the type, enum, and any extra constraint.
@@ -148,14 +153,19 @@ var definitions = func() map[string]Definition {
 		{Key: "eval.minSamples", Type: TypeInt, Default: "20", Apply: ApplyRestart, Category: "eval", validate: nonNegativeInt("eval.minSamples")},
 		{Key: "eval.rateDropPP", Type: TypeFloat, Default: "15", Apply: ApplyRestart, Category: "eval", validate: nonNegativeFloat("eval.rateDropPP")},
 		{Key: "eval.stddevK", Type: TypeFloat, Default: "3", Apply: ApplyRestart, Category: "eval", validate: nonNegativeFloat("eval.stddevK")},
-		{Key: "usage.budget.session", Type: TypeInt, Default: "0", Apply: ApplyLive, Category: "usage", validate: nonNegativeInt("usage.budget.session")},
-		{Key: "usage.budget.weekly", Type: TypeInt, Default: "0", Apply: ApplyLive, Category: "usage", validate: nonNegativeInt("usage.budget.weekly")},
+		{Key: "usage.budget.session", Type: TypeInt, Default: "0", Apply: ApplyLive, Category: "usage", Adjustable: "Token budget the 5-hour usage bar is drawn against; 0 means no bar limit. Display only, it stops nothing.", validate: nonNegativeInt("usage.budget.session")},
+		{Key: "usage.budget.weekly", Type: TypeInt, Default: "0", Apply: ApplyLive, Category: "usage", Adjustable: "Token budget the 7-day usage bar is drawn against; 0 means no bar limit. Display only, it stops nothing.", validate: nonNegativeInt("usage.budget.weekly")},
 		{Key: "onboarding.completed", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "onboarding"},
 		{Key: "claude.configDir", Type: TypeString, Default: "", Apply: ApplyRestart, Category: "claude", validate: absolutePathOrEmpty("claude.configDir")},
+		// appearance.* is the theme shared by every browser. Empty means each
+		// browser keeps its own choice, which is how it stays until the Kontor
+		// session changes one. Palettes mirror PALETTES in src/utils/themes.ts.
+		{Key: "appearance.mode", Type: TypeEnum, Enum: []string{"", "dark", "light", "system"}, Default: "", Apply: ApplyLive, Category: "appearance", Adjustable: "Dark or light mode; system follows the operating system. Empty means each browser keeps its own choice."},
+		{Key: "appearance.palette", Type: TypeEnum, Enum: []string{"", "kontor", "graphite", "forest", "plum"}, Default: "", Apply: ApplyLive, Category: "appearance", Adjustable: "Colour palette. Empty means each browser keeps its own choice."},
 		// workspace.layout is the operator's arrangement of pages and tiles, as
 		// JSON. Empty means the built-in layout. Edited on the page itself, never
 		// in the settings list (AppSettings hides the category).
-		{Key: "workspace.layout", Type: TypeString, Default: "", Apply: ApplyLive, Category: "workspace", validate: validWorkspaceLayout},
+		{Key: "workspace.layout", Type: TypeString, Default: "", Apply: ApplyLive, Category: "workspace", Adjustable: "Pages and tiles of the workspace. Empty means the built-in layout.", validate: validWorkspaceLayout},
 		{Key: "obsidian.apiKey", Type: TypeString, Secret: true, Apply: ApplyLive, Category: "obsidian"},
 		{Key: "obsidian.baseURL", Type: TypeString, Default: "", Apply: ApplyLive, Category: "obsidian"},
 		{Key: "obsidian.vaultRoot", Type: TypeString, Default: "", Apply: ApplyLive, Category: "obsidian"},
@@ -183,9 +193,9 @@ var definitions = func() map[string]Definition {
 		{Key: "usageGate.staleMinutes", Type: TypeInt, Default: "15", Apply: ApplyLive, Category: "usageGate", validate: positiveInt("usageGate.staleMinutes")},
 		// notify.* are the switches of Settings > General > Notifications. Browser
 		// push has none: each browser is on while its subscription is stored.
-		{Key: "notify.needsYou", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify"},
-		{Key: "notify.taskFailed", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify"},
-		{Key: "notify.taskFinished", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify"},
+		{Key: "notify.needsYou", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify", Adjustable: "Notify when something waits for the user."},
+		{Key: "notify.taskFailed", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify", Adjustable: "Notify when a task failed."},
+		{Key: "notify.taskFinished", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify", Adjustable: "Notify when a task finished."},
 		{Key: "notify.desktop", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify"},
 		{Key: "notify.webhook", Type: TypeBool, Default: "false", Apply: ApplyLive, Category: "notify"},
 		{Key: "notify.webhookUrl", Type: TypeString, Default: "", Apply: ApplyLive, Category: "notify"},

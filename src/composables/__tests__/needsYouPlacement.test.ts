@@ -18,7 +18,7 @@ describe('needsYouPlacement', () => {
   })
 
   it('on the fleet is a strip of the pipeline tasks its triage band lacks', () => {
-    expect(needsYouPlacement({ view: 'fleet', pageHasHub: false, error: false })).toEqual({ strip: true, kinds: ['task_waiting', 'plan', 'task_failed'] })
+    expect(needsYouPlacement({ view: 'fleet', pageHasHub: false, error: false })).toEqual({ strip: true, kinds: ['mail', 'task_waiting', 'plan', 'task_failed'] })
   })
 
   it('is a full strip when the error line replaces the page, hub or triage band alike', () => {

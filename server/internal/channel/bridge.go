@@ -42,6 +42,10 @@ import (
 
 var dashboardClient = &http.Client{Timeout: 15 * time.Second}
 
+// mailClient waits longer than the dashboard gives a mail server to hand out a
+// draft with its attachments (mailapproval's mailboxTimeout).
+var mailClient = &http.Client{Timeout: 200 * time.Second}
+
 // Run starts the channel bridge. It blocks until the MCP stdio session ends.
 func Run(ctx context.Context) error {
 	dashboardURL := strings.TrimSuffix(os.Getenv("DASHBOARD_MCP_URL"), "/")
@@ -205,7 +209,7 @@ func registerTools(server *mcp.Server, dashboardURL, mcpToken, stageRunID string
 
 	// request_send tool — agent asks the dashboard to send a draft after human approval
 	type requestSendArgs struct {
-		Application string         `json:"application" jsonschema:"The resource ID of the MCP mail application whose server holds the draft."`
+		Application string         `json:"application" jsonschema:"The name of the mail server that holds the draft, as in its tool names: mail for mcp__mail__imap_save_draft."`
 		DraftRef    map[string]any `json:"draft_ref"   jsonschema:"Identifies the draft in the mailbox: {account, uid, folder}."`
 	}
 	mcp.AddTool(server, &mcp.Tool{
@@ -216,12 +220,12 @@ func registerTools(server *mcp.Server, dashboardURL, mcpToken, stageRunID string
 			return errResult("No stageRunId — task is not orchestrator-managed."), nil, nil
 		}
 		if args.Application == "" {
-			return errResult("request_send requires an `application` (resource ID)."), nil, nil
+			return errResult("request_send requires an `application` (the name of the mail server)."), nil, nil
 		}
 		if len(args.DraftRef) == 0 {
 			return errResult("request_send requires a `draft_ref` identifying the draft."), nil, nil
 		}
-		resp, apiErr := callDashboard(dashboardURL, mcpToken, "POST", "/api/outbound-mail/request",
+		resp, apiErr := callDashboardWith(mailClient, dashboardURL, mcpToken, "POST", "/api/outbound-mail/request",
 			map[string]any{
 				"stageRunId":  stageRunID,
 				"application": args.Application,
@@ -236,7 +240,11 @@ func registerTools(server *mcp.Server, dashboardURL, mcpToken, stageRunID string
 
 const requestSendDesc = `Request the dashboard to send a drafted email after operator approval. ` +
 	`The agent must have already created the draft via the mail application's draft tool. ` +
-	`Pass the application's resource ID and a draft_ref identifying the draft (account, uid, folder). ` +
+	`Pass the mail server's name and a draft_ref identifying the draft (account, uid, folder); ` +
+	`if the draft tool returned no uid, search the drafts folder for it. ` +
+	`The draft may have attachments. A reply stays in its thread only if the draft names the Message-ID it answers (inReplyTo), ` +
+	`goes To the sender of that mail alone and has its subject with "Re: " in front; ` +
+	`content.thread in the response says whether it will. ` +
 	`After calling this, end your turn — the dashboard parks the run until the operator approves or rejects.`
 
 // ─── HTTP server ──────────────────────────────────────────────────────────────
@@ -419,6 +427,10 @@ func cwd() string {
 // ─── Dashboard HTTP helpers ───────────────────────────────────────────────────
 
 func callDashboard(baseURL, token, method, path string, body any) (string, error) {
+	return callDashboardWith(dashboardClient, baseURL, token, method, path, body)
+}
+
+func callDashboardWith(client *http.Client, baseURL, token, method, path string, body any) (string, error) {
 	var br io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -437,7 +449,7 @@ func callDashboard(baseURL, token, method, path string, body any) (string, error
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := dashboardClient.Do(req) //nolint:gosec
+	resp, err := client.Do(req) //nolint:gosec
 	if err != nil {
 		return "", err
 	}

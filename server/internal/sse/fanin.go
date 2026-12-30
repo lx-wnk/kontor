@@ -18,6 +18,7 @@ const (
 	TopicSpawners      = "spawners"
 	TopicCloudSessions = "cloud-sessions"
 	TopicPlanUsage     = "plan-usage"
+	TopicSettings      = "settings"
 )
 
 // Topic is one broadcaster on the combined stream.

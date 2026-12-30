@@ -6,6 +6,7 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 import WorktreeCommandRunner from '@/components/WorktreeCommandRunner.vue'
 import WorktreePanel from '@/components/WorktreePanel.vue'
 import { toast } from '@/composables/useToast'
+import TaskApplications from '@/features/pipeline/components/task/TaskApplications.vue'
 import TaskDependenciesTab from '@/features/pipeline/components/task/TaskDependenciesTab.vue'
 import TaskPermissionsTab from '@/features/pipeline/components/task/TaskPermissionsTab.vue'
 import TaskSection from '@/features/pipeline/components/task/TaskSection.vue'
@@ -245,6 +246,8 @@ const spawnerAssignOptions = computed(() => [
         @update:model-value="onAutonomyChange"
       />
     </section>
+
+    <TaskApplications :key="`applications-${task.id}`" />
 
     <WorktreePanel
       :task-id="task.id"

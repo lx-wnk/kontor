@@ -2,6 +2,7 @@ package services_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -303,26 +304,26 @@ func initRepoWithOrigin(t *testing.T, mainDir, bareDir string) {
 	runIn(mainDir, "push", "-u", "origin", "HEAD:main")
 }
 
-func TestHasUnpushedWork_NilTask(t *testing.T) {
+func TestUnpushedWork_NilTask(t *testing.T) {
 	mgr, _ := newWTManager(t)
-	if mgr.HasUnpushedWork(t.Context(), nil) {
-		t.Fatal("expected false for nil task")
+	if mgr.UnpushedWork(t.Context(), nil) != "" {
+		t.Fatal("expected none for nil task")
 	}
 }
 
-func TestHasUnpushedWork_NoWorktreePath(t *testing.T) {
+func TestUnpushedWork_NoWorktreePath(t *testing.T) {
 	mgr, taskRepo := newWTManager(t)
 	id := createTestTask(t, taskRepo, "no-path", "/tmp")
 	task, err := taskRepo.GetByID(t.Context(), id)
 	if err != nil {
 		t.Fatalf("GetByID: %v", err)
 	}
-	if mgr.HasUnpushedWork(t.Context(), task) {
-		t.Fatal("expected false for task with no worktree path")
+	if mgr.UnpushedWork(t.Context(), task) != "" {
+		t.Fatal("expected none for task with no worktree path")
 	}
 }
 
-func TestHasUnpushedWork_CleanBranchOnOrigin(t *testing.T) {
+func TestUnpushedWork_CleanBranchOnOrigin(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not found")
 	}
@@ -363,12 +364,12 @@ func TestHasUnpushedWork_CleanBranchOnOrigin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetByID: %v", err)
 	}
-	if mgr.HasUnpushedWork(t.Context(), task) {
-		t.Fatal("expected false: clean worktree with branch on origin")
+	if mgr.UnpushedWork(t.Context(), task) != "" {
+		t.Fatal("expected none: clean worktree with branch on origin")
 	}
 }
 
-func TestHasUnpushedWork_UnpushedCommit(t *testing.T) {
+func TestUnpushedWork_UnpushedCommit(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not found")
 	}
@@ -406,12 +407,12 @@ func TestHasUnpushedWork_UnpushedCommit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetByID: %v", err)
 	}
-	if !mgr.HasUnpushedWork(t.Context(), task) {
-		t.Fatal("expected true: worktree has commit not on origin")
+	if got, want := mgr.UnpushedWork(t.Context(), task), "commits that are not on origin: 1"; got != want {
+		t.Fatalf("UnpushedWork = %q, want %q", got, want)
 	}
 }
 
-func TestHasUnpushedWork_VanishedDirectory(t *testing.T) {
+func TestUnpushedWork_VanishedDirectory(t *testing.T) {
 	mgr, taskRepo := newWTManager(t)
 	id := createTestTask(t, taskRepo, "vanished-wt", "/tmp")
 
@@ -422,12 +423,15 @@ func TestHasUnpushedWork_VanishedDirectory(t *testing.T) {
 		t.Fatalf("Update: %v", err)
 	}
 
-	if mgr.HasUnpushedWork(t.Context(), task) {
-		t.Fatal("expected false: directory does not exist on disk, nothing to retain")
+	if mgr.UnpushedWork(t.Context(), task) != "" {
+		t.Fatal("expected none: directory does not exist on disk, nothing to retain")
+	}
+	if dto, err := mgr.WorktreeStatus(t.Context(), id); err != nil || dto.Dirty {
+		t.Fatalf("WorktreeStatus = %+v, %v, want clean", dto, err)
 	}
 }
 
-func TestHasUnpushedWork_DirtyWorktree(t *testing.T) {
+func TestUnpushedWork_DirtyWorktree(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not found")
 	}
@@ -444,16 +448,55 @@ func TestHasUnpushedWork_DirtyWorktree(t *testing.T) {
 		t.Fatalf("CreateWorktree: %v", err)
 	}
 
-	// Make the worktree dirty without committing.
-	if err := os.WriteFile(filepath.Join(wtPath, "dirty.txt"), []byte("uncommitted"), 0o644); err != nil {
+	// Make the worktree dirty without committing: one changed file, eleven new ones.
+	if err := os.WriteFile(filepath.Join(wtPath, "README"), []byte("changed"), 0o644); err != nil {
 		t.Fatal(err)
+	}
+	for i := range 11 {
+		if err := os.WriteFile(filepath.Join(wtPath, fmt.Sprintf("Prüfung%02d.txt", i)), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	task, err := taskRepo.GetByID(t.Context(), id)
 	if err != nil {
 		t.Fatalf("GetByID: %v", err)
 	}
-	if !mgr.HasUnpushedWork(t.Context(), task) {
-		t.Fatal("expected true: worktree has uncommitted changes")
+	got := mgr.UnpushedWork(t.Context(), task)
+	if !strings.HasPrefix(got, "uncommitted files (12): README, Prüfung00.txt, ") || !strings.HasSuffix(got, "Prüfung08.txt and 2 more") {
+		t.Fatalf("UnpushedWork = %q", got)
+	}
+}
+
+// A git status that fails says nothing about the worktree, so it must not read as clean.
+func TestUnpushedWork_GitStatusFails(t *testing.T) {
+	mainDir := t.TempDir()
+	initRepoWithOrigin(t, mainDir, t.TempDir())
+	mgr, taskRepo := newWTManager(t)
+	id := createTestTask(t, taskRepo, "broken-index", mainDir)
+	wtPath, err := mgr.CreateWorktree(t.Context(), id)
+	if err != nil {
+		t.Fatalf("CreateWorktree: %v", err)
+	}
+	index, err := exec.Command("git", "-C", wtPath, "rev-parse", "--git-path", "index").Output()
+	if err != nil {
+		t.Fatalf("find index: %v", err)
+	}
+	if err := os.WriteFile(strings.TrimSpace(string(index)), []byte("not an index"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	task, err := taskRepo.GetByID(t.Context(), id)
+	if err != nil {
+		t.Fatalf("GetByID: %v", err)
+	}
+
+	if got := mgr.UnpushedWork(t.Context(), task); !strings.HasPrefix(got, "unknown, because git status failed: ") {
+		t.Fatalf("UnpushedWork = %q, want the failed git status", got)
+	}
+	if dto, err := mgr.WorktreeStatus(t.Context(), id); err == nil {
+		t.Fatalf("WorktreeStatus = %+v, want an error", dto)
+	}
+	if err := mgr.RemoveWorktree(t.Context(), id, false); err == nil {
+		t.Fatal("RemoveWorktree without force removed a worktree nobody could check")
 	}
 }

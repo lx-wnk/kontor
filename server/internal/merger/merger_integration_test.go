@@ -50,7 +50,7 @@ func codexRegistry(t *testing.T) *provider.Registry {
 		Pricing: merger.PricingAdapter(),
 	})
 	require.NoError(t, err)
-	reg.SetEnabled(provider.DefaultEnabled(reg.Descriptors(), []string{"codex"}))
+	reg.SetEnabled(provider.DefaultEnabled(reg.Descriptors, []string{"codex"}))
 	return reg
 }
 

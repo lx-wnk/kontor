@@ -11,7 +11,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mime"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -21,6 +24,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/mailapproval"
 	"github.com/lx-wnk/kontor/server/internal/mcp"
+	"github.com/lx-wnk/kontor/server/internal/sanitize"
 )
 
 // Orchestrator is the subset of the pipeline orchestrator these routes need.
@@ -63,6 +67,7 @@ func (h *Handler) MountIngress(r chi.Router) {
 func (h *Handler) Mount(r chi.Router) {
 	r.Get("/api/outbound-mail", apierr.ErrorMiddleware(h.list))
 	r.Get("/api/outbound-mail/{id}", apierr.ErrorMiddleware(h.get))
+	r.Get("/api/outbound-mail/{id}/attachments/{index}", apierr.ErrorMiddleware(h.attachment))
 }
 
 // MountDecisions registers the routes that send or refuse a mail. The caller
@@ -105,8 +110,11 @@ func (h *Handler) request(w http.ResponseWriter, r *http.Request) error {
 	mail, err := h.service.RequestSend(r.Context(), sr.TaskID, body.StageRunID, body.Application, body.DraftRef)
 	if err != nil {
 		switch {
-		case errors.Is(err, mailapproval.ErrAttachmentsNotSupported), errors.Is(err, mailapproval.ErrDraftUnusable):
+		case errors.Is(err, mailapproval.ErrDraftUnusable):
 			return apierr.NewAppError(http.StatusUnprocessableEntity, err.Error())
+		case errors.Is(err, mailapproval.ErrDraftUnreadable):
+			slog.WarnContext(r.Context(), "request_send: draft not read", "stageRunId", body.StageRunID, "err", err)
+			return apierr.NewAppError(http.StatusUnprocessableEntity, mailapproval.ErrDraftUnreadable.Error())
 		case errors.Is(err, mailapproval.ErrApplicationNotAttached):
 			return apierr.NewAppError(http.StatusForbidden, err.Error())
 		default:
@@ -115,7 +123,7 @@ func (h *Handler) request(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	safeBroadcast(h.broadcast, r.Context(), "outbound_mail_created", sr.TaskID)
-	apierr.WriteJSON(w, http.StatusCreated, mailView(mail))
+	apierr.WriteJSON(w, http.StatusCreated, h.view(r.Context(), mail))
 	return nil
 }
 
@@ -135,7 +143,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	}
 	views := make([]mailViewDTO, 0, len(rows))
 	for _, row := range rows {
-		views = append(views, mailView(row))
+		views = append(views, h.view(r.Context(), row))
 	}
 	apierr.WriteJSON(w, http.StatusOK, views)
 	return nil
@@ -150,8 +158,33 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	apierr.WriteJSON(w, http.StatusOK, mailView(row))
+	apierr.WriteJSON(w, http.StatusOK, h.view(r.Context(), row))
 	return nil
+}
+
+// attachment hands out a file an agent chose, so the browser may only save it.
+func (h *Handler) attachment(w http.ResponseWriter, r *http.Request) error {
+	index, err := strconv.Atoi(chi.URLParam(r, "index"))
+	if err != nil {
+		return apierr.ErrNotFound
+	}
+	name, data, err := h.service.Attachment(r.Context(), chi.URLParam(r, "id"), index)
+	switch {
+	case ent.IsNotFound(err), errors.Is(err, mailapproval.ErrAttachmentGone):
+		return apierr.NewAppError(http.StatusNotFound, mailapproval.ErrAttachmentGone.Error())
+	case errors.Is(err, mailapproval.ErrDraftUnreadable), errors.Is(err, mailapproval.ErrDraftUnusable):
+		slog.WarnContext(r.Context(), "outbound-mail: attachment not read", "err", err)
+		return apierr.NewAppError(http.StatusBadGateway, "the mail server did not hand out the attachment")
+	case err != nil:
+		return fmt.Errorf("attachment: %w", err)
+	}
+	name, _ = sanitize.Reveal(name, false)
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+	_, err = w.Write(data) // #nosec G705 -- saved as a file, never rendered: attachment, octet-stream, nosniff
+	return err
 }
 
 func (h *Handler) approve(w http.ResponseWriter, r *http.Request) error {
@@ -171,7 +204,7 @@ func (h *Handler) approve(w http.ResponseWriter, r *http.Request) error {
 
 	h.maybeResume(r.Context(), row)
 	safeBroadcast(h.broadcast, r.Context(), "outbound_mail_updated", row.TaskID)
-	apierr.WriteJSON(w, http.StatusOK, mailView(row))
+	apierr.WriteJSON(w, http.StatusOK, h.view(r.Context(), row))
 	return nil
 }
 
@@ -197,7 +230,7 @@ func (h *Handler) reject(w http.ResponseWriter, r *http.Request) error {
 
 	h.maybeResume(r.Context(), row)
 	safeBroadcast(h.broadcast, r.Context(), "outbound_mail_updated", row.TaskID)
-	apierr.WriteJSON(w, http.StatusOK, mailView(row))
+	apierr.WriteJSON(w, http.StatusOK, h.view(r.Context(), row))
 	return nil
 }
 
@@ -229,31 +262,69 @@ func resolveUserID(r *http.Request) string {
 // ── view DTOs ────────────────────────────────────────────────────────────────
 
 type mailViewDTO struct {
-	ID             string         `json:"id"`
-	TaskID         string         `json:"taskId"`
-	StageRunID     string         `json:"stageRunId"`
-	ResourceID     string         `json:"resourceId"`
-	DraftRef       map[string]any `json:"draftRef"`
-	Status         string         `json:"status"`
-	Content        map[string]any `json:"content,omitempty"`
-	HasAttachments bool           `json:"hasAttachments"`
-	RequestedAt    string         `json:"requestedAt"`
-	DecidedAt      *string        `json:"decidedAt,omitempty"`
-	DecidedBy      *string        `json:"decidedBy,omitempty"`
-	Note           *string        `json:"note,omitempty"`
-	SentMessageID  *string        `json:"sentMessageId,omitempty"`
-	Error          string         `json:"error,omitempty"`
+	ID          string         `json:"id"`
+	TaskID      string         `json:"taskId"`
+	StageRunID  string         `json:"stageRunId"`
+	ResourceID  string         `json:"resourceId"`
+	Application string         `json:"application"`
+	DraftRef    map[string]any `json:"draftRef"`
+	Status      string         `json:"status"`
+	Content     map[string]any `json:"content,omitempty"`
+	// Hidden: characters that show as nothing were written out as \u{…}.
+	Hidden         bool    `json:"hidden,omitempty"`
+	HasAttachments bool    `json:"hasAttachments"`
+	RequestedAt    string  `json:"requestedAt"`
+	DecidedAt      *string `json:"decidedAt,omitempty"`
+	DecidedBy      *string `json:"decidedBy,omitempty"`
+	Note           *string `json:"note,omitempty"`
+	SentMessageID  *string `json:"sentMessageId,omitempty"`
+	Error          string  `json:"error,omitempty"`
 }
 
-func mailView(m *ent.OutboundMail) mailViewDTO {
+// reveal returns fields with every hidden character written out: the operator
+// decides on this text, and the mail that is sent keeps the characters.
+func reveal(fields map[string]any) (map[string]any, bool) {
+	out := make(map[string]any, len(fields))
+	hidden := false
+	for key, value := range fields {
+		if text, ok := value.(string); ok {
+			body := key == "text" || key == "html"
+			if body {
+				text = strings.ReplaceAll(text, "\r\n", "\n")
+			}
+			shown, found := sanitize.Reveal(text, body)
+			value, hidden = shown, hidden || found
+		}
+		if list, ok := value.([]any); ok {
+			shown := make([]any, len(list))
+			for i, item := range list {
+				shown[i] = item
+				if fields, ok := item.(map[string]any); ok {
+					var found bool
+					shown[i], found = reveal(fields)
+					hidden = hidden || found
+				}
+			}
+			value = shown
+		}
+		out[key] = value
+	}
+	return out, hidden
+}
+
+func (h *Handler) view(ctx context.Context, m *ent.OutboundMail) mailViewDTO {
+	content, hiddenContent := reveal(m.Content)
+	draftRef, hiddenRef := reveal(m.DraftRef)
 	v := mailViewDTO{
 		ID:             m.ID,
 		TaskID:         m.TaskID,
 		StageRunID:     m.StageRunID,
 		ResourceID:     m.ResourceID,
-		DraftRef:       m.DraftRef,
+		Application:    h.service.ApplicationName(ctx, m.ResourceID),
+		DraftRef:       draftRef,
 		Status:         m.Status,
-		Content:        m.Content,
+		Content:        content,
+		Hidden:         hiddenContent || hiddenRef,
 		HasAttachments: m.HasAttachments,
 		RequestedAt:    m.RequestedAt.UTC().Format("2006-01-02T15:04:05Z"),
 		DecidedBy:      m.DecidedBy,
