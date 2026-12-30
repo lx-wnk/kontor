@@ -7,6 +7,7 @@ import { useProjects } from '../../composables/useProjects'
 import { useServerConfig } from '../../composables/useServerConfig'
 import { useSessions } from '../../composables/useSessions'
 import { errorMessage } from '../../utils/errorMessage'
+import { formatRelativeThenDate, homeRelative } from '../../utils/format'
 import { buildMcpAddCommand } from '../../utils/mcpCommand'
 import AddProjectsDialog from '../AddProjectsDialog.vue'
 import ChannelScriptCallout from '../shell/ChannelScriptCallout.vue'
@@ -21,7 +22,7 @@ const emit = defineEmits<{ close: [], spawned: [pid: number] }>()
 const CLI_INSTALL_COMMAND = 'curl -fsSL https://claude.ai/install.sh | bash'
 
 const { status, error: statusError, fetchStatus, registerMcp, complete } = useOnboarding()
-const { mcpServerName, mcpEndpoint, loadServerConfig } = useServerConfig()
+const { mcpServerName, mcpEndpoint, homedir, loadServerConfig } = useServerConfig()
 const { sessions, loading: sessionsLoading, refetch: loadSessions } = useSessions()
 const { projects, refetch: loadProjects } = useProjects({ autoStart: false })
 
@@ -30,7 +31,14 @@ const skipped = ref<Set<StepId>>(new Set())
 const sessionConnected = ref(false)
 const addingProjects = ref(false)
 
-const controllableSessions = computed(() => sessions.value.filter(s => !s.isRunning))
+const MAX_SESSIONS = 5
+// The last session of each folder, newest first, as the server lists them.
+const controllableSessions = computed(() => {
+  const seen = new Set<string>()
+  return sessions.value
+    .filter(s => !s.isRunning && !seen.has(s.projectPath) && seen.add(s.projectPath))
+    .slice(0, MAX_SESSIONS)
+})
 
 const rechecking = ref(false)
 const connecting = ref(false)
@@ -305,7 +313,10 @@ async function finish() {
                       <p class="body-strong truncate">
                         {{ s.firstPrompt ?? s.projectName }}
                       </p>
-                      <code class="mono-small truncate block">{{ s.projectPath }}</code>
+                      <code class="mono-small break-all block">{{ homeRelative(s.projectPath, homedir) }}</code>
+                      <p class="small">
+                        Last used {{ formatRelativeThenDate(s.lastModified) }}
+                      </p>
                     </div>
                     <AppButton
                       data-testid="onboarding-session-connect"

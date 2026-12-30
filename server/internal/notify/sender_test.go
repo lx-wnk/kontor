@@ -220,13 +220,24 @@ func TestAnItemThatComesBackSendsAgain(t *testing.T) {
 	})
 }
 
-// The run of a backlog task waits for the user all the time; the refinement says whose turn it is.
+// The run of a backlog task waits for the user all the time, and a task made in the UI has none;
+// the refinement says whose turn it is.
 func TestARefinementNotifiesOnlyWhenTheAssistantStopped(t *testing.T) {
-	refinement := func(status string) map[string]any {
-		task := taskWith("a", "backlog", "awaiting_user", "needsUser")
-		task["refineStatus"] = status
-		return task
+	for _, withRun := range []bool{true, false} {
+		refinement := func(status string) map[string]any {
+			task := taskWith("a", "backlog", "awaiting_user", "needsUser")
+			task["refineStatus"] = status
+			if !withRun {
+				task["latestStageRunStatus"], task["needsUser"] = nil, status == "draft_ready"
+			}
+			return task
+		}
+		notifiesOnceTheAssistantStopped(t, refinement)
 	}
+}
+
+func notifiesOnceTheAssistantStopped(t *testing.T, refinement func(status string) map[string]any) {
+	t.Helper()
 	run(t, []map[string]any{refinement("refining")}, Events, func(f *fixture) {
 		for range 2 {
 			f.taskEvent(refinement("refining"))

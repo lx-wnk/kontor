@@ -167,7 +167,7 @@ func newFixture(t *testing.T) *fixture {
 		map[string]string{"CLAUDE_CONFIG_DIR": dir}, nil, nil, "claude", nil, false)
 	require.NoError(t, err)
 
-	project, err := repo.NewProjectRepo(bundle.Client).Create(t.Context(), "Work", "work", nil, nil, nil, nil, nil)
+	project, err := repo.NewProjectRepo(bundle.Client).Create(t.Context(), "Work", "work", nil, nil, nil, nil, nil, nil)
 	require.NoError(t, err)
 	folders := repo.NewProjectFolderRepo(bundle.Client)
 	folder, err := folders.Create(t.Context(), project.ID, t.TempDir(), nil, true)

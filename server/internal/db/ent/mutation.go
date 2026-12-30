@@ -57,6 +57,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskschedule"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/user"
+	"github.com/lx-wnk/kontor/server/internal/projectcheck"
 )
 
 const (
@@ -22352,6 +22353,7 @@ type ProjectMutation struct {
 	color              *string
 	default_spawner_id *string
 	setup_command      *string
+	check_command      *string
 	vault_folder       *string
 	created_at         *time.Time
 	updated_at         *time.Time
@@ -22736,6 +22738,55 @@ func (m *ProjectMutation) ResetSetupCommand() {
 	delete(m.clearedFields, project.FieldSetupCommand)
 }
 
+// SetCheckCommand sets the "check_command" field.
+func (m *ProjectMutation) SetCheckCommand(s string) {
+	m.check_command = &s
+}
+
+// CheckCommand returns the value of the "check_command" field in the mutation.
+func (m *ProjectMutation) CheckCommand() (r string, exists bool) {
+	v := m.check_command
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckCommand returns the old "check_command" field's value of the Project entity.
+// If the Project object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProjectMutation) OldCheckCommand(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckCommand is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckCommand requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckCommand: %w", err)
+	}
+	return oldValue.CheckCommand, nil
+}
+
+// ClearCheckCommand clears the value of the "check_command" field.
+func (m *ProjectMutation) ClearCheckCommand() {
+	m.check_command = nil
+	m.clearedFields[project.FieldCheckCommand] = struct{}{}
+}
+
+// CheckCommandCleared returns if the "check_command" field was cleared in this mutation.
+func (m *ProjectMutation) CheckCommandCleared() bool {
+	_, ok := m.clearedFields[project.FieldCheckCommand]
+	return ok
+}
+
+// ResetCheckCommand resets all changes to the "check_command" field.
+func (m *ProjectMutation) ResetCheckCommand() {
+	m.check_command = nil
+	delete(m.clearedFields, project.FieldCheckCommand)
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (m *ProjectMutation) SetVaultFolder(s string) {
 	m.vault_folder = &s
@@ -22945,7 +22996,7 @@ func (m *ProjectMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProjectMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 10)
 	if m.slug != nil {
 		fields = append(fields, project.FieldSlug)
 	}
@@ -22963,6 +23014,9 @@ func (m *ProjectMutation) Fields() []string {
 	}
 	if m.setup_command != nil {
 		fields = append(fields, project.FieldSetupCommand)
+	}
+	if m.check_command != nil {
+		fields = append(fields, project.FieldCheckCommand)
 	}
 	if m.vault_folder != nil {
 		fields = append(fields, project.FieldVaultFolder)
@@ -22993,6 +23047,8 @@ func (m *ProjectMutation) Field(name string) (ent.Value, bool) {
 		return m.DefaultSpawnerID()
 	case project.FieldSetupCommand:
 		return m.SetupCommand()
+	case project.FieldCheckCommand:
+		return m.CheckCommand()
 	case project.FieldVaultFolder:
 		return m.VaultFolder()
 	case project.FieldCreatedAt:
@@ -23020,6 +23076,8 @@ func (m *ProjectMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldDefaultSpawnerID(ctx)
 	case project.FieldSetupCommand:
 		return m.OldSetupCommand(ctx)
+	case project.FieldCheckCommand:
+		return m.OldCheckCommand(ctx)
 	case project.FieldVaultFolder:
 		return m.OldVaultFolder(ctx)
 	case project.FieldCreatedAt:
@@ -23076,6 +23134,13 @@ func (m *ProjectMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSetupCommand(v)
+		return nil
+	case project.FieldCheckCommand:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckCommand(v)
 		return nil
 	case project.FieldVaultFolder:
 		v, ok := value.(string)
@@ -23140,6 +23205,9 @@ func (m *ProjectMutation) ClearedFields() []string {
 	if m.FieldCleared(project.FieldSetupCommand) {
 		fields = append(fields, project.FieldSetupCommand)
 	}
+	if m.FieldCleared(project.FieldCheckCommand) {
+		fields = append(fields, project.FieldCheckCommand)
+	}
 	if m.FieldCleared(project.FieldVaultFolder) {
 		fields = append(fields, project.FieldVaultFolder)
 	}
@@ -23169,6 +23237,9 @@ func (m *ProjectMutation) ClearField(name string) error {
 	case project.FieldSetupCommand:
 		m.ClearSetupCommand()
 		return nil
+	case project.FieldCheckCommand:
+		m.ClearCheckCommand()
+		return nil
 	case project.FieldVaultFolder:
 		m.ClearVaultFolder()
 		return nil
@@ -23197,6 +23268,9 @@ func (m *ProjectMutation) ResetField(name string) error {
 		return nil
 	case project.FieldSetupCommand:
 		m.ResetSetupCommand()
+		return nil
+	case project.FieldCheckCommand:
+		m.ResetCheckCommand()
 		return nil
 	case project.FieldVaultFolder:
 		m.ResetVaultFolder()
@@ -29136,6 +29210,7 @@ type StageRunMutation struct {
 	iteration                  *int
 	additeration               *int
 	output                     *map[string]interface{}
+	check_result               **projectcheck.Result
 	tokens_used                *int
 	addtokens_used             *int
 	cost_cents                 *int
@@ -29694,6 +29769,55 @@ func (m *StageRunMutation) OutputCleared() bool {
 func (m *StageRunMutation) ResetOutput() {
 	m.output = nil
 	delete(m.clearedFields, stagerun.FieldOutput)
+}
+
+// SetCheckResult sets the "check_result" field.
+func (m *StageRunMutation) SetCheckResult(pr *projectcheck.Result) {
+	m.check_result = &pr
+}
+
+// CheckResult returns the value of the "check_result" field in the mutation.
+func (m *StageRunMutation) CheckResult() (r *projectcheck.Result, exists bool) {
+	v := m.check_result
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckResult returns the old "check_result" field's value of the StageRun entity.
+// If the StageRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StageRunMutation) OldCheckResult(ctx context.Context) (v *projectcheck.Result, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckResult is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckResult requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckResult: %w", err)
+	}
+	return oldValue.CheckResult, nil
+}
+
+// ClearCheckResult clears the value of the "check_result" field.
+func (m *StageRunMutation) ClearCheckResult() {
+	m.check_result = nil
+	m.clearedFields[stagerun.FieldCheckResult] = struct{}{}
+}
+
+// CheckResultCleared returns if the "check_result" field was cleared in this mutation.
+func (m *StageRunMutation) CheckResultCleared() bool {
+	_, ok := m.clearedFields[stagerun.FieldCheckResult]
+	return ok
+}
+
+// ResetCheckResult resets all changes to the "check_result" field.
+func (m *StageRunMutation) ResetCheckResult() {
+	m.check_result = nil
+	delete(m.clearedFields, stagerun.FieldCheckResult)
 }
 
 // SetTokensUsed sets the "tokens_used" field.
@@ -30365,7 +30489,7 @@ func (m *StageRunMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *StageRunMutation) Fields() []string {
-	fields := make([]string, 0, 20)
+	fields := make([]string, 0, 21)
 	if m.task != nil {
 		fields = append(fields, stagerun.FieldTaskID)
 	}
@@ -30392,6 +30516,9 @@ func (m *StageRunMutation) Fields() []string {
 	}
 	if m.output != nil {
 		fields = append(fields, stagerun.FieldOutput)
+	}
+	if m.check_result != nil {
+		fields = append(fields, stagerun.FieldCheckResult)
 	}
 	if m.tokens_used != nil {
 		fields = append(fields, stagerun.FieldTokensUsed)
@@ -30452,6 +30579,8 @@ func (m *StageRunMutation) Field(name string) (ent.Value, bool) {
 		return m.Iteration()
 	case stagerun.FieldOutput:
 		return m.Output()
+	case stagerun.FieldCheckResult:
+		return m.CheckResult()
 	case stagerun.FieldTokensUsed:
 		return m.TokensUsed()
 	case stagerun.FieldCostCents:
@@ -30501,6 +30630,8 @@ func (m *StageRunMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldIteration(ctx)
 	case stagerun.FieldOutput:
 		return m.OldOutput(ctx)
+	case stagerun.FieldCheckResult:
+		return m.OldCheckResult(ctx)
 	case stagerun.FieldTokensUsed:
 		return m.OldTokensUsed(ctx)
 	case stagerun.FieldCostCents:
@@ -30594,6 +30725,13 @@ func (m *StageRunMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetOutput(v)
+		return nil
+	case stagerun.FieldCheckResult:
+		v, ok := value.(*projectcheck.Result)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckResult(v)
 		return nil
 	case stagerun.FieldTokensUsed:
 		v, ok := value.(int)
@@ -30792,6 +30930,9 @@ func (m *StageRunMutation) ClearedFields() []string {
 	if m.FieldCleared(stagerun.FieldOutput) {
 		fields = append(fields, stagerun.FieldOutput)
 	}
+	if m.FieldCleared(stagerun.FieldCheckResult) {
+		fields = append(fields, stagerun.FieldCheckResult)
+	}
 	if m.FieldCleared(stagerun.FieldStartedAt) {
 		fields = append(fields, stagerun.FieldStartedAt)
 	}
@@ -30838,6 +30979,9 @@ func (m *StageRunMutation) ClearField(name string) error {
 		return nil
 	case stagerun.FieldOutput:
 		m.ClearOutput()
+		return nil
+	case stagerun.FieldCheckResult:
+		m.ClearCheckResult()
 		return nil
 	case stagerun.FieldStartedAt:
 		m.ClearStartedAt()
@@ -30891,6 +31035,9 @@ func (m *StageRunMutation) ResetField(name string) error {
 		return nil
 	case stagerun.FieldOutput:
 		m.ResetOutput()
+		return nil
+	case stagerun.FieldCheckResult:
+		m.ResetCheckResult()
 		return nil
 	case stagerun.FieldTokensUsed:
 		m.ResetTokensUsed()

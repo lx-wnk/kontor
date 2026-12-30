@@ -73,6 +73,7 @@ export interface CreateProjectInput {
   color?: string
   defaultSpawnerId?: string | null
   setupCommand?: string | null
+  checkCommand?: string | null
   vaultFolder?: string | null
 }
 

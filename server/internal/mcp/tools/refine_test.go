@@ -3,13 +3,16 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	mcp "github.com/lx-wnk/kontor/server/internal/mcp"
 	"github.com/lx-wnk/kontor/server/internal/refine"
+	"github.com/lx-wnk/kontor/server/internal/services"
 	"github.com/stretchr/testify/require"
 )
 
@@ -622,4 +625,115 @@ func TestInjectConcept_BroadcastsTaskUpdated(t *testing.T) {
 	require.Equal(t, 1, calls, "Broadcast must be called exactly once")
 	require.Equal(t, "task_updated", gotEventType)
 	require.Equal(t, task.ID, gotTaskID)
+}
+
+func TestRefineTask_AnswersBeforeASlowRunEnds(t *testing.T) {
+	old := refineWait
+	refineWait = 20 * time.Millisecond
+	t.Cleanup(func() { refineWait = old })
+
+	bundle, err := db.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = bundle.Client.Close() })
+
+	ctx := context.Background()
+	taskRepo := repo.NewTaskRepo(bundle.Client)
+	turnsRepo := repo.NewRefinementTurnRepo(bundle.Client)
+	task := seedBacklogTask(t, ctx, taskRepo, repo.NewStageRunRepo(bundle.Client))
+
+	stream := make(chan string)
+	runner := refine.NewRunner(turnsRepo, func(context.Context, refine.SpawnConfig, *ent.Spawner) (<-chan string, error) {
+		return stream, nil
+	})
+	registry := mcp.ToolRegistry{}
+	RegisterRefineTools(registry, RefineDeps{Turns: turnsRepo, Tasks: taskRepo, Runner: runner})
+
+	result, err := registry["refine_task"].Handler(ctx, map[string]any{"task_id": task.ID, "message": "go"})
+	require.NoError(t, err)
+	var payload map[string]any
+	require.NoError(t, json.Unmarshal([]byte(result.Content[0].Text), &payload))
+	require.Equal(t, "refining", payload["status"])
+	require.Contains(t, payload["next"], "get_refine_status")
+
+	_, err = registry["approve_spec"].Handler(ctx, map[string]any{"task_id": task.ID})
+	require.ErrorContains(t, err, "refinement is still running")
+
+	stream <- "late reply"
+	close(stream)
+	require.Eventually(t, func() bool { return !runner.IsRunning(task.ID) }, 5*time.Second, 5*time.Millisecond)
+	turns, err := turnsRepo.ListForTask(ctx, task.ID, 0)
+	require.NoError(t, err)
+	require.Len(t, turns, 2)
+	require.Equal(t, "late reply", turns[1].Content)
+}
+
+func TestRefineTask_RejectsATaskThatLeftTheBacklog(t *testing.T) {
+	bundle, err := db.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = bundle.Client.Close() })
+
+	ctx := context.Background()
+	taskRepo := repo.NewTaskRepo(bundle.Client)
+	turnsRepo := repo.NewRefinementTurnRepo(bundle.Client)
+	task := seedBacklogTask(t, ctx, taskRepo, repo.NewStageRunRepo(bundle.Client))
+	stage := "implementation"
+	_, err = taskRepo.Update(ctx, task.ID, repo.UpdateTaskInput{CurrentStage: &stage})
+	require.NoError(t, err)
+
+	registry := mcp.ToolRegistry{}
+	RegisterRefineTools(registry, RefineDeps{
+		Turns: turnsRepo, Tasks: taskRepo,
+		Runner: refine.NewRunner(turnsRepo, func(context.Context, refine.SpawnConfig, *ent.Spawner) (<-chan string, error) {
+			t.Error("no run may start")
+			return nil, context.Canceled
+		}),
+	})
+	_, err = registry["refine_task"].Handler(ctx, map[string]any{"task_id": task.ID, "message": "go"})
+	require.ErrorContains(t, err, "implementation")
+	turns, err := turnsRepo.ListForTask(ctx, task.ID, 0)
+	require.NoError(t, err)
+	require.Empty(t, turns)
+}
+
+func TestRefineTask_UsesTheResolvedSpawner(t *testing.T) {
+	bundle, err := db.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = bundle.Client.Close() })
+
+	ctx := context.Background()
+	taskRepo := repo.NewTaskRepo(bundle.Client)
+	turnsRepo := repo.NewRefinementTurnRepo(bundle.Client)
+	task := seedBacklogTask(t, ctx, taskRepo, repo.NewStageRunRepo(bundle.Client))
+
+	want := &ent.Spawner{ID: "configured"}
+	var got *ent.Spawner
+	var resolveErr error
+	registry := mcp.ToolRegistry{}
+	RegisterRefineTools(registry, RefineDeps{
+		Turns: turnsRepo, Tasks: taskRepo,
+		Runner: refine.NewRunner(turnsRepo, func(_ context.Context, _ refine.SpawnConfig, sp *ent.Spawner) (<-chan string, error) {
+			got = sp
+			ch := make(chan string, 1)
+			ch <- "reply"
+			close(ch)
+			return ch, nil
+		}),
+		ResolveSpawner: func(_ context.Context, taskID string) (*ent.Spawner, services.SpawnerSource, error) {
+			require.Equal(t, task.ID, taskID)
+			return want, services.SpawnerSourceDefault, resolveErr
+		},
+	})
+	args := map[string]any{"task_id": task.ID, "message": "go"}
+
+	resolveErr = errors.New("spawner gone")
+	_, err = registry["refine_task"].Handler(ctx, args)
+	require.ErrorContains(t, err, "spawner gone")
+	turns, err := turnsRepo.ListForTask(ctx, task.ID, 0)
+	require.NoError(t, err)
+	require.Empty(t, turns)
+
+	resolveErr = nil
+	_, err = registry["refine_task"].Handler(ctx, args)
+	require.NoError(t, err)
+	require.Same(t, want, got)
 }

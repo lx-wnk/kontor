@@ -97,8 +97,9 @@ func backlogActions(s TaskState) []Action {
 		}
 	}
 
-	// Human is needed (awaiting_user or on_hold run).
-	if s.NeedsUser || s.RunStatus == "awaiting_user" {
+	// Human is needed (awaiting_user or on_hold run). Without a run there is nothing
+	// to resume: the draft or the failed refinement waits, and both can be approved.
+	if s.RunStatus != "" && s.NeedsUser || s.RunStatus == "awaiting_user" {
 		return []Action{
 			enabled(ActionResume, true),
 			enabled(ActionCancel, false),

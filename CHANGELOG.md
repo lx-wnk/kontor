@@ -14,6 +14,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Added
 
+- **Kontor runs a project's checks itself.** Give a project a *Check command*, such as `pnpm lint && pnpm test`, under Settings › Agents › Projects. Kontor runs it after every implementation instead of taking the agent's word for it, and the task shows the result with the command's output. The review starts only once it passes; a failed check goes back to the agent with its output, and after three failed attempts the task asks you. See [Project check](docs/guides/configuration.md#project-check).
 - **New plugins without a restart.** Settings › Integrations › Plugins looks into the plugin directory when it opens and with *Look for new plugins*. A new plugin stays off until you enable it; its tools, providers, routines and stages work right after that. Only `auth_provider` plugins still need a restart. API: `POST /api/plugins/discover`.
 - **Give a single task a mailbox.** *New task* and a task's *Details* have an **Applications** list, as routines do. Only a paired browser or a login can change it, never an agent. An application attached to an open task cannot be removed.
 - **Admin role for installations with a login.** The first person to sign in is the admin (on an existing installation, the oldest account) and can give others the role in Settings › Access › Users or with `kontor users grant-admin <login>`. Without a login nothing changes. See [the admin role](docs/guides/security.md#the-admin-role).
@@ -21,9 +22,11 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Approve mails with attachments.** The approval lists each attachment with its type and size, and a click on its name saves it so you can look at it first. Kontor compares the content again before sending and sends nothing if it changed. Up to 25 MB per mail.
 - **A reply stays in its mail thread** when it goes to the sender of the original mail and keeps its subject; with `imap-mcp-server` 2.4.0 it may also have Cc. The approval says so, or gives the reason why a reply goes out as a new mail. See [Approving an agent's mail](docs/guides/mcp.md#approving-an-agents-mail).
 - **The audit log shows who created, changed or deleted a project**, in the dashboard or through an MCP key. A change names the fields, never their values. See Settings › Access › Grants › Audit log (#350).
+- **Several Jira connections.** Settings › Integrations › Tracker lists one connection per Jira site or account instead of a single global one, and each can be limited to projects. *Import from issue* reads a pasted link with the connection of its site, and asks which one you mean when a key such as `KEY-123` fits several.
 
 ### Changed
 
+- The Jira account you had set up becomes a connection named *Jira* on the first start; an older version no longer finds it afterwards. A Jira link of a site without a connection is now refused instead of being looked up on the configured site. In the API, `tracker.jira.*` moved from `/api/tracker/settings` to `/api/tracker/jira-connections`.
 - **With a login, only an admin can change** spawners, grants, applications, plugins and settings, install an update or restart the server. Until now every signed-in user could. The arrangement of the pages (`workspace.layout`) stays open to everyone (#427).
 
 ### Fixed
@@ -138,6 +141,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Fixed
 
+- The MCP tool `refine_task` uses the spawner and the model set for the concept stage, like the refinement chat. It always ran the plain `claude` command with its own default model.
+- **`refine_task` no longer runs into the time limit of the MCP client.** It answers after 30 seconds at the latest; a refinement that takes longer goes on, and the answer says how to fetch the result (`get_refine_status`, then `get_refine_draft`). A task that has left the backlog can no longer be refined, and a spec cannot be approved while its refinement is still running.
 - **A specification can be approved only once.** Approving it again, in Kontor or with the MCP tool `approve_spec`, put a task that was already further along back to *ready* and could start a second planning run. Now only a task in the backlog can be approved, also when two approvals arrive at the same moment. A refused approval says why, for example that the source branch is taken, instead of *confirmed but could not fetch updated task*.
 - **An agent can no longer give itself a mailbox through a schedule.** Without a login, attaching an MCP application to a routine, or to every run, now needs a [paired browser](docs/guides/security.md#attaching-an-application). Scripts that did it over HTTP get `401`; routines that already have one keep working.
 - A tool call to an MCP application no longer waits five seconds for a server that keeps running after its input is closed, such as `imap-mcp-server`; one second is enough.
@@ -227,6 +232,11 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Wide tables in a session scroll inside their message, lists have their bullets and numbers again, and messages have more contrast in every theme. In the Kontor session, messages no longer stick to the edge, and the input stays at the bottom.
 - Cloud sessions no longer end up in projects called *Remote control* and *Cloud session*. They are grouped under the project of their repository or, for a Remote Control session of this computer, of its folder. What Kontor cannot place is listed last under *No project*.
 - A task whose refinement assistant is still working no longer counts as *Needs you* (*Needs input: Refinement chat in progress*) and sends no notification. It does once the assistant has answered or stopped with an error.
+- A finished refinement of a task created in the app (*Create & Refine*) appears under *Needs you* and sends its notification. Before, only a task whose backlog stage had a run did.
+- **The refinement chat knows its task.** It opens with the title and description and a *Start refinement* button instead of asking what you would like to build, and the last button says what it does: *Approve specification*, not *Create Task*.
+- **A plan waiting for approval is readable.** Its summary, steps, files and test approach are laid out instead of shown as raw JSON, also in the task's *Stages*. A finding of the self-review shows what was found, not only its severity and file, and a self-review or final report that failed shows its error.
+- The setup offers the last session of each of your five most recent folders, with the time it was used, instead of every past session.
+- `POST /api/tasks` refuses an unknown `stage`. Such a task was created, ran nothing and showed in no column of the board.
 - The GitHub card on the Zentrale loads faster: Kontor asks GitHub for everything at the same time instead of one search after another, and the card shows what the GitHub page or the sidebar already loaded while it refreshes.
 - Choosing another default folder of a project could not be saved.
 - The update badge leads to the updates; the settings stopped a few sections too early.
@@ -238,6 +248,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A web link in a message, a note or a plan opens outside Kontor instead of replacing it.
 - Links that open a new window (pull requests, issues, claude.ai, *Open in editor*) work in the macOS app. They did nothing; now your default browser or editor opens them.
 - Notifications from the macOS app show Kontor's name and icon instead of the Script Editor's, and a click opens Kontor at what it is about. macOS asks for permission when the first one is sent.
+- The GitHub and Microsoft login plugins start again when Kontor starts them. Kontor kept the secret from them that they need to create a login. It now passes `DASHBOARD_AUTH_PLUGIN_SECRET` (or `KONTOR_AUTH_PLUGIN_SECRET`) to a plugin that declares `auth_provider` and lists the variable, and to no other. Such a plugin can log in as any user, so read a plugin's `plugin.json` before you turn it on.
 - Grants on tools of MCP applications show `spawn` instead of `none` as enforcement, in Settings and in `kontor grants list`, and `kontor grants add` no longer warns that nothing reads them. They always took effect.
 - **The guides describe plugins and grants as they work.** Turning a plugin on takes effect at once, grants can be managed in Settings and over HTTP, and `contract` and `name` are required in `plugin.json`. The plugin guide now has a setup for the GitHub and Microsoft login plugins that works, and says how to get back in when one of them keeps the server from starting.
 - A release no longer fails to appear without a word when GitHub has no macOS runner for the CI run on `main`: the version is tagged anyway, and any other red CI job now fails the Tag workflow with the reason.

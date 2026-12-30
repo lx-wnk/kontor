@@ -57,7 +57,7 @@ func (o *PipelineOrchestrator) decideFinalizationTransition(ctx context.Context,
 	if err != nil && !ent.IsNotFound(err) {
 		slog.Warn("finalization: self_review lookup failed; PR omits its findings", "taskID", task.ID, "err", err)
 	}
-	title, prBody := buildFinalizationPRArgs(task, output, selfRun)
+	title, prBody := buildFinalizationPRArgs(task, output, selfRun, o.projectCheckPassed(ctx, task.ID))
 	draft := !o.passedReview(ctx, task.ID, selfRun)
 	branch := worktree.CreateBranch(task.SourceBranch, task.Slug)
 	base := resolveBase(ctx, *task.WorktreePath, branch, task)
@@ -97,18 +97,20 @@ func (o *PipelineOrchestrator) taskTerminatedDuringPush(ctx context.Context, tas
 }
 
 // startFinalizationPush runs the push and PR creation off the tick loop.
-// finalizationInFlight holds the push's cancel func per task, so a later tick
+// afterRunInFlight holds the push per task, so a later tick
 // skips the task and NotifyTaskTerminated can abort the push. A restart
 // mid-push drops the marker; recovery re-runs finalization, and both the push
 // and ProductionCreatePRFn are idempotent.
 func (o *PipelineOrchestrator) startFinalizationPush(ctx context.Context, task *ent.Task, run *ent.StageRun, output map[string]any) {
 	pushCtx, cancel := context.WithCancel(ctx)
-	if _, loaded := o.finalizationInFlight.LoadOrStore(task.ID, cancel); loaded {
+	work := &backgroundWork{cancel: cancel, done: make(chan struct{})}
+	if _, loaded := o.afterRunInFlight.LoadOrStore(task.ID, work); loaded {
 		cancel()
 		return
 	}
 	go func() {
-		defer o.finalizationInFlight.Delete(task.ID)
+		defer close(work.done)
+		defer o.afterRunInFlight.Delete(task.ID)
 		defer cancel()
 		transition := o.decideFinalizationTransition(pushCtx, task, run, output)
 		fresh, err := o.stageRuns.GetByID(ctx, run.ID)
@@ -121,10 +123,20 @@ func (o *PipelineOrchestrator) startFinalizationPush(ctx context.Context, task *
 	}()
 }
 
-func (o *PipelineOrchestrator) cancelFinalizationPush(taskID string) {
-	if cancel, ok := o.finalizationInFlight.Load(taskID); ok {
-		cancel.(context.CancelFunc)()
+func (o *PipelineOrchestrator) cancelAfterRunWork(taskID string) {
+	if work, ok := o.afterRunInFlight.Load(taskID); ok {
+		work.(*backgroundWork).cancel()
 	}
+}
+
+// stopAfterRunWork cancels what follows taskID's ended agent and waits until it
+// has stopped writing to the worktree. It reports whether there was any.
+func (o *PipelineOrchestrator) stopAfterRunWork(taskID string) bool {
+	work, ok := o.afterRunInFlight.Load(taskID)
+	if ok {
+		work.(*backgroundWork).stop()
+	}
+	return ok
 }
 
 // ghTimeout bounds every individual `gh` invocation.
@@ -195,7 +207,7 @@ func (o *PipelineOrchestrator) publish(ctx context.Context, task *ent.Task, work
 	if err != nil && !ent.IsNotFound(err) {
 		slog.Warn("open pull request: self_review lookup failed; it omits its findings", "taskID", task.ID, "err", err)
 	}
-	title, prBody := buildFinalizationPRArgs(task, finOutput, selfRun)
+	title, prBody := buildFinalizationPRArgs(task, finOutput, selfRun, o.projectCheckPassed(ctx, task.ID))
 	base := resolveBase(ctx, work.Dir, work.Branch, task)
 	// The worktree is on the branch; the project folder, used once the worktree is gone, usually isn't.
 	checkedOut, _ := landingGit(ctx, work.Dir, "symbolic-ref", "--quiet", "HEAD")
@@ -332,19 +344,19 @@ func resolveBase(ctx context.Context, worktreePath, branch string, task *ent.Tas
 
 // buildFinalizationPRArgs derives the title and body for the PR opened
 // when a worktree task's finalization stage completes.
-func buildFinalizationPRArgs(task *ent.Task, finOutput map[string]any, selfRun *ent.StageRun) (title, prBody string) {
+func buildFinalizationPRArgs(task *ent.Task, finOutput map[string]any, selfRun *ent.StageRun, checkPassed bool) (title, prBody string) {
 	title = deriveConventionalTitle(task)
 	var selfRunOutput map[string]any
 	if selfRun != nil {
 		selfRunOutput = selfRun.Output
 	}
-	prBody = buildPRBody(task, finOutput, selfRunOutput)
+	prBody = buildPRBody(task, finOutput, selfRunOutput, checkPassed)
 	return title, prBody
 }
 
 // buildPRBody renders the PR description from the finalization stage's
 // output (summary, testPlan, openTodos) and the self_review stage's findings.
-func buildPRBody(task *ent.Task, finOutput map[string]any, selfRunOutput map[string]any) string {
+func buildPRBody(task *ent.Task, finOutput map[string]any, selfRunOutput map[string]any, checkPassed bool) string {
 	var b strings.Builder
 
 	b.WriteString("## Summary\n")
@@ -359,6 +371,9 @@ func buildPRBody(task *ent.Task, finOutput map[string]any, selfRunOutput map[str
 	b.WriteString("\n")
 
 	b.WriteString("\n## Test Plan\n")
+	if checkPassed {
+		b.WriteString("- [x] Project check passed after the implementation (run by Kontor)\n")
+	}
 	testPlan := stringSlice(finOutput["testPlan"])
 	if len(testPlan) == 0 {
 		b.WriteString("- [ ] Manual verification\n")

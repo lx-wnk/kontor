@@ -2,8 +2,8 @@
 import type { PipelineTask } from '@/types'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { toast } from '@/composables/useToast'
+import StageOutputView from '@/features/pipeline/components/StageOutputView.vue'
 import { usePlanReview } from '@/features/pipeline/composables/usePlanReview'
-import { renderMarkdown } from '@/utils/markdown'
 
 defineOptions({ name: 'PlanReviewPanel' })
 
@@ -65,16 +65,6 @@ async function handleReject() {
     emit('rejected')
   }
 }
-
-function renderedPlan(): string {
-  if (!approvedPlan.value)
-    return ''
-  // Prefer a `content` string field; fall back to JSON dump so nothing is silently swallowed.
-  const plan = approvedPlan.value
-  if (typeof plan.content === 'string')
-    return renderMarkdown(plan.content)
-  return renderMarkdown(JSON.stringify(plan, null, 2))
-}
 </script>
 
 <template>
@@ -115,11 +105,7 @@ function renderedPlan(): string {
             Plan is still being written…
           </p>
 
-          <div
-            v-if="approvedPlan"
-            class="assistant-bubble markdown-body"
-            v-html="renderedPlan()"
-          />
+          <StageOutputView v-if="approvedPlan" stage="plan_review" :output="approvedPlan" />
           <p v-else class="text-sm text-fg-mute italic">
             No plan output available yet.
           </p>
@@ -185,59 +171,3 @@ function renderedPlan(): string {
     </div>
   </div>
 </template>
-
-<style scoped>
-.assistant-bubble {
-  align-self: flex-start;
-  width: 100%;
-  padding: 12px 16px;
-  border-radius: 12px;
-  line-height: 1.65;
-  word-break: break-word;
-  font-size: 0.84375rem;
-  background: #f8fafc;
-  color: #334155;
-  border: 1px solid #e2e8f0;
-}
-.dark .assistant-bubble {
-  background: rgba(30, 41, 59, 0.45);
-  color: #cbd5e1;
-  border-color: rgba(51, 65, 85, 0.5);
-}
-
-.markdown-body { white-space: normal; }
-.markdown-body :deep(p) { margin: 0 0 0.5em; }
-.markdown-body :deep(p:last-child) { margin-bottom: 0; }
-.markdown-body :deep(code) {
-  background: #f1f5f9;
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-size: 0.9em;
-  font-family: var(--font-mono);
-}
-.dark .markdown-body :deep(code) { background: rgba(15, 23, 42, 0.8); }
-.markdown-body :deep(pre) {
-  background: #f1f5f9;
-  padding: 10px 12px;
-  border-radius: 6px;
-  overflow-x: auto;
-  margin: 6px 0;
-}
-.dark .markdown-body :deep(pre) { background: #0f172a; }
-.markdown-body :deep(pre code) { background: none; padding: 0; }
-.markdown-body :deep(ul), .markdown-body :deep(ol) { margin: 4px 0; padding-left: 1.4em; }
-.markdown-body :deep(li) { margin: 2px 0; }
-.markdown-body :deep(strong) { color: #1e293b; font-weight: 600; }
-.dark .markdown-body :deep(strong) { color: #f1f5f9; }
-.markdown-body :deep(a) { color: #3b82f6; }
-.dark .markdown-body :deep(a) { color: #60a5fa; }
-.markdown-body :deep(h1), .markdown-body :deep(h2), .markdown-body :deep(h3) {
-  color: #1e293b;
-  margin: 0.6em 0 0.3em;
-  font-size: 1em;
-  font-weight: 700;
-}
-.dark .markdown-body :deep(h1),
-.dark .markdown-body :deep(h2),
-.dark .markdown-body :deep(h3) { color: #f1f5f9; }
-</style>

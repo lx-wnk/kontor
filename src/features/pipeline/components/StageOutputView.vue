@@ -8,9 +8,7 @@ const props = defineProps<{
   status?: StageRunStatus | null
 }>()
 
-interface ImplementationPlanStep { id?: string, description?: string, files?: string[] }
-interface ImplementationPlanToolRequest { tool?: string, pattern?: string, reason?: string }
-interface SelfReviewFinding { severity?: string, message?: string, file?: string }
+interface SelfReviewFinding { severity?: string, description?: string, file?: string }
 
 function asRecord(o: unknown): Record<string, unknown> | null {
   return (o && typeof o === 'object' && !Array.isArray(o)) ? o as Record<string, unknown> : null
@@ -30,15 +28,18 @@ const agentMessage = computed(() => {
 
 const pretty = computed(() => {
   const r = record.value
-  if (!r)
+  if (!r || outputError.value)
     return null
 
   switch (props.stage) {
-    case 'implementation_plan':
+    // Hand-kept parity with validatePlanReview in server/internal/pipeline/completion_detector.go.
+    case 'plan_review':
       return {
-        kind: 'implementation_plan' as const,
-        steps: (Array.isArray(r.steps) ? r.steps : []) as ImplementationPlanStep[],
-        toolRequests: (Array.isArray(r.toolRequests) ? r.toolRequests : []) as ImplementationPlanToolRequest[],
+        kind: 'plan_review' as const,
+        summary: String(r.summary ?? ''),
+        steps: (Array.isArray(r.steps) ? r.steps : []) as string[],
+        filesTouched: (Array.isArray(r.filesTouched) ? r.filesTouched : []) as string[],
+        testApproach: String(r.testApproach ?? ''),
       }
     case 'self_review':
       return {
@@ -70,36 +71,44 @@ function shortPath(full: string): string {
 
 <template>
   <div class="flex flex-col gap-3.5">
-    <!-- Implementation Plan: steps + toolRequests -->
-    <template v-if="pretty?.kind === 'implementation_plan'">
-      <div v-if="pretty.steps.length > 0" class="mb-4 last:mb-0">
+    <!-- Plan -->
+    <template v-if="pretty?.kind === 'plan_review'">
+      <div>
+        <h4 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
+          Summary
+        </h4>
+        <p class="text-xs leading-relaxed text-fg bg-app px-2.5 py-2 rounded whitespace-pre-wrap break-words">
+          {{ pretty.summary }}
+        </p>
+      </div>
+      <div v-if="pretty.steps.length > 0">
         <h4 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
           Steps <span class="font-normal">({{ pretty.steps.length }})</span>
         </h4>
-        <ol class="list-none p-0 m-0 flex flex-col gap-2.5">
-          <li v-for="(step, i) in pretty.steps" :key="step.id ?? i" class="bg-app rounded p-2 px-2.5 border-l-2 border-accent">
-            <div class="flex gap-2 items-baseline flex-wrap">
-              <code v-if="step.id" class="font-mono text-[0.625rem] bg-raised text-info-text px-1.5 py-px rounded font-semibold">{{ step.id }}</code>
-              <span class="text-xs text-fg leading-snug">{{ step.description ?? '(no description)' }}</span>
-            </div>
-            <ul v-if="step.files && step.files.length > 0" class="list-none p-0 pt-1.5 m-0 flex flex-wrap gap-1">
-              <li v-for="f in step.files" :key="f" :title="f">
-                <code class="font-mono text-[0.625rem] bg-raised text-fg-mute px-1 py-px rounded-sm inline-block">{{ shortPath(f) }}</code>
-              </li>
-            </ul>
+        <ol class="list-none p-0 m-0 flex flex-col gap-2">
+          <li v-for="(step, i) in pretty.steps" :key="i" class="flex gap-2 bg-app rounded p-2 px-2.5 border-l-2 border-accent text-xs text-fg leading-relaxed">
+            <span class="text-fg-mute tabular-nums">{{ i + 1 }}.</span>
+            <span class="min-w-0 whitespace-pre-wrap break-words">{{ step }}</span>
           </li>
         </ol>
       </div>
-      <div v-if="pretty.toolRequests.length > 0" class="mb-4 last:mb-0">
+      <div v-if="pretty.filesTouched.length > 0">
         <h4 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
-          Tool Requests <span class="font-normal">({{ pretty.toolRequests.length }})</span>
+          Files <span class="font-normal">({{ pretty.filesTouched.length }})</span>
         </h4>
-        <ul class="list-none p-0 m-0 flex flex-col gap-1 text-[0.6875rem]">
-          <li v-for="(tr, i) in pretty.toolRequests" :key="i" class="py-1 px-2 bg-app rounded">
-            <code class="font-mono text-info-text font-semibold">{{ tr.tool }}<template v-if="tr.pattern">({{ tr.pattern }})</template></code>
-            <span v-if="tr.reason" class="text-fg-mute ml-1">— {{ tr.reason }}</span>
+        <ul class="list-none p-0 m-0 flex flex-wrap gap-1">
+          <li v-for="f in pretty.filesTouched" :key="f">
+            <code class="font-mono text-[0.6875rem] bg-raised text-fg-soft px-1.5 py-px rounded-sm inline-block break-all">{{ f }}</code>
           </li>
         </ul>
+      </div>
+      <div v-if="pretty.testApproach">
+        <h4 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
+          Test approach
+        </h4>
+        <p class="text-xs leading-relaxed text-fg bg-app px-2.5 py-2 rounded whitespace-pre-wrap break-words">
+          {{ pretty.testApproach }}
+        </p>
       </div>
     </template>
 
@@ -137,7 +146,7 @@ function shortPath(full: string): string {
         <ul class="list-none p-0 m-0 flex flex-col gap-1 text-xs text-fg-mute">
           <li v-for="(f, i) in pretty.findings" :key="i" class="py-1 px-2 bg-app rounded leading-relaxed">
             <code v-if="f.severity" class="font-mono text-[0.625rem] bg-raised text-info-text px-1.5 py-px rounded font-semibold">{{ f.severity }}</code>
-            {{ f.message ?? '' }}
+            {{ f.description ?? '' }}
             <code v-if="f.file" class="font-mono text-[0.625rem] text-fg-mute ml-1">{{ shortPath(f.file) }}</code>
           </li>
         </ul>

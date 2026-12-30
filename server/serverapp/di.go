@@ -114,6 +114,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/services"
 	"github.com/lx-wnk/kontor/server/internal/settings"
 	"github.com/lx-wnk/kontor/server/internal/sse"
+	"github.com/lx-wnk/kontor/server/internal/tracker"
 	"github.com/lx-wnk/kontor/server/internal/update"
 	"github.com/lx-wnk/kontor/server/internal/version"
 	wpservice "github.com/lx-wnk/kontor/server/internal/webpush"
@@ -495,6 +496,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// Load plugins from configured plugin_dir. ctx is the server-lifetime context
 	// (cancelled on SIGTERM/SIGINT). Load derives a 30-second startup timeout internally.
 	pluginRegistry := plugin.New(cfg.PluginDir)
+	pluginRegistry.SetAuthPluginSecret(cfg.AuthPluginSecret)
 	activePlugins := map[string]bool{}
 	if pluginRepo != nil {
 		rows, listErr := pluginRepo.List(ctx)
@@ -866,7 +868,25 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		})
 	}
 
-	mcpHandler := provideMCPHandler(entClient, taskHandler.BroadcastEnrichedEvent, orch, sched, taskBroadcaster, projectBroadcaster, refineRunner, memRepo, memRetriever, grantUsageRepo, askerArg, obsidianClients, githubClient, newModuleToolSource(pluginRegistry), mcpNotifier)
+	// The spawner and model for refinement, shared by the chat and refine_task.
+	resolveConceptSpawner := func(ctx context.Context, taskID string) (*ent.Spawner, services.SpawnerSource, error) {
+		if spawnerResolver == nil {
+			return nil, services.SpawnerSourceDefault, nil
+		}
+		sp, source, err := spawnerResolver.Resolve(ctx, taskID, "backlog")
+		if err != nil || (sp.AdapterType != "" && sp.AdapterType != "claude") || (sp.ModelOverride != nil && *sp.ModelOverride != "") {
+			return sp, source, err
+		}
+		task, err := taskRepoForResolver.GetByID(ctx, taskID)
+		if err != nil {
+			return nil, "", err
+		}
+		if model := orch.EffectiveStageModelForProject(ctx, task.ProjectID, "backlog"); model != "" {
+			sp.ModelOverride = &model
+		}
+		return sp, source, nil
+	}
+	mcpHandler := provideMCPHandler(entClient, taskHandler.BroadcastEnrichedEvent, orch, sched, taskBroadcaster, projectBroadcaster, refineRunner, resolveConceptSpawner, memRepo, memRetriever, grantUsageRepo, askerArg, obsidianClients, githubClient, newModuleToolSource(pluginRegistry), mcpNotifier)
 
 	var histImporter *histsvc.Importer
 	var historyHandler *apihistory.Handler
@@ -1034,25 +1054,9 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 				_, err := orch.ProgressTask(ctx, taskID, nil)
 				return err
 			},
-			Revoke: mcppkg.StageKeyIssuer{Keys: repo.NewApiKeyRepo(entClient)}.Revoke,
-			Audit:  repo.NewAuditEventRepo(entClient),
-			ResolveSpawner: func(ctx context.Context, taskID string) (*ent.Spawner, services.SpawnerSource, error) {
-				if spawnerResolver == nil {
-					return nil, services.SpawnerSourceDefault, nil
-				}
-				sp, source, err := spawnerResolver.Resolve(ctx, taskID, "backlog")
-				if err != nil || (sp.AdapterType != "" && sp.AdapterType != "claude") || (sp.ModelOverride != nil && *sp.ModelOverride != "") {
-					return sp, source, err
-				}
-				task, err := taskRepoForResolver.GetByID(ctx, taskID)
-				if err != nil {
-					return nil, "", err
-				}
-				if model := orch.EffectiveStageModelForProject(ctx, task.ProjectID, "backlog"); model != "" {
-					sp.ModelOverride = &model
-				}
-				return sp, source, nil
-			},
+			Revoke:         mcppkg.StageKeyIssuer{Keys: repo.NewApiKeyRepo(entClient)}.Revoke,
+			Audit:          repo.NewAuditEventRepo(entClient),
+			ResolveSpawner: resolveConceptSpawner,
 		})
 	}
 
@@ -1224,7 +1228,11 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 
 	var trackerHandler *trackerapi.Handler
 	if pluginSettingsSvc != nil {
-		trackerHandler = trackerapi.NewHandler(pluginSettingsSvc, nil, nil)
+		jira := tracker.JiraConnections{Resources: repo.NewResourceRepo(entClient), Secrets: repo.NewApplicationSecretRepo(entClient, box)}
+		if err := trackerapi.ImportJiraSettings(ctx, pluginSettingsSvc, jira); err != nil {
+			slog.Warn("jira settings not turned into a connection, retrying on the next start", "err", err)
+		}
+		trackerHandler = trackerapi.NewHandler(pluginSettingsSvc, jira, nil, nil)
 	}
 
 	var kontorSessionHandler *kontorsessionapi.Handler

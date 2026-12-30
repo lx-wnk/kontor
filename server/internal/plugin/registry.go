@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -41,6 +42,9 @@ type Registry struct {
 	// dataRoot is where each module's own directory lives. Empty means modules
 	// are started without one, the same way they start without settings.
 	dataRoot string
+	// authPluginSecret is what appendAuthSecretEnv hands out. Empty means login
+	// plugins are not set up.
+	authPluginSecret string
 }
 
 // Entry is a loaded plugin with its descriptor and running process (if started by us).
@@ -96,6 +100,34 @@ func (r *Registry) SetCredentialIssuer(issuer CredentialIssuer) { r.credentials 
 
 // SetDataRoot names the directory under which each module gets one of its own.
 func (r *Registry) SetDataRoot(root string) { r.dataRoot = root }
+
+// SetAuthPluginSecret names the secret that auth_provider plugins present to
+// POST /api/auth/session. Call before Load.
+func (r *Registry) SetAuthPluginSecret(secret string) { r.authPluginSecret = secret }
+
+// pluginEnv is the whole environment of a plugin process, on start and restart.
+func (r *Registry) pluginEnv(ctx context.Context, desc Descriptor) []string {
+	env := r.appendAuthSecretEnv(buildPluginEnv(desc.Env), desc)
+	env = r.appendSettingsEnv(ctx, env, desc.ID)
+	env = r.appendModuleTokenEnv(ctx, env, desc)
+	return r.appendModuleDataDirEnv(env, desc.ID)
+}
+
+// appendAuthSecretEnv hands the auth plugin secret to a plugin that is an
+// auth_provider and lists the variable, under the name it lists. It is the only
+// server secret a plugin may get: a login plugin cannot create a session
+// without it, and whoever holds it can sign in as anyone.
+func (r *Registry) appendAuthSecretEnv(base []string, desc Descriptor) []string {
+	if r.authPluginSecret == "" || !desc.HasCapability(CapAuthProvider) {
+		return base
+	}
+	for _, name := range []string{"KONTOR_AUTH_PLUGIN_SECRET", "DASHBOARD_AUTH_PLUGIN_SECRET"} {
+		if slices.Contains(desc.Env, name) {
+			base = append(base, name+"="+r.authPluginSecret)
+		}
+	}
+	return base
+}
 
 // appendSettingsEnv returns base with PLUGIN_SETTING_<KEY> vars from the settings
 // provider appended. A nil provider or a provider error leaves base unchanged
@@ -240,7 +272,7 @@ func (r *Registry) startEntry(serverCtx, startupCtx context.Context, pluginDir s
 		cmd := exec.CommandContext(serverCtx, desc.Command[0], desc.Command[1:]...)
 		disableContextKill(cmd)
 		cmd.Dir = pluginDir
-		cmd.Env = r.appendModuleDataDirEnv(r.appendModuleTokenEnv(serverCtx, r.appendSettingsEnv(serverCtx, buildPluginEnv(desc.Env), desc.ID), desc), desc.ID)
+		cmd.Env = r.pluginEnv(serverCtx, desc)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		if err := cmd.Start(); err != nil {
@@ -794,7 +826,7 @@ func (r *Registry) watchPlugin(ctx context.Context, pluginDir string, desc Descr
 		newCmd := exec.CommandContext(ctx, desc.Command[0], desc.Command[1:]...)
 		disableContextKill(newCmd)
 		newCmd.Dir = pluginDir
-		newCmd.Env = r.appendModuleDataDirEnv(r.appendModuleTokenEnv(ctx, r.appendSettingsEnv(ctx, buildPluginEnv(desc.Env), desc.ID), desc), desc.ID)
+		newCmd.Env = r.pluginEnv(ctx, desc)
 		newCmd.Stdout = os.Stdout
 		newCmd.Stderr = os.Stderr
 		newCmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -900,7 +932,8 @@ func (r *Registry) removeByID(id string) {
 }
 
 // dashboardSecretEnv names env vars that carry dashboard secrets.
-// These are never forwarded to plugins even if listed in desc.Env.
+// These are never forwarded to plugins even if listed in desc.Env; the one
+// exception is appendAuthSecretEnv.
 // Built from the canonical envsec.DeniedSecretEnvKeys base plus
 // DASHBOARD_MCP_TOKEN: plugins have no legitimate use for it, unlike
 // spawned Claude agents, which need it to reach the channel bridge.

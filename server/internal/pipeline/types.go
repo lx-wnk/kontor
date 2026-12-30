@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	sdk "github.com/lx-wnk/kontor/sdk"
@@ -123,6 +124,9 @@ type StageContext struct {
 	// to the `claude` CLI as a --add-dir flag. Populated from
 	// OrchestratorOptions.ResolveAdditionalDirs; nil means no extra dirs.
 	AdditionalDirs []string
+
+	// CheckCommand is what Kontor runs itself after the implementation, "" for none.
+	CheckCommand string
 
 	// ResolveSpawner returns the effective DB spawner row for the current task
 	// (task → project → claude-default). Stage handlers invoke this right
@@ -267,6 +271,12 @@ const (
 	StageJob         = "job"
 )
 
+// IsKnownStage reports whether a task can be in stage s. A task in any other one runs
+// nothing and shows in no column of the board.
+func IsKnownStage(s string) bool {
+	return slices.Contains(StageOrder, s) || IsTerminalStage(s) || s == "on_hold" || s == StageJob
+}
+
 // StageKindViolation reports why a task of kind may not enter stage, or "".
 func StageKindViolation(kind, stage string) string {
 	if IsTerminalStage(stage) {
@@ -338,6 +348,10 @@ type OrchestratorOptions struct {
 	// projectID may be nil for tasks without a project. Errors are logged as warnings;
 	// they do NOT fail the task (soft-failure policy).
 	SetupWorktreeFn func(ctx context.Context, projectID *string, worktreePath string) error
+
+	// CheckCommandFn returns the command Kontor runs itself after an implementation
+	// run of the project, "" for none. Nil means that no project has one.
+	CheckCommandFn func(ctx context.Context, projectID string) (string, error)
 
 	// CheckpointerStartFn, when non-nil, starts the per-turn checkpoint watcher
 	// once a task's worktree becomes active (stage run promoted to "running").
