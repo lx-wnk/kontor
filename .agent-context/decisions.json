@@ -309,6 +309,15 @@
     "consequences": "The command executes code the agent wrote, as the user and without a sandbox. The task holds its runner slot during the check. Work that a later stage still changes is not checked again."
   },
   {
+    "id": "ADR-0040",
+    "title": "A task stores the URL and the Jira connection of its ticket",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "An imported ticket was only text in the description, so nothing could find the task of a ticket or write back to it. Task metadata is writable by agents and has no fixed form.",
+    "decision": "Two columns on the task: ticket_url and ticket_connection_id (empty for GitHub). The key follows from the URL. Only PUT /api/tasks/{id}/ticket sets them, and it reads the ticket first with the connection rules of ADR-0038; the create body and the MCP tools have no field for it. Several tasks may share a ticket. The ticket list is not stored, every view asks Jira.",
+    "consequences": "The link is a reference, not a permission: without a login a local agent can call the route too, so anything that writes to the ticket has to check the connection's limits itself. Deleting a connection leaves the URL, but nothing can read the ticket with it. Moving a task to a project the connection does not allow keeps the link."
+  },
+  {
     "id": "ADR-0041",
     "title": "The Kontor session changes only settings marked adjustable, and every change can be undone",
     "status": "accepted",

@@ -32092,6 +32092,8 @@ type TaskMutation struct {
 	kind                 *string
 	applications         *[]string
 	appendapplications   []string
+	ticket_url           *string
+	ticket_connection_id *string
 	rank                 *float64
 	addrank              *float64
 	created_at           *time.Time
@@ -33281,6 +33283,104 @@ func (m *TaskMutation) ResetApplications() {
 	m.appendapplications = nil
 }
 
+// SetTicketURL sets the "ticket_url" field.
+func (m *TaskMutation) SetTicketURL(s string) {
+	m.ticket_url = &s
+}
+
+// TicketURL returns the value of the "ticket_url" field in the mutation.
+func (m *TaskMutation) TicketURL() (r string, exists bool) {
+	v := m.ticket_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTicketURL returns the old "ticket_url" field's value of the Task entity.
+// If the Task object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskMutation) OldTicketURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTicketURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTicketURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTicketURL: %w", err)
+	}
+	return oldValue.TicketURL, nil
+}
+
+// ClearTicketURL clears the value of the "ticket_url" field.
+func (m *TaskMutation) ClearTicketURL() {
+	m.ticket_url = nil
+	m.clearedFields[task.FieldTicketURL] = struct{}{}
+}
+
+// TicketURLCleared returns if the "ticket_url" field was cleared in this mutation.
+func (m *TaskMutation) TicketURLCleared() bool {
+	_, ok := m.clearedFields[task.FieldTicketURL]
+	return ok
+}
+
+// ResetTicketURL resets all changes to the "ticket_url" field.
+func (m *TaskMutation) ResetTicketURL() {
+	m.ticket_url = nil
+	delete(m.clearedFields, task.FieldTicketURL)
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (m *TaskMutation) SetTicketConnectionID(s string) {
+	m.ticket_connection_id = &s
+}
+
+// TicketConnectionID returns the value of the "ticket_connection_id" field in the mutation.
+func (m *TaskMutation) TicketConnectionID() (r string, exists bool) {
+	v := m.ticket_connection_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTicketConnectionID returns the old "ticket_connection_id" field's value of the Task entity.
+// If the Task object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskMutation) OldTicketConnectionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTicketConnectionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTicketConnectionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTicketConnectionID: %w", err)
+	}
+	return oldValue.TicketConnectionID, nil
+}
+
+// ClearTicketConnectionID clears the value of the "ticket_connection_id" field.
+func (m *TaskMutation) ClearTicketConnectionID() {
+	m.ticket_connection_id = nil
+	m.clearedFields[task.FieldTicketConnectionID] = struct{}{}
+}
+
+// TicketConnectionIDCleared returns if the "ticket_connection_id" field was cleared in this mutation.
+func (m *TaskMutation) TicketConnectionIDCleared() bool {
+	_, ok := m.clearedFields[task.FieldTicketConnectionID]
+	return ok
+}
+
+// ResetTicketConnectionID resets all changes to the "ticket_connection_id" field.
+func (m *TaskMutation) ResetTicketConnectionID() {
+	m.ticket_connection_id = nil
+	delete(m.clearedFields, task.FieldTicketConnectionID)
+}
+
 // SetRank sets the "rank" field.
 func (m *TaskMutation) SetRank(f float64) {
 	m.rank = &f
@@ -33712,7 +33812,7 @@ func (m *TaskMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TaskMutation) Fields() []string {
-	fields := make([]string, 0, 26)
+	fields := make([]string, 0, 28)
 	if m.slug != nil {
 		fields = append(fields, task.FieldSlug)
 	}
@@ -33782,6 +33882,12 @@ func (m *TaskMutation) Fields() []string {
 	if m.applications != nil {
 		fields = append(fields, task.FieldApplications)
 	}
+	if m.ticket_url != nil {
+		fields = append(fields, task.FieldTicketURL)
+	}
+	if m.ticket_connection_id != nil {
+		fields = append(fields, task.FieldTicketConnectionID)
+	}
 	if m.rank != nil {
 		fields = append(fields, task.FieldRank)
 	}
@@ -33845,6 +33951,10 @@ func (m *TaskMutation) Field(name string) (ent.Value, bool) {
 		return m.Kind()
 	case task.FieldApplications:
 		return m.Applications()
+	case task.FieldTicketURL:
+		return m.TicketURL()
+	case task.FieldTicketConnectionID:
+		return m.TicketConnectionID()
 	case task.FieldRank:
 		return m.Rank()
 	case task.FieldCreatedAt:
@@ -33906,6 +34016,10 @@ func (m *TaskMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldKind(ctx)
 	case task.FieldApplications:
 		return m.OldApplications(ctx)
+	case task.FieldTicketURL:
+		return m.OldTicketURL(ctx)
+	case task.FieldTicketConnectionID:
+		return m.OldTicketConnectionID(ctx)
 	case task.FieldRank:
 		return m.OldRank(ctx)
 	case task.FieldCreatedAt:
@@ -34082,6 +34196,20 @@ func (m *TaskMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetApplications(v)
 		return nil
+	case task.FieldTicketURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTicketURL(v)
+		return nil
+	case task.FieldTicketConnectionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTicketConnectionID(v)
+		return nil
 	case task.FieldRank:
 		v, ok := value.(float64)
 		if !ok {
@@ -34220,6 +34348,12 @@ func (m *TaskMutation) ClearedFields() []string {
 	if m.FieldCleared(task.FieldRoutineID) {
 		fields = append(fields, task.FieldRoutineID)
 	}
+	if m.FieldCleared(task.FieldTicketURL) {
+		fields = append(fields, task.FieldTicketURL)
+	}
+	if m.FieldCleared(task.FieldTicketConnectionID) {
+		fields = append(fields, task.FieldTicketConnectionID)
+	}
 	if m.FieldCleared(task.FieldRank) {
 		fields = append(fields, task.FieldRank)
 	}
@@ -34272,6 +34406,12 @@ func (m *TaskMutation) ClearField(name string) error {
 		return nil
 	case task.FieldRoutineID:
 		m.ClearRoutineID()
+		return nil
+	case task.FieldTicketURL:
+		m.ClearTicketURL()
+		return nil
+	case task.FieldTicketConnectionID:
+		m.ClearTicketConnectionID()
 		return nil
 	case task.FieldRank:
 		m.ClearRank()
@@ -34352,6 +34492,12 @@ func (m *TaskMutation) ResetField(name string) error {
 		return nil
 	case task.FieldApplications:
 		m.ResetApplications()
+		return nil
+	case task.FieldTicketURL:
+		m.ResetTicketURL()
+		return nil
+	case task.FieldTicketConnectionID:
+		m.ResetTicketConnectionID()
 		return nil
 	case task.FieldRank:
 		m.ResetRank()

@@ -52,6 +52,11 @@ func (Task) Fields() []ent.Field {
 		field.JSON("applications", []string{}).
 			Default([]string{}).
 			Annotations(entsql.Default("[]")),
+		// The ticket this task works on. Its key follows from the URL
+		// (tracker.TicketKey); ticket_connection_id names the Jira connection that
+		// reads it and is empty for GitHub.
+		field.String("ticket_url").Optional().Default(""),
+		field.String("ticket_connection_id").Optional().Default(""),
 		field.Float("rank").Optional().Nillable(),
 		field.Time("created_at").Default(time.Now).Immutable(),
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),

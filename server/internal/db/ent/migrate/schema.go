@@ -1120,6 +1120,8 @@ var (
 		{Name: "routine_id", Type: field.TypeString, Nullable: true},
 		{Name: "kind", Type: field.TypeString, Default: "pipeline"},
 		{Name: "applications", Type: field.TypeJSON, Default: "[]"},
+		{Name: "ticket_url", Type: field.TypeString, Nullable: true, Default: ""},
+		{Name: "ticket_connection_id", Type: field.TypeString, Nullable: true, Default: ""},
 		{Name: "rank", Type: field.TypeFloat64, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
@@ -1148,7 +1150,7 @@ var (
 			{
 				Name:    "task_silver_bullet_priority_rank_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{TasksColumns[15], TasksColumns[9], TasksColumns[24], TasksColumns[25]},
+				Columns: []*schema.Column{TasksColumns[15], TasksColumns[9], TasksColumns[26], TasksColumns[27]},
 			},
 		},
 	}

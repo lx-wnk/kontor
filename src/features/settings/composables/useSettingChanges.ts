@@ -103,7 +103,9 @@ function handleMessage(data: string) {
   void refetch()
 }
 
-async function fetchTheme(): Promise<void> {
+// Also after each connect: what changed while the stream was not open was announced to nobody here.
+async function fetchShared(): Promise<void> {
+  void useWorkspace().refresh()
   try {
     const res = await fetch('/api/settings')
     if (!res.ok)
@@ -118,7 +120,7 @@ async function fetchTheme(): Promise<void> {
   }
 }
 
-const sse = createSseResource({ topic: 'settings', fetchInitial: fetchTheme, onMessage: handleMessage })
+const sse = createSseResource({ topic: 'settings', fetchInitial: fetchShared, onMessage: handleMessage })
 
 export function useSettingChanges() {
   return { changes, error, refetch, undo, start: sse.startStream, stop: sse.stopStream }

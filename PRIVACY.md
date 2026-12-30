@@ -191,7 +191,8 @@ The calendars of your Mac are read through macOS inside the Kontor app, after yo
 
 ### Issue-tracker import (Jira / GitHub)
 
-- If you paste a GitHub or Jira issue reference into the **Import from issue** field and click **Fetch**, the dashboard sends the configured GitHub personal-access token, or the account email and API token of one Jira connection, together with the issue reference, to `api.github.com` or to the address of that Jira connection. A Jira link only goes to a connection of the same site; if a key fits several connections, nothing is sent until you choose one.
+- If you paste a GitHub or Jira issue reference into the **Import from issue** field and click **Fetch**, the dashboard sends the configured GitHub personal-access token, or the account email and API token of one Jira connection, together with the issue reference, to `api.github.com` or to the address of that Jira connection. A Jira link only goes to a connection of the same site; if a key fits several connections, nothing is sent until you choose one. Linking a task to a ticket, in the form or in the task's Details, sends the same request.
+- While the **Tickets** page is open, Kontor asks every Jira connection for its open tickets: when the page opens, when you change the filter or the search, and on **Refresh**. That request holds the account email, the API token and the words you search for. The list is not stored.
 - The response (issue title, body, URL, labels) is pulled into the local task description — this content may include personal data of third parties (e.g. issue reporters or commenters quoted in the body).
 - Tokens are stored encrypted at rest (AES-GCM secretbox) in the SQLite database and never shown again in the settings UI (**Settings → Integrations → Tracker**). Removing a Jira connection deletes its token.
 - **Transfer basis:** GitHub Inc. is a US entity covered by the EU–US Data Privacy Framework (DPF). Jira Cloud's transfer basis depends on your Atlassian tenant's data-residency region — you are responsible for confirming it meets your compliance requirements.
@@ -215,7 +216,7 @@ The following is explicitly absent from the codebase and has been grep-verified 
 - No advertising identifiers
 - No background sync to any cloud service
 
-Apart from the update check and the pull requests of tasks, the dashboard makes no outbound network connections unless you configure an integration in section 3 — this now explicitly includes the issue-tracker import feature (GitHub / Jira), which is opt-in and only triggered when you fetch an issue.
+Apart from the update check and the pull requests of tasks, the dashboard makes no outbound network connections unless you configure an integration in section 3 — this now explicitly includes the issue-tracker import feature (GitHub / Jira), which is opt-in and only triggered when you fetch or link an issue or open the Tickets page.
 
 ---
 

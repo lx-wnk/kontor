@@ -438,6 +438,46 @@ func (_u *TaskUpdate) AppendApplications(v []string) *TaskUpdate {
 	return _u
 }
 
+// SetTicketURL sets the "ticket_url" field.
+func (_u *TaskUpdate) SetTicketURL(v string) *TaskUpdate {
+	_u.mutation.SetTicketURL(v)
+	return _u
+}
+
+// SetNillableTicketURL sets the "ticket_url" field if the given value is not nil.
+func (_u *TaskUpdate) SetNillableTicketURL(v *string) *TaskUpdate {
+	if v != nil {
+		_u.SetTicketURL(*v)
+	}
+	return _u
+}
+
+// ClearTicketURL clears the value of the "ticket_url" field.
+func (_u *TaskUpdate) ClearTicketURL() *TaskUpdate {
+	_u.mutation.ClearTicketURL()
+	return _u
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (_u *TaskUpdate) SetTicketConnectionID(v string) *TaskUpdate {
+	_u.mutation.SetTicketConnectionID(v)
+	return _u
+}
+
+// SetNillableTicketConnectionID sets the "ticket_connection_id" field if the given value is not nil.
+func (_u *TaskUpdate) SetNillableTicketConnectionID(v *string) *TaskUpdate {
+	if v != nil {
+		_u.SetTicketConnectionID(*v)
+	}
+	return _u
+}
+
+// ClearTicketConnectionID clears the value of the "ticket_connection_id" field.
+func (_u *TaskUpdate) ClearTicketConnectionID() *TaskUpdate {
+	_u.mutation.ClearTicketConnectionID()
+	return _u
+}
+
 // SetRank sets the "rank" field.
 func (_u *TaskUpdate) SetRank(v float64) *TaskUpdate {
 	_u.mutation.ResetRank()
@@ -826,6 +866,18 @@ func (_u *TaskUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, task.FieldApplications, value)
 		})
+	}
+	if value, ok := _u.mutation.TicketURL(); ok {
+		_spec.SetField(task.FieldTicketURL, field.TypeString, value)
+	}
+	if _u.mutation.TicketURLCleared() {
+		_spec.ClearField(task.FieldTicketURL, field.TypeString)
+	}
+	if value, ok := _u.mutation.TicketConnectionID(); ok {
+		_spec.SetField(task.FieldTicketConnectionID, field.TypeString, value)
+	}
+	if _u.mutation.TicketConnectionIDCleared() {
+		_spec.ClearField(task.FieldTicketConnectionID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Rank(); ok {
 		_spec.SetField(task.FieldRank, field.TypeFloat64, value)
@@ -1473,6 +1525,46 @@ func (_u *TaskUpdateOne) AppendApplications(v []string) *TaskUpdateOne {
 	return _u
 }
 
+// SetTicketURL sets the "ticket_url" field.
+func (_u *TaskUpdateOne) SetTicketURL(v string) *TaskUpdateOne {
+	_u.mutation.SetTicketURL(v)
+	return _u
+}
+
+// SetNillableTicketURL sets the "ticket_url" field if the given value is not nil.
+func (_u *TaskUpdateOne) SetNillableTicketURL(v *string) *TaskUpdateOne {
+	if v != nil {
+		_u.SetTicketURL(*v)
+	}
+	return _u
+}
+
+// ClearTicketURL clears the value of the "ticket_url" field.
+func (_u *TaskUpdateOne) ClearTicketURL() *TaskUpdateOne {
+	_u.mutation.ClearTicketURL()
+	return _u
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (_u *TaskUpdateOne) SetTicketConnectionID(v string) *TaskUpdateOne {
+	_u.mutation.SetTicketConnectionID(v)
+	return _u
+}
+
+// SetNillableTicketConnectionID sets the "ticket_connection_id" field if the given value is not nil.
+func (_u *TaskUpdateOne) SetNillableTicketConnectionID(v *string) *TaskUpdateOne {
+	if v != nil {
+		_u.SetTicketConnectionID(*v)
+	}
+	return _u
+}
+
+// ClearTicketConnectionID clears the value of the "ticket_connection_id" field.
+func (_u *TaskUpdateOne) ClearTicketConnectionID() *TaskUpdateOne {
+	_u.mutation.ClearTicketConnectionID()
+	return _u
+}
+
 // SetRank sets the "rank" field.
 func (_u *TaskUpdateOne) SetRank(v float64) *TaskUpdateOne {
 	_u.mutation.ResetRank()
@@ -1891,6 +1983,18 @@ func (_u *TaskUpdateOne) sqlSave(ctx context.Context) (_node *Task, err error) {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, task.FieldApplications, value)
 		})
+	}
+	if value, ok := _u.mutation.TicketURL(); ok {
+		_spec.SetField(task.FieldTicketURL, field.TypeString, value)
+	}
+	if _u.mutation.TicketURLCleared() {
+		_spec.ClearField(task.FieldTicketURL, field.TypeString)
+	}
+	if value, ok := _u.mutation.TicketConnectionID(); ok {
+		_spec.SetField(task.FieldTicketConnectionID, field.TypeString, value)
+	}
+	if _u.mutation.TicketConnectionIDCleared() {
+		_spec.ClearField(task.FieldTicketConnectionID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Rank(); ok {
 		_spec.SetField(task.FieldRank, field.TypeFloat64, value)
