@@ -61,7 +61,7 @@ async function submitGrant(): Promise<void> {
       <div v-for="p in permissions" :key="p.id" class="flex gap-2.5 px-2.5 py-1.5 text-xs border-b border-line">
         <span class="font-semibold text-fg min-w-[80px]">{{ p.tool }}</span>
         <span v-if="p.pattern" class="font-mono text-fg-mute flex-1">{{ p.pattern }}</span>
-        <span class="text-[0.625rem] text-fg-mute">{{ p.decidedBy }}</span>
+        <span class="text-[0.6875rem] text-fg-mute">{{ p.decidedBy }}</span>
       </div>
     </div>
     <div v-if="permissions.length === 0" class="text-fg-mute text-xs text-center py-8">

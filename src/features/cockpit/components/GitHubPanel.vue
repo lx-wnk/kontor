@@ -194,7 +194,7 @@ const message = computed(() => {
       </li>
     </ul>
     <template v-if="issues.length > 0">
-      <h3 class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mt-3 mb-1.5">
+      <h3 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mt-3 mb-1.5">
         Issues
       </h3>
       <ul class="flex flex-col gap-1.5">

@@ -283,7 +283,7 @@ async function handleExpire(id: string) {
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <span class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Scope</span>
+      <span class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute">Scope</span>
       <button
         v-for="s in RESOURCE_SCOPE_KINDS"
         :key="s"
@@ -311,9 +311,9 @@ async function handleExpire(id: string) {
     </div>
 
     <div class="flex items-center justify-between">
-      <h4 class="text-sm font-semibold text-fg">
+      <h3 class="text-sm font-semibold text-fg">
         Spaces
-      </h4>
+      </h3>
       <AppButton
         size="sm"
         data-testid="memory-space-new"
@@ -326,25 +326,25 @@ async function handleExpire(id: string) {
     </div>
     <div v-if="spaceFormVisible" id="memory-space-form" class="grid grid-cols-2 gap-3">
       <div class="flex flex-col gap-1">
-        <label for="memory-space-slug" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Slug</label>
+        <label for="memory-space-slug" class="k-field__label">Slug</label>
         <input
           id="memory-space-slug"
           v-model="spaceForm.slug"
           data-testid="memory-space-slug"
           type="text"
           placeholder="slug, e.g. project-notes"
-          class="bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg font-mono focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+          class="k-input k-input--mono"
         >
       </div>
       <div class="flex flex-col gap-1">
-        <label for="memory-space-name" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Display name</label>
+        <label for="memory-space-name" class="k-field__label">Display name</label>
         <input
           id="memory-space-name"
           v-model="spaceForm.name"
           data-testid="memory-space-name"
           type="text"
           placeholder="display name"
-          class="bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+          class="k-input"
         >
       </div>
       <AppButton variant="primary" data-testid="memory-space-submit" :disabled="spaceSaving" class="col-span-2 justify-self-start" @click="handleCreateSpace">
@@ -385,16 +385,16 @@ async function handleExpire(id: string) {
       <table v-else class="w-full border-collapse text-[0.8125rem]">
         <thead>
           <tr>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Space
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Name
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Scope
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               State
             </th>
           </tr>
@@ -426,9 +426,9 @@ async function handleExpire(id: string) {
     </template>
 
     <div class="flex items-center justify-between pt-2">
-      <h4 class="text-sm font-semibold text-fg">
+      <h3 class="text-sm font-semibold text-fg">
         Entries
-      </h4>
+      </h3>
       <AppButton
         size="sm"
         data-testid="memory-entry-new"
@@ -441,7 +441,7 @@ async function handleExpire(id: string) {
     </div>
     <div v-if="entryFormVisible" id="memory-entry-form" class="grid grid-cols-2 gap-3">
       <div class="flex flex-col gap-1">
-        <label for="memory-entry-space" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Space slug</label>
+        <label for="memory-entry-space" class="k-field__label">Space slug</label>
         <input
           id="memory-entry-space"
           v-model="entryForm.spaceSlug"
@@ -449,7 +449,7 @@ async function handleExpire(id: string) {
           type="text"
           placeholder="space slug"
           list="memory-entry-space-options"
-          class="bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg font-mono focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+          class="k-input k-input--mono"
         >
         <!-- Suggestions only, never a constraint: createEntry deliberately
              never creates a space on the fly, but memory.read and
@@ -460,29 +460,29 @@ async function handleExpire(id: string) {
         </datalist>
       </div>
       <div class="flex flex-col gap-1">
-        <label for="memory-entry-summary" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Summary</label>
+        <label for="memory-entry-summary" class="k-field__label">Summary</label>
         <input
           id="memory-entry-summary"
           v-model="entryForm.summary"
           data-testid="memory-entry-summary"
           type="text"
           placeholder="summary — this is what gets pushed into a spawn"
-          class="bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+          class="k-input"
         >
       </div>
       <div class="col-span-2 flex flex-col gap-1">
-        <label for="memory-entry-content" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Content</label>
+        <label for="memory-entry-content" class="k-field__label">Content</label>
         <textarea
           id="memory-entry-content"
           v-model="entryForm.content"
           data-testid="memory-entry-content"
           rows="4"
           placeholder="content — pulled on demand"
-          class="bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+          class="k-input h-auto py-1.5"
         />
       </div>
       <div class="flex flex-col gap-1">
-        <label for="memory-entry-kind" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Kind</label>
+        <label for="memory-entry-kind" class="k-field__label">Kind</label>
         <AppSelect
           id="memory-entry-kind"
           v-model="entryForm.kind"
@@ -492,7 +492,7 @@ async function handleExpire(id: string) {
         />
       </div>
       <div class="flex flex-col gap-1">
-        <label for="memory-entry-source-kind" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Source kind</label>
+        <label for="memory-entry-source-kind" class="k-field__label">Source kind</label>
         <AppSelect
           id="memory-entry-source-kind"
           v-model="entryForm.sourceKind"
@@ -521,7 +521,7 @@ async function handleExpire(id: string) {
         data-testid="memory-search-input"
         type="text"
         placeholder="Search entries in this scope"
-        class="flex-1 bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+        class="flex-1 k-input"
         @keyup.enter="searchEntries()"
       >
       <AppButton data-testid="memory-search-submit" @click="searchEntries()">

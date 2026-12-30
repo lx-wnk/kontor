@@ -185,9 +185,9 @@ const workingAgentByTask = computed(() => {
         class="flex flex-col min-w-0 min-h-0 gap-2"
       >
         <div class="flex items-center gap-2 flex-shrink-0">
-          <h3 class="label muted">
+          <h2 class="label muted">
             {{ col.label }}
-          </h3>
+          </h2>
           <!-- Gold only where a plan waits for the user -->
           <span class="k-count" :class="{ 'k-count--signal': col.id === 'plan_review' && tasks.length > 0 }">{{ tasks.length }}</span>
         </div>

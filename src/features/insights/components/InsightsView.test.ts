@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
+import { selectByLabel } from '@/utils/testSelect'
 import { sessionRow } from './fixtures'
 import InsightsView from './InsightsView.vue'
 
@@ -65,7 +66,7 @@ describe('insightsView', () => {
     store['insights-tab'] = 'cost'
     const w = mountView()
     await flushPromises()
-    await w.get('[data-testid="project-select"]').setValue('/code/app')
+    await selectByLabel(w.get('[data-testid="project-select"]').element, 'app')
     expect(w.get('[data-testid="cost"]').attributes('data-project')).toBe('/code/app')
     w.unmount()
   })
@@ -112,7 +113,7 @@ describe('insightsView', () => {
     store['insights-tab'] = 'sessions'
     const w = mountView()
     await flushPromises()
-    await w.get('[data-testid="project-select"]').setValue('/code/app')
+    await selectByLabel(w.get('[data-testid="project-select"]').element, 'app')
     await flushPromises()
     const urls = fetchMock.mock.calls.map(c => c[0] as string)
     const enc = `project=${encodeURIComponent('/code/app')}`

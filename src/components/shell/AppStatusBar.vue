@@ -106,7 +106,7 @@ function formatDelta(d: number | null): string {
     <button
       type="button"
       data-testid="statusbar-tab"
-      class="text-[0.625rem] text-fg-faint hover:text-fg px-2 py-0.5 rounded focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+      class="text-[0.6875rem] text-fg-faint hover:text-fg px-2 py-0.5 rounded focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
       aria-label="Expand status bar"
       @click="toggleCollapsed"
     >
@@ -169,8 +169,8 @@ function formatDelta(d: number | null): string {
         v-if="stale"
         type="button"
         data-testid="stale-banner"
-        class="flex items-center gap-1 rounded px-1.5 py-0.5 bg-warning-soft text-warning-text hover:brightness-95 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
-        aria-label="Running build is stale — rebuild and restart in Settings"
+        class="min-h-6 flex items-center gap-1 rounded px-1.5 bg-warning-soft text-warning-text hover:brightness-95 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
+        aria-label="Stale build: rebuild and restart in Settings"
         @click="toggleSegment('system')"
       >
         ⚠ STALE BUILD
@@ -179,7 +179,7 @@ function formatDelta(d: number | null): string {
         v-if="nextLimit"
         type="button"
         data-testid="limit-warning"
-        class="flex items-center gap-1 rounded px-1.5 py-0.5 bg-warning-soft text-warning-text hover:brightness-95 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
+        class="min-h-6 flex items-center gap-1 rounded px-1.5 bg-warning-soft text-warning-text hover:brightness-95 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
         :aria-expanded="openSegment === 'usage'"
         title="At the average pace since this limit window started"
         @click="toggleSegment('usage')"
@@ -189,9 +189,9 @@ function formatDelta(d: number | null): string {
       <button
         type="button"
         data-testid="seg-usage"
-        class="flex items-center gap-1.5 hover:text-fg rounded px-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
+        class="min-h-6 flex items-center gap-1.5 hover:text-fg rounded px-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
         :aria-expanded="openSegment === 'usage'"
-        aria-label="Toggle usage detail"
+        title="Usage detail"
         @click="toggleSegment('usage')"
       >
         <template v-if="worst">
@@ -214,9 +214,9 @@ function formatDelta(d: number | null): string {
       <button
         type="button"
         data-testid="seg-system"
-        class="flex items-center gap-3 hover:text-fg rounded px-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
+        class="min-h-6 flex items-center gap-3 hover:text-fg rounded px-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
         :aria-expanded="openSegment === 'system'"
-        aria-label="Toggle system metrics detail"
+        title="System metrics detail"
         @click="toggleSegment('system')"
       >
         <span v-if="systemInfo" class="flex items-center gap-1">CPU
@@ -230,9 +230,9 @@ function formatDelta(d: number | null): string {
       <button
         type="button"
         data-testid="seg-cost"
-        class="hover:text-fg rounded px-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
+        class="min-h-6 hover:text-fg rounded px-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
         :aria-expanded="openSegment === 'cost'"
-        aria-label="Toggle cost trend detail"
+        title="Cost trend detail"
         @click="toggleSegment('cost')"
       >
         TODAY <span class="text-fg">{{ todayCostLabel }}</span>
@@ -242,7 +242,7 @@ function formatDelta(d: number | null): string {
       <button
         type="button"
         data-testid="statusbar-collapse"
-        class="ml-auto text-fg-faint hover:text-fg px-1 rounded focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
+        class="ml-auto min-h-6 min-w-6 text-fg-faint hover:text-fg px-1 rounded focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card"
         aria-label="Collapse status bar"
         @click="toggleCollapsed"
       >

@@ -69,7 +69,7 @@ const STATUS_TONES: Record<string, string> = { indeterminate: 'k-pill--working',
       Tickets
     </h2>
 
-    <div v-if="list && !list.configured" class="k-card tk-empty" data-testid="tickets-unconfigured">
+    <div v-if="list && !list.configured" class="k-card k-empty" data-testid="tickets-unconfigured">
       <p class="heading">
         No Jira connection yet
       </p>
@@ -153,7 +153,7 @@ const STATUS_TONES: Record<string, string> = { indeterminate: 'k-pill--working',
           </div>
         </li>
       </ul>
-      <div v-else-if="!error" class="k-card tk-empty" role="status" data-testid="tickets-empty">
+      <div v-else-if="!error" class="k-card k-empty" role="status" data-testid="tickets-empty">
         <p class="body soft">
           {{ loading || !list ? 'Loading…' : list.failures.length ? 'No tickets from the other connections.' : text.trim() ? 'No ticket matches.' : 'No open tickets.' }}
         </p>
@@ -175,6 +175,5 @@ const STATUS_TONES: Record<string, string> = { indeterminate: 'k-pill--working',
 .tk-title { color: var(--ink); text-decoration: none; }
 .tk-title:hover { text-decoration: underline; }
 .tk-aside { flex-wrap: wrap; }
-.tk-empty { padding: var(--space-24); display: flex; flex-direction: column; align-items: center; gap: var(--space-8); text-align: center; }
 @media (max-width: 720px) { .tk-row { grid-template-columns: minmax(0, 1fr); } }
 </style>

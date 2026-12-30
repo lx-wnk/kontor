@@ -158,7 +158,7 @@ watch(() => props.taskId, fetchStatus)
       </div>
 
       <!-- Remote URL -->
-      <div v-if="status.remoteUrl" class="text-[0.625rem] text-fg-faint font-mono truncate">
+      <div v-if="status.remoteUrl" class="text-[0.6875rem] text-fg-faint font-mono truncate">
         {{ status.remoteUrl }}
       </div>
 

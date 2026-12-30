@@ -89,7 +89,7 @@ function abort() {
         <button
           v-if="running"
           type="button"
-          class="px-3 py-1.5 text-sm rounded bg-raised text-fg-soft hover:bg-slate-300 dark:hover:bg-slate-600"
+          class="px-3 py-1.5 text-sm rounded bg-raised text-fg-soft hover:bg-[var(--surface-3)]"
           @click="abort"
         >
           Abort
@@ -97,7 +97,7 @@ function abort() {
       </div>
       <div v-if="output" role="log" aria-live="polite" class="text-[0.6875rem] font-mono bg-slate-950 text-slate-100 rounded p-3 max-h-96 overflow-y-auto resize-y whitespace-pre-wrap">
         <span
-          class="block mb-1 text-[0.625rem] font-sans"
+          class="block mb-1 text-[0.6875rem] font-sans"
           :class="exitCode === 0 ? 'text-success-text' : 'text-danger-text'"
         >Exit {{ exitCode }}</span>{{ output }}
       </div>

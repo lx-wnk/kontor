@@ -11,7 +11,7 @@ const emit = defineEmits<{ close: [] }>()
 </script>
 
 <template>
-  <header class="k-dialog__head pb-4 border-b border-[var(--line)] shrink-0">
+  <div class="k-dialog__head pb-4 border-b border-[var(--line)] shrink-0">
     <h2
       :id="id"
       class="k-dialog__title flex-none whitespace-nowrap"
@@ -28,5 +28,5 @@ const emit = defineEmits<{ close: [] }>()
     >
       <AppIcon name="x" />
     </button>
-  </header>
+  </div>
 </template>

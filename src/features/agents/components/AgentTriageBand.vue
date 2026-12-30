@@ -513,7 +513,7 @@ watch(() => props.focusedSessionId, (id) => {
     <template v-else>
       <!-- Header row -->
       <div class="flex items-center gap-2 px-0.5 pb-2 flex-wrap">
-        <h2 ref="headingRef" tabindex="-1" class="text-[0.625rem] font-bold uppercase tracking-wider text-fg-mute m-0 focus:outline-none">
+        <h2 ref="headingRef" tabindex="-1" class="text-[0.6875rem] font-bold uppercase tracking-wider text-fg-mute m-0 focus:outline-none">
           Needs you
         </h2>
         <span
@@ -521,7 +521,7 @@ watch(() => props.focusedSessionId, (id) => {
           :aria-label="`${totalCount} items need attention`"
         >{{ totalCount }}</span>
         <span v-if="breakdown" class="text-[0.6875rem] text-fg-faint">{{ breakdown }}</span>
-        <span class="ml-auto text-[0.625rem] text-fg-faint font-mono select-none hidden sm:inline" aria-hidden="true">
+        <span class="ml-auto text-[0.6875rem] text-fg-faint font-mono select-none hidden sm:inline" aria-hidden="true">
           <kbd class="not-italic">n</kbd> next ·
           <kbd class="not-italic">a</kbd> approve ·
           <kbd class="not-italic">d</kbd> deny ·
@@ -593,7 +593,7 @@ watch(() => props.focusedSessionId, (id) => {
                 {{ permissionLabel(req) }}
                 <span
                   v-if="req.outsideSafeList"
-                  class="font-sans text-[0.625rem] text-danger-text ml-1"
+                  class="font-sans text-[0.6875rem] text-danger-text ml-1"
                   title="Outside the server's safe allow-list"
                 >⚠ outside safe-list</span>
               </label>
@@ -605,13 +605,13 @@ watch(() => props.focusedSessionId, (id) => {
       <!-- Toggle: Review individually / Hide individual requests -->
       <button
         type="button"
-        class="inline-flex items-center gap-1.5 mb-2 bg-transparent border-none cursor-pointer text-xs text-fg-mute hover:text-fg font-sans focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent rounded"
+        class="min-h-6 inline-flex items-center gap-1.5 mb-2 bg-transparent border-none cursor-pointer text-xs text-fg-mute hover:text-fg font-sans focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent rounded"
         :aria-expanded="cardsVisible"
         @click="showCards = !showCards"
       >
         <span
           aria-hidden="true"
-          class="text-[0.625rem] transition-transform duration-150"
+          class="text-[0.6875rem] transition-transform duration-150"
           :class="cardsVisible ? 'rotate-90' : ''"
         >▸</span>
         {{ cardsVisible ? 'Hide individual requests' : `Review individually (${permissionItems.length + visibleAgentCards.length})` }}
@@ -632,7 +632,7 @@ watch(() => props.focusedSessionId, (id) => {
             <div class="flex items-center gap-2 min-w-0">
               <span class="font-semibold text-[0.8125rem] text-fg truncate">{{ item.projectName }}</span>
               <span class="text-[0.6875rem] text-fg-faint truncate ml-1">{{ item.title }}</span>
-              <span class="ml-auto text-[0.625rem] font-bold uppercase tracking-wide shrink-0 text-warning-text">Needs permission</span>
+              <span class="ml-auto text-[0.6875rem] font-bold uppercase tracking-wide shrink-0 text-warning-text">Needs permission</span>
             </div>
 
             <ul class="m-0 p-0 list-none flex flex-col gap-1">
@@ -645,7 +645,7 @@ watch(() => props.focusedSessionId, (id) => {
                   {{ permissionLabel(req) }}
                   <span
                     v-if="req.outsideSafeList"
-                    class="font-sans text-[0.625rem] text-danger-text ml-1"
+                    class="font-sans text-[0.6875rem] text-danger-text ml-1"
                     title="Outside the server's safe allow-list"
                   >⚠</span>
                 </span>
@@ -743,7 +743,7 @@ watch(() => props.focusedSessionId, (id) => {
         >
           <div class="flex items-center gap-2 min-w-0">
             <span class="font-semibold text-[0.8125rem] text-fg truncate">{{ decision.capability }}</span>
-            <span class="ml-auto text-[0.625rem] font-bold uppercase tracking-wide shrink-0 text-warning-text">Needs decision</span>
+            <span class="ml-auto text-[0.6875rem] font-bold uppercase tracking-wide shrink-0 text-warning-text">Needs decision</span>
           </div>
 
           <span class="font-mono text-[0.75rem] text-fg bg-app border border-line rounded px-2.5 py-1 leading-snug">
@@ -809,7 +809,7 @@ watch(() => props.focusedSessionId, (id) => {
               <span class="font-semibold text-[0.8125rem] text-fg truncate">{{ friendlyProjectName(agent.projectName) }}</span>
               <span class="font-mono text-[0.6875rem] text-fg-faint shrink-0">{{ shortModel(agent.model ?? null) }}</span>
               <span
-                class="ml-auto text-[0.625rem] font-bold uppercase tracking-wide shrink-0"
+                class="ml-auto text-[0.6875rem] font-bold uppercase tracking-wide shrink-0"
                 :class="toneLabelClass[agentAttentionMap.get(agent.sessionId)?.att?.tone ?? 'warning']"
               >{{ agentAttentionMap.get(agent.sessionId)?.att?.label }}</span>
             </div>

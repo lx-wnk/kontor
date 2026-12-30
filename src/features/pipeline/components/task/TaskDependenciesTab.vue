@@ -46,13 +46,13 @@ const onCancelActionOptions: Array<{ value: 'cancel' | 'start' | 'on_hold', labe
         <div v-for="dep in dependencies" :key="dep.id" class="flex items-center gap-2 py-1 text-xs">
           <span class="flex-1 text-fg">{{ dep.dependsOnTitle }}</span>
           <span
-            class="px-1.5 py-px rounded text-[0.625rem] font-mono"
+            class="px-1.5 py-px rounded text-[0.6875rem] font-mono"
             :class="dep.dependsOnStage === dep.requiredStage
               ? 'bg-success-soft text-success-text border border-success-line'
               : 'bg-danger-soft text-danger-text border border-danger-line'"
           >{{ dep.dependsOnStage }}</span>
-          <span class="text-[0.625rem] text-fg-mute font-mono">on cancel: {{ dep.onCancelAction }}</span>
-          <button type="button" class="bg-transparent border-none cursor-pointer text-fg-mute px-1 py-px text-[0.625rem] rounded hover:bg-danger-soft hover:text-danger-text" title="Remove dependency" @click="handleRemoveDependency(dep.id)">
+          <span class="text-[0.6875rem] text-fg-mute font-mono">on cancel: {{ dep.onCancelAction }}</span>
+          <button type="button" class="bg-transparent border-none cursor-pointer text-fg-mute px-1 py-px text-[0.6875rem] rounded hover:bg-danger-soft hover:text-danger-text" title="Remove dependency" @click="handleRemoveDependency(dep.id)">
             ✕
           </button>
         </div>

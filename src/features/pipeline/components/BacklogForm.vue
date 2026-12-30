@@ -241,6 +241,7 @@ async function onCreateAndRefine(): Promise<void> {
         id="backlog-project"
         v-model="projectChoice"
         :options="projectOptions"
+        placeholder="Choose a project"
         data-testid="backlog-project-select"
         class="w-full"
       />
@@ -255,9 +256,12 @@ async function onCreateAndRefine(): Promise<void> {
     </div>
 
     <div class="flex flex-col gap-1">
-      <AppFieldLabel>Import from issue</AppFieldLabel>
+      <AppFieldLabel for="backlog-import">
+        Import from issue
+      </AppFieldLabel>
       <div class="flex gap-2 items-stretch">
         <AppInput
+          id="backlog-import"
           v-model="importRef"
           placeholder="github.com/owner/repo/issues/1 · KEY-123 · owner/repo#1"
           class="flex-1"

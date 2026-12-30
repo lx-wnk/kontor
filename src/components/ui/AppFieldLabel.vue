@@ -7,6 +7,6 @@ defineProps<{
 <template>
   <label
     :for="$props.for"
-    class="label block text-[var(--ink-mute)] mb-1.5"
+    class="k-field__label block mb-1"
   ><slot /></label>
 </template>

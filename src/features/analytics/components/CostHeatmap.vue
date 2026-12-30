@@ -66,7 +66,7 @@ function cellLabel(dow: string, hourIdx: number, cost: number): string {
               v-for="h in HOUR_LABELS"
               :key="h"
               scope="col"
-              class="text-[0.5625rem] text-fg-mute text-center font-normal px-0"
+              class="text-[0.6875rem] text-fg-mute text-center font-normal px-0"
               style="width: 28px; min-width: 28px;"
             >
               {{ h.slice(0, 2) }}
@@ -99,7 +99,7 @@ function cellLabel(dow: string, hourIdx: number, cost: number): string {
           </tr>
         </tbody>
       </table>
-      <p class="text-[0.625rem] text-fg-mute mt-2">
+      <p class="text-[0.6875rem] text-fg-mute mt-2">
         Cell intensity proportional to total cost.
       </p>
     </div>
