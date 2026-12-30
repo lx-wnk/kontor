@@ -690,7 +690,7 @@ async function writeAppVersion(name: string) {
             >denied by default</span>
             <span
               v-else-if="tool.state === 'allowed'"
-              class="text-xs text-emerald-600"
+              class="text-xs text-success-text"
               :data-testid="`application-tool-state-allowed-${tool.name}`"
             >allowed</span>
             <span

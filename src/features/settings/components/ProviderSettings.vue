@@ -42,10 +42,9 @@ async function handleToggle(id: string, next: boolean) {
         v-for="p in providers"
         :key="p.id"
         class="flex items-center justify-between gap-3 px-3 py-2.5"
-        :class="{ 'opacity-50': !p.enabled }"
       >
         <div>
-          <p class="font-medium text-fg">
+          <p class="font-medium" :class="p.enabled ? 'text-fg' : 'text-fg-mute'">
             {{ p.displayName }}
           </p>
           <p v-if="!p.configDirPresent" class="text-fg-faint text-[0.625rem] mt-0.5">

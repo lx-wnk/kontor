@@ -122,10 +122,10 @@ async function handleUpdate(id: string) {
       </button>
     </div>
 
-    <div v-if="loading" class="text-xs text-slate-400" role="status" aria-live="polite">
+    <div v-if="loading" class="text-xs text-fg-mute" role="status" aria-live="polite">
       Loading plugins…
     </div>
-    <div v-else-if="plugins.length === 0" class="text-xs text-slate-400 italic space-y-1">
+    <div v-else-if="plugins.length === 0" class="text-xs text-fg-mute italic space-y-1">
       <p>No plugins loaded.</p>
       <p>
         Set <code class="font-mono bg-raised px-1 rounded">DASHBOARD_PLUGIN_DIR</code>

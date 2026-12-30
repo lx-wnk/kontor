@@ -124,7 +124,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
 <template>
   <div class="workflows-view">
     <!-- Design panels: Discovered Sequences + Tool Frequency + Recent Run Waterfalls -->
-    <div class="p-4 border-b border-line grid gap-4" style="grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); align-items: start;">
+    <div class="p-4 border-b border-line grid gap-4" style="grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); align-items: start;">
       <!-- Discovered Sequences -->
       <AppCard class="p-4">
         <h3 class="text-sm font-semibold text-fg-soft mb-1">
@@ -239,7 +239,7 @@ const maxToolFreq = computed(() => Math.max(0, ...toolFrequency.value.map(f => f
           :model-value="filters.sessionId ?? ''"
           :options="sessionOptions"
           size="compact"
-          class="w-[260px] max-w-[260px] truncate"
+          class="w-[260px] max-w-full truncate"
           @update:model-value="onSessionSelect($event)"
         />
       </label>

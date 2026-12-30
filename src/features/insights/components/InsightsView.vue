@@ -197,7 +197,7 @@ function openLiveSession(sessionId: string) {
 
     <InsightsKpiRow :summary="summary" />
 
-    <div role="tablist" aria-label="Insights sections" class="flex gap-1 border-b border-line">
+    <div role="tablist" aria-label="Insights sections" class="flex gap-1 overflow-x-auto border-b border-line">
       <button
         v-for="(t, i) in INSIGHTS_TABS"
         :id="`insights-tab-${t}`"
@@ -209,7 +209,7 @@ function openLiveSession(sessionId: string) {
         :aria-selected="tab === t"
         aria-controls="insights-panel"
         :tabindex="tab === t ? 0 : -1"
-        class="px-3 py-2 body border-b-2 -mb-px focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:outline-none"
+        class="shrink-0 px-3 py-2 body border-b-2 focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:outline-none"
         :class="tab === t ? 'border-accent text-fg font-medium' : 'border-transparent text-fg-mute hover:text-fg'"
         @click="selectTab(t)"
         @keydown="onTabKeydown($event, i)"

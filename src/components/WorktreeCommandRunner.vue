@@ -68,7 +68,7 @@ function abort() {
       @click="expanded = !expanded"
     >
       <span>Run Command in Worktree</span>
-      <span class="text-xs text-slate-400">{{ expanded ? '▲' : '▼' }}</span>
+      <span class="text-xs text-fg-mute">{{ expanded ? '▲' : '▼' }}</span>
     </button>
     <div v-show="expanded" :id="panelId" :inert="!expanded" class="p-4 space-y-3">
       <span v-if="cwd" class="block text-xs text-fg-mute font-mono truncate">{{ cwd }}</span>

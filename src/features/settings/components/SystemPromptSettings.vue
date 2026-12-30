@@ -220,13 +220,14 @@ onMounted(fetchPrompts)
     </table>
 
     <!-- Create / Edit dialog -->
-    <AppModal :open="showDialog" @close="closeDialog">
+    <AppModal :open="showDialog" labelled-by="system-prompt-title" @close="closeDialog">
       <header class="shrink-0 flex justify-between items-center px-5 py-4 border-b border-line">
-        <h2 class="text-lg font-semibold text-fg">
+        <h2 id="system-prompt-title" class="text-lg font-semibold text-fg">
           {{ editing ? 'Edit System Prompt' : 'New System Prompt' }}
         </h2>
         <button
           type="button"
+          aria-label="Close"
           class="bg-transparent border-none text-fg-mute text-2xl cursor-pointer px-1 leading-none hover:text-fg"
           @click="closeDialog"
         >
