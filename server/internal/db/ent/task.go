@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
+	"github.com/lx-wnk/kontor/server/internal/db/prmerge"
 	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 )
 
@@ -71,6 +72,8 @@ type Task struct {
 	TicketConnectionID string `json:"ticket_connection_id,omitempty"`
 	// TicketReport holds the value of the "ticket_report" field.
 	TicketReport *tickets.Report `json:"ticket_report,omitempty"`
+	// MergeApproval holds the value of the "merge_approval" field.
+	MergeApproval *prmerge.Approval `json:"merge_approval,omitempty"`
 	// Rank holds the value of the "rank" field.
 	Rank *float64 `json:"rank,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -139,7 +142,7 @@ func (*Task) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case task.FieldMetadata, task.FieldApplications, task.FieldTicketReport:
+		case task.FieldMetadata, task.FieldApplications, task.FieldTicketReport, task.FieldMergeApproval:
 			values[i] = new([]byte)
 		case task.FieldSilverBullet, task.FieldPlanMode:
 			values[i] = new(sql.NullBool)
@@ -345,6 +348,14 @@ func (_m *Task) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field ticket_report: %w", err)
 				}
 			}
+		case task.FieldMergeApproval:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field merge_approval", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.MergeApproval); err != nil {
+					return fmt.Errorf("unmarshal field merge_approval: %w", err)
+				}
+			}
 		case task.FieldRank:
 			if value, ok := values[i].(*sql.NullFloat64); !ok {
 				return fmt.Errorf("unexpected type %T for field rank", values[i])
@@ -519,6 +530,9 @@ func (_m *Task) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("ticket_report=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TicketReport))
+	builder.WriteString(", ")
+	builder.WriteString("merge_approval=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MergeApproval))
 	builder.WriteString(", ")
 	if v := _m.Rank; v != nil {
 		builder.WriteString("rank=")

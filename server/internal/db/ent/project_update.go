@@ -177,6 +177,26 @@ func (_u *ProjectUpdate) ClearAllowPush() *ProjectUpdate {
 	return _u
 }
 
+// SetPrMerge sets the "pr_merge" field.
+func (_u *ProjectUpdate) SetPrMerge(v string) *ProjectUpdate {
+	_u.mutation.SetPrMerge(v)
+	return _u
+}
+
+// SetNillablePrMerge sets the "pr_merge" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillablePrMerge(v *string) *ProjectUpdate {
+	if v != nil {
+		_u.SetPrMerge(*v)
+	}
+	return _u
+}
+
+// ClearPrMerge clears the value of the "pr_merge" field.
+func (_u *ProjectUpdate) ClearPrMerge() *ProjectUpdate {
+	_u.mutation.ClearPrMerge()
+	return _u
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (_u *ProjectUpdate) SetVaultFolder(v string) *ProjectUpdate {
 	_u.mutation.SetVaultFolder(v)
@@ -350,6 +370,12 @@ func (_u *ProjectUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.AllowPushCleared() {
 		_spec.ClearField(project.FieldAllowPush, field.TypeBool)
+	}
+	if value, ok := _u.mutation.PrMerge(); ok {
+		_spec.SetField(project.FieldPrMerge, field.TypeString, value)
+	}
+	if _u.mutation.PrMergeCleared() {
+		_spec.ClearField(project.FieldPrMerge, field.TypeString)
 	}
 	if value, ok := _u.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)
@@ -579,6 +605,26 @@ func (_u *ProjectUpdateOne) ClearAllowPush() *ProjectUpdateOne {
 	return _u
 }
 
+// SetPrMerge sets the "pr_merge" field.
+func (_u *ProjectUpdateOne) SetPrMerge(v string) *ProjectUpdateOne {
+	_u.mutation.SetPrMerge(v)
+	return _u
+}
+
+// SetNillablePrMerge sets the "pr_merge" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillablePrMerge(v *string) *ProjectUpdateOne {
+	if v != nil {
+		_u.SetPrMerge(*v)
+	}
+	return _u
+}
+
+// ClearPrMerge clears the value of the "pr_merge" field.
+func (_u *ProjectUpdateOne) ClearPrMerge() *ProjectUpdateOne {
+	_u.mutation.ClearPrMerge()
+	return _u
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (_u *ProjectUpdateOne) SetVaultFolder(v string) *ProjectUpdateOne {
 	_u.mutation.SetVaultFolder(v)
@@ -782,6 +828,12 @@ func (_u *ProjectUpdateOne) sqlSave(ctx context.Context) (_node *Project, err er
 	}
 	if _u.mutation.AllowPushCleared() {
 		_spec.ClearField(project.FieldAllowPush, field.TypeBool)
+	}
+	if value, ok := _u.mutation.PrMerge(); ok {
+		_spec.SetField(project.FieldPrMerge, field.TypeString, value)
+	}
+	if _u.mutation.PrMergeCleared() {
+		_spec.ClearField(project.FieldPrMerge, field.TypeString)
 	}
 	if value, ok := _u.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)

@@ -16,6 +16,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskdependency"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
+	"github.com/lx-wnk/kontor/server/internal/db/prmerge"
 	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 )
 
@@ -340,6 +341,12 @@ func (_c *TaskCreate) SetNillableTicketConnectionID(v *string) *TaskCreate {
 // SetTicketReport sets the "ticket_report" field.
 func (_c *TaskCreate) SetTicketReport(v *tickets.Report) *TaskCreate {
 	_c.mutation.SetTicketReport(v)
+	return _c
+}
+
+// SetMergeApproval sets the "merge_approval" field.
+func (_c *TaskCreate) SetMergeApproval(v *prmerge.Approval) *TaskCreate {
+	_c.mutation.SetMergeApproval(v)
 	return _c
 }
 
@@ -726,6 +733,10 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.TicketReport(); ok {
 		_spec.SetField(task.FieldTicketReport, field.TypeJSON, value)
 		_node.TicketReport = value
+	}
+	if value, ok := _c.mutation.MergeApproval(); ok {
+		_spec.SetField(task.FieldMergeApproval, field.TypeJSON, value)
+		_node.MergeApproval = value
 	}
 	if value, ok := _c.mutation.Rank(); ok {
 		_spec.SetField(task.FieldRank, field.TypeFloat64, value)
@@ -1272,6 +1283,24 @@ func (u *TaskUpsert) UpdateTicketReport() *TaskUpsert {
 // ClearTicketReport clears the value of the "ticket_report" field.
 func (u *TaskUpsert) ClearTicketReport() *TaskUpsert {
 	u.SetNull(task.FieldTicketReport)
+	return u
+}
+
+// SetMergeApproval sets the "merge_approval" field.
+func (u *TaskUpsert) SetMergeApproval(v *prmerge.Approval) *TaskUpsert {
+	u.Set(task.FieldMergeApproval, v)
+	return u
+}
+
+// UpdateMergeApproval sets the "merge_approval" field to the value that was provided on create.
+func (u *TaskUpsert) UpdateMergeApproval() *TaskUpsert {
+	u.SetExcluded(task.FieldMergeApproval)
+	return u
+}
+
+// ClearMergeApproval clears the value of the "merge_approval" field.
+func (u *TaskUpsert) ClearMergeApproval() *TaskUpsert {
+	u.SetNull(task.FieldMergeApproval)
 	return u
 }
 
@@ -1849,6 +1878,27 @@ func (u *TaskUpsertOne) UpdateTicketReport() *TaskUpsertOne {
 func (u *TaskUpsertOne) ClearTicketReport() *TaskUpsertOne {
 	return u.Update(func(s *TaskUpsert) {
 		s.ClearTicketReport()
+	})
+}
+
+// SetMergeApproval sets the "merge_approval" field.
+func (u *TaskUpsertOne) SetMergeApproval(v *prmerge.Approval) *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetMergeApproval(v)
+	})
+}
+
+// UpdateMergeApproval sets the "merge_approval" field to the value that was provided on create.
+func (u *TaskUpsertOne) UpdateMergeApproval() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateMergeApproval()
+	})
+}
+
+// ClearMergeApproval clears the value of the "merge_approval" field.
+func (u *TaskUpsertOne) ClearMergeApproval() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearMergeApproval()
 	})
 }
 
@@ -2599,6 +2649,27 @@ func (u *TaskUpsertBulk) UpdateTicketReport() *TaskUpsertBulk {
 func (u *TaskUpsertBulk) ClearTicketReport() *TaskUpsertBulk {
 	return u.Update(func(s *TaskUpsert) {
 		s.ClearTicketReport()
+	})
+}
+
+// SetMergeApproval sets the "merge_approval" field.
+func (u *TaskUpsertBulk) SetMergeApproval(v *prmerge.Approval) *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetMergeApproval(v)
+	})
+}
+
+// UpdateMergeApproval sets the "merge_approval" field to the value that was provided on create.
+func (u *TaskUpsertBulk) UpdateMergeApproval() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateMergeApproval()
+	})
+}
+
+// ClearMergeApproval clears the value of the "merge_approval" field.
+func (u *TaskUpsertBulk) ClearMergeApproval() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearMergeApproval()
 	})
 }
 

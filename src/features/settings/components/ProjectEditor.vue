@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DraftFolder, ProjectDraft } from '../projectDrafts'
-import type { Project, TicketUpdates } from '@/types'
+import type { Project, PullRequestMerge, TicketUpdates } from '@/types'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import ChooseFolders from '@/components/ChooseFolders.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -54,6 +54,12 @@ const TICKET_UPDATE_OPTIONS: { value: TicketUpdates, label: string }[] = [
   { value: 'comments', label: 'Comment the pull request and the merge' },
   { value: 'full', label: 'Comment, and change the status' },
 ]
+const PR_MERGE_OPTIONS: { value: PullRequestMerge, label: string }[] = [
+  { value: '', label: 'Never' },
+  { value: 'squash', label: 'After my approval, squash into one commit' },
+  { value: 'merge', label: 'After my approval, with a merge commit' },
+  { value: 'rebase', label: 'After my approval, rebase' },
+]
 const ALLOW_PUSH_OPTIONS = [
   { value: '', label: 'Follow the setting git.allowPush' },
   { value: 'true', label: 'Open automatically' },
@@ -84,6 +90,7 @@ async function load() {
         checkCommand: p.checkCommand ?? '',
         vaultFolder: p.vaultFolder ?? '',
         ticketUpdates: p.ticketUpdates ?? '',
+        prMerge: p.prMerge ?? '',
         allowPush: p.allowPush == null ? '' : p.allowPush ? 'true' : 'false',
       },
       folders: folders.map(f => ({ id: f.id, path: f.path, label: f.label ?? '', isDefault: f.isDefault })),
@@ -306,6 +313,11 @@ onMounted(load)
             <label class="k-field__label" for="proj-allow-push">Pull request of a finished task</label>
             <AppSelect id="proj-allow-push" v-model="draft.form.allowPush" :options="ALLOW_PUSH_OPTIONS" class="w-full" />
             <span class="k-field__hint">Automatically: Kontor pushes the branch and opens the pull request when a task finishes, and the project's agents may run git push. It does not merge.</span>
+          </div>
+          <div class="k-field">
+            <label class="k-field__label" for="proj-pr-merge">Merge pull requests on GitHub</label>
+            <AppSelect id="proj-pr-merge" v-model="draft.form.prMerge" :options="PR_MERGE_OPTIONS" class="w-full" />
+            <span class="k-field__hint">You approve each pull request in its task. Kontor merges it with your gh login once all checks are green, and only the commits you approved.</span>
           </div>
           <div class="k-field">
             <label class="k-field__label" for="proj-vault-folder">Vault folder</label>

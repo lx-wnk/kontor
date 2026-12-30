@@ -73,6 +73,7 @@ which commands run on this machine or what an agent may do. Everyone else gets a
 | A project's ticket updates | The field `ticketUpdates` of `PATCH /api/projects/{id}` |
 | Jira connections, GitHub token of the tracker | Every write under `/api/tracker/jira-connections`, `PUT /api/tracker/settings`; importing and linking a ticket stay open |
 | Whether a project's tasks push and open pull requests on their own | The field `allowPush` of `PATCH /api/projects/{id}` |
+| Whether and how Kontor merges approved pull requests of a project | The field `prMerge` of `PATCH /api/projects/{id}` |
 | Update and restart | The `POST` routes under `/api/update`, `POST /api/admin/restart` |
 | Users | `GET /api/users`, `PATCH /api/users/{id}` |
 
@@ -183,26 +184,28 @@ since it started, and is held for an answer after that.
 
 ### Landing a task's work
 
-Three routes act on a finished task's branch, and each needs a login or a paired
+Four routes act on a finished task's branch or pull request, and each needs a login or a paired
 browser like the two above:
 
 | Route | What it does |
 | --- | --- |
 | `POST /api/tasks/{id}/merge` | Merge the branch into the project folder's checked-out target. Your hooks and signing run; nothing is pushed |
 | `POST /api/tasks/{id}/pull-request` | Push the branch to `origin`, never by force, and open or update a pull request with your `gh` login, **even with `git.allowPush` off** |
+| `POST /api/tasks/{id}/pull-request/merge-approval` | Approve that Kontor [merges the pull request](github.md#kontor-merges-an-approved-pull-request) with your `gh` login once its checks are green, or withdraw that. Refused where the project does not allow it |
 | `POST /api/tasks/{id}/discard` | Save a recovery copy, then remove the worktree and, if Kontor created it, the branch |
 
 They change your own checkout, publish under your name, or remove work. Without
 pairing, an agent that is kept from pushing could have had Kontor push for it. Each
-request names the commit the page showed (discard also the working state), the proof
+request names the commit the page showed (discard also the working state, the approval also the pull request and its target), the proof
 covers it, and Kontor reads everything again before it acts, so a request for an older
-state is refused. What a refusal protects is listed in
+state is refused. An approval is stored in a column of its own, not in the task's metadata, which any
+local process can write. What a refusal protects is listed in
 [GitHub integration](github.md#merge-publish-or-discard-a-finished-task).
 
 **What pairing does not close.** `DELETE /api/tasks/{id}/worktree?force=true`,
 `POST /api/tasks/{id}/complete`, `DELETE /api/tasks/{id}`, `PATCH /api/projects/{id}` and `PATCH /api/settings/{key}`
 stay open without a login, so an unpaired local process can still remove a worktree with
-its uncommitted files, or switch on pushing for a project, or with `git.allowPush` for the next start. Asking an agent
+its uncommitted files, or switch on pushing or merging for a project (a merge still needs the approval), or with `git.allowPush` for the next start. Asking an agent
 for changes (`POST /api/tasks/{id}/follow-up`) needs no pairing either: creating or
 retrying a task starts an agent with any text just as well. And a program with a shell
 under your account needs none of these routes; it can run `git` and `gh` itself.

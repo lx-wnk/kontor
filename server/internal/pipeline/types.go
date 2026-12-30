@@ -330,6 +330,10 @@ type OrchestratorOptions struct {
 	// project leaves that to AllowGitPush. Nil means that no project overrides it.
 	ProjectPushFn func(ctx context.Context, projectID string) (*bool, error)
 
+	// ProjectMergeFn returns how the project merges approved pull requests, "" for
+	// never. Nil means never.
+	ProjectMergeFn func(ctx context.Context, projectID string) (string, error)
+
 	// SpawnFn launches the agent process for native (claude) stages. Production
 	// wires pipeline.SpawnStageAgent at the DI root; when nil the orchestrator
 	// defaults to syntheticSpawn so tests can never launch a real agent.

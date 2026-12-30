@@ -27,6 +27,9 @@ func (Project) Fields() []ent.Field {
 		field.String("check_command").Optional().Nillable(),
 		// Overrides the setting git.allowPush for the project's tasks; NULL follows it.
 		field.Bool("allow_push").Optional().Nillable(),
+		// How Kontor merges the approved pull requests of the project's tasks, see
+		// package prmerge; "" is never.
+		field.String("pr_merge").Optional().Default(""),
 		field.String("vault_folder").Optional().Nillable(),
 		// What Kontor writes into the tickets of this project's tasks, see
 		// internal/ticketreport: "" nothing, "comments", or "full" for the status too.

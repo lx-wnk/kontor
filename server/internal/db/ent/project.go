@@ -33,6 +33,8 @@ type Project struct {
 	CheckCommand *string `json:"check_command,omitempty"`
 	// AllowPush holds the value of the "allow_push" field.
 	AllowPush *bool `json:"allow_push,omitempty"`
+	// PrMerge holds the value of the "pr_merge" field.
+	PrMerge string `json:"pr_merge,omitempty"`
 	// VaultFolder holds the value of the "vault_folder" field.
 	VaultFolder *string `json:"vault_folder,omitempty"`
 	// TicketUpdates holds the value of the "ticket_updates" field.
@@ -72,7 +74,7 @@ func (*Project) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case project.FieldAllowPush:
 			values[i] = new(sql.NullBool)
-		case project.FieldID, project.FieldSlug, project.FieldName, project.FieldDescription, project.FieldColor, project.FieldDefaultSpawnerID, project.FieldSetupCommand, project.FieldCheckCommand, project.FieldVaultFolder, project.FieldTicketUpdates:
+		case project.FieldID, project.FieldSlug, project.FieldName, project.FieldDescription, project.FieldColor, project.FieldDefaultSpawnerID, project.FieldSetupCommand, project.FieldCheckCommand, project.FieldPrMerge, project.FieldVaultFolder, project.FieldTicketUpdates:
 			values[i] = new(sql.NullString)
 		case project.FieldCreatedAt, project.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -150,6 +152,12 @@ func (_m *Project) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.AllowPush = new(bool)
 				*_m.AllowPush = value.Bool
+			}
+		case project.FieldPrMerge:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field pr_merge", values[i])
+			} else if value.Valid {
+				_m.PrMerge = value.String
 			}
 		case project.FieldVaultFolder:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -252,6 +260,9 @@ func (_m *Project) String() string {
 		builder.WriteString("allow_push=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("pr_merge=")
+	builder.WriteString(_m.PrMerge)
 	builder.WriteString(", ")
 	if v := _m.VaultFolder; v != nil {
 		builder.WriteString("vault_folder=")

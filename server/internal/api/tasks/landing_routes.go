@@ -19,6 +19,7 @@ import (
 func (h *Handler) MountLanding(r chi.Router) {
 	r.Post("/api/tasks/{id}/merge", apierr.ErrorMiddleware(h.mergeTask))
 	r.Post("/api/tasks/{id}/pull-request", apierr.ErrorMiddleware(h.openPullRequest))
+	r.Post("/api/tasks/{id}/pull-request/merge-approval", apierr.ErrorMiddleware(h.approvePullRequestMerge))
 	r.Post("/api/tasks/{id}/discard", apierr.ErrorMiddleware(h.discardTask))
 }
 
@@ -50,6 +51,27 @@ func (h *Handler) openPullRequest(w http.ResponseWriter, r *http.Request) error 
 	})
 }
 
+// approvePullRequestMerge approves the merge of the pull request the page showed,
+// or takes the approval back.
+func (h *Handler) approvePullRequestMerge(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		pipeline.MergeRequest
+		Approve bool `json:"approve"`
+	}
+	return h.actOnTask(w, r, &req, func(ctx context.Context, task *ent.Task) error {
+		var err error
+		if req.Approve {
+			err = h.orchestrator.ApprovePullRequestMerge(ctx, task.ID, req.MergeRequest)
+		} else {
+			err = h.orchestrator.WithdrawPullRequestMerge(ctx, task.ID)
+		}
+		if err != nil {
+			return err
+		}
+		return h.getOne(w, r)
+	})
+}
+
 func (h *Handler) discardTask(w http.ResponseWriter, r *http.Request) error {
 	return h.land(w, r, func(ctx context.Context, task *ent.Task, req landingRequest) error {
 		result, err := h.orchestrator.DiscardTask(ctx, task.ID, req.ExpectedHead, req.ExpectedRevision)
@@ -57,11 +79,15 @@ func (h *Handler) discardTask(w http.ResponseWriter, r *http.Request) error {
 	})
 }
 
-// land decodes the request, runs act, tells the clients about the task and maps
-// the errors the three actions share.
 func (h *Handler) land(w http.ResponseWriter, r *http.Request, act func(context.Context, *ent.Task, landingRequest) error) error {
 	var req landingRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	return h.actOnTask(w, r, &req, func(ctx context.Context, task *ent.Task) error { return act(ctx, task, req) })
+}
+
+// actOnTask decodes the request into req, runs act, tells the clients about the
+// task and maps the errors the actions share.
+func (h *Handler) actOnTask(w http.ResponseWriter, r *http.Request, req any, act func(context.Context, *ent.Task) error) error {
+	if err := json.NewDecoder(r.Body).Decode(req); err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "invalid JSON")
 	}
 	task, err := h.taskRepo.GetByID(r.Context(), chi.URLParam(r, "id"))
@@ -71,7 +97,7 @@ func (h *Handler) land(w http.ResponseWriter, r *http.Request, act func(context.
 	if err != nil {
 		return fmt.Errorf("tasks.land: %w", err)
 	}
-	err = act(r.Context(), task, req)
+	err = act(r.Context(), task)
 	// After a failure too: a failed gh call is recorded on the task.
 	h.broadcastEnrichedUpdate(r.Context(), task.ID)
 

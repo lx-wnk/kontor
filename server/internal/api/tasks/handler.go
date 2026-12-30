@@ -61,6 +61,9 @@ type OrchestratorIface interface {
 	MergeTask(ctx context.Context, taskID, expectedHead string) (*pipeline.LandingResult, error)
 	OpenPullRequest(ctx context.Context, taskID, expectedHead string) error
 	DiscardTask(ctx context.Context, taskID, expectedHead, expectedRevision string) (*pipeline.LandingResult, error)
+	PullRequestMergeMethod(ctx context.Context, task *ent.Task) (string, error)
+	ApprovePullRequestMerge(ctx context.Context, taskID string, seen pipeline.MergeRequest) error
+	WithdrawPullRequestMerge(ctx context.Context, taskID string) error
 }
 
 // Handler handles task REST endpoints.

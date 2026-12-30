@@ -164,6 +164,29 @@ func TestTicketUpdates_OnlyAdminAndKnownModes(t *testing.T) {
 	}
 }
 
+func TestPRMerge_OnlyAdminAndKnownMethods(t *testing.T) {
+	for _, tc := range []struct {
+		admin        bool
+		method, want string
+		code         int
+	}{
+		{false, `"squash"`, "prMerge", http.StatusForbidden},
+		{false, `null`, "prMerge", http.StatusForbidden},
+		{true, `"always"`, "must be", http.StatusBadRequest},
+		{true, `true`, "must be", http.StatusBadRequest},
+		{true, `"squash"`, `"prMerge":"squash"`, http.StatusOK},
+		{true, `null`, `"prMerge":""`, http.StatusOK},
+	} {
+		h := newTestHandler(t, false)
+		req := httptest.NewRequest("PATCH", "/api/projects/"+seedProject(t, h), bytes.NewBufferString(`{"prMerge":`+tc.method+`}`))
+		rr := httptest.NewRecorder()
+		authedRouter(h).ServeHTTP(rr, withJWT(t, req, tc.admin))
+		if rr.Code != tc.code || !strings.Contains(rr.Body.String(), tc.want) {
+			t.Fatalf("%+v: got %d, body=%s", tc, rr.Code, rr.Body.String())
+		}
+	}
+}
+
 func TestAllowPush(t *testing.T) {
 	h := newTestHandler(t, false)
 	id := seedProject(t, h)

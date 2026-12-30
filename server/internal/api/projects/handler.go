@@ -11,6 +11,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/apierr"
 	"github.com/lx-wnk/kontor/server/internal/auth"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/prmerge"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 	"github.com/lx-wnk/kontor/server/internal/sse"
@@ -49,6 +50,7 @@ type projectRepo interface {
 	ListWithFolderCount(ctx context.Context) ([]repo.ProjectWithCount, error)
 	Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder *string, allowPush *bool, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearVaultFolder, clearAllowPush bool) (*ent.Project, error)
 	SetTicketUpdates(ctx context.Context, id, mode string) (*ent.Project, error)
+	SetPRMerge(ctx context.Context, id, method string) (*ent.Project, error)
 	Delete(ctx context.Context, id string) error
 }
 
@@ -79,9 +81,9 @@ func (h *Handler) record(r *http.Request, action string, p *ent.Project, fields 
 }
 
 // requireAdminFor refuses a request that may not write field: setup_command,
-// check_command, allow_push or ticket_updates. The commands run an arbitrary
-// server-side `sh -c` (RCE-equivalent), and the other two decide what leaves this
-// machine, so only an admin may set them.
+// check_command, allow_push, pr_merge or ticket_updates. The commands run an
+// arbitrary server-side `sh -c` (RCE-equivalent), and the others decide what
+// Kontor does outside this machine, so only an admin may set them.
 func (h *Handler) requireAdminFor(r *http.Request, field string) error {
 	ok, err := h.isAdmin(r.Context())
 	if err != nil {
@@ -184,6 +186,7 @@ type projectView struct {
 	SetupCommand     *string      `json:"setupCommand,omitempty"`
 	CheckCommand     *string      `json:"checkCommand,omitempty"`
 	TicketUpdates    string       `json:"ticketUpdates"` // see package tickets
+	PRMerge          string       `json:"prMerge"`       // see package prmerge
 	VaultFolder      *string      `json:"vaultFolder,omitempty"`
 	AllowPush        *bool        `json:"allowPush,omitempty"`
 	FolderCount      *int         `json:"folderCount,omitempty"`
@@ -216,6 +219,7 @@ func toProjectView(p *ent.Project, folderCount *int, folders []*ent.ProjectFolde
 		SetupCommand:     p.SetupCommand,
 		CheckCommand:     p.CheckCommand,
 		TicketUpdates:    p.TicketUpdates,
+		PRMerge:          p.PrMerge,
 		VaultFolder:      p.VaultFolder,
 		AllowPush:        p.AllowPush,
 		FolderCount:      folderCount,
@@ -345,6 +349,7 @@ type updateProjectBody struct {
 	CheckCommand     json.RawMessage `json:"checkCommand"`
 	VaultFolder      json.RawMessage `json:"vaultFolder"`
 	TicketUpdates    json.RawMessage `json:"ticketUpdates"`
+	PRMerge          json.RawMessage `json:"prMerge"`
 	AllowPush        json.RawMessage `json:"allowPush"`
 }
 
@@ -392,6 +397,18 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 		}
 		if err != nil || !tickets.ValidUpdates(*ticketUpdates) {
 			return apierr.NewAppError(http.StatusBadRequest, `ticketUpdates must be null, "comments" or "full"`)
+		}
+	}
+	prMerge, clearPRMerge, err := parseNullable[string](body.PRMerge)
+	if clearPRMerge {
+		prMerge = new("")
+	}
+	if len(body.PRMerge) != 0 {
+		if err := h.requireAdminFor(r, "prMerge"); err != nil {
+			return err
+		}
+		if err != nil || !prmerge.ValidMethod(*prMerge) {
+			return apierr.NewAppError(http.StatusBadRequest, `prMerge must be null, "squash", "merge" or "rebase"`)
 		}
 	}
 
@@ -456,6 +473,11 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 	}
 	if ticketUpdates != nil {
 		if p, err = h.projects.SetTicketUpdates(r.Context(), id, *ticketUpdates); err != nil {
+			return err
+		}
+	}
+	if prMerge != nil {
+		if p, err = h.projects.SetPRMerge(r.Context(), id, *prMerge); err != nil {
 			return err
 		}
 	}

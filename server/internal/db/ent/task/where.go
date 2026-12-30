@@ -1655,6 +1655,16 @@ func TicketReportNotNil() predicate.Task {
 	return predicate.Task(sql.FieldNotNull(FieldTicketReport))
 }
 
+// MergeApprovalIsNil applies the IsNil predicate on the "merge_approval" field.
+func MergeApprovalIsNil() predicate.Task {
+	return predicate.Task(sql.FieldIsNull(FieldMergeApproval))
+}
+
+// MergeApprovalNotNil applies the NotNil predicate on the "merge_approval" field.
+func MergeApprovalNotNil() predicate.Task {
+	return predicate.Task(sql.FieldNotNull(FieldMergeApproval))
+}
+
 // RankEQ applies the EQ predicate on the "rank" field.
 func RankEQ(v float64) predicate.Task {
 	return predicate.Task(sql.FieldEQ(FieldRank, v))

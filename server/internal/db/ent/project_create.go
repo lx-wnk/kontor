@@ -120,6 +120,20 @@ func (_c *ProjectCreate) SetNillableAllowPush(v *bool) *ProjectCreate {
 	return _c
 }
 
+// SetPrMerge sets the "pr_merge" field.
+func (_c *ProjectCreate) SetPrMerge(v string) *ProjectCreate {
+	_c.mutation.SetPrMerge(v)
+	return _c
+}
+
+// SetNillablePrMerge sets the "pr_merge" field if the given value is not nil.
+func (_c *ProjectCreate) SetNillablePrMerge(v *string) *ProjectCreate {
+	if v != nil {
+		_c.SetPrMerge(*v)
+	}
+	return _c
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (_c *ProjectCreate) SetVaultFolder(v string) *ProjectCreate {
 	_c.mutation.SetVaultFolder(v)
@@ -232,6 +246,10 @@ func (_c *ProjectCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *ProjectCreate) defaults() {
+	if _, ok := _c.mutation.PrMerge(); !ok {
+		v := project.DefaultPrMerge
+		_c.mutation.SetPrMerge(v)
+	}
 	if _, ok := _c.mutation.TicketUpdates(); !ok {
 		v := project.DefaultTicketUpdates
 		_c.mutation.SetTicketUpdates(v)
@@ -327,6 +345,10 @@ func (_c *ProjectCreate) createSpec() (*Project, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.AllowPush(); ok {
 		_spec.SetField(project.FieldAllowPush, field.TypeBool, value)
 		_node.AllowPush = &value
+	}
+	if value, ok := _c.mutation.PrMerge(); ok {
+		_spec.SetField(project.FieldPrMerge, field.TypeString, value)
+		_node.PrMerge = value
 	}
 	if value, ok := _c.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)
@@ -541,6 +563,24 @@ func (u *ProjectUpsert) UpdateAllowPush() *ProjectUpsert {
 // ClearAllowPush clears the value of the "allow_push" field.
 func (u *ProjectUpsert) ClearAllowPush() *ProjectUpsert {
 	u.SetNull(project.FieldAllowPush)
+	return u
+}
+
+// SetPrMerge sets the "pr_merge" field.
+func (u *ProjectUpsert) SetPrMerge(v string) *ProjectUpsert {
+	u.Set(project.FieldPrMerge, v)
+	return u
+}
+
+// UpdatePrMerge sets the "pr_merge" field to the value that was provided on create.
+func (u *ProjectUpsert) UpdatePrMerge() *ProjectUpsert {
+	u.SetExcluded(project.FieldPrMerge)
+	return u
+}
+
+// ClearPrMerge clears the value of the "pr_merge" field.
+func (u *ProjectUpsert) ClearPrMerge() *ProjectUpsert {
+	u.SetNull(project.FieldPrMerge)
 	return u
 }
 
@@ -794,6 +834,27 @@ func (u *ProjectUpsertOne) UpdateAllowPush() *ProjectUpsertOne {
 func (u *ProjectUpsertOne) ClearAllowPush() *ProjectUpsertOne {
 	return u.Update(func(s *ProjectUpsert) {
 		s.ClearAllowPush()
+	})
+}
+
+// SetPrMerge sets the "pr_merge" field.
+func (u *ProjectUpsertOne) SetPrMerge(v string) *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetPrMerge(v)
+	})
+}
+
+// UpdatePrMerge sets the "pr_merge" field to the value that was provided on create.
+func (u *ProjectUpsertOne) UpdatePrMerge() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdatePrMerge()
+	})
+}
+
+// ClearPrMerge clears the value of the "pr_merge" field.
+func (u *ProjectUpsertOne) ClearPrMerge() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearPrMerge()
 	})
 }
 
@@ -1222,6 +1283,27 @@ func (u *ProjectUpsertBulk) UpdateAllowPush() *ProjectUpsertBulk {
 func (u *ProjectUpsertBulk) ClearAllowPush() *ProjectUpsertBulk {
 	return u.Update(func(s *ProjectUpsert) {
 		s.ClearAllowPush()
+	})
+}
+
+// SetPrMerge sets the "pr_merge" field.
+func (u *ProjectUpsertBulk) SetPrMerge(v string) *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetPrMerge(v)
+	})
+}
+
+// UpdatePrMerge sets the "pr_merge" field to the value that was provided on create.
+func (u *ProjectUpsertBulk) UpdatePrMerge() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdatePrMerge()
+	})
+}
+
+// ClearPrMerge clears the value of the "pr_merge" field.
+func (u *ProjectUpsertBulk) ClearPrMerge() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearPrMerge()
 	})
 }
 
