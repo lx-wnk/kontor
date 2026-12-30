@@ -145,11 +145,11 @@ function labelStyle(pid: number, x: number, y: number, key: string) {
       @click="$emit('core')"
     >
       <b class="text-[0.8125rem] text-fg">Kontor</b>
-      <span class="text-[0.625rem] text-fg-mute">{{ running }} running</span>
+      <span class="text-[0.6875rem] text-fg-mute">{{ running }} running</span>
       <span
         v-if="needsYou > 0"
         data-testid="hub-core-needs-you"
-        class="absolute -right-1 -top-1 rounded-full border border-warning-line bg-warning-soft px-1.5 text-[0.625rem] font-semibold text-warning-text"
+        class="absolute -right-1 -top-1 rounded-full border border-warning-line bg-warning-soft px-1.5 text-[0.6875rem] font-semibold text-warning-text"
       >{{ needsYou }}<span class="sr-only"> in the needs-you queue</span></span>
     </button>
 
@@ -160,12 +160,12 @@ function labelStyle(pid: number, x: number, y: number, key: string) {
         type="button"
         :data-testid="`hub-sector-${i}`"
         :data-label-key="sectorLabelKey(sector.label, sectorCount(sector))"
-        class="pointer-events-auto -translate-1/2 cursor-pointer whitespace-nowrap rounded px-1.5 py-0.5 text-[0.65625rem] font-semibold uppercase tracking-widest hover:bg-fg/5"
+        class="pointer-events-auto -translate-1/2 cursor-pointer whitespace-nowrap rounded px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-widest hover:bg-fg/5"
         :class="[level === 1 && 'opacity-55', !showsSectorName(sector.key) && 'invisible']"
         :style="{ ...at(...point), color: `var(--sector-${sectorColour(sector.key)})` }"
         @click="$emit('sector', sector)"
       >
-        {{ sector.label }}<small class="ml-1 font-normal normal-case tracking-normal text-fg-mute">{{ sectorCount(sector) }}</small>
+        {{ sector.label }}<small class="ml-1 text-[0.6875rem] font-normal normal-case tracking-normal text-fg-mute">{{ sectorCount(sector) }}</small>
       </button>
     </template>
     <template v-if="leafNamesShown">
@@ -208,7 +208,7 @@ function labelStyle(pid: number, x: number, y: number, key: string) {
       <span
         data-testid="hub-label"
         :data-label-key="agentLabelKey(agent.projectName, state)"
-        class="absolute left-1/2 top-1/2 flex gap-1 whitespace-nowrap rounded-md border bg-card/85 px-1.5 text-[0.65625rem] text-fg"
+        class="absolute left-1/2 top-1/2 flex gap-1 whitespace-nowrap rounded-md border bg-card/85 px-1.5 text-[0.6875rem] text-fg"
         :class="[needsOperator ? 'border-warning' : 'border-line', !showsLabel(agent.pid) && 'invisible group-hover:visible group-focus-visible:visible']"
         :style="labelStyle(agent.pid, x, y, agentLabelKey(agent.projectName, state))"
       >

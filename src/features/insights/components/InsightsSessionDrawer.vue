@@ -58,7 +58,7 @@ const stamp = (iso: string | null) => iso ? iso.replace('T', ' ').slice(0, 16) :
 <template>
   <AppModal :open="row !== null" size="drawer" width="720px" :labelled-by="TITLE_ID" @close="emit('close')">
     <template v-if="row">
-      <header class="flex items-start justify-between gap-3 p-4 border-b border-line">
+      <div class="flex items-start justify-between gap-3 p-4 border-b border-line">
         <div class="min-w-0">
           <h2 :id="TITLE_ID" class="text-base font-semibold text-fg break-words">
             {{ row.title || row.sessionId }}
@@ -70,7 +70,7 @@ const stamp = (iso: string | null) => iso ? iso.replace('T', ' ').slice(0, 16) :
         <AppButton size="sm" variant="ghost" aria-label="Close" @click="emit('close')">
           ✕
         </AppButton>
-      </header>
+      </div>
       <div class="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
         <dl class="grid grid-cols-2 gap-x-4 gap-y-2">
           <div>

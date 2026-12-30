@@ -148,9 +148,9 @@ async function remove(id: string) {
         </label>
       </fieldset>
 
-      <h4 class="text-sm font-semibold text-fg-soft">
+      <h3 class="text-sm font-semibold text-fg-soft">
         Calendar links (iCal)
-      </h4>
+      </h3>
       <ul v-if="sources.feeds.length" class="flex flex-col gap-2">
         <li v-for="f in sources.feeds" :key="f.id" class="set-row" data-testid="calendar-feed">
           <div class="set-row__text">

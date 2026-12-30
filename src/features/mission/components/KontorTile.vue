@@ -134,7 +134,7 @@ async function renewSession() {
         <h2 id="kontor-title" class="text-[0.875rem] font-medium text-fg">
           Kontor
         </h2>
-        <span data-testid="kontor-state" class="font-mono text-[0.625rem] uppercase tracking-widest text-fg-mute">
+        <span data-testid="kontor-state" class="font-mono text-[0.6875rem] uppercase tracking-widest text-fg-mute">
           {{ KONTOR_STATE_LABELS[status] }}
         </span>
         <span class="flex-grow" />
@@ -201,7 +201,7 @@ async function renewSession() {
           >
             <span
               data-testid="kontor-reading-label"
-              class="font-mono text-[0.625rem] rounded px-1.5 py-0.5 border border-line-strong text-fg-soft shrink-0"
+              class="font-mono text-[0.6875rem] rounded px-1.5 py-0.5 border border-line-strong text-fg-soft shrink-0"
             >{{ reading.label }}</span>
             <!--
             Flex gap separates badge and sentence on screen but not in the text

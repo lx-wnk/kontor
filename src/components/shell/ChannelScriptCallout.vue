@@ -31,6 +31,6 @@ async function copy() {
     >
       {{ scriptPath }}
     </button>
-    <span v-if="copied" class="text-green-600 dark:text-green-400">Copied!</span>
+    <span v-if="copied" class="text-success-text">Copied!</span>
   </div>
 </template>

@@ -380,7 +380,7 @@ function handleOptionClick(option: string) {
             alt="attachment"
           >
           <button
-            class="absolute -top-1.5 -right-1.5 w-[18px] h-[18px] rounded-full bg-raised border border-line-strong text-fg-mute text-[0.625rem] cursor-pointer flex items-center justify-center leading-none p-0 hover:bg-danger hover:text-on-danger hover:border-danger-line"
+            class="absolute -top-1.5 -right-1.5 w-[18px] h-[18px] rounded-full bg-raised border border-line-strong text-fg-mute text-[0.6875rem] cursor-pointer flex items-center justify-center leading-none p-0 hover:bg-danger hover:text-on-danger hover:border-danger-line"
             @click="removeImage(idx)"
           >
             ✕
@@ -391,7 +391,7 @@ function handleOptionClick(option: string) {
       <!-- Input bar -->
       <div class="flex gap-2 px-5 py-2.5 pb-3.5 border-t border-line shrink-0 items-end">
         <button
-          class="w-9 h-9 rounded-xl shrink-0 bg-raised border border-line text-slate-400 text-lg cursor-pointer flex items-center justify-center transition-colors hover:enabled:border-accent hover:enabled:text-accent disabled:opacity-35 disabled:cursor-default"
+          class="w-9 h-9 rounded-xl shrink-0 bg-raised border border-line text-fg-mute text-lg cursor-pointer flex items-center justify-center transition-colors hover:enabled:border-accent hover:enabled:text-accent disabled:opacity-35 disabled:cursor-default"
           title="Attach image"
           :disabled="isStreaming"
           @click="fileInputEl?.click()"

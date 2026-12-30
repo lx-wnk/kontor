@@ -18,7 +18,7 @@ function select(id: TemplateId) {
 
 <template>
   <div>
-    <p class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
+    <p class="k-field__label mb-2">
       Permission Template
     </p>
     <div class="grid grid-cols-2 gap-2">

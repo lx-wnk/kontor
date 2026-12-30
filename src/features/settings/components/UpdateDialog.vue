@@ -90,7 +90,7 @@ const stop = () => cancel().catch(() => {})
 
 <template>
   <AppModal :open="!!latest" width="560px" labelled-by="update-title" @close="close">
-    <header class="k-dialog__head">
+    <div class="k-dialog__head">
       <img src="/icon.svg" alt="" class="w-10 h-10 rounded-lg shrink-0">
       <div class="flex-1 min-w-0">
         <h2 id="update-title" class="k-dialog__title">
@@ -103,7 +103,7 @@ const stop = () => cancel().catch(() => {})
       <button v-if="!running" type="button" class="k-btn k-btn--ghost k-btn--icon self-start" aria-label="Close" @click="close">
         <AppIcon name="x" />
       </button>
-    </header>
+    </div>
 
     <div ref="body" class="k-dialog__body outline-none" tabindex="-1" data-testid="update-dialog">
       <template v-if="running">

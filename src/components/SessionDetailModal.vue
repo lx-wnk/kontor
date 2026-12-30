@@ -2,6 +2,7 @@
 import type { OutputMessage } from '../types'
 import type { HistorySessionRow } from '@/features/history/historyApi'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { estimateMark } from '@/features/insights'
 import { toast } from '../composables/useToast'
 import { errorMessage } from '../utils/errorMessage'
@@ -165,28 +166,28 @@ async function resumeSession() {
 <template>
   <AppModal :open="open" labelled-by="session-detail-title" @close="emit('close')">
     <!-- Header -->
-    <header class="flex justify-between items-start px-5 py-4 border-b border-line shrink-0 gap-3">
+    <div class="flex justify-between items-start px-5 py-4 border-b border-line shrink-0 gap-3">
       <div class="min-w-0 flex-1">
         <h2 id="session-detail-title" class="text-sm font-semibold text-fg leading-snug line-clamp-2 mb-1.5">
           {{ session?.title || session?.sessionId || 'Session' }}
         </h2>
         <div class="flex flex-wrap items-center gap-1.5">
           <code class="font-mono text-[0.6875rem] text-fg-mute truncate max-w-[280px]">{{ session ? shortenPath(session.cwd || session.projectPath) : '' }}</code>
-          <span v-if="session?.model" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute uppercase tracking-wide font-mono">{{ shortModel(session.model) }}</span>
-          <span v-if="session && (session.costUsd > 0 || session.costUnknownModel)" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-success-text font-mono" data-testid="session-cost" :title="costMark.title">{{ costMark.prefix }}<span v-if="costMark.srLabel" class="sr-only">{{ costMark.srLabel }}</span>{{ formatCost(session.costUsd, session.costUnknownModel) }}</span>
-          <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute">{{ formatRelativeThenDate(session.recordedAt) }}</span>
-          <span v-if="session" class="text-[0.625rem] px-1.5 py-px rounded bg-raised text-fg-mute font-mono" :title="session.sessionId">{{ session.sessionId.slice(0, 8) }}</span>
+          <span v-if="session?.model" class="text-[0.6875rem] px-1.5 py-px rounded bg-raised text-fg-mute uppercase tracking-wide font-mono">{{ shortModel(session.model) }}</span>
+          <span v-if="session && (session.costUsd > 0 || session.costUnknownModel)" class="text-[0.6875rem] px-1.5 py-px rounded bg-raised text-success-text font-mono" data-testid="session-cost" :title="costMark.title">{{ costMark.prefix }}<span v-if="costMark.srLabel" class="sr-only">{{ costMark.srLabel }}</span>{{ formatCost(session.costUsd, session.costUnknownModel) }}</span>
+          <span v-if="session" class="text-[0.6875rem] px-1.5 py-px rounded bg-raised text-fg-mute">{{ formatRelativeThenDate(session.recordedAt) }}</span>
+          <span v-if="session" class="text-[0.6875rem] px-1.5 py-px rounded bg-raised text-fg-mute font-mono" :title="session.sessionId">{{ session.sessionId.slice(0, 8) }}</span>
         </div>
       </div>
       <button
         type="button"
         aria-label="Close"
-        class="bg-transparent border-none text-fg-mute text-2xl cursor-pointer px-1 leading-none hover:text-fg flex-shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center"
+        class="k-btn k-btn--ghost k-btn--icon"
         @click="emit('close')"
       >
-        &times;
+        <AppIcon name="x" />
       </button>
-    </header>
+    </div>
 
     <div v-if="find && !isLoading && messages.length > 0" class="flex items-center gap-2 px-5 py-2 border-b border-line shrink-0 text-xs text-fg-mute" data-testid="transcript-matches">
       <template v-if="matchCount > 0">

@@ -63,7 +63,7 @@ async function openNote() {
     <h4 class="mb-0.5 pr-5 text-[0.8125rem] font-semibold text-fg">
       {{ note.title }}
     </h4>
-    <p data-testid="hub-note-path" class="mb-1.5 break-all font-mono text-[0.625rem] text-fg-faint">
+    <p data-testid="hub-note-path" class="mb-1.5 break-all font-mono text-[0.6875rem] text-fg-faint">
       {{ note.path }}
     </p>
     <p class="text-[0.75rem] text-fg-mute">
@@ -73,13 +73,13 @@ async function openNote() {
       changed {{ changed }} · {{ count(note.links.length, 'link') }} · {{ count(note.backlinks.length, 'backlink') }}
     </p>
     <div v-for="group in chipGroups" :key="group.kind" role="group" :aria-label="group.label" class="my-1.5 flex flex-wrap items-center gap-1">
-      <span class="text-[0.65625rem] text-fg-faint">{{ group.label }}</span>
+      <span class="text-[0.6875rem] text-fg-faint">{{ group.label }}</span>
       <button
         v-for="target in group.notes"
         :key="target.index"
         type="button"
         :data-testid="`hub-note-${group.kind}`"
-        class="cursor-pointer rounded-full border border-line-strong px-[7px] text-[0.65625rem] text-fg-soft hover:bg-raised"
+        class="cursor-pointer rounded-full border border-line-strong px-[7px] text-[0.6875rem] text-fg-soft hover:bg-raised"
         @click="emit('fly', target.index)"
       >
         {{ target.title }}

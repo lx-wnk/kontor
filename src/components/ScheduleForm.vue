@@ -185,7 +185,7 @@ async function onSubmit() {
         placeholder="UTC"
       />
       <div class="flex flex-col gap-1">
-        <label for="schedule-catchup" class="text-sm font-medium text-fg-soft">Catchup</label>
+        <label for="schedule-catchup" class="k-field__label">Catchup</label>
         <AppSelect
           id="schedule-catchup"
           v-model="catchup"
@@ -252,7 +252,7 @@ async function onSubmit() {
     />
 
     <div class="flex flex-col gap-1">
-      <label for="schedule-project" class="text-sm font-medium text-fg-soft">Project</label>
+      <label for="schedule-project" class="k-field__label">Project</label>
       <AppSelect
         id="schedule-project"
         v-model="projectId"
@@ -263,7 +263,7 @@ async function onSubmit() {
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div class="flex flex-col gap-1">
-        <label for="schedule-priority" class="text-sm font-medium text-fg-soft">Priority</label>
+        <label for="schedule-priority" class="k-field__label">Priority</label>
         <AppSelect
           id="schedule-priority"
           v-model="priority"
@@ -271,12 +271,13 @@ async function onSubmit() {
         />
       </div>
       <div class="flex flex-col gap-1">
-        <label class="text-sm font-medium text-fg-soft">Max Iterations</label>
+        <label for="schedule-max-iterations" class="k-field__label">Max Iterations</label>
         <input
+          id="schedule-max-iterations"
           v-model.number="maxIterations"
           type="number"
           min="1"
-          class="bg-app border border-line rounded-md px-3 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+          class="k-input"
         >
       </div>
     </div>

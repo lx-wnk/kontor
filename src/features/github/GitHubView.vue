@@ -112,7 +112,7 @@ const notice = computed(() => {
     <div class="gh-head" data-testid="github-head">
       <p class="body soft grow">
         Tracking every repository you are involved in ·
-        <span class="mono" data-testid="github-tracked">{{ inbox.repos.value.length }}</span> repositories ·
+        <span class="mono" data-testid="github-tracked">{{ inbox.repos.value.length }}</span> {{ inbox.repos.value.length === 1 ? 'repository' : 'repositories' }} ·
         <span class="mono" data-testid="github-excluded">{{ excluded }}</span> excluded
       </p>
       <button type="button" class="k-btn k-btn--ghost k-btn--sm" data-testid="github-manage" @click="openSettings?.('github')">
@@ -157,12 +157,12 @@ const notice = computed(() => {
     <p v-if="notice" class="k-notice k-notice--info" role="status" data-testid="github-notice">
       {{ notice }}
     </p>
-    <div v-else-if="inbox.loading.value && !inbox.items.value.length" class="k-card gh-empty" data-testid="github-loading">
+    <div v-else-if="inbox.loading.value && !inbox.items.value.length" class="k-card k-empty" data-testid="github-loading">
       <p class="body soft">
         Loading…
       </p>
     </div>
-    <div v-else-if="!shown.length" class="k-card gh-empty" data-testid="github-empty">
+    <div v-else-if="!shown.length" class="k-card k-empty" data-testid="github-empty">
       <p class="heading">
         Nothing here
       </p>
@@ -204,6 +204,5 @@ const notice = computed(() => {
 .gh-group + .gh-group { margin-top: var(--space-16); }
 .gh-group__heading { font-size: var(--text-sm); font-weight: 600; color: var(--ink-mute); padding: var(--space-4) var(--space-8); }
 .gh-rows { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
-.gh-empty { padding: var(--space-24); text-align: center; }
 .gh-undo { position: fixed; bottom: var(--space-24); left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: var(--space-16); padding: var(--space-8) var(--space-16); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-2); box-shadow: var(--shadow-overlay); }
 </style>

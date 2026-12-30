@@ -273,8 +273,8 @@ describe('appSelect', () => {
   it('the default size prop applies the default trigger classes', () => {
     const w = mountSelect({ modelValue: 'a', options })
     const button = w.get('button')
-    expect(button.classes()).toContain('px-3')
-    expect(button.classes()).toContain('py-2')
+    expect(button.classes()).toContain('h-[var(--size-control)]')
+    expect(button.classes()).toContain('px-2')
     expect(button.classes()).toContain('text-sm')
   })
 

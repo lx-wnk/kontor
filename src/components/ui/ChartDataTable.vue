@@ -23,7 +23,7 @@ function toggle() {
   <div class="chart-data-table">
     <button
       type="button"
-      class="text-xs font-medium text-fg-mute hover:text-fg-soft underline underline-offset-2 focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:outline-none rounded"
+      class="min-h-6 text-xs font-medium text-fg-mute hover:text-fg-soft underline underline-offset-2 focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:outline-none rounded"
       :aria-expanded="visible"
       @click="toggle"
     >

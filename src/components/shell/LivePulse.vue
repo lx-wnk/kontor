@@ -12,7 +12,7 @@ defineProps<{ live: boolean }>()
         : 'bg-yellow-500'"
       aria-hidden="true"
     />
-    <span :class="live ? 'text-fg-mute' : 'text-yellow-600 dark:text-yellow-400'">
+    <span :class="live ? 'text-fg-mute' : 'text-warning-text'">
       {{ live ? 'Live' : 'Reconnecting…' }}
     </span>
   </div>

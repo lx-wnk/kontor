@@ -35,12 +35,12 @@ function useNewest(stages: readonly AgentStage[]) {
 
 <template>
   <div class="flex flex-col gap-3">
-    <div class="grid grid-cols-[7rem_1fr_1fr] gap-x-3 gap-y-2 items-center">
-      <span />
-      <span class="k-field__label">Spawner</span>
-      <span class="k-field__label">Model</span>
+    <div class="grid grid-cols-[minmax(0,1fr)] sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-2 items-center">
+      <span class="max-sm:hidden" />
+      <span class="k-field__label max-sm:hidden">Spawner</span>
+      <span class="k-field__label max-sm:hidden">Model</span>
       <template v-for="stage in AGENT_STAGES" :key="stage">
-        <span class="text-sm text-fg">{{ AGENT_STAGE_LABELS[stage] }}</span>
+        <span class="text-sm text-fg max-sm:mt-2 max-sm:font-medium">{{ AGENT_STAGE_LABELS[stage] }}</span>
         <AppSelect
           :id="`${idPrefix}-spawner-${stage}`"
           :model-value="stageSpawners[stage] ?? ''"

@@ -75,7 +75,7 @@ async function handleSave() {
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label
-              class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1"
+              class="k-field__label block mb-1"
               for="pc-parallel"
             >
               Max Parallel Orchestrators
@@ -86,7 +86,7 @@ async function handleSave() {
               type="number"
               min="1"
               max="20"
-              class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus:outline-none focus:border-accent"
+              class="k-input"
             >
             <p class="text-[0.6875rem] text-fg-mute mt-0.5">
               Concurrent agent-driven stage slots (1–20).
@@ -95,7 +95,7 @@ async function handleSave() {
 
           <div>
             <label
-              class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1"
+              class="k-field__label block mb-1"
               for="pc-timeout"
             >
               Stage Timeout (seconds)
@@ -105,7 +105,7 @@ async function handleSave() {
               v-model.number="effectiveConfig.stageTimeoutSeconds"
               type="number"
               min="0"
-              class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus:outline-none focus:border-accent"
+              class="k-input"
             >
             <p class="text-[0.6875rem] text-fg-mute mt-0.5">
               SIGTERM is sent after this many seconds. Set to 0 to disable.
