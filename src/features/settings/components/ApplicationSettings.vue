@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { ApplicationEntry, ApplicationView } from '@/features/settings/composables/useApplications'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import PairingHint from '@/components/PairingHint.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import { usePairing } from '@/composables/usePairing'
 import { useProjects } from '@/composables/useProjects'
 import { useSpawners } from '@/composables/useSpawners'
 import { useApplications } from '@/features/settings/composables/useApplications'
@@ -9,6 +11,7 @@ import { formatDateTime } from '@/utils/format'
 import { staleProjectLabel, staleSpawnerLabel } from '@/utils/spawnerLabel'
 
 const { applications, loading, error, drift, setupSessions, fetchApplications, setAttachAll, setRequiredEnv, setSecret, deleteSecret, refreshCatalogue, createApplication, deleteApplication, setEntry, setExport, setAllowedSpawners, setAllowedProjects, fetchDrift, importApplication, startSetup, stopSetup, fetchAccountNames, subscribe, unsubscribe } = useApplications()
+const { paired } = usePairing()
 const { spawners } = useSpawners()
 const { projects } = useProjects()
 const actionError = ref<string | null>(null)
@@ -337,6 +340,8 @@ async function writeAppVersion(name: string) {
       </div>
     </div>
 
+    <PairingHint v-if="paired === false && applications.some(a => !a.attachAll)" neutral instead="Only a paired browser can attach an application to every run." />
+
     <p v-if="panelState === 'loading'" class="text-sm text-fg-mute" aria-live="polite">
       Loading applications…
     </p>
@@ -363,6 +368,8 @@ async function writeAppVersion(name: string) {
             <input
               type="checkbox"
               :checked="app.attachAll"
+              :disabled="!paired && !app.attachAll"
+              :data-testid="`application-attach-all-${app.resourceId}`"
               @change="run(() => setAttachAll(app.resourceId, ($event.target as HTMLInputElement).checked))"
             >
             Attach to every run

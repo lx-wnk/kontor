@@ -3,6 +3,7 @@ import type { CreateScheduleBody, RunMode, SchedulePreview, ScheduleView, Update
 import type { ApplicationView } from '@/features/settings/composables/useApplications'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useApplications } from '@/features/settings/composables/useApplications'
+import { usePairing } from '../composables/usePairing'
 import { useProjects } from '../composables/useProjects'
 import { createSchedule, previewSchedule, updateSchedule } from '../composables/useSchedules'
 import { useSpawners } from '../composables/useSpawners'
@@ -10,6 +11,7 @@ import { formatDateTime } from '../utils/format'
 import { nextRadioGroupName } from '../utils/radioGroup'
 import { staleProjectLabel, staleSpawnerLabel } from '../utils/spawnerLabel'
 import { TASK_PRIORITY_OPTIONS } from '../utils/taskOptions'
+import PairingHint from './PairingHint.vue'
 import AppButton from './ui/AppButton.vue'
 import AppInput from './ui/AppInput.vue'
 import AppSelect from './ui/AppSelect.vue'
@@ -40,6 +42,7 @@ const permissionTemplate = ref(props.schedule?.permissionTemplate ?? '')
 
 const { applications, fetchApplications } = useApplications()
 const selectedApplications = ref<string[]>([...(props.schedule?.applications ?? [])])
+const { paired } = usePairing()
 const { spawners, refetch: refetchSpawners } = useSpawners({ autoStart: false })
 onMounted(() => {
   void fetchApplications()
@@ -307,13 +310,14 @@ async function onSubmit() {
       <p class="text-xs text-fg-mute">
         MCP servers this routine's tasks may use. Tools still run only where a grant allows them.
       </p>
+      <PairingHint v-if="paired === false" neutral instead="Only a paired browser can change this." />
       <div v-for="app in applications" :key="app.resourceId" class="flex flex-col">
         <label class="flex items-center gap-2 text-sm">
           <input
             v-model="selectedApplications"
             type="checkbox"
             :value="app.resourceId"
-            :disabled="app.attachAll"
+            :disabled="!paired || app.attachAll"
             :data-testid="`schedule-application-${app.resourceId}`"
           >
           {{ app.serverName }}
