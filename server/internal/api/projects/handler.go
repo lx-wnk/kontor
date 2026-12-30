@@ -42,11 +42,11 @@ type Handler struct {
 
 // projectRepo is the subset of repo.ProjectRepo this handler needs.
 type projectRepo interface {
-	Create(ctx context.Context, name, slug string, description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder *string) (*ent.Project, error)
+	Create(ctx context.Context, name, slug string, description, color, defaultSpawnerID, setupCommand, checkCommand, startCommand, vaultFolder *string) (*ent.Project, error)
 	GetByID(ctx context.Context, id string) (*ent.Project, error)
 	GetWithFolders(ctx context.Context, id string) (*ent.Project, error)
 	ListWithFolderCount(ctx context.Context) ([]repo.ProjectWithCount, error)
-	Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder *string, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearVaultFolder bool) (*ent.Project, error)
+	Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, startCommand, vaultFolder *string, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearStartCommand, clearVaultFolder bool) (*ent.Project, error)
 	Delete(ctx context.Context, id string) error
 }
 
@@ -64,7 +64,7 @@ type folderRepo interface {
 // NewHandler returns a Handler wired with the given repos and task ops.
 // broadcaster may be nil (e.g. in tests); emit becomes a no-op then.
 // bypassAuth is the single-user mode without a login; isAdmin decides who may
-// write setup_command and check_command. audit may be nil: nothing is recorded then.
+// write setup_command, check_command and start_command. audit may be nil: nothing is recorded then.
 func NewHandler(p repo.ProjectRepo, f repo.ProjectFolderRepo, tasks TaskProjectOps, broadcaster *sse.ProjectBroadcaster, bypassAuth bool, isAdmin auth.AdminCheck, audit repo.AuditEventRepo) *Handler {
 	return &Handler{projects: p, folders: f, tasks: tasks, broadcaster: broadcaster, bypassAuth: bypassAuth, isAdmin: isAdmin, audit: audit}
 }
@@ -76,8 +76,8 @@ func (h *Handler) record(r *http.Request, action string, p *ent.Project, fields 
 }
 
 // requireCommand refuses a request that may not write field, the per-project
-// setup_command or check_command. Both run an arbitrary server-side `sh -c`
-// (RCE-equivalent), so only an admin may set them.
+// setup_command, check_command or start_command. Each runs an arbitrary
+// server-side `sh -c` (RCE-equivalent), so only an admin may set them.
 func (h *Handler) requireCommand(r *http.Request, field string) error {
 	ok, err := h.isAdmin(r.Context())
 	if err != nil {
@@ -179,6 +179,7 @@ type projectView struct {
 	DefaultSpawnerID *string      `json:"defaultSpawnerId,omitempty"`
 	SetupCommand     *string      `json:"setupCommand,omitempty"`
 	CheckCommand     *string      `json:"checkCommand,omitempty"`
+	StartCommand     *string      `json:"startCommand,omitempty"`
 	VaultFolder      *string      `json:"vaultFolder,omitempty"`
 	FolderCount      *int         `json:"folderCount,omitempty"`
 	Folders          []folderView `json:"folders,omitempty"`
@@ -209,6 +210,7 @@ func toProjectView(p *ent.Project, folderCount *int, folders []*ent.ProjectFolde
 		DefaultSpawnerID: p.DefaultSpawnerID,
 		SetupCommand:     p.SetupCommand,
 		CheckCommand:     p.CheckCommand,
+		StartCommand:     p.StartCommand,
 		VaultFolder:      p.VaultFolder,
 		FolderCount:      folderCount,
 		CreatedAt:        tsFmt(p.CreatedAt),
@@ -259,6 +261,7 @@ type createProjectBody struct {
 	DefaultSpawnerID *string `json:"defaultSpawnerId"`
 	SetupCommand     *string `json:"setupCommand"`
 	CheckCommand     *string `json:"checkCommand"`
+	StartCommand     *string `json:"startCommand"`
 	VaultFolder      *string `json:"vaultFolder"`
 }
 
@@ -294,10 +297,15 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
+	if body.StartCommand != nil {
+		if err := h.requireCommand(r, "startCommand"); err != nil {
+			return err
+		}
+	}
 	if body.VaultFolder != nil && !validation.IsValidVaultFolder(*body.VaultFolder) {
 		return apierr.NewAppError(http.StatusBadRequest, validation.VaultFolderMessage)
 	}
-	p, err := h.projects.Create(r.Context(), body.Name, body.Slug, body.Description, body.Color, body.DefaultSpawnerID, body.SetupCommand, body.CheckCommand, body.VaultFolder)
+	p, err := h.projects.Create(r.Context(), body.Name, body.Slug, body.Description, body.Color, body.DefaultSpawnerID, body.SetupCommand, body.CheckCommand, body.StartCommand, body.VaultFolder)
 	if err != nil {
 		if ent.IsConstraintError(err) {
 			return apierr.NewAppError(http.StatusConflict, "slug already exists")
@@ -335,6 +343,7 @@ type updateProjectBody struct {
 	DefaultSpawnerID json.RawMessage `json:"defaultSpawnerId"`
 	SetupCommand     json.RawMessage `json:"setupCommand"`
 	CheckCommand     json.RawMessage `json:"checkCommand"`
+	StartCommand     json.RawMessage `json:"startCommand"`
 	VaultFolder      json.RawMessage `json:"vaultFolder"`
 }
 
@@ -366,6 +375,11 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
+	if len(body.StartCommand) != 0 {
+		if err := h.requireCommand(r, "startCommand"); err != nil {
+			return err
+		}
+	}
 
 	description, clearDescription, err := parseNullableString(body.Description)
 	if err != nil {
@@ -393,6 +407,10 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "checkCommand must be a string or null")
 	}
+	startCommand, clearStartCommand, err := parseNullableString(body.StartCommand)
+	if err != nil {
+		return apierr.NewAppError(http.StatusBadRequest, "startCommand must be a string or null")
+	}
 	vaultFolder, clearVaultFolder, err := parseNullableString(body.VaultFolder)
 	if err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "vaultFolder must be a string or null")
@@ -410,8 +428,8 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 	}
 	p, err := h.projects.Update(r.Context(), id,
 		body.Name, body.Slug,
-		description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder,
-		clearDescription, clearColor, clearDefaultSpawner, clearSetupCommand, clearCheckCommand, clearVaultFolder,
+		description, color, defaultSpawnerID, setupCommand, checkCommand, startCommand, vaultFolder,
+		clearDescription, clearColor, clearDefaultSpawner, clearSetupCommand, clearCheckCommand, clearStartCommand, clearVaultFolder,
 	)
 	if err != nil {
 		if ent.IsNotFound(err) {

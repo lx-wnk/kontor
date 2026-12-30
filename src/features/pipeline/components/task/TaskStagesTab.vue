@@ -46,6 +46,7 @@ const { byStageRun, loading, denied, error } = useStageInjections(stageRuns)
         <StageOutputView :stage="run.stage" :output="run.output" :status="run.status" />
       </div>
       <ProjectCheckResult v-if="run.checkResult" :run="run" class="mt-2" />
+      <ProjectCheckResult v-if="run.tryResult" :run="run" try-out class="mt-2" />
       <!-- Absence is otherwise rendered as nothing, which reads the same as
            "this tab does not show memory pushes at all". Only said once the
            answer is actually in: while loading, or under a tab-level denial or

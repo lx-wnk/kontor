@@ -74,6 +74,7 @@ export interface CreateProjectInput {
   defaultSpawnerId?: string | null
   setupCommand?: string | null
   checkCommand?: string | null
+  startCommand?: string | null
   vaultFolder?: string | null
 }
 

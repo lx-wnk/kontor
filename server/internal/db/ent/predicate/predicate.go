@@ -135,5 +135,8 @@ type TaskPermission func(*sql.Selector)
 // TaskSchedule is the predicate function for taskschedule builders.
 type TaskSchedule func(*sql.Selector)
 
+// TaskScreenshot is the predicate function for taskscreenshot builders.
+type TaskScreenshot func(*sql.Selector)
+
 // User is the predicate function for user builders.
 type User func(*sql.Selector)

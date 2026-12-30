@@ -55,6 +55,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskdependency"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskschedule"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/taskscreenshot"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/user"
 )
 
@@ -159,6 +160,7 @@ func checkColumn(t, c string) error {
 			taskdependency.Table:     taskdependency.ValidColumn,
 			taskpermission.Table:     taskpermission.ValidColumn,
 			taskschedule.Table:       taskschedule.ValidColumn,
+			taskscreenshot.Table:     taskscreenshot.ValidColumn,
 			user.Table:               user.ValidColumn,
 		})
 	})

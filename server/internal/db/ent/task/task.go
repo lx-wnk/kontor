@@ -78,6 +78,8 @@ const (
 	EdgeDependencies = "dependencies"
 	// EdgeDependents holds the string denoting the dependents edge name in mutations.
 	EdgeDependents = "dependents"
+	// EdgeScreenshot holds the string denoting the screenshot edge name in mutations.
+	EdgeScreenshot = "screenshot"
 	// Table holds the table name of the task in the database.
 	Table = "tasks"
 	// StageRunsTable is the table that holds the stage_runs relation/edge.
@@ -108,6 +110,13 @@ const (
 	DependentsInverseTable = "task_dependencies"
 	// DependentsColumn is the table column denoting the dependents relation/edge.
 	DependentsColumn = "depends_on_id"
+	// ScreenshotTable is the table that holds the screenshot relation/edge.
+	ScreenshotTable = "task_screenshots"
+	// ScreenshotInverseTable is the table name for the TaskScreenshot entity.
+	// It exists in this package in order to avoid circular dependency with the "taskscreenshot" package.
+	ScreenshotInverseTable = "task_screenshots"
+	// ScreenshotColumn is the table column denoting the screenshot relation/edge.
+	ScreenshotColumn = "task_id"
 )
 
 // Columns holds all SQL columns for task fields.
@@ -379,6 +388,13 @@ func ByDependents(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newDependentsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByScreenshotField orders the results by screenshot field.
+func ByScreenshotField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newScreenshotStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newStageRunsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -405,5 +421,12 @@ func newDependentsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(DependentsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, DependentsTable, DependentsColumn),
+	)
+}
+func newScreenshotStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ScreenshotInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, ScreenshotTable, ScreenshotColumn),
 	)
 }

@@ -73,11 +73,11 @@ func (r *sqlStageRunBulkRepo) LatestPerTask(ctx context.Context, taskIDs []strin
 	q := fmt.Sprintf(`
 SELECT id, task_id, stage, session_id, session_name, pid, status, iteration,
        output, tokens_used, cost_cents, started_at, ended_at, last_grant_at, created_at,
-       retry_count, rate_limit_retry_count, next_retry_at, wait_reason, check_result
+       retry_count, rate_limit_retry_count, next_retry_at, wait_reason, check_result, try_result
 FROM (
     SELECT id, task_id, stage, session_id, session_name, pid, status, iteration,
            output, tokens_used, cost_cents, started_at, ended_at, last_grant_at, created_at,
-           retry_count, rate_limit_retry_count, next_retry_at, wait_reason, check_result,
+           retry_count, rate_limit_retry_count, next_retry_at, wait_reason, check_result, try_result,
            ROW_NUMBER() OVER (PARTITION BY task_id ORDER BY created_at DESC) AS rn
     FROM stage_runs
     WHERE task_id IN (%s)
@@ -116,7 +116,7 @@ func (r *sqlStageRunBulkRepo) AllForTaskIDs(ctx context.Context, taskIDs []strin
 	q := fmt.Sprintf(`
 SELECT id, task_id, stage, session_id, session_name, pid, status, iteration,
        output, tokens_used, cost_cents, started_at, ended_at, last_grant_at, created_at,
-       retry_count, rate_limit_retry_count, next_retry_at, wait_reason, check_result
+       retry_count, rate_limit_retry_count, next_retry_at, wait_reason, check_result, try_result
 FROM stage_runs
 WHERE task_id IN (%s)
 ORDER BY task_id, iteration ASC`, placeholders)
@@ -312,6 +312,7 @@ func scanStageRun(rows *sql.Rows) (*ent.StageRun, error) {
 		nextRetryAt sql.NullTime
 		waitReason  sql.NullString
 		checkResult sql.NullString
+		tryResult   sql.NullString
 	)
 	err := rows.Scan(
 		&sr.ID, &sr.TaskID, &sr.Stage,
@@ -320,7 +321,7 @@ func scanStageRun(rows *sql.Rows) (*ent.StageRun, error) {
 		&outputRaw, &sr.TokensUsed, &sr.CostCents,
 		&startedAt, &endedAt, &lastGrantAt,
 		&sr.CreatedAt,
-		&sr.RetryCount, &sr.RateLimitRetryCount, &nextRetryAt, &waitReason, &checkResult,
+		&sr.RetryCount, &sr.RateLimitRetryCount, &nextRetryAt, &waitReason, &checkResult, &tryResult,
 	)
 	if err != nil {
 		return nil, err
@@ -363,6 +364,11 @@ func scanStageRun(rows *sql.Rows) (*ent.StageRun, error) {
 	if checkResult.Valid && checkResult.String != "" {
 		if err := json.Unmarshal([]byte(checkResult.String), &sr.CheckResult); err != nil {
 			return nil, fmt.Errorf("check_result: %w", err)
+		}
+	}
+	if tryResult.Valid && tryResult.String != "" {
+		if err := json.Unmarshal([]byte(tryResult.String), &sr.TryResult); err != nil {
+			return nil, fmt.Errorf("try_result: %w", err)
 		}
 	}
 	return &sr, nil

@@ -72,6 +72,7 @@ async function load() {
         defaultSpawnerId: p.defaultSpawnerId ?? '',
         setupCommand: p.setupCommand ?? '',
         checkCommand: p.checkCommand ?? '',
+        startCommand: p.startCommand ?? '',
         vaultFolder: p.vaultFolder ?? '',
       },
       folders: folders.map(f => ({ id: f.id, path: f.path, label: f.label ?? '', isDefault: f.isDefault })),
@@ -282,6 +283,11 @@ onMounted(load)
             <label class="k-field__label" for="proj-check">Check command</label>
             <input id="proj-check" v-model="draft.form.checkCommand" class="k-input k-input--mono" data-testid="proj-check" placeholder="pnpm lint && pnpm test" aria-describedby="proj-check-hint">
             <span id="proj-check-hint" class="k-field__hint">Kontor runs it itself after every implementation, in the task's folder. The review starts only once it passes; what it printed goes back to the agent. Empty: the agent's word counts.</span>
+          </div>
+          <div class="k-field">
+            <label class="k-field__label" for="proj-start">Start command</label>
+            <input id="proj-start" v-model="draft.form.startCommand" class="k-input k-input--mono" data-testid="proj-start" placeholder="pnpm dev --port $PORT" aria-describedby="proj-start-hint">
+            <span id="proj-start-hint" class="k-field__hint">Starts the app after every implementation, so the task can show a picture of the result. The app has to answer on the port in $PORT; Kontor stops it afterwards. Empty: no picture.</span>
           </div>
           <div class="k-field">
             <label class="k-field__label" for="proj-vault-folder">Vault folder</label>

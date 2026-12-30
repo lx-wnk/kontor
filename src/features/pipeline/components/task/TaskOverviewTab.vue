@@ -17,10 +17,7 @@ const { stageRuns, latestStageRun, latestRunError, latestRunAgentMessage, sessio
 const { spec, plan, lastReply, phases } = useInjectedTaskConcept()
 
 // Only of the newest implementation: an older result says nothing about the work as it is now.
-const checkedRun = computed(() => {
-  const run = stageRuns.value.filter(r => r.stage === 'implementation').at(-1)
-  return run?.checkResult ? run : null
-})
+const implementation = computed(() => stageRuns.value.filter(r => r.stage === 'implementation').at(-1))
 
 // A run that has nothing to show yet only repeats the bar below. The run of a backlog task waits for its refinement.
 const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
@@ -98,7 +95,7 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
           <pre v-else class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[400px] overflow-y-auto text-fg-mute leading-relaxed">{{ sessionAgentText }}</pre>
         </div>
 
-        <div v-else-if="latestStageRun.status === 'running' && !task.checkRunning" class="mt-2 text-[0.6875rem] text-fg-mute animate-pulse">
+        <div v-else-if="latestStageRun.status === 'running' && !task.checkRunning && !task.tryRunning" class="mt-2 text-[0.6875rem] text-fg-mute animate-pulse">
           Agent is running…
         </div>
 
@@ -111,7 +108,8 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
       </template>
     </div>
 
-    <ProjectCheckResult v-if="checkedRun" :run="checkedRun" class="rounded-md border border-line bg-app px-3.5 py-3" />
+    <ProjectCheckResult v-if="implementation?.tryResult" :run="implementation" try-out picture class="rounded-md border border-line bg-app px-3.5 py-3" />
+    <ProjectCheckResult v-if="implementation?.checkResult" :run="implementation" class="rounded-md border border-line bg-app px-3.5 py-3" />
 
     <div>
       <TaskSection v-if="task.description" :key="`request-${task.id}`" title="What was asked" open class="first:border-t-0">

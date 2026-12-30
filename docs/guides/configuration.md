@@ -346,6 +346,25 @@ The command gets the environment variables a stage agent gets, such as `PATH` an
 uncommitted work. What the command may do is described under
 [Security](security.md#the-project-check).
 
+## Picture of the result
+
+With a **Start command** under **Settings → Agents → Projects → General**, Kontor starts the project's
+app after every implementation run whose [check](#project-check) passed, takes a picture of one page and
+shows it in the task's *Overview*. Then it stops the app and the review starts.
+
+- The command runs as `sh -c` in the task's worktree, or in the task's folder if it has none, with the
+  same environment as the check and a free port in `PORT`. The app has to answer over HTTP on that port on
+  `localhost` and stay in the foreground: `pnpm dev --port $PORT`, for example. What it needs before that,
+  such as a build, can go in front of it: `pnpm build && pnpm preview --port $PORT`.
+- **Which page:** the agent names the one that shows its change. If it names none, it is `/`.
+- **Which browser:** Chrome, Chromium, Edge or Brave as installed on this machine, without a window and with an
+  empty profile, so no page is logged in. Without one of them there is no picture.
+- Kontor waits up to three minutes for an answer without a server error, and counts a build as part of it.
+
+The picture decides nothing: if the app does not start, the task says why, with the end of the app's
+output, and goes on. The task keeps its runner slot meanwhile, and cancelling it stops the app. Kontor
+keeps the newest picture of each task in its database until the task is deleted.
+
 ## Pipeline stage configuration
 
 Per-stage engine (spawner) and model are stored in the `pipeline_config` table and

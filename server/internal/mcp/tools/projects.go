@@ -23,10 +23,11 @@ type projectView struct {
 	Description      *string `json:"description,omitempty"`
 	Color            *string `json:"color,omitempty"`
 	DefaultSpawnerID *string `json:"defaultSpawnerId,omitempty"`
-	// HasSetupCommand and HasCheckCommand report presence, never the text: a setup
+	// The Has…Command fields report presence, never the text: a setup
 	// command routinely embeds registry tokens and list_projects only costs tasks:read.
 	HasSetupCommand bool   `json:"hasSetupCommand"`
 	HasCheckCommand bool   `json:"hasCheckCommand"`
+	HasStartCommand bool   `json:"hasStartCommand"`
 	FolderCount     int    `json:"folderCount"`
 	CreatedAt       string `json:"createdAt"`
 	UpdatedAt       string `json:"updatedAt"`
@@ -42,6 +43,7 @@ func toProjectView(p *ent.Project, folderCount int) projectView {
 		DefaultSpawnerID: p.DefaultSpawnerID,
 		HasSetupCommand:  p.SetupCommand != nil && *p.SetupCommand != "",
 		HasCheckCommand:  p.CheckCommand != nil && *p.CheckCommand != "",
+		HasStartCommand:  p.StartCommand != nil && *p.StartCommand != "",
 		FolderCount:      folderCount,
 		CreatedAt:        tsFmt(p.CreatedAt),
 		UpdatedAt:        tsFmt(p.UpdatedAt),
@@ -201,13 +203,13 @@ func registerCreateProject(registry mcp.ToolRegistry, d WriteDeps) {
 			if description != nil && !validation.IsValidProjectDescription(*description) {
 				return nil, mcp.Fail("create_project: " + validation.ProjectDescriptionLengthMessage)
 			}
-			// setupCommand and checkCommand are deliberately absent from this tool: each is an
+			// setupCommand, checkCommand and startCommand are deliberately absent from this tool: each is an
 			// RCE-equivalent sink (`sh -c` in the worktree, see
 			// serverapp/di_pipeline.go) that the HTTP writer gates behind an
 			// admin check. tasks:write is not admin, so the MCP path always
 			// creates a project without them — do not add them back for parity.
 			// Sending a key anyway is refused by rejectUnknownArgs above.
-			p, err := d.ProjectRepo.Create(ctx, name, slug, description, color, spawnerID, nil, nil, nil)
+			p, err := d.ProjectRepo.Create(ctx, name, slug, description, color, spawnerID, nil, nil, nil, nil)
 			if err != nil {
 				// Lost race against a concurrent create: the unique index, not the
 				// pre-check above, is the authoritative duplicate guard.

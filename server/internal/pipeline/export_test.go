@@ -214,3 +214,17 @@ const MaxPRRoundsForTest = maxPRRounds
 
 // RunProjectCheckForTest exposes runProjectCheck for testing.
 var RunProjectCheckForTest = runProjectCheck
+
+// RunTryOutForTest exposes runTryOut for testing.
+var RunTryOutForTest = runTryOut
+
+// PreviewPathForTest exposes previewPath for testing.
+var PreviewPathForTest = previewPath
+
+// FakePictureForTest replaces the browser until the test ends.
+func FakePictureForTest(t *testing.T, take func(url string) ([]byte, error)) {
+	oldFind, oldTake := findBrowser, takePicture
+	findBrowser = func() (string, error) { return "fake", nil }
+	takePicture = func(_ context.Context, _ string, _ []string, url string) ([]byte, error) { return take(url) }
+	t.Cleanup(func() { findBrowser, takePicture = oldFind, oldTake })
+}

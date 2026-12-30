@@ -327,6 +327,15 @@
     "consequences": "No schema change. Channels, webhooks, preview features and anything that needs a restart stay with the user. A session with a shell can still call the loopback HTTP API, which has no record; only its briefing forbids that. Own tiles and pages with code (N6) need more than this list."
   },
   {
+    "id": "ADR-0042",
+    "title": "Kontor starts a project's app after the implementation and shows a picture, which decides nothing",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "A user who comes back to a finished task saw a diff and the agent's words, not the result. The worktree is often gone by then.",
+    "decision": "One optional start command per project. After an implementation whose check passed, the server starts the app with a free port in PORT, takes one picture with the browser installed on the machine over a debugging pipe, and stops the app. The agent names the page in previewPath. The result belongs to the implementation run like the check, but it never sends work back or stops the task. The picture has its own table, one row per task.",
+    "consequences": "No browser is shipped, so a machine without Chrome, Chromium, Edge or Brave gets no picture. Apps that ignore PORT, need a login or run in the background are not covered. The app stays off after the picture; using it live needs a start on request."
+  },
+  {
     "id": "ADR-0043",
     "title": "A new mail or ticket creates a task in the backlog and never starts it",
     "status": "accepted",

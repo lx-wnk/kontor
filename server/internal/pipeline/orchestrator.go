@@ -868,13 +868,13 @@ func (o *PipelineOrchestrator) finalizeCompletedAsyncRuns(ctx context.Context, a
 			}
 			transition := o.decideCompletedTransition(ctx, task, fresh, result.Output)
 			if checksWork(fresh, transition) {
-				command, err := o.checkCommand(ctx, task)
+				check, start, err := o.projectCommands(ctx, task)
 				if err != nil {
-					slog.Error("orchestrator: reading the project's check command failed, trying again", "taskID", task.ID, "err", err)
+					slog.Error("orchestrator: reading the project's commands failed, trying again", "taskID", task.ID, "err", err)
 					continue
 				}
-				if command != "" {
-					o.startProjectCheck(ctx, task, fresh, command, transition, result.Output)
+				if check != "" || start != "" {
+					o.startProjectCheck(ctx, task, fresh, check, start, transition, result.Output)
 					continue
 				}
 			}

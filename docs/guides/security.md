@@ -68,7 +68,7 @@ which commands run on this machine or what an agent may do. Everyone else gets a
 | Settings | `PATCH /api/settings/{key}` and undoing a change of the Kontor session, except for `workspace.layout`, the arrangement of the pages, and the theme (`appearance.*`). A key is open to everyone only if its definition says `AnyUser` (`server/internal/settings/registry.go`) |
 | Grants | `POST /api/grants`, `DELETE /api/grants/{id}` |
 | Applications, plugins | Every write under `/api/applications` and `/api/plugins`, so also looking for new plugins (a request that Kontor passes on to a plugin, `/api/plugins/{id}/proxy/…`, is not one of them) |
-| A project's setup and check command | The fields `setupCommand` and `checkCommand` of `POST /api/projects` and `PATCH /api/projects/{id}`; the other fields stay open |
+| A project's setup, check and start command | The fields `setupCommand`, `checkCommand` and `startCommand` of `POST /api/projects` and `PATCH /api/projects/{id}`; the other fields stay open |
 | Update and restart | The `POST` routes under `/api/update`, `POST /api/admin/restart` |
 | Users | `GET /api/users`, `PATCH /api/users/{id}` |
 
@@ -225,6 +225,12 @@ for projects where you would run the tests of an agent's branch yourself.
 
 Like the setup command, only [an admin](#the-admin-role) can set it, and no MCP tool can. Its output goes into the prompt of the
 next agent, marked as untrusted data.
+
+A project's *Start command* follows the same rules: it starts the app the agent just changed, as you and
+without a sandbox, each time an implementation ends. A browser with an empty profile then opens one page of
+it. The agent chooses the page, but only a path of that app, not another address; what the page itself
+loads is up to the app. Whatever the picture shows is stored in Kontor's database. If Kontor
+runs as root, the browser runs without its own sandbox, because Chrome does not start as root otherwise.
 
 ### Text from outside
 

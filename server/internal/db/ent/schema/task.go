@@ -70,6 +70,7 @@ func (Task) Edges() []ent.Edge {
 		edge.To("permissions", TaskPermission.Type).Annotations(cascade),
 		edge.To("dependencies", TaskDependency.Type).Annotations(cascade),
 		edge.To("dependents", TaskDependency.Type).Annotations(cascade),
+		edge.To("screenshot", TaskScreenshot.Type).Unique().Annotations(cascade),
 	}
 }
 

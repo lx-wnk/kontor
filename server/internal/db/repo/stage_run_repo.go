@@ -79,6 +79,8 @@ type UpdateStageRunInput struct {
 	WaitReason *string
 	// CheckResult is what Kontor's own run of the project check gave.
 	CheckResult *projectcheck.Result
+	// TryResult is what starting the project's app gave.
+	TryResult *projectcheck.Result
 }
 
 type entStageRunRepo struct {
@@ -267,6 +269,9 @@ func (r *entStageRunRepo) Update(ctx context.Context, id string, in UpdateStageR
 	}
 	if in.CheckResult != nil {
 		q = q.SetCheckResult(in.CheckResult)
+	}
+	if in.TryResult != nil {
+		q = q.SetTryResult(in.TryResult)
 	}
 	sr, err := q.Save(ctx)
 	if err != nil {

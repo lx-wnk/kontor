@@ -525,6 +525,18 @@ func (f TaskScheduleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TaskScheduleMutation", m)
 }
 
+// The TaskScreenshotFunc type is an adapter to allow the use of ordinary
+// function as TaskScreenshot mutator.
+type TaskScreenshotFunc func(context.Context, *ent.TaskScreenshotMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TaskScreenshotFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TaskScreenshotMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TaskScreenshotMutation", m)
+}
+
 // The UserFunc type is an adapter to allow the use of ordinary
 // function as User mutator.
 type UserFunc func(context.Context, *ent.UserMutation) (ent.Value, error)

@@ -30,6 +30,7 @@ func (StageRun) Fields() []ent.Field {
 		field.JSON("output", map[string]any{}).Optional(),
 		// Written by Kontor only, unlike output, which holds what the agent claims.
 		field.JSON("check_result", &projectcheck.Result{}).Optional(),
+		field.JSON("try_result", &projectcheck.Result{}).Optional(),
 		field.Int("tokens_used").Default(0),
 		field.Int("cost_cents").Default(0),
 		field.Time("started_at").Optional().Nillable(),

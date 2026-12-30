@@ -40,6 +40,7 @@ All persistent data stays on your machine. No data is synced to a cloud service 
 | Table | What is stored |
 |---|---|
 | `tasks`, `stage_runs` | Task definitions, stage outputs (LLM-generated text), audit entries, status history |
+| `task_screenshots` | The newest picture of a task's running app, only for projects with a *Start command*. It shows whatever the app shows on that page. |
 | `permission_requests` | Tool permission requests from spawned stage agents |
 | `users` | GitHub user ID, login, and avatar URL (only when GitHub OAuth is configured) |
 | `api_keys` | SHA-256 hashes of bearer tokens — never the plaintext token |
@@ -84,7 +85,7 @@ Most persisted data has **no automatic expiry** — rows live until you delete t
 | Data | How to delete |
 |---|---|
 | `users` (account record) | `DELETE /api/me` — permanently removes the authenticated user's account (GDPR right-to-erasure; `server/internal/api/auth/handler.go`, `DeleteMe`). |
-| `tasks` + their `stage_runs`, `permission_requests` | `DELETE /api/tasks/{id}` — deletes the task and cascades its stage history. |
+| `tasks` + their `stage_runs`, `permission_requests`, `task_screenshots` | `DELETE /api/tasks/{id}` — deletes the task and cascades its stage history and its picture. |
 | `web_push_subscriptions` | Switch off *In this browser* under Settings › General › Notifications, which deletes the row of that browser, or delete the row. |
 | `audit_events`, `agent_cost_trends`, `agent_cost_days`, `response_owners` | **No API delete path.** Prune manually with a SQLite client (e.g. `DELETE FROM audit_events;`) or delete the entire database file at `KONTOR_DB_PATH` (default `~/.claude/kontor-tasks.db`, or `dashboard-tasks.db` on installations from before the rename). |
 | `memory_entries`, `memory_injections`, and memory spaces (`resource` rows) | **No delete path of any kind exists today**, not even the manual-prune kind above. `DELETE`/`PATCH /api/memory/entries/{id}` mark a row expired or superseded (see above) but never remove it, and there is no path at all for a memory space or an injection record. A future deletion path for a space must first refuse while any `memory_entries` still reference it — `memory_entry.space_id` is a loose string with no foreign key, so deleting the space row out from under existing entries would silently orphan them instead of failing loudly (`CreateSpace`'s own comment in `memory_repo.go` records this constraint). Until such a path exists, the only way to remove memory content is to delete the entire database file, which erases everything else in it too. |

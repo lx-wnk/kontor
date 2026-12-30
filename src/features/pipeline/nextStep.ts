@@ -84,6 +84,8 @@ export function nextStepOf(task: PipelineTask, ctx: StepContext): NextStep {
     return { tone: 'idle', headline: cause.label, detail: 'It starts by itself after that.', buttons: [] }
   if (status === 'running' && task.checkRunning)
     return { tone: 'running', headline: 'Kontor runs the project check', detail: 'The agent is done. The review starts once the check passes.', buttons: [] }
+  if (status === 'running' && task.tryRunning)
+    return { tone: 'running', headline: 'Kontor starts the app', detail: 'The agent is done. The review starts once there is a picture, or none can be taken.', buttons: [] }
   if (status === 'running')
     return { tone: 'running', headline: `${stage} is running`, detail: 'Nothing to do right now.', buttons: session }
   if (status === 'pending')

@@ -134,6 +134,12 @@ func (_c *StageRunCreate) SetCheckResult(v *projectcheck.Result) *StageRunCreate
 	return _c
 }
 
+// SetTryResult sets the "try_result" field.
+func (_c *StageRunCreate) SetTryResult(v *projectcheck.Result) *StageRunCreate {
+	_c.mutation.SetTryResult(v)
+	return _c
+}
+
 // SetTokensUsed sets the "tokens_used" field.
 func (_c *StageRunCreate) SetTokensUsed(v int) *StageRunCreate {
 	_c.mutation.SetTokensUsed(v)
@@ -483,6 +489,10 @@ func (_c *StageRunCreate) createSpec() (*StageRun, *sqlgraph.CreateSpec) {
 		_spec.SetField(stagerun.FieldCheckResult, field.TypeJSON, value)
 		_node.CheckResult = value
 	}
+	if value, ok := _c.mutation.TryResult(); ok {
+		_spec.SetField(stagerun.FieldTryResult, field.TypeJSON, value)
+		_node.TryResult = value
+	}
 	if value, ok := _c.mutation.TokensUsed(); ok {
 		_spec.SetField(stagerun.FieldTokensUsed, field.TypeInt, value)
 		_node.TokensUsed = value
@@ -765,6 +775,24 @@ func (u *StageRunUpsert) UpdateCheckResult() *StageRunUpsert {
 // ClearCheckResult clears the value of the "check_result" field.
 func (u *StageRunUpsert) ClearCheckResult() *StageRunUpsert {
 	u.SetNull(stagerun.FieldCheckResult)
+	return u
+}
+
+// SetTryResult sets the "try_result" field.
+func (u *StageRunUpsert) SetTryResult(v *projectcheck.Result) *StageRunUpsert {
+	u.Set(stagerun.FieldTryResult, v)
+	return u
+}
+
+// UpdateTryResult sets the "try_result" field to the value that was provided on create.
+func (u *StageRunUpsert) UpdateTryResult() *StageRunUpsert {
+	u.SetExcluded(stagerun.FieldTryResult)
+	return u
+}
+
+// ClearTryResult clears the value of the "try_result" field.
+func (u *StageRunUpsert) ClearTryResult() *StageRunUpsert {
+	u.SetNull(stagerun.FieldTryResult)
 	return u
 }
 
@@ -1181,6 +1209,27 @@ func (u *StageRunUpsertOne) UpdateCheckResult() *StageRunUpsertOne {
 func (u *StageRunUpsertOne) ClearCheckResult() *StageRunUpsertOne {
 	return u.Update(func(s *StageRunUpsert) {
 		s.ClearCheckResult()
+	})
+}
+
+// SetTryResult sets the "try_result" field.
+func (u *StageRunUpsertOne) SetTryResult(v *projectcheck.Result) *StageRunUpsertOne {
+	return u.Update(func(s *StageRunUpsert) {
+		s.SetTryResult(v)
+	})
+}
+
+// UpdateTryResult sets the "try_result" field to the value that was provided on create.
+func (u *StageRunUpsertOne) UpdateTryResult() *StageRunUpsertOne {
+	return u.Update(func(s *StageRunUpsert) {
+		s.UpdateTryResult()
+	})
+}
+
+// ClearTryResult clears the value of the "try_result" field.
+func (u *StageRunUpsertOne) ClearTryResult() *StageRunUpsertOne {
+	return u.Update(func(s *StageRunUpsert) {
+		s.ClearTryResult()
 	})
 }
 
@@ -1794,6 +1843,27 @@ func (u *StageRunUpsertBulk) UpdateCheckResult() *StageRunUpsertBulk {
 func (u *StageRunUpsertBulk) ClearCheckResult() *StageRunUpsertBulk {
 	return u.Update(func(s *StageRunUpsert) {
 		s.ClearCheckResult()
+	})
+}
+
+// SetTryResult sets the "try_result" field.
+func (u *StageRunUpsertBulk) SetTryResult(v *projectcheck.Result) *StageRunUpsertBulk {
+	return u.Update(func(s *StageRunUpsert) {
+		s.SetTryResult(v)
+	})
+}
+
+// UpdateTryResult sets the "try_result" field to the value that was provided on create.
+func (u *StageRunUpsertBulk) UpdateTryResult() *StageRunUpsertBulk {
+	return u.Update(func(s *StageRunUpsert) {
+		s.UpdateTryResult()
+	})
+}
+
+// ClearTryResult clears the value of the "try_result" field.
+func (u *StageRunUpsertBulk) ClearTryResult() *StageRunUpsertBulk {
+	return u.Update(func(s *StageRunUpsert) {
+		s.ClearTryResult()
 	})
 }
 
