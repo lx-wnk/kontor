@@ -178,10 +178,12 @@ func (r *entStageRunRepo) GetByTaskStageIteration(ctx context.Context, taskID, s
 	return sr, nil
 }
 
+// ListForTask returns the runs in the order they started. Stages count their
+// iterations separately, so sorting by iteration would mix them up.
 func (r *entStageRunRepo) ListForTask(ctx context.Context, taskID string) ([]*ent.StageRun, error) {
 	runs, err := r.client.StageRun.Query().
 		Where(stagerun.TaskID(taskID)).
-		Order(stagerun.ByIteration()).
+		Order(stagerun.ByCreatedAt()).
 		All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("stagerun.ListForTask: %w", err)
@@ -363,7 +365,7 @@ func (r *entStageRunRepo) ListStageRunsByTaskIDs(ctx context.Context, taskIDs []
 	}
 	runs, err := r.client.StageRun.Query().
 		Where(stagerun.TaskIDIn(taskIDs...)).
-		Order(stagerun.ByIteration()).
+		Order(stagerun.ByCreatedAt()).
 		All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("stagerun.ListStageRunsByTaskIDs: %w", err)

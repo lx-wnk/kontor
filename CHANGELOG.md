@@ -44,6 +44,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - With a login, nobody could set a project's setup command; an admin can now.
 - A changed `plugin.json` of an installed plugin stays on offer as an update until you press *Update*; a restart used to take the new version over without running the plugin's update hook.
 - Enabling a plugin checks its manifest the way a start does, so a plugin the next start would refuse is no longer started.
+- The runs of a task are listed in the order they started. After a failed project check, *Overview* named the repeated implementation as the latest run of a finished task.
+- The plugin settings name the variable `KONTOR_PLUGIN_DIR`; they still showed its old name.
 
 ## [Unreleased]
 
