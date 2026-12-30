@@ -18,14 +18,18 @@ jobs:
   tag:
     name: Tag a new version
     # A pull request from a fork's `main` matches the branch filter above too.
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    # Red CI comes in as well: release-tag.sh decides, and fails when it holds a
+    # release back. A cancelled run was replaced by a newer push, which gets its own.
+    if: github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: write # starts release.yml
+      actions: write # starts release.yml, reads the CI jobs
     env:
       GH_TOKEN: ${{ github.token }}
       SHA: ${{ github.event.workflow_run.head_sha }}
+      CI_RUN_ID: ${{ github.event.workflow_run.id }}
+      CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
     steps:
       - uses: actions/checkout@v7
         with:

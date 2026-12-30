@@ -178,7 +178,8 @@ Two single sources feed CI, so neither has to be edited per module:
    the full `CHANGELOG.md` (GitHub caps a release body at 125000 characters).
 2. Merge that change to `main`. **The merge is the release:** once CI is green on `main`,
    `.github/workflows/tag.yml` tags the commit with the version in `package.json` and
-   starts the release. It does nothing while that version already has a tag.
+   starts the release. It does nothing while that version already has a tag. A macOS job that
+   got no runner does not hold the release back; any other red job fails the **Tag** workflow.
 3. `.github/workflows/release.yml` runs `scripts/release-notes.sh` first and stops
    when the tag has no section, then GoReleaser builds the archives,
    `checksums.txt` and the Docker image. Running dashboards see
