@@ -37,7 +37,7 @@ import { useUsage } from './composables/useUsage'
 import { useUser } from './composables/useUser'
 import { pageIdOf, resolveView, useViewState } from './composables/useViewState'
 import { agentOutcome, markOutcomeSeen, markSeen, NeedsYouQueue, rankNextThings, useAttentionMarks, useNeedsYouTriage, visibleNextThings } from './features/mission'
-import { offerHooksUpdate, useUpdate } from './features/settings'
+import { offerHooksUpdate, useSettingChanges, useUpdate } from './features/settings'
 import { failedWidgets, HUB_WIDGET, useWorkspace, watchExternalChanges, ZENTRALE_PAGE_ID } from './features/workspace'
 import { isOwnWindow } from './utils/desktopShell'
 import { formatCost } from './utils/format'
@@ -181,6 +181,7 @@ watch(loaded, (isLoaded) => {
     void startPairing()
     startAgents()
     startMarks()
+    useSettingChanges().start()
     startTasks()
     startTodayCost()
     void offerHooksUpdate()

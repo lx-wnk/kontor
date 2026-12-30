@@ -8,6 +8,7 @@ import SettingsGroup from './SettingsGroup.vue'
 
 const emit = defineEmits<{ close: [], goto: [group: string] }>()
 const NotificationSettings = defineAsyncComponent(() => import('../components/NotificationSettings.vue'))
+const SettingChanges = defineAsyncComponent(() => import('../components/SettingChanges.vue'))
 const UpdateSettings = defineAsyncComponent(() => import('../components/UpdateSettings.vue'))
 
 const { preference, theme, palette, setTheme, setPalette } = useTheme()
@@ -70,6 +71,10 @@ function runSetup() {
 
   <SettingsGroup title="Updates">
     <UpdateSettings />
+  </SettingsGroup>
+
+  <SettingsGroup title="Session changes">
+    <SettingChanges />
   </SettingsGroup>
 
   <SettingsGroup title="Setup">

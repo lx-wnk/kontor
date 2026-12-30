@@ -271,5 +271,14 @@
     "context": "The Zentrale should show the day's appointments from iCloud, Google, Outlook and others. The macOS calendar already holds most of them, but only the desktop app can read it, and it may lose Microsoft 365 when Microsoft shuts down EWS.",
     "decision": "Two read-only sources: EventKit in the desktop app, and iCal links in every installation. OAuth with Microsoft and Google was rejected for now: both need a registered app and often the consent of an IT department. Appointments are never stored, and agents get no tool for them, because an invitation is text from outside. The links are one secret setting, not rows of their own.",
     "consequences": "Outlook works only where publishing is allowed, and a link can lag hours behind. Writing or answering invitations needs a provider API or EventKit. Access for agents has to come with connection limits like those of mail."
+  },
+  {
+    "id": "ADR-0036",
+    "title": "The Kontor session changes only settings marked adjustable, and every change can be undone",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Users should be able to have Kontor adapted by asking the Kontor session. That session runs in auto mode, so no write waits for an approval, and what it reads can carry instructions of others.",
+    "decision": "A setting has to be marked Adjustable in the registry: layout, theme, notification events, usage bar budgets. Three MCP tools under settings:* scopes that only the Kontor session holds. The old value is stored before the change, in one app_setting row with the last 50 changes, and undoing is a recorded change too. The theme became a server setting that is empty by default, so a browser keeps its own choice until the session sets one.",
+    "consequences": "No schema change. Channels, webhooks, preview features and anything that needs a restart stay with the user. A session with a shell can still call the loopback HTTP API, which has no record; only its briefing forbids that. Own tiles and pages with code (N6) need more than this list."
   }
 ]

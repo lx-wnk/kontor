@@ -177,3 +177,40 @@ func TestPatch_ValidationErrorMessageInResponse(t *testing.T) {
 	assert.Contains(t, body["error"], "bad-root")
 	assert.Contains(t, body["error"], "not found")
 }
+
+func TestSettingsAPI_ChangesAreListedAnnouncedAndUndone(t *testing.T) {
+	svc := settingssvc.New(&memRepo{m: map[string]string{}}, nil)
+	h := settingsapi.NewHandler(svc)
+	r := chi.NewRouter()
+	h.MountRead(r)
+	h.MountWrite(r)
+	events := h.Topic().Source.Subscribe()
+	do := func(method, path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+		return rec
+	}
+
+	assert.JSONEq(t, `[]`, do(http.MethodGet, "/api/settings/changes").Body.String())
+
+	_, err := h.Changes().Set(t.Context(), settingssvc.LayoutKey, settingssvc.DefaultLayout)
+	require.NoError(t, err)
+	assert.NotContains(t, string(<-events), "live-work", "a layout is not sent along")
+	ch, err := h.Changes().Set(t.Context(), "appearance.mode", "dark")
+	require.NoError(t, err)
+	frame := string(<-events)
+	assert.Contains(t, frame, `"type":"setting_changed"`)
+	assert.Contains(t, frame, `"after":"dark"`)
+
+	assert.Equal(t, http.StatusNotFound, do(http.MethodPost, "/api/settings/changes/nope/undo").Code)
+	assert.Equal(t, http.StatusNoContent, do(http.MethodPost, "/api/settings/changes/"+ch.ID+"/undo").Code)
+	assert.Empty(t, svc.String("appearance.mode"))
+	assert.Contains(t, string(<-events), `"undoes":"`+ch.ID+`"`)
+
+	var list []map[string]any
+	require.NoError(t, json.Unmarshal(do(http.MethodGet, "/api/settings/changes").Body.Bytes(), &list))
+	require.Len(t, list, 3)
+	assert.Equal(t, "you", list[0]["by"])
+	assert.Equal(t, "undone", list[1]["state"])
+	assert.Empty(t, list[2]["after"])
+}

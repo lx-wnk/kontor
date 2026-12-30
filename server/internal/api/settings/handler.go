@@ -5,30 +5,55 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/lx-wnk/kontor/server/internal/apierr"
 	"github.com/lx-wnk/kontor/server/internal/secretbox"
 	settingssvc "github.com/lx-wnk/kontor/server/internal/settings"
+	"github.com/lx-wnk/kontor/server/internal/sse"
 )
 
 // Handler serves the DB-backed settings registry.
-type Handler struct{ svc *settingssvc.Service }
+type Handler struct {
+	svc         *settingssvc.Service
+	changes     *settingssvc.Changes
+	broadcaster *sse.TypedBroadcaster[sse.SettingsEvent]
+}
 
 // NewHandler builds the settings Handler.
-func NewHandler(svc *settingssvc.Service) *Handler { return &Handler{svc: svc} }
+func NewHandler(svc *settingssvc.Service) *Handler {
+	b := sse.NewTypedBroadcaster[sse.SettingsEvent](sse.NewBroadcaster())
+	return &Handler{
+		svc:         svc,
+		broadcaster: b,
+		changes: settingssvc.NewChanges(svc, func(c settingssvc.Change) {
+			b.Broadcast(sse.SettingsEvent{Type: sse.SettingChanged, Change: newChangeView(c)})
+		}),
+	}
+}
+
+// Changes is what the MCP tools change settings through, so that every browser hears of it.
+func (h *Handler) Changes() *settingssvc.Changes { return h.changes }
+
+// Topic puts changed settings on the combined stream.
+func (h *Handler) Topic() sse.Topic {
+	return sse.Topic{Name: sse.TopicSettings, Source: h.broadcaster}
+}
 
 // MountRead registers the read-only settings route on r.
 func (h *Handler) MountRead(r chi.Router) {
 	r.Get("/api/settings", apierr.ErrorMiddleware(h.list))
+	r.Get("/api/settings/changes", apierr.ErrorMiddleware(h.listChanges))
 }
 
-// MountWrite registers PATCH /api/settings/{key}: mounted in the protected
+// MountWrite registers PATCH /api/settings/{key} and the undo route: mounted in the protected
 // group (loopback host, same-origin for mutations, session auth unless
 // bypassed), no admin gate.
 func (h *Handler) MountWrite(r chi.Router) {
 	r.Patch("/api/settings/{key}", apierr.ErrorMiddleware(h.patch))
+	r.Post("/api/settings/changes/{id}/undo", apierr.ErrorMiddleware(h.undoChange))
 }
 
 type settingView struct {
@@ -94,4 +119,53 @@ func (h *Handler) patch(w http.ResponseWriter, r *http.Request) error {
 		"value":   respValue,
 		"applied": string(h.svc.ApplyOf(key)),
 	})
+}
+
+// changeView is SettingChange in src/features/settings/composables/useSettingChanges.ts.
+type changeView struct {
+	ID     string `json:"id"`
+	Key    string `json:"key"`
+	Before string `json:"before"`
+	After  string `json:"after"`
+	By     string `json:"by"`
+	At     string `json:"at"`
+	Undoes string `json:"undoes,omitempty"`
+	State  string `json:"state"`
+}
+
+func newChangeView(c settingssvc.Change) changeView {
+	v := changeView{ID: c.ID, Key: c.Key, Before: c.Before, After: c.After, By: c.By, At: c.At.Format(time.RFC3339Nano), Undoes: c.Undoes, State: c.State}
+	if c.Key == settingssvc.LayoutKey {
+		v.Before, v.After = "", "" // kilobytes of JSON nobody reads
+	}
+	return v
+}
+
+func (h *Handler) listChanges(w http.ResponseWriter, r *http.Request) error {
+	list, err := h.changes.List(r.Context())
+	if err != nil {
+		return err
+	}
+	out := make([]changeView, len(list))
+	for i, c := range list {
+		out[i] = newChangeView(c)
+	}
+	apierr.WriteJSON(w, http.StatusOK, out)
+	return nil
+}
+
+// undoChange answers 204 also when the setting already had the value from before.
+func (h *Handler) undoChange(w http.ResponseWriter, r *http.Request) error {
+	_, err := h.changes.Undo(r.Context(), chi.URLParam(r, "id"), settingssvc.ByUser)
+	var verr *settingssvc.ValidationError
+	switch {
+	case errors.Is(err, settingssvc.ErrChangeNotFound):
+		return apierr.NewAppError(http.StatusNotFound, "This change is no longer in the list.")
+	case errors.As(err, &verr):
+		return apierr.NewAppError(http.StatusBadRequest, verr.Error())
+	case err != nil:
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
 }

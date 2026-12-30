@@ -12,6 +12,11 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
     label: 'Preview features',
     help: 'Turns on features that may change or go away.',
   },
+  'appearance.mode': { label: 'Mode', help: 'Dark, light, or as your operating system.' },
+  'appearance.palette': { label: 'Palette', help: 'The colours of the interface.' },
+  'workspace.layout': { label: 'Pages and tiles', help: 'The Ops board and your own pages.' },
+  'usage.budget.session': { label: 'Token budget for 5 hours', help: 'What the usage bar is measured against. It stops nothing.' },
+  'usage.budget.weekly': { label: 'Token budget for 7 days', help: 'What the usage bar is measured against. It stops nothing.' },
   'updates.check': {
     label: 'Check for updates',
     help: 'Asks GitHub once a day whether a new Kontor release exists. GitHub sees your IP address and Kontor version.',
