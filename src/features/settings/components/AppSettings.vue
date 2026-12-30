@@ -217,7 +217,7 @@ watch(savedCount, () => {
               :step="item.type === 'float' ? 'any' : '1'"
               :aria-label="ariaLabelOf(item)"
               :disabled="saving === item.key"
-              class="w-44 shrink-0 bg-card border border-line rounded px-2 py-1 text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+              class="k-input w-44 shrink-0"
               @change="onValue(item, $event)"
             >
             <input
@@ -226,7 +226,7 @@ watch(savedCount, () => {
               :value="item.value"
               :aria-label="ariaLabelOf(item)"
               :disabled="saving === item.key"
-              class="w-44 shrink-0 bg-card border border-line rounded px-2 py-1 text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+              class="k-input w-44 shrink-0"
               @change="onValue(item, $event)"
             >
           </li>

@@ -304,7 +304,7 @@ async function handleExpire(id: string) {
           data-testid="memory-scope-ref"
           type="text"
           placeholder="scope ref, e.g. /home/me/project"
-          class="w-72 bg-card border border-line rounded px-2.5 py-1 text-xs text-fg font-mono focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+          class="k-input k-input--mono w-72"
           @change="onScopeRefChange"
         >
       </template>

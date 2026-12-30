@@ -630,7 +630,7 @@ async function handleSetDefault(id: string) {
               <input
                 v-model="row.key"
                 type="text"
-                class="flex-1 bg-card border border-line rounded px-2 py-1 text-xs font-mono text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+                class="k-input k-input--mono flex-1"
                 placeholder="KEY"
                 :aria-label="`Environment variable name ${row._k}`"
               >
@@ -638,7 +638,7 @@ async function handleSetDefault(id: string) {
               <input
                 v-model="row.value"
                 type="text"
-                class="flex-[2] bg-card border border-line rounded px-2 py-1 text-xs font-mono text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+                class="k-input k-input--mono flex-[2]"
                 placeholder="value"
                 :aria-label="`Environment variable value ${row._k}`"
               >

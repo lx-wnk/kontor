@@ -283,8 +283,8 @@ async function runIndex() {
             data-testid="obsidian-vaultroot"
             type="text"
             placeholder="claude-memory"
-            class="w-full bg-card border rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
-            :class="vaultRootError ? 'border-danger-text' : 'border-line'"
+            class="k-input"
+            :aria-invalid="vaultRootError ? 'true' : undefined"
             @input="vaultRootError = null"
           >
           <p v-if="vaultRootError" data-testid="obsidian-vaultroot-error" class="mt-1 text-xs text-danger-text">
