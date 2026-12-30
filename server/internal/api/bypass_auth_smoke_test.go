@@ -92,6 +92,11 @@ func (noopOrchestrator) EffectiveStageModel(_ context.Context, _ string) string 
 // JWT middleware is skipped (DASHBOARD_AUTH=none).
 func buildBypassRouter(t *testing.T) http.Handler {
 	t.Helper()
+	return NewRouter(bypassRouterDeps(t))
+}
+
+func bypassRouterDeps(t *testing.T) RouterDeps {
+	t.Helper()
 	bundle, err := db.Open(":memory:")
 	if err != nil {
 		t.Fatalf("open in-memory db: %v", err)
@@ -245,7 +250,7 @@ func buildBypassRouter(t *testing.T) http.Handler {
 		nil, // no broadcaster
 	)
 
-	return NewRouter(deps)
+	return deps
 }
 
 type stubCloudCLI struct{}

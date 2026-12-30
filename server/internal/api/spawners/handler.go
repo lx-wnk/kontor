@@ -66,8 +66,8 @@ func (h *Handler) Stream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Mount registers all spawner routes on r. Caller must wrap r with
-// RequireAuth + RequireAdminOrBypass — spawner CRUD is RCE-equivalent.
+// Mount registers all spawner routes on r. Caller must wrap r with RequireAuth
+// and auth.RequireAdminForWrites — spawner CRUD is RCE-equivalent.
 func (h *Handler) Mount(r chi.Router) {
 	r.Get("/api/spawners", apierr.ErrorMiddleware(h.List))
 	r.Post("/api/spawners", apierr.ErrorMiddleware(h.Create))

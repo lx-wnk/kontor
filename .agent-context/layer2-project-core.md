@@ -85,6 +85,7 @@
 | Cloud session ID / URL rule (Go) | `server/internal/cloud/sessionref.go` | `sessionIDPattern`, `ParseSessionRef`, `SessionURL` |
 | Cloud account readiness (Go; the client reads the server's `ready`) | `server/internal/cloud/runner.go` | `AuthStatus.CloudReady` |
 | Bootstrap config, database path, `KONTOR_`/`DASHBOARD_` env lookup (Go) | `server/internal/config/config.go` | `Read` (server and CLI resolve the same paths), `Load`, `LookupEnv` — never `os.Getenv("DASHBOARD_…")` |
+| Who is an admin, and the gate for admin routes (Go) | `server/internal/auth/admin.go`, `server/internal/db/repo/user_repo.go` | `NewAdminCheck` (the only rule, also without a login), `RequireAdmin`, `RequireAdminForWrites`, mounted in `router.go`; `EnsureAdmin`, `SetAdmin`; a setting every user may change: `AnyUser` in `settings/registry.go` |
 | Env variable name rule (Go) | `server/internal/envsec/envsec.go` | `IsValidName` — every spawner env key is checked with it on save and at spawn |
 | Cloud CLI child env allow-list + timeouts (Go) | `server/internal/cloud/runner.go` | `childEnvKeys`, `childEnvLocalePrefix`, `DefaultSendTimeout`, `DefaultAuthTimeout`, `DefaultStartTimeout` |
 | Cloud session start rules (Go) | `server/internal/api/cloudsessions/handler.go` | `validateDescription`, `startTitle`, `maxDescriptionBytes`, `maxStartTitleRunes` |

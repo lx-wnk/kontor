@@ -271,5 +271,14 @@
     "context": "The Zentrale should show the day's appointments from iCloud, Google, Outlook and others. The macOS calendar already holds most of them, but only the desktop app can read it, and it may lose Microsoft 365 when Microsoft shuts down EWS.",
     "decision": "Two read-only sources: EventKit in the desktop app, and iCal links in every installation. OAuth with Microsoft and Google was rejected for now: both need a registered app and often the consent of an IT department. Appointments are never stored, and agents get no tool for them, because an invitation is text from outside. The links are one secret setting, not rows of their own.",
     "consequences": "Outlook works only where publishing is allowed, and a link can lag hours behind. Writing or answering invitations needs a provider API or EventKit. Access for agents has to come with connection limits like those of mail."
+  },
+  {
+    "id": "ADR-0036",
+    "title": "The admin role gates what runs here and what agents may do, and only with a login",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Nothing granted is_admin, so its gate had been removed and every signed-in user could write spawners, settings and grants (#427).",
+    "decision": "The oldest user is appointed when nobody holds the role, at start and at sign-in; admins and the CLI change it later. The role is read from the database per request. Reads stay open. Settings are closed per key unless the definition says AnyUser. With auth.mode=none the single local user counts as admin: denying would lock a default installation out of its own settings.",
+    "consequences": "Under auth.mode=none there is still no boundary between Kontor and another local process. With a login the role guards against mistakes and curiosity, not against a user who starts an agent with Bash."
   }
 ]

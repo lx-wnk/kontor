@@ -12,6 +12,18 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ## [0.5.0] - unreleased
 
+### Added
+
+- **Admin role for installations with a login.** The first person to sign in is the admin (on an existing installation, the oldest account) and can give others the role in Settings › Access › Users or with `kontor users grant-admin <login>`. Without a login nothing changes. See [the admin role](docs/guides/security.md#the-admin-role).
+
+### Changed
+
+- **With a login, only an admin can change** spawners, grants, applications, plugins and settings, install an update or restart the server. Until now every signed-in user could. The arrangement of the pages (`workspace.layout`) stays open to everyone (#427).
+
+### Fixed
+
+- With a login, nobody could set a project's setup command; an admin can now.
+
 ## [Unreleased]
 
 **Before you update from 0.3.0 or an earlier release candidate:** schedules that ran once and then stayed silent start running again and use tokens, so disable the ones you no longer want. Budgets you set now really stop a task. If you copied `.env.dist` to `.env`, Kontor switches to the database in your home directory; the log names the old one. *Needs you* lists old failed and held tasks once. Costs and token figures drop, because they were counted too high.

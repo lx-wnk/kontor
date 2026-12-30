@@ -1145,6 +1145,11 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	var apiKeyRepo repo.ApiKeyRepo
 	if entClient != nil {
 		userRepo = repo.NewUserRepo(entClient)
+		// Someone who signed in before the role existed must not have to sign in
+		// again to reach the settings.
+		if err := userRepo.EnsureAdmin(ctx); err != nil {
+			slog.Warn("no admin could be appointed; the next sign-in tries again", "error", err)
+		}
 		apiKeyRepo = repo.NewApiKeyRepo(entClient)
 	}
 	var remotesHandler *remotes.Handler
