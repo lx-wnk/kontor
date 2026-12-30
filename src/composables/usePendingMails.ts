@@ -5,6 +5,14 @@ import { errorMessage } from '@/utils/errorMessage'
 import { postDecision, usePairing } from './usePairing'
 import { toast } from './useToast'
 
+export interface MailAttachment {
+  filename: string
+  contentType: string
+  size: number
+  /** A picture inside the formatted text. */
+  inline?: boolean
+}
+
 /** Hand-kept parity with `mailViewDTO` in server/internal/api/outboundmail/handler.go. */
 export interface PendingMail {
   id: string
@@ -13,7 +21,8 @@ export interface PendingMail {
   application: string
   draftRef: { account?: string, folder?: string }
   status: 'pending' | 'approved' | 'sent' | 'failed' | 'changed' | 'rejected' | 'expired'
-  content: { from?: string, to?: string, cc?: string, bcc?: string, accountBcc?: string, replyTo?: string, subject?: string, text?: string, html?: string }
+  /** `thread` is there only for a reply: a sentence that says whether it stays in its thread. */
+  content: { from?: string, to?: string, cc?: string, bcc?: string, accountBcc?: string, replyTo?: string, subject?: string, text?: string, html?: string, thread?: string, attachments?: MailAttachment[] }
   /** Characters that show as nothing are written out as \u{…}. */
   hidden?: boolean
   requestedAt: string

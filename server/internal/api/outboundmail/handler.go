@@ -11,7 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mime"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -65,6 +67,7 @@ func (h *Handler) MountIngress(r chi.Router) {
 func (h *Handler) Mount(r chi.Router) {
 	r.Get("/api/outbound-mail", apierr.ErrorMiddleware(h.list))
 	r.Get("/api/outbound-mail/{id}", apierr.ErrorMiddleware(h.get))
+	r.Get("/api/outbound-mail/{id}/attachments/{index}", apierr.ErrorMiddleware(h.attachment))
 }
 
 // MountDecisions registers the routes that send or refuse a mail. The caller
@@ -107,7 +110,7 @@ func (h *Handler) request(w http.ResponseWriter, r *http.Request) error {
 	mail, err := h.service.RequestSend(r.Context(), sr.TaskID, body.StageRunID, body.Application, body.DraftRef)
 	if err != nil {
 		switch {
-		case errors.Is(err, mailapproval.ErrAttachmentsNotSupported), errors.Is(err, mailapproval.ErrDraftUnusable):
+		case errors.Is(err, mailapproval.ErrDraftUnusable):
 			return apierr.NewAppError(http.StatusUnprocessableEntity, err.Error())
 		case errors.Is(err, mailapproval.ErrDraftUnreadable):
 			slog.WarnContext(r.Context(), "request_send: draft not read", "stageRunId", body.StageRunID, "err", err)
@@ -157,6 +160,31 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) error {
 	}
 	apierr.WriteJSON(w, http.StatusOK, h.view(r.Context(), row))
 	return nil
+}
+
+// attachment hands out a file an agent chose, so the browser may only save it.
+func (h *Handler) attachment(w http.ResponseWriter, r *http.Request) error {
+	index, err := strconv.Atoi(chi.URLParam(r, "index"))
+	if err != nil {
+		return apierr.ErrNotFound
+	}
+	name, data, err := h.service.Attachment(r.Context(), chi.URLParam(r, "id"), index)
+	switch {
+	case ent.IsNotFound(err), errors.Is(err, mailapproval.ErrAttachmentGone):
+		return apierr.NewAppError(http.StatusNotFound, mailapproval.ErrAttachmentGone.Error())
+	case errors.Is(err, mailapproval.ErrDraftUnreadable), errors.Is(err, mailapproval.ErrDraftUnusable):
+		slog.WarnContext(r.Context(), "outbound-mail: attachment not read", "err", err)
+		return apierr.NewAppError(http.StatusBadGateway, "the mail server did not hand out the attachment")
+	case err != nil:
+		return fmt.Errorf("attachment: %w", err)
+	}
+	name, _ = sanitize.Reveal(name, false)
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+	_, err = w.Write(data) // #nosec G705 -- saved as a file, never rendered: attachment, octet-stream, nosniff
+	return err
 }
 
 func (h *Handler) approve(w http.ResponseWriter, r *http.Request) error {
@@ -266,6 +294,18 @@ func reveal(fields map[string]any) (map[string]any, bool) {
 			}
 			shown, found := sanitize.Reveal(text, body)
 			value, hidden = shown, hidden || found
+		}
+		if list, ok := value.([]any); ok {
+			shown := make([]any, len(list))
+			for i, item := range list {
+				shown[i] = item
+				if fields, ok := item.(map[string]any); ok {
+					var found bool
+					shown[i], found = reveal(fields)
+					hidden = hidden || found
+				}
+			}
+			value = shown
 		}
 		out[key] = value
 	}

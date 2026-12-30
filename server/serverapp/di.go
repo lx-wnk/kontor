@@ -750,7 +750,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 			Secrets:  repo.NewApplicationSecretRepo(entClient, box),
 			Tasks:    repo.NewTaskRepo(entClient),
 			Audit:    repo.NewAuditEventRepo(entClient),
-			Tools:    apiapplications.StdioToolCaller{},
+			Open:     mailapproval.OpenStdio,
 			HomeRoot: appHomeRoot(),
 		})
 	}

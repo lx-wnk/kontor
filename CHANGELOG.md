@@ -16,6 +16,8 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 - **Give a single task a mailbox.** *New task* and a task's *Details* have an **Applications** list, as routines do. Only a paired browser or a login can change it, never an agent. An application attached to an open task cannot be removed.
 - **Admin role for installations with a login.** The first person to sign in is the admin (on an existing installation, the oldest account) and can give others the role in Settings › Access › Users or with `kontor users grant-admin <login>`. Without a login nothing changes. See [the admin role](docs/guides/security.md#the-admin-role).
+- **Approve mails with attachments.** The approval lists each attachment with its type and size, and a click on its name saves it so you can look at it first. Kontor compares the content again before sending and sends nothing if it changed. Up to 25 MB per mail.
+- **A reply stays in its mail thread** when it goes to the sender of the original mail and keeps its subject; with `imap-mcp-server` 2.4.0 it may also have Cc. The approval says so, or gives the reason why a reply goes out as a new mail. See [Approving an agent's mail](docs/guides/mcp.md#approving-an-agents-mail).
 
 ### Changed
 
