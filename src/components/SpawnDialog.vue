@@ -276,7 +276,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <AppModal :open="open" width="560px" @close="emit('close')">
+  <AppModal :open="open" width="560px" labelled-by="spawn-title" @close="emit('close')">
     <AppModalHeader id="spawn-title" title="New Agent" @close="emit('close')" />
 
     <form class="flex-1 min-h-0 overflow-y-auto p-5" @submit.prevent>
@@ -371,7 +371,7 @@ onUnmounted(() => {
       <div
         v-if="dangerousMode"
         data-testid="bypass-warning"
-        class="bg-yellow-50/50 dark:bg-yellow-950/20 border border-yellow-300/60 dark:border-yellow-700/40 rounded p-2 px-3 text-xs leading-relaxed text-yellow-600 dark:text-yellow-400 mb-3"
+        class="bg-warning-soft border border-warning-line rounded p-2 px-3 text-xs leading-relaxed text-warning-text mb-3"
       >
         The agent will execute all tool calls without asking for confirmation. This includes file writes, deletions, git operations, and shell commands. Only use this in isolated environments or with trusted prompts.
       </div>
@@ -380,7 +380,7 @@ onUnmounted(() => {
         Click "Spawn Agent" again to confirm.
       </div>
 
-      <p v-if="spawnStatusMsg" class="text-xs text-green-600 dark:text-green-400 mt-1 leading-snug">
+      <p v-if="spawnStatusMsg" class="text-xs text-success-text mt-1 leading-snug">
         {{ spawnStatusMsg }}
       </p>
       <p v-if="errorMsg" class="text-xs text-danger-text mt-1 leading-snug whitespace-pre-wrap break-words max-h-[120px] overflow-y-auto">

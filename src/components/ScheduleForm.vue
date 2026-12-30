@@ -271,8 +271,9 @@ async function onSubmit() {
         />
       </div>
       <div class="flex flex-col gap-1">
-        <label class="text-sm font-medium text-fg-soft">Max Iterations</label>
+        <label for="schedule-max-iterations" class="text-sm font-medium text-fg-soft">Max Iterations</label>
         <input
+          id="schedule-max-iterations"
           v-model.number="maxIterations"
           type="number"
           min="1"

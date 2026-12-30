@@ -124,7 +124,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
             @click.stop="emit('moveDown', task)"
           >▼</button>
         </span>
-        <span class="font-mono text-[0.6875rem] text-info-text font-semibold overflow-hidden text-ellipsis whitespace-nowrap">{{ task.slug }}</span>
+        <span class="font-mono text-[0.6875rem] text-info-text font-semibold overflow-hidden text-ellipsis whitespace-nowrap" :title="task.slug">{{ task.slug }}</span>
         <button
           type="button"
           class="relative z-10 font-mono text-[0.625rem] px-1 py-px rounded border bg-raised text-fg-mute border-line hover:text-fg-soft hover:border-fg-mute transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent flex-shrink-0"
@@ -133,7 +133,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
           @click.stop.prevent="copyId()"
         >{{ idCopied ? 'copied' : `#${shortId(task.id)}` }}</button>
       </span>
-      <span class="text-[0.625rem] font-mono text-fg-mute">{{ shortDate(task.createdAt) }}</span>
+      <span class="shrink-0 whitespace-nowrap text-[0.625rem] font-mono text-fg-mute">{{ shortDate(task.createdAt) }}</span>
     </div>
     <div class="flex items-start justify-between gap-2">
       <div class="body-strong text-fg leading-tight line-clamp-2">

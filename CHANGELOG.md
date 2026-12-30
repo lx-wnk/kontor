@@ -256,6 +256,10 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Grants on tools of MCP applications show `spawn` instead of `none` as enforcement, in Settings and in `kontor grants list`, and `kontor grants add` no longer warns that nothing reads them. They always took effect.
 - **The guides describe plugins and grants as they work.** Turning a plugin on takes effect at once, grants can be managed in Settings and over HTTP, and `contract` and `name` are required in `plugin.json`. The plugin guide now has a setup for the GitHub and Microsoft login plugins that works, and says how to get back in when one of them keeps the server from starting.
 - A release no longer fails to appear without a word when GitHub has no macOS runner for the CI run on `main`: the version is tagged anyway, and any other red CI job now fails the Tag workflow with the reason.
+- Muted and status text is readable on every surface of every theme (4.5:1), including the notes of *Also watch*, the empty plugin list, the cost heatmap and the connection hints, which used fixed colours that were too pale in light themes.
+- In a narrow window the stage settings, the raw keys, the Insights tabs and the status bar no longer cut off or overlap their contents: they stack or scroll.
+- Screen readers announce the name of the *New Task*, *New Agent*, *Edit Gate* and system prompt dialogs, and of the *Max Iterations* field of a schedule.
+- The date on a task card stays on one line, and a shortened slug shows in full when you point at it.
 
 ## [0.3.0] - 2026-12-18
 
