@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -25,7 +26,19 @@ type UserRepo interface {
 	Upsert(ctx context.Context, info ProviderUserInfo) (*ent.User, error)
 	GetByID(ctx context.Context, id string) (*ent.User, error)
 	Delete(ctx context.Context, id string) error
+	// List returns every user, oldest first.
+	List(ctx context.Context) ([]*ent.User, error)
+	// IsAdmin reports whether the user holds the admin role; an unknown user does not.
+	IsAdmin(ctx context.Context, id string) (bool, error)
+	// SetAdmin gives or takes the admin role. Taking it from the only admin is ErrLastAdmin.
+	SetAdmin(ctx context.Context, id string, admin bool) (*ent.User, error)
+	// EnsureAdmin gives the role to the oldest user when nobody holds it: the first
+	// one to sign in, or, on an installation from before the role, the first there was.
+	EnsureAdmin(ctx context.Context) error
 }
+
+// ErrLastAdmin refuses to take the admin role from the only user who holds it.
+var ErrLastAdmin = errors.New("this is the only admin — give another user the role first")
 
 type entUserRepo struct {
 	client *ent.Client
@@ -113,6 +126,66 @@ func (r *entUserRepo) GetByID(ctx context.Context, id string) (*ent.User, error)
 		return nil, fmt.Errorf("user.GetByID %s: %w", id, err)
 	}
 	return u, nil
+}
+
+func (r *entUserRepo) List(ctx context.Context) ([]*ent.User, error) {
+	rows, err := r.client.User.Query().Order(entuser.ByCreatedAt(), entuser.ByID()).All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("user.List: %w", err)
+	}
+	return rows, nil
+}
+
+func (r *entUserRepo) IsAdmin(ctx context.Context, id string) (bool, error) {
+	ok, err := r.client.User.Query().Where(entuser.IDEQ(id), entuser.IsAdmin(true)).Exist(ctx)
+	if err != nil {
+		return false, fmt.Errorf("user.IsAdmin %s: %w", id, err)
+	}
+	return ok, nil
+}
+
+func (r *entUserRepo) SetAdmin(ctx context.Context, id string, admin bool) (*ent.User, error) {
+	if !admin {
+		others, err := r.client.User.Query().Where(entuser.IDNEQ(id), entuser.IsAdmin(true)).Exist(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("user.SetAdmin %s: %w", id, err)
+		}
+		only, err := r.IsAdmin(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		// Two admins revoking each other at the same moment can still leave none;
+		// EnsureAdmin repairs that at the next sign-in.
+		if only && !others {
+			return nil, ErrLastAdmin
+		}
+	}
+	u, err := r.client.User.UpdateOneID(id).SetIsAdmin(admin).Save(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("user.SetAdmin %s: %w", id, err)
+	}
+	return u, nil
+}
+
+func (r *entUserRepo) EnsureAdmin(ctx context.Context) error {
+	exists, err := r.client.User.Query().Where(entuser.IsAdmin(true)).Exist(ctx)
+	if err != nil {
+		return fmt.Errorf("user.EnsureAdmin: %w", err)
+	}
+	if exists {
+		return nil
+	}
+	oldest, err := r.client.User.Query().Order(entuser.ByCreatedAt(), entuser.ByID()).First(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("user.EnsureAdmin: %w", err)
+	}
+	if err := r.client.User.UpdateOneID(oldest.ID).SetIsAdmin(true).Exec(ctx); err != nil {
+		return fmt.Errorf("user.EnsureAdmin %s: %w", oldest.ID, err)
+	}
+	return nil
 }
 
 // Delete permanently removes a user and anonymizes their linked data (GDPR Art. 17).

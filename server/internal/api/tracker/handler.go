@@ -20,13 +20,11 @@ import (
 const settingsPluginID = "tracker"
 
 // trackerSchema is the canonical settings schema for tracker credentials.
-// The two *.token entries are secret — encrypted at rest via plugin.Service.
+// The token is encrypted at rest via plugin.Service. Jira has connections of its
+// own (jira_connections.go).
 var trackerSchema = []plugin.SettingField{
 	{Key: "tracker.github.token", Type: "string", Label: "GitHub personal access token", Secret: true},
 	{Key: "tracker.github.defaultRepo", Type: "string", Label: "GitHub default repo (owner/repo)", Secret: false},
-	{Key: "tracker.jira.baseUrl", Type: "url", Label: "Jira base URL (https://yourorg.atlassian.net)", Secret: false},
-	{Key: "tracker.jira.email", Type: "string", Label: "Jira account email", Secret: false},
-	{Key: "tracker.jira.token", Type: "string", Label: "Jira API token", Secret: true},
 }
 
 // ResolverFn is the tracker.Resolve signature; injectable for tests.
@@ -35,20 +33,21 @@ type ResolverFn func(ref string, cfg tracker.Config, client *http.Client) (track
 // Handler serves /api/tracker/* endpoints.
 type Handler struct {
 	settings *plugin.Service
+	jira     tracker.JiraConnections
 	httpCli  *http.Client
 	resolver ResolverFn
 }
 
 // NewHandler builds a Handler. resolver defaults to tracker.Resolve if nil;
 // httpCli defaults to a 30-second client if nil.
-func NewHandler(settings *plugin.Service, httpCli *http.Client, resolver ResolverFn) *Handler {
+func NewHandler(settings *plugin.Service, jira tracker.JiraConnections, httpCli *http.Client, resolver ResolverFn) *Handler {
 	if resolver == nil {
 		resolver = tracker.Resolve
 	}
 	if httpCli == nil {
 		httpCli = &http.Client{Timeout: 30 * time.Second}
 	}
-	return &Handler{settings: settings, httpCli: httpCli, resolver: resolver}
+	return &Handler{settings: settings, jira: jira, httpCli: httpCli, resolver: resolver}
 }
 
 // Mount registers the tracker routes. Callers must apply JWT + same-origin middleware.
@@ -56,6 +55,10 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Get("/api/tracker/settings", apierr.ErrorMiddleware(h.getSettings))
 	r.Put("/api/tracker/settings", apierr.ErrorMiddleware(h.putSettings))
 	r.Post("/api/tracker/fetch", apierr.ErrorMiddleware(h.fetch))
+	r.Get("/api/tracker/jira-connections", apierr.ErrorMiddleware(h.listJira))
+	r.Post("/api/tracker/jira-connections", apierr.ErrorMiddleware(h.createJira))
+	r.Put("/api/tracker/jira-connections/{id}", apierr.ErrorMiddleware(h.updateJira))
+	r.Delete("/api/tracker/jira-connections/{id}", apierr.ErrorMiddleware(h.deleteJira))
 }
 
 type settingView struct {
@@ -99,6 +102,10 @@ func (h *Handler) putSettings(w http.ResponseWriter, r *http.Request) error {
 func (h *Handler) fetch(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Ref string `json:"ref"`
+		// Both only matter for Jira: the project the task is for, and the
+		// connection the user chose after a 409.
+		ProjectID    *string `json:"projectId"`
+		ConnectionID string  `json:"connectionId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Ref == "" {
 		return apierr.NewAppError(http.StatusBadRequest, "ref is required")
@@ -106,6 +113,24 @@ func (h *Handler) fetch(w http.ResponseWriter, r *http.Request) error {
 	cfg, err := h.loadConfig(r.Context())
 	if err != nil {
 		return fmt.Errorf("tracker.fetch.loadConfig: %w", err)
+	}
+	if tracker.IsJiraRef(body.Ref) {
+		all, err := h.jira.List(r.Context())
+		if err != nil {
+			return fmt.Errorf("tracker.fetch: %w", err)
+		}
+		conn, err := tracker.PickJira(body.Ref, all, body.ProjectID, body.ConnectionID)
+		var ambiguous *tracker.AmbiguousJiraError
+		if errors.As(err, &ambiguous) {
+			apierr.WriteJSON(w, http.StatusConflict, map[string]any{
+				"error": ambiguous.Error(), "connections": jiraViews(ambiguous.Choices),
+			})
+			return nil
+		}
+		if err != nil {
+			return apierr.NewAppError(http.StatusBadRequest, err.Error())
+		}
+		cfg.JiraBaseURL, cfg.JiraEmail, cfg.JiraToken = conn.BaseURL, conn.Email, conn.Token
 	}
 	t, err := h.resolver(body.Ref, cfg, h.httpCli)
 	if err != nil {
@@ -137,8 +162,5 @@ func (h *Handler) loadConfig(ctx context.Context) (tracker.Config, error) {
 	return tracker.Config{
 		GitHubToken:   vals["tracker.github.token"],
 		GitHubDefRepo: vals["tracker.github.defaultRepo"],
-		JiraBaseURL:   vals["tracker.jira.baseUrl"],
-		JiraEmail:     vals["tracker.jira.email"],
-		JiraToken:     vals["tracker.jira.token"],
 	}, nil
 }

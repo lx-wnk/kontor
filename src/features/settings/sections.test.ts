@@ -25,7 +25,7 @@ describe('resolveSection', () => {
 })
 
 describe('groupVisible', () => {
-  it.each([['Remotes', true], ['Calendar', false]])('shows %s only when a login is on: %s', (group, withLogin) => {
+  it.each([['Remotes', true], ['Users', true], ['Calendar', false]])('shows %s only when a login is on: %s', (group, withLogin) => {
     expect(groupVisible(group, true)).toBe(withLogin)
     expect(groupVisible(group, false)).toBe(!withLogin)
   })

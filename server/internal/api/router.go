@@ -64,6 +64,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/api/tasks"
 	trackerapi "github.com/lx-wnk/kontor/server/internal/api/tracker"
 	"github.com/lx-wnk/kontor/server/internal/api/updates"
+	"github.com/lx-wnk/kontor/server/internal/api/users"
 	"github.com/lx-wnk/kontor/server/internal/api/visualizations"
 	apiwp "github.com/lx-wnk/kontor/server/internal/api/wphandler"
 	authpkg "github.com/lx-wnk/kontor/server/internal/auth"
@@ -357,6 +358,16 @@ func NewRouter(deps RouterDeps) http.Handler {
 		if !deps.Config.BypassAuth {
 			r.Use(authpkg.RequireAuth(deps.Config.JWTSecret))
 		}
+		var lookupAdmin func(context.Context, string) (bool, error)
+		if deps.UserRepo != nil {
+			lookupAdmin = deps.UserRepo.IsAdmin
+		}
+		isAdmin := authpkg.NewAdminCheck(deps.Config.BypassAuth, lookupAdmin)
+		requireAdmin := authpkg.RequireAdmin(isAdmin)
+		// Writes that decide which commands run on this machine, or what an agent
+		// may do, are an admin's; reading them stays open to every user.
+		adminWrites := r.With(authpkg.RequireAdminForWrites(isAdmin))
+
 		agentHandler := agents.NewHandler(getAgents, deps.AgentBroadcaster)
 		r.Get("/api/agents", ErrorMiddleware(agentHandler.List))
 		r.Get("/api/agents/stream", agentHandler.Stream)
@@ -399,8 +410,13 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 		if deps.SettingsHandler != nil {
 			deps.SettingsHandler.MountRead(r)
-			deps.SettingsHandler.MountWrite(r)
+			deps.SettingsHandler.MountWrite(r, requireAdmin)
 			streamTopics = append(streamTopics, deps.SettingsHandler.Topic())
+		}
+
+		// Without a login there are no users to manage.
+		if deps.UserRepo != nil && !deps.Config.BypassAuth {
+			users.NewHandler(deps.UserRepo, deps.AuditEventRepo).Mount(r, requireAdmin)
 		}
 
 		if deps.OnboardingHandler != nil {
@@ -411,20 +427,17 @@ func NewRouter(deps RouterDeps) http.Handler {
 		// (non-admins legitimately edit name/color/folders); the RCE-equivalent
 		// setup_command field is admin-gated per-field inside the handler.
 		if deps.ProjectRepo != nil && deps.ProjectFolderRepo != nil {
-			projectsHandler := projects.NewHandler(deps.ProjectRepo, deps.ProjectFolderRepo, deps.TaskProjectOps, deps.ProjectBroadcaster, deps.Config.BypassAuth)
+			projectsHandler := projects.NewHandler(deps.ProjectRepo, deps.ProjectFolderRepo, deps.TaskProjectOps, deps.ProjectBroadcaster, deps.Config.BypassAuth, isAdmin)
 			projectsHandler.Mount(r)
 			r.Get("/api/projects/stream", projectsHandler.Stream)
 			streamTopics = append(streamTopics, projectsHandler.Topic())
 		}
 
-		// Spawners — JWT only. Spawner CRUD lets the caller define arbitrary
-		// processes, so it is RCE-equivalent; the admin gate that used to guard it
-		// was never grantable (nothing set is_admin), so it rejected every
-		// authenticated user and passed everything through in bypass mode. The
-		// protection now rests on authentication and the loopback bind.
+		// Spawner CRUD lets the caller define arbitrary processes, so it is
+		// RCE-equivalent.
 		if deps.SpawnerRepo != nil {
 			spawnersHandler := spawners.NewHandler(deps.SpawnerRepo, deps.SpawnerBroadcaster)
-			spawnersHandler.Mount(r)
+			spawnersHandler.Mount(adminWrites)
 			// Read-only live stream — JWT-protected but not admin-gated.
 			streamHandler := spawners.NewHandler(deps.SpawnerRepo, deps.SpawnerBroadcaster)
 			r.Get("/api/spawners/stream", streamHandler.Stream)
@@ -481,11 +494,10 @@ func NewRouter(deps RouterDeps) http.Handler {
 			deps.PresetsHandler.Mount(r)
 		}
 
-		// Grants change what agents are permitted to do, so this endpoint stays
-		// session-authenticated like every other write path in this group — never
+		// Grants change what agents are permitted to do: an admin's writes, never
 		// mounted in the hook/MCP bearer-token bypass group.
 		if deps.GrantsHandler != nil {
-			deps.GrantsHandler.Mount(r)
+			deps.GrantsHandler.Mount(adminWrites)
 		}
 
 		if deps.SystemPromptsHandler != nil {
@@ -516,7 +528,8 @@ func NewRouter(deps RouterDeps) http.Handler {
 		}
 
 		if deps.ApplicationsHandler != nil {
-			deps.ApplicationsHandler.Mount(r.With(pairingHandler.Recognize))
+			// An application's definition is a command this server starts.
+			deps.ApplicationsHandler.Mount(adminWrites.With(pairingHandler.Recognize))
 		}
 
 		if deps.OutboundMailHandler != nil {
@@ -695,11 +708,10 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 		// SP1 lifecycle + settings endpoints under the clean /api/plugins namespace.
 		// The read-only list is needed for slot discovery; write actions
-		// (install/activate/deactivate/uninstall/settings) are operator actions and
-		// are protected by authentication alone since the admin gate was removed.
+		// (install/activate/deactivate/uninstall/settings) are an admin's.
 		if deps.PluginLifecycleHandler != nil {
 			deps.PluginLifecycleHandler.MountList(r)
-			deps.PluginLifecycleHandler.Mount(r)
+			deps.PluginLifecycleHandler.Mount(adminWrites)
 		}
 		// Live route/ui-extension dispatch. One catch-all resolves the registry per
 		// request: chi freezes routes after serve (chi #480), so enable/disable
@@ -710,10 +722,10 @@ func NewRouter(deps RouterDeps) http.Handler {
 			r.Handle("/api/plugins/{id}/proxy/*", plugin.NewDispatcher(deps.PluginRegistry))
 		}
 		if deps.UpdatesHandler != nil {
-			deps.UpdatesHandler.Mount(r)
+			deps.UpdatesHandler.Mount(adminWrites)
 		}
 		if deps.AdminHandler != nil {
-			deps.AdminHandler.Mount(r)
+			deps.AdminHandler.Mount(adminWrites)
 		}
 	})
 

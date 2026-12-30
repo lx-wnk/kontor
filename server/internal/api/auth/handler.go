@@ -48,6 +48,9 @@ func (h *Handler) issueSession(ctx context.Context, w http.ResponseWriter, info 
 	if err != nil {
 		return fmt.Errorf("auth: upsert user: %w", err)
 	}
+	if err := h.deps.UserRepo.EnsureAdmin(ctx); err != nil {
+		return fmt.Errorf("auth: %w", err)
+	}
 
 	tokenPayload := serverauth.JWTPayload{
 		Sub:   user.ID,
@@ -322,6 +325,7 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) error {
 			"id":    user.ID,
 			"login": user.ProviderLogin,
 		},
+		"isAdmin":     user.IsAdmin,
 		"authEnabled": true,
 	})
 }
