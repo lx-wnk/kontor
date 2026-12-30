@@ -308,6 +308,34 @@ func (_c *TaskCreate) SetApplications(v []string) *TaskCreate {
 	return _c
 }
 
+// SetTicketURL sets the "ticket_url" field.
+func (_c *TaskCreate) SetTicketURL(v string) *TaskCreate {
+	_c.mutation.SetTicketURL(v)
+	return _c
+}
+
+// SetNillableTicketURL sets the "ticket_url" field if the given value is not nil.
+func (_c *TaskCreate) SetNillableTicketURL(v *string) *TaskCreate {
+	if v != nil {
+		_c.SetTicketURL(*v)
+	}
+	return _c
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (_c *TaskCreate) SetTicketConnectionID(v string) *TaskCreate {
+	_c.mutation.SetTicketConnectionID(v)
+	return _c
+}
+
+// SetNillableTicketConnectionID sets the "ticket_connection_id" field if the given value is not nil.
+func (_c *TaskCreate) SetNillableTicketConnectionID(v *string) *TaskCreate {
+	if v != nil {
+		_c.SetTicketConnectionID(*v)
+	}
+	return _c
+}
+
 // SetRank sets the "rank" field.
 func (_c *TaskCreate) SetRank(v float64) *TaskCreate {
 	_c.mutation.SetRank(v)
@@ -482,6 +510,14 @@ func (_c *TaskCreate) defaults() {
 	if _, ok := _c.mutation.Applications(); !ok {
 		v := task.DefaultApplications
 		_c.mutation.SetApplications(v)
+	}
+	if _, ok := _c.mutation.TicketURL(); !ok {
+		v := task.DefaultTicketURL
+		_c.mutation.SetTicketURL(v)
+	}
+	if _, ok := _c.mutation.TicketConnectionID(); !ok {
+		v := task.DefaultTicketConnectionID
+		_c.mutation.SetTicketConnectionID(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := task.DefaultCreatedAt()
@@ -671,6 +707,14 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Applications(); ok {
 		_spec.SetField(task.FieldApplications, field.TypeJSON, value)
 		_node.Applications = value
+	}
+	if value, ok := _c.mutation.TicketURL(); ok {
+		_spec.SetField(task.FieldTicketURL, field.TypeString, value)
+		_node.TicketURL = value
+	}
+	if value, ok := _c.mutation.TicketConnectionID(); ok {
+		_spec.SetField(task.FieldTicketConnectionID, field.TypeString, value)
+		_node.TicketConnectionID = value
 	}
 	if value, ok := _c.mutation.Rank(); ok {
 		_spec.SetField(task.FieldRank, field.TypeFloat64, value)
@@ -1163,6 +1207,42 @@ func (u *TaskUpsert) SetApplications(v []string) *TaskUpsert {
 // UpdateApplications sets the "applications" field to the value that was provided on create.
 func (u *TaskUpsert) UpdateApplications() *TaskUpsert {
 	u.SetExcluded(task.FieldApplications)
+	return u
+}
+
+// SetTicketURL sets the "ticket_url" field.
+func (u *TaskUpsert) SetTicketURL(v string) *TaskUpsert {
+	u.Set(task.FieldTicketURL, v)
+	return u
+}
+
+// UpdateTicketURL sets the "ticket_url" field to the value that was provided on create.
+func (u *TaskUpsert) UpdateTicketURL() *TaskUpsert {
+	u.SetExcluded(task.FieldTicketURL)
+	return u
+}
+
+// ClearTicketURL clears the value of the "ticket_url" field.
+func (u *TaskUpsert) ClearTicketURL() *TaskUpsert {
+	u.SetNull(task.FieldTicketURL)
+	return u
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (u *TaskUpsert) SetTicketConnectionID(v string) *TaskUpsert {
+	u.Set(task.FieldTicketConnectionID, v)
+	return u
+}
+
+// UpdateTicketConnectionID sets the "ticket_connection_id" field to the value that was provided on create.
+func (u *TaskUpsert) UpdateTicketConnectionID() *TaskUpsert {
+	u.SetExcluded(task.FieldTicketConnectionID)
+	return u
+}
+
+// ClearTicketConnectionID clears the value of the "ticket_connection_id" field.
+func (u *TaskUpsert) ClearTicketConnectionID() *TaskUpsert {
+	u.SetNull(task.FieldTicketConnectionID)
 	return u
 }
 
@@ -1677,6 +1757,48 @@ func (u *TaskUpsertOne) SetApplications(v []string) *TaskUpsertOne {
 func (u *TaskUpsertOne) UpdateApplications() *TaskUpsertOne {
 	return u.Update(func(s *TaskUpsert) {
 		s.UpdateApplications()
+	})
+}
+
+// SetTicketURL sets the "ticket_url" field.
+func (u *TaskUpsertOne) SetTicketURL(v string) *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetTicketURL(v)
+	})
+}
+
+// UpdateTicketURL sets the "ticket_url" field to the value that was provided on create.
+func (u *TaskUpsertOne) UpdateTicketURL() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateTicketURL()
+	})
+}
+
+// ClearTicketURL clears the value of the "ticket_url" field.
+func (u *TaskUpsertOne) ClearTicketURL() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearTicketURL()
+	})
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (u *TaskUpsertOne) SetTicketConnectionID(v string) *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetTicketConnectionID(v)
+	})
+}
+
+// UpdateTicketConnectionID sets the "ticket_connection_id" field to the value that was provided on create.
+func (u *TaskUpsertOne) UpdateTicketConnectionID() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateTicketConnectionID()
+	})
+}
+
+// ClearTicketConnectionID clears the value of the "ticket_connection_id" field.
+func (u *TaskUpsertOne) ClearTicketConnectionID() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearTicketConnectionID()
 	})
 }
 
@@ -2364,6 +2486,48 @@ func (u *TaskUpsertBulk) SetApplications(v []string) *TaskUpsertBulk {
 func (u *TaskUpsertBulk) UpdateApplications() *TaskUpsertBulk {
 	return u.Update(func(s *TaskUpsert) {
 		s.UpdateApplications()
+	})
+}
+
+// SetTicketURL sets the "ticket_url" field.
+func (u *TaskUpsertBulk) SetTicketURL(v string) *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetTicketURL(v)
+	})
+}
+
+// UpdateTicketURL sets the "ticket_url" field to the value that was provided on create.
+func (u *TaskUpsertBulk) UpdateTicketURL() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateTicketURL()
+	})
+}
+
+// ClearTicketURL clears the value of the "ticket_url" field.
+func (u *TaskUpsertBulk) ClearTicketURL() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearTicketURL()
+	})
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (u *TaskUpsertBulk) SetTicketConnectionID(v string) *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetTicketConnectionID(v)
+	})
+}
+
+// UpdateTicketConnectionID sets the "ticket_connection_id" field to the value that was provided on create.
+func (u *TaskUpsertBulk) UpdateTicketConnectionID() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateTicketConnectionID()
+	})
+}
+
+// ClearTicketConnectionID clears the value of the "ticket_connection_id" field.
+func (u *TaskUpsertBulk) ClearTicketConnectionID() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearTicketConnectionID()
 	})
 }
 

@@ -30,6 +30,7 @@ const (
 	AuditActionAdminGrant         = "admin_grant"
 	AuditActionAdminRevoke        = "admin_revoke"
 	AuditActionTaskApplications   = "task_applications"
+	AuditActionTaskTicket         = "task_ticket"
 	AuditActionProjectCreated     = "project_created"
 	AuditActionProjectUpdated     = "project_updated"
 	AuditActionProjectDeleted     = "project_deleted"

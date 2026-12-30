@@ -307,5 +307,14 @@
     "context": "Whether the tests pass was only ever the agent's own claim, and one run claimed it wrongly.",
     "decision": "One optional command per project, run by the server after every implementation run and before the self-review. No new stage: the result belongs to the implementation run it judges, and that run stays running until it is known. A failure goes back to the agent under the limit of the review rounds; a command that cannot be started asks the user. Only an admin may set the command, as with setup_command.",
     "consequences": "The command executes code the agent wrote, as the user and without a sandbox. The task holds its runner slot during the check. Work that a later stage still changes is not checked again."
+  },
+  {
+    "id": "ADR-0040",
+    "title": "A task stores the URL and the Jira connection of its ticket",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "An imported ticket was only text in the description, so nothing could find the task of a ticket or write back to it. Task metadata is writable by agents and has no fixed form.",
+    "decision": "Two columns on the task: ticket_url and ticket_connection_id (empty for GitHub). The key follows from the URL. Only PUT /api/tasks/{id}/ticket sets them, and it reads the ticket first with the connection rules of ADR-0038; the create body and the MCP tools have no field for it. Several tasks may share a ticket. The ticket list is not stored, every view asks Jira.",
+    "consequences": "The link is a reference, not a permission: without a login a local agent can call the route too, so anything that writes to the ticket has to check the connection's limits itself. Deleting a connection leaves the URL, but nothing can read the ticket with it. Moving a task to a project the connection does not allow keeps the link."
   }
 ]

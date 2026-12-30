@@ -30,6 +30,18 @@ func githubRefComponents(ref string) (owner, repo string, ok bool) {
 	return "", "", false
 }
 
+// TicketKey is the short name of an issue URL: ABC-12, or owner/repo#12.
+// A URL of neither shape is returned as it is.
+func TicketKey(issueURL string) string {
+	if m := jiraBrowse.FindStringSubmatch(issueURL); m != nil {
+		return m[1]
+	}
+	if m := ghURLRe.FindStringSubmatch(issueURL); m != nil {
+		return m[1] + "/" + m[2] + "#" + m[3]
+	}
+	return issueURL
+}
+
 // Resolve selects the right Tracker by inspecting the ref shape and returns
 // a configured client. Returns ErrBadRef for unrecognized ref shapes.
 // client may be nil — a 30-second default is used in that case.

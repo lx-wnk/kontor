@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Agent, PipelineTask } from './types'
 import type { NextThing } from '@/features/mission'
+import type { JiraTicket } from '@/features/tickets'
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, watch, watchEffect } from 'vue'
 import { useAgents } from '@/features/agents/composables/useAgents'
 import { findOrFetchTask, useTasks } from '@/features/pipeline/composables/useTasks'
@@ -67,6 +68,7 @@ const ZentraleView = defineAsyncComponent(() => import('@/features/zentrale/Zent
 const FleetView = defineAsyncComponent(() => import('@/features/fleet/FleetView.vue'))
 const KnowHowView = defineAsyncComponent(() => import('@/features/knowhow/KnowHowView.vue'))
 const GitHubView = defineAsyncComponent(() => import('@/features/github/GitHubView.vue'))
+const TicketsView = defineAsyncComponent(() => import('@/features/tickets/TicketsView.vue'))
 const HistoryView = defineAsyncComponent(() => import('@/features/history/HistoryView.vue'))
 const KontorDock = defineAsyncComponent(() => import('@/features/dock/KontorDock.vue'))
 const NavCountsSource = defineAsyncComponent(() => import('./components/shell/NavCountsSource.vue'))
@@ -245,7 +247,9 @@ provide(PAGE_COVERED, computed(() => settings.value !== null))
 const dock = useKontorDock()
 const spotlight = ref<InstanceType<typeof SpotlightSearch> | null>(null)
 
-function openNewTask() {
+const newTaskTicket = shallowRef<JiraTicket>()
+function openNewTask(ticket?: JiraTicket) {
+  newTaskTicket.value = ticket
   showBacklogForm.value = true
 }
 
@@ -263,7 +267,7 @@ const primary = computed(() => {
     case 'knowhow':
       return { label: 'New note', run: () => requestPrimary('knowhow') }
     case 'pipeline':
-      return { label: 'New task', run: openNewTask }
+      return { label: 'New task', run: () => openNewTask() }
     case 'schedules':
       return { label: 'New schedule', run: () => requestPrimary('schedules') }
     default:
@@ -296,7 +300,7 @@ const currentPageId = computed(() => pageIdOf(activeView.value))
 const pageHasHub = computed(() => currentPageId.value !== null && !workspaceChunkFailed.value && !failedWidgets.has(HUB_WIDGET) && !!workspace.page(currentPageId.value)?.tiles.some(t => t.widget === HUB_WIDGET))
 const needsYouPlace = computed(() => needsYouPlacement({ view: activeView.value, pageHasHub: pageHasHub.value, error: !!error.value }))
 // These pages centre their content at 1200px; the strip lines up with it.
-const CENTRED_VIEWS: readonly string[] = ['github', 'schedules', 'insights', 'history']
+const CENTRED_VIEWS: readonly string[] = ['github', 'schedules', 'tickets', 'insights', 'history']
 const triageList = computed(() => triageListFor(needsYou.value, needsYouPlace.value))
 const triage = useNeedsYouTriage(triageList, pendingPermissions.refresh, () => activeView.value)
 provide(NEEDS_YOU_FOCUS, triage.focusedKey)
@@ -642,6 +646,7 @@ onMounted(() => usageComposable.start())
         <KnowHowView v-else-if="activeView === 'knowhow'" />
         <GitHubView v-else-if="activeView === 'github'" />
         <SchedulesView v-else-if="activeView === 'schedules'" />
+        <TicketsView v-else-if="activeView === 'tickets'" @create-task="openNewTask" />
         <HistoryView v-else-if="activeView === 'history'" />
       </div>
 
@@ -688,7 +693,7 @@ onMounted(() => usageComposable.start())
     <AppModal :open="showBacklogForm" width="560px" @close="showBacklogForm = false">
       <AppModalHeader title="New Task" @close="showBacklogForm = false" />
       <div class="flex-1 min-h-0 overflow-y-auto p-5">
-        <BacklogForm @created-and-refine="onCreateTaskAndRefine" />
+        <BacklogForm :ticket="newTaskTicket" @created-and-refine="onCreateTaskAndRefine" />
       </div>
     </AppModal>
     <UpdateDialog v-if="showUpdate" />

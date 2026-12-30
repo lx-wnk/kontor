@@ -170,6 +170,16 @@ func Kind(v string) predicate.Task {
 	return predicate.Task(sql.FieldEQ(FieldKind, v))
 }
 
+// TicketURL applies equality check predicate on the "ticket_url" field. It's identical to TicketURLEQ.
+func TicketURL(v string) predicate.Task {
+	return predicate.Task(sql.FieldEQ(FieldTicketURL, v))
+}
+
+// TicketConnectionID applies equality check predicate on the "ticket_connection_id" field. It's identical to TicketConnectionIDEQ.
+func TicketConnectionID(v string) predicate.Task {
+	return predicate.Task(sql.FieldEQ(FieldTicketConnectionID, v))
+}
+
 // Rank applies equality check predicate on the "rank" field. It's identical to RankEQ.
 func Rank(v float64) predicate.Task {
 	return predicate.Task(sql.FieldEQ(FieldRank, v))
@@ -1483,6 +1493,156 @@ func KindEqualFold(v string) predicate.Task {
 // KindContainsFold applies the ContainsFold predicate on the "kind" field.
 func KindContainsFold(v string) predicate.Task {
 	return predicate.Task(sql.FieldContainsFold(FieldKind, v))
+}
+
+// TicketURLEQ applies the EQ predicate on the "ticket_url" field.
+func TicketURLEQ(v string) predicate.Task {
+	return predicate.Task(sql.FieldEQ(FieldTicketURL, v))
+}
+
+// TicketURLNEQ applies the NEQ predicate on the "ticket_url" field.
+func TicketURLNEQ(v string) predicate.Task {
+	return predicate.Task(sql.FieldNEQ(FieldTicketURL, v))
+}
+
+// TicketURLIn applies the In predicate on the "ticket_url" field.
+func TicketURLIn(vs ...string) predicate.Task {
+	return predicate.Task(sql.FieldIn(FieldTicketURL, vs...))
+}
+
+// TicketURLNotIn applies the NotIn predicate on the "ticket_url" field.
+func TicketURLNotIn(vs ...string) predicate.Task {
+	return predicate.Task(sql.FieldNotIn(FieldTicketURL, vs...))
+}
+
+// TicketURLGT applies the GT predicate on the "ticket_url" field.
+func TicketURLGT(v string) predicate.Task {
+	return predicate.Task(sql.FieldGT(FieldTicketURL, v))
+}
+
+// TicketURLGTE applies the GTE predicate on the "ticket_url" field.
+func TicketURLGTE(v string) predicate.Task {
+	return predicate.Task(sql.FieldGTE(FieldTicketURL, v))
+}
+
+// TicketURLLT applies the LT predicate on the "ticket_url" field.
+func TicketURLLT(v string) predicate.Task {
+	return predicate.Task(sql.FieldLT(FieldTicketURL, v))
+}
+
+// TicketURLLTE applies the LTE predicate on the "ticket_url" field.
+func TicketURLLTE(v string) predicate.Task {
+	return predicate.Task(sql.FieldLTE(FieldTicketURL, v))
+}
+
+// TicketURLContains applies the Contains predicate on the "ticket_url" field.
+func TicketURLContains(v string) predicate.Task {
+	return predicate.Task(sql.FieldContains(FieldTicketURL, v))
+}
+
+// TicketURLHasPrefix applies the HasPrefix predicate on the "ticket_url" field.
+func TicketURLHasPrefix(v string) predicate.Task {
+	return predicate.Task(sql.FieldHasPrefix(FieldTicketURL, v))
+}
+
+// TicketURLHasSuffix applies the HasSuffix predicate on the "ticket_url" field.
+func TicketURLHasSuffix(v string) predicate.Task {
+	return predicate.Task(sql.FieldHasSuffix(FieldTicketURL, v))
+}
+
+// TicketURLIsNil applies the IsNil predicate on the "ticket_url" field.
+func TicketURLIsNil() predicate.Task {
+	return predicate.Task(sql.FieldIsNull(FieldTicketURL))
+}
+
+// TicketURLNotNil applies the NotNil predicate on the "ticket_url" field.
+func TicketURLNotNil() predicate.Task {
+	return predicate.Task(sql.FieldNotNull(FieldTicketURL))
+}
+
+// TicketURLEqualFold applies the EqualFold predicate on the "ticket_url" field.
+func TicketURLEqualFold(v string) predicate.Task {
+	return predicate.Task(sql.FieldEqualFold(FieldTicketURL, v))
+}
+
+// TicketURLContainsFold applies the ContainsFold predicate on the "ticket_url" field.
+func TicketURLContainsFold(v string) predicate.Task {
+	return predicate.Task(sql.FieldContainsFold(FieldTicketURL, v))
+}
+
+// TicketConnectionIDEQ applies the EQ predicate on the "ticket_connection_id" field.
+func TicketConnectionIDEQ(v string) predicate.Task {
+	return predicate.Task(sql.FieldEQ(FieldTicketConnectionID, v))
+}
+
+// TicketConnectionIDNEQ applies the NEQ predicate on the "ticket_connection_id" field.
+func TicketConnectionIDNEQ(v string) predicate.Task {
+	return predicate.Task(sql.FieldNEQ(FieldTicketConnectionID, v))
+}
+
+// TicketConnectionIDIn applies the In predicate on the "ticket_connection_id" field.
+func TicketConnectionIDIn(vs ...string) predicate.Task {
+	return predicate.Task(sql.FieldIn(FieldTicketConnectionID, vs...))
+}
+
+// TicketConnectionIDNotIn applies the NotIn predicate on the "ticket_connection_id" field.
+func TicketConnectionIDNotIn(vs ...string) predicate.Task {
+	return predicate.Task(sql.FieldNotIn(FieldTicketConnectionID, vs...))
+}
+
+// TicketConnectionIDGT applies the GT predicate on the "ticket_connection_id" field.
+func TicketConnectionIDGT(v string) predicate.Task {
+	return predicate.Task(sql.FieldGT(FieldTicketConnectionID, v))
+}
+
+// TicketConnectionIDGTE applies the GTE predicate on the "ticket_connection_id" field.
+func TicketConnectionIDGTE(v string) predicate.Task {
+	return predicate.Task(sql.FieldGTE(FieldTicketConnectionID, v))
+}
+
+// TicketConnectionIDLT applies the LT predicate on the "ticket_connection_id" field.
+func TicketConnectionIDLT(v string) predicate.Task {
+	return predicate.Task(sql.FieldLT(FieldTicketConnectionID, v))
+}
+
+// TicketConnectionIDLTE applies the LTE predicate on the "ticket_connection_id" field.
+func TicketConnectionIDLTE(v string) predicate.Task {
+	return predicate.Task(sql.FieldLTE(FieldTicketConnectionID, v))
+}
+
+// TicketConnectionIDContains applies the Contains predicate on the "ticket_connection_id" field.
+func TicketConnectionIDContains(v string) predicate.Task {
+	return predicate.Task(sql.FieldContains(FieldTicketConnectionID, v))
+}
+
+// TicketConnectionIDHasPrefix applies the HasPrefix predicate on the "ticket_connection_id" field.
+func TicketConnectionIDHasPrefix(v string) predicate.Task {
+	return predicate.Task(sql.FieldHasPrefix(FieldTicketConnectionID, v))
+}
+
+// TicketConnectionIDHasSuffix applies the HasSuffix predicate on the "ticket_connection_id" field.
+func TicketConnectionIDHasSuffix(v string) predicate.Task {
+	return predicate.Task(sql.FieldHasSuffix(FieldTicketConnectionID, v))
+}
+
+// TicketConnectionIDIsNil applies the IsNil predicate on the "ticket_connection_id" field.
+func TicketConnectionIDIsNil() predicate.Task {
+	return predicate.Task(sql.FieldIsNull(FieldTicketConnectionID))
+}
+
+// TicketConnectionIDNotNil applies the NotNil predicate on the "ticket_connection_id" field.
+func TicketConnectionIDNotNil() predicate.Task {
+	return predicate.Task(sql.FieldNotNull(FieldTicketConnectionID))
+}
+
+// TicketConnectionIDEqualFold applies the EqualFold predicate on the "ticket_connection_id" field.
+func TicketConnectionIDEqualFold(v string) predicate.Task {
+	return predicate.Task(sql.FieldEqualFold(FieldTicketConnectionID, v))
+}
+
+// TicketConnectionIDContainsFold applies the ContainsFold predicate on the "ticket_connection_id" field.
+func TicketConnectionIDContainsFold(v string) predicate.Task {
+	return predicate.Task(sql.FieldContainsFold(FieldTicketConnectionID, v))
 }
 
 // RankEQ applies the EQ predicate on the "rank" field.
