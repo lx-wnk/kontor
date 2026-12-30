@@ -190,9 +190,9 @@ The calendars of your Mac are read through macOS inside the Kontor app, after yo
 
 ### Issue-tracker import (Jira / GitHub)
 
-- If you paste a GitHub or Jira issue reference into the **Import from issue** field and click **Fetch**, the dashboard sends the configured GitHub personal-access token or Jira API token, together with the issue reference, to `api.github.com` or your Jira Cloud tenant (`*.atlassian.net`) to resolve the issue.
+- If you paste a GitHub or Jira issue reference into the **Import from issue** field and click **Fetch**, the dashboard sends the configured GitHub personal-access token, or the account email and API token of one Jira connection, together with the issue reference, to `api.github.com` or to the address of that Jira connection. A Jira link only goes to a connection of the same site; if a key fits several connections, nothing is sent until you choose one.
 - The response (issue title, body, URL, labels) is pulled into the local task description — this content may include personal data of third parties (e.g. issue reporters or commenters quoted in the body).
-- Tokens are stored encrypted at rest (AES-GCM secretbox) in the SQLite database and masked in the settings UI (**Settings → Integrations → Tracker**).
+- Tokens are stored encrypted at rest (AES-GCM secretbox) in the SQLite database and never shown again in the settings UI (**Settings → Integrations → Tracker**). Removing a Jira connection deletes its token.
 - **Transfer basis:** GitHub Inc. is a US entity covered by the EU–US Data Privacy Framework (DPF). Jira Cloud's transfer basis depends on your Atlassian tenant's data-residency region — you are responsible for confirming it meets your compliance requirements.
 
 ### Remote dashboard proxy
