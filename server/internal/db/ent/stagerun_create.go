@@ -15,6 +15,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/permissionrequest"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/stagerun"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
+	"github.com/lx-wnk/kontor/server/internal/projectcheck"
 )
 
 // StageRunCreate is the builder for creating a StageRun entity.
@@ -124,6 +125,12 @@ func (_c *StageRunCreate) SetNillableIteration(v *int) *StageRunCreate {
 // SetOutput sets the "output" field.
 func (_c *StageRunCreate) SetOutput(v map[string]interface{}) *StageRunCreate {
 	_c.mutation.SetOutput(v)
+	return _c
+}
+
+// SetCheckResult sets the "check_result" field.
+func (_c *StageRunCreate) SetCheckResult(v *projectcheck.Result) *StageRunCreate {
+	_c.mutation.SetCheckResult(v)
 	return _c
 }
 
@@ -472,6 +479,10 @@ func (_c *StageRunCreate) createSpec() (*StageRun, *sqlgraph.CreateSpec) {
 		_spec.SetField(stagerun.FieldOutput, field.TypeJSON, value)
 		_node.Output = value
 	}
+	if value, ok := _c.mutation.CheckResult(); ok {
+		_spec.SetField(stagerun.FieldCheckResult, field.TypeJSON, value)
+		_node.CheckResult = value
+	}
 	if value, ok := _c.mutation.TokensUsed(); ok {
 		_spec.SetField(stagerun.FieldTokensUsed, field.TypeInt, value)
 		_node.TokensUsed = value
@@ -736,6 +747,24 @@ func (u *StageRunUpsert) UpdateOutput() *StageRunUpsert {
 // ClearOutput clears the value of the "output" field.
 func (u *StageRunUpsert) ClearOutput() *StageRunUpsert {
 	u.SetNull(stagerun.FieldOutput)
+	return u
+}
+
+// SetCheckResult sets the "check_result" field.
+func (u *StageRunUpsert) SetCheckResult(v *projectcheck.Result) *StageRunUpsert {
+	u.Set(stagerun.FieldCheckResult, v)
+	return u
+}
+
+// UpdateCheckResult sets the "check_result" field to the value that was provided on create.
+func (u *StageRunUpsert) UpdateCheckResult() *StageRunUpsert {
+	u.SetExcluded(stagerun.FieldCheckResult)
+	return u
+}
+
+// ClearCheckResult clears the value of the "check_result" field.
+func (u *StageRunUpsert) ClearCheckResult() *StageRunUpsert {
+	u.SetNull(stagerun.FieldCheckResult)
 	return u
 }
 
@@ -1131,6 +1160,27 @@ func (u *StageRunUpsertOne) UpdateOutput() *StageRunUpsertOne {
 func (u *StageRunUpsertOne) ClearOutput() *StageRunUpsertOne {
 	return u.Update(func(s *StageRunUpsert) {
 		s.ClearOutput()
+	})
+}
+
+// SetCheckResult sets the "check_result" field.
+func (u *StageRunUpsertOne) SetCheckResult(v *projectcheck.Result) *StageRunUpsertOne {
+	return u.Update(func(s *StageRunUpsert) {
+		s.SetCheckResult(v)
+	})
+}
+
+// UpdateCheckResult sets the "check_result" field to the value that was provided on create.
+func (u *StageRunUpsertOne) UpdateCheckResult() *StageRunUpsertOne {
+	return u.Update(func(s *StageRunUpsert) {
+		s.UpdateCheckResult()
+	})
+}
+
+// ClearCheckResult clears the value of the "check_result" field.
+func (u *StageRunUpsertOne) ClearCheckResult() *StageRunUpsertOne {
+	return u.Update(func(s *StageRunUpsert) {
+		s.ClearCheckResult()
 	})
 }
 
@@ -1723,6 +1773,27 @@ func (u *StageRunUpsertBulk) UpdateOutput() *StageRunUpsertBulk {
 func (u *StageRunUpsertBulk) ClearOutput() *StageRunUpsertBulk {
 	return u.Update(func(s *StageRunUpsert) {
 		s.ClearOutput()
+	})
+}
+
+// SetCheckResult sets the "check_result" field.
+func (u *StageRunUpsertBulk) SetCheckResult(v *projectcheck.Result) *StageRunUpsertBulk {
+	return u.Update(func(s *StageRunUpsert) {
+		s.SetCheckResult(v)
+	})
+}
+
+// UpdateCheckResult sets the "check_result" field to the value that was provided on create.
+func (u *StageRunUpsertBulk) UpdateCheckResult() *StageRunUpsertBulk {
+	return u.Update(func(s *StageRunUpsert) {
+		s.UpdateCheckResult()
+	})
+}
+
+// ClearCheckResult clears the value of the "check_result" field.
+func (u *StageRunUpsertBulk) ClearCheckResult() *StageRunUpsertBulk {
+	return u.Update(func(s *StageRunUpsert) {
+		s.ClearCheckResult()
 	})
 }
 

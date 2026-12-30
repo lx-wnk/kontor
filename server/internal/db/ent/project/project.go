@@ -26,6 +26,8 @@ const (
 	FieldDefaultSpawnerID = "default_spawner_id"
 	// FieldSetupCommand holds the string denoting the setup_command field in the database.
 	FieldSetupCommand = "setup_command"
+	// FieldCheckCommand holds the string denoting the check_command field in the database.
+	FieldCheckCommand = "check_command"
 	// FieldVaultFolder holds the string denoting the vault_folder field in the database.
 	FieldVaultFolder = "vault_folder"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -54,6 +56,7 @@ var Columns = []string{
 	FieldColor,
 	FieldDefaultSpawnerID,
 	FieldSetupCommand,
+	FieldCheckCommand,
 	FieldVaultFolder,
 	FieldCreatedAt,
 	FieldUpdatedAt,
@@ -114,6 +117,11 @@ func ByDefaultSpawnerID(opts ...sql.OrderTermOption) OrderOption {
 // BySetupCommand orders the results by the setup_command field.
 func BySetupCommand(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSetupCommand, opts...).ToFunc()
+}
+
+// ByCheckCommand orders the results by the check_command field.
+func ByCheckCommand(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCheckCommand, opts...).ToFunc()
 }
 
 // ByVaultFolder orders the results by the vault_folder field.

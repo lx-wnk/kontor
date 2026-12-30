@@ -139,6 +139,12 @@ describe('taskAttentionCause', () => {
     expect(taskAttentionCause(task({ latestStageRunStatus: 'running' }))).toBeNull()
   })
 
+  it('names a refinement that waits, also without a stage run', () => {
+    const waiting = { currentStage: 'backlog', needsUser: true, waitReason: 'Answer or approve it in the refinement chat' } as const
+    expect(taskAttentionCause(task({ ...waiting, refineStatus: 'draft_ready' }))).toMatchObject({ kind: 'needs_input', title: waiting.waitReason })
+    expect(taskAttentionCause(task({ currentStage: 'backlog', needsUser: false, refineStatus: 'refining' }))).toBeNull()
+  })
+
   // Precedence tests
   it('permission beats plan_approval', () => {
     const result = taskAttentionCause(task({

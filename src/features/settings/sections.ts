@@ -74,7 +74,7 @@ const KEYWORDS: Readonly<Record<string, string>> = {
   'Updates': 'version release beta candidate',
   'Session changes': 'undo history kontor session layout theme',
   'Setup': 'wizard first run onboarding',
-  'Projects': 'folder directory repository vault setup command slug',
+  'Projects': 'folder directory repository vault setup check test command slug',
   'Spawners': 'agent command model claude codex environment variables',
   'Pipeline defaults': 'stage model timeout parallel concept plan review',
   'System prompts': 'instructions',
