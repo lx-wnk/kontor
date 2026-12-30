@@ -116,6 +116,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Fixed
 
+- **`refine_task` no longer runs into the time limit of the MCP client.** It answers after 30 seconds at the latest; a refinement that takes longer goes on, and the answer says how to fetch the result (`get_refine_status`, then `get_refine_draft`). A task that has left the backlog can no longer be refined, and a spec cannot be approved while its refinement is still running.
 - **A specification can be approved only once.** Approving it again, in Kontor or with the MCP tool `approve_spec`, put a task that was already further along back to *ready* and could start a second planning run. Now only a task in the backlog can be approved, also when two approvals arrive at the same moment. A refused approval says why, for example that the source branch is taken, instead of *confirmed but could not fetch updated task*.
 - A tool call to an MCP application no longer waits five seconds for a server that keeps running after its input is closed, such as `imap-mcp-server`; one second is enough.
 - The macOS app shows confirmations such as *Delete schedule?*. It used to answer them with no by itself, so deleting a schedule, reverting a checkpoint and closing a dialog with unsaved changes did nothing.
