@@ -30,6 +30,7 @@ const (
 	AuditActionAdminGrant         = "admin_grant"
 	AuditActionAdminRevoke        = "admin_revoke"
 	AuditActionTaskApplications   = "task_applications"
+	AuditActionTaskTicket         = "task_ticket"
 )
 
 // AdminAuditAction is the audit action of giving (admin) or taking the admin role.

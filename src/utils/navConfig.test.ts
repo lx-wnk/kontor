@@ -21,7 +21,7 @@ describe('navConfig', () => {
     expect(NAV_GROUPS).toEqual(['Monitor', 'Build', 'Insights'])
     const viewsOf = (group: string) => NAV_ITEMS.filter(i => i.group === group).map(i => i.view)
     expect(viewsOf('Monitor')).toEqual(['zentrale', 'fleet', 'knowhow', 'github'])
-    expect(viewsOf('Build')).toEqual(['pipeline', 'schedules'])
+    expect(viewsOf('Build')).toEqual(['pipeline', 'schedules', 'tickets'])
     expect(viewsOf('Insights')).toEqual(['insights'])
     expect(viewsOf('Footer')).toEqual(['history'])
   })
@@ -29,12 +29,11 @@ describe('navConfig', () => {
   it('counts the views from 1 in sidebar order, pages included and the footer left out, with 9 as the last one', () => {
     const pages = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
     expect(viewForDigit(1, pages)).toBe('zentrale')
-    expect(viewForDigit(7, pages)).toBe('insights')
-    expect(viewForDigit(8, pages)).toBe('page:a')
+    expect(viewForDigit(8, pages)).toBe('insights')
     expect(viewForDigit(9, pages)).toBe('page:c')
-    expect(viewForDigit(8, [{ id: 'a' }])).toBe('page:a')
+    expect(viewForDigit(8, [])).toBe('insights')
     expect(viewForDigit(9, [{ id: 'a' }])).toBe('page:a')
-    expect(viewForDigit(8, [])).toBeUndefined()
+    expect(viewForDigit(9, [])).toBe('insights')
   })
 
   it('names its icons instead of drawing them with emoji', () => {

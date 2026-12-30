@@ -12,6 +12,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/proc"
 	"github.com/lx-wnk/kontor/server/internal/taskcontrol"
 	"github.com/lx-wnk/kontor/server/internal/taskwork"
+	"github.com/lx-wnk/kontor/server/internal/tracker"
 )
 
 // TaskResponse is the API response shape for a task's own stored columns. It is
@@ -54,6 +55,14 @@ type TaskResponse struct {
 	DraftPrUrl      *string                `json:"draftPrUrl"`
 	PrError         *string                `json:"prError"`
 	Outcome         *string                `json:"outcome"`
+	Ticket          *TicketView            `json:"ticket"`
+}
+
+// TicketView is the ticket a task is linked to. ConnectionID is empty for GitHub.
+type TicketView struct {
+	Key          string `json:"key"`
+	URL          string `json:"url"`
+	ConnectionID string `json:"connectionId"`
 }
 
 // ToTaskResponse maps a stored task onto the wire shape src/types.ts declares as
@@ -105,6 +114,9 @@ func ToTaskResponse(t *ent.Task) TaskResponse {
 	}
 	if l := taskwork.LandingOf(t); l != nil {
 		resp.Outcome = &l.Kind
+	}
+	if t.TicketURL != "" {
+		resp.Ticket = &TicketView{Key: tracker.TicketKey(t.TicketURL), URL: t.TicketURL, ConnectionID: t.TicketConnectionID}
 	}
 	return resp
 }

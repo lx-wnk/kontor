@@ -298,5 +298,14 @@
     "context": "Jira is the second kind of connection after mail (ADR-0034). It has no MCP server, so it has no mcp_application row for its address and its project limit.",
     "decision": "A Jira connection is a resource of kind jira with one application_secret row that holds address, email, token and allowed projects as JSON. No table was added. A browse URL is read only by a connection of its own site; a bare key that fits several connections is answered with a choice, never by trying them. There is no spawner limit, because only the user imports tickets and no run uses the connection.",
     "consequences": "Changing the address needs the token again, so a stored token is never sent to another server. When runs get to use Jira, connection.Limits.Spawners has to be stored and checked too. Listing connections decrypts them."
+  },
+  {
+    "id": "ADR-0039",
+    "title": "A task stores the URL and the Jira connection of its ticket",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "An imported ticket was only text in the description, so nothing could find the task of a ticket or write back to it. Task metadata is writable by agents and has no fixed form.",
+    "decision": "Two columns on the task: ticket_url and ticket_connection_id (empty for GitHub). The key follows from the URL. Only PUT /api/tasks/{id}/ticket sets them, and it reads the ticket first with the connection rules of ADR-0038; the create body and the MCP tools have no field for it. Several tasks may share a ticket. The ticket list is not stored, every view asks Jira.",
+    "consequences": "The link is a reference, not a permission: without a login a local agent can call the route too, so anything that writes to the ticket has to check the connection's limits itself. Deleting a connection leaves the URL, but nothing can read the ticket with it. Moving a task to a project the connection does not allow keeps the link."
   }
 ]

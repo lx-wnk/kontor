@@ -10,7 +10,7 @@ import { CONTROLS_BUTTON_COUNT, CONTROLS_BUTTON_PX, CONTROLS_GAP_PX, CONTROLS_RI
 describe('launchersFor', () => {
   it('lists the other core views and ends with New page', () => {
     const l = launchersFor(NAV_ITEMS, [], 'zentrale')
-    expect(l.map(x => x.id)).toEqual([...NAV_ITEMS.filter(i => i.view !== 'zentrale' && i.view !== 'history').map(i => i.view), 'new-page'])
+    expect(l.map(x => x.id)).toEqual([...NAV_ITEMS.filter(i => i.view !== 'zentrale' && i.hub !== false).map(i => i.view), 'new-page'])
     expect(l.map(x => x.id)).not.toContain('history')
     expect(l.at(-1)!.kind).toBe('new-page')
   })
