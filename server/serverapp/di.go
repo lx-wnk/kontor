@@ -494,6 +494,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// Load plugins from configured plugin_dir. ctx is the server-lifetime context
 	// (cancelled on SIGTERM/SIGINT). Load derives a 30-second startup timeout internally.
 	pluginRegistry := plugin.New(cfg.PluginDir)
+	pluginRegistry.SetAuthPluginSecret(cfg.AuthPluginSecret)
 	activePlugins := map[string]bool{}
 	if pluginRepo != nil {
 		rows, listErr := pluginRepo.List(ctx)
