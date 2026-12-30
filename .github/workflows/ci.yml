@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # prep/**: main is merged into the prepared versions by a push, not by a PR.
+    branches: [main, 'prep/**']
   # No branch filter: a PR targeting a feature branch (a stacked PR) must be
   # tested too. With `branches: [main]` those ran no jobs at all, which
   # renders on the PR as "no checks" rather than as untested.
