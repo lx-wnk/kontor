@@ -29,6 +29,8 @@ type MCPApplication struct {
 	RequiredEnv []string `json:"required_env,omitempty"`
 	// AllowedSpawners holds the value of the "allowed_spawners" field.
 	AllowedSpawners []string `json:"allowed_spawners,omitempty"`
+	// AllowedProjects holds the value of the "allowed_projects" field.
+	AllowedProjects []string `json:"allowed_projects,omitempty"`
 	// Catalogue holds the value of the "catalogue" field.
 	Catalogue []schema.CatalogueTool `json:"catalogue,omitempty"`
 	// CatalogueError holds the value of the "catalogue_error" field.
@@ -53,7 +55,7 @@ func (*MCPApplication) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case mcpapplication.FieldRequiredEnv, mcpapplication.FieldAllowedSpawners, mcpapplication.FieldCatalogue, mcpapplication.FieldEntry:
+		case mcpapplication.FieldRequiredEnv, mcpapplication.FieldAllowedSpawners, mcpapplication.FieldAllowedProjects, mcpapplication.FieldCatalogue, mcpapplication.FieldEntry:
 			values[i] = new([]byte)
 		case mcpapplication.FieldAttachAll, mcpapplication.FieldExportToClaude:
 			values[i] = new(sql.NullBool)
@@ -114,6 +116,14 @@ func (_m *MCPApplication) assignValues(columns []string, values []any) error {
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.AllowedSpawners); err != nil {
 					return fmt.Errorf("unmarshal field allowed_spawners: %w", err)
+				}
+			}
+		case mcpapplication.FieldAllowedProjects:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field allowed_projects", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.AllowedProjects); err != nil {
+					return fmt.Errorf("unmarshal field allowed_projects: %w", err)
 				}
 			}
 		case mcpapplication.FieldCatalogue:
@@ -217,6 +227,9 @@ func (_m *MCPApplication) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("allowed_spawners=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AllowedSpawners))
+	builder.WriteString(", ")
+	builder.WriteString("allowed_projects=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AllowedProjects))
 	builder.WriteString(", ")
 	builder.WriteString("catalogue=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Catalogue))

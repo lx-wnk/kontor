@@ -205,7 +205,7 @@ func registerTools(server *mcp.Server, dashboardURL, mcpToken, stageRunID string
 
 	// request_send tool — agent asks the dashboard to send a draft after human approval
 	type requestSendArgs struct {
-		Application string         `json:"application" jsonschema:"The resource ID of the MCP mail application whose server holds the draft."`
+		Application string         `json:"application" jsonschema:"The name of the mail server that holds the draft, as in its tool names: mail for mcp__mail__imap_save_draft."`
 		DraftRef    map[string]any `json:"draft_ref"   jsonschema:"Identifies the draft in the mailbox: {account, uid, folder}."`
 	}
 	mcp.AddTool(server, &mcp.Tool{
@@ -216,7 +216,7 @@ func registerTools(server *mcp.Server, dashboardURL, mcpToken, stageRunID string
 			return errResult("No stageRunId — task is not orchestrator-managed."), nil, nil
 		}
 		if args.Application == "" {
-			return errResult("request_send requires an `application` (resource ID)."), nil, nil
+			return errResult("request_send requires an `application` (the name of the mail server)."), nil, nil
 		}
 		if len(args.DraftRef) == 0 {
 			return errResult("request_send requires a `draft_ref` identifying the draft."), nil, nil
@@ -236,7 +236,8 @@ func registerTools(server *mcp.Server, dashboardURL, mcpToken, stageRunID string
 
 const requestSendDesc = `Request the dashboard to send a drafted email after operator approval. ` +
 	`The agent must have already created the draft via the mail application's draft tool. ` +
-	`Pass the application's resource ID and a draft_ref identifying the draft (account, uid, folder). ` +
+	`Pass the mail server's name and a draft_ref identifying the draft (account, uid, folder); ` +
+	`if the draft tool returned no uid, search the drafts folder for it. ` +
 	`After calling this, end your turn — the dashboard parks the run until the operator approves or rejects.`
 
 // ─── HTTP server ──────────────────────────────────────────────────────────────

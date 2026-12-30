@@ -2,7 +2,7 @@ import type { PipelineTask } from '@/types'
 import { describe, expect, it } from 'vitest'
 import { nextStepOf, otherActions } from './nextStep'
 
-const NOTHING = { pending: 0, hasSession: false, readyToApprove: false, runError: null, retryQueued: false }
+const NOTHING = { pending: 0, mails: 0, mailsKnown: true, hasSession: false, readyToApprove: false, runError: null, retryQueued: false }
 const on = (...actions: string[]) => actions.map(action => ({ action, enabled: true, primary: false }))
 
 function task(over: Partial<PipelineTask>): PipelineTask {
@@ -13,6 +13,9 @@ describe('nextStepOf', () => {
   const waiting = { latestStageRunStatus: 'awaiting_user', availableActions: on('resume', 'cancel') } as const
   it.each<[string, Partial<PipelineTask>, Partial<typeof NOTHING>, string, string[]]>([
     ['permission requests, which carry their own buttons', { ...waiting, hasPendingPermissions: true }, { pending: 2 }, 'waiting', []],
+    ['a mail to approve, which carries its own buttons', { ...waiting, waitReason: 'Awaiting mail approval' }, { mails: 1, hasSession: true }, 'waiting', []],
+    ['a mail that is decided', { ...waiting, waitReason: 'Awaiting mail approval' }, {}, 'idle', []],
+    ['a mail that could not be loaded', { ...waiting, waitReason: 'Awaiting mail approval' }, { mailsKnown: false }, 'waiting', []],
     ['a refinement that is working', { currentStage: 'backlog', ...waiting, refineStatus: 'refining' }, {}, 'running', ['chat']],
     ['a refinement that answered', { currentStage: 'backlog', ...waiting, refineStatus: 'draft_ready' }, {}, 'waiting', ['chat']],
     ['a spec to approve', { currentStage: 'backlog', ...waiting, refineStatus: 'draft_ready' }, { readyToApprove: true }, 'waiting', ['approve_spec', 'chat']],

@@ -424,14 +424,14 @@ func TestRequest_DraftWithAttachments_Returns422AndStoresNothing(t *testing.T) {
 	require.Empty(t, f.events)
 }
 
-func TestRequest_MailboxFailure_Returns500WithoutLeakingDetail(t *testing.T) {
+func TestRequest_MailboxFailure_SaysWhatToCheckWithoutLeakingDetail(t *testing.T) {
 	f := newFixture(t)
 	f.tools.getErr = errors.New("imap down at 10.0.0.7")
 
 	rr := serve(f.router, http.MethodPost, "/api/outbound-mail/request", f.requestBody(t, f.run.ID, appID, draftRef("101")))
 
-	require.Equal(t, http.StatusInternalServerError, rr.Code)
-	require.Equal(t, "internal server error", errorMessage(t, rr))
+	require.Equal(t, http.StatusUnprocessableEntity, rr.Code)
+	require.Equal(t, mailapproval.ErrDraftUnreadable.Error(), errorMessage(t, rr))
 	require.Empty(t, f.events)
 }
 
@@ -758,4 +758,30 @@ func TestApprove_RequeueFailure_DoesNotFailTheDecision(t *testing.T) {
 	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
 	require.Equal(t, "sent", decodeMail(t, rr).Status)
 	require.Len(t, f.orch.calls, 1)
+}
+
+// The operator decides on this text: nothing in it may be invisible, and the
+// mailbox reads by the name they gave it. The stored mail stays as it was.
+func TestList_WritesHiddenCharactersOut(t *testing.T) {
+	f := newFixture(t)
+	f.tools.drafts["101"] = map[string]any{"to": []any{"client\u200b@example.com"}, "subject": "Hi", "textContent": "one\r\ntwo"}
+	serve(f.router, http.MethodPost, "/api/outbound-mail/request", f.requestBody(t, f.run.ID, "mail", draftRef("101")))
+
+	rr := serve(f.router, http.MethodGet, "/api/outbound-mail", "")
+
+	var got []struct {
+		Application string
+		Hidden      bool
+		Content     map[string]any
+		ID          string
+	}
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &got), rr.Body.String())
+	require.Len(t, got, 1)
+	require.Equal(t, "mail", got[0].Application)
+	require.True(t, got[0].Hidden)
+	require.Equal(t, `client\u{200b}@example.com`, got[0].Content["to"])
+	require.Equal(t, "one\ntwo", got[0].Content["text"])
+	stored, err := f.mails.GetByID(t.Context(), got[0].ID)
+	require.NoError(t, err)
+	require.Equal(t, "client\u200b@example.com", stored.Content["to"])
 }
