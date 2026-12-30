@@ -27,7 +27,7 @@ func (OutboundMail) Fields() []ent.Field {
 		// content_hash is the SHA-256 of the fetched content; a mismatch at send
 		// time means the draft changed after the operator saw it.
 		field.String("content_hash").Default(""),
-		// has_attachments is reserved: v1 refuses drafts with attachments.
+		// has_attachments: content.attachments lists them.
 		field.Bool("has_attachments").Default(false),
 		// idempotency_key is derived from stage_run_id and the draft_ref hash.
 		field.String("idempotency_key").Unique(),
