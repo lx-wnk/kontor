@@ -23,7 +23,8 @@ func isPidZombie(pid int) bool {
 			return false
 		}
 		s := string(data)
-		return strings.Contains(s, "State:\tZ") || strings.Contains(s, "State: Z")
+		return strings.Contains(s, "State:\tZ") || strings.Contains(s, "State: Z") ||
+			strings.Contains(s, "State:\tX") // being reaped right now
 	}
 	cmd := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "stat=") //nolint:gosec
 	out, err := cmd.Output()
@@ -43,7 +44,8 @@ func IsPidAlive(pid int) bool {
 	}
 	err = proc.Signal(syscall.Signal(0))
 	if err == nil {
-		return !isPidZombie(pid)
+		// Reaped before its state could be read, it does not look like a zombie either.
+		return !isPidZombie(pid) && proc.Signal(syscall.Signal(0)) == nil
 	}
 	if err == syscall.EPERM {
 		return true

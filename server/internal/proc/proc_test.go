@@ -3,6 +3,7 @@ package proc_test
 import (
 	"os"
 	"os/exec"
+	"runtime"
 	"testing"
 	"time"
 
@@ -69,4 +70,25 @@ func TestStartTime(t *testing.T) {
 
 	_, err = proc.StartTime(1 << 30)
 	require.Error(t, err)
+}
+
+// A process that is reaped between the checks must not be called alive again.
+func TestIsPidAlive_StaysFalseWhileTheProcessIsReaped(t *testing.T) {
+	for range 200 {
+		cmd := exec.Command("true")
+		require.NoError(t, cmd.Start())
+		reaped := make(chan struct{})
+		go func() { _ = cmd.Wait(); close(reaped) }()
+		for proc.IsPidAlive(cmd.Process.Pid) {
+			runtime.Gosched()
+		}
+		for done := false; !done; {
+			select {
+			case <-reaped:
+				done = true
+			default:
+			}
+			require.False(t, proc.IsPidAlive(cmd.Process.Pid), "alive again after it was gone")
+		}
+	}
 }
