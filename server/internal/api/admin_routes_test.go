@@ -69,7 +69,7 @@ func TestRouter_AdminRoutes(t *testing.T) {
 		"PATCH /api/settings/auth.mode", "PATCH /api/settings/git.allowPush", "PATCH /api/settings/unknown",
 		"POST /api/grants", "DELETE /api/grants/x",
 		"POST /api/applications", "POST /api/applications/import", "PATCH /api/applications/x", "PUT /api/applications/x/secrets/Y",
-		"POST /api/plugins/x/activate", "PUT /api/plugins/x/settings",
+		"POST /api/plugins/discover", "POST /api/plugins/x/activate", "PUT /api/plugins/x/settings",
 		"POST /api/update/apply", "POST /api/admin/restart",
 		"GET /api/users", "PATCH /api/users/second",
 	} {

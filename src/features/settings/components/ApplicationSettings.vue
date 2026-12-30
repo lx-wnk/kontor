@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import type { ApplicationEntry, ApplicationView } from '@/features/settings/composables/useApplications'
+import type { ApplicationView } from '@/features/settings/composables/useApplications'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import PairingHint from '@/components/PairingHint.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { usePairing } from '@/composables/usePairing'
 import { useProjects } from '@/composables/useProjects'
 import { useSpawners } from '@/composables/useSpawners'
+import ServerEntryFields from '@/features/settings/components/ServerEntryFields.vue'
 import { useApplications } from '@/features/settings/composables/useApplications'
+import { draftToEntry, entryToDraft, ENV_NAME_RE } from '@/features/settings/serverEntry'
 import { formatDateTime } from '@/utils/format'
 import { staleProjectLabel, staleSpawnerLabel } from '@/utils/spawnerLabel'
 
@@ -167,8 +169,6 @@ async function saveManualAccount(app: ApplicationView) {
   manualAccountDrafts[app.resourceId] = { name: '', value: '' }
 }
 
-const ENV_NAME_RE = /^[A-Z_][A-Z0-9_]*$/
-
 async function addRequiredEnv(app: ApplicationView) {
   const name = (requiredEnvDrafts[app.resourceId] ?? '').trim()
   if (!name)
@@ -187,76 +187,34 @@ async function removeRequiredEnv(app: ApplicationView, envName: string) {
   await run(() => setRequiredEnv(app.resourceId, app.requiredEnv.filter(n => n !== envName)))
 }
 
-const WHITESPACE_RE = /\s+/
-
-function parseArgs(text: string): string[] {
-  return text.trim().split(WHITESPACE_RE).filter(Boolean)
-}
-
-function parseEnv(text: string): Record<string, string> | null {
-  const env: Record<string, string> = {}
-  const lines = text.split('\n').map(l => l.trim()).filter(Boolean)
-  for (const line of lines) {
-    const eq = line.indexOf('=')
-    if (eq <= 0)
-      return null
-    const key = line.slice(0, eq).trim()
-    if (!ENV_NAME_RE.test(key))
-      return null
-    env[key] = line.slice(eq + 1).trim()
-  }
-  return env
-}
-
 const showAddForm = ref(false)
-const newApp = reactive({ name: '', command: '', args: '', env: '' })
+const newName = ref('')
+const newEntry = ref(entryToDraft())
 
 function resetNewApp() {
-  newApp.name = ''
-  newApp.command = ''
-  newApp.args = ''
-  newApp.env = ''
+  newName.value = ''
+  newEntry.value = entryToDraft()
 }
 
 async function submitCreate() {
-  const env = parseEnv(newApp.env)
-  if (env === null) {
-    actionError.value = 'Environment must be KEY=value, one per line'
-    return
-  }
   await run(async () => {
-    await createApplication({ name: newApp.name.trim(), command: newApp.command.trim(), args: parseArgs(newApp.args), env })
+    await createApplication(newName.value.trim(), draftToEntry(newEntry.value))
     showAddForm.value = false
     resetNewApp()
   })
 }
 
 const editingId = ref<string | null>(null)
-const editDrafts = reactive<Record<string, { command: string, args: string, env: string }>>({})
-
-function entryToDraft(app: ApplicationView) {
-  return {
-    command: app.entry.command ?? '',
-    args: (app.entry.args ?? []).join(' '),
-    env: Object.entries(app.entry.env ?? {}).map(([k, v]) => `${k}=${v}`).join('\n'),
-  }
-}
+const editDraft = ref(entryToDraft())
 
 function startEdit(app: ApplicationView) {
-  editDrafts[app.resourceId] = entryToDraft(app)
+  editDraft.value = entryToDraft(app.entry)
   editingId.value = app.resourceId
 }
 
 async function submitEdit(app: ApplicationView) {
-  const draft = editDrafts[app.resourceId]
-  const env = parseEnv(draft.env)
-  if (env === null) {
-    actionError.value = 'Environment must be KEY=value, one per line'
-    return
-  }
-  const entry: ApplicationEntry = { command: draft.command.trim(), args: parseArgs(draft.args), env }
   await run(async () => {
-    await setEntry(app.resourceId, entry)
+    await setEntry(app.resourceId, draftToEntry(editDraft.value))
     editingId.value = null
   })
 }
@@ -458,33 +416,7 @@ async function writeAppVersion(name: string) {
           </button>
         </div>
         <template v-if="editingId === app.resourceId">
-          <div>
-            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Command</label>
-            <input
-              v-model="editDrafts[app.resourceId].command"
-              type="text"
-              class="border border-line rounded px-2 py-1 bg-raised w-full"
-              :data-testid="`application-edit-command-${app.resourceId}`"
-            >
-          </div>
-          <div>
-            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Args</label>
-            <input
-              v-model="editDrafts[app.resourceId].args"
-              type="text"
-              class="border border-line rounded px-2 py-1 bg-raised w-full"
-              :data-testid="`application-edit-args-${app.resourceId}`"
-            >
-          </div>
-          <div>
-            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Environment</label>
-            <textarea
-              v-model="editDrafts[app.resourceId].env"
-              rows="3"
-              class="border border-line rounded px-2 py-1 bg-raised w-full"
-              :data-testid="`application-edit-env-${app.resourceId}`"
-            />
-          </div>
+          <ServerEntryFields v-model="editDraft" :testid="field => `application-edit-${field}-${app.resourceId}`" />
           <div class="flex items-center gap-2">
             <AppButton variant="primary" size="sm" :data-testid="`application-edit-save-${app.resourceId}`" @click="submitEdit(app)">
               Save
@@ -495,7 +427,7 @@ async function writeAppVersion(name: string) {
           </div>
         </template>
         <p v-else class="text-sm text-fg-mute">
-          <code>{{ app.entry.command || 'no command set' }} {{ (app.entry.args ?? []).join(' ') }}</code>
+          <code>{{ app.entry.url || app.entry.command || 'no command or address set' }} {{ (app.entry.args ?? []).join(' ') }}</code>
         </p>
       </div>
 
@@ -736,20 +668,9 @@ async function writeAppVersion(name: string) {
       >
         <div>
           <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Name</label>
-          <input v-model="newApp.name" type="text" class="border border-line rounded px-2 py-1 bg-raised w-full" data-testid="application-add-name">
+          <input v-model="newName" type="text" class="border border-line rounded px-2 py-1 bg-raised w-full" data-testid="application-add-name">
         </div>
-        <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Command</label>
-          <input v-model="newApp.command" type="text" class="border border-line rounded px-2 py-1 bg-raised w-full" data-testid="application-add-command">
-        </div>
-        <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Args</label>
-          <input v-model="newApp.args" type="text" class="border border-line rounded px-2 py-1 bg-raised w-full" data-testid="application-add-args">
-        </div>
-        <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1">Environment</label>
-          <textarea v-model="newApp.env" rows="3" class="border border-line rounded px-2 py-1 bg-raised w-full" data-testid="application-add-env" />
-        </div>
+        <ServerEntryFields v-model="newEntry" :testid="field => `application-add-${field}`" />
         <div class="flex items-center gap-2">
           <AppButton variant="primary" size="sm" type="submit" data-testid="application-add-submit">
             Save

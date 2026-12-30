@@ -99,7 +99,7 @@ func TestRefresh_SeedsCapabilitiesAsAskAndNeverDowngradesAnExistingClass(t *test
 	require.Empty(t, stored.CatalogueError)
 }
 
-func TestRefresh_NonStdioEntryFailsWithExistingMessage(t *testing.T) {
+func TestRefresh_UnsupportedTransportFailsAndIsRecorded(t *testing.T) {
 	bundle, err := db.Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = bundle.Client.Close() })
@@ -109,7 +109,7 @@ func TestRefresh_NonStdioEntryFailsWithExistingMessage(t *testing.T) {
 	caps := repo.NewCapabilityRepo(bundle.Client)
 	app, err := apps.Upsert(ctx, repo.UpsertMCPApplicationInput{
 		ResourceID: "res-mail", ServerName: "mail",
-		Entry: json.RawMessage(`{"type":"http","url":"https://example.com"}`),
+		Entry: json.RawMessage(`{"type":"ws","url":"wss://example.com"}`),
 	})
 	require.NoError(t, err)
 
@@ -117,15 +117,15 @@ func TestRefresh_NonStdioEntryFailsWithExistingMessage(t *testing.T) {
 		Apps:         apps,
 		Secrets:      repo.NewApplicationSecretRepo(bundle.Client, nil),
 		Capabilities: caps,
-		Transport:    mcpapps.StdioTransport,
+		Transport:    mcpapps.Transport,
 		Now:          time.Now,
 	}
 	_, err = r.Refresh(ctx, app.ResourceID)
-	require.ErrorContains(t, err, "supports stdio servers only")
+	require.ErrorContains(t, err, `this one is "ws"`)
 
 	stored, err := apps.GetByResourceID(ctx, app.ResourceID)
 	require.NoError(t, err)
-	require.Contains(t, stored.CatalogueError, "supports stdio servers only")
+	require.Contains(t, stored.CatalogueError, `this one is "ws"`)
 }
 
 const imapRefreshEntry = `{"command":"npx","args":["-y","imap-mcp-server"]}`

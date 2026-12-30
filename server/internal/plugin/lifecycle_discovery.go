@@ -50,6 +50,7 @@ func (d *Discoverer) Discover(ctx context.Context) (Result, error) {
 		return res, nil
 	}
 	found := map[string]bool{}
+	unreadable := false
 	entries, err := os.ReadDir(d.dir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -63,11 +64,16 @@ func (d *Discoverer) Discover(ctx context.Context) (Result, error) {
 		}
 		path := filepath.Join(d.dir, e.Name())
 		raw, err := os.ReadFile(filepath.Join(path, "plugin.json"))
-		if err != nil {
-			continue // no manifest — skip (existing behavior)
+		if os.IsNotExist(err) {
+			continue // no manifest — not a plugin
 		}
 		var desc Descriptor
-		if err := json.Unmarshal(raw, &desc); err != nil || desc.ID == "" {
+		if err == nil {
+			err = json.Unmarshal(raw, &desc)
+		}
+		if err != nil || desc.ID == "" {
+			slog.Warn("discover: skip — plugin.json is not readable or has no id", "dir", e.Name(), "err", err)
+			unreadable = true
 			continue
 		}
 		if !ValidID(desc.ID) {
@@ -94,7 +100,9 @@ func (d *Discoverer) Discover(ctx context.Context) (Result, error) {
 	}
 	// Guard: zero manifests found means the plugin dir is absent or misconfigured,
 	// not that all plugins were removed — skip reconciliation to prevent data loss.
-	if len(found) == 0 {
+	// The same goes for a manifest that cannot be read right now, such as one
+	// being written: it may belong to any of the rows that were not found.
+	if len(found) == 0 || unreadable {
 		return res, nil
 	}
 	for _, id := range existing {

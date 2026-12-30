@@ -158,6 +158,7 @@ func scanConfigDir(configDir string, now, cutoff7d, cutoff5h time.Time, w5h, w7d
 	if err != nil {
 		return err
 	}
+	var responses parser.Responses // of all sessions: a fork repeats those of its original
 	for _, pDir := range projectDirs {
 		if !pDir.IsDir() {
 			continue
@@ -181,23 +182,10 @@ func scanConfigDir(configDir string, now, cutoff7d, cutoff5h time.Time, w5h, w7d
 				continue // mtime prefilter: skip files untouched in >7d
 			}
 			path := filepath.Join(dirPath, name)
-			if err := scanJSONLFile(path, now, cutoff7d, cutoff5h, w5h, w7d); err != nil {
+			if err := scanJSONLFile(path, &responses); err != nil {
 				slog.Debug("usage: skip file", "path", path, "err", err)
 			}
 		}
-	}
-	return nil
-}
-
-func scanJSONLFile(path string, now, cutoff7d, cutoff5h time.Time, w5h, w7d *WindowUsage) error {
-	var responses parser.Responses
-	if err := parser.ScanMessages(path, 0, func(m parser.Message) error {
-		if m.Role == "assistant" {
-			responses.Add(m.ID, m.Timestamp, m.Model, m.Usage)
-		}
-		return nil
-	}); err != nil {
-		return err
 	}
 	for _, r := range responses.All() {
 		if r.At.IsZero() || r.At.After(now) {
@@ -212,5 +200,19 @@ func scanJSONLFile(path string, now, cutoff7d, cutoff5h time.Time, w5h, w7d *Win
 			w5h.add(tokens, r.Cost.Total, r.Cost.Unknown)
 		}
 	}
+	return nil
+}
+
+func scanJSONLFile(path string, all *parser.Responses) error {
+	var responses parser.Responses
+	if err := parser.ScanMessages(path, 0, func(m parser.Message) error {
+		if m.Role == "assistant" {
+			responses.Add(m.ID, m.Timestamp, m.Model, m.Usage)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	all.Merge(&responses)
 	return nil
 }

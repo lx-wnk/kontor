@@ -67,7 +67,7 @@ which commands run on this machine or what an agent may do. Everyone else gets a
 | Spawners | `POST`, `PATCH`, `DELETE` under `/api/spawners` |
 | Settings | `PATCH /api/settings/{key}`, except `workspace.layout`, the arrangement of the pages. A key is open to everyone only if its definition says `AnyUser` (`server/internal/settings/registry.go`) |
 | Grants | `POST /api/grants`, `DELETE /api/grants/{id}` |
-| Applications, plugins | Every write under `/api/applications` and `/api/plugins/{id}` (a request that Kontor passes on to a plugin, `/api/plugins/{id}/proxy/…`, is not one of them) |
+| Applications, plugins | Every write under `/api/applications` and `/api/plugins`, so also looking for new plugins (a request that Kontor passes on to a plugin, `/api/plugins/{id}/proxy/…`, is not one of them) |
 | A project's setup command | The field `setupCommand` of `POST /api/projects` and `PATCH /api/projects/{id}`; the other fields stay open |
 | Update and restart | The `POST` routes under `/api/update`, `POST /api/admin/restart` |
 | Users | `GET /api/users`, `PATCH /api/users/{id}` |
@@ -425,13 +425,16 @@ empty ref can never match anything, because the caller's context chain
 collapses an empty ref to `global` and the Decider's scope test is an exact
 match on kind *and* ref.
 
-`add` also warns on stderr when the capability is not enforceable at the **server** point.
-For a built-in Claude Code tool name, `Bash` included, the warning is right: the grant is
-recorded and read by nobody, because a run's built-in tools come from `task_permissions`.
-For a tool of an [MCP application](mcp.md#tools-and-grants) (`mcp__<server>__<tool>`) it is
-wrong: those grants decide the allow and deny list of every pipeline run that has the
-application, although the CLI warns and the *Enforcement* column, in `list` and in
-Settings, says `none`. The grant is created and the exit code is unchanged either way.
+`add` also warns on stderr when nothing reads the grant it just wrote, and the
+*Enforcement* column, in `list` and in Settings, says who does:
+
+- `server`: the server checks the grant on every use (`memory.Gate.Authorize`).
+- `spawn`: a tool of an [MCP application](mcp.md#tools-and-grants)
+  (`mcp__<server>__<tool>`). Its grants decide the allow and deny list of every pipeline
+  run that has the application.
+- `none`: a built-in Claude Code tool name, `Bash` included. A run's built-in tools come
+  from `task_permissions`, so the grant is recorded and read by nobody. It is still
+  created and the exit code is unchanged.
 
 #### Specificity is resolved before mode
 
@@ -500,11 +503,11 @@ matchers stay separate on purpose.
 
 Application secrets (see [MCP applications](mcp.md#mcp-applications)) are encrypted at rest with AES-256-GCM and never returned by the API. That protects the database, not a running agent.
 
-- At spawn, the secrets of a run's attached applications are written in clear into the `env` of each server's own entry in the run's temporary MCP config, `$TMPDIR/dashboard-<uid>/dashboard-channel-mcp-*.json` (`/tmp/dashboard-<uid>/…` when `TMPDIR` is unset), mode `0600`. The file is removed when the run is cleaned up. A file a crash left behind is removed at the next dashboard start once it is a day old; a younger one may belong to another dashboard instance's live run.
+- At spawn, the secrets of a run's attached applications are written in clear into the `env` or the headers of each server's own entry in the run's temporary MCP config, `$TMPDIR/dashboard-<uid>/dashboard-channel-mcp-*.json` (`/tmp/dashboard-<uid>/…` when `TMPDIR` is unset), mode `0600`. The file is removed when the run is cleaned up. A file a crash left behind is removed at the next dashboard start once it is a day old; a younger one may belong to another dashboard instance's live run.
 - **An agent with Bash runs as the same OS user as that file and as the MCP server process, so it can read the secrets of every application attached to its own run.** Separate OS users per run are not implemented.
 - Use credentials you can revoke on their own — app-specific passwords where the provider offers them, never an account's main password — and attach an application only to routines and tasks whose agents you would trust with that credential.
 - Under `auth.mode=none` (see [Authentication and the local-trust default](#authentication-and-the-local-trust-default)), no authentication guards `/api`, so any local process, an agent's Bash included, can call the schedules and applications API — for example to replace a secret, though not to [attach an application](#attaching-an-application). With authentication enabled, these routes require a session.
-- **Refresh tool list** and every run start the server from the definition stored in the dashboard, as the same OS user, without a shell. Anyone who can add or edit an application through the API can therefore choose a command that runs as that user — under `auth.mode=none` that includes any local process. The definition is no longer read from `~/.claude.json` at run time.
+- **Refresh tool list** and every run start the server from the definition stored in the dashboard, as the same OS user, without a shell. Anyone who can add or edit an application through the API can therefore choose a command that runs as that user — under `auth.mode=none` that includes any local process. For a server reached over HTTP they choose the address the application's secrets are sent to, which may also be one on your machine or network. The definition is no longer read from `~/.claude.json` at run time.
 - Mirroring an application into `~/.claude.json` (**Also available in Claude Code sessions**) writes only `mcpServers.<name>`, keeps every other key and the file's mode, writes through a temporary file in the same directory, and refuses a symlinked config rather than following it. The exported entry is the stored definition, so **no secret value is ever written into that file** — secrets are merged only into the run's own temporary MCP config.
 - Removing an application revokes the grants on its tools, so a server that is gone cannot leave an allow behind for a tool of the same name later. It also removes that server from `~/.claude.json` when the application was mirrored there — only a mirror the dashboard itself wrote, never a server it never exported.
 - A known server's dangerous tools are denied the moment the application appears — on add, on import, and again after every catalogue refresh — and the denies cover tools the catalogue has not listed yet, so the gap between adding a server and reading its tools is closed. Until this release the shipped preset carried `"confirmed": false` and those denies were never applied at all.
