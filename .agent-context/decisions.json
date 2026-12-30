@@ -292,6 +292,15 @@
   },
   {
     "id": "ADR-0038",
+    "title": "A Jira connection keeps address, token and limits in one encrypted row",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Jira is the second kind of connection after mail (ADR-0034). It has no MCP server, so it has no mcp_application row for its address and its project limit.",
+    "decision": "A Jira connection is a resource of kind jira with one application_secret row that holds address, email, token and allowed projects as JSON. No table was added. A browse URL is read only by a connection of its own site; a bare key that fits several connections is answered with a choice, never by trying them. There is no spawner limit, because only the user imports tickets and no run uses the connection.",
+    "consequences": "Changing the address needs the token again, so a stored token is never sent to another server. When runs get to use Jira, connection.Limits.Spawners has to be stored and checked too. Listing connections decrypts them."
+  },
+  {
+    "id": "ADR-0039",
     "title": "Kontor runs a project's checks itself, between implementation and review",
     "status": "accepted",
     "date": "2026-12-30",

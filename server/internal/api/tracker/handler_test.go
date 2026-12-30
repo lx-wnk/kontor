@@ -11,6 +11,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	trackerapi "github.com/lx-wnk/kontor/server/internal/api/tracker"
+	"github.com/lx-wnk/kontor/server/internal/db"
+	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/plugin"
 	"github.com/lx-wnk/kontor/server/internal/secretbox"
 	"github.com/lx-wnk/kontor/server/internal/tracker"
@@ -58,11 +60,23 @@ func newTestBox(t *testing.T) *secretbox.Box {
 	return box
 }
 
+func newJira(t *testing.T) tracker.JiraConnections {
+	t.Helper()
+	bundle, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = bundle.Client.Close() })
+	return tracker.JiraConnections{
+		Resources: repo.NewResourceRepo(bundle.Client),
+		Secrets:   repo.NewApplicationSecretRepo(bundle.Client, newTestBox(t)),
+	}
+}
+
 func newTestHandler(t *testing.T) (*trackerapi.Handler, *plugin.Service) {
 	t.Helper()
-	repo := newMemRepo()
-	svc := plugin.NewSettingsService(repo, newTestBox(t))
-	h := trackerapi.NewHandler(svc, &http.Client{}, tracker.Resolve)
+	svc := plugin.NewSettingsService(newMemRepo(), newTestBox(t))
+	h := trackerapi.NewHandler(svc, newJira(t), &http.Client{}, tracker.Resolve)
 	return h, svc
 }
 
@@ -82,7 +96,7 @@ func handlerWithTracker(t *testing.T, tr tracker.Tracker) *trackerapi.Handler {
 	t.Helper()
 	svc := plugin.NewSettingsService(newMemRepo(), newTestBox(t))
 	resolver := func(string, tracker.Config, *http.Client) (tracker.Tracker, error) { return tr, nil }
-	return trackerapi.NewHandler(svc, &http.Client{}, resolver)
+	return trackerapi.NewHandler(svc, newJira(t), &http.Client{}, resolver)
 }
 
 func doRequest(t *testing.T, h *trackerapi.Handler, method, path string, body any) *httptest.ResponseRecorder {
@@ -214,13 +228,7 @@ func TestFetch_JiraSuccess(t *testing.T) {
 	defer jiraSrv.Close()
 
 	h, _ := newTestHandler(t)
-	_ = doRequest(t, h, http.MethodPut, "/api/tracker/settings", map[string]any{
-		"values": map[string]string{
-			"tracker.jira.baseUrl": jiraSrv.URL,
-			"tracker.jira.email":   "u@example.com",
-			"tracker.jira.token":   "jira-tok",
-		},
-	})
+	addJira(t, h, "Jira", jiraSrv.URL)
 	w := doRequest(t, h, http.MethodPost, "/api/tracker/fetch", map[string]string{"ref": "PROJ-7"})
 	if w.Code != http.StatusOK {
 		t.Fatalf("jira fetch: %d — %s", w.Code, w.Body.String())
@@ -245,13 +253,7 @@ func TestFetch_IssueNotFound_Returns404(t *testing.T) {
 	defer jiraSrv.Close()
 
 	h, _ := newTestHandler(t)
-	_ = doRequest(t, h, http.MethodPut, "/api/tracker/settings", map[string]any{
-		"values": map[string]string{
-			"tracker.jira.baseUrl": jiraSrv.URL,
-			"tracker.jira.email":   "u@x.com",
-			"tracker.jira.token":   "tok",
-		},
-	})
+	addJira(t, h, "Jira", jiraSrv.URL)
 	w := doRequest(t, h, http.MethodPost, "/api/tracker/fetch", map[string]string{"ref": "PROJ-99"})
 	if w.Code != http.StatusNotFound {
 		t.Errorf("not found: got %d", w.Code)
