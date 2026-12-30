@@ -25,9 +25,11 @@ still apply in that mode, and they are the ones doing the work:
 - `RequireSameOriginForMutations` — every mutating request needs a matching `Origin`
   header, which is what keeps a random web page in your browser from posting here.
 
-There is no third guard, except on five routes, which need a
-[paired browser](#who-may-answer-a-permission-prompt): the two that allow a tool call or
-a capability, and the three that [land or discard a task's work](#landing-a-tasks-work). The dashboard has **no admin role in effect**: nothing in the
+There is no third guard, except on what needs a
+[paired browser](#who-may-answer-a-permission-prompt): the two routes that allow a tool call or
+a capability, the three that [land or discard a task's work](#landing-a-tasks-work), the two
+that decide on [an agent's mail](mcp.md#approving-an-agents-mail), and
+[attaching an application](#attaching-an-application). The dashboard has **no admin role in effect**: nothing in the
 codebase writes `is_admin`, and `server/internal/api/router.go` installs no admin
 middleware. An admin gate did exist on spawner CRUD and was removed precisely because
 it was ungrantable — it rejected every authenticated user and passed everything through
@@ -126,7 +128,7 @@ Two addresses are never paired:
 
 **Be clear about the last rows.** Pairing is no protection against malware under
 your account, and none against an agent whose `Bash` already runs without a sandbox
-and without asking. Pairing also covers these five routes only. Under
+and without asking. Pairing also covers only what is named here. Under
 `auth.mode = none` the routes in [What that permits](#what-that-permits) stay open
 to any local process, and defining a spawner command is a way to run code outside an
 agent's own restrictions, and so to read the secret. If you rely on an agent being
@@ -188,6 +190,24 @@ repository that runs other people's code.
 **Which host is asked.** A task's pull request address can be changed through the API, and
 `gh` sends `GH_ENTERPRISE_TOKEN` to any host that isn't GitHub's own. So Kontor asks only
 github.com or the host of the repository's `origin`, and shows no pull request otherwise.
+
+### Attaching an application
+
+An [MCP application](mcp.md#which-runs-get-a-server) can be a mailbox. Without a login, a
+local process, an agent's `Bash` included, could
+otherwise attach one to a routine of its own. So these changes need a login or a paired
+browser, and are refused with `401` without:
+
+- `POST /api/schedules` with an application, and `PATCH /api/schedules/{id}` with one the
+  routine does not have yet.
+- `PATCH /api/applications/{resourceId}` that turns on `attachAll`.
+
+Everything else on these routes works as before, taking an application away included.
+
+**What that does not close.** The rest of both APIs stays open without a login. A local
+process can still change the text of a routine that already has an application and run it,
+lift an application's spawner or project limit, or replace its definition or a secret. Mail through the
+`imap-mcp-server` preset leaves only after [your approval](mcp.md#approving-an-agents-mail).
 
 ## Capabilities and the permission gate
 
@@ -459,7 +479,7 @@ Application secrets (see [MCP applications](mcp.md#mcp-applications)) are encryp
 - At spawn, the secrets of a run's attached applications are written in clear into the `env` of each server's own entry in the run's temporary MCP config, `$TMPDIR/dashboard-<uid>/dashboard-channel-mcp-*.json` (`/tmp/dashboard-<uid>/…` when `TMPDIR` is unset), mode `0600`. The file is removed when the run is cleaned up. A file a crash left behind is removed at the next dashboard start once it is a day old; a younger one may belong to another dashboard instance's live run.
 - **An agent with Bash runs as the same OS user as that file and as the MCP server process, so it can read the secrets of every application attached to its own run.** Separate OS users per run are not implemented.
 - Use credentials you can revoke on their own — app-specific passwords where the provider offers them, never an account's main password — and attach an application only to routines whose agents you would trust with that credential.
-- Under `auth.mode=none` (see [Authentication and the local-trust default](#authentication-and-the-local-trust-default)), no authentication guards `/api`, so any local process, an agent's Bash included, can call the schedules and applications API — for example to attach an application to a routine or replace a secret. With authentication enabled, these routes require a session.
+- Under `auth.mode=none` (see [Authentication and the local-trust default](#authentication-and-the-local-trust-default)), no authentication guards `/api`, so any local process, an agent's Bash included, can call the schedules and applications API — for example to replace a secret, though not to [attach an application](#attaching-an-application). With authentication enabled, these routes require a session.
 - **Refresh tool list** and every run start the server from the definition stored in the dashboard, as the same OS user, without a shell. Anyone who can add or edit an application through the API can therefore choose a command that runs as that user — under `auth.mode=none` that includes any local process. The definition is no longer read from `~/.claude.json` at run time.
 - Mirroring an application into `~/.claude.json` (**Also available in Claude Code sessions**) writes only `mcpServers.<name>`, keeps every other key and the file's mode, writes through a temporary file in the same directory, and refuses a symlinked config rather than following it. The exported entry is the stored definition, so **no secret value is ever written into that file** — secrets are merged only into the run's own temporary MCP config.
 - Removing an application revokes the grants on its tools, so a server that is gone cannot leave an allow behind for a tool of the same name later. It also removes that server from `~/.claude.json` when the application was mirrored there — only a mirror the dashboard itself wrote, never a server it never exported.

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -1111,4 +1113,80 @@ func TestRequestSend_RefusesAProjectTheApplicationIsNotFor(t *testing.T) {
 	f.tasks.task.ProjectID = ptr("p1")
 	_, err := f.svc.RequestSend(t.Context(), testTaskID, testRunID, "mail", sampleDraftRef())
 	require.NoError(t, err)
+}
+
+// The mail server's settings, read for the default Bcc, are looked for in HOME.
+func TestMain(m *testing.M) {
+	os.Exit(func() int {
+		home, err := os.MkdirTemp("", "mail-home")
+		if err != nil {
+			panic(err)
+		}
+		defer func() { _ = os.RemoveAll(home) }()
+		writeAccounts(home, `[{"name":"work"}]`)
+		if err := os.Setenv("HOME", home); err != nil {
+			panic(err)
+		}
+		return m.Run()
+	}())
+}
+
+func writeAccounts(home, accounts string) {
+	dir := filepath.Join(home, ".imap-mcp")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		panic(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "accounts.json"), []byte(accounts), 0o600); err != nil {
+		panic(err)
+	}
+}
+
+func TestAccountBcc(t *testing.T) {
+	const accounts = `[{"name":"work","defaultBcc":["archive@example.com","Boss <boss@example.com>"]},{"name":"home","defaultBcc":" me@example.com "},{"name":"plain"},{"name":"odd","defaultBcc":7}]`
+	home, own := t.TempDir(), t.TempDir()
+	writeAccounts(home, accounts)
+	writeAccounts(own, `[{"name":"only","defaultBcc":"one@example.com"}]`)
+	t.Setenv("HOME", home)
+	isolated := map[string]string{"HOME": own}
+
+	for _, c := range []struct {
+		account string
+		env     map[string]string
+		want    string
+		fails   bool
+	}{
+		{account: "work", want: "archive@example.com, Boss <boss@example.com>"},
+		{account: "home", want: "me@example.com"},
+		{account: "plain"},
+		{account: "odd", fails: true},
+		{account: "gone", fails: true},
+		{account: "", fails: true}, // several to choose from
+		{account: "", env: isolated, want: "one@example.com"},
+		{account: "only", env: isolated, want: "one@example.com"},
+		{account: "only", env: map[string]string{"HOME": t.TempDir()}, fails: true},
+	} {
+		got, err := accountBcc(mcpapps.ServerEntry{}, c.env, c.account)
+		require.Equal(t, c.fails, err != nil, "%q: %v", c.account, err)
+		require.Equal(t, c.want, got, c.account)
+	}
+}
+
+func TestDefaultBccIsShownAndGuarded(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	f := newFixture()
+
+	_, err := f.svc.RequestSend(t.Context(), testTaskID, testRunID, testAppID, sampleDraftRef())
+	require.ErrorIs(t, err, ErrDraftUnusable, "a recipient nobody can see must not be possible")
+	require.Empty(t, f.mails.rows)
+
+	writeAccounts(home, `[{"name":"work","defaultBcc":"archive@example.com"}]`)
+	row := f.requestPending(t)
+	require.Equal(t, "archive@example.com", row.Content["accountBcc"])
+
+	writeAccounts(home, `[{"name":"work","defaultBcc":"other@example.com"}]`)
+	row, err = f.svc.Approve(t.Context(), row.ID, "u1")
+	require.NoError(t, err)
+	require.Equal(t, StatusChanged, row.Status)
+	require.Zero(t, f.tools.count(toolSend))
 }
