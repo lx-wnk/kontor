@@ -13,19 +13,25 @@ test.afterEach(async ({ request }) => {
 test('what the Kontor session changes shows at once and can be undone', async ({ page, request }) => {
   await landOnOpsBoard(page)
   await page.addInitScript(() => localStorage.setItem('agent-theme', 'light'))
+  // A change made before the stream is open shows too, but is not announced.
+  const live = () => page.waitForResponse(r => r.url().includes('/api/stream') && r.ok())
+  let open = live()
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   const html = page.locator('html')
   await expect(html).toHaveAttribute('data-theme', 'light')
   await expect(page.getByTestId('workspace-page-zentrale')).toBeVisible()
+  await open
   const call = await sessionTools(request)
   const undo = page.getByTestId('toast-action')
 
   await call('change_setting', { key: 'appearance.palette', value: 'plum' })
   await expect(html).toHaveAttribute('data-theme', 'plum-light')
   await expect(page.getByText('The Kontor session changed Palette: each browser\'s own → Plum')).toBeVisible()
+  open = live()
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(html).toHaveAttribute('data-theme', 'plum-light')
 
+  await open
   const { layout } = await call('get_customization', {})
   layout.pages.push({ id: 'costs', title: 'Costs', tiles: [{ widget: 'cost-today', col: 1, row: 1, colSpan: 6, rowSpan: 3 }] })
   await call('change_setting', { key: 'workspace.layout', value: layout })

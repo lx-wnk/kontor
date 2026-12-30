@@ -117,8 +117,10 @@ function handleMessage(data: string) {
   void refetch()
 }
 
+// Also after each connect: what changed while the stream was not open was announced to nobody here.
 async function fetchShared(): Promise<void> {
   void useOwnTiles().refetch()
+  void useWorkspace().refresh()
   try {
     const res = await fetch('/api/settings')
     if (!res.ok)

@@ -2,9 +2,11 @@ import type { SettingChange } from './useSettingChanges'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 let onMessage: (data: string) => void
+let fetchInitial: () => Promise<void>
 vi.mock('@/composables/useSseResource', () => ({
-  createSseResource: (opts: { onMessage: (data: string) => void }) => {
+  createSseResource: (opts: { onMessage: typeof onMessage, fetchInitial: typeof fetchInitial }) => {
     onMessage = opts.onMessage
+    fetchInitial = opts.fetchInitial
     return { startStream: vi.fn(), stopStream: vi.fn() }
   },
 }))
@@ -30,6 +32,7 @@ const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Respons
 beforeEach(() => {
   localStorage.clear()
   refresh.mockClear()
+  ownTiles.refetch.mockClear()
   fetchMock.mockClear()
   vi.stubGlobal('fetch', fetchMock)
   window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn() })) as unknown as typeof window.matchMedia
@@ -44,6 +47,15 @@ describe('useSettingChanges', () => {
     expect(toasts.value[0].message).toBe('The Kontor session changed Mode: each browser\'s own → Dark')
     toasts.value[0].action!.run()
     expect(fetchMock).toHaveBeenCalledWith('/api/settings/changes/c1/undo', { method: 'POST' })
+  })
+
+  it('reads layout, tiles and theme again on a connect, for what changed while there was none', async () => {
+    await setup()
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{ key: 'appearance.mode', value: 'dark' }])))
+    await fetchInitial()
+    expect(refresh).toHaveBeenCalledOnce()
+    expect(ownTiles.refetch).toHaveBeenCalledOnce()
+    expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
   it('offers to review a tile the session built, and only reloads after a decision about one', async () => {
