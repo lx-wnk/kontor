@@ -1,6 +1,7 @@
 package history
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -176,4 +177,46 @@ func TestExtractCostRow_CountsAResponseOnceAcrossTheFilesOfASession(t *testing.T
 	require.NoError(t, err)
 	assert.Equal(t, 3*mtok, row.InputTokens)
 	assert.InDelta(t, 15, row.CostUSD, 1e-9)
+}
+
+type stubOwners map[string]bool
+
+func (o stubOwners) Claim(context.Context, string, []string) (map[string]bool, error) { return o, nil }
+
+func TestCostDays_LeavesOutWhatAForkCopied(t *testing.T) {
+	setLocal(t, "UTC")
+	fork := func(model string, reported float64, unknown bool) *repo.AgentCostRow {
+		path := writeSession(t, t.TempDir(), "fork", strings.Join([]string{
+			promptLine("2026-12-23T10:00:00Z", "hi"),
+			blockLine("2026-12-23T10:00:10Z", "a", "claude-opus-5", mtok),
+			promptLine("2026-12-24T10:00:00Z", "on"),
+			blockLine("2026-12-24T10:00:04Z", "b", model, mtok),
+			reportedLine(reported, 14000, unknown),
+			blockLine("2026-12-25T10:00:00Z", "c", "claude-opus-5", mtok),
+			reportedLine(reported+6, 14000, unknown),
+		}, "\n"))
+		row, err := NewImporter(&stubCostRepo{}).WithResponseOwners(stubOwners{"a": true}).extractCostRow(t.Context(), path)
+		require.NoError(t, err)
+		require.Len(t, row.Days, 2, "the copied day belongs to the original")
+		return row
+	}
+	for name, reported := range map[string]float64{"total goes on": 10, "total starts at 0": 5} {
+		t.Run(name, func(t *testing.T) {
+			row := fork("claude-opus-5", reported, false)
+			assert.InDelta(t, 5, row.Days[0].CostUSD, 1e-9)
+			assert.InDelta(t, 6, row.Days[1].CostUSD, 1e-9, "later growth is what Claude reported")
+			assert.Equal(t, 2*mtok, row.InputTokens)
+			assert.Equal(t, int64(4000), row.AgentMs)
+			assert.Equal(t, repo.SourceEstimate, row.CostSource)
+			assert.False(t, row.CostUnknownModel)
+		})
+	}
+	t.Run("own response without a price", func(t *testing.T) {
+		row := fork("claude-future-9", 10, false)
+		assert.True(t, row.Days[0].CostUnknownModel, "its share of the total cannot be told")
+		assert.False(t, row.Days[1].CostUnknownModel)
+	})
+	t.Run("only the original used a model without a price", func(t *testing.T) {
+		assert.False(t, fork("claude-opus-5", 10, true).CostUnknownModel)
+	})
 }

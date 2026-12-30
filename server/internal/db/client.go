@@ -213,9 +213,14 @@ func Open(path string) (*DBBundle, error) {
 		_ = client.Close()
 		return nil, fmt.Errorf("db: routine run modes: %w", err)
 	}
-	if err := migrateRescanCostTrends(sqlDB); err != nil {
-		_ = client.Close()
-		return nil, fmt.Errorf("db: rescan cost trends: %w", err)
+	for _, marker := range []string{
+		"rescan-cost-trends-insights-v1", // fills the insights columns
+		"rescan-cost-trends-forks-v1",    // fills response_owners, takes copied responses out of forks
+	} {
+		if err := migrateRescanCostTrends(sqlDB, marker); err != nil {
+			_ = client.Close()
+			return nil, fmt.Errorf("db: rescan cost trends: %w", err)
+		}
 	}
 	if err := migrateMarkLegacyCostTrends(sqlDB); err != nil {
 		_ = client.Close()
@@ -282,6 +287,9 @@ func runRawMigrations(db *sql.DB) error {
 			auth TEXT NOT NULL,
 			created_at TEXT NOT NULL
 		)`,
+
+		// response_owners: the session each response counts for (see ResponseOwnerRepo).
+		`CREATE TABLE IF NOT EXISTS response_owners (response_id TEXT PRIMARY KEY, session_id TEXT NOT NULL) WITHOUT ROWID`,
 
 		// FTS5 virtual table for full-text search over tasks.
 		`CREATE VIRTUAL TABLE IF NOT EXISTS task_fts USING fts5(
@@ -557,11 +565,9 @@ func migrateRoutineRunModes(db *sql.DB) error {
 	return nil
 }
 
-// migrateRescanCostTrends zeroes source_mtime once so the importer re-reads every
-// session and fills the insights columns. The columns are additive; the down path
-// is to ignore them.
-func migrateRescanCostTrends(db *sql.DB) error {
-	const marker = "rescan-cost-trends-insights-v1"
+// migrateRescanCostTrends zeroes source_mtime once per marker so the importer
+// re-reads every session. What it fills is additive; the down path is to ignore it.
+func migrateRescanCostTrends(db *sql.DB, marker string) error {
 	ctx := context.Background()
 	store := MarkerStore{DB: db}
 	done, err := store.Has(ctx, marker)

@@ -78,7 +78,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - History shows title, project, agent time and cost from the same data as Insights, page by page. The Where and Outcome columns, which always said the same, are gone.
 - New schedules start in your browser's timezone instead of UTC, and the preview names the zone its times are in. Existing schedules keep their timezone.
 - Pipeline and routine runs start Claude with their own session ID. A run's session is known from the start, and a retry continues only that task's own session.
-- Usage is booked on the local day it happened. A session that runs over several days counts on each of them, and going on with it no longer moves its earlier usage to today. A forked session is the exception: it counts the responses it copied from the original again, on the days they came from. Kontor reads all session logs once more after the update; a session whose log is gone keeps its old figure on its last day.
+- Usage is booked on the local day it happened. A session that runs over several days counts on each of them, and going on with it no longer moves its earlier usage to today. Kontor reads all session logs once more after the update; a session whose log is gone keeps its old figure on its last day.
 - 7d, 30d and 90d mean that many local days, today included. Days without usage are shown as 0.
 - Budgets now hold. A task's cost or token budget counts the full usage of every run, subagents, running and cancelled runs included, and stops the agent once it is exceeded. A cost budget also stops a run whose model has no known price, because it could not be checked; use a token budget for such models. Budgets apply to runs whose session log Kontor reads, so not to runs of ACP and other adapter spawners.
 - Tasks without a budget have no limit besides iterations and stage time. Kontor used to give every task a budget of $5 and 15M tokens without showing the cost one. New tasks no longer get them, and the update removes budgets of exactly these amounts from open tasks once. If you set one of these amounts yourself, set it again.
@@ -171,6 +171,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A second permission request on a task that already waits for one shows up in *Needs you* at once.
 - Permission requests from ACP agents show up in *Needs you* at once. In a stage started from the dashboard they were refused without anyone being asked.
 - A response with several content blocks was counted once per block, so tokens and estimated costs were too high.
+- A forked session (`/branch` or `--fork-session`) no longer counts the responses it copied from its original again, neither in Insights and *Today* nor in the 5-hour and 7-day usage. Its cost is marked as an estimate, because the total Claude Code reports for it can include the original. If the log of the original was deleted before this update, its forks keep counting the copy.
 - A model without a known price was billed as Sonnet. Its cost is now shown as `?`, and a sum that misses it as `≥`, on task pages, stage costs and task cards too.
 - The burn rate no longer drops when an agent switches to a model without a known price.
 - A task created over MCP without `maxIterations` gets the same limit as one created in the dashboard; it used to fail at its first repeated stage.

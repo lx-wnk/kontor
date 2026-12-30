@@ -30,7 +30,8 @@ type sessionStats struct {
 	CostStateStale bool       // assistant turns followed it
 
 	responses parser.Responses
-	ticks     []share // the parts of EstimateMs
+	copied    map[string]bool // responses that count for the session this one was forked from
+	ticks     []share         // the parts of EstimateMs
 	marks     []costMark
 }
 
