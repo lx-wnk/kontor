@@ -31,6 +31,8 @@ type ProjectRepo interface {
 	Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder *string, allowPush *bool, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearVaultFolder, clearAllowPush bool) (*ent.Project, error)
 	// SetTicketUpdates takes one of the modes in package tickets.
 	SetTicketUpdates(ctx context.Context, id, mode string) (*ent.Project, error)
+	// SetPRMerge takes one of the methods in package prmerge, or "".
+	SetPRMerge(ctx context.Context, id, method string) (*ent.Project, error)
 	Delete(ctx context.Context, id string) error
 }
 
@@ -188,6 +190,14 @@ func (r *entProjectRepo) SetTicketUpdates(ctx context.Context, id, mode string) 
 	p, err := r.client.Project.UpdateOneID(id).SetTicketUpdates(mode).Save(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("project.SetTicketUpdates: %w", err)
+	}
+	return p, nil
+}
+
+func (r *entProjectRepo) SetPRMerge(ctx context.Context, id, method string) (*ent.Project, error) {
+	p, err := r.client.Project.UpdateOneID(id).SetPrMerge(method).Save(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("project.SetPRMerge: %w", err)
 	}
 	return p, nil
 }

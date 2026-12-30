@@ -311,6 +311,7 @@ func bypassSkip(method, pattern string) bool {
 		pattern == "/api/capabilities/decisions/respond",
 		method == http.MethodPost && (pattern == "/api/tasks/{id}/merge" ||
 			pattern == "/api/tasks/{id}/pull-request" || pattern == "/api/tasks/{id}/discard" ||
+			pattern == "/api/tasks/{id}/pull-request/merge-approval" ||
 			pattern == "/api/tasks/{id}/applications" ||
 			pattern == "/api/outbound-mail/{id}/approve" || pattern == "/api/outbound-mail/{id}/reject"): // a paired browser only, see TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts
 		return true
@@ -559,7 +560,7 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 	}
 }
 
-var landingPaths = []string{"/api/tasks/x/merge", "/api/tasks/x/pull-request", "/api/tasks/x/discard"}
+var landingPaths = []string{"/api/tasks/x/merge", "/api/tasks/x/pull-request", "/api/tasks/x/discard", "/api/tasks/x/pull-request/merge-approval"}
 
 const applicationsPath = "/api/tasks/x/applications"
 

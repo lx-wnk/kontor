@@ -30,6 +30,8 @@ const (
 	FieldCheckCommand = "check_command"
 	// FieldAllowPush holds the string denoting the allow_push field in the database.
 	FieldAllowPush = "allow_push"
+	// FieldPrMerge holds the string denoting the pr_merge field in the database.
+	FieldPrMerge = "pr_merge"
 	// FieldVaultFolder holds the string denoting the vault_folder field in the database.
 	FieldVaultFolder = "vault_folder"
 	// FieldTicketUpdates holds the string denoting the ticket_updates field in the database.
@@ -62,6 +64,7 @@ var Columns = []string{
 	FieldSetupCommand,
 	FieldCheckCommand,
 	FieldAllowPush,
+	FieldPrMerge,
 	FieldVaultFolder,
 	FieldTicketUpdates,
 	FieldCreatedAt,
@@ -79,6 +82,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultPrMerge holds the default value on creation for the "pr_merge" field.
+	DefaultPrMerge string
 	// DefaultTicketUpdates holds the default value on creation for the "ticket_updates" field.
 	DefaultTicketUpdates string
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
@@ -135,6 +140,11 @@ func ByCheckCommand(opts ...sql.OrderTermOption) OrderOption {
 // ByAllowPush orders the results by the allow_push field.
 func ByAllowPush(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAllowPush, opts...).ToFunc()
+}
+
+// ByPrMerge orders the results by the pr_merge field.
+func ByPrMerge(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPrMerge, opts...).ToFunc()
 }
 
 // ByVaultFolder orders the results by the vault_folder field.

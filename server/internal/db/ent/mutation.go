@@ -57,6 +57,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskschedule"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/user"
+	"github.com/lx-wnk/kontor/server/internal/db/prmerge"
 	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 	"github.com/lx-wnk/kontor/server/internal/projectcheck"
 )
@@ -22356,6 +22357,7 @@ type ProjectMutation struct {
 	setup_command      *string
 	check_command      *string
 	allow_push         *bool
+	pr_merge           *string
 	vault_folder       *string
 	ticket_updates     *string
 	created_at         *time.Time
@@ -22839,6 +22841,55 @@ func (m *ProjectMutation) ResetAllowPush() {
 	delete(m.clearedFields, project.FieldAllowPush)
 }
 
+// SetPrMerge sets the "pr_merge" field.
+func (m *ProjectMutation) SetPrMerge(s string) {
+	m.pr_merge = &s
+}
+
+// PrMerge returns the value of the "pr_merge" field in the mutation.
+func (m *ProjectMutation) PrMerge() (r string, exists bool) {
+	v := m.pr_merge
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPrMerge returns the old "pr_merge" field's value of the Project entity.
+// If the Project object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProjectMutation) OldPrMerge(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPrMerge is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPrMerge requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPrMerge: %w", err)
+	}
+	return oldValue.PrMerge, nil
+}
+
+// ClearPrMerge clears the value of the "pr_merge" field.
+func (m *ProjectMutation) ClearPrMerge() {
+	m.pr_merge = nil
+	m.clearedFields[project.FieldPrMerge] = struct{}{}
+}
+
+// PrMergeCleared returns if the "pr_merge" field was cleared in this mutation.
+func (m *ProjectMutation) PrMergeCleared() bool {
+	_, ok := m.clearedFields[project.FieldPrMerge]
+	return ok
+}
+
+// ResetPrMerge resets all changes to the "pr_merge" field.
+func (m *ProjectMutation) ResetPrMerge() {
+	m.pr_merge = nil
+	delete(m.clearedFields, project.FieldPrMerge)
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (m *ProjectMutation) SetVaultFolder(s string) {
 	m.vault_folder = &s
@@ -23097,7 +23148,7 @@ func (m *ProjectMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProjectMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.slug != nil {
 		fields = append(fields, project.FieldSlug)
 	}
@@ -23121,6 +23172,9 @@ func (m *ProjectMutation) Fields() []string {
 	}
 	if m.allow_push != nil {
 		fields = append(fields, project.FieldAllowPush)
+	}
+	if m.pr_merge != nil {
+		fields = append(fields, project.FieldPrMerge)
 	}
 	if m.vault_folder != nil {
 		fields = append(fields, project.FieldVaultFolder)
@@ -23158,6 +23212,8 @@ func (m *ProjectMutation) Field(name string) (ent.Value, bool) {
 		return m.CheckCommand()
 	case project.FieldAllowPush:
 		return m.AllowPush()
+	case project.FieldPrMerge:
+		return m.PrMerge()
 	case project.FieldVaultFolder:
 		return m.VaultFolder()
 	case project.FieldTicketUpdates:
@@ -23191,6 +23247,8 @@ func (m *ProjectMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldCheckCommand(ctx)
 	case project.FieldAllowPush:
 		return m.OldAllowPush(ctx)
+	case project.FieldPrMerge:
+		return m.OldPrMerge(ctx)
 	case project.FieldVaultFolder:
 		return m.OldVaultFolder(ctx)
 	case project.FieldTicketUpdates:
@@ -23263,6 +23321,13 @@ func (m *ProjectMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAllowPush(v)
+		return nil
+	case project.FieldPrMerge:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPrMerge(v)
 		return nil
 	case project.FieldVaultFolder:
 		v, ok := value.(string)
@@ -23340,6 +23405,9 @@ func (m *ProjectMutation) ClearedFields() []string {
 	if m.FieldCleared(project.FieldAllowPush) {
 		fields = append(fields, project.FieldAllowPush)
 	}
+	if m.FieldCleared(project.FieldPrMerge) {
+		fields = append(fields, project.FieldPrMerge)
+	}
 	if m.FieldCleared(project.FieldVaultFolder) {
 		fields = append(fields, project.FieldVaultFolder)
 	}
@@ -23378,6 +23446,9 @@ func (m *ProjectMutation) ClearField(name string) error {
 	case project.FieldAllowPush:
 		m.ClearAllowPush()
 		return nil
+	case project.FieldPrMerge:
+		m.ClearPrMerge()
+		return nil
 	case project.FieldVaultFolder:
 		m.ClearVaultFolder()
 		return nil
@@ -23415,6 +23486,9 @@ func (m *ProjectMutation) ResetField(name string) error {
 		return nil
 	case project.FieldAllowPush:
 		m.ResetAllowPush()
+		return nil
+	case project.FieldPrMerge:
+		m.ResetPrMerge()
 		return nil
 	case project.FieldVaultFolder:
 		m.ResetVaultFolder()
@@ -32094,6 +32168,7 @@ type TaskMutation struct {
 	ticket_url           *string
 	ticket_connection_id *string
 	ticket_report        **tickets.Report
+	merge_approval       **prmerge.Approval
 	rank                 *float64
 	addrank              *float64
 	created_at           *time.Time
@@ -33428,6 +33503,55 @@ func (m *TaskMutation) ResetTicketReport() {
 	delete(m.clearedFields, task.FieldTicketReport)
 }
 
+// SetMergeApproval sets the "merge_approval" field.
+func (m *TaskMutation) SetMergeApproval(pr *prmerge.Approval) {
+	m.merge_approval = &pr
+}
+
+// MergeApproval returns the value of the "merge_approval" field in the mutation.
+func (m *TaskMutation) MergeApproval() (r *prmerge.Approval, exists bool) {
+	v := m.merge_approval
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMergeApproval returns the old "merge_approval" field's value of the Task entity.
+// If the Task object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskMutation) OldMergeApproval(ctx context.Context) (v *prmerge.Approval, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMergeApproval is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMergeApproval requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMergeApproval: %w", err)
+	}
+	return oldValue.MergeApproval, nil
+}
+
+// ClearMergeApproval clears the value of the "merge_approval" field.
+func (m *TaskMutation) ClearMergeApproval() {
+	m.merge_approval = nil
+	m.clearedFields[task.FieldMergeApproval] = struct{}{}
+}
+
+// MergeApprovalCleared returns if the "merge_approval" field was cleared in this mutation.
+func (m *TaskMutation) MergeApprovalCleared() bool {
+	_, ok := m.clearedFields[task.FieldMergeApproval]
+	return ok
+}
+
+// ResetMergeApproval resets all changes to the "merge_approval" field.
+func (m *TaskMutation) ResetMergeApproval() {
+	m.merge_approval = nil
+	delete(m.clearedFields, task.FieldMergeApproval)
+}
+
 // SetRank sets the "rank" field.
 func (m *TaskMutation) SetRank(f float64) {
 	m.rank = &f
@@ -33820,7 +33944,7 @@ func (m *TaskMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TaskMutation) Fields() []string {
-	fields := make([]string, 0, 29)
+	fields := make([]string, 0, 30)
 	if m.slug != nil {
 		fields = append(fields, task.FieldSlug)
 	}
@@ -33899,6 +34023,9 @@ func (m *TaskMutation) Fields() []string {
 	if m.ticket_report != nil {
 		fields = append(fields, task.FieldTicketReport)
 	}
+	if m.merge_approval != nil {
+		fields = append(fields, task.FieldMergeApproval)
+	}
 	if m.rank != nil {
 		fields = append(fields, task.FieldRank)
 	}
@@ -33968,6 +34095,8 @@ func (m *TaskMutation) Field(name string) (ent.Value, bool) {
 		return m.TicketConnectionID()
 	case task.FieldTicketReport:
 		return m.TicketReport()
+	case task.FieldMergeApproval:
+		return m.MergeApproval()
 	case task.FieldRank:
 		return m.Rank()
 	case task.FieldCreatedAt:
@@ -34035,6 +34164,8 @@ func (m *TaskMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldTicketConnectionID(ctx)
 	case task.FieldTicketReport:
 		return m.OldTicketReport(ctx)
+	case task.FieldMergeApproval:
+		return m.OldMergeApproval(ctx)
 	case task.FieldRank:
 		return m.OldRank(ctx)
 	case task.FieldCreatedAt:
@@ -34232,6 +34363,13 @@ func (m *TaskMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTicketReport(v)
 		return nil
+	case task.FieldMergeApproval:
+		v, ok := value.(*prmerge.Approval)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMergeApproval(v)
+		return nil
 	case task.FieldRank:
 		v, ok := value.(float64)
 		if !ok {
@@ -34379,6 +34517,9 @@ func (m *TaskMutation) ClearedFields() []string {
 	if m.FieldCleared(task.FieldTicketReport) {
 		fields = append(fields, task.FieldTicketReport)
 	}
+	if m.FieldCleared(task.FieldMergeApproval) {
+		fields = append(fields, task.FieldMergeApproval)
+	}
 	if m.FieldCleared(task.FieldRank) {
 		fields = append(fields, task.FieldRank)
 	}
@@ -34440,6 +34581,9 @@ func (m *TaskMutation) ClearField(name string) error {
 		return nil
 	case task.FieldTicketReport:
 		m.ClearTicketReport()
+		return nil
+	case task.FieldMergeApproval:
+		m.ClearMergeApproval()
 		return nil
 	case task.FieldRank:
 		m.ClearRank()
@@ -34529,6 +34673,9 @@ func (m *TaskMutation) ResetField(name string) error {
 		return nil
 	case task.FieldTicketReport:
 		m.ResetTicketReport()
+		return nil
+	case task.FieldMergeApproval:
+		m.ResetMergeApproval()
 		return nil
 	case task.FieldRank:
 		m.ResetRank()

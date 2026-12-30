@@ -47,7 +47,8 @@ export function useTaskPullRequest(task: Ref<PipelineTask | null>) {
 
   function checksMayChange(): boolean {
     const pr = pullRequest.value
-    if (pr?.checks.state === 'pending')
+    const approval = task.value?.mergeApproval
+    if (pr?.checks.state === 'pending' || (approval && !approval.stopped))
       return true
     return !!pushed && Date.now() <= pushed.until && (!pr || pr.headSha !== pushed.head || pr.checks.state === 'none')
   }
@@ -61,12 +62,15 @@ export function useTaskPullRequest(task: Ref<PipelineTask | null>) {
     void load()
   }, { immediate: true })
 
+  // Kontor merged it, or stopped.
+  watch(() => JSON.stringify(task.value?.mergeApproval ?? null), () => void load())
+
   useVisibilityPolling(() => {
     if (checksMayChange())
       return load()
   }, POLL_MS)
 
-  return { pullRequest, error, awaitChecks }
+  return { pullRequest, error, load, awaitChecks }
 }
 
 export type UseTaskPullRequest = ReturnType<typeof useTaskPullRequest>

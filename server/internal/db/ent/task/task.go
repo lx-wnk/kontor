@@ -66,6 +66,8 @@ const (
 	FieldTicketConnectionID = "ticket_connection_id"
 	// FieldTicketReport holds the string denoting the ticket_report field in the database.
 	FieldTicketReport = "ticket_report"
+	// FieldMergeApproval holds the string denoting the merge_approval field in the database.
+	FieldMergeApproval = "merge_approval"
 	// FieldRank holds the string denoting the rank field in the database.
 	FieldRank = "rank"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -141,6 +143,7 @@ var Columns = []string{
 	FieldTicketURL,
 	FieldTicketConnectionID,
 	FieldTicketReport,
+	FieldMergeApproval,
 	FieldRank,
 	FieldCreatedAt,
 	FieldUpdatedAt,

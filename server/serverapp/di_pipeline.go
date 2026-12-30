@@ -193,6 +193,16 @@ func provideOrchestrator(
 			}
 			return proj.AllowPush, nil
 		},
+		ProjectMergeFn: func(ctx context.Context, projectID string) (string, error) {
+			proj, err := projectRepo.GetByID(ctx, projectID)
+			if ent.IsNotFound(err) {
+				return "", nil
+			}
+			if err != nil {
+				return "", err
+			}
+			return proj.PrMerge, nil
+		},
 		CheckpointerStartFn:   checkpointerStart,
 		CheckpointerStopFn:    checkpointerStop,
 		UnpushedWorkFn:        worktreeManager.UnpushedWork,

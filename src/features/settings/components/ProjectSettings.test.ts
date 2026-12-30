@@ -141,6 +141,18 @@ describe('project editor', () => {
     }
   })
 
+  it('chooses how approved pull requests are merged, never by default', async () => {
+    const w = await edit()
+    const select = w.findAllComponents({ name: 'AppSelect' }).find(s => s.props('id') === 'proj-pr-merge')!
+    expect(select.props('modelValue')).toBe('')
+    for (const [picked, sent] of [['squash', 'squash'], ['', null]] as const) {
+      select.vm.$emit('update:modelValue', picked)
+      await flushPromises()
+      await save(w)
+      expect(vi.mocked(updateProject).mock.lastCall).toEqual(['p1', { prMerge: sent }])
+    }
+  })
+
   it('lets a project override whether pull requests open on their own, and follow the setting again', async () => {
     const w = await edit()
     const select = w.findAllComponents({ name: 'AppSelect' }).find(s => s.props('id') === 'proj-allow-push')!

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/prmerge"
 	"github.com/lx-wnk/kontor/server/internal/db/rawrepo"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/db/tickets"
@@ -57,6 +58,7 @@ type TaskResponse struct {
 	PrError         *string                `json:"prError"`
 	Outcome         *string                `json:"outcome"`
 	Ticket          *TicketView            `json:"ticket"`
+	MergeApproval   *prmerge.Approval      `json:"mergeApproval,omitempty"`
 }
 
 // TicketView is the ticket a task is linked to. ConnectionID is empty for GitHub.
@@ -97,6 +99,7 @@ func ToTaskResponse(t *ent.Task) TaskResponse {
 		PlanMode:        t.PlanMode,
 		Rank:            t.Rank,
 		Metadata:        t.Metadata,
+		MergeApproval:   t.MergeApproval,
 		CreatedAt:       t.CreatedAt,
 		UpdatedAt:       t.UpdatedAt,
 	}

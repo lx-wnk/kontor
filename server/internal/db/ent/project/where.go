@@ -105,6 +105,11 @@ func AllowPush(v bool) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldAllowPush, v))
 }
 
+// PrMerge applies equality check predicate on the "pr_merge" field. It's identical to PrMergeEQ.
+func PrMerge(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldPrMerge, v))
+}
+
 // VaultFolder applies equality check predicate on the "vault_folder" field. It's identical to VaultFolderEQ.
 func VaultFolder(v string) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldVaultFolder, v))
@@ -648,6 +653,81 @@ func AllowPushIsNil() predicate.Project {
 // AllowPushNotNil applies the NotNil predicate on the "allow_push" field.
 func AllowPushNotNil() predicate.Project {
 	return predicate.Project(sql.FieldNotNull(FieldAllowPush))
+}
+
+// PrMergeEQ applies the EQ predicate on the "pr_merge" field.
+func PrMergeEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldPrMerge, v))
+}
+
+// PrMergeNEQ applies the NEQ predicate on the "pr_merge" field.
+func PrMergeNEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldNEQ(FieldPrMerge, v))
+}
+
+// PrMergeIn applies the In predicate on the "pr_merge" field.
+func PrMergeIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldIn(FieldPrMerge, vs...))
+}
+
+// PrMergeNotIn applies the NotIn predicate on the "pr_merge" field.
+func PrMergeNotIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldNotIn(FieldPrMerge, vs...))
+}
+
+// PrMergeGT applies the GT predicate on the "pr_merge" field.
+func PrMergeGT(v string) predicate.Project {
+	return predicate.Project(sql.FieldGT(FieldPrMerge, v))
+}
+
+// PrMergeGTE applies the GTE predicate on the "pr_merge" field.
+func PrMergeGTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldGTE(FieldPrMerge, v))
+}
+
+// PrMergeLT applies the LT predicate on the "pr_merge" field.
+func PrMergeLT(v string) predicate.Project {
+	return predicate.Project(sql.FieldLT(FieldPrMerge, v))
+}
+
+// PrMergeLTE applies the LTE predicate on the "pr_merge" field.
+func PrMergeLTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldLTE(FieldPrMerge, v))
+}
+
+// PrMergeContains applies the Contains predicate on the "pr_merge" field.
+func PrMergeContains(v string) predicate.Project {
+	return predicate.Project(sql.FieldContains(FieldPrMerge, v))
+}
+
+// PrMergeHasPrefix applies the HasPrefix predicate on the "pr_merge" field.
+func PrMergeHasPrefix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasPrefix(FieldPrMerge, v))
+}
+
+// PrMergeHasSuffix applies the HasSuffix predicate on the "pr_merge" field.
+func PrMergeHasSuffix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasSuffix(FieldPrMerge, v))
+}
+
+// PrMergeIsNil applies the IsNil predicate on the "pr_merge" field.
+func PrMergeIsNil() predicate.Project {
+	return predicate.Project(sql.FieldIsNull(FieldPrMerge))
+}
+
+// PrMergeNotNil applies the NotNil predicate on the "pr_merge" field.
+func PrMergeNotNil() predicate.Project {
+	return predicate.Project(sql.FieldNotNull(FieldPrMerge))
+}
+
+// PrMergeEqualFold applies the EqualFold predicate on the "pr_merge" field.
+func PrMergeEqualFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldEqualFold(FieldPrMerge, v))
+}
+
+// PrMergeContainsFold applies the ContainsFold predicate on the "pr_merge" field.
+func PrMergeContainsFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldContainsFold(FieldPrMerge, v))
 }
 
 // VaultFolderEQ applies the EQ predicate on the "vault_folder" field.

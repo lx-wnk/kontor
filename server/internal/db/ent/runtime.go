@@ -639,16 +639,20 @@ func init() {
 	pluginsetting.UpdateDefaultUpdatedAt = pluginsettingDescUpdatedAt.UpdateDefault.(func() time.Time)
 	projectFields := schema.Project{}.Fields()
 	_ = projectFields
+	// projectDescPrMerge is the schema descriptor for pr_merge field.
+	projectDescPrMerge := projectFields[9].Descriptor()
+	// project.DefaultPrMerge holds the default value on creation for the pr_merge field.
+	project.DefaultPrMerge = projectDescPrMerge.Default.(string)
 	// projectDescTicketUpdates is the schema descriptor for ticket_updates field.
-	projectDescTicketUpdates := projectFields[10].Descriptor()
+	projectDescTicketUpdates := projectFields[11].Descriptor()
 	// project.DefaultTicketUpdates holds the default value on creation for the ticket_updates field.
 	project.DefaultTicketUpdates = projectDescTicketUpdates.Default.(string)
 	// projectDescCreatedAt is the schema descriptor for created_at field.
-	projectDescCreatedAt := projectFields[11].Descriptor()
+	projectDescCreatedAt := projectFields[12].Descriptor()
 	// project.DefaultCreatedAt holds the default value on creation for the created_at field.
 	project.DefaultCreatedAt = projectDescCreatedAt.Default.(func() time.Time)
 	// projectDescUpdatedAt is the schema descriptor for updated_at field.
-	projectDescUpdatedAt := projectFields[12].Descriptor()
+	projectDescUpdatedAt := projectFields[13].Descriptor()
 	// project.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	project.DefaultUpdatedAt = projectDescUpdatedAt.Default.(func() time.Time)
 	// project.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -916,11 +920,11 @@ func init() {
 	// task.DefaultTicketConnectionID holds the default value on creation for the ticket_connection_id field.
 	task.DefaultTicketConnectionID = taskDescTicketConnectionID.Default.(string)
 	// taskDescCreatedAt is the schema descriptor for created_at field.
-	taskDescCreatedAt := taskFields[28].Descriptor()
+	taskDescCreatedAt := taskFields[29].Descriptor()
 	// task.DefaultCreatedAt holds the default value on creation for the created_at field.
 	task.DefaultCreatedAt = taskDescCreatedAt.Default.(func() time.Time)
 	// taskDescUpdatedAt is the schema descriptor for updated_at field.
-	taskDescUpdatedAt := taskFields[29].Descriptor()
+	taskDescUpdatedAt := taskFields[30].Descriptor()
 	// task.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	task.DefaultUpdatedAt = taskDescUpdatedAt.Default.(func() time.Time)
 	// task.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
