@@ -81,9 +81,9 @@ const projectOptions = computed(() => {
 <template>
   <div class="flex flex-col gap-3" data-testid="jira-connections">
     <div>
-      <h4 class="text-sm font-semibold text-fg-soft">
+      <h3 class="text-sm font-semibold text-fg-soft">
         Jira connections
-      </h4>
+      </h3>
       <p class="text-xs text-fg-mute">
         One for each Jira site or account. A pasted link uses the connection of its site; for a key such as KEY-123 Kontor asks when several fit.
       </p>

@@ -265,26 +265,26 @@ async function runIndex() {
 
       <div class="grid grid-cols-1 gap-3 max-w-md">
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="obsidian-baseurl">Base URL</label>
+          <label class="k-field__label block mb-1" for="obsidian-baseurl">Base URL</label>
           <input
             id="obsidian-baseurl"
             v-model="form.baseURL"
             data-testid="obsidian-baseurl"
             type="url"
             placeholder="https://127.0.0.1:27124"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+            class="k-input"
           >
         </div>
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="obsidian-vaultroot">Vault root</label>
+          <label class="k-field__label block mb-1" for="obsidian-vaultroot">Vault root</label>
           <input
             id="obsidian-vaultroot"
             v-model="form.vaultRoot"
             data-testid="obsidian-vaultroot"
             type="text"
             placeholder="claude-memory"
-            class="w-full bg-card border rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
-            :class="vaultRootError ? 'border-danger-text' : 'border-line'"
+            class="k-input"
+            :aria-invalid="vaultRootError ? 'true' : undefined"
             @input="vaultRootError = null"
           >
           <p v-if="vaultRootError" data-testid="obsidian-vaultroot-error" class="mt-1 text-xs text-danger-text">
@@ -292,7 +292,7 @@ async function runIndex() {
           </p>
         </div>
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="obsidian-apikey">API key</label>
+          <label class="k-field__label block mb-1" for="obsidian-apikey">API key</label>
           <input
             id="obsidian-apikey"
             v-model="form.apiKey"
@@ -300,11 +300,11 @@ async function runIndex() {
             type="password"
             autocomplete="off"
             placeholder="Local REST API key"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+            class="k-input"
           >
         </div>
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="obsidian-tlsmode">TLS mode</label>
+          <label class="k-field__label block mb-1" for="obsidian-tlsmode">TLS mode</label>
           <AppSelect
             id="obsidian-tlsmode"
             v-model="form.tlsMode"

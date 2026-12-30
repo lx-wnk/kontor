@@ -380,7 +380,7 @@ function handleOptionClick(option: string) {
             alt="attachment"
           >
           <button
-            class="absolute -top-1.5 -right-1.5 w-[18px] h-[18px] rounded-full bg-raised border border-line-strong text-fg-mute text-[0.625rem] cursor-pointer flex items-center justify-center leading-none p-0 hover:bg-danger hover:text-on-danger hover:border-danger-line"
+            class="absolute -top-1.5 -right-1.5 w-[18px] h-[18px] rounded-full bg-raised border border-line-strong text-fg-mute text-[0.6875rem] cursor-pointer flex items-center justify-center leading-none p-0 hover:bg-danger hover:text-on-danger hover:border-danger-line"
             @click="removeImage(idx)"
           >
             ✕

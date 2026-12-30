@@ -3,6 +3,7 @@ import type { Agent, PipelineTask } from '@/types'
 import { useIntervalFn } from '@vueuse/core'
 import { computed, nextTick, provide, ref, watch } from 'vue'
 import AppChip from '@/components/ui/AppChip.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import { shortId, useCopyId } from '@/composables/useCopyId'
 import { useRovingTabList } from '@/composables/useRovingTabList'
@@ -115,7 +116,7 @@ watch(() => props.task?.id, (id, prevId) => {
 <template>
   <AppModal :open="!!task" :z-index="1000" :labelled-by="task ? `task-modal-title-${task.id}` : undefined" @close="emit('close')">
     <template v-if="task">
-      <header class="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+      <div class="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div class="flex min-w-0 flex-col gap-2">
           <h2 :id="`task-modal-title-${task.id}`" class="break-words text-lg font-semibold text-fg">
             {{ task.title }}
@@ -162,10 +163,10 @@ watch(() => props.task?.id, (id, prevId) => {
             Could not read the pull request's state: {{ pullRequest.error.value }}
           </p>
         </div>
-        <button type="button" aria-label="Close" class="bg-transparent border-none text-fg-mute text-2xl cursor-pointer px-1 leading-none hover:text-fg" title="Close (Esc)" @click="emit('close')">
-          &times;
+        <button type="button" aria-label="Close" class="k-btn k-btn--ghost k-btn--icon" title="Close (Esc)" @click="emit('close')">
+          <AppIcon name="x" />
         </button>
-      </header>
+      </div>
 
       <nav role="tablist" aria-label="Task details" class="flex overflow-x-auto border-b border-line flex-shrink-0" @keydown="onKeydown">
         <button

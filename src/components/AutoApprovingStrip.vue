@@ -40,7 +40,7 @@ function projectName(cwd: string): string {
       {{ projectName(preset.projectCwd) }}
       <button
         type="button"
-        class="ml-1 text-[0.625rem] text-success-text opacity-60 hover:opacity-100 focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-success-text rounded"
+        class="ml-1 text-[0.6875rem] text-success-text opacity-60 hover:opacity-100 focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-success-text rounded"
         :aria-label="`Stop auto-approving ${projectName(preset.projectCwd)}`"
         @click="handleRevoke(preset.projectCwd)"
       >

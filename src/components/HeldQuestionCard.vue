@@ -57,7 +57,7 @@ function send() {
       class="border-none m-0 p-0 flex flex-col gap-1.5"
     >
       <legend class="flex items-baseline gap-2 mb-0.5">
-        <span v-if="q.header" class="font-mono text-[0.625rem] uppercase text-fg-faint">{{ q.header }}</span>
+        <span v-if="q.header" class="font-mono text-[0.6875rem] uppercase text-fg-faint">{{ q.header }}</span>
         <span class="text-[0.75rem] font-semibold text-fg leading-snug">{{ q.question }}</span>
       </legend>
       <label

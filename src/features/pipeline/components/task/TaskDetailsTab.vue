@@ -186,13 +186,13 @@ const spawnerAssignOptions = computed(() => [
       </h4>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1" :for="`task-modal-project-${task.id}`">
+          <label class="k-field__label block mb-1" :for="`task-modal-project-${task.id}`">
             Project
           </label>
           <div class="flex items-center gap-2">
             <span
               v-if="currentProject"
-              class="inline-flex items-center gap-1 text-[0.625rem] font-semibold px-1.5 py-px rounded border border-transparent flex-shrink-0"
+              class="inline-flex items-center gap-1 text-[0.6875rem] font-semibold px-1.5 py-px rounded border border-transparent flex-shrink-0"
               :style="currentProject.color ? { backgroundColor: `${currentProject.color}22`, color: currentProject.color, borderColor: `${currentProject.color}55` } : {}"
               :class="!currentProject.color ? 'bg-raised text-fg-mute border-line' : ''"
             >
@@ -210,16 +210,16 @@ const spawnerAssignOptions = computed(() => [
           </div>
         </div>
         <div>
-          <label class="block text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1" :for="`task-modal-spawner-${task.id}`">
+          <label class="k-field__label block mb-1" :for="`task-modal-spawner-${task.id}`">
             Spawner
           </label>
           <div class="flex items-center gap-2">
             <span
               v-if="effectiveSpawner"
-              class="inline-flex items-center gap-1 text-[0.625rem] font-mono px-1.5 py-px rounded bg-raised text-fg-mute border border-line flex-shrink-0"
+              class="inline-flex items-center gap-1 text-[0.6875rem] font-mono px-1.5 py-px rounded bg-raised text-fg-mute border border-line flex-shrink-0"
               :title="effectiveSpawner.description"
             >{{ effectiveSpawner.name }}</span>
-            <span v-else-if="!task.spawnerId && currentProject?.defaultSpawnerId" class="text-[0.625rem] text-fg-mute italic flex-shrink-0">from project</span>
+            <span v-else-if="!task.spawnerId && currentProject?.defaultSpawnerId" class="text-[0.6875rem] text-fg-mute italic flex-shrink-0">from project</span>
             <AppSelect
               :id="`task-modal-spawner-${task.id}`"
               :model-value="task.spawnerId ?? ''"

@@ -4,6 +4,8 @@
 @layer base { html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); line-height: 1.25rem; -webkit-font-smoothing: antialiased; } }
 /* body only: on html it would shrink the rem every size is measured in to 14px. */
 @layer base { body { font-size: 0.875rem; } }
+/* Tailwind resets buttons to the arrow; what can be pressed shows the hand. */
+@layer base { :where(button, summary, [role="button"]):not(:disabled, [aria-disabled="true"]) { cursor: pointer; } }
 @layer base { mark { background: color-mix(in srgb, var(--info) 28%, var(--surface-1)); color: var(--ink); border-radius: var(--radius-sm); } }
 @layer base { mark[aria-current] { outline: 2px solid var(--signal); } }
 
@@ -28,6 +30,8 @@
   .k-btn--ghost { background: transparent; color: var(--ink-soft); }
   .k-btn--ghost:hover { background: var(--surface-2); color: var(--ink); }
   .k-btn--danger { background: var(--danger); color: var(--on-danger); }
+  .k-btn--danger:hover { background: color-mix(in srgb, var(--danger) 88%, var(--ink)); }
+  .k-btn:active:not([disabled]) { transform: translateY(1px); }
   .k-btn--sm { height: var(--size-control-sm); padding: 0 var(--space-8); gap: var(--space-4); font-size: 0.75rem; border-radius: var(--radius-sm); }
   .k-btn--icon { width: var(--size-control); padding: 0; justify-content: center; }
   .k-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
@@ -36,6 +40,8 @@
   /* Field: label above control, hint below; 8px inside the group. */
   .k-field { display: flex; flex-direction: column; gap: var(--space-8); }
   .k-field__label { font-weight: 500; color: var(--ink); }
+  /* A form of plain labels and fields: a label stands closer to its own field than to the one above. */
+  form > .k-field__label:not(:first-child) { margin-top: var(--space-8); }
   .k-field__hint { font-size: 0.75rem; line-height: 1rem; color: var(--ink-mute); }
   .k-field__error { font-size: 0.75rem; line-height: 1rem; color: var(--danger); display: flex; gap: var(--space-4); align-items: center; }
   .k-input, .k-select { height: var(--size-control); padding: 0 var(--space-8); border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink); font: 0.875rem/1.25rem var(--font-sans); width: 100%; }
@@ -44,6 +50,7 @@
   .k-input[aria-invalid="true"] { border-color: var(--danger); }
   .k-toggle { position: relative; width: 32px; height: 20px; border-radius: var(--radius-full); background: var(--surface-3); border: 1px solid var(--line-strong); cursor: pointer; flex: none; }
   .k-toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: var(--radius-full); background: var(--ink-mute); transition: transform 120ms ease; }
+  .k-toggle[disabled] { opacity: 0.45; cursor: not-allowed; }
   .k-toggle[aria-checked="true"] { background: var(--patina); border-color: var(--patina); }
   .k-toggle[aria-checked="true"]::after { transform: translateX(12px); background: var(--on-ink); }
 
@@ -66,7 +73,7 @@
   .k-chip { display: inline-flex; align-items: center; gap: var(--space-8); height: 28px; padding: 0 var(--space-8) 0 var(--space-8); border-radius: var(--radius-md); border: 1px solid var(--line); background: transparent; color: var(--ink-soft); font: 500 0.75rem/1rem var(--font-sans); cursor: pointer; }
   .k-chip:hover { background: var(--surface-2); color: var(--ink); }
   .k-chip[aria-pressed="true"] { background: var(--brick-soft); border-color: transparent; color: var(--brick); }
-  .k-chip .k-count { height: 16px; min-width: 16px; font-size: 0.625rem; }
+  .k-chip .k-count { height: 16px; min-width: 16px; font-size: 0.6875rem; }
 
   /* Card / panel: lighter than the ground, no shadow. */
   .k-card { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius-lg); }
@@ -74,6 +81,9 @@
   .k-card__title { font: 600 1rem/1.5rem var(--font-sans); margin: 0; flex: 1; }
   .k-card__body { padding: var(--space-16); }
   .k-card--signal { background: linear-gradient(var(--signal-soft), var(--signal-soft)), var(--surface-1); border-color: transparent; }
+
+  /* Empty state: what is missing, why, and the one way on. */
+  .k-empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-8); padding: var(--space-24); text-align: center; text-wrap: balance; }
 
   /* Rows: agent, PR, session. */
   .k-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-8) var(--space-16); padding: var(--space-8) var(--space-16); border-radius: var(--radius-md); }

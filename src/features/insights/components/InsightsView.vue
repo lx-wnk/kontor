@@ -4,6 +4,7 @@ import type { InsightsProject, InsightsSessionRow, InsightsSessionsPage, Insight
 import type { InsightsTab } from '../insightsTab'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import { CostAnalyticsView, EvalView } from '@/features/analytics'
 import { WorkflowsView } from '@/features/workflows'
 import { fetchProjects, fetchSessions, fetchSummary, presetHours, presetRange } from '../insightsApi'
@@ -44,6 +45,7 @@ const projectDisabled = computed(() => PROJECT_FILTER_FREE.includes(tab.value))
 
 const summary = ref<InsightsSummary | null>(null)
 const projects = ref<InsightsProject[]>([])
+const projectOptions = computed(() => [{ value: '', label: 'All projects' }, ...projects.value.map(p => ({ value: p.projectPath, label: p.projectName }))])
 const sessions = ref<InsightsSessionsPage | null>(null)
 const summaryError = ref<string | null>(null)
 const projectsError = ref<string | null>(null)
@@ -103,6 +105,10 @@ onUnmounted(() => {
 })
 
 const tabButtons = ref<HTMLButtonElement[]>([])
+
+// In a narrow window the bar scrolls: the open tab must not start out of sight.
+watch(tab, t => tabButtons.value[INSIGHTS_TABS.indexOf(t)]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }), { flush: 'post' })
+onMounted(() => tabButtons.value[INSIGHTS_TABS.indexOf(tab.value)]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))
 
 function selectTab(t: InsightsTab) {
   tab.value = t
@@ -170,19 +176,18 @@ function openLiveSession(sessionId: string) {
           {{ p.label }}
         </AppButton>
       </div>
-      <label class="flex items-center gap-2 text-sm text-fg-mute">
-        Project
-        <select
+      <div class="flex items-center gap-2 text-sm text-fg-mute">
+        <label for="insights-project">Project</label>
+        <AppSelect
+          id="insights-project"
           v-model="project"
+          :options="projectOptions"
           data-testid="project-select"
-          class="k-input !w-auto disabled:opacity-50"
+          class="min-w-44 max-w-72"
           :disabled="projectDisabled"
           :aria-describedby="projectDisabled ? 'insights-project-hint' : undefined"
-        >
-          <option value="">All projects</option>
-          <option v-for="p in projects" :key="p.projectPath" :value="p.projectPath">{{ p.projectName }}</option>
-        </select>
-      </label>
+        />
+      </div>
       <p v-if="projectDisabled" id="insights-project-hint" class="text-xs text-fg-mute">
         {{ PROJECT_HINT }}
       </p>

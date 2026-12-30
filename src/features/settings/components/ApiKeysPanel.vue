@@ -2,6 +2,7 @@
 import type { ApiKey, McpScope } from '@/types'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import { useClipboardCopy } from '@/composables/useCopyId'
@@ -265,22 +266,22 @@ onUnmounted(() => {
     <table v-else class="w-full border-collapse text-[0.8125rem]">
       <thead>
         <tr>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Name
           </th>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Scopes
           </th>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Created
           </th>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Last Used
           </th>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Status
           </th>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Actions
           </th>
         </tr>
@@ -292,7 +293,7 @@ onUnmounted(() => {
           </td>
           <td class="px-3 py-2.5 border-b border-line">
             <div class="flex flex-wrap gap-1">
-              <span v-for="scope in key.scopes" :key="scope" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute bg-raised px-1.5 py-px rounded font-mono">{{ scope }}</span>
+              <span v-for="scope in key.scopes" :key="scope" class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute bg-raised px-1.5 py-px rounded font-mono">{{ scope }}</span>
             </div>
           </td>
           <td class="px-3 py-2.5 border-b border-line text-fg-mute font-mono text-xs">
@@ -339,21 +340,21 @@ onUnmounted(() => {
     <!-- Create key dialog -->
     <AppModal :open="showCreateDialog" size="auto" :z-index="300" labelled-by="create-key-dialog-title" @close="closeCreateDialog">
       <div class="bg-card border border-line rounded-xl w-full max-w-[480px] max-h-[90dvh] overflow-y-auto shadow-modal">
-        <header class="flex justify-between items-center px-5 py-4 border-b border-line">
+        <div class="flex justify-between items-center px-5 py-4 border-b border-line">
           <h2 id="create-key-dialog-title" class="text-lg font-semibold text-fg">
             Create API Key
           </h2>
-          <button type="button" class="bg-transparent border-none text-fg-mute text-2xl cursor-pointer px-1 leading-none hover:text-fg" @click="closeCreateDialog">
-            &times;
+          <button type="button" aria-label="Close" class="k-btn k-btn--ghost k-btn--icon" @click="closeCreateDialog">
+            <AppIcon name="x" />
           </button>
-        </header>
+        </div>
         <form class="p-5" @submit.prevent="handleCreate">
           <div class="flex flex-col gap-1 mb-3.5">
-            <label for="key-name" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Name</label>
+            <label for="key-name" class="k-field__label">Name</label>
             <input
               id="key-name"
               v-model="newKeyName"
-              class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+              class="k-input"
               type="text"
               required
               placeholder="e.g. CI pipeline key"
@@ -361,7 +362,7 @@ onUnmounted(() => {
             >
           </div>
           <div class="flex flex-col gap-1 mb-3.5">
-            <label for="key-group" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Role / Scope Group</label>
+            <label for="key-group" class="k-field__label">Role / Scope Group</label>
             <AppSelect
               id="key-group"
               v-model="newKeyGroup"
@@ -384,14 +385,14 @@ onUnmounted(() => {
     <!-- Token reveal dialog -->
     <AppModal :open="!!revealedToken" size="auto" :z-index="300" labelled-by="token-reveal-dialog-title" @close="dismissReveal">
       <div class="bg-card border border-line rounded-xl w-full max-w-[480px] max-h-[90dvh] overflow-y-auto shadow-modal">
-        <header class="flex justify-between items-center px-5 py-4 border-b border-line">
+        <div class="flex justify-between items-center px-5 py-4 border-b border-line">
           <h2 id="token-reveal-dialog-title" class="text-lg font-semibold text-fg">
             Your new API key
           </h2>
-          <button type="button" aria-label="Close" class="bg-transparent border-none text-fg-mute text-2xl cursor-pointer px-1 leading-none hover:text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent rounded" @click="dismissReveal">
-            ✕
+          <button type="button" aria-label="Close" class="k-btn k-btn--ghost k-btn--icon" @click="dismissReveal">
+            <AppIcon name="x" />
           </button>
-        </header>
+        </div>
         <div class="p-5">
           <p class="text-[0.8125rem] text-fg-mute mb-3">
             Save this token now — it will <strong class="text-warning-text">never be shown again</strong>.
@@ -425,7 +426,7 @@ onUnmounted(() => {
             </p>
 
             <template v-for="b in mcpBlocks" :key="b.key">
-              <span :id="b.labelId" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">{{ b.label }}</span>
+              <span :id="b.labelId" class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute">{{ b.label }}</span>
               <div
                 role="region"
                 :aria-labelledby="b.labelId"

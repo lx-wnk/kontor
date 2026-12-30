@@ -360,7 +360,7 @@ async function answer(intent: AnswerIntent) {
 
     <div :key="next.key" class="rounded-2xl border border-line-strong bg-card p-7 flex flex-col gap-4">
       <div class="flex items-center gap-2.5">
-        <span class="font-mono text-[0.625rem] uppercase rounded px-1.5 py-0.5 border border-warning-line text-warning-text">
+        <span class="font-mono text-[0.6875rem] uppercase rounded px-1.5 py-0.5 border border-warning-line text-warning-text">
           {{ next.kind.replace('_', ' ') }}
         </span>
         <span data-testid="mission-context" class="text-[0.78125rem] text-fg-mute">

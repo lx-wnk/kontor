@@ -92,7 +92,7 @@ async function submit(): Promise<void> {
     </h3>
     <form @submit.prevent="submit">
       <div class="mb-2">
-        <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-name">Name *</label>
+        <label class="k-field__label block mb-1" for="qcp-name">Name *</label>
         <input
           id="qcp-name"
           v-model="name"
@@ -104,7 +104,7 @@ async function submit(): Promise<void> {
         >
       </div>
       <div class="mb-2">
-        <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-path">Path *</label>
+        <label class="k-field__label block mb-1" for="qcp-path">Path *</label>
         <input
           id="qcp-path"
           v-model="path"
@@ -116,7 +116,7 @@ async function submit(): Promise<void> {
         <ChooseFolders single class="mt-2" @chosen="onChosen" />
       </div>
       <div class="mb-2">
-        <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-slug">Slug *</label>
+        <label class="k-field__label block mb-1" for="qcp-slug">Slug *</label>
         <input
           id="qcp-slug"
           v-model="slug"
@@ -132,7 +132,7 @@ async function submit(): Promise<void> {
         </p>
       </div>
       <div class="mb-2">
-        <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-spawner">Default Spawner</label>
+        <label class="k-field__label block mb-1" for="qcp-spawner">Default Spawner</label>
         <AppSelect
           id="qcp-spawner"
           v-model="defaultSpawnerId"
@@ -142,7 +142,7 @@ async function submit(): Promise<void> {
       </div>
       <div class="mb-2 flex gap-2">
         <div class="flex-1">
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-color">Color</label>
+          <label class="k-field__label block mb-1" for="qcp-color">Color</label>
           <input
             id="qcp-color"
             v-model="color"
@@ -152,7 +152,7 @@ async function submit(): Promise<void> {
           >
         </div>
         <div class="flex-[3]">
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="qcp-desc">Description</label>
+          <label class="k-field__label block mb-1" for="qcp-desc">Description</label>
           <input
             id="qcp-desc"
             v-model="description"

@@ -46,7 +46,7 @@ function at(i: number) {
       <AppIcon :name="launcher.icon" />
       <span
         aria-hidden="true"
-        class="pointer-events-none absolute hidden whitespace-nowrap rounded-[5px] border border-line-strong bg-card px-1.5 text-[0.625rem] text-fg group-hover:block group-focus-visible:block"
+        class="pointer-events-none absolute hidden whitespace-nowrap rounded-[5px] border border-line-strong bg-card px-1.5 text-[0.6875rem] text-fg group-hover:block group-focus-visible:block"
         :class="docked ? 'left-[46px] top-2.5' : 'left-1/2 top-[43px] -translate-x-1/2'"
       >{{ launcher.label }}</span>
     </button>

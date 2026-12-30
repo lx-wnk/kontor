@@ -183,7 +183,7 @@ function isLegacy(grantedBy: string): boolean {
     </div>
 
     <div class="flex items-center gap-2">
-      <label for="grant-filter" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Filter</label>
+      <label for="grant-filter" class="k-field__label">Filter</label>
       <AppSelect
         id="grant-filter"
         :model-value="capabilityFilter"
@@ -216,31 +216,31 @@ function isLegacy(grantedBy: string): boolean {
       <table class="w-full min-w-max border-collapse text-[0.8125rem]">
         <thead>
           <tr>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Capability
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Context
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Pattern
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Mode
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Enforcement
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Limit
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Expires
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Provenance
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Actions
             </th>
           </tr>
@@ -260,7 +260,7 @@ function isLegacy(grantedBy: string): boolean {
               {{ g.mode }}
               <span
                 v-if="g.revokedAt"
-                class="inline-block rounded px-1.5 py-0.5 ml-1 text-[0.625rem] font-semibold uppercase tracking-wide bg-raised text-fg-mute"
+                class="inline-block rounded px-1.5 py-0.5 ml-1 text-[0.6875rem] font-semibold uppercase tracking-wide bg-raised text-fg-mute"
                 :data-testid="`grant-mode-revoked-${g.id}`"
               >Revoked</span>
             </td>
@@ -280,7 +280,7 @@ function isLegacy(grantedBy: string): boolean {
             </td>
             <td class="px-3 py-2.5 border-b border-line text-fg-mute">
               <div>
-                <span v-if="isLegacy(g.grantedBy)" class="inline-block rounded px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide bg-raised text-fg-mute" title="Written by the legacy grant migration, not a person">
+                <span v-if="isLegacy(g.grantedBy)" class="inline-block rounded px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide bg-raised text-fg-mute" title="Written by the legacy grant migration, not a person">
                   Legacy migration
                 </span>
                 <span v-else>{{ g.grantedBy }}</span>
@@ -328,7 +328,7 @@ function isLegacy(grantedBy: string): boolean {
 
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="grant-capability">Capability</label>
+          <label class="k-field__label block mb-1" for="grant-capability">Capability</label>
           <AppSelect
             id="grant-capability"
             v-model="form.capabilityName"
@@ -338,7 +338,7 @@ function isLegacy(grantedBy: string): boolean {
           />
         </div>
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="grant-mode">Mode</label>
+          <label class="k-field__label block mb-1" for="grant-mode">Mode</label>
           <AppSelect
             id="grant-mode"
             v-model="form.mode"
@@ -348,7 +348,7 @@ function isLegacy(grantedBy: string): boolean {
           />
         </div>
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="grant-context-kind">Context kind</label>
+          <label class="k-field__label block mb-1" for="grant-context-kind">Context kind</label>
           <AppSelect
             id="grant-context-kind"
             :model-value="form.contextKind"
@@ -359,41 +359,41 @@ function isLegacy(grantedBy: string): boolean {
           />
         </div>
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="grant-context-ref">Context ref</label>
+          <label class="k-field__label block mb-1" for="grant-context-ref">Context ref</label>
           <input
             id="grant-context-ref"
             v-model="form.contextRef"
             data-testid="grant-context-ref"
             type="text"
             :disabled="contextRefDisabled"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent disabled:opacity-50"
+            class="k-input disabled:opacity-50"
             :placeholder="contextRefDisabled ? 'not used for global' : 'e.g. project-123'"
           >
         </div>
         <div class="col-span-2">
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="grant-pattern">Pattern</label>
+          <label class="k-field__label block mb-1" for="grant-pattern">Pattern</label>
           <input
             id="grant-pattern"
             v-model="form.pattern"
             data-testid="grant-pattern"
             type="text"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg font-mono focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+            class="k-input k-input--mono"
             placeholder="* or a prefix pattern, e.g. git status*"
           >
         </div>
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="grant-limit-count">Limit count (0 = unlimited)</label>
+          <label class="k-field__label block mb-1" for="grant-limit-count">Limit count (0 = unlimited)</label>
           <input
             id="grant-limit-count"
             v-model.number="form.limitCount"
             data-testid="grant-limit-count"
             type="number"
             min="0"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+            class="k-input"
           >
         </div>
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="grant-limit-window">Limit window (seconds)</label>
+          <label class="k-field__label block mb-1" for="grant-limit-window">Limit window (seconds)</label>
           <input
             id="grant-limit-window"
             v-model.number="form.limitWindowSeconds"
@@ -401,29 +401,29 @@ function isLegacy(grantedBy: string): boolean {
             type="number"
             min="0"
             :disabled="form.limitCount <= 0"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent disabled:opacity-50"
+            class="k-input disabled:opacity-50"
           >
         </div>
         <div>
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="grant-expires">Expires in (seconds, optional)</label>
+          <label class="k-field__label block mb-1" for="grant-expires">Expires in (seconds, optional)</label>
           <input
             id="grant-expires"
             v-model.number="form.expiresInSeconds"
             data-testid="grant-expires"
             type="number"
             min="1"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+            class="k-input"
             placeholder="never expires"
           >
         </div>
         <div class="col-span-2">
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="grant-reason">Reason (optional)</label>
+          <label class="k-field__label block mb-1" for="grant-reason">Reason (optional)</label>
           <input
             id="grant-reason"
             v-model="form.reason"
             data-testid="grant-reason"
             type="text"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+            class="k-input"
             placeholder="Why this grant exists"
           >
         </div>

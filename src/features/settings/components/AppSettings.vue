@@ -163,9 +163,9 @@ watch(savedCount, () => {
 
     <div v-if="showRaw && !loading" class="space-y-6">
       <div v-for="group in groups" :key="group.category">
-        <h4 class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
+        <h3 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
           {{ group.category }}
-        </h4>
+        </h3>
         <ul class="border border-line rounded-lg divide-y divide-line text-xs">
           <li
             v-for="item in group.settings"
@@ -180,14 +180,14 @@ watch(savedCount, () => {
                 <p class="text-fg-mute mt-0.5">
                   {{ SETTING_LABELS[item.key].help }}
                 </p>
-                <p class="text-fg-faint text-[0.625rem] font-mono mt-0.5">
+                <p class="text-fg-faint text-[0.6875rem] font-mono mt-0.5">
                   {{ item.key }}
                 </p>
               </template>
               <p v-else class="font-medium text-fg font-mono">
                 {{ item.key }}
               </p>
-              <p class="text-fg-faint text-[0.625rem] mt-0.5">
+              <p class="text-fg-faint text-[0.6875rem] mt-0.5">
                 {{ item.apply === 'restart' ? 'Restart required' : 'Applies live' }} · default {{ item.default || '—' }}
               </p>
             </div>
@@ -217,7 +217,7 @@ watch(savedCount, () => {
               :step="item.type === 'float' ? 'any' : '1'"
               :aria-label="ariaLabelOf(item)"
               :disabled="saving === item.key"
-              class="w-44 shrink-0 bg-card border border-line rounded px-2 py-1 text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+              class="k-input w-44 shrink-0"
               @change="onValue(item, $event)"
             >
             <input
@@ -226,7 +226,7 @@ watch(savedCount, () => {
               :value="item.value"
               :aria-label="ariaLabelOf(item)"
               :disabled="saving === item.key"
-              class="w-44 shrink-0 bg-card border border-line rounded px-2 py-1 text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+              class="k-input w-44 shrink-0"
               @change="onValue(item, $event)"
             >
           </li>

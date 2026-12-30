@@ -33,8 +33,14 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - `Cmd+7` opens Tickets in the Mac app and in an installed window; Insights and your own pages move up by one.
 - **With a login, only an admin can change** spawners, grants, applications, plugins and settings, install an update or restart the server. Until now every signed-in user could. The arrangement of the pages (`workspace.layout`) stays open to everyone (#427).
 
+- **Forms look the same everywhere.** Labels, inputs, selects, switches and close buttons of all dialogs and settings share one look and height; the smallest text is now 11 px. Buttons give way when pressed, and everything that can be clicked shows the hand.
+- The Schedules page says what a schedule is for and offers to create one while it is empty; a task with only a title says so instead of showing a blank page.
+- Insights: the open tab is always in sight in a narrow window. The *Recent Run Waterfalls* card is gone, it never had data.
+- In a narrow window *Edit layout* is a pencil, so the page title stays readable.
+
 ### Fixed
 
+- Screen readers: headings are in order in the settings and on the board, dialogs no longer count as a second page header, *Import from issue* has its label, and the buttons of the status bar say their values.
 - With a login, nobody could set a project's setup command; an admin can now.
 - A changed `plugin.json` of an installed plugin stays on offer as an update until you press *Update*; a restart used to take the new version over without running the plugin's update hook.
 - Enabling a plugin checks its manifest the way a start does, so a plugin the next start would refuse is no longer started.

@@ -332,15 +332,15 @@ defineExpose({ focus, prefill, trackedMessages })
         >
           <span class="text-accent font-semibold flex-shrink-0">{{ cmd.name }}</span>
           <span class="text-fg-mute text-xs">{{ cmd.description }}</span>
-          <span v-if="cmd.usage" data-testid="command-usage" :title="cmd.usage" class="text-fg-faint text-[0.625rem] ml-1">{{ truncate(cmd.usage, 60) }}</span>
-          <span v-if="cmd.requiresTask && cmd.disabled" class="text-warning-text text-[0.625rem] ml-auto">requires linked task</span>
+          <span v-if="cmd.usage" data-testid="command-usage" :title="cmd.usage" class="text-fg-faint text-[0.6875rem] ml-1">{{ truncate(cmd.usage, 60) }}</span>
+          <span v-if="cmd.requiresTask && cmd.disabled" class="text-warning-text text-[0.6875rem] ml-auto">requires linked task</span>
         </button>
       </div>
       <p
         v-if="showStaleNote"
         role="status"
         data-testid="builtins-stale-note"
-        class="m-0 px-4 py-1.5 text-[0.625rem] text-fg-faint"
+        class="m-0 px-4 py-1.5 text-[0.6875rem] text-fg-faint"
         :class="{ 'border-t border-line': showSuggestions }"
       >
         Built-in commands are listed for a different Claude Code version{{ commandSet.engineVersion ? ` (session runs ${commandSet.engineVersion})` : '' }} — a command missing here may still work if you type it.

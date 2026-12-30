@@ -369,19 +369,19 @@ async function handleSetDefault(id: string) {
       <table v-if="!formVisible || spawners.length > 0" class="w-full border-collapse text-[0.8125rem]">
         <thead>
           <tr>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Name
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Adapter
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Detail
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Type
             </th>
-            <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+            <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
               Actions
             </th>
           </tr>
@@ -393,7 +393,7 @@ async function handleSetDefault(id: string) {
                 <span class="font-semibold text-fg">{{ spawner.name }}</span>
                 <span
                   v-if="spawner.isDefault"
-                  class="text-[0.5625rem] font-semibold uppercase tracking-wider px-1 py-px rounded bg-info-soft text-info-text"
+                  class="text-[0.6875rem] font-semibold uppercase tracking-wider px-1 py-px rounded bg-info-soft text-info-text"
                   title="Used when a task or its project names no spawner"
                 >★ Default</span>
               </div>
@@ -403,7 +403,7 @@ async function handleSetDefault(id: string) {
             </td>
             <td class="px-3 py-2.5 border-b border-line">
               <span
-                class="text-[0.625rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
+                class="text-[0.6875rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
                 :class="ADAPTER_TYPE_BADGE[adapterTypeOf(spawner)]"
               >{{ adapterTypeOf(spawner) }}</span>
             </td>
@@ -412,7 +412,7 @@ async function handleSetDefault(id: string) {
             </td>
             <td class="px-3 py-2.5 border-b border-line">
               <span
-                class="text-[0.625rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
+                class="text-[0.6875rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
                 :class="spawner.builtIn
                   ? 'bg-raised text-fg-mute'
                   : 'bg-info-soft text-info-text'"
@@ -482,31 +482,31 @@ async function handleSetDefault(id: string) {
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-name">Name</label>
+            <label class="k-field__label block mb-1" for="sp-name">Name</label>
             <input
               id="sp-name"
               v-model="form.name"
               type="text"
-              class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+              class="k-input"
               placeholder="My Spawner"
             >
           </div>
           <div>
-            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-slug">Slug</label>
+            <label class="k-field__label block mb-1" for="sp-slug">Slug</label>
             <input
               id="sp-slug"
               v-model="form.slug"
               type="text"
               :readonly="editingBuiltIn"
-              class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg font-mono focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent read-only:opacity-60 read-only:cursor-not-allowed"
+              class="k-input k-input--mono read-only:opacity-60 read-only:cursor-not-allowed"
               placeholder="my-spawner"
             >
-            <p v-if="editingBuiltIn" class="text-[0.625rem] text-fg-mute mt-0.5">
+            <p v-if="editingBuiltIn" class="text-[0.6875rem] text-fg-mute mt-0.5">
               Built-in slug is locked.
             </p>
           </div>
           <div>
-            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-adapter-type">Adapter Type</label>
+            <label class="k-field__label block mb-1" for="sp-adapter-type">Adapter Type</label>
             <AppSelect
               id="sp-adapter-type"
               :model-value="form.adapterType"
@@ -519,12 +519,12 @@ async function handleSetDefault(id: string) {
             </p>
           </div>
           <div>
-            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-desc">Description (optional)</label>
+            <label class="k-field__label block mb-1" for="sp-desc">Description (optional)</label>
             <input
               id="sp-desc"
               v-model="form.description"
               type="text"
-              class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+              class="k-input"
               placeholder="Short description"
             >
           </div>
@@ -532,34 +532,34 @@ async function handleSetDefault(id: string) {
           <!-- Claude / custom: command + args + model -->
           <template v-if="showCommandFields">
             <div class="col-span-2">
-              <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-command">
+              <label class="k-field__label block mb-1" for="sp-command">
                 Command <span class="normal-case font-normal">(claude, claude-code, npx, or absolute path not under /tmp)</span>
               </label>
               <input
                 id="sp-command"
                 v-model="form.command"
                 type="text"
-                class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg font-mono focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+                class="k-input k-input--mono"
                 :placeholder="form.adapterType === 'claude' ? 'claude' : '/usr/local/bin/my-llm'"
               >
             </div>
             <div class="col-span-2">
-              <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-args">Args (one per line)</label>
+              <label class="k-field__label block mb-1" for="sp-args">Args (one per line)</label>
               <textarea
                 id="sp-args"
                 v-model="form.argsRaw"
                 rows="3"
-                class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg font-mono focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent resize-none"
+                class="k-input k-input--mono h-auto py-1.5 resize-none"
                 placeholder="--no-color&#10;--dangerously-skip-permissions"
               />
             </div>
             <div class="col-span-2">
-              <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-model">Model Override (optional)</label>
+              <label class="k-field__label block mb-1" for="sp-model">Model Override (optional)</label>
               <input
                 id="sp-model"
                 v-model="form.modelOverride"
                 type="text"
-                class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg font-mono focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+                class="k-input k-input--mono"
                 :placeholder="latestModel('opus')"
               >
             </div>
@@ -568,7 +568,7 @@ async function handleSetDefault(id: string) {
           <!-- Reasoning effort: claude-only, always shown so the other adapter
                types state why it does not apply rather than omitting it. -->
           <div class="col-span-2">
-            <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1" for="sp-effort">
+            <label class="k-field__label block mb-1" for="sp-effort">
               Reasoning Effort (optional)
             </label>
             <AppSelect
@@ -579,10 +579,10 @@ async function handleSetDefault(id: string) {
               class="w-full"
               @update:model-value="onEffortSelect"
             />
-            <p v-if="!effortSupported" class="text-[0.625rem] text-fg-mute mt-0.5">
+            <p v-if="!effortSupported" class="text-[0.6875rem] text-fg-mute mt-0.5">
               Not supported by the {{ form.adapterType }} adapter — only claude reads this setting.
             </p>
-            <p v-else-if="effortUnrecognized" class="text-[0.625rem] text-danger-text mt-0.5">
+            <p v-else-if="effortUnrecognized" class="text-[0.6875rem] text-danger-text mt-0.5">
               Stored value "{{ effortValue }}" is not one of the known levels — pick one or clear it.
             </p>
           </div>
@@ -590,7 +590,7 @@ async function handleSetDefault(id: string) {
 
         <!-- Adapter-specific config keys (dynamic) -->
         <div v-if="genericConfigKeys.length > 0">
-          <label class="block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
+          <label class="block text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
             Adapter Config
           </label>
           <div class="flex flex-col gap-2">
@@ -603,11 +603,11 @@ async function handleSetDefault(id: string) {
                 :id="`sp-cfg-${k.key}`"
                 v-model="form.adapterConfig[k.key]"
                 type="text"
-                class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg font-mono focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+                class="k-input k-input--mono"
                 :placeholder="k.note || ''"
                 :required="k.required"
               >
-              <p v-if="k.note" class="text-[0.625rem] text-fg-mute mt-0.5">
+              <p v-if="k.note" class="text-[0.6875rem] text-fg-mute mt-0.5">
                 {{ k.note }}
               </p>
             </div>
@@ -617,7 +617,7 @@ async function handleSetDefault(id: string) {
         <!-- Env key/value table — only for adapters that spawn subprocesses -->
         <div v-if="showCommandFields">
           <div class="flex items-center justify-between mb-2">
-            <label class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Environment Variables</label>
+            <label class="k-field__label">Environment Variables</label>
             <button type="button" class="text-[0.6875rem] px-2 py-0.5 rounded border border-line-strong text-fg-mute hover:bg-raised" @click="addEnvRow">
               + Add
             </button>
@@ -630,7 +630,7 @@ async function handleSetDefault(id: string) {
               <input
                 v-model="row.key"
                 type="text"
-                class="flex-1 bg-card border border-line rounded px-2 py-1 text-xs font-mono text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+                class="k-input k-input--mono flex-1"
                 placeholder="KEY"
                 :aria-label="`Environment variable name ${row._k}`"
               >
@@ -638,7 +638,7 @@ async function handleSetDefault(id: string) {
               <input
                 v-model="row.value"
                 type="text"
-                class="flex-[2] bg-card border border-line rounded px-2 py-1 text-xs font-mono text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+                class="k-input k-input--mono flex-[2]"
                 placeholder="value"
                 :aria-label="`Environment variable value ${row._k}`"
               >

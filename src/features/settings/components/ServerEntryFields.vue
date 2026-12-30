@@ -15,7 +15,7 @@ const types = computed(() => TYPES.some(t => t.value === draft.value.type)
   ? TYPES
   : [...TYPES, { value: draft.value.type, label: draft.value.type }])
 
-const LABEL = 'block text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute mb-1'
+const LABEL = 'block text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-1'
 const FIELD = 'border border-line rounded px-2 py-1 bg-raised w-full'
 </script>
 

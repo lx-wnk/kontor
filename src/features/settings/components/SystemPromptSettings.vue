@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import { toast } from '@/composables/useToast'
@@ -165,16 +166,16 @@ onMounted(fetchPrompts)
     <table v-else class="w-full border-collapse text-[0.8125rem]">
       <thead>
         <tr>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Stage
           </th>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Priority
           </th>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Preview
           </th>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Actions
           </th>
         </tr>
@@ -221,22 +222,22 @@ onMounted(fetchPrompts)
 
     <!-- Create / Edit dialog -->
     <AppModal :open="showDialog" labelled-by="system-prompt-title" @close="closeDialog">
-      <header class="shrink-0 flex justify-between items-center px-5 py-4 border-b border-line">
+      <div class="shrink-0 flex justify-between items-center px-5 py-4 border-b border-line">
         <h2 id="system-prompt-title" class="text-lg font-semibold text-fg">
           {{ editing ? 'Edit System Prompt' : 'New System Prompt' }}
         </h2>
         <button
           type="button"
           aria-label="Close"
-          class="bg-transparent border-none text-fg-mute text-2xl cursor-pointer px-1 leading-none hover:text-fg"
+          class="k-btn k-btn--ghost k-btn--icon"
           @click="closeDialog"
         >
-          &times;
+          <AppIcon name="x" />
         </button>
-      </header>
+      </div>
       <form class="flex-1 min-h-0 overflow-y-auto p-5 flex flex-col gap-4" @submit.prevent="save">
         <div class="flex flex-col gap-1">
-          <label for="sp-stage" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">
+          <label for="sp-stage" class="k-field__label">
             Stage (blank = all stages)
           </label>
           <AppSelect
@@ -247,18 +248,18 @@ onMounted(fetchPrompts)
           />
         </div>
         <div class="flex flex-col gap-1">
-          <label for="sp-priority" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">
+          <label for="sp-priority" class="k-field__label">
             Priority (higher = applied first)
           </label>
           <input
             id="sp-priority"
             v-model.number="form.priority"
             type="number"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent"
+            class="k-input"
           >
         </div>
         <div class="flex flex-col gap-1">
-          <label for="sp-content" class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">
+          <label for="sp-content" class="k-field__label">
             Content
           </label>
           <textarea
@@ -266,7 +267,7 @@ onMounted(fetchPrompts)
             v-model="form.content"
             rows="8"
             placeholder="Enter custom system prompt text…"
-            class="w-full bg-card border border-line rounded px-2.5 py-1.5 text-sm text-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:border-accent font-mono resize-y"
+            class="k-input h-auto py-1.5 font-mono resize-y"
           />
         </div>
       </form>
