@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/lx-wnk/kontor/server/internal/capability"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/memory"
 )
@@ -309,4 +311,37 @@ func TestGrantsAddCmd_DefaultsReachTheDatabase(t *testing.T) {
 func TestQuoteIfControl(t *testing.T) {
 	assert.Equal(t, "plain-value", quoteIfControl("plain-value"))
 	assert.Equal(t, strconv.Quote("\x1b[1A"), quoteIfControl("\x1b[1A"))
+}
+
+// Stored grants on application tools decide a run's tool lists
+// (mcpapps.Resolver), so neither the add warning nor the list column may call
+// them unread; a built-in tool's grant really is.
+func TestGrantsCLI_ApplicationToolGrantIsNotReportedAsUnread(t *testing.T) {
+	dbPath := t.TempDir() + "/test.db"
+	store, err := openDBStore(dbPath)
+	require.NoError(t, err)
+	_, err = store.caps.Upsert(context.Background(), repo.UpsertCapabilityInput{
+		Name: "mcp__mail__send_email", Class: repo.CapClassTool, EnforceableBy: []string{capability.EnforcerSpawn},
+	})
+	require.NoError(t, err)
+	require.NoError(t, store.Close())
+
+	run := func(args ...string) (string, string) {
+		cmd := newGrantsCmd()
+		var stderr bytes.Buffer
+		cmd.SetOut(io.Discard)
+		cmd.SetErr(&stderr)
+		cmd.SetArgs(append(args, "--db", dbPath))
+		stdout := captureStdout(t, func() { require.NoError(t, cmd.Execute()) })
+		return stdout, stderr.String()
+	}
+
+	_, warning := run("add", "mcp__mail__send_email", "--pattern", "*")
+	assert.NotContains(t, warning, "warning:")
+	_, warning = run("add", "Bash", "--pattern", "*")
+	assert.Contains(t, warning, "warning:")
+
+	table, _ := run("list")
+	assert.Regexp(t, `mcp__mail__send_email .* spawn `, table)
+	assert.Regexp(t, `Bash .* none `, table)
 }

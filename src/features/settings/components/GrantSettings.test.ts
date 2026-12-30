@@ -135,6 +135,25 @@ describe('grantSettings', () => {
     expect(enforced.classes()).not.toContain('bg-warning-soft')
   })
 
+  // Built-in and application tools are both enforceable at spawn, but only an
+  // application tool's stored grants are read there.
+  it('marks a grant on an application tool as enforced at spawn, a built-in one as not', () => {
+    capabilities.value = [
+      { id: 'c1', name: 'Bash', class: 'tool', enforceableBy: ['spawn', 'hook'], requiresPattern: true, reversible: false, description: '' },
+      { id: 'c2', name: 'mcp__mail__send_email', class: 'tool', enforceableBy: ['spawn'], requiresPattern: false, reversible: false, description: '' },
+    ]
+    grants.value = [
+      { ...baseGrant, id: 'g1', capabilityName: 'Bash' },
+      { ...baseGrant, id: 'g2', capabilityName: 'mcp__mail__send_email' },
+    ]
+    const wrapper = mount(GrantSettings, { attachTo: document.body })
+
+    expect(wrapper.get('[data-testid="grant-enforcement-g1"]').text()).toBe('none')
+    const badge = wrapper.get('[data-testid="grant-enforcement-g2"]')
+    expect(badge.text()).toBe('spawn')
+    expect(badge.classes()).toContain('bg-success-soft')
+  })
+
   it('keeps a live region mounted across the load, announcing by content change', async () => {
     loading.value = true
     const wrapper = mount(GrantSettings, { attachTo: document.body })

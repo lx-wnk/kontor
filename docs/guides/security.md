@@ -378,13 +378,16 @@ empty ref can never match anything, because the caller's context chain
 collapses an empty ref to `global` and the Decider's scope test is an exact
 match on kind *and* ref.
 
-`add` also warns on stderr when the capability is not enforceable at the **server** point.
-For a built-in Claude Code tool name, `Bash` included, the warning is right: the grant is
-recorded and read by nobody, because a run's built-in tools come from `task_permissions`.
-For a tool of an [MCP application](mcp.md#tools-and-grants) (`mcp__<server>__<tool>`) it is
-wrong: those grants decide the allow and deny list of every pipeline run that has the
-application, although the CLI warns and the *Enforcement* column, in `list` and in
-Settings, says `none`. The grant is created and the exit code is unchanged either way.
+`add` also warns on stderr when nothing reads the grant it just wrote, and the
+*Enforcement* column, in `list` and in Settings, says who does:
+
+- `server`: the server checks the grant on every use (`memory.Gate.Authorize`).
+- `spawn`: a tool of an [MCP application](mcp.md#tools-and-grants)
+  (`mcp__<server>__<tool>`). Its grants decide the allow and deny list of every pipeline
+  run that has the application.
+- `none`: a built-in Claude Code tool name, `Bash` included. A run's built-in tools come
+  from `task_permissions`, so the grant is recorded and read by nobody. It is still
+  created and the exit code is unchanged.
 
 #### Specificity is resolved before mode
 
