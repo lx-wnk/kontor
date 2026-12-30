@@ -54,7 +54,7 @@ All persistent data stays on your machine. No data is synced to a cloud service 
 | `agent_cost_days` | One row per session and local day: token counts, cost and agent time of that day. Together they add up to the session's `agent_cost_trends` row. A session imported before this table existed whose log is gone has a single row, on the day of its last activity. |
 | `cost_history` | Aggregated per-session token and cost data imported from JSONL files |
 | `capabilities` | The permission catalogue — one row per grantable capability (a Claude Code tool name, or a coarser named action such as `memory.read`/`memory.write`) with its class and which enforcement points may apply it. Seeded on boot from the built-in tool list plus a small fixed set of non-tool actions; no user content. |
-| `grants` | Capability grants bound to a context (global, project, task, routine, or agent session): pattern, mode (allow/deny/ask), optional expiry and rate limit, and who granted or revoked it. Existing `task_permissions` and `permission_presets` rows are backfilled into this table on boot (`granted_by = "migration:legacy"`). Also created and revoked directly via the `kontor grants` CLI; a revoked grant's row is kept (tombstoned via `revoked_at`/`revoked_by`), not deleted, so revoking a grant does not remove data. |
+| `grants` | Capability grants bound to a context (global, project, task, routine, or agent session): pattern, mode (allow/deny/ask), optional expiry and rate limit, and who granted or revoked it. Existing `task_permissions` and `permission_presets` rows are backfilled into this table on boot (`granted_by = "migration:legacy"`). Also created and revoked in Settings › Access › Grants, over `/api/grants`, with the `kontor grants` CLI, and by your answers to permission requests for application tools; a revoked grant's row is kept (tombstoned via `revoked_at`/`revoked_by`), not deleted, so revoking a grant does not remove data. |
 | `grant_usages` | Timestamps of successful uses of a rate-limited grant, counted toward that grant's limit. No call content — only the grant id and when it was used. |
 | Memory spaces (`resource` rows, `kind = "memory_space"`) | A memory space's identity: slug, display name, and scope (global/project/application). Not a separate table — a space is one row in the same `resource` table used for plugins, routines, and applications. No entry content is stored here. |
 | `memory_entries` | Facts, preferences, and lessons written by agents (via the `memory_write` MCP tool) or you (via `POST /api/memory/entries`): a short `summary` (what gets pushed into a spawn's prompt, see below) and a full `content` (retrievable on demand), plus `kind`, `source_kind`/`source_ref`, `confidence`, a validity window, and an optional `user_id`. When Obsidian is configured (see section 1), an on-demand indexing pass (**Settings → Integrations → Obsidian → Index now**, or `POST /api/obsidian/index`) writes rows here too, of `kind = "pointer"`: `summary` is the note's first line (capped at 200 characters) and `content` is the note's path relative to the configured `VaultRoot` — **never the note's body**. The vault stays the content; memory only ever holds a pointer into it. Both `summary` and `content` are sanitized before being written — invisible/control characters (e.g. bidi overrides) are stripped, then known secret patterns (API keys, tokens, PEM blocks, JWTs, and similar) are redacted to `[REDACTED]`. This is a best-effort, pattern-based scrub, not a guarantee that no sensitive text survives it. The two fields are sanitized asymmetrically: `summary` is also collapsed to a single line, since it is concatenated into a prompt and must never be able to forge a section boundary there; `content` keeps its original line structure (code blocks, PEM bodies, numbered steps) intact. |
@@ -100,7 +100,7 @@ Once a day Kontor asks `api.github.com` (US) for the latest release of `lx-wnk/k
 
 None of the integrations below are active by default. Data only leaves your machine through them when you explicitly configure and enable them.
 
-### GitHub OAuth (`GITHUB_CLIENT_ID` + `GITHUB_CLIENT_SECRET`)
+### GitHub OAuth plugin (if configured)
 
 - OAuth flow redirects your browser to `github.com` (US). GitHub's privacy policy applies.
 - Scope requested: `read:user` only.
@@ -219,7 +219,7 @@ Apart from the update check and the pull requests of tasks, the dashboard makes 
 If you run this dashboard on a shared machine (e.g. a shared CI runner or team server) and other users can access it, you are acting as a **data controller** under GDPR for any personal data processed on their behalf. You must:
 
 - Inform those users about the data practices described in sections 1–3.
-- Configure GitHub OAuth (`GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`) to enforce per-user authentication. Without OAuth, any process with access to `127.0.0.1:13120` has full dashboard access.
+- Set up a login with an [auth plugin](docs/plugin-guide.md#run-an-auth-plugin) to enforce per-user authentication. Without one, any process with access to `127.0.0.1:13120` has full dashboard access.
 - Ensure appropriate access controls on the SQLite database file.
 
 ### Multi-machine mode
