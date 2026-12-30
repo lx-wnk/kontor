@@ -25,9 +25,11 @@ still apply in that mode, and they are the ones doing the work:
 - `RequireSameOriginForMutations` — every mutating request needs a matching `Origin`
   header, which is what keeps a random web page in your browser from posting here.
 
-There is no third guard, except on five routes, which need a
+There is no third guard, except on eight routes, which need a
 [paired browser](#who-may-answer-a-permission-prompt): the two that allow a tool call or
-a capability, and the three that [land or discard a task's work](#landing-a-tasks-work). The dashboard has **no admin role in effect**: nothing in the
+a capability, the three that [land or discard a task's work](#landing-a-tasks-work), the
+two that send or reject [an agent's mail](mcp.md#approving-an-agents-mail), and the one
+that [gives a task an application](#giving-a-task-an-application). The dashboard has **no admin role in effect**: nothing in the
 codebase writes `is_admin`, and `server/internal/api/router.go` installs no admin
 middleware. An admin gate did exist on spawner CRUD and was removed precisely because
 it was ungrantable — it rejected every authenticated user and passed everything through
@@ -188,6 +190,18 @@ repository that runs other people's code.
 **Which host is asked.** A task's pull request address can be changed through the API, and
 `gh` sends `GH_ENTERPRISE_TOKEN` to any host that isn't GitHub's own. So Kontor asks only
 github.com or the host of the repository's `origin`, and shows no pull request otherwise.
+
+### Giving a task an application
+
+`POST /api/tasks/{id}/applications` decides which [MCP applications](mcp.md#which-runs-get-a-server),
+such as a mailbox, a task's runs get. It needs a login or a paired browser too, and
+every change is in the task's audit log. `POST /api/tasks`, `PATCH /api/tasks/{id}` and
+the MCP tools cannot set the list.
+
+Without a login this does not close every way to a mailbox: the schedules and
+applications API stays open to local processes
+([below](#application-secrets-and-mcp-applications)), and so does the text of a task that
+already has one. Mail through the `imap-mcp-server` preset still leaves only after [your approval](mcp.md#approving-an-agents-mail).
 
 ## Capabilities and the permission gate
 
@@ -455,7 +469,7 @@ Application secrets (see [MCP applications](mcp.md#mcp-applications)) are encryp
 
 - At spawn, the secrets of a run's attached applications are written in clear into the `env` of each server's own entry in the run's temporary MCP config, `$TMPDIR/dashboard-<uid>/dashboard-channel-mcp-*.json` (`/tmp/dashboard-<uid>/…` when `TMPDIR` is unset), mode `0600`. The file is removed when the run is cleaned up. A file a crash left behind is removed at the next dashboard start once it is a day old; a younger one may belong to another dashboard instance's live run.
 - **An agent with Bash runs as the same OS user as that file and as the MCP server process, so it can read the secrets of every application attached to its own run.** Separate OS users per run are not implemented.
-- Use credentials you can revoke on their own — app-specific passwords where the provider offers them, never an account's main password — and attach an application only to routines whose agents you would trust with that credential.
+- Use credentials you can revoke on their own — app-specific passwords where the provider offers them, never an account's main password — and attach an application only to routines and tasks whose agents you would trust with that credential.
 - Under `auth.mode=none` (see [Authentication and the local-trust default](#authentication-and-the-local-trust-default)), no authentication guards `/api`, so any local process, an agent's Bash included, can call the schedules and applications API — for example to attach an application to a routine or replace a secret. With authentication enabled, these routes require a session.
 - **Refresh tool list** and every run start the server from the definition stored in the dashboard, as the same OS user, without a shell. Anyone who can add or edit an application through the API can therefore choose a command that runs as that user — under `auth.mode=none` that includes any local process. The definition is no longer read from `~/.claude.json` at run time.
 - Mirroring an application into `~/.claude.json` (**Also available in Claude Code sessions**) writes only `mcpServers.<name>`, keeps every other key and the file's mode, writes through a temporary file in the same directory, and refuses a symlinked config rather than following it. The exported entry is the stored definition, so **no secret value is ever written into that file** — secrets are merged only into the run's own temporary MCP config.

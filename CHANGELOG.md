@@ -12,6 +12,10 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ## [0.5.0] - unreleased
 
+### Added
+
+- **Give a single task a mailbox.** *New task* and a task's *Details* have an **Applications** list, as routines do. Only a paired browser or a login can change it, never an agent. An application attached to an open task cannot be removed.
+
 ## [Unreleased]
 
 **Before you update from 0.3.0 or an earlier release candidate:** schedules that ran once and then stayed silent start running again and use tokens, so disable the ones you no longer want. Budgets you set now really stop a task. If you copied `.env.dist` to `.env`, Kontor switches to the database in your home directory; the log names the old one. *Needs you* lists old failed and held tasks once. Costs and token figures drop, because they were counted too high.

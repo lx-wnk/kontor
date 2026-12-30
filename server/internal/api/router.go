@@ -668,7 +668,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 		r.Get("/api/hooks/pending", hooksHandler.Pending)
 		r.Post("/api/hooks/respond", hooksHandler.Respond)
 		// The routes that release a tool call a human was asked about, and those that
-		// merge, publish or remove a task's work or send its mail. Without a login, loopback and an
+		// merge, publish or remove a task's work, send its mail or give it a mailbox. Without a login, loopback and an
 		// Origin header any process can set would be all that guards them, and an
 		// agent could approve itself; pairing.Handler.Require closes that.
 		pairingHandler := pairing.NewHandler(deps.Pairing, !deps.Config.BypassAuth)
@@ -681,6 +681,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 		}
 		if deps.TaskHandler != nil {
 			deps.TaskHandler.MountLanding(answers)
+			deps.TaskHandler.MountApplications(answers)
 		}
 		if deps.OutboundMailHandler != nil {
 			deps.OutboundMailHandler.MountDecisions(answers)
