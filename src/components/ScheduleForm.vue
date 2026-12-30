@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CreateScheduleBody, RunMode, SchedulePreview, ScheduleView, UpdateScheduleBody } from '../composables/useSchedules'
 import { computed, ref, watch } from 'vue'
+import { usePairing } from '../composables/usePairing'
 import { useProjects } from '../composables/useProjects'
 import { createSchedule, previewSchedule, updateSchedule } from '../composables/useSchedules'
 import { formatDateTime } from '../utils/format'
@@ -8,6 +9,7 @@ import { nextRadioGroupName } from '../utils/radioGroup'
 import { staleProjectLabel } from '../utils/spawnerLabel'
 import { TASK_PRIORITY_OPTIONS } from '../utils/taskOptions'
 import ApplicationPicker from './ApplicationPicker.vue'
+import PairingHint from './PairingHint.vue'
 import AppButton from './ui/AppButton.vue'
 import AppInput from './ui/AppInput.vue'
 import AppSelect from './ui/AppSelect.vue'
@@ -37,6 +39,7 @@ const maxIterations = ref(props.schedule?.maxIterations ?? 20)
 const permissionTemplate = ref(props.schedule?.permissionTemplate ?? '')
 
 const selectedApplications = ref<string[]>([...(props.schedule?.applications ?? [])])
+const { paired } = usePairing()
 
 const { projects } = useProjects()
 const projectId = ref(props.schedule?.projectId ?? '')
@@ -286,8 +289,11 @@ async function onSubmit() {
 
     <ApplicationPicker
       v-model="selectedApplications"
+      :disabled="!paired"
       hint="MCP servers this routine's tasks may use. Tools still run only where a grant allows them."
-    />
+    >
+      <PairingHint v-if="paired === false" neutral instead="Only a paired browser can change this." />
+    </ApplicationPicker>
 
     <div
       v-if="submitError"
