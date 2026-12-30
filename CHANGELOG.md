@@ -10,6 +10,8 @@ its section of this file: `scripts/release-prepare.sh VERSION` turns `[Unrelease
 into that section, and the release workflow refuses a tag that has none. A release
 candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
+## [0.8.0] - unreleased
+
 ## [0.7.0] - unreleased
 
 ## [0.6.0] - unreleased
