@@ -133,7 +133,7 @@ func (r Resolver) ResolveRun(ctx context.Context, task *ent.Task, spawner *ent.S
 		if err != nil {
 			return RunApplications{}, fmt.Errorf("mcpapps.ResolveRun: %s: %w", app.ServerName, err)
 		}
-		merged, err := WithEnv(app.Entry, values)
+		merged, err := WithSecrets(app.Entry, values)
 		if err != nil {
 			return RunApplications{}, err
 		}

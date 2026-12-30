@@ -185,7 +185,7 @@ func (h *Handler) view(r *http.Request, app *ent.MCPApplication) (applicationVie
 		if err != nil {
 			return applicationView{}, err
 		}
-		v.Entry = entry
+		v.Entry = entry.MaskHeaders()
 		if preset, ok := h.findPreset(entry); ok {
 			v.Preset = preset.Server
 			v.IsolatedHome = preset.IsolateHome
@@ -286,8 +286,13 @@ func (h *Handler) patch(w http.ResponseWriter, r *http.Request) error {
 		return apierr.NewAppError(http.StatusBadRequest, "exportToClaude: not allowed while allowedProjects is set")
 	}
 	var entry json.RawMessage
+	var headerSecrets []string
 	if body.Entry != nil {
-		if entry, err = mcpapps.MergeEntry(app.Entry, *body.Entry); err != nil {
+		next, err := checkedEntry(*body.Entry, app.Entry)
+		if err != nil {
+			return err
+		}
+		if entry, err = mcpapps.MergeEntry(app.Entry, next); err != nil {
 			return err
 		}
 		merged, err := mcpapps.ParseEntry(entry)
@@ -297,6 +302,7 @@ func (h *Handler) patch(w http.ResponseWriter, r *http.Request) error {
 		if err := h.refuseUnconfirmedPreset(merged); err != nil {
 			return err
 		}
+		headerSecrets = merged.HeaderSecrets()
 	}
 	if exporting && (!app.ExportToClaude || body.Entry != nil) {
 		target := app.Entry
@@ -318,6 +324,11 @@ func (h *Handler) patch(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 	}
+	requiredEnv := app.RequiredEnv
+	if body.RequiredEnv != nil {
+		requiredEnv = *body.RequiredEnv
+	}
+	requiredEnv = withNames(requiredEnv, headerSecrets)
 	// Removing the export before storing a non-empty list means a failed
 	// config write never leaves the application restricted and still exported.
 	unexportFirst := body.ExportToClaude != nil && !exporting && len(allowedSpawners)+len(allowedProjects) > 0
@@ -326,8 +337,8 @@ func (h *Handler) patch(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	if body.RequiredEnv != nil {
-		if app, err = h.apps.SetRequiredEnv(r.Context(), app.ResourceID, *body.RequiredEnv); err != nil {
+	if !slices.Equal(requiredEnv, app.RequiredEnv) {
+		if app, err = h.apps.SetRequiredEnv(r.Context(), app.ResourceID, requiredEnv); err != nil {
 			return err
 		}
 	}
@@ -367,6 +378,40 @@ func (h *Handler) patch(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return writeJSON(w, http.StatusOK, v)
+}
+
+// checkedEntry is a definition from a request, ready to store: header values the
+// API had masked are the stored ones again, and an address is one Kontor can use.
+func checkedEntry(entry mcpapps.ServerEntry, stored json.RawMessage) (mcpapps.ServerEntry, error) {
+	if entry.URL != "" && entry.Type == "" {
+		entry.Type = "http" // Claude Code reads an entry without a type as a command
+	}
+	var old mcpapps.ServerEntry
+	if !mcpapps.IsEmptyEntry(stored) {
+		var err error
+		if old, err = mcpapps.ParseEntry(stored); err != nil {
+			return entry, err
+		}
+	}
+	entry, err := entry.UnmaskHeaders(old)
+	if err == nil && entry.IsRemote() {
+		err = entry.CheckRemote()
+	}
+	if err != nil {
+		return entry, apierr.NewAppError(http.StatusBadRequest, err.Error())
+	}
+	return entry, nil
+}
+
+// withNames returns names plus those of more it does not hold yet.
+func withNames(names, more []string) []string {
+	out := slices.Clone(names)
+	for _, name := range more {
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // An ID already stored passes even when its spawner is gone or no longer runs Claude.
@@ -509,10 +554,8 @@ func (h *Handler) importApplication(w http.ResponseWriter, r *http.Request) erro
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Name    string            `json:"name"`
-		Command string            `json:"command"`
-		Args    []string          `json:"args"`
-		Env     map[string]string `json:"env"`
+		Name string `json:"name"`
+		mcpapps.ServerEntry
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "invalid JSON body")
@@ -523,7 +566,11 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	if channelconfig.IsReservedServerName(body.Name) {
 		return apierr.NewAppError(http.StatusBadRequest, body.Name+" is a reserved server name")
 	}
-	if body.Command == "" {
+	serverEntry, err := checkedEntry(body.ServerEntry, nil)
+	if err != nil {
+		return err
+	}
+	if !serverEntry.IsRemote() && serverEntry.Command == "" {
 		return apierr.NewAppError(http.StatusBadRequest, "command is required")
 	}
 	for name := range body.Env {
@@ -542,7 +589,6 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	serverEntry := mcpapps.ServerEntry{Command: body.Command, Args: body.Args, Env: body.Env}
 	if err := h.refuseUnconfirmedPreset(serverEntry); err != nil {
 		return err
 	}
@@ -562,6 +608,11 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	})
 	if err != nil {
 		return err
+	}
+	if names := serverEntry.HeaderSecrets(); len(names) > 0 {
+		if app, err = h.apps.SetRequiredEnv(r.Context(), app.ResourceID, names); err != nil {
+			return err
+		}
 	}
 	// A server whose dangerous tools are not denied yet is the state this
 	// exists to prevent, so a failure here fails the request.

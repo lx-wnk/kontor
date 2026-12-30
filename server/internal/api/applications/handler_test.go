@@ -265,7 +265,7 @@ func TestView_NoEntryIsEmptyObject(t *testing.T) {
 func TestPatch_EntryKeepsFieldsTheAppDoesNotEdit(t *testing.T) {
 	mux, apps, _, _, _, _ := newMux(t)
 	ctx := context.Background()
-	_, err := apps.SetEntry(ctx, "res-mail", json.RawMessage(`{"type":"http","url":"https://x","headers":{"A":"b"},"args":["old"]}`))
+	_, err := apps.SetEntry(ctx, "res-mail", json.RawMessage(`{"type":"http","url":"https://x","timeout":5,"args":["old"]}`))
 	require.NoError(t, err)
 
 	rec := do(t, mux, http.MethodPatch, "/api/applications/res-mail", map[string]any{
@@ -277,7 +277,7 @@ func TestPatch_EntryKeepsFieldsTheAppDoesNotEdit(t *testing.T) {
 	require.NoError(t, err)
 	var obj map[string]any
 	require.NoError(t, json.Unmarshal(app.Entry, &obj))
-	require.Equal(t, map[string]any{"A": "b"}, obj["headers"], "a key the app does not edit must survive an edit")
+	require.Equal(t, float64(5), obj["timeout"], "a key the app does not edit must survive an edit")
 	require.Equal(t, "https://y", obj["url"])
 	require.NotContains(t, obj, "args", "a field cleared in the form must be removed")
 }
@@ -1649,4 +1649,51 @@ func TestDeleteApplication_OnlyAnOpenTaskOfAPersonBlocksIt(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRemoteApplication_CreateDeclaresTheHeaderSecrets(t *testing.T) {
+	mux, apps, _, _, _, _ := newMux(t)
+	rec := do(t, mux, http.MethodPost, "/api/applications", map[string]any{
+		"name": "wiki", "url": "https://wiki.example/mcp", "headers": map[string]string{"Authorization": "Bearer ${WIKI_TOKEN}"},
+	})
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	var created struct {
+		ResourceID  string   `json:"resourceId"`
+		RequiredEnv []string `json:"requiredEnv"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &created))
+	require.Equal(t, []string{"WIKI_TOKEN"}, created.RequiredEnv)
+
+	app, err := apps.GetByResourceID(context.Background(), created.ResourceID)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"type":"http","url":"https://wiki.example/mcp","headers":{"Authorization":"Bearer ${WIKI_TOKEN}"}}`, string(app.Entry))
+
+	rec = do(t, mux, http.MethodPost, "/api/applications", map[string]any{"name": "bad", "type": "http", "url": "ftp://x"})
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func TestRemoteApplication_LiteralHeaderIsMaskedAndSurvivesAnEdit(t *testing.T) {
+	mux, apps, _, _, _, _ := newMux(t)
+	_, err := apps.SetEntry(context.Background(), "res-mail", json.RawMessage(`{"type":"http","url":"https://a.example","headers":{"Authorization":"Bearer literal"}}`))
+	require.NoError(t, err)
+
+	rec := do(t, mux, http.MethodGet, "/api/applications", nil)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.NotContains(t, rec.Body.String(), "literal")
+	require.Contains(t, rec.Body.String(), mcpapps.MaskedHeader)
+
+	patch := func(headers map[string]string) *httptest.ResponseRecorder {
+		return do(t, mux, http.MethodPatch, "/api/applications/res-mail", map[string]any{
+			"entry": map[string]any{"type": "http", "url": "https://b.example", "headers": headers},
+		})
+	}
+	rec = patch(map[string]string{"Authorization": mcpapps.MaskedHeader, "X-Key": "${KEY}"})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.NotContains(t, rec.Body.String(), "literal")
+	app, err := apps.GetByResourceID(context.Background(), "res-mail")
+	require.NoError(t, err)
+	require.JSONEq(t, `{"type":"http","url":"https://b.example","headers":{"Authorization":"Bearer literal","X-Key":"${KEY}"}}`, string(app.Entry))
+	require.Equal(t, []string{"KEY"}, app.RequiredEnv)
+
+	require.Equal(t, http.StatusBadRequest, patch(map[string]string{"X-New": mcpapps.MaskedHeader}).Code)
 }

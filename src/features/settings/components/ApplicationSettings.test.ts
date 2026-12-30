@@ -220,6 +220,56 @@ describe('applicationSettings', () => {
     wrapper.unmount()
   })
 
+  it('adds a server reached over HTTP', async () => {
+    const calls = stubFetch({ 'GET /api/applications': [MAIL], 'POST /api/applications': MAIL })
+    const wrapper = mount(ApplicationSettings)
+    await flushPromises()
+
+    await wrapper.find('[data-testid="application-add-toggle"]').trigger('click')
+    await wrapper.find('[data-testid="application-add-name"]').setValue('wiki')
+    await wrapper.find('[data-testid="application-add-type"]').setValue('http')
+    expect(wrapper.find('[data-testid="application-add-command"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="application-add-url"]').setValue('https://wiki.example/mcp')
+    await wrapper.find('[data-testid="application-add-headers"]').setValue('no separator')
+    await wrapper.find('[data-testid="application-add-form"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Headers must be Name: value')
+
+    // eslint-disable-next-line no-template-curly-in-string
+    await wrapper.find('[data-testid="application-add-headers"]').setValue('Authorization: Bearer ${WIKI_TOKEN}\nX-Url: http://a')
+    await wrapper.find('[data-testid="application-add-form"]').trigger('submit')
+    await flushPromises()
+
+    const post = calls.find(c => c.init?.method === 'POST')
+    expect(JSON.parse(String(post?.init?.body))).toEqual({
+      name: 'wiki',
+      type: 'http',
+      url: 'https://wiki.example/mcp',
+      // eslint-disable-next-line no-template-curly-in-string
+      headers: { 'Authorization': 'Bearer ${WIKI_TOKEN}', 'X-Url': 'http://a' },
+    })
+    wrapper.unmount()
+  })
+
+  it('keeps address, type and masked headers when a remote server is edited', async () => {
+    const entry = { type: 'ws', url: 'wss://a.example', headers: { Authorization: '••••••' } }
+    const calls = stubFetch({
+      'GET /api/applications': [{ ...MAIL, entry }],
+      'PATCH /api/applications/res-mail': { ...MAIL, entry },
+    })
+    const wrapper = mount(ApplicationSettings)
+    await flushPromises()
+    expect(wrapper.text()).toContain('wss://a.example')
+
+    await wrapper.find('[data-testid="application-edit-res-mail"]').trigger('click')
+    await wrapper.find('[data-testid="application-edit-save-res-mail"]').trigger('click')
+    await flushPromises()
+
+    const patch = calls.find(c => c.init?.method === 'PATCH')
+    expect(JSON.parse(String(patch?.init?.body))).toEqual({ entry })
+    wrapper.unmount()
+  })
+
   it('toggles export to Claude and reflects the response', async () => {
     const calls = stubFetch({
       'GET /api/applications': [MAIL],

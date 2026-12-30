@@ -151,16 +151,29 @@ An MCP server the dashboard knows is an *application*. The dashboard holds the s
 
 ### Add a server
 
-**Settings → Integrations → Applications → Add server**: a name, the command, its arguments and any non-secret environment variables. The server is available to the next run — no restart.
+**Settings → Integrations → Applications → Add server**: a name, then either the command with its arguments and any non-secret environment variables, or, for a server [reached over HTTP](#servers-reached-over-http), its address and headers. The server is available to the next run — no restart.
 
 - The name must be a valid slug — lowercase letters, digits and hyphens (`^[a-z0-9][a-z0-9-]{0,63}$`). Anything else is refused with the pattern in the message.
 - `dashboard-channel` and `dashboard-tasks` are the dashboard's own servers; those names are refused.
 - A name that already exists is refused with `409`.
 - Credentials do not belong here. Declare their variable names under [Secrets](#secrets) and store the values there.
 
-The same over HTTP: `POST /api/applications` with `{"name": "mail", "command": "npx", "args": ["-y", "imap-mcp-server"], "env": {"IMAP_HOST": "imap.example.com"}}`. Editing a definition is `PATCH /api/applications/{resourceId}` with `{"entry": {...}}` — it replaces the fields the app knows (`type`, `command`, `args`, `url`, `env`) and keeps any other key the entry carries, so a definition imported from Claude's config does not lose what the CLI wrote there.
+The same over HTTP: `POST /api/applications` with `{"name": "mail", "command": "npx", "args": ["-y", "imap-mcp-server"], "env": {"IMAP_HOST": "imap.example.com"}}`. Editing a definition is `PATCH /api/applications/{resourceId}` with `{"entry": {...}}` — it replaces the fields the app knows (`type`, `command`, `args`, `url`, `env`, `headers`) and keeps any other key the entry carries, so a definition imported from Claude's config does not lose what the CLI wrote there.
 
 **Removing** a server (`DELETE /api/applications/{resourceId}`) revokes the grants on its tools, deletes its secrets and drops the definition. It also stops a running setup and removes the application's home directory with everything the server stored there. If it was mirrored into `~/.claude.json`, that entry goes with it; a server the app never mirrored stays in the file and is then offered as found. It is refused with `409` while a routine or an open task you created still attaches it, and the message names them. The registry row stays behind as `orphaned` so grants anchored to it still resolve.
+
+### Servers reached over HTTP
+
+Choose **HTTP** under **Connection** (or **SSE** for servers that still speak that older protocol) and enter the address. Kontor starts nothing for such a server; it reads the tool list from the address, and a run's Claude Code connects to it directly.
+
+- **Headers** take one `Name: value` per line. Write a token as `${NAME}`, for example `Authorization: Bearer ${WIKI_TOKEN}`. Saving adds the name under [Secrets](#secrets), where you store the value; until then, a run that attaches the application fails with a reason that names the secret.
+- A header value without a `${NAME}`, typically a token in a server imported from Claude's config, is shown as `••••••` and not returned by the API. Leave the dots to keep the value, or replace them.
+- `${NAME}` is filled in for headers only, not in the address.
+- **A server that wants a sign-in in the browser (OAuth) is not supported.** Its tool list fails with `the server refused the credentials (401)`. Use a server that accepts a token.
+- Kontor sends the headers only to the address's own origin, also when the server redirects. `http://` addresses are accepted, for servers on your machine or network; a token sent there is not encrypted.
+- Known dangerous tools are [denied by a preset](#tools-and-grants) only for servers started with a command. For any other server every tool asks until a grant decides.
+
+The same over HTTP: `POST /api/applications` with `{"name": "wiki", "type": "http", "url": "https://wiki.example/mcp", "headers": {"Authorization": "Bearer ${WIKI_TOKEN}"}}`. An address that is not `http` or `https`, or that contains credentials, is refused with `400`.
 
 ### Servers registered with Claude Code
 
@@ -172,7 +185,7 @@ Servers that existed in `~/.claude.json` when this version first started were im
 
 ### Also available in Claude Code sessions
 
-The switch on an application writes its definition into `~/.claude.json` as `mcpServers.<name>`, so a plain `claude` session sees the same server. The dashboard changes only that one key, keeps every other key and the file's mode, writes through a temporary file in the same directory, and refuses to write through a symlinked config. Secrets are never written: the exported entry is the stored definition, not the one a run gets with its secrets merged in.
+The switch on an application writes its definition into `~/.claude.json` as `mcpServers.<name>`, so a plain `claude` session sees the same server. The dashboard changes only that one key, keeps every other key and the file's mode, writes through a temporary file in the same directory, and refuses to write through a symlinked config. Secrets are never written: the exported entry is the stored definition, not the one a run gets with its secrets merged in. A `${NAME}` in a header stays as written; Claude Code fills it from its own environment.
 
 The switch is off and cannot be turned on while the application is [limited to spawners](#limiting-an-application-to-spawners): an exported entry sits in a config directory that every session of that account sees, which would defeat the limit. `PATCH /api/applications/{resourceId}` refuses the combination with `400` and `exportToClaude: not allowed while allowedSpawners is set`. To limit an application that is already exported — servers imported when this version first started are — turn export off first; Settings → Integrations → Applications disables the **Allowed spawners** checklist while the application is exported and shows `Turn export off to limit this application to spawners.`
 
@@ -235,7 +248,7 @@ The `imap-mcp-server` preset denies agents every tool that sends. An agent write
 In Settings → Integrations → Applications, add the environment variable names the server reads its credentials from with **Add variable** (names match `^[A-Z_][A-Z0-9_]*$`), then enter a value for each. A server that takes per-account passwords from the environment might, for example, need `IMAP_MCP_ACCOUNT_OVH_IMAP_PASSWORD` and `IMAP_MCP_ACCOUNT_OVH_SMTP_PASSWORD`.
 
 - Values are encrypted with AES-256-GCM using the dashboard's secret key and never returned by any API; the panel only shows whether a value is set and when it last changed. Without a configured key, storing a value fails with `503`.
-- At spawn, the values are written into the `env` of that application's entry in the run's temporary MCP config. No other server in the run sees them.
+- At spawn, the values are written into the `env` of that application's entry in the run's temporary MCP config, or into its headers for a server [reached over HTTP](#servers-reached-over-http). No other server in the run sees them.
 - If an attached application is missing a required value, or has no server definition yet, the stage run **fails before the agent starts**, with a reason beginning `MCP applications:`. Add the value or the definition and retry the task.
 - An application reached only through **Attach to every run** and still without a definition is skipped silently instead, so one half-finished application cannot block every run in the system.
 
@@ -243,7 +256,7 @@ The same over HTTP: `PATCH /api/applications/{resourceId}` with `{"requiredEnv":
 
 ### Tools and grants
 
-**Refresh tool list** (`POST /api/applications/{resourceId}/refresh`) starts the server from the definition stored in the app, with its secrets, and reads its tool list. Only stdio servers — entries with a `command` — are supported; `http` and `sse` servers are refused with an error. A failed refresh keeps the previous list and shows the error. An application whose preset isolates its home is started in that home, see [Setting a server up](#setting-a-server-up).
+**Refresh tool list** (`POST /api/applications/{resourceId}/refresh`) starts the server from the definition stored in the app, or connects to its address, with its secrets, and reads its tool list. Servers of type `ws` are refused with an error. A failed refresh keeps the previous list and shows the error. An application whose preset isolates its home is started in that home, see [Setting a server up](#setting-a-server-up).
 
 Each tool becomes a capability named the way Claude Code names it, `mcp__<server>__<tool>`, with class `tool`. A later refresh never changes the class of a capability that already exists. The server's `readOnlyHint` and `destructiveHint` are shown for orientation only; the MCP specification says clients must not trust them.
 

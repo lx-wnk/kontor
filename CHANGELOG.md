@@ -15,6 +15,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 ### Added
 
 - **Give a single task a mailbox.** *New task* and a task's *Details* have an **Applications** list, as routines do. Only a paired browser or a login can change it, never an agent. An application attached to an open task cannot be removed.
+- **MCP applications over HTTP.** *Add server* also takes an address and headers, not only a command. A token goes into a header as `${NAME}`, its value is stored encrypted under Secrets. Kontor now reads the tool list of `http` and `sse` servers. A sign-in in the browser (OAuth) is not supported ([guide](docs/guides/mcp.md#servers-reached-over-http)).
 
 ## [Unreleased]
 
