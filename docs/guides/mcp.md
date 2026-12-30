@@ -61,6 +61,11 @@ has uncommitted changes or unpushed commits, and is removed otherwise. `delete_t
 tasks alone. `cancel_task` also cancels those set to follow and stops their agents, but always keeps
 their worktrees.
 
+`refine_task` waits at most 30 seconds for the assistant. After that it answers `status: "refining"`
+and the run goes on (up to five minutes): poll `get_refine_status` until it says `draft_ready` or
+`failed`, then read the response with `get_refine_draft` and `include_turns: true`. It works only while
+the task is in the backlog, and `approve_spec` is refused until the run has ended.
+
 The four `obsidian_*` tools reach the vault configured under **Settings → Integrations → Obsidian**
 (`server/internal/apps/obsidian`); when that vault is not fully configured (`obsidian.baseURL`,
 `obsidian.vaultRoot`, and `obsidian.apiKey` are a required trio), none of the four are listed in

@@ -146,6 +146,10 @@ func (h *Handler) submitTurn(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "task not found", http.StatusNotFound)
 		return
 	}
+	if err := RequireBacklog(task); err != nil {
+		jsonError(w, err.Error(), http.StatusConflict)
+		return
+	}
 
 	// 1. Fetch prior history BEFORE storing the current user turn so it does not
 	//    appear twice in the prompt (once in history, once as UserMessage).
@@ -246,7 +250,7 @@ func (h *Handler) submitTurn(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/refine/{taskId}/confirm — approve the spec and move the task from backlog to ready.
-// 409 when the task has left the backlog or its source branch is taken.
+// 409 on ErrNotApprovable.
 func (h *Handler) confirm(w http.ResponseWriter, r *http.Request) {
 	// Auth enforced by RequireAuth middleware (skipped in bypass mode) — see listTurns.
 	taskID := chi.URLParam(r, "taskId")
@@ -259,6 +263,7 @@ func (h *Handler) confirm(w http.ResponseWriter, r *http.Request) {
 		Advance:   h.deps.Advance,
 		Revoke:    h.deps.Revoke,
 		Audit:     h.deps.Audit,
+		Runner:    h.deps.Runner,
 		Origin:    origin,
 	}, taskID)
 	if err != nil {
