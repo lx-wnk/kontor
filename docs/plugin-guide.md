@@ -10,7 +10,7 @@ optionally spawns as a child process.
 
 The fastest path: read the [plugin SDK quickstart](../plugin-sdk/README.md), copy
 `plugins/voice-whisper` as a template, add your `plugin.json`, and point
-`DASHBOARD_PLUGIN_DIR` at the parent directory. The sections below cover every
+`KONTOR_PLUGIN_DIR` at the parent directory. The sections below cover every
 field and capability in detail.
 
 ---
@@ -24,9 +24,9 @@ A plugin is a standalone HTTP server that:
 3. Serves `GET /health` returning `{"ok":true}`.
 4. Implements one or more **capability** contract(s).
 
-The dashboard registry (`server/internal/plugin/`) reads `plugin.json`, starts the
-process (if `command` is set), waits up to 5 seconds for `/health` to return 200, then
-makes the plugin's capabilities available to the rest of the server.
+For each [activated](#enable-disable-and-lifecycle-management) plugin, the dashboard registry
+(`server/internal/plugin/`) reads `plugin.json`, starts the process (if `command` is set),
+waits up to 5 seconds for `/health` to return 200, then makes the plugin's capabilities available to the rest of the server.
 
 ---
 
@@ -35,6 +35,7 @@ makes the plugin's capabilities available to the rest of the server.
 ```json
 {
   "$schema": "../../plugin-sdk/plugin.schema.json",
+  "contract":     1,
   "id":           "my-plugin",
   "name":         "My Plugin",
   "version":      "1.0.0",
@@ -61,12 +62,14 @@ assumes `plugins/<name>/plugin.json`.
 
 | Field          | Required | Description |
 |----------------|----------|-------------|
-| `id`           | yes      | Unique plugin slug (`[a-z0-9][a-z0-9-]*`). |
+| `contract`     | yes      | Contract version the plugin was built against, currently `1`. The server refuses to load a plugin without it, or with another version. |
+| `id`           | yes      | Unique plugin slug (`[a-z0-9][a-z0-9-]*`). The plugin's directory must have the same name. |
+| `name`         | yes      | Display name. |
 | `version`      | no       | Semver string. |
 | `capabilities` | no       | Capability strings the plugin implements (see below). |
 | `addr`         | yes      | `127.0.0.1:<port>` the plugin HTTP server binds to. |
 | `command`      | no       | Executable + args to launch. Omit if the process is already running. |
-| `env`          | no       | Env var names to forward from the dashboard process. Only a fixed base set (PATH, HOME, TMPDIR, TEMP, USER, LANG, LC_ALL) plus names listed here are forwarded. |
+| `env`          | no       | Env var names to forward from the dashboard process. Only a fixed base set (PATH, HOME, TMPDIR, TEMP, USER, LANG, LC_ALL) plus names listed here are forwarded; Kontor's own secrets never are, even when listed (see [Security](#security)). |
 
 ### `settings` — per-plugin settings
 
@@ -78,7 +81,7 @@ stored per-plugin in the database.
 | `key`    | Setting identifier (used in the API). |
 | `type`   | `string` \| `url` \| `int` \| `bool` \| `enum`. |
 | `label`  | Display label shown in the UI. |
-| `secret` | `true` — value is encrypted at rest (AES-256-GCM) and masked (`***`) in the API. |
+| `secret` | `true` — value is encrypted at rest (AES-256-GCM) and masked (`********`) in the API. |
 | `enum`   | Required when `type` is `"enum"` — array of allowed string values. |
 
 Read/write settings: `GET /api/plugins/{id}/settings` and `PUT /api/plugins/{id}/settings`.
@@ -96,12 +99,12 @@ on each state transition. Any 2xx response means success; an empty string means 
 
 | Key           | Called when |
 |---------------|-------------|
-| `install`     | Plugin first registered. |
+| `install`     | Plugin installed, also by activating a plugin that is not installed yet. |
 | `postInstall` | After install completes. |
 | `activate`    | Plugin activated (enabled). |
 | `deactivate`  | Plugin deactivated (disabled). |
-| `update`      | Descriptor version changed. |
-| `uninstall`   | Plugin removed from the registry. |
+| `update`      | Someone accepts a changed `plugin.json`: **Update** in Settings › Integrations › Plugins, or `POST /api/plugins/{id}/update`. |
+| `uninstall`   | Plugin uninstalled through the API. |
 
 ---
 
@@ -109,8 +112,7 @@ on each state transition. Any 2xx response means success; an empty string means 
 
 ### `auth_provider`
 
-Replaces the built-in bypass-auth with a real OAuth provider. Only the first discovered
-`auth_provider` plugin is used.
+Provides the login for `auth.mode` = `plugin`. Activate only one such plugin.
 
 **Liveness:** `auth_provider` is boot-wired — activating or deactivating it requires a
 server restart. The dashboard UI surfaces a restart button when this capability changes
@@ -234,7 +236,7 @@ a browser refresh unloads the addon (the dashboard prompts the user to refresh).
 **2. Serve a UI manifest** at `/ui-manifest.json` within your plugin's HTTP server. The
 dashboard fetches it via the reverse proxy at `/api/plugins/{id}/proxy/ui-manifest.json`.
 
-Each slot entry has one required field (`slot`, `module`) and two optional ones:
+Each slot entry has two required fields (`slot`, `module`) and two optional ones:
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -306,15 +308,13 @@ unless an `override` is present (which suppresses them entirely).
 Addons are framework-agnostic — bundle any framework into the module. Reference
 [`plugin-sdk/addon.d.ts`](../plugin-sdk/addon.d.ts) for TypeScript types.
 
-**Available slots and their `ctx` contract** (SSOT: `src/utils/pluginSlot.ts`):
-
 #### Slot composition
 
 | `mode`     | Behaviour |
 |------------|-----------|
-| *(omit)*   | **Sibling** — rendered alongside other addons for the same slot, in priority order. |
+| *(omit)*   | **Sibling** — rendered alongside other addons for the same slot, in load order; `priority` has no effect. |
 | `"extend"` | **Extend** — wraps the parent chain. Receives a `SlotParent` handle as the third `mount` argument; call `parent.mount(el)` to include the parent content. |
-| `"override"` | **Override** — replaces all other addons for the slot. Only the highest-priority override runs. |
+| `"override"` | **Override** — replaces every addon below it in the chain and all siblings. Only the highest-priority override runs. |
 
 #### Available slots and their `ctx` contract
 
@@ -347,7 +347,7 @@ existing plugins functioning unchanged.
 
 Plugins with `settings` entries in their manifest get a dedicated settings panel in the
 dashboard. The panel renders each field according to its `type` and `label`. Secret
-fields (`"secret": true`) are stored encrypted at rest and displayed as `***` in the UI
+fields (`"secret": true`) are stored encrypted at rest and displayed as `********` in the UI
 — the raw value is never sent back to the frontend.
 
 Read and write plugin settings via the REST API:
@@ -368,20 +368,26 @@ endpoints:
 POST /api/plugins/{id}/install
 POST /api/plugins/{id}/activate
 POST /api/plugins/{id}/deactivate
+POST /api/plugins/{id}/update
 POST /api/plugins/{id}/uninstall
 ```
 
 Each call invokes the corresponding hook declared in `lifecycle` (if any) and updates the
-plugin's DB state.
+plugin's DB state. Activating also starts the plugin and deactivating stops it, without a
+server restart (except for `auth_provider`). The switch in **Settings › Integrations ›
+Plugins** does the same.
 
 **Offline hatch:** if the server will not start because an `auth_provider` plugin is
-broken, disable auth from the CLI without a running server:
+broken, disable that plugin from the CLI without a running server:
 
 ```bash
-kontor settings set auth.mode none
+kontor plugins disable <id>
+kontor settings set auth.mode none   # no other auth plugin? Turn the login off too
 ```
 
-This writes directly to the database and takes effect on next boot.
+This writes directly to the database and takes effect on next boot. Setting `auth.mode`
+alone is not enough: the server does not start while an active `auth_provider` plugin fails
+its health check.
 
 ---
 
@@ -392,7 +398,7 @@ This writes directly to the database and takes effect on next boot.
 
    ```
    /path/to/plugins/
-   └── my-plugin/
+   └── my-plugin/          ← same name as the `id`
        ├── plugin.json
        └── my-plugin   ← compiled binary
    ```
@@ -400,21 +406,24 @@ This writes directly to the database and takes effect on next boot.
 3. Set the env var (or config key) before starting the dashboard:
 
    ```bash
-   export DASHBOARD_PLUGIN_DIR=/path/to/plugins
+   export KONTOR_PLUGIN_DIR=/path/to/plugins
    ./kontor serve
    ```
 
    Or add `"plugin_dir": "/path/to/plugins"` to your JSON config file.
 
+4. Turn the plugin on in **Settings › Integrations › Plugins**. New plugins are off.
+
 The dashboard scans every subdirectory of `plugin_dir` for `plugin.json` at startup, when
-**Settings → Integrations → Plugins** opens, and on *Look for new plugins* there
+**Settings › Integrations › Plugins** opens, and on *Look for new plugins* there
 (`POST /api/plugins/discover`). So a plugin added to a running dashboard needs no restart,
 as long as `plugin_dir` was set when it started. Name the directory like the plugin's `id`.
 
-Scanning starts nothing: a new plugin stays off until it is enabled. Its tools, providers,
-routines and stage kinds are registered at that moment; an `auth_provider` still needs a
-restart. A `plugin.json` that cannot be read is skipped with a warning in the log, and a
-plugin that fails its health check is not enabled.
+Scanning starts nothing. Turning a plugin on registers its tools, providers, routines and
+stage kinds; an `auth_provider` still needs a restart. A `plugin.json` that cannot be read is
+skipped with a warning in the log, and so is a plugin whose health check fails at startup. The
+exception is an active `auth_provider` plugin: if it fails, the server does not start. A plugin
+that keeps crashing later is restarted three times and then deactivated.
 
 ---
 
@@ -424,11 +433,32 @@ plugin that fails its health check is not enabled.
 - The dashboard waits for every plugin process it started to exit before shutting down (`Registry.Shutdown()`): SIGTERM to the process group, escalating to SIGKILL after a shared 5s deadline for any plugin that ignores it.
 - Only a fixed base set of env vars (PATH, HOME, TMPDIR, TEMP, USER, LANG, LC_ALL) plus
   names listed in the `env` array in `plugin.json` are forwarded to the plugin process.
+- Kontor's own secrets are never forwarded, even when listed in `env`: `SECRET_KEY`,
+  `JWT_SECRET`, `AUTH_PLUGIN_SECRET`, `HOOKS_SECRET` and `MCP_TOKEN`, with either prefix
+  (`KONTOR_`, `DASHBOARD_`). An `auth_provider` plugin needs the auth secret, so
+  [start it yourself](#run-an-auth-plugin).
 - `DASHBOARD_AUTH_PLUGIN_SECRET` must be at least 32 characters. Store it in a `.env`
   file, never commit it.
 - Health check timeout is **5 seconds**. Plugins that do not respond in time are skipped.
 - Addon modules are imported only from `/api/plugins/{id}/proxy/*`, served by the
   registry-discovered, health-checked, SSRF-guarded plugin proxy.
+
+---
+
+## Run an auth plugin
+
+Kontor does not hand `DASHBOARD_AUTH_PLUGIN_SECRET` to a plugin it starts, and both auth
+plugins in this repository exit without it. So start the plugin yourself:
+
+1. Put the plugin's directory, with `plugin.json` and the built binary, into your plugin
+   directory and remove `command` from that `plugin.json`. Kontor then only connects to it.
+2. Start the binary with the variables listed for the plugin below. It has to run before
+   Kontor starts: Kontor does not start while an active auth plugin is unreachable.
+3. Start Kontor with `KONTOR_PLUGIN_DIR` and the same `DASHBOARD_AUTH_PLUGIN_SECRET`
+   (`KONTOR_AUTH_PLUGIN_SECRET` works too).
+4. Turn the plugin on in **Settings › Integrations › Plugins**, run
+   `kontor settings set auth.mode plugin`, and restart Kontor. It logs
+   `auth: using plugin provider`, and the page asks you to log in.
 
 ---
 
@@ -457,14 +487,9 @@ export GITHUB_CLIENT_ID=your_client_id
 export GITHUB_CLIENT_SECRET=your_client_secret
 export DASHBOARD_URL=http://127.0.0.1:13120
 export DASHBOARD_AUTH_PLUGIN_SECRET=$(openssl rand -hex 32)
-
-# 3. Point the dashboard at the plugin dir and start
-export DASHBOARD_PLUGIN_DIR=/path/to/plugins   # directory containing github-oauth/
-./kontor serve
 ```
 
-The dashboard logs `plugin: loaded id=github-oauth capabilities=[auth_provider]` on
-success.
+Then follow [Run an auth plugin](#run-an-auth-plugin).
 
 ### Endpoint summary
 
@@ -514,8 +539,6 @@ export DASHBOARD_AUTH_PLUGIN_SECRET=$(openssl rand -hex 32)
 
 # Optional: restrict to a specific Azure AD group
 export OFFICE365_ALLOWED_GROUP_ID=your_group_object_id
-
-# 3. Point the dashboard at the plugin dir and start
-export PLUGIN_DIR=/path/to/plugins   # directory containing office365-oauth/
-./kontor serve
 ```
+
+Then follow [Run an auth plugin](#run-an-auth-plugin).

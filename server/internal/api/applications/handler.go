@@ -23,6 +23,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
+	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/validation"
 )
 
@@ -37,6 +38,7 @@ type Handler struct {
 	grants       repo.GrantRepo
 	resources    repo.ResourceRepo
 	schedules    repo.TaskScheduleRepo
+	tasks        repo.TaskRepo
 	setup        SetupRunner
 	tools        ToolCaller
 	capabilities repo.CapabilityRepo
@@ -75,11 +77,11 @@ type SetupRunner interface {
 	Get(resourceID string) (appsetup.Session, bool)
 }
 
-func NewHandler(apps repo.MCPApplicationRepo, secrets repo.ApplicationSecretRepo, refresher mcpapps.Refresher, grants repo.GrantRepo, resources repo.ResourceRepo, schedules repo.TaskScheduleRepo, setup SetupRunner, tools ToolCaller, capabilities repo.CapabilityRepo, spawners repo.SpawnerRepo, projects repo.ProjectRepo) *Handler {
+func NewHandler(apps repo.MCPApplicationRepo, secrets repo.ApplicationSecretRepo, refresher mcpapps.Refresher, grants repo.GrantRepo, resources repo.ResourceRepo, schedules repo.TaskScheduleRepo, tasks repo.TaskRepo, setup SetupRunner, tools ToolCaller, capabilities repo.CapabilityRepo, spawners repo.SpawnerRepo, projects repo.ProjectRepo) *Handler {
 	if tools == nil {
 		tools = StdioToolCaller{}
 	}
-	return &Handler{apps: apps, secrets: secrets, refresher: refresher, grants: grants, resources: resources, schedules: schedules, setup: setup, tools: tools, capabilities: capabilities, findPreset: mcpapps.FindPreset, spawners: spawners, projects: projects}
+	return &Handler{apps: apps, secrets: secrets, refresher: refresher, grants: grants, resources: resources, schedules: schedules, tasks: tasks, setup: setup, tools: tools, capabilities: capabilities, findPreset: mcpapps.FindPreset, spawners: spawners, projects: projects}
 }
 
 // WithPresetLookup replaces the preset lookup every route in this handler uses.
@@ -688,6 +690,16 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) error {
 	for _, s := range schedules {
 		if slices.Contains(s.Applications, app.ResourceID) {
 			attachedTo = append(attachedTo, s.Name)
+		}
+	}
+	tasks, err := h.tasks.ListForUser(r.Context(), "", true)
+	if err != nil {
+		return err
+	}
+	for _, t := range tasks {
+		// A routine's leftover failed runs are not on the board and must not block this.
+		if t.RoutineID == nil && !pipeline.IsTerminalStage(t.CurrentStage) && slices.Contains(t.Applications, app.ResourceID) {
+			attachedTo = append(attachedTo, "task "+t.Slug)
 		}
 	}
 	if len(attachedTo) > 0 {

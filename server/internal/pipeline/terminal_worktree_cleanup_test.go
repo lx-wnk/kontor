@@ -181,39 +181,39 @@ func orchWithUnpushedCheckFn(
 	t *testing.T,
 	bundle *db.DBBundle,
 	spy *removeWorktreeSpy,
-	hasUnpushedFn func(context.Context, *ent.Task) bool,
+	unpushedFn func(context.Context, *ent.Task) string,
 ) (*pipeline.PipelineOrchestrator, repo.TaskRepo) {
 	t.Helper()
 	c := bundle.Client
 	taskRepo := repo.NewTaskRepo(c)
 	orch, err := pipeline.NewOrchestrator(pipeline.OrchestratorOptions{
-		TaskRepo:          taskRepo,
-		StageRunRepo:      repo.NewStageRunRepo(c),
-		PermissionRepo:    repo.NewPermissionRepo(c),
-		AuditRepo:         repo.NewAuditEventRepo(c),
-		ConfigRepo:        repo.NewPipelineConfigRepo(c),
-		RemoveWorktreeFn:  spy.fn(taskRepo),
-		HasUnpushedWorkFn: hasUnpushedFn,
+		TaskRepo:         taskRepo,
+		StageRunRepo:     repo.NewStageRunRepo(c),
+		PermissionRepo:   repo.NewPermissionRepo(c),
+		AuditRepo:        repo.NewAuditEventRepo(c),
+		ConfigRepo:       repo.NewPipelineConfigRepo(c),
+		RemoveWorktreeFn: spy.fn(taskRepo),
+		UnpushedWorkFn:   unpushedFn,
 	})
 	require.NoError(t, err)
 	return orch, taskRepo
 }
 
 // TestTerminalCleanup_RetainsWorktreeWhenUnpushed proves that when
-// HasUnpushedWorkFn returns true, RemoveWorktreeFn is NOT called and a
+// UnpushedWorkFn names work, RemoveWorktreeFn is NOT called and a
 // "worktree_retained_unpushed" audit event is recorded.
 func TestTerminalCleanup_RetainsWorktreeWhenUnpushed(t *testing.T) {
 	ctx := context.Background()
 	bundle := openSharedBundle(t)
 	spy := &removeWorktreeSpy{}
 	orch, taskRepo := orchWithUnpushedCheckFn(t, bundle, spy,
-		func(_ context.Context, _ *ent.Task) bool { return true },
+		func(_ context.Context, _ *ent.Task) string { return "uncommitted files (1): go.work.sum" },
 	)
 
 	task := seedTaskWithWorktree(t, ctx, taskRepo, "retain-unpushed", "cancelled")
 	orch.NotifyTaskTerminated(ctx, task.ID, "cancelled")
 
-	require.Equal(t, int32(0), spy.calls.Load(), "RemoveWorktreeFn must NOT fire when HasUnpushedWorkFn returns true")
+	require.Equal(t, int32(0), spy.calls.Load(), "RemoveWorktreeFn must NOT fire when UnpushedWorkFn names work")
 
 	auditRepo := repo.NewAuditEventRepo(bundle.Client)
 	events, err := auditRepo.ListForTask(ctx, task.ID)
@@ -223,24 +223,24 @@ func TestTerminalCleanup_RetainsWorktreeWhenUnpushed(t *testing.T) {
 }
 
 // TestTerminalCleanup_RemovesWorktreeWhenNoPendingWork proves that when
-// HasUnpushedWorkFn returns false, RemoveWorktreeFn IS called normally.
+// UnpushedWorkFn names nothing, RemoveWorktreeFn IS called normally.
 func TestTerminalCleanup_RemovesWorktreeWhenNoPendingWork(t *testing.T) {
 	ctx := context.Background()
 	bundle := openSharedBundle(t)
 	spy := &removeWorktreeSpy{}
 	orch, taskRepo := orchWithUnpushedCheckFn(t, bundle, spy,
-		func(_ context.Context, _ *ent.Task) bool { return false },
+		func(_ context.Context, _ *ent.Task) string { return "" },
 	)
 
 	task := seedTaskWithWorktree(t, ctx, taskRepo, "remove-clean", "cancelled")
 	orch.NotifyTaskTerminated(ctx, task.ID, "cancelled")
 
-	require.Equal(t, int32(1), spy.calls.Load(), "RemoveWorktreeFn must fire when HasUnpushedWorkFn returns false")
+	require.Equal(t, int32(1), spy.calls.Load(), "RemoveWorktreeFn must fire when UnpushedWorkFn names nothing")
 }
 
 // TestTerminalCleanup_VanishedWorktreeClearsPath proves that when a terminal
 // task's WorktreePath points to a directory that no longer exists on disk,
-// HasUnpushedWork returns false, RemoveWorktreeFn fires, WorktreePath is
+// UnpushedWork names nothing, RemoveWorktreeFn fires, WorktreePath is
 // cleared, and no "worktree_retained_unpushed" audit event is recorded.
 func TestTerminalCleanup_VanishedWorktreeClearsPath(t *testing.T) {
 	ctx := context.Background()
@@ -252,13 +252,13 @@ func TestTerminalCleanup_VanishedWorktreeClearsPath(t *testing.T) {
 	mgr := services.NewWorktreeManager(taskRepo)
 
 	orch, err := pipeline.NewOrchestrator(pipeline.OrchestratorOptions{
-		TaskRepo:          taskRepo,
-		StageRunRepo:      repo.NewStageRunRepo(c),
-		PermissionRepo:    repo.NewPermissionRepo(c),
-		AuditRepo:         repo.NewAuditEventRepo(c),
-		ConfigRepo:        repo.NewPipelineConfigRepo(c),
-		RemoveWorktreeFn:  spy.fn(taskRepo),
-		HasUnpushedWorkFn: mgr.HasUnpushedWork,
+		TaskRepo:         taskRepo,
+		StageRunRepo:     repo.NewStageRunRepo(c),
+		PermissionRepo:   repo.NewPermissionRepo(c),
+		AuditRepo:        repo.NewAuditEventRepo(c),
+		ConfigRepo:       repo.NewPipelineConfigRepo(c),
+		RemoveWorktreeFn: spy.fn(taskRepo),
+		UnpushedWorkFn:   mgr.UnpushedWork,
 	})
 	require.NoError(t, err)
 

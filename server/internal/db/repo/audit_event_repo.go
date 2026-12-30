@@ -27,6 +27,7 @@ const (
 	AuditActionPlanRejected       = "plan_rejected"
 	AuditActionSpecApproved       = "spec_approved"
 	AuditActionTaskCompleted      = "task_completed"
+	AuditActionTaskApplications   = "task_applications"
 )
 
 // Audit sources: the channel an approval arrived on.

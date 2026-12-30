@@ -89,6 +89,7 @@ type UpdateTaskInput struct {
 	ClearSpawnerID    bool
 	ClearWorktreePath bool
 	Autonomy          *string
+	Applications      *[]string // nil = unchanged
 }
 
 // rankGap is the spacing applied when a card is dropped at the top or bottom of
@@ -240,6 +241,9 @@ func (r *entTaskRepo) Update(ctx context.Context, id string, in UpdateTaskInput)
 	}
 	if in.Autonomy != nil {
 		q = q.SetAutonomy(*in.Autonomy)
+	}
+	if in.Applications != nil {
+		q = q.SetApplications(*in.Applications)
 	}
 	if in.Rank != nil {
 		q = q.SetRank(*in.Rank)
