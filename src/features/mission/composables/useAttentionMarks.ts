@@ -1,6 +1,6 @@
 import type { NextThing } from './useNextThing'
 import type { Agent } from '@/types'
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { createSseResource } from '@/composables/useSseResource'
 import { toast } from '@/composables/useToast'
 import { agentOutcome, outcomeKey } from './useNextThing'
@@ -8,6 +8,8 @@ import { agentOutcome, outcomeKey } from './useNextThing'
 interface AttentionMark {
   key: string
   seenThrough: string
+  /** Set for "later": the item is shown again from then on. */
+  until?: string
 }
 
 interface AttentionMarksResponse {
@@ -17,18 +19,43 @@ interface AttentionMarksResponse {
 
 type AttentionEvent = { type: 'attention_marked', mark: AttentionMark } | { type: 'attention_ready' }
 
-const marks = shallowRef<ReadonlyMap<string, string>>(new Map())
+const stored = shallowRef<ReadonlyMap<string, AttentionMark>>(new Map())
+const now = ref(Date.now())
+/** What hides an item right now: key to seenThrough, without the marks whose time has come. */
+const marks = computed<ReadonlyMap<string, string>>(() => new Map(
+  [...stored.value.values()].filter(m => !m.until || Date.parse(m.until) > now.value).map(m => [m.key, m.seenThrough]),
+))
 const baseline = ref<string | null>(null)
 const failed = ref(false)
 
-function covers(stored: string | undefined, since: string): boolean {
-  return stored !== undefined && Date.parse(stored) >= Date.parse(since)
+function covers(seen: string | undefined, since: string): boolean {
+  return seen !== undefined && Date.parse(seen) >= Date.parse(since)
 }
 
-function applyMark(key: string, seenThrough: string): void {
-  if (covers(marks.value.get(key), seenThrough))
-    return
-  marks.value = new Map(marks.value).set(key, seenThrough)
+// The server's rule (Mark in attention_mark_repo.go): newer wins, and at the same time the last word on until does.
+function changes(mark: AttentionMark): boolean {
+  const old = stored.value.get(mark.key)
+  if (!old || !covers(old.seenThrough, mark.seenThrough))
+    return true
+  return covers(mark.seenThrough, old.seenThrough) && Date.parse(old.until ?? '') !== Date.parse(mark.until ?? '') && !!(old.until || mark.until)
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined
+// setTimeout takes no more than about 24 days; an earlier wake-up only looks again.
+const MAX_WAIT_MS = 86_400_000
+
+function setMarks(next: ReadonlyMap<string, AttentionMark>): void {
+  stored.value = next
+  now.value = Date.now()
+  clearTimeout(timer)
+  const due = Math.min(...[...next.values()].map(m => Date.parse(m.until ?? '')).filter(at => at > now.value))
+  if (due !== Infinity)
+    timer = setTimeout(setMarks, Math.min(due - now.value, MAX_WAIT_MS), stored.value)
+}
+
+function applyMark(mark: AttentionMark): void {
+  if (changes(mark))
+    setMarks(new Map(stored.value).set(mark.key, mark))
 }
 
 async function fetchMarks(): Promise<void> {
@@ -38,12 +65,12 @@ async function fetchMarks(): Promise<void> {
       throw new Error(`HTTP ${res.status}`)
     const body = await res.json() as AttentionMarksResponse
     baseline.value = body.baseline
-    const next = new Map(marks.value)
+    const next = new Map(stored.value)
     for (const m of body.marks) {
-      if (!covers(next.get(m.key), m.seenThrough))
-        next.set(m.key, m.seenThrough)
+      if (changes(m))
+        next.set(m.key, m)
     }
-    marks.value = next
+    setMarks(next)
     failed.value = false
   }
   catch {
@@ -56,7 +83,7 @@ function handleMessage(data: string): void {
   try {
     const event = JSON.parse(data) as AttentionEvent
     if (event.type === 'attention_marked')
-      applyMark(event.mark.key, event.mark.seenThrough)
+      applyMark(event.mark)
     else
       void fetchMarks()
   }
@@ -72,28 +99,30 @@ const sse = createSseResource({
   snapshotOnConnect: true,
 })
 
-export async function markSeen(key: string, since: string): Promise<void> {
-  if (covers(marks.value.get(key), since))
+/** Hides an item until its source posts something new, with until only until then. */
+export async function markSeen(key: string, since: string, until?: string): Promise<void> {
+  const mark = { key, seenThrough: since, until }
+  if (!changes(mark))
     return
-  const previous = marks.value.get(key)
-  applyMark(key, since)
+  const previous = stored.value.get(key)
+  applyMark(mark)
   try {
     const res = await fetch('/api/attention/marks', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key, seenThrough: since }),
+      body: JSON.stringify(mark),
     })
     if (!res.ok)
       throw new Error(`HTTP ${res.status}`)
   }
   catch {
-    if (marks.value.get(key) === since) {
-      const next = new Map(marks.value)
+    if (stored.value.get(key) === mark) {
+      const next = new Map(stored.value)
       if (previous === undefined)
         next.delete(key)
       else
         next.set(key, previous)
-      marks.value = next
+      setMarks(next)
     }
     toast.error('Could not put that away')
   }

@@ -33,7 +33,7 @@ const { default: NeedsYouQueue } = await import('../components/NeedsYouQueue.vue
 // App.vue is the one owner of usePendingPermissions(tasks) (SSOT) — every
 // mount here provides a fresh stand-in instead of letting the component reach
 // for a second, out-of-sync cache.
-function mountQueue(variant: 'docked' | 'strip' | 'card', overrides: { queues?: Ref<number>, openTask?: (taskId: string) => void, refresh?: () => void, kinds?: NextThing['kind'][], focused?: string | null, state?: NeedsYouState, retry?: () => void } = {}) {
+function mountQueue(variant: 'docked' | 'strip' | 'card', overrides: { queues?: Ref<number>, openTask?: (taskId: string) => void, refresh?: () => void, kinds?: NextThing['kind'][], focused?: string | null, focusedRef?: Ref<string | null>, state?: NeedsYouState, retry?: () => void } = {}) {
   return mount(NeedsYouQueue, {
     props: { variant, kinds: overrides.kinds },
     global: {
@@ -41,7 +41,7 @@ function mountQueue(variant: 'docked' | 'strip' | 'card', overrides: { queues?: 
         [NEEDS_YOU]: computed(() => items.value),
         [PENDING_PERMISSIONS]: { items: ref([]), refresh: overrides.refresh ?? vi.fn() },
         [OPEN_TASK]: overrides.openTask ?? vi.fn(),
-        [NEEDS_YOU_FOCUS]: ref(overrides.focused ?? null),
+        [NEEDS_YOU_FOCUS]: overrides.focusedRef ?? ref(overrides.focused ?? null),
         [NEEDS_YOU_QUEUES]: overrides.queues ?? ref(0),
         [NEEDS_YOU_LOAD]: { state: ref(overrides.state ?? 'ready'), retry: overrides.retry ?? vi.fn() },
       },
@@ -53,7 +53,45 @@ const base = { since: '2026-11-19T10:00:00Z', taskTitle: 'T', projectName: 'Dash
 const perm = (id: string, since = base.since): NextThing => ({ ...base, kind: 'permission', key: `permission:${id}`, since, taskId: id, title: id })
 const plan: NextThing = { ...base, kind: 'plan', key: 'plan:t9', taskId: 't9', title: 'Plan' }
 
+function mailItem(id: string, application: string): NextThing {
+  return {
+    ...base,
+    kind: 'mail',
+    key: `mail:${id}`,
+    taskId: id,
+    title: id,
+    mail: { id, taskId: id, application, draftRef: { account: 'me' }, status: 'pending', content: {}, requestedAt: base.since },
+  }
+}
+
 describe('needsYouQueue', () => {
+  it.each(['card', 'strip', 'docked'] as const)('folds several mails of one mailbox into one line (%s)', async (variant) => {
+    items.value = [perm('t1'), mailItem('a', 'work'), mailItem('b', 'work'), mailItem('c', 'private')]
+    const w = mountQueue(variant)
+    const shown = () => w.findAll('[data-testid="stub-next"]').map(n => n.text())
+    expect(shown()).toEqual(['t1', 'c'])
+    expect(w.get('[data-testid="needs-you-count"]').text()).toBe('4')
+    const line = w.get('[data-testid="needs-you-mailbox"]')
+    expect(line.text()).toContain('2 mails to approve')
+    expect(line.text()).toContain('work · me')
+    await line.trigger('click')
+    expect(shown()).toEqual(['t1', 'a', 'b', 'c'])
+    await line.trigger('click')
+    expect(shown()).toEqual(['t1', 'c'])
+    w.unmount()
+  })
+
+  it('unfolds the mailbox of a mail the keyboard reaches', async () => {
+    items.value = [mailItem('a', 'work'), mailItem('b', 'work')]
+    const focused = ref<string | null>(null)
+    const w = mountQueue('card', { focusedRef: focused })
+    expect(w.findAll('[data-testid="stub-next"]')).toHaveLength(0)
+    focused.value = 'mail:b'
+    await nextTick()
+    expect(w.findAll('[data-testid="stub-next"]')).toHaveLength(2)
+    w.unmount()
+  })
+
   it('lists every item with a count and no carousel controls', () => {
     items.value = [perm('t1'), perm('t2'), perm('t3')]
     const w = mountQueue('docked')
@@ -80,7 +118,7 @@ describe('needsYouQueue', () => {
     const button = w.findAll('li')[1]!.get('[data-testid="needs-you-put-away"]')
     expect(button.attributes('aria-label')).toBe('Put away until the agent posts something new')
     await button.trigger('click')
-    expect(markSeen).toHaveBeenCalledWith('permission:t2', '2026-11-19T11:00:00Z')
+    expect(markSeen).toHaveBeenCalledWith('permission:t2', '2026-11-19T11:00:00Z', undefined)
     w.unmount()
   })
 

@@ -62,6 +62,12 @@ func (_c *MCPApplicationCreate) SetAllowedSpawners(v []string) *MCPApplicationCr
 	return _c
 }
 
+// SetAllowedProjects sets the "allowed_projects" field.
+func (_c *MCPApplicationCreate) SetAllowedProjects(v []string) *MCPApplicationCreate {
+	_c.mutation.SetAllowedProjects(v)
+	return _c
+}
+
 // SetCatalogue sets the "catalogue" field.
 func (_c *MCPApplicationCreate) SetCatalogue(v []schema.CatalogueTool) *MCPApplicationCreate {
 	_c.mutation.SetCatalogue(v)
@@ -211,6 +217,10 @@ func (_c *MCPApplicationCreate) defaults() {
 		v := mcpapplication.DefaultAllowedSpawners
 		_c.mutation.SetAllowedSpawners(v)
 	}
+	if _, ok := _c.mutation.AllowedProjects(); !ok {
+		v := mcpapplication.DefaultAllowedProjects
+		_c.mutation.SetAllowedProjects(v)
+	}
 	if _, ok := _c.mutation.Catalogue(); !ok {
 		v := mcpapplication.DefaultCatalogue
 		_c.mutation.SetCatalogue(v)
@@ -257,6 +267,9 @@ func (_c *MCPApplicationCreate) check() error {
 	}
 	if _, ok := _c.mutation.AllowedSpawners(); !ok {
 		return &ValidationError{Name: "allowed_spawners", err: errors.New(`ent: missing required field "MCPApplication.allowed_spawners"`)}
+	}
+	if _, ok := _c.mutation.AllowedProjects(); !ok {
+		return &ValidationError{Name: "allowed_projects", err: errors.New(`ent: missing required field "MCPApplication.allowed_projects"`)}
 	}
 	if _, ok := _c.mutation.Catalogue(); !ok {
 		return &ValidationError{Name: "catalogue", err: errors.New(`ent: missing required field "MCPApplication.catalogue"`)}
@@ -334,6 +347,10 @@ func (_c *MCPApplicationCreate) createSpec() (*MCPApplication, *sqlgraph.CreateS
 	if value, ok := _c.mutation.AllowedSpawners(); ok {
 		_spec.SetField(mcpapplication.FieldAllowedSpawners, field.TypeJSON, value)
 		_node.AllowedSpawners = value
+	}
+	if value, ok := _c.mutation.AllowedProjects(); ok {
+		_spec.SetField(mcpapplication.FieldAllowedProjects, field.TypeJSON, value)
+		_node.AllowedProjects = value
 	}
 	if value, ok := _c.mutation.Catalogue(); ok {
 		_spec.SetField(mcpapplication.FieldCatalogue, field.TypeJSON, value)
@@ -452,6 +469,18 @@ func (u *MCPApplicationUpsert) SetAllowedSpawners(v []string) *MCPApplicationUps
 // UpdateAllowedSpawners sets the "allowed_spawners" field to the value that was provided on create.
 func (u *MCPApplicationUpsert) UpdateAllowedSpawners() *MCPApplicationUpsert {
 	u.SetExcluded(mcpapplication.FieldAllowedSpawners)
+	return u
+}
+
+// SetAllowedProjects sets the "allowed_projects" field.
+func (u *MCPApplicationUpsert) SetAllowedProjects(v []string) *MCPApplicationUpsert {
+	u.Set(mcpapplication.FieldAllowedProjects, v)
+	return u
+}
+
+// UpdateAllowedProjects sets the "allowed_projects" field to the value that was provided on create.
+func (u *MCPApplicationUpsert) UpdateAllowedProjects() *MCPApplicationUpsert {
+	u.SetExcluded(mcpapplication.FieldAllowedProjects)
 	return u
 }
 
@@ -641,6 +670,20 @@ func (u *MCPApplicationUpsertOne) SetAllowedSpawners(v []string) *MCPApplication
 func (u *MCPApplicationUpsertOne) UpdateAllowedSpawners() *MCPApplicationUpsertOne {
 	return u.Update(func(s *MCPApplicationUpsert) {
 		s.UpdateAllowedSpawners()
+	})
+}
+
+// SetAllowedProjects sets the "allowed_projects" field.
+func (u *MCPApplicationUpsertOne) SetAllowedProjects(v []string) *MCPApplicationUpsertOne {
+	return u.Update(func(s *MCPApplicationUpsert) {
+		s.SetAllowedProjects(v)
+	})
+}
+
+// UpdateAllowedProjects sets the "allowed_projects" field to the value that was provided on create.
+func (u *MCPApplicationUpsertOne) UpdateAllowedProjects() *MCPApplicationUpsertOne {
+	return u.Update(func(s *MCPApplicationUpsert) {
+		s.UpdateAllowedProjects()
 	})
 }
 
@@ -1012,6 +1055,20 @@ func (u *MCPApplicationUpsertBulk) SetAllowedSpawners(v []string) *MCPApplicatio
 func (u *MCPApplicationUpsertBulk) UpdateAllowedSpawners() *MCPApplicationUpsertBulk {
 	return u.Update(func(s *MCPApplicationUpsert) {
 		s.UpdateAllowedSpawners()
+	})
+}
+
+// SetAllowedProjects sets the "allowed_projects" field.
+func (u *MCPApplicationUpsertBulk) SetAllowedProjects(v []string) *MCPApplicationUpsertBulk {
+	return u.Update(func(s *MCPApplicationUpsert) {
+		s.SetAllowedProjects(v)
+	})
+}
+
+// UpdateAllowedProjects sets the "allowed_projects" field to the value that was provided on create.
+func (u *MCPApplicationUpsertBulk) UpdateAllowedProjects() *MCPApplicationUpsertBulk {
+	return u.Update(func(s *MCPApplicationUpsert) {
+		s.UpdateAllowedProjects()
 	})
 }
 

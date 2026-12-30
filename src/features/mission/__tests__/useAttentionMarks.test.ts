@@ -107,6 +107,32 @@ describe('markSeen', () => {
     expect(init.body).toBe('{"key":"failed:s1","seenThrough":"2026-11-19T10:00:00Z"}')
   })
 
+  it('brings a "later" item back at its time, and takes a new word on it', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-11-19T12:00:00Z') })
+    try {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true })
+      vi.stubGlobal('fetch', fetchMock)
+      const hidden = () => marks.value.has('mail:m1')
+      await markSeen('mail:m1', T, '2026-11-19T13:00:00Z')
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ key: 'mail:m1', seenThrough: T, until: '2026-11-19T13:00:00Z' })
+      expect(hidden()).toBe(true)
+      vi.advanceTimersByTime(3_600_000)
+      expect(hidden()).toBe(false)
+      // Two days: longer than one timer.
+      await markSeen('mail:m1', T, '2026-11-21T13:00:00Z')
+      vi.advanceTimersByTime(47 * 3_600_000)
+      expect(hidden()).toBe(true)
+      vi.advanceTimersByTime(3_600_000)
+      expect(hidden()).toBe(false)
+      await markSeen('mail:m1', T)
+      expect(hidden()).toBe(true)
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('restores the previous map and toasts on a server error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }))
     await markSeen('failed:s2', T)

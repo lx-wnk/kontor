@@ -5723,6 +5723,7 @@ type AttentionMarkMutation struct {
 	updated_at    *time.Time
 	item_key      *string
 	seen_through  *time.Time
+	hidden_until  *time.Time
 	clearedFields map[string]struct{}
 	done          bool
 	oldValue      func(context.Context) (*AttentionMark, error)
@@ -5977,6 +5978,55 @@ func (m *AttentionMarkMutation) ResetSeenThrough() {
 	m.seen_through = nil
 }
 
+// SetHiddenUntil sets the "hidden_until" field.
+func (m *AttentionMarkMutation) SetHiddenUntil(t time.Time) {
+	m.hidden_until = &t
+}
+
+// HiddenUntil returns the value of the "hidden_until" field in the mutation.
+func (m *AttentionMarkMutation) HiddenUntil() (r time.Time, exists bool) {
+	v := m.hidden_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHiddenUntil returns the old "hidden_until" field's value of the AttentionMark entity.
+// If the AttentionMark object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AttentionMarkMutation) OldHiddenUntil(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHiddenUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHiddenUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHiddenUntil: %w", err)
+	}
+	return oldValue.HiddenUntil, nil
+}
+
+// ClearHiddenUntil clears the value of the "hidden_until" field.
+func (m *AttentionMarkMutation) ClearHiddenUntil() {
+	m.hidden_until = nil
+	m.clearedFields[attentionmark.FieldHiddenUntil] = struct{}{}
+}
+
+// HiddenUntilCleared returns if the "hidden_until" field was cleared in this mutation.
+func (m *AttentionMarkMutation) HiddenUntilCleared() bool {
+	_, ok := m.clearedFields[attentionmark.FieldHiddenUntil]
+	return ok
+}
+
+// ResetHiddenUntil resets all changes to the "hidden_until" field.
+func (m *AttentionMarkMutation) ResetHiddenUntil() {
+	m.hidden_until = nil
+	delete(m.clearedFields, attentionmark.FieldHiddenUntil)
+}
+
 // Where appends a list predicates to the AttentionMarkMutation builder.
 func (m *AttentionMarkMutation) Where(ps ...predicate.AttentionMark) {
 	m.predicates = append(m.predicates, ps...)
@@ -6011,7 +6061,7 @@ func (m *AttentionMarkMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AttentionMarkMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
 	if m.created_at != nil {
 		fields = append(fields, attentionmark.FieldCreatedAt)
 	}
@@ -6023,6 +6073,9 @@ func (m *AttentionMarkMutation) Fields() []string {
 	}
 	if m.seen_through != nil {
 		fields = append(fields, attentionmark.FieldSeenThrough)
+	}
+	if m.hidden_until != nil {
+		fields = append(fields, attentionmark.FieldHiddenUntil)
 	}
 	return fields
 }
@@ -6040,6 +6093,8 @@ func (m *AttentionMarkMutation) Field(name string) (ent.Value, bool) {
 		return m.ItemKey()
 	case attentionmark.FieldSeenThrough:
 		return m.SeenThrough()
+	case attentionmark.FieldHiddenUntil:
+		return m.HiddenUntil()
 	}
 	return nil, false
 }
@@ -6057,6 +6112,8 @@ func (m *AttentionMarkMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldItemKey(ctx)
 	case attentionmark.FieldSeenThrough:
 		return m.OldSeenThrough(ctx)
+	case attentionmark.FieldHiddenUntil:
+		return m.OldHiddenUntil(ctx)
 	}
 	return nil, fmt.Errorf("unknown AttentionMark field %s", name)
 }
@@ -6094,6 +6151,13 @@ func (m *AttentionMarkMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSeenThrough(v)
 		return nil
+	case attentionmark.FieldHiddenUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHiddenUntil(v)
+		return nil
 	}
 	return fmt.Errorf("unknown AttentionMark field %s", name)
 }
@@ -6123,7 +6187,11 @@ func (m *AttentionMarkMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *AttentionMarkMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(attentionmark.FieldHiddenUntil) {
+		fields = append(fields, attentionmark.FieldHiddenUntil)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -6136,6 +6204,11 @@ func (m *AttentionMarkMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *AttentionMarkMutation) ClearField(name string) error {
+	switch name {
+	case attentionmark.FieldHiddenUntil:
+		m.ClearHiddenUntil()
+		return nil
+	}
 	return fmt.Errorf("unknown AttentionMark nullable field %s", name)
 }
 
@@ -6154,6 +6227,9 @@ func (m *AttentionMarkMutation) ResetField(name string) error {
 		return nil
 	case attentionmark.FieldSeenThrough:
 		m.ResetSeenThrough()
+		return nil
+	case attentionmark.FieldHiddenUntil:
+		m.ResetHiddenUntil()
 		return nil
 	}
 	return fmt.Errorf("unknown AttentionMark field %s", name)
@@ -14240,6 +14316,8 @@ type MCPApplicationMutation struct {
 	appendrequired_env     []string
 	allowed_spawners       *[]string
 	appendallowed_spawners []string
+	allowed_projects       *[]string
+	appendallowed_projects []string
 	catalogue              *[]schema.CatalogueTool
 	appendcatalogue        []schema.CatalogueTool
 	catalogue_error        *string
@@ -14567,6 +14645,57 @@ func (m *MCPApplicationMutation) AppendedAllowedSpawners() ([]string, bool) {
 func (m *MCPApplicationMutation) ResetAllowedSpawners() {
 	m.allowed_spawners = nil
 	m.appendallowed_spawners = nil
+}
+
+// SetAllowedProjects sets the "allowed_projects" field.
+func (m *MCPApplicationMutation) SetAllowedProjects(s []string) {
+	m.allowed_projects = &s
+	m.appendallowed_projects = nil
+}
+
+// AllowedProjects returns the value of the "allowed_projects" field in the mutation.
+func (m *MCPApplicationMutation) AllowedProjects() (r []string, exists bool) {
+	v := m.allowed_projects
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAllowedProjects returns the old "allowed_projects" field's value of the MCPApplication entity.
+// If the MCPApplication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPApplicationMutation) OldAllowedProjects(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAllowedProjects is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAllowedProjects requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAllowedProjects: %w", err)
+	}
+	return oldValue.AllowedProjects, nil
+}
+
+// AppendAllowedProjects adds s to the "allowed_projects" field.
+func (m *MCPApplicationMutation) AppendAllowedProjects(s []string) {
+	m.appendallowed_projects = append(m.appendallowed_projects, s...)
+}
+
+// AppendedAllowedProjects returns the list of values that were appended to the "allowed_projects" field in this mutation.
+func (m *MCPApplicationMutation) AppendedAllowedProjects() ([]string, bool) {
+	if len(m.appendallowed_projects) == 0 {
+		return nil, false
+	}
+	return m.appendallowed_projects, true
+}
+
+// ResetAllowedProjects resets all changes to the "allowed_projects" field.
+func (m *MCPApplicationMutation) ResetAllowedProjects() {
+	m.allowed_projects = nil
+	m.appendallowed_projects = nil
 }
 
 // SetCatalogue sets the "catalogue" field.
@@ -14919,7 +15048,7 @@ func (m *MCPApplicationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MCPApplicationMutation) Fields() []string {
-	fields := make([]string, 0, 13)
+	fields := make([]string, 0, 14)
 	if m.resource_id != nil {
 		fields = append(fields, mcpapplication.FieldResourceID)
 	}
@@ -14934,6 +15063,9 @@ func (m *MCPApplicationMutation) Fields() []string {
 	}
 	if m.allowed_spawners != nil {
 		fields = append(fields, mcpapplication.FieldAllowedSpawners)
+	}
+	if m.allowed_projects != nil {
+		fields = append(fields, mcpapplication.FieldAllowedProjects)
 	}
 	if m.catalogue != nil {
 		fields = append(fields, mcpapplication.FieldCatalogue)
@@ -14977,6 +15109,8 @@ func (m *MCPApplicationMutation) Field(name string) (ent.Value, bool) {
 		return m.RequiredEnv()
 	case mcpapplication.FieldAllowedSpawners:
 		return m.AllowedSpawners()
+	case mcpapplication.FieldAllowedProjects:
+		return m.AllowedProjects()
 	case mcpapplication.FieldCatalogue:
 		return m.Catalogue()
 	case mcpapplication.FieldCatalogueError:
@@ -15012,6 +15146,8 @@ func (m *MCPApplicationMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldRequiredEnv(ctx)
 	case mcpapplication.FieldAllowedSpawners:
 		return m.OldAllowedSpawners(ctx)
+	case mcpapplication.FieldAllowedProjects:
+		return m.OldAllowedProjects(ctx)
 	case mcpapplication.FieldCatalogue:
 		return m.OldCatalogue(ctx)
 	case mcpapplication.FieldCatalogueError:
@@ -15071,6 +15207,13 @@ func (m *MCPApplicationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAllowedSpawners(v)
+		return nil
+	case mcpapplication.FieldAllowedProjects:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAllowedProjects(v)
 		return nil
 	case mcpapplication.FieldCatalogue:
 		v, ok := value.([]schema.CatalogueTool)
@@ -15200,6 +15343,9 @@ func (m *MCPApplicationMutation) ResetField(name string) error {
 		return nil
 	case mcpapplication.FieldAllowedSpawners:
 		m.ResetAllowedSpawners()
+		return nil
+	case mcpapplication.FieldAllowedProjects:
+		m.ResetAllowedProjects()
 		return nil
 	case mcpapplication.FieldCatalogue:
 		m.ResetCatalogue()

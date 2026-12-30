@@ -24,6 +24,8 @@ const (
 	FieldRequiredEnv = "required_env"
 	// FieldAllowedSpawners holds the string denoting the allowed_spawners field in the database.
 	FieldAllowedSpawners = "allowed_spawners"
+	// FieldAllowedProjects holds the string denoting the allowed_projects field in the database.
+	FieldAllowedProjects = "allowed_projects"
 	// FieldCatalogue holds the string denoting the catalogue field in the database.
 	FieldCatalogue = "catalogue"
 	// FieldCatalogueError holds the string denoting the catalogue_error field in the database.
@@ -52,6 +54,7 @@ var Columns = []string{
 	FieldAttachAll,
 	FieldRequiredEnv,
 	FieldAllowedSpawners,
+	FieldAllowedProjects,
 	FieldCatalogue,
 	FieldCatalogueError,
 	FieldCatalogueRefreshedAt,
@@ -79,6 +82,8 @@ var (
 	DefaultRequiredEnv []string
 	// DefaultAllowedSpawners holds the default value on creation for the "allowed_spawners" field.
 	DefaultAllowedSpawners []string
+	// DefaultAllowedProjects holds the default value on creation for the "allowed_projects" field.
+	DefaultAllowedProjects []string
 	// DefaultCatalogue holds the default value on creation for the "catalogue" field.
 	DefaultCatalogue []schema.CatalogueTool
 	// DefaultCatalogueError holds the default value on creation for the "catalogue_error" field.

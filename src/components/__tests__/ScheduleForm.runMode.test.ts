@@ -10,7 +10,7 @@ afterEach(() => {
 function stubFetch(scheduleResponse: unknown, calls: Array<{ url: string, init?: RequestInit }>) {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, init })
-    if (url === '/api/applications')
+    if (url === '/api/applications' || url === '/api/projects')
       return { ok: true, status: 200, json: async () => [] }
     return { ok: true, status: 200, json: async () => scheduleResponse }
   }))
@@ -92,7 +92,7 @@ describe('scheduleForm — run mode', () => {
     const calls: Array<{ url: string, init?: RequestInit }> = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       calls.push({ url, init })
-      if (url === '/api/applications')
+      if (url === '/api/applications' || url === '/api/projects')
         return { ok: true, status: 200, json: async () => [] }
       return { ok: false, status: 400, json: async () => ({ error: 'working directory is not a git repository' }) }
     }))
