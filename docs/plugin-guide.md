@@ -69,7 +69,7 @@ assumes `plugins/<name>/plugin.json`.
 | `capabilities` | no       | Capability strings the plugin implements (see below). |
 | `addr`         | yes      | `127.0.0.1:<port>` the plugin HTTP server binds to. |
 | `command`      | no       | Executable + args to launch. Omit if the process is already running. |
-| `env`          | no       | Env var names to forward from the dashboard process. Only a fixed base set (PATH, HOME, TMPDIR, TEMP, USER, LANG, LC_ALL) plus names listed here are forwarded; Kontor's own secrets never are, even when listed (see [Security](#security)). |
+| `env`          | no       | Env var names to forward from the dashboard process. Only a fixed base set (PATH, HOME, TMPDIR, TEMP, USER, LANG, LC_ALL) plus names listed here are forwarded; Kontor's own secrets never are, even when listed, with one exception for `auth_provider` plugins (see [Security](#security)). |
 
 ### `settings` — per-plugin settings
 
@@ -435,8 +435,10 @@ that keeps crashing later is restarted three times and then deactivated.
   names listed in the `env` array in `plugin.json` are forwarded to the plugin process.
 - Kontor's own secrets are never forwarded, even when listed in `env`: `SECRET_KEY`,
   `JWT_SECRET`, `AUTH_PLUGIN_SECRET`, `HOOKS_SECRET` and `MCP_TOKEN`, with either prefix
-  (`KONTOR_`, `DASHBOARD_`). An `auth_provider` plugin needs the auth secret, so
-  [start it yourself](#run-an-auth-plugin).
+  (`KONTOR_`, `DASHBOARD_`). The one exception: a plugin that declares `auth_provider`
+  gets the `AUTH_PLUGIN_SECRET` it lists, because it cannot create a session without it.
+- With that secret a plugin can log in as any user, administrators included. Kontor goes
+  by what `plugin.json` declares, so read that file before you turn a plugin on.
 - `DASHBOARD_AUTH_PLUGIN_SECRET` must be at least 32 characters. Store it in a `.env`
   file, never commit it.
 - Health check timeout is **5 seconds**. Plugins that do not respond in time are skipped.
@@ -449,18 +451,20 @@ that keeps crashing later is restarted three times and then deactivated.
 
 ## Run an auth plugin
 
-Kontor does not hand `DASHBOARD_AUTH_PLUGIN_SECRET` to a plugin it starts, and both auth
-plugins in this repository exit without it. So start the plugin yourself:
-
 1. Put the plugin's directory, with `plugin.json` and the built binary, into your plugin
-   directory and remove `command` from that `plugin.json`. Kontor then only connects to it.
-2. Start the binary with the variables listed for the plugin below. It has to run before
-   Kontor starts: Kontor does not start while an active auth plugin is unreachable.
-3. Start Kontor with `KONTOR_PLUGIN_DIR` and the same `DASHBOARD_AUTH_PLUGIN_SECRET`
-   (`KONTOR_AUTH_PLUGIN_SECRET` works too).
-4. Turn the plugin on in **Settings › Integrations › Plugins**, run
+   directory.
+2. Start Kontor with `KONTOR_PLUGIN_DIR` and the variables listed for the plugin below.
+   Kontor starts the plugin and passes them on. `KONTOR_AUTH_PLUGIN_SECRET` works as well
+   as `DASHBOARD_AUTH_PLUGIN_SECRET`.
+3. Turn the plugin on in **Settings › Integrations › Plugins**, run
    `kontor settings set auth.mode plugin`, and restart Kontor. It logs
    `auth: using plugin provider`, and the page asks you to log in.
+
+Kontor does not start while an active auth plugin is unhealthy, for example because one of
+its variables is missing. `kontor plugins disable <id>` gets you back in.
+
+To run the plugin yourself instead, remove `command` from its `plugin.json` and start the
+binary with the same variables before Kontor.
 
 ---
 

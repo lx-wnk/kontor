@@ -179,6 +179,18 @@ kontor grants capabilities                                                      
 
 It opens the same database as the settings CLI, see the resolution order above.
 
+### Users CLI
+
+The `kontor users` CLI manages who holds the [admin role](security.md#the-admin-role), directly in the SQLite database and without a running server. A running server sees the change at once.
+
+```bash
+kontor users list                    # everyone who has signed in, oldest first
+kontor users grant-admin <login>     # give a user the admin role
+kontor users revoke-admin <login>    # take it; refused for the only admin
+```
+
+It opens the same database as the settings CLI, see the resolution order above.
+
 ### Plugin CLI / lockout recovery
 
 The `kontor plugins` CLI also operates directly on the SQLite database — no HTTP, no auth gate, no running server required.
@@ -224,7 +236,7 @@ places it on a page if you want, and Kontor tells you that it waits for you.
 
 - **Preview and approval.** The review shows the tile with your data, the data it can see, and its code. It runs on your
   pages only after **Approve and show**, which needs a [paired browser](security.md#who-may-answer-a-permission-prompt)
-  or a login. The session cannot approve.
+  or a login as an [admin](security.md#the-admin-role). The session cannot approve.
 - **Versions.** A change is a new version that waits in the same way, while the approved one stays. The last 10 versions
   are kept. **Settings › General › Own tiles** opens any of them, turns a tile off or deletes it for good.
 - **Data.** A tile reads only the sources it lists: sessions, tasks, projects, schedules, costs, limits, GitHub,

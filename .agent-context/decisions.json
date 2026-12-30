@@ -283,6 +283,24 @@
   },
   {
     "id": "ADR-0037",
+    "title": "The admin role gates what runs here and what agents may do, and only with a login",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Nothing granted is_admin, so its gate had been removed and every signed-in user could write spawners, settings and grants (#427).",
+    "decision": "The oldest user is appointed when nobody holds the role, at start and at sign-in; admins and the CLI change it later. The role is read from the database per request. Reads stay open. Settings are closed per key unless the definition says AnyUser. With auth.mode=none the single local user counts as admin: denying would lock a default installation out of its own settings.",
+    "consequences": "Under auth.mode=none there is still no boundary between Kontor and another local process. With a login the role guards against mistakes and curiosity, not against a user who starts an agent with Bash."
+  },
+  {
+    "id": "ADR-0038",
+    "title": "A Jira connection keeps address, token and limits in one encrypted row",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Jira is the second kind of connection after mail (ADR-0034). It has no MCP server, so it has no mcp_application row for its address and its project limit.",
+    "decision": "A Jira connection is a resource of kind jira with one application_secret row that holds address, email, token and allowed projects as JSON. No table was added. A browse URL is read only by a connection of its own site; a bare key that fits several connections is answered with a choice, never by trying them. There is no spawner limit, because only the user imports tickets and no run uses the connection.",
+    "consequences": "Changing the address needs the token again, so a stored token is never sent to another server. When runs get to use Jira, connection.Limits.Spawners has to be stored and checked too. Listing connections decrypts them."
+  },
+  {
+    "id": "ADR-0039",
     "title": "The Kontor session changes only settings marked adjustable, and every change can be undone",
     "status": "accepted",
     "date": "2026-12-30",
@@ -291,7 +309,7 @@
     "consequences": "No schema change. Channels, webhooks, preview features and anything that needs a restart stay with the user. A session with a shell can still call the loopback HTTP API, which has no record; only its briefing forbids that. Own tiles and pages with code (N6) need more than this list."
   },
   {
-    "id": "ADR-0038",
+    "id": "ADR-0040",
     "title": "Own tiles run in a worker and are drawn from listed elements, not as plugins",
     "status": "accepted",
     "date": "2026-12-30",

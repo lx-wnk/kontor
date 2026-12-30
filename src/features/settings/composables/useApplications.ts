@@ -24,6 +24,7 @@ export interface ApplicationEntry {
   command?: string
   args?: string[]
   url?: string
+  headers?: Record<string, string>
   env?: Record<string, string>
 }
 
@@ -108,11 +109,11 @@ export function useApplications() {
   const setAllowedSpawners = (resourceId: string, ids: string[]) => patch(resourceId, { allowedSpawners: ids })
   const setAllowedProjects = (resourceId: string, ids: string[]) => patch(resourceId, { allowedProjects: ids })
 
-  async function createApplication(input: { name: string, command: string, args: string[], env: Record<string, string> }): Promise<void> {
+  async function createApplication(name: string, entry: ApplicationEntry): Promise<void> {
     const res = await fetch('/api/applications', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
+      body: JSON.stringify({ name, ...entry }),
     })
     if (!res.ok)
       throw new Error(await readError(res, 'Failed to create application'))

@@ -6,7 +6,7 @@ export const SECTIONS = [
   { id: 'general', label: 'General', groups: ['Appearance', 'Notifications', 'Updates', 'Session changes', 'Own tiles', 'Setup'] },
   { id: 'agents', label: 'Agents', groups: ['Projects', 'Spawners', 'Pipeline defaults', 'System prompts', 'Also watch'] },
   { id: 'integrations', label: 'Integrations', groups: ['GitHub', 'Claude Code hooks', 'Obsidian', 'Calendar', 'Tracker', 'Plugins', 'Applications', 'Memory'] },
-  { id: 'access', label: 'Access', groups: ['MCP keys', 'Grants', 'Saved permissions', 'Remotes'] },
+  { id: 'access', label: 'Access', groups: ['MCP keys', 'Grants', 'Saved permissions', 'Users', 'Remotes'] },
   { id: 'advanced', label: 'Advanced', groups: ['Preview features', 'Server', 'Raw keys'] },
 ] as const
 
@@ -44,6 +44,7 @@ const ALIASES: Readonly<Record<string, SettingsTarget>> = {
   'apiKeys': t('access', 'MCP keys'),
   'grants': t('access', 'Grants'),
   'permissionPresets': t('access', 'Saved permissions'),
+  'users': t('access', 'Users'),
   'remotes': t('access', 'Remotes'),
   'features.preview': t('advanced', 'Preview features'),
   'server': t('advanced', 'Server'),
@@ -57,7 +58,7 @@ export function resolveSection(id?: string): SettingsTarget {
 }
 
 // Groups only meaningful with auth on; the nav and the section body both ask here.
-const AUTH_ONLY_GROUPS: readonly string[] = ['Remotes']
+const AUTH_ONLY_GROUPS: readonly string[] = ['Users', 'Remotes']
 // With a login every user would see the calendar of whoever runs Kontor, so the server has no routes for it.
 const NO_AUTH_GROUPS: readonly string[] = ['Calendar']
 export function groupVisible(label: string, authEnabled: boolean): boolean {
@@ -89,6 +90,7 @@ const KEYWORDS: Readonly<Record<string, string>> = {
   'MCP keys': 'api key token',
   'Grants': 'capabilities permission',
   'Saved permissions': 'presets allow',
+  'Users': 'admin role login account',
   'Server': 'port budget history import git push',
   'Raw keys': 'config',
 }

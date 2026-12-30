@@ -31,10 +31,13 @@ export function usePluginSettings() {
   async function fetchPlugins() {
     error.value = null
     try {
-      const res = await fetch('/api/plugins/discover', {
+      let res = await fetch('/api/plugins/discover', {
         method: 'POST',
         headers: { Origin: window.location.origin },
       })
+      // Scanning needs the admin role, reading the list does not.
+      if (res.status === 403)
+        res = await fetch('/api/plugins')
       if (!res.ok)
         throw new Error(`Failed to load plugins (HTTP ${res.status})`)
       plugins.value = await res.json()
