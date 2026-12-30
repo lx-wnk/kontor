@@ -116,6 +116,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Fixed
 
+- The MCP tool `refine_task` uses the spawner and the model set for the concept stage, like the refinement chat. It always ran the plain `claude` command with its own default model.
 - **`refine_task` no longer runs into the time limit of the MCP client.** It answers after 30 seconds at the latest; a refinement that takes longer goes on, and the answer says how to fetch the result (`get_refine_status`, then `get_refine_draft`). A task that has left the backlog can no longer be refined, and a spec cannot be approved while its refinement is still running.
 - **A specification can be approved only once.** Approving it again, in Kontor or with the MCP tool `approve_spec`, put a task that was already further along back to *ready* and could start a second planning run. Now only a task in the backlog can be approved, also when two approvals arrive at the same moment. A refused approval says why, for example that the source branch is taken, instead of *confirmed but could not fetch updated task*.
 - **An agent can no longer give itself a mailbox through a schedule.** Without a login, attaching an MCP application to a routine, or to every run, now needs a [paired browser](docs/guides/security.md#attaching-an-application). Scripts that did it over HTTP get `401`; routines that already have one keep working.

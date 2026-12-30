@@ -8,9 +8,11 @@ import (
 	"time"
 
 	refineapi "github.com/lx-wnk/kontor/server/internal/api/refine"
+	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	mcp "github.com/lx-wnk/kontor/server/internal/mcp"
 	"github.com/lx-wnk/kontor/server/internal/refine"
+	"github.com/lx-wnk/kontor/server/internal/services"
 )
 
 // refineWait is how long refine_task waits for the answer. MCP clients commonly
@@ -27,6 +29,9 @@ type RefineDeps struct {
 	Revoke    func(ctx context.Context, stageRunID string) error
 	Broadcast func(ctx context.Context, eventType, taskID string)
 	Audit     repo.AuditEventRepo
+	// ResolveSpawner returns the spawner, with its model, that refines the task.
+	// Nil runs the plain claude CLI.
+	ResolveSpawner func(ctx context.Context, taskID string) (*ent.Spawner, services.SpawnerSource, error)
 }
 
 // RegisterRefineTools registers the refinement MCP tools into the registry.
@@ -292,6 +297,13 @@ func registerRefineTask(registry mcp.ToolRegistry, d RefineDeps) {
 				return nil, mcp.Fail("a refinement run is already in progress for this task")
 			}
 
+			var spawner *ent.Spawner
+			if d.ResolveSpawner != nil {
+				if spawner, _, err = d.ResolveSpawner(ctx, taskID); err != nil {
+					return nil, mcp.Fail("refine_task: spawner resolution failed: " + err.Error())
+				}
+			}
+
 			if _, err := d.Turns.Create(ctx, repo.CreateTurnInput{
 				TaskID:  taskID,
 				Role:    "user",
@@ -302,7 +314,7 @@ func registerRefineTask(registry mcp.ToolRegistry, d RefineDeps) {
 
 			// MCP tools cannot stream SSE, so a quick answer comes back in one result.
 			// The run is detached: it goes on and stores its turn after we stop waiting.
-			out, err := d.Runner.Start(taskID, cfg, nil)
+			out, err := d.Runner.Start(taskID, cfg, spawner)
 			if err != nil {
 				return nil, mcp.Fail("refine_task: " + err.Error())
 			}
