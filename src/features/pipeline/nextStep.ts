@@ -1,6 +1,6 @@
 import type { AvailableAction, PipelineTask } from '@/types'
 import { STAGE_LABELS } from '@/utils/stageLabels'
-import { isRefining, taskAttentionCause } from '@/utils/taskAttentionCause'
+import { isRefining, taskAttentionCause, waitsForMail } from '@/utils/taskAttentionCause'
 
 export interface NextStep {
   /** `waiting` and `failed` need the user; in the other two nothing has to be done. */
@@ -14,6 +14,10 @@ export interface NextStep {
 export interface StepContext {
   /** Permission requests that wait for an answer. */
   pending: number
+  /** Mails that wait for the user's approval. */
+  mails: number
+  /** Whether that number is known. */
+  mailsKnown: boolean
   /** The task's agent is running, so there is a session to open. */
   hasSession: boolean
   readyToApprove: boolean
@@ -37,6 +41,19 @@ export function nextStepOf(task: PipelineTask, ctx: StepContext): NextStep {
       detail: 'It goes on once you have answered.',
       buttons: [],
     }
+  }
+  if (ctx.mails > 0) {
+    return {
+      tone: 'waiting',
+      headline: ctx.mails === 1 ? 'A mail waits for your approval' : `${ctx.mails} mails wait for your approval`,
+      detail: 'The agent goes on once you have decided.',
+      buttons: [],
+    }
+  }
+  if (waitsForMail(task)) {
+    return ctx.mailsKnown
+      ? { tone: 'idle', headline: 'The mail is decided', detail: 'The agent is told shortly and goes on by itself.', buttons: [] }
+      : { tone: 'waiting', headline: 'A mail waits for your approval', detail: 'It could not be loaded yet.', buttons: [] }
   }
   if (task.currentStage === 'plan_review')
     return { tone: 'waiting', headline: 'The plan waits for your approval', buttons: ['plan'] }

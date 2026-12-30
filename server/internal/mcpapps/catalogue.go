@@ -77,7 +77,9 @@ func StdioTransport(entry ServerEntry, env map[string]string) (mcp.Transport, er
 	for k, v := range env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
-	return &mcp.CommandTransport{Command: cmd}, nil
+	// The answer is in by the time a session is closed, and a server that ignores
+	// its closed stdin (imap-mcp-server) would hold up every call for the SDK's 5s.
+	return &mcp.CommandTransport{Command: cmd, TerminateDuration: time.Second}, nil
 }
 
 type Refresher struct {

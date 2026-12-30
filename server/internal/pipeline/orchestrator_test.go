@@ -2,6 +2,7 @@ package pipeline_test
 
 import (
 	"context"
+	"github.com/lx-wnk/kontor/server/internal/mailapproval"
 	"testing"
 	"time"
 
@@ -763,4 +764,18 @@ func TestPicker_UniqueRunningInvariant_AtMostOneRunning(t *testing.T) {
 		}
 	}
 	require.LessOrEqual(t, runningCount, 1, "at most one stage_run may be in running status for the same task")
+}
+
+// A mail decided before the agent ended its turn still has to be reported to it,
+// so the run waits for the sweep instead of finishing.
+func TestDecideCompletedTransition_ARunThatAskedForAMailWaits(t *testing.T) {
+	orch := makeTestOrchestrator(t)
+	orch.SetHasMailFn(func(context.Context, string) (bool, error) { return true, nil })
+
+	transition := orch.DecideCompletedTransitionForTest(context.Background(),
+		&ent.Task{ID: "t1", CurrentStage: "job"}, &ent.StageRun{ID: "r1", Stage: "job"}, map[string]any{})
+
+	wait, ok := transition.(pipeline.WaitUserTransition)
+	require.True(t, ok, "got %T", transition)
+	require.Equal(t, mailapproval.WaitReason, wait.Reason)
 }

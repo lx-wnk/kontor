@@ -68,6 +68,7 @@ func TestPut_Rejects(t *testing.T) {
 		"id too long":      `{"key":"finished:` + strings.Repeat("a", 129) + `","seenThrough":"` + ts + `"}`,
 		"bad time":         `{"key":"finished:s1","seenThrough":"yesterday"}`,
 		"zero time":        `{"key":"finished:s1","seenThrough":"0001-01-01T00:00:00Z"}`,
+		"bad until":        `{"key":"finished:s1","seenThrough":"` + ts + `","until":"tomorrow"}`,
 		"trailing garbage": `{"key":"finished:s1","seenThrough":"` + ts + `"}garbage`,
 		"two objects":      `{"key":"finished:s1","seenThrough":"` + ts + `"}{"key":"finished:s1","seenThrough":"` + ts + `"}`,
 		"unknown field":    `{"key":"finished:s1","seenThrough":"` + ts + `","x":1}`,
@@ -102,6 +103,23 @@ func TestPut_StoresAndBroadcastsOnce(t *testing.T) {
 	}
 	if n := frames(ch); n != 1 {
 		t.Fatalf("frames = %d, want 1", n)
+	}
+}
+
+func TestPut_LaterThenForGood(t *testing.T) {
+	h, ch := setup(t)
+	later := `{"key":"failed:s1","seenThrough":"2026-11-19T10:00:00Z","until":"2026-11-20T09:00:00Z"}`
+	if got := strings.TrimSpace(do(h, http.MethodPut, "/api/attention/marks", later).Body.String()); got != later {
+		t.Fatalf("body = %s, want %s", got, later)
+	}
+	if got := do(h, http.MethodGet, "/api/attention/marks", "").Body.String(); !strings.Contains(got, later) {
+		t.Fatalf("list = %s", got)
+	}
+	if got := put(h, "failed:s1", "2026-11-19T10:00:00Z").Body.String(); strings.Contains(got, "until") {
+		t.Fatalf("body = %s, want no until", got)
+	}
+	if n := frames(ch); n != 2 {
+		t.Fatalf("frames = %d, want 2", n)
 	}
 }
 
