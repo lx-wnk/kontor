@@ -11,7 +11,7 @@ const stopMock = vi.fn()
 vi.mock('@/features/pipeline/composables/usePlanReview', () => ({
   usePlanReview: () => ({
     gateState: ref('awaiting_user'),
-    approvedPlan: ref({ steps: ['step one', 'step two'] }),
+    approvedPlan: ref({ summary: 'Greet in German', steps: ['step one', 'step two'], filesTouched: ['main.go'], testApproach: 'go test' }),
     planReady: ref(true),
     loading: ref(false),
     error: ref(null),
@@ -21,10 +21,6 @@ vi.mock('@/features/pipeline/composables/usePlanReview', () => ({
     approve: approveMock,
     reject: rejectMock,
   }),
-}))
-
-vi.mock('@/utils/markdown', () => ({
-  renderMarkdown: (text: string) => `<p>${text}</p>`,
 }))
 
 // Loaded lazily — import after mocks are in place.
@@ -64,7 +60,10 @@ describe('planReviewPanel', () => {
   it('shows the plan content when open', async () => {
     const wrapper = mountPanel()
     await flushPromises()
-    expect(wrapper.find('[data-testid="plan-review-panel"]').exists()).toBe(true)
+    const text = wrapper.get('[data-testid="plan-review-panel"]').text()
+    for (const part of ['Greet in German', 'step one', 'step two', 'main.go', 'go test'])
+      expect(text).toContain(part)
+    expect(text).not.toContain('{')
     wrapper.unmount()
   })
 

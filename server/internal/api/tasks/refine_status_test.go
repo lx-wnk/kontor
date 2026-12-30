@@ -51,6 +51,30 @@ func TestApplyRefineStatus_BacklogNeedsTheUserOnlyBetweenRuns(t *testing.T) {
 	}
 }
 
+// A task created in the UI has no stage run in the backlog. Its draft waits for the user all the same.
+func TestApplyRefineStatus_BacklogWithoutARunNeedsTheUserOnceTheRefinementStopped(t *testing.T) {
+	replied := time.Now()
+	apply := func(status string) *EnrichedTask {
+		e := &EnrichedTask{TaskResponse: TaskResponse{CurrentStage: "backlog"}}
+		(&Handler{refineReader: stubRefineReader{status: status, at: replied}}).applyRefineStatus(e, "t")
+		return e
+	}
+	for _, status := range []string{"none", "refining"} {
+		if e := apply(status); e.NeedsUser || e.NeedsUserSince != nil || e.WaitReason != "" {
+			t.Fatalf("%s: got needsUser=%v since=%v reason=%q", status, e.NeedsUser, e.NeedsUserSince, e.WaitReason)
+		}
+	}
+	for _, status := range []string{"draft_ready", "failed"} {
+		e := apply(status)
+		if !e.NeedsUser || e.NeedsUserSince == nil || !e.NeedsUserSince.Equal(replied) || e.WaitReason == "" {
+			t.Fatalf("%s: got needsUser=%v since=%v reason=%q", status, e.NeedsUser, e.NeedsUserSince, e.WaitReason)
+		}
+		if a := e.AvailableActions[0]; a.Action != taskcontrol.ActionApproveSpec || !a.Enabled {
+			t.Fatalf("%s: the spec must stay approvable, got %+v", status, a)
+		}
+	}
+}
+
 func TestApplyRefineStatus_SetsFields(t *testing.T) {
 	h := &Handler{refineReader: stubRefineReader{status: "refining"}}
 	e := &EnrichedTask{}

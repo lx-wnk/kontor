@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	sdk "github.com/lx-wnk/kontor/sdk"
@@ -266,6 +267,12 @@ const (
 	TaskKindJob      = "job"
 	StageJob         = "job"
 )
+
+// IsKnownStage reports whether a task can be in stage s. A task in any other one runs
+// nothing and shows in no column of the board.
+func IsKnownStage(s string) bool {
+	return slices.Contains(StageOrder, s) || IsTerminalStage(s) || s == "on_hold" || s == StageJob
+}
 
 // StageKindViolation reports why a task of kind may not enter stage, or "".
 func StageKindViolation(kind, stage string) string {

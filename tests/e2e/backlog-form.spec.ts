@@ -118,7 +118,7 @@ test('create & refine with a project auto-fills cwd and opens the refinement cha
 
   // 5. After "Create & Refine" the backlog form closes and the refinement
   //    chat opens — assert the empty-state copy from RefinementChat.vue.
-  await expect(page.getByText('What would you like to build?')).toBeVisible()
+  await expect(page.getByText('Refine this task')).toBeVisible()
 
   // 6. Assert the POST /api/tasks body actually carries what the form drove:
   //    cwd auto-filled from the stubbed folders/suggest default ('/tmp'),

@@ -88,6 +88,24 @@ describe('onboardingFlow — five-step stepper', () => {
     w.unmount()
   })
 
+  it('offers the last session of each folder, not every past session', async () => {
+    const session = (sessionId: string, folder: string) => ({ sessionId, projectPath: `/home/me/${folder}`, projectName: folder, lastModified: '2026-12-29T10:00:00Z', firstPrompt: null, isRunning: false })
+    const listed = [session('a2', 'alpha'), session('a1', 'alpha'), ...['b', 'c', 'd', 'e', 'f'].map(f => session(f, f))]
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      const bodies: Record<string, unknown> = {
+        '/api/onboarding/status': { completed: false, cliInstalled: true, cliVersion: '2.1.0', mcpRegistered: true },
+        '/api/sessions': listed,
+        '/api/projects': [{ id: 'p', name: 'p', slug: 'p' }],
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(bodies[url] ?? {}) } as Response)
+    }))
+    const w = mount(OnboardingFlow, { props: { open: true }, attachTo: document.body })
+    await flushPromises()
+    const rows = Array.from(document.querySelectorAll('.wiz-session code')).map(c => c.textContent)
+    expect(rows).toEqual(['alpha', 'b', 'c', 'd', 'e'].map(f => `/home/me/${f}`))
+    w.unmount()
+  })
+
   it('lets a missing CLI be skipped, then reaches Done with a per-step summary', async () => {
     const calls: Array<[string, RequestInit | undefined]> = []
     stubStatus({ completed: false, cliInstalled: false, cliVersion: '', mcpRegistered: false }, calls)
