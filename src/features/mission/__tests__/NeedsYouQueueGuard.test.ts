@@ -49,7 +49,7 @@ describe('needsYouQueue put away guard', () => {
 
     await firstPutAway().trigger('click')
     expect(markSeen).toHaveBeenCalledTimes(1)
-    expect(markSeen).toHaveBeenCalledWith('permission:t0', base.since)
+    expect(markSeen).toHaveBeenCalledWith('permission:t0', base.since, undefined)
 
     items.value = [perm('t1')]
     await nextTick()

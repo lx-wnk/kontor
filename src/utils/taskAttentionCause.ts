@@ -21,6 +21,14 @@ export function isRefining(task: PipelineTask): boolean {
   return task.currentStage === 'backlog' && task.refineStatus === 'refining'
 }
 
+/** Hand-kept parity with `WaitReason` in server/internal/mailapproval/service.go. */
+const MAIL_WAIT_REASON = 'Awaiting mail approval'
+
+/** The agent asked to send a mail and ended its turn; the task goes on once every mail is decided. */
+export function waitsForMail(task: PipelineTask): boolean {
+  return task.latestStageRunStatus === 'awaiting_user' && task.waitReason === MAIL_WAIT_REASON
+}
+
 /**
  * Determine the single most important attention cause for a pipeline task.
  * Fixed precedence: permission > plan_approval > needs_input > usage_limit > unsatisfiable > blocked.
@@ -36,6 +44,9 @@ export function taskAttentionCause(task: PipelineTask): AttentionCause | null {
   if (task.latestStageRunStatus === 'awaiting_user' && task.currentStage === 'plan_review') {
     return { kind: 'plan_approval', label: 'Plan awaiting approval', tone: 'info' }
   }
+
+  if (waitsForMail(task))
+    return { kind: 'needs_input', label: 'Mail to approve', tone: 'warning' }
 
   // 3. Any other awaiting_user — generic "needs input".
   if (task.latestStageRunStatus === 'awaiting_user' && !isRefining(task)) {

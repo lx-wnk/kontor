@@ -276,3 +276,44 @@ func TestResolveRun_IsolatedAppWithoutHomeRootFailsClosed(t *testing.T) {
 	_, err := f.resolver.ResolveRun(f.ctx, &ent.Task{ID: "t1", Cwd: "/repo"}, nil, "implementation")
 	require.Error(t, err)
 }
+
+func TestResolveRun_AllowedProjects(t *testing.T) {
+	p1, p2 := "p1", "p2"
+	cases := map[string]struct {
+		attachAll  bool
+		project    *string
+		wantServer bool
+		wantErr    bool
+	}{
+		"explicit, project listed":       {project: &p1, wantServer: true},
+		"explicit, project not listed":   {project: &p2, wantErr: true},
+		"explicit, no project":           {wantErr: true},
+		"attach_all, project listed":     {attachAll: true, project: &p1, wantServer: true},
+		"attach_all, project not listed": {attachAll: true, project: &p2},
+		"attach_all, no project":         {attachAll: true},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newResolveFixture(t)
+			f.addApp(t, "res-mail", "mail-private", tc.attachAll, mailEntry)
+			_, err := f.apps.SetAllowedProjects(f.ctx, "res-mail", []string{p1})
+			require.NoError(t, err)
+			task := &ent.Task{ID: "t1", Cwd: "/repo", ProjectID: tc.project}
+			if !tc.attachAll {
+				task.Applications = []string{"res-mail"}
+			}
+
+			out, err := f.resolver.ResolveRun(f.ctx, task, nil, "implementation")
+
+			if tc.wantErr {
+				var notAllowed *mcpapps.ProjectNotAllowedError
+				require.True(t, errors.As(err, &notAllowed), "got %v", err)
+				require.Equal(t, `application "mail-private" is not allowed for this task's project`, err.Error())
+				return
+			}
+			require.NoError(t, err)
+			_, got := out.Servers["mail-private"]
+			require.Equal(t, tc.wantServer, got)
+		})
+	}
+}
