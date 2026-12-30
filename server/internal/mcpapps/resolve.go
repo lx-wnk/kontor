@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"slices"
 
 	"github.com/lx-wnk/kontor/server/internal/capability"
+	"github.com/lx-wnk/kontor/server/internal/connection"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/memory"
@@ -44,6 +44,17 @@ func (e *SpawnerNotAllowedError) Error() string {
 
 const UnresolvedSpawner = "(unresolved)"
 
+type ProjectNotAllowedError struct{ Server string }
+
+func (e *ProjectNotAllowedError) Error() string {
+	return fmt.Sprintf("application %q is not allowed for this task's project", e.Server)
+}
+
+// LimitsOf returns who may use app.
+func LimitsOf(app *ent.MCPApplication) connection.Limits {
+	return connection.Limits{Spawners: app.AllowedSpawners, Projects: app.AllowedProjects}
+}
+
 type Resolver struct {
 	Apps         repo.MCPApplicationRepo
 	Secrets      repo.ApplicationSecretRepo
@@ -56,9 +67,9 @@ type Resolver struct {
 // not memory.Gate.Authorize: rendering an allow list is not a use of the tool,
 // and Authorize books rate-limit usage.
 //
-// An application with a non-empty AllowedSpawners list reaches only those
-// spawners: an explicit attach to any other fails the run, an attach-all
-// application is skipped. A nil spawner matches no list.
+// An application limited to spawners or projects (LimitsOf) reaches only those:
+// an explicit attach to any other fails the run, an attach-all application is
+// skipped. A nil spawner and a task without a project match no list.
 func (r Resolver) ResolveRun(ctx context.Context, task *ent.Task, spawner *ent.Spawner, stage string) (RunApplications, error) {
 	out := RunApplications{Servers: map[string]json.RawMessage{}, CatalogueTools: map[string]bool{}}
 
@@ -78,11 +89,20 @@ func (r Resolver) ResolveRun(ctx context.Context, task *ent.Task, spawner *ent.S
 		if !explicit && !app.AttachAll {
 			continue
 		}
-		if !spawnerAllowed(app, spawner) {
-			name := UnresolvedSpawner
-			if spawner != nil {
-				name = spawner.Name
+		limits := LimitsOf(app)
+		if !limits.AllowsProject(task.ProjectID) {
+			if explicit {
+				return RunApplications{}, &ProjectNotAllowedError{Server: app.ServerName}
 			}
+			slog.Info("mcpapps: application skipped, project not allowed",
+				"server", app.ServerName, "task", task.ID, "stage", stage)
+			continue
+		}
+		spawnerID, name := "", UnresolvedSpawner
+		if spawner != nil {
+			spawnerID, name = spawner.ID, spawner.Name
+		}
+		if !limits.AllowsSpawner(spawnerID) {
 			if explicit {
 				return RunApplications{}, &SpawnerNotAllowedError{Server: app.ServerName, Spawner: name, Stage: stage}
 			}
@@ -138,13 +158,6 @@ func (r Resolver) ResolveRun(ctx context.Context, task *ent.Task, spawner *ent.S
 		}
 	}
 	return out, nil
-}
-
-func spawnerAllowed(app *ent.MCPApplication, spawner *ent.Spawner) bool {
-	if len(app.AllowedSpawners) == 0 {
-		return true
-	}
-	return spawner != nil && slices.Contains(app.AllowedSpawners, spawner.ID)
 }
 
 func matchedPreset(app *ent.MCPApplication) (Preset, bool, error) {

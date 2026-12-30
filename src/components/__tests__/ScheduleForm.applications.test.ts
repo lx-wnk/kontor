@@ -7,17 +7,40 @@ afterEach(() => {
 })
 
 describe('scheduleForm — applications', () => {
+  it('sends the project and names the projects an application is limited to', async () => {
+    const posts: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST')
+        posts.push(String(init.body))
+      const body = {
+        '/api/applications': [{ resourceId: 'res-mail', serverName: 'mail', attachAll: false, allowedSpawners: [], allowedProjects: ['p1', 'gone-1234-abcd'], requiredEnv: [], secrets: [], tools: [] }],
+        '/api/spawners': [],
+        '/api/projects': [{ id: 'p1', name: 'Website', slug: 'website' }],
+      }[url] ?? { id: 's1' }
+      return { ok: true, status: 200, json: async () => body }
+    }))
+    const wrapper = mount(ScheduleForm)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="schedule-application-limit-res-mail"]').text()).toBe('Limited to: Website, Removed project (gone-123)')
+    wrapper.findAllComponents({ name: 'AppSelect' }).find(c => c.props('id') === 'schedule-project')!.vm.$emit('update:modelValue', 'p1')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(JSON.parse(posts[0]).projectId).toBe('p1')
+    wrapper.unmount()
+  })
+
   it('sends the applications the user ticked', async () => {
     const calls: Array<{ url: string, init?: RequestInit }> = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       calls.push({ url, init })
       if (url === '/api/applications') {
         return { ok: true, status: 200, json: async () => [
-          { resourceId: 'res-mail', serverName: 'mail', attachAll: false, allowedSpawners: [], requiredEnv: [], secrets: [], tools: [] },
-          { resourceId: 'res-notes', serverName: 'notes', attachAll: true, allowedSpawners: [], requiredEnv: [], secrets: [], tools: [] },
+          { resourceId: 'res-mail', serverName: 'mail', attachAll: false, allowedSpawners: [], allowedProjects: [], requiredEnv: [], secrets: [], tools: [] },
+          { resourceId: 'res-notes', serverName: 'notes', attachAll: true, allowedSpawners: [], allowedProjects: [], requiredEnv: [], secrets: [], tools: [] },
         ] }
       }
-      if (url === '/api/spawners')
+      if (url === '/api/spawners' || url === '/api/projects')
         return { ok: true, status: 200, json: async () => [] }
       return { ok: true, status: 200, json: async () => ({ id: 's1', applications: ['res-mail'] }) }
     }))
@@ -40,7 +63,7 @@ describe('scheduleForm — applications', () => {
       vi.stubGlobal('fetch', vi.fn(async (url: string) => {
         if (url === '/api/applications') {
           return { ok: true, status: 200, json: async () => [
-            { resourceId: 'res-mail', serverName: 'mail', attachAll: false, allowedSpawners, requiredEnv: [], secrets: [], tools: [] },
+            { resourceId: 'res-mail', serverName: 'mail', attachAll: false, allowedSpawners, allowedProjects: [], requiredEnv: [], secrets: [], tools: [] },
           ] }
         }
         if (url === '/api/spawners') {
@@ -49,7 +72,7 @@ describe('scheduleForm — applications', () => {
             { id: 'sp-2', name: 'Claude Work' },
           ] }
         }
-        return { ok: true, status: 200, json: async () => ({}) }
+        return { ok: true, status: 200, json: async () => [] }
       }))
     }
 
