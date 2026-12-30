@@ -74,8 +74,12 @@ describe('usePairing', () => {
 
   it('sends a proof for this run of Kontor and this decision, never the key', async () => {
     history.replaceState(null, '', '/#pair=n.1.2.mac')
-    const { startPairing, postDecision } = await load()
+    const { startPairing, postDecision, sendDecision } = await load()
     await startPairing()
+    fetchMock.mockClear()
+
+    await sendDecision('PATCH', '/api/x', { a: 1 })
+    expect(headerOf(1)).toBe(await proof('run-1\nPATCH /api/x\n{"a":1}'))
     fetchMock.mockClear()
 
     await postDecision('/api/x', { id: 'a', decision: 'allow' })

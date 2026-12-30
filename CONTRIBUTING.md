@@ -158,7 +158,7 @@ Two single sources feed CI, so neither has to be edited per module:
 
 ## Pull Request Process
 
-1. Branch from `main`.
+1. Branch from `main`, or from `prep/X.Y.Z` for work that belongs in a later version (see [Preparing later versions](#preparing-later-versions)).
 2. Use feature branch naming: `feat/<short-description>`.
 3. Before submitting, verify:
    - `task test` passes (race detector included)
@@ -166,6 +166,33 @@ Two single sources feed CI, so neither has to be edited per module:
    - `pnpm typecheck` passes
    - `task changelog:check` passes — add `CHANGELOG.md` entries to the existing `### Added` / `### Changed` / `### Fixed` subsections under `[Unreleased]`, never a second copy of a heading
 4. Write a clear PR description explaining what changed and why.
+
+## Preparing later versions
+
+A release ships everything on `main`, so work for a later version waits on `prep/X.Y.Z`, one branch per
+version. Each one contains the version before it: `main` → `prep/0.5.0` → `prep/0.6.0` → and so on. CI runs
+on pull requests against them, not on pushes; only `main` is ever tagged.
+
+- **Pull requests** branch from the prep branch and target it. Their changelog entries go under
+  `## [X.Y.Z] - unreleased`, a section above `[Unreleased]`, so a merge never mixes them into the release before.
+- **Changes on `main`, or on an earlier version, move up by merge commit**, never by a squashed pull request:
+  Git would not see them as merged and would report the same conflicts again. Do it when you need the change or
+  your pull request conflicts, not after every merge: each push to an open pull request is a full CI run.
+
+  ```bash
+  git fetch origin && git switch prep/0.5.0 && git merge --ff-only origin/prep/0.5.0
+  git merge origin/main && git push origin prep/0.5.0    # then prep/0.5.0 into prep/0.6.0, and so on
+  ```
+
+- **When the version before it is out:**
+  1. Merge or retarget every open pull request against `prep/X.Y.Z`: GitHub deletes the branch after the merge.
+  2. Merge `main` into it, move its changelog entries into `[Unreleased]`, remove its own section, and run
+     `task release:prepare -- X.Y.Z` (or `X.Y.Z-rc.1`).
+  3. Merge it up into the next prep branch, then open the pull request `prep/X.Y.Z` → `main`. It is squashed
+     into one commit, and merging it is the release.
+  4. `main` now holds the same files under a commit the next prep branch does not know. When
+     `git diff <last commit of prep/X.Y.Z> origin/main` is empty, record it there with
+     `git merge -s ours origin/main`, before anything else lands on `main`.
 
 ## Releasing
 

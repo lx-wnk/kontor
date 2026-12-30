@@ -40,6 +40,7 @@ import (
 	refineapi "github.com/lx-wnk/kontor/server/internal/api/refine"
 	"github.com/lx-wnk/kontor/server/internal/api/remotes"
 	"github.com/lx-wnk/kontor/server/internal/api/resources"
+	"github.com/lx-wnk/kontor/server/internal/api/schedules"
 	"github.com/lx-wnk/kontor/server/internal/api/search"
 	"github.com/lx-wnk/kontor/server/internal/api/systemprompts"
 	"github.com/lx-wnk/kontor/server/internal/api/tasks"
@@ -543,6 +544,15 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 	if got := send(router, http.MethodPost, applicationsPath, attach, attaching).Code; got != http.StatusNotFound {
 		t.Errorf("%s paired = %d, want the handler's 404", applicationsPath, got)
 	}
+	// Creating a schedule is open to any program, giving it an application is not.
+	const mailRoutine = `{"name":"n","cronExpr":"0 9 * * *","slugPrefix":"n","title":"t","cwd":"/tmp","applications":["res-mail"]}`
+	if got := send(router, http.MethodPost, "/api/schedules", mailRoutine, nil).Code; got != http.StatusUnauthorized {
+		t.Errorf("an unpaired program attached an application: %d", got)
+	}
+	routine := func(r *http.Request) { r.Header.Set(pairing.ProofHeader, proof(r.URL.Path, mailRoutine)) }
+	if got := send(router, http.MethodPost, "/api/schedules", mailRoutine, routine); got.Code != http.StatusCreated {
+		t.Errorf("paired: %d %s, want 201", got.Code, got.Body)
+	}
 	// Asking an agent for more is no different from starting a task, which needs no pairing either.
 	if got := send(router, http.MethodPost, "/api/tasks/x/follow-up", `{"message":"more"}`, nil).Code; got == http.StatusUnauthorized {
 		t.Error("a follow-up must not need a paired browser")
@@ -630,6 +640,11 @@ func buildGatedRouter(t *testing.T, asker *recordingResolver) (http.Handler, str
 	}
 	t.Cleanup(func() { _ = bundle.Client.Close() })
 	mails := repo.NewOutboundMailRepo(bundle.Client)
+	apps := repo.NewMCPApplicationRepo(bundle.Client)
+	if _, err := apps.Upsert(t.Context(), repo.UpsertMCPApplicationInput{ResourceID: "res-mail", ServerName: "mail"}); err != nil {
+		t.Fatal(err)
+	}
+	deps.SchedulesHandler = schedules.NewHandler(repo.NewTaskScheduleRepo(bundle.Client), nil, nil, apps, repo.NewTaskRepo(bundle.Client), repo.NewStageRunRepo(bundle.Client), true)
 	deps.OutboundMailHandler = outboundmail.NewHandler(mailapproval.New(mailapproval.Deps{Mails: mails}), mails, nil, nil, nil)
 	if asker != nil {
 		deps.CapabilityAsker = asker

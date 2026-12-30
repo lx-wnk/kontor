@@ -451,6 +451,8 @@ func NewRouter(deps RouterDeps) http.Handler {
 			deps.NotificationsHandler.Mount(r)
 		}
 
+		pairingHandler := pairing.NewHandler(deps.Pairing, !deps.Config.BypassAuth)
+
 		// With a login every user would read the calendar of whoever runs Kontor.
 		if deps.CalendarHandler != nil && deps.Config.BypassAuth {
 			deps.CalendarHandler.Mount(r)
@@ -466,7 +468,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 		}
 
 		if deps.SchedulesHandler != nil {
-			deps.SchedulesHandler.Mount(r)
+			deps.SchedulesHandler.Mount(r.With(pairingHandler.Recognize))
 		}
 
 		if deps.AttentionHandler != nil {
@@ -526,7 +528,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 		if deps.ApplicationsHandler != nil {
 			// An application's definition is a command this server starts.
-			deps.ApplicationsHandler.Mount(adminWrites)
+			deps.ApplicationsHandler.Mount(adminWrites.With(pairingHandler.Recognize))
 		}
 
 		if deps.OutboundMailHandler != nil {
@@ -684,7 +686,6 @@ func NewRouter(deps RouterDeps) http.Handler {
 		// merge, publish or remove a task's work, send its mail or give it a mailbox. Without a login, loopback and an
 		// Origin header any process can set would be all that guards them, and an
 		// agent could approve itself; pairing.Handler.Require closes that.
-		pairingHandler := pairing.NewHandler(deps.Pairing, !deps.Config.BypassAuth)
 		r.Get("/api/pairing", pairingHandler.Status)
 		r.Post("/api/pairing", pairingHandler.Pair)
 		answers := r.With(pairingHandler.Require)

@@ -187,10 +187,10 @@ Export is also unavailable for an application that runs in [its own home](#setti
 A run receives the dashboard's own servers, every application marked **Attach to every run**, and the applications of its task — nothing else from `~/.claude.json`.
 
 - Servers that already existed when applications were introduced are marked **Attach to every run**, so existing setups keep working. Servers added later start unattached. Change it per application in Settings → Integrations → Applications.
-- To attach an application to a routine, tick it under **Applications** in the routine form (**Build → Schedules**), or send `applications` — a list of application resource ids — with `POST` or `PATCH /api/schedules`. An unknown id is rejected with `400`.
+- To attach an application to a routine, tick it under **Applications** in the routine form (**Build → Schedules**), or send `applications` — a list of application resource ids — with `POST` or `PATCH /api/schedules`. An unknown id is rejected with `400`. Attaching one, to a routine or to every run, needs a login or a [paired browser](security.md#attaching-an-application); a script without one gets `401`.
 - The scheduler copies the routine's list onto every task it creates.
 - To give a single task an application, such as a mailbox, tick it under **Applications** in the *New task* form or later in the task's **Details**. A change applies from the next stage that starts; the refinement chat never gets applications.
-- **Only a [paired browser](security.md#giving-a-task-an-application) or a login can do that**, with `POST /api/tasks/{id}/applications` and `{"applications": ["<resource id>", …]}`, which replaces the list. Creating or editing a task, over HTTP or MCP, cannot set the list. An unknown id is rejected with `400`.
+- **Only a [paired browser](security.md#attaching-an-application) or a login can do that**, with `POST /api/tasks/{id}/applications` and `{"applications": ["<resource id>", …]}`, which replaces the list. Creating or editing a task, over HTTP or MCP, cannot set the list. An unknown id is rejected with `400`.
 - An application can be limited to chosen spawners, so a run reaches it only through a spawner on its list. See [Limiting an application to spawners](#limiting-an-application-to-spawners); it can be limited to [projects](#limiting-an-application-to-projects) the same way.
 
 ### Limiting an application to spawners

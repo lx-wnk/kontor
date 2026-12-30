@@ -1,9 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ScheduleForm from '@/components/ScheduleForm.vue'
+import { usePairing } from '@/composables/usePairing'
+
+const { paired } = usePairing()
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  paired.value = null
 })
 
 describe('scheduleForm — applications', () => {
@@ -31,6 +35,7 @@ describe('scheduleForm — applications', () => {
   })
 
   it('sends the applications the user ticked', async () => {
+    paired.value = true
     const calls: Array<{ url: string, init?: RequestInit }> = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       calls.push({ url, init })
@@ -55,6 +60,19 @@ describe('scheduleForm — applications', () => {
 
     const post = calls.find(c => c.url === '/api/schedules' && c.init?.method === 'POST')
     expect(JSON.parse(String(post?.init?.body)).applications).toEqual(['res-mail'])
+    wrapper.unmount()
+  })
+
+  it('lets only a paired browser tick one, and says how to pair', async () => {
+    paired.value = false
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => url === '/api/applications'
+      ? [{ resourceId: 'res-mail', serverName: 'mail', attachAll: false, allowedSpawners: [], allowedProjects: [], requiredEnv: [], secrets: [], tools: [] }]
+      : [] })))
+    const wrapper = mount(ScheduleForm)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="application-res-mail"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="pairing-hint"]').exists()).toBe(true)
     wrapper.unmount()
   })
 
