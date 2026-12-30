@@ -116,6 +116,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Fixed
 
+- **An agent can no longer give itself a mailbox through a schedule.** Without a login, attaching an MCP application to a routine, or to every run, now needs a [paired browser](docs/guides/security.md#attaching-an-application). Scripts that did it over HTTP get `401`; routines that already have one keep working.
 - A tool call to an MCP application no longer waits five seconds for a server that keeps running after its input is closed, such as `imap-mcp-server`; one second is enough.
 - The macOS app shows confirmations such as *Delete schedule?*. It used to answer them with no by itself, so deleting a schedule, reverting a checkpoint and closing a dialog with unsaved changes did nothing.
 - An update on a slow connection no longer fails after 30 seconds.

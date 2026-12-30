@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
+import { usePairing } from '@/composables/usePairing'
 import ApplicationSettings from '@/features/settings/components/ApplicationSettings.vue'
 import { MockEventSource } from '@/test/mockEventSource'
 
@@ -65,6 +66,26 @@ afterEach(() => {
 })
 
 describe('applicationSettings', () => {
+  it('lets only a paired browser attach an application to every run, but any take it away', async () => {
+    const { paired } = usePairing()
+    paired.value = false
+    stubFetch({ 'GET /api/applications': [MAIL, { ...MAIL, resourceId: 'res-all', attachAll: true }] })
+    const wrapper = mount(ApplicationSettings)
+    await flushPromises()
+
+    const box = (id: string) => wrapper.find(`[data-testid="application-attach-all-${id}"]`).attributes('disabled')
+    expect(box(MAIL.resourceId)).toBeDefined()
+    expect(box('res-all')).toBeUndefined()
+    expect(wrapper.find('[data-testid="pairing-hint"]').exists()).toBe(true)
+
+    paired.value = true
+    await flushPromises()
+    expect(box(MAIL.resourceId)).toBeUndefined()
+    expect(wrapper.find('[data-testid="pairing-hint"]').exists()).toBe(false)
+    paired.value = null
+    wrapper.unmount()
+  })
+
   it('lists applications with their tools and marks a missing required secret', async () => {
     stubFetch({ 'GET /api/applications': [MAIL] })
     const wrapper = mount(ApplicationSettings)
