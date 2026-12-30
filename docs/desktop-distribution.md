@@ -12,15 +12,14 @@ Mach-O binary for local dev smoke-testing only — not something you'd hand to a
 | Tool | Install | Needed for |
 |------|---------|-------------|
 | Xcode command-line tools | `xcode-select --install` | both dev build and packaging |
-| wails CLI, the version `desktop/go.mod` pins (v2.17.4) | `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4` | `task desktop:dist`, `task desktop:release` |
 | `hdiutil` | pre-installed on macOS | `task desktop:dmg` |
 
-Run `wails doctor` after installing the CLI to confirm your toolchain is ready.
+The wails CLI needs no install: the tasks run it with `go run` in the version `desktop/go.mod` pins,
+and ignore a `wails` on your `PATH`.
 
 ## Building the unsigned artifact
 
 ```sh
-export PATH="$PATH:$(go env GOPATH)/bin"   # so `wails` is on PATH
 task desktop:dist   # -> bin/Kontor.app
 task desktop:dmg    # -> bin/Kontor.dmg (chains desktop:dist)
 ```

@@ -118,6 +118,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Fixed
 
+- **A specification can be approved only once.** Approving it again, in Kontor or with the MCP tool `approve_spec`, put a task that was already further along back to *ready* and could start a second planning run. Now only a task in the backlog can be approved, also when two approvals arrive at the same moment. A refused approval says why, for example that the source branch is taken, instead of *confirmed but could not fetch updated task*.
 - A tool call to an MCP application no longer waits five seconds for a server that keeps running after its input is closed, such as `imap-mcp-server`; one second is enough.
 - The macOS app shows confirmations such as *Delete schedule?*. It used to answer them with no by itself, so deleting a schedule, reverting a checkpoint and closing a dialog with unsaved changes did nothing.
 - An update on a slow connection no longer fails after 30 seconds.
@@ -209,10 +210,12 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Preview features appeared twice in the settings.
 - The concept chat ignored the model set on its spawner.
 - Saving the pipeline defaults pinned the model of every stage, so a stage nobody had changed stayed on an old model. Pinned models stay; the new button updates them.
+- Building the macOS app from source (`task desktop:dist`, `desktop:release`, `dev:desktop`) uses the wails CLI in the version `desktop/go.mod` pins and no longer needs it installed. An older installed one failed the build with an unclear error.
 - *Report an issue* led to the old name of the repository.
 - A web link in a message, a note or a plan opens outside Kontor instead of replacing it.
 - Links that open a new window (pull requests, issues, claude.ai, *Open in editor*) work in the macOS app. They did nothing; now your default browser or editor opens them.
 - Notifications from the macOS app show Kontor's name and icon instead of the Script Editor's, and a click opens Kontor at what it is about. macOS asks for permission when the first one is sent.
+- A release no longer fails to appear without a word when GitHub has no macOS runner for the CI run on `main`: the version is tagged anyway, and any other red CI job now fails the Tag workflow with the reason.
 
 ## [0.3.0] - 2026-12-18
 
