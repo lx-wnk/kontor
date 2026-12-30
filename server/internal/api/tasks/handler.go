@@ -68,6 +68,7 @@ type Handler struct {
 	client            *ent.Client
 	taskRepo          repo.TaskRepo
 	srRepo            repo.StageRunRepo
+	screenshots       repo.TaskScreenshotRepo
 	srBulkRepo        rawrepo.StageRunBulkRepo
 	permRepo          repo.PermissionRepo
 	presetRepo        repo.PermissionPresetRepo
@@ -96,6 +97,8 @@ type Deps struct {
 	Client   *ent.Client
 	TaskRepo repo.TaskRepo
 	SRRepo   repo.StageRunRepo
+	// Screenshots holds the pictures of the started apps. Nil means there are none.
+	Screenshots repo.TaskScreenshotRepo
 	// SRBulkRepo is the window-function bulk repo used by EnrichTasksBulk to
 	// fetch the exact latest stage_run per task regardless of iteration count.
 	SRBulkRepo        rawrepo.StageRunBulkRepo
@@ -134,6 +137,7 @@ func NewHandler(deps Deps) *Handler {
 		client:            deps.Client,
 		taskRepo:          deps.TaskRepo,
 		srRepo:            deps.SRRepo,
+		screenshots:       deps.Screenshots,
 		srBulkRepo:        deps.SRBulkRepo,
 		permRepo:          deps.PermRepo,
 		presetRepo:        deps.PresetRepo,
@@ -163,6 +167,7 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Get("/api/tasks/stream", h.stream)
 	r.Get("/api/tasks/{id}", apierr.ErrorMiddleware(h.getOne))
 	r.Get("/api/tasks/{id}/stage-runs", apierr.ErrorMiddleware(h.listStageRuns))
+	r.Get("/api/tasks/{id}/screenshot", apierr.ErrorMiddleware(h.getScreenshot))
 	r.Get("/api/tasks/{id}/audit", apierr.ErrorMiddleware(h.listAudit))
 	r.Get("/api/tasks/{id}/permissions", apierr.ErrorMiddleware(h.listPermissions))
 	r.Post("/api/tasks", apierr.ErrorMiddleware(h.create))
@@ -1033,6 +1038,8 @@ type stageRunResponse struct {
 	LastGrantAt *time.Time     `json:"lastGrantAt"`
 	// CheckResult is what Kontor's own run of the project's check command gave.
 	CheckResult *projectcheck.Result `json:"checkResult"`
+	// TryResult is what starting the project's app gave. Passed means that GET /api/tasks/{id}/screenshot has a picture.
+	TryResult *projectcheck.Result `json:"tryResult"`
 }
 
 func toStageRunResponse(sr *ent.StageRun) stageRunResponse {
@@ -1052,6 +1059,7 @@ func toStageRunResponse(sr *ent.StageRun) stageRunResponse {
 		EndedAt:     sr.EndedAt,
 		LastGrantAt: sr.LastGrantAt,
 		CheckResult: sr.CheckResult,
+		TryResult:   sr.TryResult,
 	}
 }
 

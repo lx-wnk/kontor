@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/taskscreenshot"
 )
 
 // Task is the model entity for the Task schema.
@@ -86,9 +87,11 @@ type TaskEdges struct {
 	Dependencies []*TaskDependency `json:"dependencies,omitempty"`
 	// Dependents holds the value of the dependents edge.
 	Dependents []*TaskDependency `json:"dependents,omitempty"`
+	// Screenshot holds the value of the screenshot edge.
+	Screenshot *TaskScreenshot `json:"screenshot,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes [5]bool
 }
 
 // StageRunsOrErr returns the StageRuns value or an error if the edge
@@ -125,6 +128,17 @@ func (e TaskEdges) DependentsOrErr() ([]*TaskDependency, error) {
 		return e.Dependents, nil
 	}
 	return nil, &NotLoadedError{edge: "dependents"}
+}
+
+// ScreenshotOrErr returns the Screenshot value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e TaskEdges) ScreenshotOrErr() (*TaskScreenshot, error) {
+	if e.Screenshot != nil {
+		return e.Screenshot, nil
+	} else if e.loadedTypes[4] {
+		return nil, &NotFoundError{label: taskscreenshot.Label}
+	}
+	return nil, &NotLoadedError{edge: "screenshot"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -368,6 +382,11 @@ func (_m *Task) QueryDependencies() *TaskDependencyQuery {
 // QueryDependents queries the "dependents" edge of the Task entity.
 func (_m *Task) QueryDependents() *TaskDependencyQuery {
 	return NewTaskClient(_m.config).QueryDependents(_m)
+}
+
+// QueryScreenshot queries the "screenshot" edge of the Task entity.
+func (_m *Task) QueryScreenshot() *TaskScreenshotQuery {
+	return NewTaskClient(_m.config).QueryScreenshot(_m)
 }
 
 // Update returns a builder for updating this Task.

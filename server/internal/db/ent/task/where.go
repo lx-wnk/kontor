@@ -1707,6 +1707,29 @@ func HasDependentsWith(preds ...predicate.TaskDependency) predicate.Task {
 	})
 }
 
+// HasScreenshot applies the HasEdge predicate on the "screenshot" edge.
+func HasScreenshot() predicate.Task {
+	return predicate.Task(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, ScreenshotTable, ScreenshotColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasScreenshotWith applies the HasEdge predicate on the "screenshot" edge with a given conditions (other predicates).
+func HasScreenshotWith(preds ...predicate.TaskScreenshot) predicate.Task {
+	return predicate.Task(func(s *sql.Selector) {
+		step := newScreenshotStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.Task) predicate.Task {
 	return predicate.Task(sql.AndPredicates(predicates...))

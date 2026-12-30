@@ -100,6 +100,13 @@ describe('taskOverviewTab — project check', () => {
     expect(check([run(0, passed), run(0, null, 'self_review')]).text()).toContain('make test')
     expect(check([run(0, passed), run(1, null)]).exists()).toBe(false)
   })
+
+  it('shows the picture of the newest implementation only', () => {
+    const picture = (runs: unknown[]) => mountTab({ currentStage: 'done' }, {}, runs).find('[data-testid="try-out"] img')
+    const tried = { ...run(0, null), tryResult: passed }
+    expect(picture([tried, run(0, null, 'self_review')]).exists()).toBe(true)
+    expect(picture([tried, run(1, null)]).exists()).toBe(false)
+  })
 })
 
 describe('taskOverviewTab — concept', () => {

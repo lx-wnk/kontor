@@ -40,6 +40,8 @@ type StageRun struct {
 	Output map[string]interface{} `json:"output,omitempty"`
 	// CheckResult holds the value of the "check_result" field.
 	CheckResult *projectcheck.Result `json:"check_result,omitempty"`
+	// TryResult holds the value of the "try_result" field.
+	TryResult *projectcheck.Result `json:"try_result,omitempty"`
 	// TokensUsed holds the value of the "tokens_used" field.
 	TokensUsed int `json:"tokens_used,omitempty"`
 	// CostCents holds the value of the "cost_cents" field.
@@ -104,7 +106,7 @@ func (*StageRun) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case stagerun.FieldOutput, stagerun.FieldCheckResult:
+		case stagerun.FieldOutput, stagerun.FieldCheckResult, stagerun.FieldTryResult:
 			values[i] = new([]byte)
 		case stagerun.FieldPid, stagerun.FieldIteration, stagerun.FieldTokensUsed, stagerun.FieldCostCents, stagerun.FieldRetryCount, stagerun.FieldRateLimitRetryCount:
 			values[i] = new(sql.NullInt64)
@@ -199,6 +201,14 @@ func (_m *StageRun) assignValues(columns []string, values []any) error {
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.CheckResult); err != nil {
 					return fmt.Errorf("unmarshal field check_result: %w", err)
+				}
+			}
+		case stagerun.FieldTryResult:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field try_result", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.TryResult); err != nil {
+					return fmt.Errorf("unmarshal field try_result: %w", err)
 				}
 			}
 		case stagerun.FieldTokensUsed:
@@ -356,6 +366,9 @@ func (_m *StageRun) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("check_result=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CheckResult))
+	builder.WriteString(", ")
+	builder.WriteString("try_result=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TryResult))
 	builder.WriteString(", ")
 	builder.WriteString("tokens_used=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TokensUsed))

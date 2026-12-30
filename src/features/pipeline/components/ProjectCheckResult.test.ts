@@ -23,6 +23,19 @@ describe('projectCheckResult', () => {
     expect(show('done', { output: 'ok' }).get('details').attributes('open')).toBeUndefined()
   })
 
+  it('shows the picture of the started app only when there is one and it is asked for', () => {
+    const tryResult: ProjectCheck = { status: 'passed', command: 'pnpm dev', path: '/users', startedAt: '2026-12-30T10:00:00Z', endedAt: '2026-12-30T10:00:42Z' }
+    const app = (over: Partial<ProjectCheck>, picture = true) => mount(ProjectCheckResult, { props: { run: { taskId: 't1', status: 'done', tryResult: { ...tryResult, ...over } } as StageRun, tryOut: true, picture } })
+    const img = app({}).get('img')
+    expect(img.attributes('src')).toBe('/api/tasks/t1/screenshot?v=2026-12-30T10%3A00%3A42Z')
+    expect(img.attributes('alt')).toBe('The app at /users')
+    expect(app({}, false).find('img').exists()).toBe(false)
+    const failed = app({ status: 'failed', detail: 'no answer' })
+    expect(failed.find('img').exists()).toBe(false)
+    expect(failed.text()).toContain('no answer')
+    expect(failed.text()).toContain('did not start')
+  })
+
   it('calls a check running only while its run is', () => {
     expect(show('running', { status: 'running', endedAt: null }).text()).toContain('running')
     expect(show('cancelled', { status: 'running', endedAt: null }).text()).toContain('stopped')

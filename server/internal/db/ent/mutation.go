@@ -56,6 +56,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskdependency"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskschedule"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/taskscreenshot"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/user"
 	"github.com/lx-wnk/kontor/server/internal/projectcheck"
 )
@@ -112,6 +113,7 @@ const (
 	TypeTaskDependency     = "TaskDependency"
 	TypeTaskPermission     = "TaskPermission"
 	TypeTaskSchedule       = "TaskSchedule"
+	TypeTaskScreenshot     = "TaskScreenshot"
 	TypeUser               = "User"
 )
 
@@ -22354,6 +22356,7 @@ type ProjectMutation struct {
 	default_spawner_id *string
 	setup_command      *string
 	check_command      *string
+	start_command      *string
 	vault_folder       *string
 	created_at         *time.Time
 	updated_at         *time.Time
@@ -22787,6 +22790,55 @@ func (m *ProjectMutation) ResetCheckCommand() {
 	delete(m.clearedFields, project.FieldCheckCommand)
 }
 
+// SetStartCommand sets the "start_command" field.
+func (m *ProjectMutation) SetStartCommand(s string) {
+	m.start_command = &s
+}
+
+// StartCommand returns the value of the "start_command" field in the mutation.
+func (m *ProjectMutation) StartCommand() (r string, exists bool) {
+	v := m.start_command
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartCommand returns the old "start_command" field's value of the Project entity.
+// If the Project object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProjectMutation) OldStartCommand(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartCommand is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartCommand requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartCommand: %w", err)
+	}
+	return oldValue.StartCommand, nil
+}
+
+// ClearStartCommand clears the value of the "start_command" field.
+func (m *ProjectMutation) ClearStartCommand() {
+	m.start_command = nil
+	m.clearedFields[project.FieldStartCommand] = struct{}{}
+}
+
+// StartCommandCleared returns if the "start_command" field was cleared in this mutation.
+func (m *ProjectMutation) StartCommandCleared() bool {
+	_, ok := m.clearedFields[project.FieldStartCommand]
+	return ok
+}
+
+// ResetStartCommand resets all changes to the "start_command" field.
+func (m *ProjectMutation) ResetStartCommand() {
+	m.start_command = nil
+	delete(m.clearedFields, project.FieldStartCommand)
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (m *ProjectMutation) SetVaultFolder(s string) {
 	m.vault_folder = &s
@@ -22996,7 +23048,7 @@ func (m *ProjectMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProjectMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.slug != nil {
 		fields = append(fields, project.FieldSlug)
 	}
@@ -23017,6 +23069,9 @@ func (m *ProjectMutation) Fields() []string {
 	}
 	if m.check_command != nil {
 		fields = append(fields, project.FieldCheckCommand)
+	}
+	if m.start_command != nil {
+		fields = append(fields, project.FieldStartCommand)
 	}
 	if m.vault_folder != nil {
 		fields = append(fields, project.FieldVaultFolder)
@@ -23049,6 +23104,8 @@ func (m *ProjectMutation) Field(name string) (ent.Value, bool) {
 		return m.SetupCommand()
 	case project.FieldCheckCommand:
 		return m.CheckCommand()
+	case project.FieldStartCommand:
+		return m.StartCommand()
 	case project.FieldVaultFolder:
 		return m.VaultFolder()
 	case project.FieldCreatedAt:
@@ -23078,6 +23135,8 @@ func (m *ProjectMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldSetupCommand(ctx)
 	case project.FieldCheckCommand:
 		return m.OldCheckCommand(ctx)
+	case project.FieldStartCommand:
+		return m.OldStartCommand(ctx)
 	case project.FieldVaultFolder:
 		return m.OldVaultFolder(ctx)
 	case project.FieldCreatedAt:
@@ -23141,6 +23200,13 @@ func (m *ProjectMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCheckCommand(v)
+		return nil
+	case project.FieldStartCommand:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartCommand(v)
 		return nil
 	case project.FieldVaultFolder:
 		v, ok := value.(string)
@@ -23208,6 +23274,9 @@ func (m *ProjectMutation) ClearedFields() []string {
 	if m.FieldCleared(project.FieldCheckCommand) {
 		fields = append(fields, project.FieldCheckCommand)
 	}
+	if m.FieldCleared(project.FieldStartCommand) {
+		fields = append(fields, project.FieldStartCommand)
+	}
 	if m.FieldCleared(project.FieldVaultFolder) {
 		fields = append(fields, project.FieldVaultFolder)
 	}
@@ -23240,6 +23309,9 @@ func (m *ProjectMutation) ClearField(name string) error {
 	case project.FieldCheckCommand:
 		m.ClearCheckCommand()
 		return nil
+	case project.FieldStartCommand:
+		m.ClearStartCommand()
+		return nil
 	case project.FieldVaultFolder:
 		m.ClearVaultFolder()
 		return nil
@@ -23271,6 +23343,9 @@ func (m *ProjectMutation) ResetField(name string) error {
 		return nil
 	case project.FieldCheckCommand:
 		m.ResetCheckCommand()
+		return nil
+	case project.FieldStartCommand:
+		m.ResetStartCommand()
 		return nil
 	case project.FieldVaultFolder:
 		m.ResetVaultFolder()
@@ -29211,6 +29286,7 @@ type StageRunMutation struct {
 	additeration               *int
 	output                     *map[string]interface{}
 	check_result               **projectcheck.Result
+	try_result                 **projectcheck.Result
 	tokens_used                *int
 	addtokens_used             *int
 	cost_cents                 *int
@@ -29818,6 +29894,55 @@ func (m *StageRunMutation) CheckResultCleared() bool {
 func (m *StageRunMutation) ResetCheckResult() {
 	m.check_result = nil
 	delete(m.clearedFields, stagerun.FieldCheckResult)
+}
+
+// SetTryResult sets the "try_result" field.
+func (m *StageRunMutation) SetTryResult(pr *projectcheck.Result) {
+	m.try_result = &pr
+}
+
+// TryResult returns the value of the "try_result" field in the mutation.
+func (m *StageRunMutation) TryResult() (r *projectcheck.Result, exists bool) {
+	v := m.try_result
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTryResult returns the old "try_result" field's value of the StageRun entity.
+// If the StageRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StageRunMutation) OldTryResult(ctx context.Context) (v *projectcheck.Result, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTryResult is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTryResult requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTryResult: %w", err)
+	}
+	return oldValue.TryResult, nil
+}
+
+// ClearTryResult clears the value of the "try_result" field.
+func (m *StageRunMutation) ClearTryResult() {
+	m.try_result = nil
+	m.clearedFields[stagerun.FieldTryResult] = struct{}{}
+}
+
+// TryResultCleared returns if the "try_result" field was cleared in this mutation.
+func (m *StageRunMutation) TryResultCleared() bool {
+	_, ok := m.clearedFields[stagerun.FieldTryResult]
+	return ok
+}
+
+// ResetTryResult resets all changes to the "try_result" field.
+func (m *StageRunMutation) ResetTryResult() {
+	m.try_result = nil
+	delete(m.clearedFields, stagerun.FieldTryResult)
 }
 
 // SetTokensUsed sets the "tokens_used" field.
@@ -30489,7 +30614,7 @@ func (m *StageRunMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *StageRunMutation) Fields() []string {
-	fields := make([]string, 0, 21)
+	fields := make([]string, 0, 22)
 	if m.task != nil {
 		fields = append(fields, stagerun.FieldTaskID)
 	}
@@ -30519,6 +30644,9 @@ func (m *StageRunMutation) Fields() []string {
 	}
 	if m.check_result != nil {
 		fields = append(fields, stagerun.FieldCheckResult)
+	}
+	if m.try_result != nil {
+		fields = append(fields, stagerun.FieldTryResult)
 	}
 	if m.tokens_used != nil {
 		fields = append(fields, stagerun.FieldTokensUsed)
@@ -30581,6 +30709,8 @@ func (m *StageRunMutation) Field(name string) (ent.Value, bool) {
 		return m.Output()
 	case stagerun.FieldCheckResult:
 		return m.CheckResult()
+	case stagerun.FieldTryResult:
+		return m.TryResult()
 	case stagerun.FieldTokensUsed:
 		return m.TokensUsed()
 	case stagerun.FieldCostCents:
@@ -30632,6 +30762,8 @@ func (m *StageRunMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldOutput(ctx)
 	case stagerun.FieldCheckResult:
 		return m.OldCheckResult(ctx)
+	case stagerun.FieldTryResult:
+		return m.OldTryResult(ctx)
 	case stagerun.FieldTokensUsed:
 		return m.OldTokensUsed(ctx)
 	case stagerun.FieldCostCents:
@@ -30732,6 +30864,13 @@ func (m *StageRunMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCheckResult(v)
+		return nil
+	case stagerun.FieldTryResult:
+		v, ok := value.(*projectcheck.Result)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTryResult(v)
 		return nil
 	case stagerun.FieldTokensUsed:
 		v, ok := value.(int)
@@ -30933,6 +31072,9 @@ func (m *StageRunMutation) ClearedFields() []string {
 	if m.FieldCleared(stagerun.FieldCheckResult) {
 		fields = append(fields, stagerun.FieldCheckResult)
 	}
+	if m.FieldCleared(stagerun.FieldTryResult) {
+		fields = append(fields, stagerun.FieldTryResult)
+	}
 	if m.FieldCleared(stagerun.FieldStartedAt) {
 		fields = append(fields, stagerun.FieldStartedAt)
 	}
@@ -30982,6 +31124,9 @@ func (m *StageRunMutation) ClearField(name string) error {
 		return nil
 	case stagerun.FieldCheckResult:
 		m.ClearCheckResult()
+		return nil
+	case stagerun.FieldTryResult:
+		m.ClearTryResult()
 		return nil
 	case stagerun.FieldStartedAt:
 		m.ClearStartedAt()
@@ -31038,6 +31183,9 @@ func (m *StageRunMutation) ResetField(name string) error {
 		return nil
 	case stagerun.FieldCheckResult:
 		m.ResetCheckResult()
+		return nil
+	case stagerun.FieldTryResult:
+		m.ResetTryResult()
 		return nil
 	case stagerun.FieldTokensUsed:
 		m.ResetTokensUsed()
@@ -31961,6 +32109,8 @@ type TaskMutation struct {
 	dependents           map[string]struct{}
 	removeddependents    map[string]struct{}
 	cleareddependents    bool
+	screenshot           *string
+	clearedscreenshot    bool
 	done                 bool
 	oldValue             func(context.Context) (*Task, error)
 	predicates           []predicate.Task
@@ -33489,6 +33639,45 @@ func (m *TaskMutation) ResetDependents() {
 	m.removeddependents = nil
 }
 
+// SetScreenshotID sets the "screenshot" edge to the TaskScreenshot entity by id.
+func (m *TaskMutation) SetScreenshotID(id string) {
+	m.screenshot = &id
+}
+
+// ClearScreenshot clears the "screenshot" edge to the TaskScreenshot entity.
+func (m *TaskMutation) ClearScreenshot() {
+	m.clearedscreenshot = true
+}
+
+// ScreenshotCleared reports if the "screenshot" edge to the TaskScreenshot entity was cleared.
+func (m *TaskMutation) ScreenshotCleared() bool {
+	return m.clearedscreenshot
+}
+
+// ScreenshotID returns the "screenshot" edge ID in the mutation.
+func (m *TaskMutation) ScreenshotID() (id string, exists bool) {
+	if m.screenshot != nil {
+		return *m.screenshot, true
+	}
+	return
+}
+
+// ScreenshotIDs returns the "screenshot" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ScreenshotID instead. It exists only for internal usage by the builders.
+func (m *TaskMutation) ScreenshotIDs() (ids []string) {
+	if id := m.screenshot; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetScreenshot resets all changes to the "screenshot" edge.
+func (m *TaskMutation) ResetScreenshot() {
+	m.screenshot = nil
+	m.clearedscreenshot = false
+}
+
 // Where appends a list predicates to the TaskMutation builder.
 func (m *TaskMutation) Where(ps ...predicate.Task) {
 	m.predicates = append(m.predicates, ps...)
@@ -34179,7 +34368,7 @@ func (m *TaskMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *TaskMutation) AddedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.stage_runs != nil {
 		edges = append(edges, task.EdgeStageRuns)
 	}
@@ -34191,6 +34380,9 @@ func (m *TaskMutation) AddedEdges() []string {
 	}
 	if m.dependents != nil {
 		edges = append(edges, task.EdgeDependents)
+	}
+	if m.screenshot != nil {
+		edges = append(edges, task.EdgeScreenshot)
 	}
 	return edges
 }
@@ -34223,13 +34415,17 @@ func (m *TaskMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case task.EdgeScreenshot:
+		if id := m.screenshot; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *TaskMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.removedstage_runs != nil {
 		edges = append(edges, task.EdgeStageRuns)
 	}
@@ -34279,7 +34475,7 @@ func (m *TaskMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *TaskMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.clearedstage_runs {
 		edges = append(edges, task.EdgeStageRuns)
 	}
@@ -34291,6 +34487,9 @@ func (m *TaskMutation) ClearedEdges() []string {
 	}
 	if m.cleareddependents {
 		edges = append(edges, task.EdgeDependents)
+	}
+	if m.clearedscreenshot {
+		edges = append(edges, task.EdgeScreenshot)
 	}
 	return edges
 }
@@ -34307,6 +34506,8 @@ func (m *TaskMutation) EdgeCleared(name string) bool {
 		return m.cleareddependencies
 	case task.EdgeDependents:
 		return m.cleareddependents
+	case task.EdgeScreenshot:
+		return m.clearedscreenshot
 	}
 	return false
 }
@@ -34315,6 +34516,9 @@ func (m *TaskMutation) EdgeCleared(name string) bool {
 // if that edge is not defined in the schema.
 func (m *TaskMutation) ClearEdge(name string) error {
 	switch name {
+	case task.EdgeScreenshot:
+		m.ClearScreenshot()
+		return nil
 	}
 	return fmt.Errorf("unknown Task unique edge %s", name)
 }
@@ -34334,6 +34538,9 @@ func (m *TaskMutation) ResetEdge(name string) error {
 		return nil
 	case task.EdgeDependents:
 		m.ResetDependents()
+		return nil
+	case task.EdgeScreenshot:
+		m.ResetScreenshot()
 		return nil
 	}
 	return fmt.Errorf("unknown Task edge %s", name)
@@ -38367,6 +38574,446 @@ func (m *TaskScheduleMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *TaskScheduleMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown TaskSchedule edge %s", name)
+}
+
+// TaskScreenshotMutation represents an operation that mutates the TaskScreenshot nodes in the graph.
+type TaskScreenshotMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	image         *[]byte
+	clearedFields map[string]struct{}
+	task          *string
+	clearedtask   bool
+	done          bool
+	oldValue      func(context.Context) (*TaskScreenshot, error)
+	predicates    []predicate.TaskScreenshot
+}
+
+var _ ent.Mutation = (*TaskScreenshotMutation)(nil)
+
+// taskscreenshotOption allows management of the mutation configuration using functional options.
+type taskscreenshotOption func(*TaskScreenshotMutation)
+
+// newTaskScreenshotMutation creates new mutation for the TaskScreenshot entity.
+func newTaskScreenshotMutation(c config, op Op, opts ...taskscreenshotOption) *TaskScreenshotMutation {
+	m := &TaskScreenshotMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTaskScreenshot,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTaskScreenshotID sets the ID field of the mutation.
+func withTaskScreenshotID(id string) taskscreenshotOption {
+	return func(m *TaskScreenshotMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *TaskScreenshot
+		)
+		m.oldValue = func(ctx context.Context) (*TaskScreenshot, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().TaskScreenshot.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTaskScreenshot sets the old TaskScreenshot of the mutation.
+func withTaskScreenshot(node *TaskScreenshot) taskscreenshotOption {
+	return func(m *TaskScreenshotMutation) {
+		m.oldValue = func(context.Context) (*TaskScreenshot, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TaskScreenshotMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TaskScreenshotMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of TaskScreenshot entities.
+func (m *TaskScreenshotMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TaskScreenshotMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TaskScreenshotMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().TaskScreenshot.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetTaskID sets the "task_id" field.
+func (m *TaskScreenshotMutation) SetTaskID(s string) {
+	m.task = &s
+}
+
+// TaskID returns the value of the "task_id" field in the mutation.
+func (m *TaskScreenshotMutation) TaskID() (r string, exists bool) {
+	v := m.task
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTaskID returns the old "task_id" field's value of the TaskScreenshot entity.
+// If the TaskScreenshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskScreenshotMutation) OldTaskID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTaskID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTaskID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTaskID: %w", err)
+	}
+	return oldValue.TaskID, nil
+}
+
+// ResetTaskID resets all changes to the "task_id" field.
+func (m *TaskScreenshotMutation) ResetTaskID() {
+	m.task = nil
+}
+
+// SetImage sets the "image" field.
+func (m *TaskScreenshotMutation) SetImage(b []byte) {
+	m.image = &b
+}
+
+// Image returns the value of the "image" field in the mutation.
+func (m *TaskScreenshotMutation) Image() (r []byte, exists bool) {
+	v := m.image
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImage returns the old "image" field's value of the TaskScreenshot entity.
+// If the TaskScreenshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskScreenshotMutation) OldImage(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImage: %w", err)
+	}
+	return oldValue.Image, nil
+}
+
+// ResetImage resets all changes to the "image" field.
+func (m *TaskScreenshotMutation) ResetImage() {
+	m.image = nil
+}
+
+// ClearTask clears the "task" edge to the Task entity.
+func (m *TaskScreenshotMutation) ClearTask() {
+	m.clearedtask = true
+	m.clearedFields[taskscreenshot.FieldTaskID] = struct{}{}
+}
+
+// TaskCleared reports if the "task" edge to the Task entity was cleared.
+func (m *TaskScreenshotMutation) TaskCleared() bool {
+	return m.clearedtask
+}
+
+// TaskIDs returns the "task" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TaskID instead. It exists only for internal usage by the builders.
+func (m *TaskScreenshotMutation) TaskIDs() (ids []string) {
+	if id := m.task; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTask resets all changes to the "task" edge.
+func (m *TaskScreenshotMutation) ResetTask() {
+	m.task = nil
+	m.clearedtask = false
+}
+
+// Where appends a list predicates to the TaskScreenshotMutation builder.
+func (m *TaskScreenshotMutation) Where(ps ...predicate.TaskScreenshot) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TaskScreenshotMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TaskScreenshotMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.TaskScreenshot, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TaskScreenshotMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TaskScreenshotMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (TaskScreenshot).
+func (m *TaskScreenshotMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TaskScreenshotMutation) Fields() []string {
+	fields := make([]string, 0, 2)
+	if m.task != nil {
+		fields = append(fields, taskscreenshot.FieldTaskID)
+	}
+	if m.image != nil {
+		fields = append(fields, taskscreenshot.FieldImage)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TaskScreenshotMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case taskscreenshot.FieldTaskID:
+		return m.TaskID()
+	case taskscreenshot.FieldImage:
+		return m.Image()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TaskScreenshotMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case taskscreenshot.FieldTaskID:
+		return m.OldTaskID(ctx)
+	case taskscreenshot.FieldImage:
+		return m.OldImage(ctx)
+	}
+	return nil, fmt.Errorf("unknown TaskScreenshot field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TaskScreenshotMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case taskscreenshot.FieldTaskID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTaskID(v)
+		return nil
+	case taskscreenshot.FieldImage:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImage(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TaskScreenshot field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TaskScreenshotMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TaskScreenshotMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TaskScreenshotMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown TaskScreenshot numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TaskScreenshotMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TaskScreenshotMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TaskScreenshotMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown TaskScreenshot nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TaskScreenshotMutation) ResetField(name string) error {
+	switch name {
+	case taskscreenshot.FieldTaskID:
+		m.ResetTaskID()
+		return nil
+	case taskscreenshot.FieldImage:
+		m.ResetImage()
+		return nil
+	}
+	return fmt.Errorf("unknown TaskScreenshot field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TaskScreenshotMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.task != nil {
+		edges = append(edges, taskscreenshot.EdgeTask)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TaskScreenshotMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case taskscreenshot.EdgeTask:
+		if id := m.task; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TaskScreenshotMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TaskScreenshotMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TaskScreenshotMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedtask {
+		edges = append(edges, taskscreenshot.EdgeTask)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TaskScreenshotMutation) EdgeCleared(name string) bool {
+	switch name {
+	case taskscreenshot.EdgeTask:
+		return m.clearedtask
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TaskScreenshotMutation) ClearEdge(name string) error {
+	switch name {
+	case taskscreenshot.EdgeTask:
+		m.ClearTask()
+		return nil
+	}
+	return fmt.Errorf("unknown TaskScreenshot unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TaskScreenshotMutation) ResetEdge(name string) error {
+	switch name {
+	case taskscreenshot.EdgeTask:
+		m.ResetTask()
+		return nil
+	}
+	return fmt.Errorf("unknown TaskScreenshot edge %s", name)
 }
 
 // UserMutation represents an operation that mutates the User nodes in the graph.

@@ -760,6 +760,7 @@ var (
 		{Name: "default_spawner_id", Type: field.TypeString, Nullable: true},
 		{Name: "setup_command", Type: field.TypeString, Nullable: true},
 		{Name: "check_command", Type: field.TypeString, Nullable: true},
+		{Name: "start_command", Type: field.TypeString, Nullable: true},
 		{Name: "vault_folder", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
@@ -1006,6 +1007,7 @@ var (
 		{Name: "iteration", Type: field.TypeInt, Default: 0},
 		{Name: "output", Type: field.TypeJSON, Nullable: true},
 		{Name: "check_result", Type: field.TypeJSON, Nullable: true},
+		{Name: "try_result", Type: field.TypeJSON, Nullable: true},
 		{Name: "tokens_used", Type: field.TypeInt, Default: 0},
 		{Name: "cost_cents", Type: field.TypeInt, Default: 0},
 		{Name: "started_at", Type: field.TypeTime, Nullable: true},
@@ -1027,7 +1029,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "stage_runs_tasks_stage_runs",
-				Columns:    []*schema.Column{StageRunsColumns[21]},
+				Columns:    []*schema.Column{StageRunsColumns[22]},
 				RefColumns: []*schema.Column{TasksColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1046,17 +1048,17 @@ var (
 			{
 				Name:    "stagerun_task_id_stage_iteration",
 				Unique:  false,
-				Columns: []*schema.Column{StageRunsColumns[21], StageRunsColumns[1], StageRunsColumns[7]},
+				Columns: []*schema.Column{StageRunsColumns[22], StageRunsColumns[1], StageRunsColumns[7]},
 			},
 			{
 				Name:    "stagerun_task_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{StageRunsColumns[21], StageRunsColumns[20]},
+				Columns: []*schema.Column{StageRunsColumns[22], StageRunsColumns[21]},
 			},
 			{
 				Name:    "stagerun_task_id",
 				Unique:  true,
-				Columns: []*schema.Column{StageRunsColumns[21]},
+				Columns: []*schema.Column{StageRunsColumns[22]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "status = 'running'",
 				},
@@ -1284,6 +1286,26 @@ var (
 			},
 		},
 	}
+	// TaskScreenshotsColumns holds the columns for the "task_screenshots" table.
+	TaskScreenshotsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "image", Type: field.TypeBytes},
+		{Name: "task_id", Type: field.TypeString, Unique: true},
+	}
+	// TaskScreenshotsTable holds the schema information for the "task_screenshots" table.
+	TaskScreenshotsTable = &schema.Table{
+		Name:       "task_screenshots",
+		Columns:    TaskScreenshotsColumns,
+		PrimaryKey: []*schema.Column{TaskScreenshotsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "task_screenshots_tasks_screenshot",
+				Columns:    []*schema.Column{TaskScreenshotsColumns[2]},
+				RefColumns: []*schema.Column{TasksColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1345,6 +1367,7 @@ var (
 		TaskDependenciesTable,
 		TaskPermissionsTable,
 		TaskSchedulesTable,
+		TaskScreenshotsTable,
 		UsersTable,
 	}
 )
@@ -1356,4 +1379,5 @@ func init() {
 	TaskDependenciesTable.ForeignKeys[0].RefTable = TasksTable
 	TaskDependenciesTable.ForeignKeys[1].RefTable = TasksTable
 	TaskPermissionsTable.ForeignKeys[0].RefTable = TasksTable
+	TaskScreenshotsTable.ForeignKeys[0].RefTable = TasksTable
 }

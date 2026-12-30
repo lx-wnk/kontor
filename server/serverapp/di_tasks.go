@@ -28,6 +28,7 @@ func provideTaskHandler(client *ent.Client, db *sql.DB, orch *pipeline.PipelineO
 		Client:            client,
 		TaskRepo:          taskRepo,
 		SRRepo:            repo.NewStageRunRepo(client),
+		Screenshots:       repo.NewTaskScreenshotRepo(client),
 		SRBulkRepo:        rawrepo.NewStageRunBulkRepo(db),
 		PermRepo:          repo.NewPermissionRepo(client),
 		PresetRepo:        repo.NewPermissionPresetRepo(client),

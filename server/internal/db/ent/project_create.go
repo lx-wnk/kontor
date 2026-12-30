@@ -106,6 +106,20 @@ func (_c *ProjectCreate) SetNillableCheckCommand(v *string) *ProjectCreate {
 	return _c
 }
 
+// SetStartCommand sets the "start_command" field.
+func (_c *ProjectCreate) SetStartCommand(v string) *ProjectCreate {
+	_c.mutation.SetStartCommand(v)
+	return _c
+}
+
+// SetNillableStartCommand sets the "start_command" field if the given value is not nil.
+func (_c *ProjectCreate) SetNillableStartCommand(v *string) *ProjectCreate {
+	if v != nil {
+		_c.SetStartCommand(*v)
+	}
+	return _c
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (_c *ProjectCreate) SetVaultFolder(v string) *ProjectCreate {
 	_c.mutation.SetVaultFolder(v)
@@ -291,6 +305,10 @@ func (_c *ProjectCreate) createSpec() (*Project, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CheckCommand(); ok {
 		_spec.SetField(project.FieldCheckCommand, field.TypeString, value)
 		_node.CheckCommand = &value
+	}
+	if value, ok := _c.mutation.StartCommand(); ok {
+		_spec.SetField(project.FieldStartCommand, field.TypeString, value)
+		_node.StartCommand = &value
 	}
 	if value, ok := _c.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)
@@ -483,6 +501,24 @@ func (u *ProjectUpsert) UpdateCheckCommand() *ProjectUpsert {
 // ClearCheckCommand clears the value of the "check_command" field.
 func (u *ProjectUpsert) ClearCheckCommand() *ProjectUpsert {
 	u.SetNull(project.FieldCheckCommand)
+	return u
+}
+
+// SetStartCommand sets the "start_command" field.
+func (u *ProjectUpsert) SetStartCommand(v string) *ProjectUpsert {
+	u.Set(project.FieldStartCommand, v)
+	return u
+}
+
+// UpdateStartCommand sets the "start_command" field to the value that was provided on create.
+func (u *ProjectUpsert) UpdateStartCommand() *ProjectUpsert {
+	u.SetExcluded(project.FieldStartCommand)
+	return u
+}
+
+// ClearStartCommand clears the value of the "start_command" field.
+func (u *ProjectUpsert) ClearStartCommand() *ProjectUpsert {
+	u.SetNull(project.FieldStartCommand)
 	return u
 }
 
@@ -697,6 +733,27 @@ func (u *ProjectUpsertOne) UpdateCheckCommand() *ProjectUpsertOne {
 func (u *ProjectUpsertOne) ClearCheckCommand() *ProjectUpsertOne {
 	return u.Update(func(s *ProjectUpsert) {
 		s.ClearCheckCommand()
+	})
+}
+
+// SetStartCommand sets the "start_command" field.
+func (u *ProjectUpsertOne) SetStartCommand(v string) *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetStartCommand(v)
+	})
+}
+
+// UpdateStartCommand sets the "start_command" field to the value that was provided on create.
+func (u *ProjectUpsertOne) UpdateStartCommand() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateStartCommand()
+	})
+}
+
+// ClearStartCommand clears the value of the "start_command" field.
+func (u *ProjectUpsertOne) ClearStartCommand() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearStartCommand()
 	})
 }
 
@@ -1083,6 +1140,27 @@ func (u *ProjectUpsertBulk) UpdateCheckCommand() *ProjectUpsertBulk {
 func (u *ProjectUpsertBulk) ClearCheckCommand() *ProjectUpsertBulk {
 	return u.Update(func(s *ProjectUpsert) {
 		s.ClearCheckCommand()
+	})
+}
+
+// SetStartCommand sets the "start_command" field.
+func (u *ProjectUpsertBulk) SetStartCommand(v string) *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetStartCommand(v)
+	})
+}
+
+// UpdateStartCommand sets the "start_command" field to the value that was provided on create.
+func (u *ProjectUpsertBulk) UpdateStartCommand() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateStartCommand()
+	})
+}
+
+// ClearStartCommand clears the value of the "start_command" field.
+func (u *ProjectUpsertBulk) ClearStartCommand() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearStartCommand()
 	})
 }
 

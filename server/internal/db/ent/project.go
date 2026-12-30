@@ -31,6 +31,8 @@ type Project struct {
 	SetupCommand *string `json:"setup_command,omitempty"`
 	// CheckCommand holds the value of the "check_command" field.
 	CheckCommand *string `json:"check_command,omitempty"`
+	// StartCommand holds the value of the "start_command" field.
+	StartCommand *string `json:"start_command,omitempty"`
 	// VaultFolder holds the value of the "vault_folder" field.
 	VaultFolder *string `json:"vault_folder,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -66,7 +68,7 @@ func (*Project) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case project.FieldID, project.FieldSlug, project.FieldName, project.FieldDescription, project.FieldColor, project.FieldDefaultSpawnerID, project.FieldSetupCommand, project.FieldCheckCommand, project.FieldVaultFolder:
+		case project.FieldID, project.FieldSlug, project.FieldName, project.FieldDescription, project.FieldColor, project.FieldDefaultSpawnerID, project.FieldSetupCommand, project.FieldCheckCommand, project.FieldStartCommand, project.FieldVaultFolder:
 			values[i] = new(sql.NullString)
 		case project.FieldCreatedAt, project.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -137,6 +139,13 @@ func (_m *Project) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CheckCommand = new(string)
 				*_m.CheckCommand = value.String
+			}
+		case project.FieldStartCommand:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field start_command", values[i])
+			} else if value.Valid {
+				_m.StartCommand = new(string)
+				*_m.StartCommand = value.String
 			}
 		case project.FieldVaultFolder:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -226,6 +235,11 @@ func (_m *Project) String() string {
 	builder.WriteString(", ")
 	if v := _m.CheckCommand; v != nil {
 		builder.WriteString("check_command=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.StartCommand; v != nil {
+		builder.WriteString("start_command=")
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")

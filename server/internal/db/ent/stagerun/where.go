@@ -690,6 +690,16 @@ func CheckResultNotNil() predicate.StageRun {
 	return predicate.StageRun(sql.FieldNotNull(FieldCheckResult))
 }
 
+// TryResultIsNil applies the IsNil predicate on the "try_result" field.
+func TryResultIsNil() predicate.StageRun {
+	return predicate.StageRun(sql.FieldIsNull(FieldTryResult))
+}
+
+// TryResultNotNil applies the NotNil predicate on the "try_result" field.
+func TryResultNotNil() predicate.StageRun {
+	return predicate.StageRun(sql.FieldNotNull(FieldTryResult))
+}
+
 // TokensUsedEQ applies the EQ predicate on the "tokens_used" field.
 func TokensUsedEQ(v int) predicate.StageRun {
 	return predicate.StageRun(sql.FieldEQ(FieldTokensUsed, v))

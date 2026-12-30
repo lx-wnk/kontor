@@ -51,7 +51,7 @@ func withJWT(t *testing.T, req *http.Request, admin bool) *http.Request {
 // seedProject inserts a project directly via the repo and returns its id.
 func seedProject(t *testing.T, h *Handler) string {
 	t.Helper()
-	p, err := h.projects.Create(context.Background(), "Proj", "proj", nil, nil, nil, nil, nil, nil)
+	p, err := h.projects.Create(context.Background(), "Proj", "proj", nil, nil, nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("seed project: %v", err)
 	}
@@ -124,19 +124,21 @@ func TestCreate_JWTSetupCommand_Forbidden(t *testing.T) {
 	}
 }
 
-func TestCheckCommand_OnlyAdmin(t *testing.T) {
+func TestCheckAndStartCommand_OnlyAdmin(t *testing.T) {
 	for _, admin := range []bool{false, true} {
 		h := newTestHandler(t, false)
 		id := seedProject(t, h)
 		for _, call := range []struct{ method, path, body string }{
 			{"PATCH", "/api/projects/" + id, `{"checkCommand":"make test"}`},
+			{"PATCH", "/api/projects/" + id, `{"startCommand":"make test"}`},
 			{"POST", "/api/projects", `{"name":"P","slug":"p","checkCommand":"make test"}`},
+			{"POST", "/api/projects", `{"name":"P","slug":"q","startCommand":"make test"}`},
 		} {
 			req := httptest.NewRequest(call.method, call.path, bytes.NewBufferString(call.body))
 			req.Header.Set("Content-Type", "application/json")
 			rr := httptest.NewRecorder()
 			authedRouter(h).ServeHTTP(rr, withJWT(t, req, admin))
-			if admin != strings.Contains(rr.Body.String(), `"checkCommand":"make test"`) || !admin && rr.Code != http.StatusForbidden {
+			if admin != strings.Contains(rr.Body.String(), `Command":"make test"`) || !admin && rr.Code != http.StatusForbidden {
 				t.Fatalf("%s admin=%v: got %d, body=%s", call.method, admin, rr.Code, rr.Body.String())
 			}
 		}

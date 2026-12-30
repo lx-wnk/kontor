@@ -16,6 +16,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskdependency"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/taskscreenshot"
 )
 
 // TaskCreate is the builder for creating a Task entity.
@@ -416,6 +417,25 @@ func (_c *TaskCreate) AddDependents(v ...*TaskDependency) *TaskCreate {
 	return _c.AddDependentIDs(ids...)
 }
 
+// SetScreenshotID sets the "screenshot" edge to the TaskScreenshot entity by ID.
+func (_c *TaskCreate) SetScreenshotID(id string) *TaskCreate {
+	_c.mutation.SetScreenshotID(id)
+	return _c
+}
+
+// SetNillableScreenshotID sets the "screenshot" edge to the TaskScreenshot entity by ID if the given value is not nil.
+func (_c *TaskCreate) SetNillableScreenshotID(id *string) *TaskCreate {
+	if id != nil {
+		_c = _c.SetScreenshotID(*id)
+	}
+	return _c
+}
+
+// SetScreenshot sets the "screenshot" edge to the TaskScreenshot entity.
+func (_c *TaskCreate) SetScreenshot(v *TaskScreenshot) *TaskCreate {
+	return _c.SetScreenshotID(v.ID)
+}
+
 // Mutation returns the TaskMutation object of the builder.
 func (_c *TaskCreate) Mutation() *TaskMutation {
 	return _c.mutation
@@ -741,6 +761,22 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(taskdependency.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ScreenshotIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   task.ScreenshotTable,
+			Columns: []string{task.ScreenshotColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(taskscreenshot.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

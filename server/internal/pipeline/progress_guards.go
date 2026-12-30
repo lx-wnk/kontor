@@ -50,7 +50,7 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 	if handler.RequiresAgent() {
 		latest, _ = o.opts.StageRunRepo.GetLatestByTaskAndStage(ctx, task.ID, task.CurrentStage)
 		if latest != nil {
-			if latest.Status == "running" && latest.CheckResult != nil {
+			if latest.Status == "running" && agentFinished(latest) {
 				return latest, nil // after a restart: the next tick checks its work again
 			}
 			pid := stageRunPid(latest)
@@ -188,9 +188,9 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 		additionalDirs = o.opts.ResolveAdditionalDirs(ctx, task)
 	}
 
-	checkCommand, err := o.checkCommand(ctx, task)
+	checkCommand, startCommand, err := o.projectCommands(ctx, task)
 	if err != nil {
-		slog.Warn("orchestrator: reading the project's check command failed; the prompt omits it", "taskID", taskID, "err", err)
+		slog.Warn("orchestrator: reading the project's commands failed; the prompt omits them", "taskID", taskID, "err", err)
 	}
 
 	stageCtx := &StageContext{
@@ -209,6 +209,7 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 		AllowGitPush:          o.opts.AllowGitPush,
 		AdditionalDirs:        additionalDirs,
 		CheckCommand:          checkCommand,
+		StartCommand:          startCommand,
 		SystemPromptRepo:      o.opts.SystemPromptRepo,
 		ResolveSpawner:        o.opts.ResolveSpawner,
 		StageModelFn:          o.modelResolver.StageDefault,

@@ -157,6 +157,26 @@ func (_u *ProjectUpdate) ClearCheckCommand() *ProjectUpdate {
 	return _u
 }
 
+// SetStartCommand sets the "start_command" field.
+func (_u *ProjectUpdate) SetStartCommand(v string) *ProjectUpdate {
+	_u.mutation.SetStartCommand(v)
+	return _u
+}
+
+// SetNillableStartCommand sets the "start_command" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillableStartCommand(v *string) *ProjectUpdate {
+	if v != nil {
+		_u.SetStartCommand(*v)
+	}
+	return _u
+}
+
+// ClearStartCommand clears the value of the "start_command" field.
+func (_u *ProjectUpdate) ClearStartCommand() *ProjectUpdate {
+	_u.mutation.ClearStartCommand()
+	return _u
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (_u *ProjectUpdate) SetVaultFolder(v string) *ProjectUpdate {
 	_u.mutation.SetVaultFolder(v)
@@ -304,6 +324,12 @@ func (_u *ProjectUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.CheckCommandCleared() {
 		_spec.ClearField(project.FieldCheckCommand, field.TypeString)
+	}
+	if value, ok := _u.mutation.StartCommand(); ok {
+		_spec.SetField(project.FieldStartCommand, field.TypeString, value)
+	}
+	if _u.mutation.StartCommandCleared() {
+		_spec.ClearField(project.FieldStartCommand, field.TypeString)
 	}
 	if value, ok := _u.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)
@@ -507,6 +533,26 @@ func (_u *ProjectUpdateOne) ClearCheckCommand() *ProjectUpdateOne {
 	return _u
 }
 
+// SetStartCommand sets the "start_command" field.
+func (_u *ProjectUpdateOne) SetStartCommand(v string) *ProjectUpdateOne {
+	_u.mutation.SetStartCommand(v)
+	return _u
+}
+
+// SetNillableStartCommand sets the "start_command" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillableStartCommand(v *string) *ProjectUpdateOne {
+	if v != nil {
+		_u.SetStartCommand(*v)
+	}
+	return _u
+}
+
+// ClearStartCommand clears the value of the "start_command" field.
+func (_u *ProjectUpdateOne) ClearStartCommand() *ProjectUpdateOne {
+	_u.mutation.ClearStartCommand()
+	return _u
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (_u *ProjectUpdateOne) SetVaultFolder(v string) *ProjectUpdateOne {
 	_u.mutation.SetVaultFolder(v)
@@ -684,6 +730,12 @@ func (_u *ProjectUpdateOne) sqlSave(ctx context.Context) (_node *Project, err er
 	}
 	if _u.mutation.CheckCommandCleared() {
 		_spec.ClearField(project.FieldCheckCommand, field.TypeString)
+	}
+	if value, ok := _u.mutation.StartCommand(); ok {
+		_spec.SetField(project.FieldStartCommand, field.TypeString, value)
+	}
+	if _u.mutation.StartCommandCleared() {
+		_spec.ClearField(project.FieldStartCommand, field.TypeString)
 	}
 	if value, ok := _u.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)

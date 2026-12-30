@@ -163,6 +163,7 @@ export function useTaskDetails(task: Ref<PipelineTask | null>) {
       task.value?.currentIteration,
       task.value?.latestStageRunStatus,
       task.value?.checkRunning,
+      task.value?.tryRunning,
       task.value?.activeSessionId,
       taskSyncs.value,
     ] as const,

@@ -34,6 +34,8 @@ const (
 	FieldOutput = "output"
 	// FieldCheckResult holds the string denoting the check_result field in the database.
 	FieldCheckResult = "check_result"
+	// FieldTryResult holds the string denoting the try_result field in the database.
+	FieldTryResult = "try_result"
 	// FieldTokensUsed holds the string denoting the tokens_used field in the database.
 	FieldTokensUsed = "tokens_used"
 	// FieldCostCents holds the string denoting the cost_cents field in the database.
@@ -91,6 +93,7 @@ var Columns = []string{
 	FieldIteration,
 	FieldOutput,
 	FieldCheckResult,
+	FieldTryResult,
 	FieldTokensUsed,
 	FieldCostCents,
 	FieldStartedAt,

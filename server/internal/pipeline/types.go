@@ -127,6 +127,8 @@ type StageContext struct {
 
 	// CheckCommand is what Kontor runs itself after the implementation, "" for none.
 	CheckCommand string
+	// StartCommand starts the project's app for a picture after the implementation, "" for none.
+	StartCommand string
 
 	// ResolveSpawner returns the effective DB spawner row for the current task
 	// (task → project → claude-default). Stage handlers invoke this right
@@ -349,9 +351,13 @@ type OrchestratorOptions struct {
 	// they do NOT fail the task (soft-failure policy).
 	SetupWorktreeFn func(ctx context.Context, projectID *string, worktreePath string) error
 
-	// CheckCommandFn returns the command Kontor runs itself after an implementation
-	// run of the project, "" for none. Nil means that no project has one.
-	CheckCommandFn func(ctx context.Context, projectID string) (string, error)
+	// ProjectCommandsFn returns what Kontor runs itself after an implementation run
+	// of the project, "" for none: its check, and the command that starts its app
+	// (try_out.go). Nil means that no project has one.
+	ProjectCommandsFn func(ctx context.Context, projectID string) (check, start string, err error)
+
+	// Screenshots keeps the picture of the started app. Nil starts no app.
+	Screenshots repo.TaskScreenshotRepo
 
 	// CheckpointerStartFn, when non-nil, starts the per-turn checkpoint watcher
 	// once a task's worktree becomes active (stage run promoted to "running").
