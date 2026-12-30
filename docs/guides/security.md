@@ -68,7 +68,7 @@ which commands run on this machine or what an agent may do. Everyone else gets a
 | Settings | `PATCH /api/settings/{key}`, except `workspace.layout`, the arrangement of the pages. A key is open to everyone only if its definition says `AnyUser` (`server/internal/settings/registry.go`) |
 | Grants | `POST /api/grants`, `DELETE /api/grants/{id}` |
 | Applications, plugins | Every write under `/api/applications` and `/api/plugins`, so also looking for new plugins (a request that Kontor passes on to a plugin, `/api/plugins/{id}/proxy/…`, is not one of them) |
-| A project's setup command | The field `setupCommand` of `POST /api/projects` and `PATCH /api/projects/{id}`; the other fields stay open |
+| A project's setup and check command | The fields `setupCommand` and `checkCommand` of `POST /api/projects` and `PATCH /api/projects/{id}`; the other fields stay open |
 | Update and restart | The `POST` routes under `/api/update`, `POST /api/admin/restart` |
 | Users | `GET /api/users`, `PATCH /api/users/{id}` |
 
@@ -214,6 +214,17 @@ repository that runs other people's code.
 **Which host is asked.** A task's pull request address can be changed through the API, and
 `gh` sends `GH_ENTERPRISE_TOKEN` to any host that isn't GitHub's own. So Kontor asks only
 github.com or the host of the repository's `origin`, and shows no pull request otherwise.
+
+### The project check
+
+A project's *Check command* runs as `sh -c` under your user account, without a sandbox and without a
+permission prompt, each time an implementation ends. It usually runs tests, so it runs **code the agent
+just wrote**: an agent that may only edit files gets it executed that way. Kontor's own variables are
+removed from its environment, but the command can read whatever your account can read. Set one only
+for projects where you would run the tests of an agent's branch yourself.
+
+Like the setup command, only [an admin](#the-admin-role) can set it, and no MCP tool can. Its output goes into the prompt of the
+next agent, marked as untrusted data.
 
 ### Attaching an application
 

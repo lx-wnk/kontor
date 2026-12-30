@@ -172,7 +172,17 @@ func provideOrchestrator(
 		RemoveWorktreeFn: func(ctx context.Context, task *ent.Task, force bool) error {
 			return worktreeManager.RemoveWorktree(ctx, task.ID, force)
 		},
-		SetupWorktreeFn:       makeSetupWorktreeFn(projectRepo),
+		SetupWorktreeFn: makeSetupWorktreeFn(projectRepo),
+		CheckCommandFn: func(ctx context.Context, projectID string) (string, error) {
+			proj, err := projectRepo.GetByID(ctx, projectID)
+			if ent.IsNotFound(err) {
+				return "", nil
+			}
+			if err != nil || proj.CheckCommand == nil {
+				return "", err
+			}
+			return *proj.CheckCommand, nil
+		},
 		CheckpointerStartFn:   checkpointerStart,
 		CheckpointerStopFn:    checkpointerStop,
 		UnpushedWorkFn:        worktreeManager.UnpushedWork,

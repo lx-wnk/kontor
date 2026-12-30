@@ -186,11 +186,11 @@ func (o *PipelineOrchestrator) checkAndDo(ctx context.Context, task *ent.Task, e
 	return do(ctx, task, work)
 }
 
-// hasWriter reports whether an agent or the final push may still write to the
+// hasWriter reports whether an agent, the project check or the final push may still write to the
 // task's work. It asks for the process too: a cancelled run is ended in the
 // database before its agent is stopped.
 func (o *PipelineOrchestrator) hasWriter(ctx context.Context, taskID string) (bool, error) {
-	if _, pushing := o.finalizationInFlight.Load(taskID); pushing {
+	if _, busy := o.afterRunInFlight.Load(taskID); busy {
 		return true, nil
 	}
 	runs, err := o.stageRuns.ListForTask(ctx, taskID)

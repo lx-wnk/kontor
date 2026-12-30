@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import RefinementChat from '@/features/pipeline/components/RefinementChat.vue'
 
 // The message input must stay usable even when the run is approval-ready (the
-// "Create Task" bar is showing) so the user can keep adjusting open decisions.
+// approval bar is showing) so the user can keep adjusting open decisions.
 
 const sendMessageMock = vi.fn().mockResolvedValue(undefined)
 
@@ -24,7 +24,7 @@ vi.mock('@/features/pipeline/composables/useRefinementChat', () => ({
     ]),
     isStreaming: ref(false),
     error: ref(null),
-    approvalReady: ref(true), // ← approval-ready: Create Task bar visible
+    approvalReady: ref(true), // ← approval-ready: approval bar visible
     runStatus: ref('done'),
     syncStatus: vi.fn().mockResolvedValue(undefined),
     stop: vi.fn(),
@@ -55,12 +55,12 @@ describe('refinementChat — input availability while approval-ready', () => {
     })
   }
 
-  it('keeps the textarea enabled and lets the user send while the Create Task bar shows', async () => {
+  it('keeps the textarea enabled and lets the user send while the approval bar shows', async () => {
     const wrapper = mountWithTask()
     await flushPromises()
 
-    // Create Task bar is present (approval-ready).
-    expect(wrapper.text()).toContain('Create Task')
+    // approval bar is present (approval-ready).
+    expect(wrapper.text()).toContain('Approve specification')
 
     // Textarea is NOT disabled.
     const textarea = wrapper.find('textarea')

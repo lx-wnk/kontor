@@ -759,6 +759,7 @@ var (
 		{Name: "color", Type: field.TypeString, Nullable: true},
 		{Name: "default_spawner_id", Type: field.TypeString, Nullable: true},
 		{Name: "setup_command", Type: field.TypeString, Nullable: true},
+		{Name: "check_command", Type: field.TypeString, Nullable: true},
 		{Name: "vault_folder", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
@@ -1004,6 +1005,7 @@ var (
 		{Name: "status", Type: field.TypeString, Default: "pending"},
 		{Name: "iteration", Type: field.TypeInt, Default: 0},
 		{Name: "output", Type: field.TypeJSON, Nullable: true},
+		{Name: "check_result", Type: field.TypeJSON, Nullable: true},
 		{Name: "tokens_used", Type: field.TypeInt, Default: 0},
 		{Name: "cost_cents", Type: field.TypeInt, Default: 0},
 		{Name: "started_at", Type: field.TypeTime, Nullable: true},
@@ -1025,7 +1027,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "stage_runs_tasks_stage_runs",
-				Columns:    []*schema.Column{StageRunsColumns[20]},
+				Columns:    []*schema.Column{StageRunsColumns[21]},
 				RefColumns: []*schema.Column{TasksColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1044,17 +1046,17 @@ var (
 			{
 				Name:    "stagerun_task_id_stage_iteration",
 				Unique:  false,
-				Columns: []*schema.Column{StageRunsColumns[20], StageRunsColumns[1], StageRunsColumns[7]},
+				Columns: []*schema.Column{StageRunsColumns[21], StageRunsColumns[1], StageRunsColumns[7]},
 			},
 			{
 				Name:    "stagerun_task_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{StageRunsColumns[20], StageRunsColumns[19]},
+				Columns: []*schema.Column{StageRunsColumns[21], StageRunsColumns[20]},
 			},
 			{
 				Name:    "stagerun_task_id",
 				Unique:  true,
-				Columns: []*schema.Column{StageRunsColumns[20]},
+				Columns: []*schema.Column{StageRunsColumns[21]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "status = 'running'",
 				},

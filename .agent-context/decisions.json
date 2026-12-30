@@ -301,6 +301,15 @@
   },
   {
     "id": "ADR-0039",
+    "title": "Kontor runs a project's checks itself, between implementation and review",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Whether the tests pass was only ever the agent's own claim, and one run claimed it wrongly.",
+    "decision": "One optional command per project, run by the server after every implementation run and before the self-review. No new stage: the result belongs to the implementation run it judges, and that run stays running until it is known. A failure goes back to the agent under the limit of the review rounds; a command that cannot be started asks the user. Only an admin may set the command, as with setup_command.",
+    "consequences": "The command executes code the agent wrote, as the user and without a sandbox. The task holds its runner slot during the check. Work that a later stage still changes is not checked again."
+  },
+  {
+    "id": "ADR-0040",
     "title": "A task stores the URL and the Jira connection of its ticket",
     "status": "accepted",
     "date": "2026-12-30",

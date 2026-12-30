@@ -167,7 +167,7 @@ func (o *PipelineOrchestrator) reopenable(ctx context.Context, taskID string, ta
 
 // stillWorking reports whether an agent works on task, is about to, or its final push is under way.
 func (o *PipelineOrchestrator) stillWorking(task *ent.Task, runs []*ent.StageRun) bool {
-	if _, pushing := o.finalizationInFlight.Load(task.ID); pushing {
+	if _, busy := o.afterRunInFlight.Load(task.ID); busy {
 		return true
 	}
 	if IsTerminalStage(task.CurrentStage) {

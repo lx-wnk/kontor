@@ -134,6 +134,7 @@ type EnrichedTask struct {
 	// Computed fields — not stored in DB.
 	NeedsUser                   bool                 `json:"needsUser"`
 	LatestStageRunStatus        *string              `json:"latestStageRunStatus"`
+	CheckRunning                bool                 `json:"checkRunning"` // Kontor runs the project check, the agent is done
 	AutoRetryCount              *int                 `json:"autoRetryCount,omitempty"`
 	NextRetryAt                 *time.Time           `json:"nextRetryAt,omitempty"`
 	RefineStatus                *string              `json:"refineStatus,omitempty"`
@@ -434,6 +435,7 @@ func enrichOne(ctx context.Context, t *ent.Task, latest *ent.StageRun, pendingPe
 		TaskResponse:                ToTaskResponse(t),
 		NeedsUser:                   needsUser,
 		LatestStageRunStatus:        latestStatus,
+		CheckRunning:                latestStatus != nil && *latestStatus == "running" && latest.CheckResult != nil && latest.CheckResult.EndedAt == nil,
 		AutoRetryCount:              autoRetryCount,
 		NextRetryAt:                 nextRetryAt,
 		CurrentIteration:            currentIteration,
