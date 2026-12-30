@@ -11,6 +11,7 @@ The Task Pipeline subsystem (`server/internal/pipeline/`, `server/internal/api/t
 - `completion_detector.go` — converts a dead PID + session JSONL into a next/retry/fail decision. Strict per-stage schema validators (`ValidateStageOutput`) with injectable dependencies for tests.
 - `session_reader.go` — reads the last assistant turn from a session JSONL, extracts the `` ```json `` block, falls back to newest-by-mtime session discovery only for a run spawned before runs named their own session (see *Run Sessions*). Scans all known `CLAUDE_CONFIG_DIR` directories.
 - `session_manager.go` — lightweight wrapper for stage_run mutations; the core `IsPidAlive` check has been extracted to `proc.IsPidAlive` (see [ADR-0009](../docs/architecture/adr/0009-proc-leaf.md)).
+- `project_check.go` — runs the project's check command after an implementation, see *Project Check*.
 - `types.go` — `StageTransition` sealed interface (concrete types: `NextTransition`, `DoneTransition`, `FailTransition`, `WaitUserTransition`, `IterateTransition`, `OnHoldTransition`, `AsyncRunningTransition`, `RequeueTransition`, `RateLimitedTransition`), `StageContext` with injected side-effect callbacks.
 
 ## Orchestrator Collaborators (Dependencies Injected into PipelineOrchestrator)
@@ -73,6 +74,13 @@ A resumed `self_review` or `finalization` would judge the work it already saw, s
 ## Stage Timeout
 
 `stageTimeoutSeconds` (pipeline_config key, default 1800) is enforced by the orchestrator's tick loop in `progress_guards.go`. If a stage agent's PID is still alive after this many seconds, the orchestrator stops the agent (see *Stopping an Agent*) and applies a `fail` transition, freeing its runner slot. Set to `0` to disable. Written via `UPDATE pipeline_config SET value='3600' WHERE key='stageTimeoutSeconds'` (or INSERT if absent).
+
+## Project Check
+
+`project_check.go`: when an implementation run ends with a `next` transition and its project has a `check_command`, Kontor runs it off the tick loop and `afterProjectCheck` decides: passed → the original transition; failed → `next` to `implementation` (the new run's prompt carries the output, `withProjectCheck`), at `maxReviewCycles` failures in a row `wait_user`; could not run → `wait_user`. The result is `stage_runs.check_result` (`projectcheck.Result`).
+
+- The run stays `running` with a dead PID meanwhile. `afterRunInFlight` (shared with the final push) keeps the tick, `ProgressTask`, follow-ups and landing away from it; `stopAfterRunWork` ends it before a worktree cleanup or a checkpoint revert.
+- After a restart nothing is in flight, but `check_result` is set: `DecideRecovery` leaves such a run alone and the next tick runs the check again.
 
 ## Auto-Requeue (Self-Healing)
 

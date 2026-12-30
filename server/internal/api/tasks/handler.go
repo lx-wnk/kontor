@@ -22,6 +22,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
+	"github.com/lx-wnk/kontor/server/internal/projectcheck"
 	"github.com/lx-wnk/kontor/server/internal/sse"
 	"github.com/lx-wnk/kontor/server/internal/taskcontrol"
 	"github.com/lx-wnk/kontor/server/internal/validation"
@@ -1019,6 +1020,8 @@ type stageRunResponse struct {
 	StartedAt   *time.Time     `json:"startedAt"`
 	EndedAt     *time.Time     `json:"endedAt"`
 	LastGrantAt *time.Time     `json:"lastGrantAt"`
+	// CheckResult is what Kontor's own run of the project's check command gave.
+	CheckResult *projectcheck.Result `json:"checkResult"`
 }
 
 func toStageRunResponse(sr *ent.StageRun) stageRunResponse {
@@ -1037,6 +1040,7 @@ func toStageRunResponse(sr *ent.StageRun) stageRunResponse {
 		StartedAt:   sr.StartedAt,
 		EndedAt:     sr.EndedAt,
 		LastGrantAt: sr.LastGrantAt,
+		CheckResult: sr.CheckResult,
 	}
 }
 

@@ -124,6 +124,9 @@ type StageContext struct {
 	// OrchestratorOptions.ResolveAdditionalDirs; nil means no extra dirs.
 	AdditionalDirs []string
 
+	// CheckCommand is what Kontor runs itself after the implementation, "" for none.
+	CheckCommand string
+
 	// ResolveSpawner returns the effective DB spawner row for the current task
 	// (task → project → claude-default). Stage handlers invoke this right
 	// before the native Claude spawn so the resulting ent.Spawner can be
@@ -338,6 +341,10 @@ type OrchestratorOptions struct {
 	// projectID may be nil for tasks without a project. Errors are logged as warnings;
 	// they do NOT fail the task (soft-failure policy).
 	SetupWorktreeFn func(ctx context.Context, projectID *string, worktreePath string) error
+
+	// CheckCommandFn returns the command Kontor runs itself after an implementation
+	// run of the project, "" for none. Nil means that no project has one.
+	CheckCommandFn func(ctx context.Context, projectID string) (string, error)
 
 	// CheckpointerStartFn, when non-nil, starts the per-turn checkpoint watcher
 	// once a task's worktree becomes active (stage run promoted to "running").

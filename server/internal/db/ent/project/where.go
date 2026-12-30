@@ -95,6 +95,11 @@ func SetupCommand(v string) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldSetupCommand, v))
 }
 
+// CheckCommand applies equality check predicate on the "check_command" field. It's identical to CheckCommandEQ.
+func CheckCommand(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldCheckCommand, v))
+}
+
 // VaultFolder applies equality check predicate on the "vault_folder" field. It's identical to VaultFolderEQ.
 func VaultFolder(v string) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldVaultFolder, v))
@@ -538,6 +543,81 @@ func SetupCommandEqualFold(v string) predicate.Project {
 // SetupCommandContainsFold applies the ContainsFold predicate on the "setup_command" field.
 func SetupCommandContainsFold(v string) predicate.Project {
 	return predicate.Project(sql.FieldContainsFold(FieldSetupCommand, v))
+}
+
+// CheckCommandEQ applies the EQ predicate on the "check_command" field.
+func CheckCommandEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldCheckCommand, v))
+}
+
+// CheckCommandNEQ applies the NEQ predicate on the "check_command" field.
+func CheckCommandNEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldNEQ(FieldCheckCommand, v))
+}
+
+// CheckCommandIn applies the In predicate on the "check_command" field.
+func CheckCommandIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldIn(FieldCheckCommand, vs...))
+}
+
+// CheckCommandNotIn applies the NotIn predicate on the "check_command" field.
+func CheckCommandNotIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldNotIn(FieldCheckCommand, vs...))
+}
+
+// CheckCommandGT applies the GT predicate on the "check_command" field.
+func CheckCommandGT(v string) predicate.Project {
+	return predicate.Project(sql.FieldGT(FieldCheckCommand, v))
+}
+
+// CheckCommandGTE applies the GTE predicate on the "check_command" field.
+func CheckCommandGTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldGTE(FieldCheckCommand, v))
+}
+
+// CheckCommandLT applies the LT predicate on the "check_command" field.
+func CheckCommandLT(v string) predicate.Project {
+	return predicate.Project(sql.FieldLT(FieldCheckCommand, v))
+}
+
+// CheckCommandLTE applies the LTE predicate on the "check_command" field.
+func CheckCommandLTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldLTE(FieldCheckCommand, v))
+}
+
+// CheckCommandContains applies the Contains predicate on the "check_command" field.
+func CheckCommandContains(v string) predicate.Project {
+	return predicate.Project(sql.FieldContains(FieldCheckCommand, v))
+}
+
+// CheckCommandHasPrefix applies the HasPrefix predicate on the "check_command" field.
+func CheckCommandHasPrefix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasPrefix(FieldCheckCommand, v))
+}
+
+// CheckCommandHasSuffix applies the HasSuffix predicate on the "check_command" field.
+func CheckCommandHasSuffix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasSuffix(FieldCheckCommand, v))
+}
+
+// CheckCommandIsNil applies the IsNil predicate on the "check_command" field.
+func CheckCommandIsNil() predicate.Project {
+	return predicate.Project(sql.FieldIsNull(FieldCheckCommand))
+}
+
+// CheckCommandNotNil applies the NotNil predicate on the "check_command" field.
+func CheckCommandNotNil() predicate.Project {
+	return predicate.Project(sql.FieldNotNull(FieldCheckCommand))
+}
+
+// CheckCommandEqualFold applies the EqualFold predicate on the "check_command" field.
+func CheckCommandEqualFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldEqualFold(FieldCheckCommand, v))
+}
+
+// CheckCommandContainsFold applies the ContainsFold predicate on the "check_command" field.
+func CheckCommandContainsFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldContainsFold(FieldCheckCommand, v))
 }
 
 // VaultFolderEQ applies the EQ predicate on the "vault_folder" field.

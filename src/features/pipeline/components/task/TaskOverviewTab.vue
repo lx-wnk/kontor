@@ -3,6 +3,7 @@ import type { PipelineStage } from '@/types'
 import { computed } from 'vue'
 import AppChip from '@/components/ui/AppChip.vue'
 import { AgentChatStream } from '@/features/agents'
+import ProjectCheckResult from '@/features/pipeline/components/ProjectCheckResult.vue'
 import RefineStatusPanel from '@/features/pipeline/components/RefineStatusPanel.vue'
 import StageOutputView from '@/features/pipeline/components/StageOutputView.vue'
 import TaskSection from '@/features/pipeline/components/task/TaskSection.vue'
@@ -12,8 +13,14 @@ import { STAGE_LABELS } from '@/utils/stageLabels'
 import { runStatusLabel, runStatusTone } from '@/utils/statusColors'
 
 const task = useInjectedTask()
-const { latestStageRun, latestRunError, latestRunAgentMessage, sessionAgentText, sessionAgentTextLoading, pipelineAgent } = useInjectedTaskDetails()
+const { stageRuns, latestStageRun, latestRunError, latestRunAgentMessage, sessionAgentText, sessionAgentTextLoading, pipelineAgent } = useInjectedTaskDetails()
 const { spec, plan, lastReply, phases } = useInjectedTaskConcept()
+
+// Only of the newest implementation: an older result says nothing about the work as it is now.
+const checkedRun = computed(() => {
+  const run = stageRuns.value.filter(r => r.stage === 'implementation').at(-1)
+  return run?.checkResult ? run : null
+})
 
 // A run that has nothing to show yet only repeats the bar below. The run of a backlog task waits for its refinement.
 const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
@@ -91,7 +98,7 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
           <pre v-else class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[400px] overflow-y-auto text-fg-mute leading-relaxed">{{ sessionAgentText }}</pre>
         </div>
 
-        <div v-else-if="latestStageRun.status === 'running'" class="mt-2 text-[0.6875rem] text-fg-mute animate-pulse">
+        <div v-else-if="latestStageRun.status === 'running' && !task.checkRunning" class="mt-2 text-[0.6875rem] text-fg-mute animate-pulse">
           Agent is running…
         </div>
 
@@ -103,6 +110,8 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
         </details>
       </template>
     </div>
+
+    <ProjectCheckResult v-if="checkedRun" :run="checkedRun" class="rounded-md border border-line bg-app px-3.5 py-3" />
 
     <div>
       <TaskSection v-if="task.description" :key="`request-${task.id}`" title="What was asked" open class="first:border-t-0">

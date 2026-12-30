@@ -154,7 +154,7 @@ func (o *PipelineOrchestrator) stopRun(ctx context.Context, run *ent.StageRun) {
 		slog.Warn("orchestrator: stopping the agent failed", "taskID", run.TaskID, "runID", run.ID, "pid", stageRunPid(run), "err", err)
 	}
 	if spawn, ok := o.httpSpawns.Load(run.ID); ok {
-		spawn.(*httpSpawn).stop()
+		spawn.(*backgroundWork).stop()
 	}
 	o.bookStoppedRun(ctx, run)
 }
@@ -170,13 +170,14 @@ func (o *PipelineOrchestrator) bookStoppedRun(ctx context.Context, run *ent.Stag
 	}
 }
 
-// httpSpawn is an in-flight HTTP/ACP adapter call.
-type httpSpawn struct {
+// backgroundWork is what a goroutine still does for a run: an HTTP/ACP adapter
+// call, the project check or the final push.
+type backgroundWork struct {
 	cancel context.CancelFunc
-	done   chan struct{} // closed when the call has returned
+	done   chan struct{} // closed when it has ended
 }
 
-func (s *httpSpawn) stop() {
+func (s *backgroundWork) stop() {
 	s.cancel()
 	select {
 	case <-s.done:

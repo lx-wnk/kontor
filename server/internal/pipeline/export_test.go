@@ -26,7 +26,7 @@ func (o *PipelineOrchestrator) DecideCompletedTransitionForTest(
 
 // FinalizationPushInFlightForTest reports whether taskID has a finalization push running.
 func (o *PipelineOrchestrator) FinalizationPushInFlightForTest(taskID string) bool {
-	_, ok := o.finalizationInFlight.Load(taskID)
+	_, ok := o.afterRunInFlight.Load(taskID)
 	return ok
 }
 
@@ -211,3 +211,6 @@ func (o *PipelineOrchestrator) FollowPullRequestsForTest(ctx context.Context) {
 }
 
 const MaxPRRoundsForTest = maxPRRounds
+
+// RunProjectCheckForTest exposes runProjectCheck for testing.
+var RunProjectCheckForTest = runProjectCheck

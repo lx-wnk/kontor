@@ -189,6 +189,18 @@ repository that runs other people's code.
 `gh` sends `GH_ENTERPRISE_TOKEN` to any host that isn't GitHub's own. So Kontor asks only
 github.com or the host of the repository's `origin`, and shows no pull request otherwise.
 
+### The project check
+
+A project's *Check command* runs as `sh -c` under your user account, without a sandbox and without a
+permission prompt, each time an implementation ends. It usually runs tests, so it runs **code the agent
+just wrote**: an agent that may only edit files gets it executed that way. Kontor's own variables are
+removed from its environment, but the command can read whatever your account can read. Set one only
+for projects where you would run the tests of an agent's branch yourself.
+
+Like the setup command, it can only be set while no login is configured; with a login `POST` and
+`PATCH /api/projects` answer 403, and no MCP tool can set it. Its output goes into the prompt of the
+next agent, marked as untrusted data.
+
 ## Capabilities and the permission gate
 
 A **capability** is a named permission coarser than a raw tool name — `Bash`,

@@ -144,10 +144,11 @@ type PipelineOrchestrator struct {
 	// F-PERF-008: dedupe inflight tryAttachSessionID goroutines.
 	// Key: stageRunID string; Value: struct{} (presence = goroutine in flight).
 	attachInFlight sync.Map
-	httpSpawns     sync.Map // stage run id → *httpSpawn
+	httpSpawns     sync.Map // stage run id → *backgroundWork
 
-	// finalizationInFlight maps taskID to the context.CancelFunc of its running finalization push.
-	finalizationInFlight sync.Map
+	// afterRunInFlight maps taskID to the *backgroundWork that follows its ended
+	// agent: the project check or the final push. The run is still "running" then.
+	afterRunInFlight sync.Map
 
 	worktreeLocks sync.Map // map[taskID string]*sync.Mutex, see lockWorktree
 	// prReadFailures counts per task ID; only the pull request follower touches it.
@@ -357,6 +358,8 @@ func (o *PipelineOrchestrator) run(ctx context.Context) error {
 	for {
 		select {
 		case <-ctx.Done():
+			// The check's processes would outlive the server otherwise.
+			o.afterRunInFlight.Range(func(_, work any) bool { work.(*backgroundWork).stop(); return true })
 			return nil
 		case <-ticker.C:
 			if err := o.tick(ctx); err != nil {
@@ -833,7 +836,7 @@ func (o *PipelineOrchestrator) finalizeCompletedAsyncRuns(ctx context.Context, a
 			o.reapTerminatedTask(ctx, task.ID)
 			continue
 		}
-		if _, pushing := o.finalizationInFlight.Load(task.ID); pushing {
+		if _, busy := o.afterRunInFlight.Load(task.ID); busy {
 			continue
 		}
 		cwd := workDir(task)
@@ -864,6 +867,17 @@ func (o *PipelineOrchestrator) finalizeCompletedAsyncRuns(ctx context.Context, a
 				continue
 			}
 			transition := o.decideCompletedTransition(ctx, task, fresh, result.Output)
+			if checksWork(fresh, transition) {
+				command, err := o.checkCommand(ctx, task)
+				if err != nil {
+					slog.Error("orchestrator: reading the project's check command failed, trying again", "taskID", task.ID, "err", err)
+					continue
+				}
+				if command != "" {
+					o.startProjectCheck(ctx, task, fresh, command, transition, result.Output)
+					continue
+				}
+			}
 			if _, err := o.applyTransition(ctx, task, fresh, transition); err != nil {
 				slog.Error("finalizeCompletedAsyncRuns.applyTransition.completed", "err", err)
 			}
@@ -1033,7 +1047,7 @@ func (o *PipelineOrchestrator) NotifyTaskTerminated(ctx context.Context, taskID,
 	// A client that hangs up must not leave the agent running or the cascade half done.
 	ctx = context.WithoutCancel(ctx)
 	o.taskLocks.Delete(taskID)
-	o.cancelFinalizationPush(taskID)
+	o.cancelAfterRunWork(taskID)
 	o.cancelOpenStageRuns(ctx, taskID)
 	if task, err := o.opts.TaskRepo.GetByID(ctx, taskID); err == nil {
 		o.cleanupTerminalWorktree(ctx, task)
@@ -1058,7 +1072,7 @@ func (o *PipelineOrchestrator) StopTask(ctx context.Context, taskID string) erro
 		}
 	}
 	o.taskLocks.Delete(taskID)
-	o.cancelFinalizationPush(taskID)
+	o.cancelAfterRunWork(taskID)
 	o.cancelOpenStageRuns(ctx, taskID)
 	o.cleanupTerminalWorktree(ctx, task)
 	return nil
@@ -1100,6 +1114,7 @@ func (o *PipelineOrchestrator) cancelOpenStageRuns(ctx context.Context, taskID s
 	for _, run := range runs {
 		o.stopRun(ctx, run)
 	}
+	o.stopAfterRunWork(taskID)
 	return true
 }
 
@@ -1324,11 +1339,16 @@ func (o *PipelineOrchestrator) KillRunningStage(ctx context.Context, taskID stri
 	if run.Status != "running" && run.Status != "awaiting_user" {
 		return nil
 	}
-	if !ownsProcess(run) {
+	if o.stopAfterRunWork(taskID) {
+		// It may have ended by itself before it could be stopped.
+		if run, err = o.stageRuns.GetByID(ctx, run.ID); err != nil || run.Status != "running" {
+			return err
+		}
+	} else if !ownsProcess(run) {
 		return nil
 	}
 	if err := stopAgent(run); err != nil {
-		return fmt.Errorf("KillRunningStage: kill pid %d: %w", *run.Pid, err)
+		return fmt.Errorf("KillRunningStage: kill pid %d: %w", stageRunPid(run), err)
 	}
 	o.bookStoppedRun(ctx, run)
 	_, err = o.applyTransition(ctx, task, run, FailTransition{Reason: "killed for checkpoint revert"})

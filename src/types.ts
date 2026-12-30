@@ -184,6 +184,8 @@ export interface PipelineTask {
   // regardless of what currentStage is.
   needsUser?: boolean
   latestStageRunStatus?: StageRunStatus | null
+  /** The agent is done and Kontor runs the project's check command. */
+  checkRunning?: boolean
   autoRetryCount?: number | null
   nextRetryAt?: string | null
   refineStatus?: 'none' | 'refining' | 'draft_ready' | 'failed' | null
@@ -273,6 +275,18 @@ export interface StageRun {
   // responding user does not get the agent killed at the 4h timeout.
   // Null until at least one permission has been resolved on this run.
   lastGrantAt: string | null
+  /** What Kontor's own run of the project's check command gave; null when there was none. */
+  checkResult?: ProjectCheck | null
+}
+
+/** Hand-kept parity with Go `projectcheck.Result`. */
+export interface ProjectCheck {
+  status: 'running' | 'passed' | 'failed' | 'error'
+  command: string
+  detail?: string
+  output?: string
+  startedAt: string
+  endedAt: string | null
 }
 
 export interface TaskPermission {
@@ -362,6 +376,7 @@ export interface Project {
   color?: string
   defaultSpawnerId?: string | null
   setupCommand?: string | null
+  checkCommand?: string | null
   vaultFolder?: string | null
   folderCount?: number
   folders?: ProjectFolder[]

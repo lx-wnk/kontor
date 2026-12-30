@@ -12,6 +12,10 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ## [0.5.0] - unreleased
 
+### Added
+
+- **Kontor runs a project's checks itself.** Give a project a *Check command*, such as `pnpm lint && pnpm test`, under Settings › Agents › Projects. Kontor runs it after every implementation instead of taking the agent's word for it, and the task shows the result with the command's output. The review starts only once it passes; a failed check goes back to the agent with its output, and after three failed attempts the task asks you. See [Project check](docs/guides/configuration.md#project-check).
+
 ## [Unreleased]
 
 **Before you update from 0.3.0 or an earlier release candidate:** schedules that ran once and then stayed silent start running again and use tokens, so disable the ones you no longer want. Budgets you set now really stop a task. If you copied `.env.dist` to `.env`, Kontor switches to the database in your home directory; the log names the old one. *Needs you* lists old failed and held tasks once. Costs and token figures drop, because they were counted too high.

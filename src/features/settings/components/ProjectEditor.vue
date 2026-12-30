@@ -71,6 +71,7 @@ async function load() {
         color: p.color ?? '',
         defaultSpawnerId: p.defaultSpawnerId ?? '',
         setupCommand: p.setupCommand ?? '',
+        checkCommand: p.checkCommand ?? '',
         vaultFolder: p.vaultFolder ?? '',
       },
       folders: folders.map(f => ({ id: f.id, path: f.path, label: f.label ?? '', isDefault: f.isDefault })),
@@ -276,6 +277,11 @@ onMounted(load)
             <label class="k-field__label" for="proj-setup">Setup command</label>
             <input id="proj-setup" v-model="draft.form.setupCommand" class="k-input k-input--mono" placeholder="pnpm install" aria-describedby="proj-setup-hint">
             <span id="proj-setup-hint" class="k-field__hint">Runs once in every new worktree. Empty: nothing runs.</span>
+          </div>
+          <div class="k-field">
+            <label class="k-field__label" for="proj-check">Check command</label>
+            <input id="proj-check" v-model="draft.form.checkCommand" class="k-input k-input--mono" data-testid="proj-check" placeholder="pnpm lint && pnpm test" aria-describedby="proj-check-hint">
+            <span id="proj-check-hint" class="k-field__hint">Kontor runs it itself after every implementation, in the task's folder. The review starts only once it passes; what it printed goes back to the agent. Empty: the agent's word counts.</span>
           </div>
           <div class="k-field">
             <label class="k-field__label" for="proj-vault-folder">Vault folder</label>

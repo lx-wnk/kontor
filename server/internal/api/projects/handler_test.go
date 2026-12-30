@@ -46,7 +46,7 @@ func withJWT(t *testing.T, req *http.Request, _ bool) *http.Request {
 // seedProject inserts a project directly via the repo and returns its id.
 func seedProject(t *testing.T, h *Handler) string {
 	t.Helper()
-	p, err := h.projects.Create(context.Background(), "Proj", "proj", nil, nil, nil, nil, nil)
+	p, err := h.projects.Create(context.Background(), "Proj", "proj", nil, nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("seed project: %v", err)
 	}
@@ -121,6 +121,34 @@ func TestCreate_JWTSetupCommand_Forbidden(t *testing.T) {
 	authedRouter(h).ServeHTTP(rr, req)
 	if rr.Code != http.StatusForbidden {
 		t.Fatalf("non-admin create setupCommand: got %d, want 403, body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestCheckCommand_OnlyWithoutLogin(t *testing.T) {
+	for _, bypass := range []bool{false, true} {
+		h := newTestHandler(t, bypass)
+		id := seedProject(t, h)
+		var router http.Handler = authedRouter(h)
+		if bypass {
+			r := chi.NewRouter()
+			h.Mount(r)
+			router = r
+		}
+		for _, call := range []struct{ method, path, body string }{
+			{"PATCH", "/api/projects/" + id, `{"checkCommand":"make test"}`},
+			{"POST", "/api/projects", `{"name":"P","slug":"p","checkCommand":"make test"}`},
+		} {
+			req := httptest.NewRequest(call.method, call.path, bytes.NewBufferString(call.body))
+			req.Header.Set("Content-Type", "application/json")
+			if !bypass {
+				req = withJWT(t, req, true)
+			}
+			rr := httptest.NewRecorder()
+			router.ServeHTTP(rr, req)
+			if bypass != strings.Contains(rr.Body.String(), `"checkCommand":"make test"`) || !bypass && rr.Code != http.StatusForbidden {
+				t.Fatalf("%s bypass=%v: got %d, body=%s", call.method, bypass, rr.Code, rr.Body.String())
+			}
+		}
 	}
 }
 

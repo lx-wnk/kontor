@@ -268,6 +268,32 @@ OpenAI SSE stream.
 > A native `anthropic` adapter exists separately because the Anthropic Messages API is **not**
 > OpenAI-compatible. Aggregators almost always are, so they need no dedicated adapter.
 
+## Project check
+
+An agent may report that all tests pass when they do not. With a **Check command** under
+**Settings → Agents → Projects → General** (`pnpm lint && pnpm test`, for example), Kontor runs the
+project's checks itself after every implementation run, also after a review or a follow-up sent the
+task back. Without one, nothing changes.
+
+- The command runs as `sh -c` in the task's worktree, or in the task's folder if it has none.
+- **It passes** (exit code 0): the task goes on to the self-review. Later stages and the pull request
+  Kontor opens say that it passed.
+- **It fails:** the task goes back to the implementation agent with the exit code and the end of the
+  output. After as many failed attempts in a row as review rounds are allowed (`maxReviewCycles`, 3 by default),
+  the task waits for you.
+- **It cannot be run** (exit code 126 or 127, or the folder is missing): the task waits for you, because
+  no agent can fix that.
+
+The time limit is the one of a stage (`stageTimeoutSeconds`); a check that reaches it counts as failed.
+The task keeps its runner slot while the check runs. Cancelling the task stops the check, and after a
+restart Kontor starts it again. The last 16 KB of the output are stored with the run, with known kinds
+of secrets masked, and shown in the task's *Overview* and *Stages* tabs.
+
+The command gets the environment variables a stage agent gets, such as `PATH` and `HOME`, without any
+`KONTOR_…` or `DASHBOARD_…` variable. Files it leaves behind that git does not ignore count as
+uncommitted work. What the command may do is described under
+[Security](security.md#the-project-check).
+
 ## Pipeline stage configuration
 
 Per-stage engine (spawner) and model are stored in the `pipeline_config` table and
