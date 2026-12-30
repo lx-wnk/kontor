@@ -17,6 +17,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskdependency"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
+	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 )
 
 // TaskUpdate is the builder for updating Task entities.
@@ -477,6 +478,18 @@ func (_u *TaskUpdate) ClearTicketConnectionID() *TaskUpdate {
 	return _u
 }
 
+// SetTicketReport sets the "ticket_report" field.
+func (_u *TaskUpdate) SetTicketReport(v *tickets.Report) *TaskUpdate {
+	_u.mutation.SetTicketReport(v)
+	return _u
+}
+
+// ClearTicketReport clears the value of the "ticket_report" field.
+func (_u *TaskUpdate) ClearTicketReport() *TaskUpdate {
+	_u.mutation.ClearTicketReport()
+	return _u
+}
+
 // SetRank sets the "rank" field.
 func (_u *TaskUpdate) SetRank(v float64) *TaskUpdate {
 	_u.mutation.ResetRank()
@@ -852,6 +865,12 @@ func (_u *TaskUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.TicketConnectionIDCleared() {
 		_spec.ClearField(task.FieldTicketConnectionID, field.TypeString)
+	}
+	if value, ok := _u.mutation.TicketReport(); ok {
+		_spec.SetField(task.FieldTicketReport, field.TypeJSON, value)
+	}
+	if _u.mutation.TicketReportCleared() {
+		_spec.ClearField(task.FieldTicketReport, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.Rank(); ok {
 		_spec.SetField(task.FieldRank, field.TypeFloat64, value)
@@ -1510,6 +1529,18 @@ func (_u *TaskUpdateOne) ClearTicketConnectionID() *TaskUpdateOne {
 	return _u
 }
 
+// SetTicketReport sets the "ticket_report" field.
+func (_u *TaskUpdateOne) SetTicketReport(v *tickets.Report) *TaskUpdateOne {
+	_u.mutation.SetTicketReport(v)
+	return _u
+}
+
+// ClearTicketReport clears the value of the "ticket_report" field.
+func (_u *TaskUpdateOne) ClearTicketReport() *TaskUpdateOne {
+	_u.mutation.ClearTicketReport()
+	return _u
+}
+
 // SetRank sets the "rank" field.
 func (_u *TaskUpdateOne) SetRank(v float64) *TaskUpdateOne {
 	_u.mutation.ResetRank()
@@ -1915,6 +1946,12 @@ func (_u *TaskUpdateOne) sqlSave(ctx context.Context) (_node *Task, err error) {
 	}
 	if _u.mutation.TicketConnectionIDCleared() {
 		_spec.ClearField(task.FieldTicketConnectionID, field.TypeString)
+	}
+	if value, ok := _u.mutation.TicketReport(); ok {
+		_spec.SetField(task.FieldTicketReport, field.TypeJSON, value)
+	}
+	if _u.mutation.TicketReportCleared() {
+		_spec.ClearField(task.FieldTicketReport, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.Rank(); ok {
 		_spec.SetField(task.FieldRank, field.TypeFloat64, value)

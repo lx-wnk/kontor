@@ -102,7 +102,7 @@ func handlerWithTracker(t *testing.T, tr tracker.Tracker) *trackerapi.Handler {
 func doRequest(t *testing.T, h *trackerapi.Handler, method, path string, body any) *httptest.ResponseRecorder {
 	t.Helper()
 	r := chi.NewRouter()
-	h.Mount(r)
+	h.Mount(r, r)
 	var buf bytes.Buffer
 	if body != nil {
 		_ = json.NewEncoder(&buf).Encode(body)

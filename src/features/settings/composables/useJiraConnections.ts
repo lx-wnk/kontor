@@ -5,6 +5,9 @@ export interface JiraConnection {
   baseUrl: string
   email: string
   allowedProjects: string[]
+  /** The statuses a ticket gets when Kontor starts and after the merge; empty: the only one that fits. */
+  startStatus: string
+  doneStatus: string
 }
 
 /** An empty token keeps the stored one. */

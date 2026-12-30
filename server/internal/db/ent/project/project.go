@@ -30,6 +30,8 @@ const (
 	FieldCheckCommand = "check_command"
 	// FieldVaultFolder holds the string denoting the vault_folder field in the database.
 	FieldVaultFolder = "vault_folder"
+	// FieldTicketUpdates holds the string denoting the ticket_updates field in the database.
+	FieldTicketUpdates = "ticket_updates"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
@@ -58,6 +60,7 @@ var Columns = []string{
 	FieldSetupCommand,
 	FieldCheckCommand,
 	FieldVaultFolder,
+	FieldTicketUpdates,
 	FieldCreatedAt,
 	FieldUpdatedAt,
 }
@@ -73,6 +76,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultTicketUpdates holds the default value on creation for the "ticket_updates" field.
+	DefaultTicketUpdates string
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -127,6 +132,11 @@ func ByCheckCommand(opts ...sql.OrderTermOption) OrderOption {
 // ByVaultFolder orders the results by the vault_folder field.
 func ByVaultFolder(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVaultFolder, opts...).ToFunc()
+}
+
+// ByTicketUpdates orders the results by the ticket_updates field.
+func ByTicketUpdates(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTicketUpdates, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

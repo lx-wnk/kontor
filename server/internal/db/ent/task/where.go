@@ -1645,6 +1645,16 @@ func TicketConnectionIDContainsFold(v string) predicate.Task {
 	return predicate.Task(sql.FieldContainsFold(FieldTicketConnectionID, v))
 }
 
+// TicketReportIsNil applies the IsNil predicate on the "ticket_report" field.
+func TicketReportIsNil() predicate.Task {
+	return predicate.Task(sql.FieldIsNull(FieldTicketReport))
+}
+
+// TicketReportNotNil applies the NotNil predicate on the "ticket_report" field.
+func TicketReportNotNil() predicate.Task {
+	return predicate.Task(sql.FieldNotNull(FieldTicketReport))
+}
+
 // RankEQ applies the EQ predicate on the "rank" field.
 func RankEQ(v float64) predicate.Task {
 	return predicate.Task(sql.FieldEQ(FieldRank, v))

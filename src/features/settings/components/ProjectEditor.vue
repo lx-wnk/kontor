@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DraftFolder, ProjectDraft } from '../projectDrafts'
-import type { Project } from '@/types'
+import type { Project, TicketUpdates } from '@/types'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import ChooseFolders from '@/components/ChooseFolders.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -49,6 +49,11 @@ const spawnerOptions = computed(() => [
   { value: '', label: 'Kontor\'s default' },
   ...spawners.value.map(s => ({ value: s.id, label: s.name })),
 ])
+const TICKET_UPDATE_OPTIONS: { value: TicketUpdates, label: string }[] = [
+  { value: '', label: 'Write nothing' },
+  { value: 'comments', label: 'Comment the pull request and the merge' },
+  { value: 'full', label: 'Comment, and change the status' },
+]
 
 async function load() {
   const kept = projectDrafts[props.project.id]
@@ -73,6 +78,7 @@ async function load() {
         setupCommand: p.setupCommand ?? '',
         checkCommand: p.checkCommand ?? '',
         vaultFolder: p.vaultFolder ?? '',
+        ticketUpdates: p.ticketUpdates ?? '',
       },
       folders: folders.map(f => ({ id: f.id, path: f.path, label: f.label ?? '', isDefault: f.isDefault })),
       stages: { stageModels: pipeline.config.value.stageModels, stageSpawners: pipeline.config.value.stageSpawners },
@@ -282,6 +288,11 @@ onMounted(load)
             <label class="k-field__label" for="proj-check">Check command</label>
             <input id="proj-check" v-model="draft.form.checkCommand" class="k-input k-input--mono" data-testid="proj-check" placeholder="pnpm lint && pnpm test" aria-describedby="proj-check-hint">
             <span id="proj-check-hint" class="k-field__hint">Kontor runs it itself after every implementation, in the task's folder. The review starts only once it passes; what it printed goes back to the agent. Empty: the agent's word counts.</span>
+          </div>
+          <div class="k-field">
+            <label class="k-field__label" for="proj-tickets">Tickets</label>
+            <AppSelect id="proj-tickets" v-model="draft.form.ticketUpdates" :options="TICKET_UPDATE_OPTIONS" class="w-full" />
+            <span class="k-field__hint">What Kontor writes into the Jira ticket or GitHub issue a task is linked to, for work that starts from now on. With the status, a ticket is in progress once the work begins and finished after the merge, when no other task for it is open.</span>
           </div>
           <div class="k-field">
             <label class="k-field__label" for="proj-vault-folder">Vault folder</label>

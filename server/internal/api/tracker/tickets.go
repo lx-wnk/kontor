@@ -151,3 +151,27 @@ func (h *Handler) linkTask(w http.ResponseWriter, r *http.Request) error {
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
+
+// TicketWriter returns what writes into t's ticket, if t's project may use the
+// connection. Its errors are sentences for the user.
+func (h *Handler) TicketWriter(ctx context.Context, t *ent.Task) (tracker.TicketWriter, error) {
+	if !tracker.IsJiraRef(t.TicketURL) {
+		cfg, err := h.loadConfig(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if cfg.GitHubToken == "" {
+			return nil, errors.New("configure the GitHub token in Settings › Integrations › Tracker")
+		}
+		return tracker.NewGitHubClient(cfg.GitHubToken, "", h.httpCli).Ticket(t.TicketURL)
+	}
+	all, err := h.jira.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := tracker.PickJira(t.TicketURL, all, t.ProjectID, t.TicketConnectionID)
+	if err != nil {
+		return nil, err
+	}
+	return conn.Ticket(t.TicketURL, h.httpCli)
+}

@@ -143,6 +143,27 @@ func TestCheckCommand_OnlyAdmin(t *testing.T) {
 	}
 }
 
+func TestTicketUpdates_OnlyAdminAndKnownModes(t *testing.T) {
+	for _, tc := range []struct {
+		admin      bool
+		mode, want string
+		code       int
+	}{
+		{false, `"full"`, "ticketUpdates", http.StatusForbidden},
+		{true, `"everything"`, "must be", http.StatusBadRequest},
+		{true, `"full"`, `"ticketUpdates":"full"`, http.StatusOK},
+		{true, `null`, `"ticketUpdates":""`, http.StatusOK},
+	} {
+		h := newTestHandler(t, false)
+		req := httptest.NewRequest("PATCH", "/api/projects/"+seedProject(t, h), bytes.NewBufferString(`{"ticketUpdates":`+tc.mode+`}`))
+		rr := httptest.NewRecorder()
+		authedRouter(h).ServeHTTP(rr, withJWT(t, req, tc.admin))
+		if rr.Code != tc.code || !strings.Contains(rr.Body.String(), tc.want) {
+			t.Fatalf("%+v: got %d, body=%s", tc, rr.Code, rr.Body.String())
+		}
+	}
+}
+
 // stripSSEFrame strips the "data: " prefix and "\n\n" suffix added by Broadcaster.
 func stripSSEFrame(raw []byte) []byte {
 	raw = bytes.TrimPrefix(raw, []byte("data: "))

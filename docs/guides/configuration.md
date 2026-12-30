@@ -327,6 +327,32 @@ The command gets the environment variables a stage agent gets, such as `PATH` an
 uncommitted work. What the command may do is described under
 [Security](security.md#the-project-check).
 
+## Reporting back to tickets
+
+Kontor can keep the Jira ticket or GitHub issue a task is linked to up to date.
+Choose what it writes under **Settings → Agents → Projects → General → Tickets**:
+
+| Tickets | When the work begins | Pull request | Merge |
+| --- | --- | --- | --- |
+| Write nothing (default) | – | – | – |
+| Comment the pull request and the merge | – | Comment with the link | Comment |
+| Comment, and change the status | Jira: in progress, if nobody has started it yet | Comment with the link | Comment, then Jira: finished, GitHub: closed as completed |
+
+- A merge counts when the pull request is merged on GitHub or when you merge the task in Kontor. Work you
+  discard, a cancelled task or a pull request closed without a merge writes nothing more.
+- A ticket with several tasks is finished only after the last of them.
+- Only work that is under way while this is turned on is reported, so turning it on does not touch old tickets.
+- The comments are fixed sentences of Kontor. Nothing an agent wrote goes into the ticket.
+- **Jira statuses:** Kontor takes the status that fits if the ticket's workflow offers exactly one. If it offers
+  several, such as *Done* and *Won't do*, it changes nothing and says so on the task. Name the ones you want under
+  *Status when Kontor starts* and *Status after the merge* of the connection (**Settings → Integrations → Tracker**).
+  The second one can also be a step before the end, such as *QA*.
+
+Kontor looks once a minute, and asks GitHub about an open pull request every five minutes. If a ticket cannot be
+updated, the task's *Details* say why, and Kontor tries again, at the latest after an hour. It writes with the account of the
+Jira connection, within its project limits, or with the GitHub token of the tracker. The token needs the right to
+comment and to change issues (GitHub: *Issues: read and write*). Every write is in the audit log as `ticket_report`.
+
 ## Pipeline stage configuration
 
 Per-stage engine (spawner) and model are stored in the `pipeline_config` table and

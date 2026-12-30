@@ -29,6 +29,8 @@ type ProjectRepo interface {
 	ListByIDs(ctx context.Context, ids []string) ([]*ent.Project, error)
 	ListWithFolderCount(ctx context.Context) ([]ProjectWithCount, error)
 	Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder *string, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearVaultFolder bool) (*ent.Project, error)
+	// SetTicketUpdates takes one of the modes in package tickets.
+	SetTicketUpdates(ctx context.Context, id, mode string) (*ent.Project, error)
 	Delete(ctx context.Context, id string) error
 }
 
@@ -173,6 +175,14 @@ func (r *entProjectRepo) Update(ctx context.Context, id string, name, slug *stri
 	p, err := q.Save(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("project.Update: %w", err)
+	}
+	return p, nil
+}
+
+func (r *entProjectRepo) SetTicketUpdates(ctx context.Context, id, mode string) (*ent.Project, error) {
+	p, err := r.client.Project.UpdateOneID(id).SetTicketUpdates(mode).Save(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("project.SetTicketUpdates: %w", err)
 	}
 	return p, nil
 }

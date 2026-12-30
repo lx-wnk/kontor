@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { JiraChoice } from '@/composables/useTrackerImport'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import JiraChoices from '@/components/JiraChoices.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
@@ -16,6 +16,19 @@ const saving = ref(false)
 const choices = ref<JiraChoice[]>([])
 watch(reference, () => {
   choices.value = []
+})
+
+const reported = computed(() => {
+  const r = task.value?.ticket?.report
+  if (r?.closed)
+    return 'Kontor reported the merge and finished the ticket.'
+  if (r?.waiting)
+    return 'Kontor reported the merge. It finishes the ticket once no other task for it is open.'
+  if (r?.merged)
+    return 'Kontor reported the merge.'
+  if (r?.pullRequest)
+    return 'Kontor reported the pull request.'
+  return r?.started ? 'Kontor set the ticket in progress.' : ''
 })
 
 async function link(ticket: string, connectionId?: string): Promise<void> {
@@ -52,7 +65,13 @@ async function link(ticket: string, connectionId?: string): Promise<void> {
         Unlink
       </AppButton>
     </div>
-    <form v-else class="flex gap-2 items-stretch" @submit.prevent="link(reference.trim())">
+    <p v-if="task.ticket && reported" class="k-field__hint" data-testid="task-ticket-reported">
+      {{ reported }}
+    </p>
+    <p v-if="task.ticket?.report?.error" class="k-field__error" data-testid="task-ticket-error">
+      The ticket is not up to date. {{ task.ticket.report.error }} Kontor tries again within the hour.
+    </p>
+    <form v-if="!task.ticket" class="flex gap-2 items-stretch" @submit.prevent="link(reference.trim())">
       <AppInput
         :id="`task-ticket-${task.id}`"
         v-model="reference"

@@ -6,7 +6,7 @@ vi.mock('@/composables/useProjects', () => ({
   useProjects: () => ({ projects: { value: [{ id: 'p1', name: 'Website' }] } }),
 }))
 
-const WORK = { id: 'j1', name: 'Work', baseUrl: 'https://work.example', email: 'me@work.example', allowedProjects: ['p1', 'gone-project'] }
+const WORK = { id: 'j1', name: 'Work', baseUrl: 'https://work.example', email: 'me@work.example', allowedProjects: ['p1', 'gone-project'], startStatus: '', doneStatus: 'QA' }
 
 async function panel(list: unknown[], answer = () => new Response('{}')) {
   const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
@@ -31,10 +31,11 @@ describe('jiraConnections', () => {
     await w.get('#jira-url').setValue('https://work.example')
     await w.get('#jira-email').setValue('me@work.example')
     await w.get('#jira-token').setValue('secret')
+    await w.get('#jira-done').setValue('Done')
     await w.get('input[type="checkbox"]').setValue(true)
     await w.get('[data-testid="jira-form"]').trigger('submit')
     await flushPromises()
-    expect(writes()).toEqual([['POST', '/api/tracker/jira-connections', { name: 'Work', baseUrl: 'https://work.example', email: 'me@work.example', token: 'secret', allowedProjects: ['p1'] }]])
+    expect(writes()).toEqual([['POST', '/api/tracker/jira-connections', { name: 'Work', baseUrl: 'https://work.example', email: 'me@work.example', token: 'secret', allowedProjects: ['p1'], startStatus: '', doneStatus: 'Done' }]])
     expect(w.find('[data-testid="jira-form"]').exists()).toBe(false)
   })
 

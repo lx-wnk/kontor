@@ -2,7 +2,6 @@ package tracker
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -94,30 +93,6 @@ func (g *GitHubClient) FetchIssue(ctx context.Context, ref string) (Issue, error
 	if err != nil {
 		return Issue{}, err
 	}
-	u := fmt.Sprintf("%s/repos/%s/%s/issues/%d", g.apiBase(), owner, repo, num)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-	if err != nil {
-		return Issue{}, fmt.Errorf("%w: build request: %s", ErrTrackerUpstream, err)
-	}
-	req.Header.Set("Authorization", "Bearer "+g.token)
-	req.Header.Set("Accept", "application/vnd.github+json")
-
-	resp, err := g.client.Do(req)
-	if err != nil {
-		return Issue{}, fmt.Errorf("%w: %s", ErrTrackerUpstream, err)
-	}
-	defer resp.Body.Close()
-
-	switch resp.StatusCode {
-	case http.StatusUnauthorized, http.StatusForbidden:
-		return Issue{}, fmt.Errorf("%w: HTTP %d", ErrTrackerAuth, resp.StatusCode)
-	case http.StatusNotFound:
-		return Issue{}, ErrIssueNotFound
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return Issue{}, fmt.Errorf("%w: HTTP %d", ErrTrackerUpstream, resp.StatusCode)
-	}
-
 	var payload struct {
 		Title   string `json:"title"`
 		Body    string `json:"body"`
@@ -127,8 +102,8 @@ func (g *GitHubClient) FetchIssue(ctx context.Context, ref string) (Issue, error
 			Name string `json:"name"`
 		} `json:"labels"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
-		return Issue{}, fmt.Errorf("%w: decode: %s", ErrTrackerUpstream, err)
+	if err := g.do(ctx, http.MethodGet, fmt.Sprintf("repos/%s/%s/issues/%d", owner, repo, num), nil, &payload); err != nil {
+		return Issue{}, err
 	}
 	labels := make([]string, len(payload.Labels))
 	for i, l := range payload.Labels {

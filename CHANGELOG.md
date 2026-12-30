@@ -15,10 +15,12 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 ### Added
 
 - **Let the Kontor session set Kontor up for you.** Ask it for a page with your costs, a dark theme or a notification, and it changes the pages and tiles, the mode and palette, the three notification events or the token budgets of the usage bar. The change shows at once in every open window with an **Undo** button. **Settings › General › Session changes** lists the last 50 and undoes each one, also after a restart. Anything else, such as access, tokens, git and spawners, stays yours to change. A running Kontor session gets this after *End* and a new start. See [Changes by the Kontor session](docs/guides/configuration.md#changes-by-the-kontor-session).
+- **Tickets hear what became of them.** With *Tickets* under Settings › Agents › Projects, Kontor comments the pull request and the merge into the Jira ticket or GitHub issue a task is linked to. On request it also sets the status: in progress when the work begins, finished after the merge, once no other task for the ticket is open. It is off until you choose it, and only for work that starts after that. If Jira offers several fitting statuses, name yours in the Jira connection. See [Reporting back to tickets](docs/guides/configuration.md#reporting-back-to-tickets).
 - `GET /api/settings/changes`, `POST /api/settings/changes/{id}/undo` and the topic `settings` on `GET /api/stream`.
 
 ### Changed
 
+- With a login, only an admin can add, change or remove Jira connections and set the GitHub token of the tracker, because Kontor can now write to tickets with them. Listing connections and importing stay open to everyone.
 - The theme is still each browser's own choice until the Kontor session changes it. From then on that mode or palette applies to every browser, and picking another one in Settings changes it for all of them. Undoing the change gives each browser its own choice back.
 
 ## [0.5.0] - unreleased

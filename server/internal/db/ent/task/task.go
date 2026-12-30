@@ -64,6 +64,8 @@ const (
 	FieldTicketURL = "ticket_url"
 	// FieldTicketConnectionID holds the string denoting the ticket_connection_id field in the database.
 	FieldTicketConnectionID = "ticket_connection_id"
+	// FieldTicketReport holds the string denoting the ticket_report field in the database.
+	FieldTicketReport = "ticket_report"
 	// FieldRank holds the string denoting the rank field in the database.
 	FieldRank = "rank"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -138,6 +140,7 @@ var Columns = []string{
 	FieldApplications,
 	FieldTicketURL,
 	FieldTicketConnectionID,
+	FieldTicketReport,
 	FieldRank,
 	FieldCreatedAt,
 	FieldUpdatedAt,

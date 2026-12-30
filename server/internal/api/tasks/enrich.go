@@ -8,6 +8,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/rawrepo"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/proc"
 	"github.com/lx-wnk/kontor/server/internal/taskcontrol"
@@ -63,6 +64,8 @@ type TicketView struct {
 	Key          string `json:"key"`
 	URL          string `json:"url"`
 	ConnectionID string `json:"connectionId"`
+	// Report is what Kontor has written into it, nil while it writes nothing.
+	Report *tickets.Report `json:"report"`
 }
 
 // ToTaskResponse maps a stored task onto the wire shape src/types.ts declares as
@@ -116,7 +119,7 @@ func ToTaskResponse(t *ent.Task) TaskResponse {
 		resp.Outcome = &l.Kind
 	}
 	if t.TicketURL != "" {
-		resp.Ticket = &TicketView{Key: tracker.TicketKey(t.TicketURL), URL: t.TicketURL, ConnectionID: t.TicketConnectionID}
+		resp.Ticket = &TicketView{Key: tracker.TicketKey(t.TicketURL), URL: t.TicketURL, ConnectionID: t.TicketConnectionID, Report: t.TicketReport}
 	}
 	return resp
 }

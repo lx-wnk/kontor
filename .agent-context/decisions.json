@@ -325,5 +325,14 @@
     "context": "Users should be able to have Kontor adapted by asking the Kontor session. That session runs in auto mode, so no write waits for an approval, and what it reads can carry instructions of others.",
     "decision": "A setting has to be marked Adjustable in the registry: layout, theme, notification events, usage bar budgets. Three MCP tools under settings:* scopes that only the Kontor session holds. The old value is stored before the change, in one app_setting row with the last 50 changes, and undoing is a recorded change too. The theme became a server setting that is empty by default, so a browser keeps its own choice until the session sets one.",
     "consequences": "No schema change. Channels, webhooks, preview features and anything that needs a restart stay with the user. A session with a shell can still call the loopback HTTP API, which has no record; only its briefing forbids that. Own tiles and pages with code (N6) need more than this list."
+  },
+  {
+    "id": "ADR-0042",
+    "title": "A pass over the stored state reports to tickets, and never guesses a status",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Tickets should follow the task: pull request, merge, status. The events are spread over the orchestrator, the landing routes and GitHub, a tracker can be down at any of them, and Jira workflows differ per project.",
+    "decision": "A reporter compares each linked task with a report stored on the task once a minute and does the next missing step; a failure is retried with a growing delay. Each step is stored right after it, and a comment is looked for before it is written. Off by default, per project, set by an admin only, no MCP tool. A task gets a report only if it is seen at work while the setting is on, so old work is never reported. In Jira the only fitting status is taken, else the one named in the connection, else none and the task says so. Comments are fixed sentences, so no agent text leaves the machine and no spawner limit is needed; project limits of the connection apply. Writes to Jira connections went behind the admin role.",
+    "consequences": "A report can be a minute late, a merge on GitHub five. An agent with the tasks write scope can forge pr_url or landing in the metadata and so have its own ticket commented or finished too early. GitHub issues use the tracker token, the pull request is read with gh. A pull request reopened after it was closed is not read again. A ticket finished once is not finished again after a follow-up."
   }
 ]

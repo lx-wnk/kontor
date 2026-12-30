@@ -105,6 +105,11 @@ func VaultFolder(v string) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldVaultFolder, v))
 }
 
+// TicketUpdates applies equality check predicate on the "ticket_updates" field. It's identical to TicketUpdatesEQ.
+func TicketUpdates(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldTicketUpdates, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldCreatedAt, v))
@@ -693,6 +698,81 @@ func VaultFolderEqualFold(v string) predicate.Project {
 // VaultFolderContainsFold applies the ContainsFold predicate on the "vault_folder" field.
 func VaultFolderContainsFold(v string) predicate.Project {
 	return predicate.Project(sql.FieldContainsFold(FieldVaultFolder, v))
+}
+
+// TicketUpdatesEQ applies the EQ predicate on the "ticket_updates" field.
+func TicketUpdatesEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesNEQ applies the NEQ predicate on the "ticket_updates" field.
+func TicketUpdatesNEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldNEQ(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesIn applies the In predicate on the "ticket_updates" field.
+func TicketUpdatesIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldIn(FieldTicketUpdates, vs...))
+}
+
+// TicketUpdatesNotIn applies the NotIn predicate on the "ticket_updates" field.
+func TicketUpdatesNotIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldNotIn(FieldTicketUpdates, vs...))
+}
+
+// TicketUpdatesGT applies the GT predicate on the "ticket_updates" field.
+func TicketUpdatesGT(v string) predicate.Project {
+	return predicate.Project(sql.FieldGT(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesGTE applies the GTE predicate on the "ticket_updates" field.
+func TicketUpdatesGTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldGTE(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesLT applies the LT predicate on the "ticket_updates" field.
+func TicketUpdatesLT(v string) predicate.Project {
+	return predicate.Project(sql.FieldLT(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesLTE applies the LTE predicate on the "ticket_updates" field.
+func TicketUpdatesLTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldLTE(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesContains applies the Contains predicate on the "ticket_updates" field.
+func TicketUpdatesContains(v string) predicate.Project {
+	return predicate.Project(sql.FieldContains(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesHasPrefix applies the HasPrefix predicate on the "ticket_updates" field.
+func TicketUpdatesHasPrefix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasPrefix(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesHasSuffix applies the HasSuffix predicate on the "ticket_updates" field.
+func TicketUpdatesHasSuffix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasSuffix(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesIsNil applies the IsNil predicate on the "ticket_updates" field.
+func TicketUpdatesIsNil() predicate.Project {
+	return predicate.Project(sql.FieldIsNull(FieldTicketUpdates))
+}
+
+// TicketUpdatesNotNil applies the NotNil predicate on the "ticket_updates" field.
+func TicketUpdatesNotNil() predicate.Project {
+	return predicate.Project(sql.FieldNotNull(FieldTicketUpdates))
+}
+
+// TicketUpdatesEqualFold applies the EqualFold predicate on the "ticket_updates" field.
+func TicketUpdatesEqualFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldEqualFold(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesContainsFold applies the ContainsFold predicate on the "ticket_updates" field.
+func TicketUpdatesContainsFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldContainsFold(FieldTicketUpdates, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
