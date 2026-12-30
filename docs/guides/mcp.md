@@ -228,7 +228,9 @@ The `imap-mcp-server` preset denies agents every tool that sends. An agent write
 - *The mail could not be sent: send: …* means the mail server gave no clear answer. Look into the mailbox before you have it sent again.
 - **From** is the sender in the draft. `imap-mcp-server` always sends from the account's own address, which it also writes into the drafts it saves; a draft made in another mail program can name a different sender than the one the mail goes out with.
 - `imap-mcp-server` 2.0.0 drops **Bcc** when it saves a draft, so such a mail goes out without it. A **default Bcc** set on the account is added by that server while sending; the approval shows it as *Bcc set on the account*. Kontor reads it from the server's `~/.imap-mcp/accounts.json`. If that file cannot be read or does not hold the account, the request is refused.
-- It sends only over TLS. Drafts with attachments are refused, and a reply goes out as a new mail.
+- **Attached** lists every attachment with its type and size. Click a name to save the file and look at it before you decide; it is read from your mailbox at that moment. If the content of one changes after the request, nothing is sent. The attachments of one mail may hold 25 MB together, none may be empty, and each needs a name of its own; otherwise the request is refused and the agent is told why.
+- **Reply** says whether an answer stays in its thread. `imap-mcp-server` keeps a thread only with a tool that sets the recipient and the subject itself, so Kontor uses it only when that gives exactly the mail you see. The draft must name the mail it answers (`inReplyTo`), go **To** its sender alone (from 2.4.0 on, to its Reply-To address if it has one) and carry its subject with `Re: ` in front. **Cc** needs `imap-mcp-server` 2.4.0. Any other reply goes out as a new mail, and the approval gives the reason.
+- It sends only over TLS.
 
 ### Secrets
 
