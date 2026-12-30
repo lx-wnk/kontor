@@ -10,7 +10,7 @@ export interface NeedsYouPlacement {
 }
 
 /** What Fleet's strip lists: its triage band shows the agents, not what pipeline tasks wait for. */
-export const FLEET_KINDS: readonly NextKind[] = ['task_waiting', 'plan', 'task_failed']
+export const FLEET_KINDS: readonly NextKind[] = ['mail', 'task_waiting', 'plan', 'task_failed']
 
 /** Whether Fleet shows one session: its triage band is off screen then, so no key may act on it. */
 export const fleetSessionOpen = ref(false)
@@ -37,7 +37,7 @@ export function triageListFor(needsYou: readonly NextThing[], placement: NeedsYo
  * Takes the ranking before put-away marks, so putting the task away does not bring its agent back.
  */
 export function bandAgents(agents: readonly Agent[], ranked: readonly NextThing[]): Agent[] {
-  const listed = new Set(ranked.filter(t => t.kind === 'task_waiting' || t.kind === 'task_failed').map(t => t.taskId))
+  const listed = new Set(ranked.filter(t => t.kind === 'mail' || t.kind === 'task_waiting' || t.kind === 'task_failed').map(t => t.taskId))
   return agents.filter(a => !a.pipelineTaskId || !listed.has(a.pipelineTaskId) || attentionFor(a, null)?.kind === 'permission')
 }
 

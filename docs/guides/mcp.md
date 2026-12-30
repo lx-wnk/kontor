@@ -189,7 +189,7 @@ A run receives the dashboard's own servers, every application marked **Attach to
 - Servers that already existed when applications were introduced are marked **Attach to every run**, so existing setups keep working. Servers added later start unattached. Change it per application in Settings → Integrations → Applications.
 - To attach an application to a routine, tick it under **Applications** in the routine form (**Build → Schedules**), or send `applications` — a list of application resource ids — with `POST` or `PATCH /api/schedules`. An unknown id is rejected with `400`.
 - The scheduler copies the routine's list onto every task it creates. The task API does not accept `applications`; a task gets applications only from its routine.
-- An application can be limited to chosen spawners, so a run reaches it only through a spawner on its list. See [Limiting an application to spawners](#limiting-an-application-to-spawners).
+- An application can be limited to chosen spawners, so a run reaches it only through a spawner on its list. See [Limiting an application to spawners](#limiting-an-application-to-spawners); it can be limited to [projects](#limiting-an-application-to-projects) the same way.
 
 ### Limiting an application to spawners
 
@@ -205,9 +205,28 @@ The same over HTTP: `PATCH /api/applications/{resourceId}` with `{"allowedSpawne
 - **A deleted spawner stays on the list.** An ID already stored is still accepted after its spawner is deleted, and Settings shows it as `Removed spawner (<first 8 characters of the id>)`; untick it to remove it. It is never pruned silently, because an emptied list would mean unrestricted. A list whose IDs all belong to deleted spawners admits no spawner.
 - **Export is unavailable while the list is not empty** (nor for an application with its own home), see [Also available in Claude Code sessions](#also-available-in-claude-code-sessions).
 
+### Limiting an application to projects
+
+An application can also be limited to projects, with the **Allowed projects** checklist or `{"allowedProjects": ["<project id>", …]}` on the same `PATCH`. Empty means every project. Both limits apply together: a run needs an allowed spawner and an allowed project.
+
+- **A task without a project never reaches an application that is limited to projects.** Give the routine a **Project** in its form; its tasks get it.
+- A run that may not use an application its routine attaches fails before the agent starts; one attached to every run is skipped. Export to `~/.claude.json` is refused while the list is set.
+- `request_send` checks the project again, so an agent whose run started before you set the limit cannot ask for a mail any more. A mail that already waits stays yours to send or reject.
+- **This guards against mistakes, not against an agent that may create work.** A token with `tasks:write` can create a routine in any project.
+
 **Recommended setup: one application per trust boundary.** For mail, add one `imap-mcp-server` application per account that must stay apart — say `mail-private`, limited to the private spawner, and `mail-work`, limited to the work spawner. The limit is per application, not per mailbox inside one application. Presets that declare `isolateHome` (today `imap-mcp-server`) also give each application its own `HOME`, so two applications never share a mailbox store; see [Setting a server up](#setting-a-server-up).
 
 **What this does not stop.** The limit prevents a mailbox from reaching the wrong account by configuration or by default. It does not stop an agent with shell access as the same OS user from reading another application's home directory; that needs separate OS users and is out of scope.
+
+### Approving an agent's mail
+
+The `imap-mcp-server` preset denies agents every tool that sends. An agent writes a draft and calls `request_send` with the name of the mail server and the draft's account, folder and `uid`. Its run then waits, and the mail appears under **Needs you** and in the task, folded until you open it; several mails of one mailbox stand under one line. **Later** and **Ignore** only hide it from the list; it stays unsent, and the 72 hours keep running. **Send mail** sends it and deletes the draft; **Reject** passes your note to the agent. After the decision on every mail of the run the task goes on, and the agent reads what became of each.
+
+- Kontor reads the draft again right before sending. If it changed after you read it, nothing is sent and the agent is told.
+- *The mail could not be sent: send: …* means the mail server gave no clear answer. Look into the mailbox before you have it sent again.
+- **From** is the sender in the draft. `imap-mcp-server` always sends from the account's own address, which it also writes into the drafts it saves; a draft made in another mail program can name a different sender than the one the mail goes out with.
+- `imap-mcp-server` 2.0.0 drops **Bcc** when it saves a draft, so such a mail goes out without it. A **default Bcc** set on the account is added by that server while sending and does not appear in the approval.
+- It sends only over TLS. Drafts with attachments are refused, and a reply goes out as a new mail.
 
 ### Secrets
 

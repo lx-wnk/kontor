@@ -30,7 +30,7 @@ func TestAttentionMarkRepo_MarkCreates(t *testing.T) {
 	ctx := context.Background()
 	t0 := time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC)
 
-	_, changed, err := r.Mark(ctx, "finished:s1", t0)
+	_, changed, err := r.Mark(ctx, "finished:s1", t0, nil)
 	if err != nil {
 		t.Fatalf("Mark: %v", err)
 	}
@@ -52,10 +52,10 @@ func TestAttentionMarkRepo_MarkKeepsLater(t *testing.T) {
 	later := time.Date(2026, 11, 19, 10, 0, 5, 0, time.UTC)
 	earlier := time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC)
 
-	if _, _, err := r.Mark(ctx, "k", later); err != nil {
+	if _, _, err := r.Mark(ctx, "k", later, nil); err != nil {
 		t.Fatalf("Mark later: %v", err)
 	}
-	row, changed, err := r.Mark(ctx, "k", earlier)
+	row, changed, err := r.Mark(ctx, "k", earlier, nil)
 	if err != nil {
 		t.Fatalf("Mark earlier: %v", err)
 	}
@@ -76,10 +76,10 @@ func TestAttentionMarkRepo_MarkSameIsNoChange(t *testing.T) {
 	ctx := context.Background()
 	t0 := time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC)
 
-	if _, _, err := r.Mark(ctx, "k", t0); err != nil {
+	if _, _, err := r.Mark(ctx, "k", t0, nil); err != nil {
 		t.Fatalf("Mark: %v", err)
 	}
-	_, changed, err := r.Mark(ctx, "k", t0)
+	_, changed, err := r.Mark(ctx, "k", t0, nil)
 	if err != nil {
 		t.Fatalf("Mark again: %v", err)
 	}
@@ -98,10 +98,10 @@ func TestAttentionMarkRepo_MarkAdvances(t *testing.T) {
 	t0 := time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC)
 	t1 := time.Date(2026, 11, 19, 10, 0, 7, 0, time.UTC)
 
-	if _, _, err := r.Mark(ctx, "k", t0); err != nil {
+	if _, _, err := r.Mark(ctx, "k", t0, nil); err != nil {
 		t.Fatalf("Mark: %v", err)
 	}
-	row, changed, err := r.Mark(ctx, "k", t1)
+	row, changed, err := r.Mark(ctx, "k", t1, nil)
 	if err != nil {
 		t.Fatalf("Mark advance: %v", err)
 	}
@@ -119,7 +119,7 @@ func TestAttentionMarkRepo_NanosRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	t0 := time.Date(2026, 11, 19, 10, 0, 0, 123456789, time.UTC)
 
-	if _, _, err := r.Mark(ctx, "k", t0); err != nil {
+	if _, _, err := r.Mark(ctx, "k", t0, nil); err != nil {
 		t.Fatalf("Mark: %v", err)
 	}
 	rows, err := r.List(ctx)
@@ -154,5 +154,38 @@ func TestAttentionMarkRepo_BaselineIsStable(t *testing.T) {
 	n, err := client.AttentionBaseline.Query().Count(ctx)
 	if err != nil || n != 1 {
 		t.Fatalf("baseline rows = %d, err = %v, want 1", n, err)
+	}
+}
+
+func TestAttentionMarkRepo_MarkUntil(t *testing.T) {
+	r := newAttentionRepo(t)
+	ctx := context.Background()
+	t0 := time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC)
+	hour, day := t0.Add(time.Hour), t0.Add(24*time.Hour)
+
+	for i, step := range []struct {
+		seen    time.Time
+		until   *time.Time
+		changed bool
+		want    *time.Time
+	}{
+		{t0, &hour, true, &hour},
+		{t0, &hour, false, &hour},
+		{t0, &day, true, &day},                    // later again
+		{t0.Add(-time.Second), nil, false, &day},  // an older mark says nothing
+		{t0, nil, true, nil},                      // for good after all
+		{t0.Add(time.Second), &hour, true, &hour}, // something new, later
+		{t0.Add(2 * time.Second), nil, true, nil}, // something new, for good
+	} {
+		row, changed, err := r.Mark(ctx, "k", step.seen, step.until)
+		if err != nil {
+			t.Fatalf("step %d: %v", i, err)
+		}
+		if changed != step.changed {
+			t.Errorf("step %d: changed = %v", i, changed)
+		}
+		if (row.HiddenUntil == nil) != (step.want == nil) || (step.want != nil && !row.HiddenUntil.Equal(*step.want)) {
+			t.Errorf("step %d: until = %v, want %v", i, row.HiddenUntil, step.want)
+		}
 	}
 }

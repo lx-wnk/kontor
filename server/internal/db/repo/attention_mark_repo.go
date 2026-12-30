@@ -18,9 +18,10 @@ const attentionBaselineID = "attention"
 type AttentionMarkRepo interface {
 	// List returns the marks ordered by item_key.
 	List(ctx context.Context) ([]*ent.AttentionMark, error)
-	// Mark raises the mark for key to seenThrough. changed is false when the
-	// stored mark is already at or past seenThrough.
-	Mark(ctx context.Context, key string, seenThrough time.Time) (mark *ent.AttentionMark, changed bool, err error)
+	// Mark raises the mark for key to seenThrough, with until for good (nil) or
+	// until then. changed is false when the stored mark is past seenThrough, or
+	// at it with the same until.
+	Mark(ctx context.Context, key string, seenThrough time.Time, until *time.Time) (mark *ent.AttentionMark, changed bool, err error)
 	// Baseline returns when marking started, creating the row on first call.
 	Baseline(ctx context.Context) (time.Time, error)
 }
@@ -47,7 +48,7 @@ func (r *entAttentionMarkRepo) List(ctx context.Context) ([]*ent.AttentionMark, 
 	return marks, nil
 }
 
-func (r *entAttentionMarkRepo) Mark(ctx context.Context, key string, seenThrough time.Time) (*ent.AttentionMark, bool, error) {
+func (r *entAttentionMarkRepo) Mark(ctx context.Context, key string, seenThrough time.Time, until *time.Time) (*ent.AttentionMark, bool, error) {
 	var (
 		mark    *ent.AttentionMark
 		changed bool
@@ -56,7 +57,7 @@ func (r *entAttentionMarkRepo) Mark(ctx context.Context, key string, seenThrough
 		existing, err := tx.AttentionMark.Query().Where(attentionmark.ItemKey(key)).Only(ctx)
 		switch {
 		case err == nil:
-			if !seenThrough.After(existing.SeenThrough) {
+			if seenThrough.Before(existing.SeenThrough) || (seenThrough.Equal(existing.SeenThrough) && sameTime(existing.HiddenUntil, until)) {
 				mark = existing
 				return nil
 			}
@@ -67,8 +68,14 @@ func (r *entAttentionMarkRepo) Mark(ctx context.Context, key string, seenThrough
 			SetID(uuid.New().String()).
 			SetItemKey(key).
 			SetSeenThrough(seenThrough).
+			SetNillableHiddenUntil(until).
 			OnConflictColumns(attentionmark.FieldItemKey).
 			UpdateNewValues().
+			Update(func(u *ent.AttentionMarkUpsert) {
+				if until == nil { // an unset field is not among the new values
+					u.ClearHiddenUntil()
+				}
+			}).
 			ID(ctx)
 		if err != nil {
 			return err
@@ -84,6 +91,13 @@ func (r *entAttentionMarkRepo) Mark(ctx context.Context, key string, seenThrough
 		return nil, false, fmt.Errorf("attentionmark.Mark: %w", err)
 	}
 	return mark, changed, nil
+}
+
+func sameTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
 }
 
 func (r *entAttentionMarkRepo) Baseline(ctx context.Context) (time.Time, error) {

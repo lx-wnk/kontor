@@ -68,6 +68,18 @@ func (_u *MCPApplicationUpdate) AppendAllowedSpawners(v []string) *MCPApplicatio
 	return _u
 }
 
+// SetAllowedProjects sets the "allowed_projects" field.
+func (_u *MCPApplicationUpdate) SetAllowedProjects(v []string) *MCPApplicationUpdate {
+	_u.mutation.SetAllowedProjects(v)
+	return _u
+}
+
+// AppendAllowedProjects appends value to the "allowed_projects" field.
+func (_u *MCPApplicationUpdate) AppendAllowedProjects(v []string) *MCPApplicationUpdate {
+	_u.mutation.AppendAllowedProjects(v)
+	return _u
+}
+
 // SetCatalogue sets the "catalogue" field.
 func (_u *MCPApplicationUpdate) SetCatalogue(v []schema.CatalogueTool) *MCPApplicationUpdate {
 	_u.mutation.SetCatalogue(v)
@@ -223,6 +235,14 @@ func (_u *MCPApplicationUpdate) sqlSave(ctx context.Context) (_node int, err err
 			sqljson.Append(u, mcpapplication.FieldAllowedSpawners, value)
 		})
 	}
+	if value, ok := _u.mutation.AllowedProjects(); ok {
+		_spec.SetField(mcpapplication.FieldAllowedProjects, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAllowedProjects(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, mcpapplication.FieldAllowedProjects, value)
+		})
+	}
 	if value, ok := _u.mutation.Catalogue(); ok {
 		_spec.SetField(mcpapplication.FieldCatalogue, field.TypeJSON, value)
 	}
@@ -307,6 +327,18 @@ func (_u *MCPApplicationUpdateOne) SetAllowedSpawners(v []string) *MCPApplicatio
 // AppendAllowedSpawners appends value to the "allowed_spawners" field.
 func (_u *MCPApplicationUpdateOne) AppendAllowedSpawners(v []string) *MCPApplicationUpdateOne {
 	_u.mutation.AppendAllowedSpawners(v)
+	return _u
+}
+
+// SetAllowedProjects sets the "allowed_projects" field.
+func (_u *MCPApplicationUpdateOne) SetAllowedProjects(v []string) *MCPApplicationUpdateOne {
+	_u.mutation.SetAllowedProjects(v)
+	return _u
+}
+
+// AppendAllowedProjects appends value to the "allowed_projects" field.
+func (_u *MCPApplicationUpdateOne) AppendAllowedProjects(v []string) *MCPApplicationUpdateOne {
+	_u.mutation.AppendAllowedProjects(v)
 	return _u
 }
 
@@ -493,6 +525,14 @@ func (_u *MCPApplicationUpdateOne) sqlSave(ctx context.Context) (_node *MCPAppli
 	if value, ok := _u.mutation.AppendedAllowedSpawners(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, mcpapplication.FieldAllowedSpawners, value)
+		})
+	}
+	if value, ok := _u.mutation.AllowedProjects(); ok {
+		_spec.SetField(mcpapplication.FieldAllowedProjects, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAllowedProjects(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, mcpapplication.FieldAllowedProjects, value)
 		})
 	}
 	if value, ok := _u.mutation.Catalogue(); ok {

@@ -154,6 +154,11 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	}
 	next := nextRunOrNil(cronExpr, tz)
 
+	projectID := body.ProjectID
+	if projectID != nil && *projectID == "" {
+		projectID = nil
+	}
+
 	in := repo.CreateTaskScheduleInput{
 		Name:               body.Name,
 		Enabled:            body.Enabled,
@@ -171,7 +176,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 		TokenBudget:        body.TokenBudget,
 		CostBudgetCents:    body.CostBudgetCents,
 		SilverBullet:       body.SilverBullet,
-		ProjectID:          strPtrOrNil(body.ProjectID),
+		ProjectID:          projectID,
 		SpawnerID:          strPtrOrNil(body.SpawnerID),
 		PermissionTemplate: body.PermissionTemplate,
 		UserID:             &userID,
@@ -267,6 +272,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	in.Applications = body.Applications
+	in.ProjectID = body.ProjectID
 	if body.Priority != "" {
 		in.Priority = &body.Priority
 	}

@@ -31,6 +31,9 @@ func (MCPApplication) Fields() []ent.Field {
 		field.JSON("allowed_spawners", []string{}).
 			Default([]string{}).
 			Annotations(entsql.Default("[]")),
+		field.JSON("allowed_projects", []string{}).
+			Default([]string{}).
+			Annotations(entsql.Default("[]")),
 		field.JSON("catalogue", []CatalogueTool{}).
 			Default([]CatalogueTool{}).
 			Annotations(entsql.Default("[]")),
