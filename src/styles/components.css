@@ -99,7 +99,8 @@
   .k-nav__item .k-count { margin-left: auto; }
 
   /* Status bar: keys in label style, values in mono. */
-  .k-statusbar { display: flex; align-items: center; gap: var(--space-16); height: var(--size-statusbar); padding: 0 var(--space-16); background: var(--surface-1); border-top: 1px solid var(--line); font: 0.75rem/1rem var(--font-mono); color: var(--ink-soft); white-space: nowrap; overflow: hidden; }
+  .k-statusbar { display: flex; align-items: center; gap: var(--space-16); height: var(--size-statusbar); padding: 0 var(--space-16); background: var(--surface-1); border-top: 1px solid var(--line); font: 0.75rem/1rem var(--font-mono); color: var(--ink-soft); white-space: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .k-statusbar > * { flex: none; }
   .k-statusbar__key { font: 600 0.6875rem/1rem var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mute); margin-right: var(--space-4); }
   .k-statusbar__sep { width: 1px; height: 12px; background: var(--line-strong); }
   .k-statusbar__warn { color: var(--signal); }

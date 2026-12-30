@@ -170,9 +170,9 @@ watch(savedCount, () => {
           <li
             v-for="item in group.settings"
             :key="item.key"
-            class="flex items-center justify-between gap-3 px-3 py-2.5"
+            class="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
           >
-            <div class="min-w-0">
+            <div class="min-w-0 break-words">
               <template v-if="SETTING_LABELS[item.key]">
                 <p class="font-medium text-fg">
                   {{ SETTING_LABELS[item.key].label }}
