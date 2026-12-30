@@ -110,9 +110,11 @@ A successful `create_project` publishes a `project_created` event on the `projec
 `/api/stream` (and on `/api/projects/stream`), the same channel `POST /api/projects` uses, so the dashboard picks the new project up without a reload.
 
 It is also attributed: an audit event (`project_created`, target `project:<id>`, metadata
-`{slug, source: "mcp_create_project"}`) is written, and a `mcp: project created` line is logged with
+`{slug, source: "mcp", actor, apiKeyId}`) is written, and a `mcp: project created` line is logged with
 the slug, the project id, and the id of the API key that made the call. Neither records the name or
-description — those are agent-supplied free text.
+description — those are agent-supplied free text. Changes made in the dashboard leave the same kind of
+event with `source: "ui"`: `project_created`, `project_updated` (`fields` names what changed, never the
+values) and `project_deleted`. All of them are listed under **Settings → Access → Grants → Audit log**.
 
 `approve_plan`, `reject_plan` and `approve_spec` are attributed the same way: each writes a
 `plan_approved`, `plan_rejected` or `spec_approved` audit event (target `task:<id>`) with metadata

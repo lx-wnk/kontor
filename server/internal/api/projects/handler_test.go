@@ -141,7 +141,7 @@ func newTestHandler(t *testing.T, bypassAuth bool) *Handler {
 	}
 	t.Cleanup(func() { _ = bundle.Client.Close() })
 	return NewHandler(repo.NewProjectRepo(bundle.Client), repo.NewProjectFolderRepo(bundle.Client), nil, nil, bypassAuth,
-		auth.NewAdminCheck(bypassAuth, func(_ context.Context, id string) (bool, error) { return id == adminID, nil }))
+		auth.NewAdminCheck(bypassAuth, func(_ context.Context, id string) (bool, error) { return id == adminID, nil }), repo.NewAuditEventRepo(bundle.Client))
 }
 
 func TestCreate_BroadcastsProjectCreated(t *testing.T) {
