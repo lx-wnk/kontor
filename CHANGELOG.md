@@ -14,9 +14,15 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ### Added
 
+- **New plugins without a restart.** Settings › Integrations › Plugins looks into the plugin directory when it opens and with *Look for new plugins*. A new plugin stays off until you enable it; its tools, providers, routines and stages work right after that. Only `auth_provider` plugins still need a restart. API: `POST /api/plugins/discover`.
 - **Give a single task a mailbox.** *New task* and a task's *Details* have an **Applications** list, as routines do. Only a paired browser or a login can change it, never an agent. An application attached to an open task cannot be removed.
 - **Approve mails with attachments.** The approval lists each attachment with its type and size, and a click on its name saves it so you can look at it first. Kontor compares the content again before sending and sends nothing if it changed. Up to 25 MB per mail.
 - **A reply stays in its mail thread** when it goes to the sender of the original mail and keeps its subject; with `imap-mcp-server` 2.4.0 it may also have Cc. The approval says so, or gives the reason why a reply goes out as a new mail. See [Approving an agent's mail](docs/guides/mcp.md#approving-an-agents-mail).
+
+### Fixed
+
+- A changed `plugin.json` of an installed plugin stays on offer as an update until you press *Update*; a restart used to take the new version over without running the plugin's update hook.
+- Enabling a plugin checks its manifest the way a start does, so a plugin the next start would refuse is no longer started.
 
 ## [Unreleased]
 

@@ -183,6 +183,7 @@ POST /api/pairing
 POST /api/permission-requests
 POST /api/permission-requests/bulk
 POST /api/permission-requests/bulk-resolve
+POST /api/plugins/discover
 POST /api/plugins/{id}/proxy/*
 POST /api/plugins/{id}/{action}
 POST /api/projects

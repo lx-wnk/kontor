@@ -6,8 +6,9 @@ package provider
 type EnabledFunc func(id string) bool
 
 // DefaultEnabled returns an EnabledFunc: a provider is on if its descriptor sets
-// enabled:true OR its id appears in allow.
-func DefaultEnabled(descriptors map[string]Descriptor, allow []string) EnabledFunc {
+// enabled:true OR its id appears in allow. descriptors is asked on every call,
+// because modules add descriptors after the registry is built.
+func DefaultEnabled(descriptors func() map[string]Descriptor, allow []string) EnabledFunc {
 	set := map[string]bool{}
 	for _, id := range allow {
 		set[id] = true
@@ -16,7 +17,7 @@ func DefaultEnabled(descriptors map[string]Descriptor, allow []string) EnabledFu
 		if set[id] {
 			return true
 		}
-		d, ok := descriptors[id]
+		d, ok := descriptors()[id]
 		return ok && d.Enabled
 	}
 }

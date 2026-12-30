@@ -25,6 +25,9 @@ import (
 type stubPluginController struct{}
 
 func (stubPluginController) List(context.Context) ([]apiplugins.PluginView, error) { return nil, nil }
+func (stubPluginController) Discover(context.Context) ([]apiplugins.PluginView, error) {
+	return nil, nil
+}
 func (stubPluginController) Transition(context.Context, string, string) (apiplugins.PluginView, error) {
 	return apiplugins.PluginView{}, nil
 }

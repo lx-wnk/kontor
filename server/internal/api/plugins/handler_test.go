@@ -57,9 +57,16 @@ type fakeLifecycle struct {
 	putErr       error
 	putGotID     string
 	putGotValues map[string]string
+	discovered   bool
+	discoverErr  error
 }
 
 func (f *fakeLifecycle) List(context.Context) ([]plugins.PluginView, error) { return f.views, nil }
+
+func (f *fakeLifecycle) Discover(context.Context) ([]plugins.PluginView, error) {
+	f.discovered = true
+	return f.views, f.discoverErr
+}
 
 func (f *fakeLifecycle) Transition(_ context.Context, id, action string) (plugins.PluginView, error) {
 	f.gotID, f.gotAction = id, action
@@ -366,5 +373,31 @@ func TestLifecyclePutSettings_MalformedID_400(t *testing.T) {
 
 	if rr.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for malformed id, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestDiscover_ScansAndReturnsTheList(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fake *fakeLifecycle
+		want int
+	}{
+		"found":  {&fakeLifecycle{views: []plugins.PluginView{{ID: "fresh", State: "discovered"}}}, http.StatusOK},
+		"failed": {&fakeLifecycle{discoverErr: errors.New("read dir")}, http.StatusInternalServerError},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := chi.NewRouter()
+			plugins.NewLifecycle(tc.fake).Mount(r)
+			rr := httptest.NewRecorder()
+			r.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/plugins/discover", nil))
+			if rr.Code != tc.want {
+				t.Fatalf("status = %d, want %d", rr.Code, tc.want)
+			}
+			if !tc.fake.discovered {
+				t.Error("the directory was not scanned")
+			}
+			if tc.want == http.StatusOK && !strings.Contains(rr.Body.String(), `"id":"fresh"`) {
+				t.Errorf("body = %s, want the new plugin", rr.Body.String())
+			}
+		})
 	}
 }

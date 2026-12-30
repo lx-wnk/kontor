@@ -327,6 +327,10 @@ func (r *Registry) StartOne(ctx context.Context, id string) error {
 	if desc.ID != id {
 		return fmt.Errorf("plugin: id mismatch in %s", descPath)
 	}
+	// The same rule as Load, or a plugin would run until the next start refuses it.
+	if err := desc.Validate(); err != nil {
+		return err
+	}
 	r.mu.Lock()
 	for _, c := range desc.Capabilities {
 		r.attemptedCapabilities[c] = true
