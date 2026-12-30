@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Agent } from '@/types'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import { PluginSlot } from '@/features/plugins'
 import AgentControls from './AgentControls.vue'
@@ -18,8 +19,8 @@ const emit = defineEmits<{ close: [], navigate: [taskId: string] }>()
       <AgentSessionPane :key="agent.pid" :agent="agent" autofocus @navigate="emit('navigate', $event)">
         <template #actions>
           <AgentControls :key="agent.sessionId" :agent="agent" />
-          <button type="button" aria-label="Close" class="bg-transparent border-none text-fg-mute text-base cursor-pointer px-2 py-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-fg" @click="emit('close')">
-            ✕
+          <button type="button" aria-label="Close" class="k-btn k-btn--ghost k-btn--icon" @click="emit('close')">
+            <AppIcon name="x" />
           </button>
         </template>
       </AgentSessionPane>

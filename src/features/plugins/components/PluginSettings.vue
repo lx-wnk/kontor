@@ -146,10 +146,10 @@ async function handleUpdate(id: string) {
       {{ error }}
     </p>
 
-    <div v-if="loading" class="text-xs text-slate-400" role="status" aria-live="polite">
+    <div v-if="loading" class="text-xs text-fg-mute" role="status" aria-live="polite">
       Loading plugins…
     </div>
-    <div v-else-if="plugins.length === 0 && !error" class="text-xs text-slate-400 italic space-y-1">
+    <div v-else-if="plugins.length === 0 && !error" class="text-xs text-fg-mute italic space-y-1">
       <p>No plugins loaded.</p>
       <p>
         Set <code class="font-mono bg-raised px-1 rounded">DASHBOARD_PLUGIN_DIR</code>
@@ -186,19 +186,19 @@ async function handleUpdate(id: string) {
                     : p.state"
               />
               {{ p.id }}
-              <span v-if="isBootWired(p.capabilities)" class="ml-1 px-1.5 py-0.5 text-[0.625rem] bg-warning-soft text-warning-text rounded">
+              <span v-if="isBootWired(p.capabilities)" class="ml-1 px-1.5 py-0.5 text-[0.6875rem] bg-warning-soft text-warning-text rounded">
                 restart required
               </span>
               <button
                 v-if="isBootWired(p.capabilities)"
                 type="button"
-                class="ml-1 text-[0.625rem] text-accent underline hover:no-underline focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent rounded"
+                class="ml-1 text-[0.6875rem] text-accent underline hover:no-underline focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent rounded"
                 @click="onRestart"
               >
                 Restart server
               </button>
             </p>
-            <p class="text-fg-faint text-[0.625rem]">
+            <p class="text-fg-faint text-[0.6875rem]">
               v{{ p.version }}
             </p>
           </div>
@@ -234,16 +234,10 @@ async function handleUpdate(id: string) {
               role="switch"
               :aria-checked="p.state === 'active'"
               :aria-label="`Enable plugin ${p.id}`"
-              class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 disabled:cursor-not-allowed"
-              :class="p.state === 'active' ? 'bg-accent' : 'bg-line-strong'"
+              class="k-toggle"
               :disabled="saving === p.id"
               @click="handleToggle(p.id, p.state !== 'active')"
-            >
-              <span
-                class="pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform"
-                :class="p.state === 'active' ? 'translate-x-5' : 'translate-x-0'"
-              />
-            </button>
+            />
           </div>
         </div>
         <PluginSettingsForm

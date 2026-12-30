@@ -68,13 +68,13 @@ onUnmounted(() => window.removeEventListener('keydown', onEscape, true))
     <table v-else class="w-full border-collapse text-[0.8125rem]">
       <thead>
         <tr>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Project
           </th>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Count
           </th>
-          <th class="text-left text-[0.625rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
+          <th class="text-left text-[0.6875rem] uppercase tracking-wide text-fg-mute px-3 py-2 border-b border-line">
             Actions
           </th>
         </tr>

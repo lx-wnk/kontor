@@ -95,7 +95,7 @@ watch(() => props.taskId, load)
               <time :datetime="entry.timestamp">{{ new Date(entry.timestamp).toLocaleTimeString() }}</time>
             </td>
             <td class="py-1.5 pr-3">
-              <span class="px-1.5 py-0.5 rounded-full text-[0.625rem] font-medium" :class="ACTOR_COLORS[entry.actor] ?? ACTOR_COLORS.system">
+              <span class="px-1.5 py-0.5 rounded-full text-[0.6875rem] font-medium" :class="ACTOR_COLORS[entry.actor] ?? ACTOR_COLORS.system">
                 {{ entry.actor }}
               </span>
             </td>

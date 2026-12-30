@@ -179,7 +179,7 @@ function renderGraph(deps: TaskDependency[], dependents: TaskDependency[]) {
   nodeSel.append('text')
     .attr('dy', '0.35em')
     .attr('text-anchor', 'middle')
-    .attr('font-size', '10px')
+    .attr('font-size', '11px')
     .attr('fill', 'white')
     .attr('pointer-events', 'none')
     .text(d => d.title.length > 12 ? `${d.title.slice(0, 11)}…` : d.title)

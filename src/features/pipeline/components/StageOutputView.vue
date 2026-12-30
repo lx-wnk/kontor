@@ -116,12 +116,12 @@ function shortPath(full: string): string {
     <template v-else-if="pretty?.kind === 'self_review'">
       <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs mb-1">
         <div class="contents">
-          <dt class="text-fg-mute uppercase text-[0.625rem]">
+          <dt class="text-fg-mute uppercase text-[0.6875rem]">
             Passed
           </dt>
           <dd class="text-fg">
             <code
-              class="font-mono text-[0.625rem] px-1.5 py-px rounded font-semibold"
+              class="font-mono text-[0.6875rem] px-1.5 py-px rounded font-semibold"
               :class="pretty.passed
                 ? 'bg-success-soft text-success-text'
                 : 'bg-danger-soft text-danger-text'"
@@ -145,9 +145,9 @@ function shortPath(full: string): string {
         </h4>
         <ul class="list-none p-0 m-0 flex flex-col gap-1 text-xs text-fg-mute">
           <li v-for="(f, i) in pretty.findings" :key="i" class="py-1 px-2 bg-app rounded leading-relaxed">
-            <code v-if="f.severity" class="font-mono text-[0.625rem] bg-raised text-info-text px-1.5 py-px rounded font-semibold">{{ f.severity }}</code>
+            <code v-if="f.severity" class="font-mono text-[0.6875rem] bg-raised text-info-text px-1.5 py-px rounded font-semibold">{{ f.severity }}</code>
             {{ f.description ?? '' }}
-            <code v-if="f.file" class="font-mono text-[0.625rem] text-fg-mute ml-1">{{ shortPath(f.file) }}</code>
+            <code v-if="f.file" class="font-mono text-[0.6875rem] text-fg-mute ml-1">{{ shortPath(f.file) }}</code>
           </li>
         </ul>
       </div>
@@ -199,7 +199,7 @@ function shortPath(full: string): string {
     <template v-else>
       <!-- Error banner -->
       <div v-if="outputError" class="rounded-md bg-danger-soft border border-danger-line px-3 py-2.5 mb-2">
-        <div class="text-[0.625rem] font-semibold uppercase tracking-wider text-danger-text mb-1">
+        <div class="text-[0.6875rem] font-semibold uppercase tracking-wider text-danger-text mb-1">
           Stage error
         </div>
         <p class="text-xs text-danger-text font-mono leading-relaxed whitespace-pre-wrap break-words">
@@ -209,7 +209,7 @@ function shortPath(full: string): string {
 
       <!-- Agent prose captured alongside the error (e.g. "no json block" failure) -->
       <div v-if="agentMessage" class="mb-2">
-        <div class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-faint mb-1.5">
+        <div class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-faint mb-1.5">
           Agent output
         </div>
         <pre class="text-[0.6875rem] text-fg-soft leading-relaxed whitespace-pre-wrap break-words bg-card/50 rounded px-3 py-2.5">{{ agentMessage }}</pre>

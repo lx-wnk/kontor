@@ -81,7 +81,7 @@ async function handleCreate(): Promise<void> {
       </h4>
       <button
         type="button"
-        class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute hover:text-fg disabled:opacity-50"
+        class="text-[0.6875rem] uppercase tracking-[0.5px] text-fg-mute hover:text-fg disabled:opacity-50"
         :disabled="isLoading"
         title="Refresh worktree status"
         @click="refresh"
@@ -97,7 +97,7 @@ async function handleCreate(): Promise<void> {
       </p>
       <button
         type="button"
-        class="self-start text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+        class="self-start text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-[var(--surface-3)] transition-colors disabled:opacity-50"
         :disabled="isLoading"
         data-testid="worktree-create-btn"
         @click="handleCreate"
@@ -143,13 +143,13 @@ async function handleCreate(): Promise<void> {
             {{ status.fileCount }}
             <span
               v-if="status.dirty"
-              class="ml-2 inline-flex items-center gap-1 text-[0.625rem] font-mono px-1.5 py-px rounded border bg-warning-soft text-warning-text border-warning-line"
+              class="ml-2 inline-flex items-center gap-1 text-[0.6875rem] font-mono px-1.5 py-px rounded border bg-warning-soft text-warning-text border-warning-line"
             >
               <span aria-hidden="true">●</span> dirty
             </span>
             <span
               v-else
-              class="ml-2 inline-flex items-center gap-1 text-[0.625rem] font-mono px-1.5 py-px rounded border bg-raised text-fg-mute border-line"
+              class="ml-2 inline-flex items-center gap-1 text-[0.6875rem] font-mono px-1.5 py-px rounded border bg-raised text-fg-mute border-line"
             >clean</span>
           </dd>
         </div>
@@ -176,7 +176,7 @@ async function handleCreate(): Promise<void> {
         <!-- Copy path -->
         <button
           type="button"
-          class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+          class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-[var(--surface-3)] transition-colors"
           aria-label="Copy worktree path"
           data-testid="worktree-copy-btn"
           @click="copyPath"
@@ -190,7 +190,7 @@ async function handleCreate(): Promise<void> {
           :href="editorHrefComputed"
           target="_blank"
           rel="noopener noreferrer"
-          class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+          class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-[var(--surface-3)] transition-colors"
           data-testid="worktree-open-btn"
         >
           Open
@@ -207,7 +207,7 @@ async function handleCreate(): Promise<void> {
         <template v-if="!confirmingRemove">
           <button
             type="button"
-            class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+            class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-[var(--surface-3)] transition-colors disabled:opacity-50"
             :disabled="isLoading"
             data-testid="worktree-remove-btn"
             @click="handleRemove"
@@ -232,7 +232,7 @@ async function handleCreate(): Promise<void> {
           </button>
           <button
             type="button"
-            class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            class="text-[0.6875rem] px-2 py-1 rounded border bg-raised text-fg-soft border-line hover:bg-[var(--surface-3)] transition-colors"
             data-testid="worktree-cancel-remove-btn"
             @click="confirmingRemove = false"
           >
@@ -243,7 +243,7 @@ async function handleCreate(): Promise<void> {
 
       <p
         v-if="status"
-        class="text-[0.625rem] text-fg-mute"
+        class="text-[0.6875rem] text-fg-mute"
       >
         Refreshes every 30 s while this modal is open.
       </p>

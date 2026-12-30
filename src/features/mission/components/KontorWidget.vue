@@ -125,7 +125,7 @@ onKeyStroke('Escape', () => {
     </span>
     <b class="shrink-0 text-[0.8125rem] text-fg">Kontor</b>
     <span data-testid="kontor-collapsed-last" class="min-w-0 flex-1 truncate text-[0.78125rem] text-fg-soft">{{ last }}</span>
-    <kbd class="shrink-0 rounded border border-line-strong px-1 font-mono text-[0.625rem] text-fg-mute">/</kbd>
+    <kbd class="shrink-0 rounded border border-line-strong px-1 font-mono text-[0.6875rem] text-fg-mute">/</kbd>
   </div>
 
   <Teleport to="body">

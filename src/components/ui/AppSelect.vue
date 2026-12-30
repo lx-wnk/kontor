@@ -20,9 +20,9 @@ const emit = defineEmits<{ 'update:modelValue': [value: T] }>()
 
 // `compact` matches the pre-migration native `<select>` dimensions restored at
 // the four call sites that sit beside `py-1` siblings (filter-bar inputs, the
-// TaskDependenciesTab stage selects); `default` is the original AppSelect size.
+// TaskDependenciesTab stage selects); `default` is as high as `.k-input`, which it stands beside in every form.
 const SIZE_CLASSES: Record<'default' | 'compact', string> = {
-  default: 'px-3 py-2 text-sm',
+  default: 'h-[var(--size-control)] px-2 text-sm',
   compact: 'px-2 py-1 text-xs',
 }
 const sizeClass = computed(() => SIZE_CLASSES[props.size])

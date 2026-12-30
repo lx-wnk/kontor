@@ -163,14 +163,14 @@ function renderStackedBar() {
     .attr('transform', `translate(0,${H})`)
     .call(axisBottom(x).tickValues(rows.map((r, i) => i % xTickEvery === 0 ? String(r.day) : '').filter(Boolean)).tickFormat(d => String(d).slice(5)))
     .selectAll('text')
-    .attr('font-size', '10px')
+    .attr('font-size', '11px')
     .attr('transform', 'rotate(-32)')
     .attr('text-anchor', 'end')
 
   g.append('g')
     .call(axisLeft(y).ticks(5).tickFormat(d => `$${Number(d).toFixed(2)}`))
     .selectAll('text')
-    .attr('font-size', '10px')
+    .attr('font-size', '11px')
 
   // legend
   const legend = sel.append('g')
@@ -179,7 +179,7 @@ function renderStackedBar() {
   for (const m of models) {
     const group = legend.append('g').attr('transform', `translate(${xOffset},0)`)
     group.append('rect').attr('width', 10).attr('height', 10).attr('fill', color(m)).attr('y', -8)
-    group.append('text').attr('x', 14).attr('y', 1).attr('font-size', '10px').attr('fill', 'currentColor').text(m)
+    group.append('text').attr('x', 14).attr('y', 1).attr('font-size', '11px').attr('fill', 'currentColor').text(m)
     xOffset += 14 + Math.max(60, m.length * 6.2)
   }
 }
@@ -243,14 +243,14 @@ function renderWeeklyTrend() {
     .attr('transform', `translate(0,${H})`)
     .call(axisBottom(x).tickValues(data.filter((_, i) => i % tickEvery === 0).map(d => d.week)))
     .selectAll('text')
-    .attr('font-size', '10px')
+    .attr('font-size', '11px')
     .attr('transform', 'rotate(-24)')
     .attr('text-anchor', 'end')
 
   g.append('g')
     .call(axisLeft(y).ticks(5).tickFormat(d => `$${Number(d).toFixed(2)}`))
     .selectAll('text')
-    .attr('font-size', '10px')
+    .attr('font-size', '11px')
 }
 
 const followsPage = computed(() => props.to !== undefined)
@@ -277,7 +277,7 @@ watch([summary, theme], () => {
 </script>
 
 <template>
-  <div class="cost-analytics-view p-6 flex flex-col gap-6">
+  <div class="cost-analytics-view flex flex-col gap-6" :class="{ 'p-6': !followsPage }">
     <header class="flex items-baseline justify-between flex-wrap gap-2">
       <h2 class="text-lg font-semibold text-fg">
         Cost Analytics
@@ -292,7 +292,7 @@ watch([summary, theme], () => {
           v-if="hasData"
           type="button"
           :disabled="isImporting"
-          class="text-xs px-2.5 py-1 rounded bg-raised border border-line text-fg-mute hover:text-fg hover:bg-raised/70 disabled:opacity-50 transition-colors"
+          class="k-btn k-btn--secondary k-btn--sm"
           @click="startRescan"
         >
           {{ isImporting ? 'Scanning…' : 'Rescan now' }}

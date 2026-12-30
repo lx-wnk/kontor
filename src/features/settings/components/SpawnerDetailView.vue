@@ -50,18 +50,18 @@ const adapterConfigEntries = computed(() => Object.entries(props.spawner.adapter
             {{ spawner.name }}
           </h3>
           <span
-            class="text-[0.625rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
+            class="text-[0.6875rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
             :class="ADAPTER_TYPE_BADGE[adapterType]"
           >{{ adapterType }}</span>
           <span
-            class="text-[0.625rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
+            class="text-[0.6875rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded"
             :class="spawner.builtIn
               ? 'bg-raised text-fg-mute'
               : 'bg-info-soft text-info-text'"
           >{{ spawner.builtIn ? 'Built-in' : 'Custom' }}</span>
           <span
             v-if="spawner.isDefault"
-            class="text-[0.625rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded bg-info-soft text-info-text"
+            class="text-[0.6875rem] font-semibold uppercase tracking-wider px-1.5 py-px rounded bg-info-soft text-info-text"
             title="Used when a task or its project names no spawner"
           >★ Default</span>
         </div>
@@ -125,7 +125,7 @@ const adapterConfigEntries = computed(() => Object.entries(props.spawner.adapter
 
       <!-- Adapter config -->
       <div v-if="adapterConfigEntries.length" class="flex flex-col gap-1.5">
-        <span class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Adapter config</span>
+        <span class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute">Adapter config</span>
         <div
           v-for="[k, v] in adapterConfigEntries"
           :key="k"
@@ -139,7 +139,7 @@ const adapterConfigEntries = computed(() => Object.entries(props.spawner.adapter
 
       <!-- Env vars -->
       <div v-if="showCommandFields" class="flex flex-col gap-1.5">
-        <span class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-mute">Environment variables</span>
+        <span class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute">Environment variables</span>
         <p v-if="!envEntries.length" class="text-xs text-fg-mute m-0">
           None set.
         </p>

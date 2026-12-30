@@ -133,14 +133,14 @@ function renderChart(key: MetricKey, data: EvalMetricSnapshot[]) {
         .tickFormat(d => new Date(String(d)).toLocaleDateString()),
     )
     .selectAll('text')
-    .attr('font-size', '10px')
+    .attr('font-size', '11px')
     .attr('transform', 'rotate(-24)')
     .attr('text-anchor', 'end')
 
   g.append('g')
     .call(axisLeft(y).ticks(4))
     .selectAll('text')
-    .attr('font-size', '10px')
+    .attr('font-size', '11px')
 }
 
 function renderAllCharts() {
@@ -175,7 +175,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="eval-view p-6 flex flex-col gap-6">
+  <div class="eval-view flex flex-col gap-6" :class="{ 'p-6': props.hours === undefined }">
     <header class="flex items-baseline justify-between flex-wrap gap-2">
       <h2 class="text-lg font-semibold text-fg">
         Eval / Drift Detection
@@ -193,7 +193,7 @@ onUnmounted(() => {
         <button
           type="button"
           :disabled="isScanning"
-          class="text-xs px-3 py-1.5 rounded bg-accent text-accent-contrast hover:bg-accent/90 disabled:opacity-50 transition-colors"
+          class="k-btn k-btn--primary k-btn--sm"
           @click="handleRunScan"
         >
           {{ isScanning ? 'Scanning…' : 'Run scan now' }}
