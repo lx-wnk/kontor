@@ -23,9 +23,11 @@ type projectView struct {
 	Description      *string `json:"description,omitempty"`
 	Color            *string `json:"color,omitempty"`
 	DefaultSpawnerID *string `json:"defaultSpawnerId,omitempty"`
-	// HasSetupCommand reports presence, never the text: a setup command
-	// routinely embeds registry tokens and list_projects only costs tasks:read.
+	// The Has…Command fields report presence, never the text: a setup
+	// command routinely embeds registry tokens and list_projects only costs tasks:read.
 	HasSetupCommand bool   `json:"hasSetupCommand"`
+	HasCheckCommand bool   `json:"hasCheckCommand"`
+	HasStartCommand bool   `json:"hasStartCommand"`
 	FolderCount     int    `json:"folderCount"`
 	CreatedAt       string `json:"createdAt"`
 	UpdatedAt       string `json:"updatedAt"`
@@ -40,6 +42,8 @@ func toProjectView(p *ent.Project, folderCount int) projectView {
 		Color:            p.Color,
 		DefaultSpawnerID: p.DefaultSpawnerID,
 		HasSetupCommand:  p.SetupCommand != nil && *p.SetupCommand != "",
+		HasCheckCommand:  p.CheckCommand != nil && *p.CheckCommand != "",
+		HasStartCommand:  p.StartCommand != nil && *p.StartCommand != "",
 		FolderCount:      folderCount,
 		CreatedAt:        tsFmt(p.CreatedAt),
 		UpdatedAt:        tsFmt(p.UpdatedAt),
@@ -199,13 +203,13 @@ func registerCreateProject(registry mcp.ToolRegistry, d WriteDeps) {
 			if description != nil && !validation.IsValidProjectDescription(*description) {
 				return nil, mcp.Fail("create_project: " + validation.ProjectDescriptionLengthMessage)
 			}
-			// setupCommand is deliberately absent from this tool: it is an
+			// setupCommand, checkCommand and startCommand are deliberately absent from this tool: each is an
 			// RCE-equivalent sink (`sh -c` in the worktree, see
 			// serverapp/di_pipeline.go) that the HTTP writer gates behind an
 			// admin check. tasks:write is not admin, so the MCP path always
-			// creates a project without one — do not add it back for parity.
-			// Sending the key anyway is refused by rejectUnknownArgs above.
-			p, err := d.ProjectRepo.Create(ctx, name, slug, description, color, spawnerID, nil, nil)
+			// creates a project without them — do not add them back for parity.
+			// Sending a key anyway is refused by rejectUnknownArgs above.
+			p, err := d.ProjectRepo.Create(ctx, name, slug, description, color, spawnerID, nil, nil, nil, nil)
 			if err != nil {
 				// Lost race against a concurrent create: the unique index, not the
 				// pre-check above, is the authoritative duplicate guard.
@@ -227,30 +231,19 @@ func registerCreateProject(registry mcp.ToolRegistry, d WriteDeps) {
 }
 
 // recordProjectCreated attributes an MCP-created project: a durable audit row
-// plus a log line carrying the API key that made the call, which the audit row
-// has no column for. Both carry the slug and id only — name and description are
-// agent-supplied free text and stay out of both sinks. Best-effort, like every
-// other audit write in this package.
+// plus a log line with the API key that made the call. Both carry the slug and
+// ids only: name and description are agent-supplied free text.
 func recordProjectCreated(ctx context.Context, auditRepo repo.AuditEventRepo, p *ent.Project) {
-	keyID := ""
-	if auth := mcp.AuthFromContext(ctx); auth != nil {
-		keyID = auth.KeyID
-	}
-	slog.Info("mcp: project created", "slug", p.Slug, "projectId", p.ID, "keyId", keyID)
-	if auditRepo == nil {
-		return
-	}
-	_ = auditRepo.RecordAudit(ctx, nil, "project_created", "project:"+p.ID, map[string]any{
-		"slug":   p.Slug,
-		"source": "mcp_create_project",
-	})
+	origin := originFromMCP(ctx)
+	slog.Info("mcp: project created", "slug", p.Slug, "projectId", p.ID, "keyId", origin.APIKeyID)
+	repo.RecordProjectAudit(ctx, auditRepo, origin, repo.AuditActionProjectCreated, p)
 }
 
 // nonBlankPtr returns a pointer to the named string argument, or nil when it is
 // absent or blank — the repo layer distinguishes "leave unset" (nil) from "set
 // to empty string", so an omitted optional must not become a pointer to "".
 // Create-only: an update path needs the absent/null/value distinction instead
-// (cf. api/projects.parseNullableString).
+// (cf. api/projects.parseNullable).
 func nonBlankPtr(args map[string]any, key string) (*string, error) {
 	raw, err := mcp.OptionalStringArg(args, key)
 	if err != nil {

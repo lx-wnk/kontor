@@ -129,6 +129,42 @@ describe('project editor', () => {
     expect(vi.mocked(updateProject).mock.lastCall).toEqual(['p1', { vaultFolder: null }])
   })
 
+  it('sets what Kontor writes into the tickets, and turns it off again', async () => {
+    const w = await edit()
+    const select = w.findAllComponents({ name: 'AppSelect' }).find(s => s.props('id') === 'proj-tickets')!
+    expect(select.props('modelValue')).toBe('')
+    for (const [picked, sent] of [['full', 'full'], ['', null]] as const) {
+      select.vm.$emit('update:modelValue', picked)
+      await flushPromises()
+      await save(w)
+      expect(vi.mocked(updateProject).mock.lastCall).toEqual(['p1', { ticketUpdates: sent }])
+    }
+  })
+
+  it('chooses how approved pull requests are merged, never by default', async () => {
+    const w = await edit()
+    const select = w.findAllComponents({ name: 'AppSelect' }).find(s => s.props('id') === 'proj-pr-merge')!
+    expect(select.props('modelValue')).toBe('')
+    for (const [picked, sent] of [['squash', 'squash'], ['', null]] as const) {
+      select.vm.$emit('update:modelValue', picked)
+      await flushPromises()
+      await save(w)
+      expect(vi.mocked(updateProject).mock.lastCall).toEqual(['p1', { prMerge: sent }])
+    }
+  })
+
+  it('lets a project override whether pull requests open on their own, and follow the setting again', async () => {
+    const w = await edit()
+    const select = w.findAllComponents({ name: 'AppSelect' }).find(s => s.props('id') === 'proj-allow-push')!
+    expect(select.props('modelValue')).toBe('')
+    for (const [picked, sent] of [['false', false], ['true', true], ['', null]] as const) {
+      select.vm.$emit('update:modelValue', picked)
+      await flushPromises()
+      await save(w)
+      expect(vi.mocked(updateProject).mock.lastCall).toEqual(['p1', { allowPush: sent }])
+    }
+  })
+
   it('adds, removes and re-defaults folders in one save; one it has already is not added twice', async () => {
     const w = await edit('web', 'folders')
     await w.get('[data-testid="choose"]').trigger('click')

@@ -16,6 +16,9 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskdependency"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/taskscreenshot"
+	"github.com/lx-wnk/kontor/server/internal/db/prmerge"
+	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 )
 
 // TaskCreate is the builder for creating a Task entity.
@@ -308,6 +311,46 @@ func (_c *TaskCreate) SetApplications(v []string) *TaskCreate {
 	return _c
 }
 
+// SetTicketURL sets the "ticket_url" field.
+func (_c *TaskCreate) SetTicketURL(v string) *TaskCreate {
+	_c.mutation.SetTicketURL(v)
+	return _c
+}
+
+// SetNillableTicketURL sets the "ticket_url" field if the given value is not nil.
+func (_c *TaskCreate) SetNillableTicketURL(v *string) *TaskCreate {
+	if v != nil {
+		_c.SetTicketURL(*v)
+	}
+	return _c
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (_c *TaskCreate) SetTicketConnectionID(v string) *TaskCreate {
+	_c.mutation.SetTicketConnectionID(v)
+	return _c
+}
+
+// SetNillableTicketConnectionID sets the "ticket_connection_id" field if the given value is not nil.
+func (_c *TaskCreate) SetNillableTicketConnectionID(v *string) *TaskCreate {
+	if v != nil {
+		_c.SetTicketConnectionID(*v)
+	}
+	return _c
+}
+
+// SetTicketReport sets the "ticket_report" field.
+func (_c *TaskCreate) SetTicketReport(v *tickets.Report) *TaskCreate {
+	_c.mutation.SetTicketReport(v)
+	return _c
+}
+
+// SetMergeApproval sets the "merge_approval" field.
+func (_c *TaskCreate) SetMergeApproval(v *prmerge.Approval) *TaskCreate {
+	_c.mutation.SetMergeApproval(v)
+	return _c
+}
+
 // SetRank sets the "rank" field.
 func (_c *TaskCreate) SetRank(v float64) *TaskCreate {
 	_c.mutation.SetRank(v)
@@ -416,6 +459,25 @@ func (_c *TaskCreate) AddDependents(v ...*TaskDependency) *TaskCreate {
 	return _c.AddDependentIDs(ids...)
 }
 
+// SetScreenshotID sets the "screenshot" edge to the TaskScreenshot entity by ID.
+func (_c *TaskCreate) SetScreenshotID(id string) *TaskCreate {
+	_c.mutation.SetScreenshotID(id)
+	return _c
+}
+
+// SetNillableScreenshotID sets the "screenshot" edge to the TaskScreenshot entity by ID if the given value is not nil.
+func (_c *TaskCreate) SetNillableScreenshotID(id *string) *TaskCreate {
+	if id != nil {
+		_c = _c.SetScreenshotID(*id)
+	}
+	return _c
+}
+
+// SetScreenshot sets the "screenshot" edge to the TaskScreenshot entity.
+func (_c *TaskCreate) SetScreenshot(v *TaskScreenshot) *TaskCreate {
+	return _c.SetScreenshotID(v.ID)
+}
+
 // Mutation returns the TaskMutation object of the builder.
 func (_c *TaskCreate) Mutation() *TaskMutation {
 	return _c.mutation
@@ -482,6 +544,14 @@ func (_c *TaskCreate) defaults() {
 	if _, ok := _c.mutation.Applications(); !ok {
 		v := task.DefaultApplications
 		_c.mutation.SetApplications(v)
+	}
+	if _, ok := _c.mutation.TicketURL(); !ok {
+		v := task.DefaultTicketURL
+		_c.mutation.SetTicketURL(v)
+	}
+	if _, ok := _c.mutation.TicketConnectionID(); !ok {
+		v := task.DefaultTicketConnectionID
+		_c.mutation.SetTicketConnectionID(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := task.DefaultCreatedAt()
@@ -672,6 +742,22 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 		_spec.SetField(task.FieldApplications, field.TypeJSON, value)
 		_node.Applications = value
 	}
+	if value, ok := _c.mutation.TicketURL(); ok {
+		_spec.SetField(task.FieldTicketURL, field.TypeString, value)
+		_node.TicketURL = value
+	}
+	if value, ok := _c.mutation.TicketConnectionID(); ok {
+		_spec.SetField(task.FieldTicketConnectionID, field.TypeString, value)
+		_node.TicketConnectionID = value
+	}
+	if value, ok := _c.mutation.TicketReport(); ok {
+		_spec.SetField(task.FieldTicketReport, field.TypeJSON, value)
+		_node.TicketReport = value
+	}
+	if value, ok := _c.mutation.MergeApproval(); ok {
+		_spec.SetField(task.FieldMergeApproval, field.TypeJSON, value)
+		_node.MergeApproval = value
+	}
 	if value, ok := _c.mutation.Rank(); ok {
 		_spec.SetField(task.FieldRank, field.TypeFloat64, value)
 		_node.Rank = &value
@@ -741,6 +827,22 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(taskdependency.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ScreenshotIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   task.ScreenshotTable,
+			Columns: []string{task.ScreenshotColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(taskscreenshot.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -1163,6 +1265,78 @@ func (u *TaskUpsert) SetApplications(v []string) *TaskUpsert {
 // UpdateApplications sets the "applications" field to the value that was provided on create.
 func (u *TaskUpsert) UpdateApplications() *TaskUpsert {
 	u.SetExcluded(task.FieldApplications)
+	return u
+}
+
+// SetTicketURL sets the "ticket_url" field.
+func (u *TaskUpsert) SetTicketURL(v string) *TaskUpsert {
+	u.Set(task.FieldTicketURL, v)
+	return u
+}
+
+// UpdateTicketURL sets the "ticket_url" field to the value that was provided on create.
+func (u *TaskUpsert) UpdateTicketURL() *TaskUpsert {
+	u.SetExcluded(task.FieldTicketURL)
+	return u
+}
+
+// ClearTicketURL clears the value of the "ticket_url" field.
+func (u *TaskUpsert) ClearTicketURL() *TaskUpsert {
+	u.SetNull(task.FieldTicketURL)
+	return u
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (u *TaskUpsert) SetTicketConnectionID(v string) *TaskUpsert {
+	u.Set(task.FieldTicketConnectionID, v)
+	return u
+}
+
+// UpdateTicketConnectionID sets the "ticket_connection_id" field to the value that was provided on create.
+func (u *TaskUpsert) UpdateTicketConnectionID() *TaskUpsert {
+	u.SetExcluded(task.FieldTicketConnectionID)
+	return u
+}
+
+// ClearTicketConnectionID clears the value of the "ticket_connection_id" field.
+func (u *TaskUpsert) ClearTicketConnectionID() *TaskUpsert {
+	u.SetNull(task.FieldTicketConnectionID)
+	return u
+}
+
+// SetTicketReport sets the "ticket_report" field.
+func (u *TaskUpsert) SetTicketReport(v *tickets.Report) *TaskUpsert {
+	u.Set(task.FieldTicketReport, v)
+	return u
+}
+
+// UpdateTicketReport sets the "ticket_report" field to the value that was provided on create.
+func (u *TaskUpsert) UpdateTicketReport() *TaskUpsert {
+	u.SetExcluded(task.FieldTicketReport)
+	return u
+}
+
+// ClearTicketReport clears the value of the "ticket_report" field.
+func (u *TaskUpsert) ClearTicketReport() *TaskUpsert {
+	u.SetNull(task.FieldTicketReport)
+	return u
+}
+
+// SetMergeApproval sets the "merge_approval" field.
+func (u *TaskUpsert) SetMergeApproval(v *prmerge.Approval) *TaskUpsert {
+	u.Set(task.FieldMergeApproval, v)
+	return u
+}
+
+// UpdateMergeApproval sets the "merge_approval" field to the value that was provided on create.
+func (u *TaskUpsert) UpdateMergeApproval() *TaskUpsert {
+	u.SetExcluded(task.FieldMergeApproval)
+	return u
+}
+
+// ClearMergeApproval clears the value of the "merge_approval" field.
+func (u *TaskUpsert) ClearMergeApproval() *TaskUpsert {
+	u.SetNull(task.FieldMergeApproval)
 	return u
 }
 
@@ -1677,6 +1851,90 @@ func (u *TaskUpsertOne) SetApplications(v []string) *TaskUpsertOne {
 func (u *TaskUpsertOne) UpdateApplications() *TaskUpsertOne {
 	return u.Update(func(s *TaskUpsert) {
 		s.UpdateApplications()
+	})
+}
+
+// SetTicketURL sets the "ticket_url" field.
+func (u *TaskUpsertOne) SetTicketURL(v string) *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetTicketURL(v)
+	})
+}
+
+// UpdateTicketURL sets the "ticket_url" field to the value that was provided on create.
+func (u *TaskUpsertOne) UpdateTicketURL() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateTicketURL()
+	})
+}
+
+// ClearTicketURL clears the value of the "ticket_url" field.
+func (u *TaskUpsertOne) ClearTicketURL() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearTicketURL()
+	})
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (u *TaskUpsertOne) SetTicketConnectionID(v string) *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetTicketConnectionID(v)
+	})
+}
+
+// UpdateTicketConnectionID sets the "ticket_connection_id" field to the value that was provided on create.
+func (u *TaskUpsertOne) UpdateTicketConnectionID() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateTicketConnectionID()
+	})
+}
+
+// ClearTicketConnectionID clears the value of the "ticket_connection_id" field.
+func (u *TaskUpsertOne) ClearTicketConnectionID() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearTicketConnectionID()
+	})
+}
+
+// SetTicketReport sets the "ticket_report" field.
+func (u *TaskUpsertOne) SetTicketReport(v *tickets.Report) *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetTicketReport(v)
+	})
+}
+
+// UpdateTicketReport sets the "ticket_report" field to the value that was provided on create.
+func (u *TaskUpsertOne) UpdateTicketReport() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateTicketReport()
+	})
+}
+
+// ClearTicketReport clears the value of the "ticket_report" field.
+func (u *TaskUpsertOne) ClearTicketReport() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearTicketReport()
+	})
+}
+
+// SetMergeApproval sets the "merge_approval" field.
+func (u *TaskUpsertOne) SetMergeApproval(v *prmerge.Approval) *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetMergeApproval(v)
+	})
+}
+
+// UpdateMergeApproval sets the "merge_approval" field to the value that was provided on create.
+func (u *TaskUpsertOne) UpdateMergeApproval() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateMergeApproval()
+	})
+}
+
+// ClearMergeApproval clears the value of the "merge_approval" field.
+func (u *TaskUpsertOne) ClearMergeApproval() *TaskUpsertOne {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearMergeApproval()
 	})
 }
 
@@ -2364,6 +2622,90 @@ func (u *TaskUpsertBulk) SetApplications(v []string) *TaskUpsertBulk {
 func (u *TaskUpsertBulk) UpdateApplications() *TaskUpsertBulk {
 	return u.Update(func(s *TaskUpsert) {
 		s.UpdateApplications()
+	})
+}
+
+// SetTicketURL sets the "ticket_url" field.
+func (u *TaskUpsertBulk) SetTicketURL(v string) *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetTicketURL(v)
+	})
+}
+
+// UpdateTicketURL sets the "ticket_url" field to the value that was provided on create.
+func (u *TaskUpsertBulk) UpdateTicketURL() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateTicketURL()
+	})
+}
+
+// ClearTicketURL clears the value of the "ticket_url" field.
+func (u *TaskUpsertBulk) ClearTicketURL() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearTicketURL()
+	})
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (u *TaskUpsertBulk) SetTicketConnectionID(v string) *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetTicketConnectionID(v)
+	})
+}
+
+// UpdateTicketConnectionID sets the "ticket_connection_id" field to the value that was provided on create.
+func (u *TaskUpsertBulk) UpdateTicketConnectionID() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateTicketConnectionID()
+	})
+}
+
+// ClearTicketConnectionID clears the value of the "ticket_connection_id" field.
+func (u *TaskUpsertBulk) ClearTicketConnectionID() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearTicketConnectionID()
+	})
+}
+
+// SetTicketReport sets the "ticket_report" field.
+func (u *TaskUpsertBulk) SetTicketReport(v *tickets.Report) *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetTicketReport(v)
+	})
+}
+
+// UpdateTicketReport sets the "ticket_report" field to the value that was provided on create.
+func (u *TaskUpsertBulk) UpdateTicketReport() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateTicketReport()
+	})
+}
+
+// ClearTicketReport clears the value of the "ticket_report" field.
+func (u *TaskUpsertBulk) ClearTicketReport() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearTicketReport()
+	})
+}
+
+// SetMergeApproval sets the "merge_approval" field.
+func (u *TaskUpsertBulk) SetMergeApproval(v *prmerge.Approval) *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.SetMergeApproval(v)
+	})
+}
+
+// UpdateMergeApproval sets the "merge_approval" field to the value that was provided on create.
+func (u *TaskUpsertBulk) UpdateMergeApproval() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.UpdateMergeApproval()
+	})
+}
+
+// ClearMergeApproval clears the value of the "merge_approval" field.
+func (u *TaskUpsertBulk) ClearMergeApproval() *TaskUpsertBulk {
+	return u.Update(func(s *TaskUpsert) {
+		s.ClearMergeApproval()
 	})
 }
 

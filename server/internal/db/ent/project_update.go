@@ -137,6 +137,86 @@ func (_u *ProjectUpdate) ClearSetupCommand() *ProjectUpdate {
 	return _u
 }
 
+// SetCheckCommand sets the "check_command" field.
+func (_u *ProjectUpdate) SetCheckCommand(v string) *ProjectUpdate {
+	_u.mutation.SetCheckCommand(v)
+	return _u
+}
+
+// SetNillableCheckCommand sets the "check_command" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillableCheckCommand(v *string) *ProjectUpdate {
+	if v != nil {
+		_u.SetCheckCommand(*v)
+	}
+	return _u
+}
+
+// ClearCheckCommand clears the value of the "check_command" field.
+func (_u *ProjectUpdate) ClearCheckCommand() *ProjectUpdate {
+	_u.mutation.ClearCheckCommand()
+	return _u
+}
+
+// SetStartCommand sets the "start_command" field.
+func (_u *ProjectUpdate) SetStartCommand(v string) *ProjectUpdate {
+	_u.mutation.SetStartCommand(v)
+	return _u
+}
+
+// SetNillableStartCommand sets the "start_command" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillableStartCommand(v *string) *ProjectUpdate {
+	if v != nil {
+		_u.SetStartCommand(*v)
+	}
+	return _u
+}
+
+// ClearStartCommand clears the value of the "start_command" field.
+func (_u *ProjectUpdate) ClearStartCommand() *ProjectUpdate {
+	_u.mutation.ClearStartCommand()
+	return _u
+}
+
+// SetAllowPush sets the "allow_push" field.
+func (_u *ProjectUpdate) SetAllowPush(v bool) *ProjectUpdate {
+	_u.mutation.SetAllowPush(v)
+	return _u
+}
+
+// SetNillableAllowPush sets the "allow_push" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillableAllowPush(v *bool) *ProjectUpdate {
+	if v != nil {
+		_u.SetAllowPush(*v)
+	}
+	return _u
+}
+
+// ClearAllowPush clears the value of the "allow_push" field.
+func (_u *ProjectUpdate) ClearAllowPush() *ProjectUpdate {
+	_u.mutation.ClearAllowPush()
+	return _u
+}
+
+// SetPrMerge sets the "pr_merge" field.
+func (_u *ProjectUpdate) SetPrMerge(v string) *ProjectUpdate {
+	_u.mutation.SetPrMerge(v)
+	return _u
+}
+
+// SetNillablePrMerge sets the "pr_merge" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillablePrMerge(v *string) *ProjectUpdate {
+	if v != nil {
+		_u.SetPrMerge(*v)
+	}
+	return _u
+}
+
+// ClearPrMerge clears the value of the "pr_merge" field.
+func (_u *ProjectUpdate) ClearPrMerge() *ProjectUpdate {
+	_u.mutation.ClearPrMerge()
+	return _u
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (_u *ProjectUpdate) SetVaultFolder(v string) *ProjectUpdate {
 	_u.mutation.SetVaultFolder(v)
@@ -154,6 +234,26 @@ func (_u *ProjectUpdate) SetNillableVaultFolder(v *string) *ProjectUpdate {
 // ClearVaultFolder clears the value of the "vault_folder" field.
 func (_u *ProjectUpdate) ClearVaultFolder() *ProjectUpdate {
 	_u.mutation.ClearVaultFolder()
+	return _u
+}
+
+// SetTicketUpdates sets the "ticket_updates" field.
+func (_u *ProjectUpdate) SetTicketUpdates(v string) *ProjectUpdate {
+	_u.mutation.SetTicketUpdates(v)
+	return _u
+}
+
+// SetNillableTicketUpdates sets the "ticket_updates" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillableTicketUpdates(v *string) *ProjectUpdate {
+	if v != nil {
+		_u.SetTicketUpdates(*v)
+	}
+	return _u
+}
+
+// ClearTicketUpdates clears the value of the "ticket_updates" field.
+func (_u *ProjectUpdate) ClearTicketUpdates() *ProjectUpdate {
+	_u.mutation.ClearTicketUpdates()
 	return _u
 }
 
@@ -279,11 +379,41 @@ func (_u *ProjectUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.SetupCommandCleared() {
 		_spec.ClearField(project.FieldSetupCommand, field.TypeString)
 	}
+	if value, ok := _u.mutation.CheckCommand(); ok {
+		_spec.SetField(project.FieldCheckCommand, field.TypeString, value)
+	}
+	if _u.mutation.CheckCommandCleared() {
+		_spec.ClearField(project.FieldCheckCommand, field.TypeString)
+	}
+	if value, ok := _u.mutation.StartCommand(); ok {
+		_spec.SetField(project.FieldStartCommand, field.TypeString, value)
+	}
+	if _u.mutation.StartCommandCleared() {
+		_spec.ClearField(project.FieldStartCommand, field.TypeString)
+	}
+	if value, ok := _u.mutation.AllowPush(); ok {
+		_spec.SetField(project.FieldAllowPush, field.TypeBool, value)
+	}
+	if _u.mutation.AllowPushCleared() {
+		_spec.ClearField(project.FieldAllowPush, field.TypeBool)
+	}
+	if value, ok := _u.mutation.PrMerge(); ok {
+		_spec.SetField(project.FieldPrMerge, field.TypeString, value)
+	}
+	if _u.mutation.PrMergeCleared() {
+		_spec.ClearField(project.FieldPrMerge, field.TypeString)
+	}
 	if value, ok := _u.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)
 	}
 	if _u.mutation.VaultFolderCleared() {
 		_spec.ClearField(project.FieldVaultFolder, field.TypeString)
+	}
+	if value, ok := _u.mutation.TicketUpdates(); ok {
+		_spec.SetField(project.FieldTicketUpdates, field.TypeString, value)
+	}
+	if _u.mutation.TicketUpdatesCleared() {
+		_spec.ClearField(project.FieldTicketUpdates, field.TypeString)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(project.FieldUpdatedAt, field.TypeTime, value)
@@ -461,6 +591,86 @@ func (_u *ProjectUpdateOne) ClearSetupCommand() *ProjectUpdateOne {
 	return _u
 }
 
+// SetCheckCommand sets the "check_command" field.
+func (_u *ProjectUpdateOne) SetCheckCommand(v string) *ProjectUpdateOne {
+	_u.mutation.SetCheckCommand(v)
+	return _u
+}
+
+// SetNillableCheckCommand sets the "check_command" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillableCheckCommand(v *string) *ProjectUpdateOne {
+	if v != nil {
+		_u.SetCheckCommand(*v)
+	}
+	return _u
+}
+
+// ClearCheckCommand clears the value of the "check_command" field.
+func (_u *ProjectUpdateOne) ClearCheckCommand() *ProjectUpdateOne {
+	_u.mutation.ClearCheckCommand()
+	return _u
+}
+
+// SetStartCommand sets the "start_command" field.
+func (_u *ProjectUpdateOne) SetStartCommand(v string) *ProjectUpdateOne {
+	_u.mutation.SetStartCommand(v)
+	return _u
+}
+
+// SetNillableStartCommand sets the "start_command" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillableStartCommand(v *string) *ProjectUpdateOne {
+	if v != nil {
+		_u.SetStartCommand(*v)
+	}
+	return _u
+}
+
+// ClearStartCommand clears the value of the "start_command" field.
+func (_u *ProjectUpdateOne) ClearStartCommand() *ProjectUpdateOne {
+	_u.mutation.ClearStartCommand()
+	return _u
+}
+
+// SetAllowPush sets the "allow_push" field.
+func (_u *ProjectUpdateOne) SetAllowPush(v bool) *ProjectUpdateOne {
+	_u.mutation.SetAllowPush(v)
+	return _u
+}
+
+// SetNillableAllowPush sets the "allow_push" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillableAllowPush(v *bool) *ProjectUpdateOne {
+	if v != nil {
+		_u.SetAllowPush(*v)
+	}
+	return _u
+}
+
+// ClearAllowPush clears the value of the "allow_push" field.
+func (_u *ProjectUpdateOne) ClearAllowPush() *ProjectUpdateOne {
+	_u.mutation.ClearAllowPush()
+	return _u
+}
+
+// SetPrMerge sets the "pr_merge" field.
+func (_u *ProjectUpdateOne) SetPrMerge(v string) *ProjectUpdateOne {
+	_u.mutation.SetPrMerge(v)
+	return _u
+}
+
+// SetNillablePrMerge sets the "pr_merge" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillablePrMerge(v *string) *ProjectUpdateOne {
+	if v != nil {
+		_u.SetPrMerge(*v)
+	}
+	return _u
+}
+
+// ClearPrMerge clears the value of the "pr_merge" field.
+func (_u *ProjectUpdateOne) ClearPrMerge() *ProjectUpdateOne {
+	_u.mutation.ClearPrMerge()
+	return _u
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (_u *ProjectUpdateOne) SetVaultFolder(v string) *ProjectUpdateOne {
 	_u.mutation.SetVaultFolder(v)
@@ -478,6 +688,26 @@ func (_u *ProjectUpdateOne) SetNillableVaultFolder(v *string) *ProjectUpdateOne 
 // ClearVaultFolder clears the value of the "vault_folder" field.
 func (_u *ProjectUpdateOne) ClearVaultFolder() *ProjectUpdateOne {
 	_u.mutation.ClearVaultFolder()
+	return _u
+}
+
+// SetTicketUpdates sets the "ticket_updates" field.
+func (_u *ProjectUpdateOne) SetTicketUpdates(v string) *ProjectUpdateOne {
+	_u.mutation.SetTicketUpdates(v)
+	return _u
+}
+
+// SetNillableTicketUpdates sets the "ticket_updates" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillableTicketUpdates(v *string) *ProjectUpdateOne {
+	if v != nil {
+		_u.SetTicketUpdates(*v)
+	}
+	return _u
+}
+
+// ClearTicketUpdates clears the value of the "ticket_updates" field.
+func (_u *ProjectUpdateOne) ClearTicketUpdates() *ProjectUpdateOne {
+	_u.mutation.ClearTicketUpdates()
 	return _u
 }
 
@@ -633,11 +863,41 @@ func (_u *ProjectUpdateOne) sqlSave(ctx context.Context) (_node *Project, err er
 	if _u.mutation.SetupCommandCleared() {
 		_spec.ClearField(project.FieldSetupCommand, field.TypeString)
 	}
+	if value, ok := _u.mutation.CheckCommand(); ok {
+		_spec.SetField(project.FieldCheckCommand, field.TypeString, value)
+	}
+	if _u.mutation.CheckCommandCleared() {
+		_spec.ClearField(project.FieldCheckCommand, field.TypeString)
+	}
+	if value, ok := _u.mutation.StartCommand(); ok {
+		_spec.SetField(project.FieldStartCommand, field.TypeString, value)
+	}
+	if _u.mutation.StartCommandCleared() {
+		_spec.ClearField(project.FieldStartCommand, field.TypeString)
+	}
+	if value, ok := _u.mutation.AllowPush(); ok {
+		_spec.SetField(project.FieldAllowPush, field.TypeBool, value)
+	}
+	if _u.mutation.AllowPushCleared() {
+		_spec.ClearField(project.FieldAllowPush, field.TypeBool)
+	}
+	if value, ok := _u.mutation.PrMerge(); ok {
+		_spec.SetField(project.FieldPrMerge, field.TypeString, value)
+	}
+	if _u.mutation.PrMergeCleared() {
+		_spec.ClearField(project.FieldPrMerge, field.TypeString)
+	}
 	if value, ok := _u.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)
 	}
 	if _u.mutation.VaultFolderCleared() {
 		_spec.ClearField(project.FieldVaultFolder, field.TypeString)
+	}
+	if value, ok := _u.mutation.TicketUpdates(); ok {
+		_spec.SetField(project.FieldTicketUpdates, field.TypeString, value)
+	}
+	if _u.mutation.TicketUpdatesCleared() {
+		_spec.ClearField(project.FieldTicketUpdates, field.TypeString)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(project.FieldUpdatedAt, field.TypeTime, value)

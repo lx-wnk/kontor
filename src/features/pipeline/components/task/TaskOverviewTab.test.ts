@@ -66,9 +66,9 @@ function makeDetails() {
   }
 }
 
-function mountTab(taskOverrides: Record<string, unknown> = {}, concept: { spec?: string, plan?: string } = {}) {
+function mountTab(taskOverrides: Record<string, unknown> = {}, concept: { spec?: string, plan?: string } = {}, stageRuns: unknown[] = []) {
   const task = ref(makeTask(taskOverrides))
-  const details = makeDetails()
+  const details = { ...makeDetails(), stageRuns: ref(stageRuns) }
   return mount(TaskOverviewTab, {
     global: {
       provide: {
@@ -88,6 +88,24 @@ describe('taskOverviewTab — pull request notice', () => {
 
   it('stays away without an error', () => {
     expect(mountTab({ currentStage: 'done' }).find('[data-testid="task-pr-error"]').exists()).toBe(false)
+  })
+})
+
+describe('taskOverviewTab — project check', () => {
+  const run = (iteration: number, checkResult: unknown, stage = 'implementation') => ({ id: `${stage}-${iteration}`, stage, iteration, status: 'done', checkResult })
+  const passed = { status: 'passed', command: 'make test', startedAt: '2026-12-30T10:00:00Z', endedAt: '2026-12-30T10:00:01Z' }
+
+  it('shows the check of the newest implementation only', () => {
+    const check = (runs: unknown[]) => mountTab({ currentStage: 'done' }, {}, runs).find('[data-testid="project-check"]')
+    expect(check([run(0, passed), run(0, null, 'self_review')]).text()).toContain('make test')
+    expect(check([run(0, passed), run(1, null)]).exists()).toBe(false)
+  })
+
+  it('shows the picture of the newest implementation only', () => {
+    const picture = (runs: unknown[]) => mountTab({ currentStage: 'done' }, {}, runs).find('[data-testid="try-out"] img')
+    const tried = { ...run(0, null), tryResult: passed }
+    expect(picture([tried, run(0, null, 'self_review')]).exists()).toBe(true)
+    expect(picture([tried, run(1, null)]).exists()).toBe(false)
   })
 })
 

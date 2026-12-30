@@ -22,6 +22,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
+	"github.com/lx-wnk/kontor/server/internal/projectcheck"
 	"github.com/lx-wnk/kontor/server/internal/sse"
 	"github.com/lx-wnk/kontor/server/internal/taskcontrol"
 	"github.com/lx-wnk/kontor/server/internal/validation"
@@ -60,6 +61,9 @@ type OrchestratorIface interface {
 	MergeTask(ctx context.Context, taskID, expectedHead string) (*pipeline.LandingResult, error)
 	OpenPullRequest(ctx context.Context, taskID, expectedHead string) error
 	DiscardTask(ctx context.Context, taskID, expectedHead, expectedRevision string) (*pipeline.LandingResult, error)
+	PullRequestMergeMethod(ctx context.Context, task *ent.Task) (string, error)
+	ApprovePullRequestMerge(ctx context.Context, taskID string, seen pipeline.MergeRequest) error
+	WithdrawPullRequestMerge(ctx context.Context, taskID string) error
 }
 
 // Handler handles task REST endpoints.
@@ -67,6 +71,7 @@ type Handler struct {
 	client            *ent.Client
 	taskRepo          repo.TaskRepo
 	srRepo            repo.StageRunRepo
+	screenshots       repo.TaskScreenshotRepo
 	srBulkRepo        rawrepo.StageRunBulkRepo
 	permRepo          repo.PermissionRepo
 	presetRepo        repo.PermissionPresetRepo
@@ -95,6 +100,8 @@ type Deps struct {
 	Client   *ent.Client
 	TaskRepo repo.TaskRepo
 	SRRepo   repo.StageRunRepo
+	// Screenshots holds the pictures of the started apps. Nil means there are none.
+	Screenshots repo.TaskScreenshotRepo
 	// SRBulkRepo is the window-function bulk repo used by EnrichTasksBulk to
 	// fetch the exact latest stage_run per task regardless of iteration count.
 	SRBulkRepo        rawrepo.StageRunBulkRepo
@@ -133,6 +140,7 @@ func NewHandler(deps Deps) *Handler {
 		client:            deps.Client,
 		taskRepo:          deps.TaskRepo,
 		srRepo:            deps.SRRepo,
+		screenshots:       deps.Screenshots,
 		srBulkRepo:        deps.SRBulkRepo,
 		permRepo:          deps.PermRepo,
 		presetRepo:        deps.PresetRepo,
@@ -162,6 +170,7 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Get("/api/tasks/stream", h.stream)
 	r.Get("/api/tasks/{id}", apierr.ErrorMiddleware(h.getOne))
 	r.Get("/api/tasks/{id}/stage-runs", apierr.ErrorMiddleware(h.listStageRuns))
+	r.Get("/api/tasks/{id}/screenshot", apierr.ErrorMiddleware(h.getScreenshot))
 	r.Get("/api/tasks/{id}/audit", apierr.ErrorMiddleware(h.listAudit))
 	r.Get("/api/tasks/{id}/permissions", apierr.ErrorMiddleware(h.listPermissions))
 	r.Post("/api/tasks", apierr.ErrorMiddleware(h.create))
@@ -261,9 +270,10 @@ func (h *Handler) BroadcastTaskUpdate(taskID string) {
 
 // applyRefineStatus fills RefineStatus/RefineError from the injected reader and
 // recomputes AvailableActions so the concept-stage refining case is reflected.
-// A backlog task's stage run waits for the user all through the refinement, so
-// whose turn it is comes from the refine status: nobody's while the assistant
-// works, the user's from the moment it stopped.
+// Whose turn it is comes from the refine status: nobody's while the assistant
+// works, the user's from the moment it stopped. A stage run in the backlog waits
+// for the user all through the refinement; a task without one waits for nobody
+// until its refinement has run.
 func (h *Handler) applyRefineStatus(e *EnrichedTask, taskID string) {
 	if h.refineReader == nil || e == nil {
 		return
@@ -273,8 +283,12 @@ func (h *Handler) applyRefineStatus(e *EnrichedTask, taskID string) {
 	if errMsg != "" {
 		e.RefineError = &errMsg
 	}
-	if e.CurrentStage == "backlog" && !e.HasPendingPermissions &&
-		e.LatestStageRunStatus != nil && *e.LatestStageRunStatus == "awaiting_user" {
+	noRun := e.LatestStageRunStatus == nil
+	if e.CurrentStage == "backlog" && noRun && (status == "draft_ready" || status == "failed") {
+		at := h.refineReader.ChangedAt(taskID)
+		e.NeedsUser, e.NeedsUserSince = true, &at
+	}
+	if e.CurrentStage == "backlog" && !e.HasPendingPermissions && e.NeedsUser && (noRun || *e.LatestStageRunStatus == "awaiting_user") {
 		// Status values mirror refine.Status*.
 		switch status {
 		case "refining":
@@ -514,6 +528,9 @@ func (h *Handler) CreateTaskFromInput(ctx context.Context, p CreateTaskParams) (
 	kind := p.Kind
 	if kind == "" {
 		kind = pipeline.TaskKindPipeline
+	}
+	if !pipeline.IsKnownStage(stage) {
+		return nil, apierr.NewAppError(http.StatusBadRequest, fmt.Sprintf("unknown stage %q", stage))
 	}
 	if reason := pipeline.StageKindViolation(kind, stage); reason != "" {
 		return nil, apierr.NewAppError(http.StatusBadRequest, reason)
@@ -1022,6 +1039,10 @@ type stageRunResponse struct {
 	StartedAt   *time.Time     `json:"startedAt"`
 	EndedAt     *time.Time     `json:"endedAt"`
 	LastGrantAt *time.Time     `json:"lastGrantAt"`
+	// CheckResult is what Kontor's own run of the project's check command gave.
+	CheckResult *projectcheck.Result `json:"checkResult"`
+	// TryResult is what starting the project's app gave. Passed means that GET /api/tasks/{id}/screenshot has a picture.
+	TryResult *projectcheck.Result `json:"tryResult"`
 }
 
 func toStageRunResponse(sr *ent.StageRun) stageRunResponse {
@@ -1040,6 +1061,8 @@ func toStageRunResponse(sr *ent.StageRun) stageRunResponse {
 		StartedAt:   sr.StartedAt,
 		EndedAt:     sr.EndedAt,
 		LastGrantAt: sr.LastGrantAt,
+		CheckResult: sr.CheckResult,
+		TryResult:   sr.TryResult,
 	}
 }
 

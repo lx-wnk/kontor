@@ -95,9 +95,34 @@ func SetupCommand(v string) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldSetupCommand, v))
 }
 
+// CheckCommand applies equality check predicate on the "check_command" field. It's identical to CheckCommandEQ.
+func CheckCommand(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldCheckCommand, v))
+}
+
+// StartCommand applies equality check predicate on the "start_command" field. It's identical to StartCommandEQ.
+func StartCommand(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldStartCommand, v))
+}
+
+// AllowPush applies equality check predicate on the "allow_push" field. It's identical to AllowPushEQ.
+func AllowPush(v bool) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldAllowPush, v))
+}
+
+// PrMerge applies equality check predicate on the "pr_merge" field. It's identical to PrMergeEQ.
+func PrMerge(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldPrMerge, v))
+}
+
 // VaultFolder applies equality check predicate on the "vault_folder" field. It's identical to VaultFolderEQ.
 func VaultFolder(v string) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldVaultFolder, v))
+}
+
+// TicketUpdates applies equality check predicate on the "ticket_updates" field. It's identical to TicketUpdatesEQ.
+func TicketUpdates(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldTicketUpdates, v))
 }
 
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
@@ -540,6 +565,251 @@ func SetupCommandContainsFold(v string) predicate.Project {
 	return predicate.Project(sql.FieldContainsFold(FieldSetupCommand, v))
 }
 
+// CheckCommandEQ applies the EQ predicate on the "check_command" field.
+func CheckCommandEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldCheckCommand, v))
+}
+
+// CheckCommandNEQ applies the NEQ predicate on the "check_command" field.
+func CheckCommandNEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldNEQ(FieldCheckCommand, v))
+}
+
+// CheckCommandIn applies the In predicate on the "check_command" field.
+func CheckCommandIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldIn(FieldCheckCommand, vs...))
+}
+
+// CheckCommandNotIn applies the NotIn predicate on the "check_command" field.
+func CheckCommandNotIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldNotIn(FieldCheckCommand, vs...))
+}
+
+// CheckCommandGT applies the GT predicate on the "check_command" field.
+func CheckCommandGT(v string) predicate.Project {
+	return predicate.Project(sql.FieldGT(FieldCheckCommand, v))
+}
+
+// CheckCommandGTE applies the GTE predicate on the "check_command" field.
+func CheckCommandGTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldGTE(FieldCheckCommand, v))
+}
+
+// CheckCommandLT applies the LT predicate on the "check_command" field.
+func CheckCommandLT(v string) predicate.Project {
+	return predicate.Project(sql.FieldLT(FieldCheckCommand, v))
+}
+
+// CheckCommandLTE applies the LTE predicate on the "check_command" field.
+func CheckCommandLTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldLTE(FieldCheckCommand, v))
+}
+
+// CheckCommandContains applies the Contains predicate on the "check_command" field.
+func CheckCommandContains(v string) predicate.Project {
+	return predicate.Project(sql.FieldContains(FieldCheckCommand, v))
+}
+
+// CheckCommandHasPrefix applies the HasPrefix predicate on the "check_command" field.
+func CheckCommandHasPrefix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasPrefix(FieldCheckCommand, v))
+}
+
+// CheckCommandHasSuffix applies the HasSuffix predicate on the "check_command" field.
+func CheckCommandHasSuffix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasSuffix(FieldCheckCommand, v))
+}
+
+// CheckCommandIsNil applies the IsNil predicate on the "check_command" field.
+func CheckCommandIsNil() predicate.Project {
+	return predicate.Project(sql.FieldIsNull(FieldCheckCommand))
+}
+
+// CheckCommandNotNil applies the NotNil predicate on the "check_command" field.
+func CheckCommandNotNil() predicate.Project {
+	return predicate.Project(sql.FieldNotNull(FieldCheckCommand))
+}
+
+// CheckCommandEqualFold applies the EqualFold predicate on the "check_command" field.
+func CheckCommandEqualFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldEqualFold(FieldCheckCommand, v))
+}
+
+// CheckCommandContainsFold applies the ContainsFold predicate on the "check_command" field.
+func CheckCommandContainsFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldContainsFold(FieldCheckCommand, v))
+}
+
+// StartCommandEQ applies the EQ predicate on the "start_command" field.
+func StartCommandEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldStartCommand, v))
+}
+
+// StartCommandNEQ applies the NEQ predicate on the "start_command" field.
+func StartCommandNEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldNEQ(FieldStartCommand, v))
+}
+
+// StartCommandIn applies the In predicate on the "start_command" field.
+func StartCommandIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldIn(FieldStartCommand, vs...))
+}
+
+// StartCommandNotIn applies the NotIn predicate on the "start_command" field.
+func StartCommandNotIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldNotIn(FieldStartCommand, vs...))
+}
+
+// StartCommandGT applies the GT predicate on the "start_command" field.
+func StartCommandGT(v string) predicate.Project {
+	return predicate.Project(sql.FieldGT(FieldStartCommand, v))
+}
+
+// StartCommandGTE applies the GTE predicate on the "start_command" field.
+func StartCommandGTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldGTE(FieldStartCommand, v))
+}
+
+// StartCommandLT applies the LT predicate on the "start_command" field.
+func StartCommandLT(v string) predicate.Project {
+	return predicate.Project(sql.FieldLT(FieldStartCommand, v))
+}
+
+// StartCommandLTE applies the LTE predicate on the "start_command" field.
+func StartCommandLTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldLTE(FieldStartCommand, v))
+}
+
+// StartCommandContains applies the Contains predicate on the "start_command" field.
+func StartCommandContains(v string) predicate.Project {
+	return predicate.Project(sql.FieldContains(FieldStartCommand, v))
+}
+
+// StartCommandHasPrefix applies the HasPrefix predicate on the "start_command" field.
+func StartCommandHasPrefix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasPrefix(FieldStartCommand, v))
+}
+
+// StartCommandHasSuffix applies the HasSuffix predicate on the "start_command" field.
+func StartCommandHasSuffix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasSuffix(FieldStartCommand, v))
+}
+
+// StartCommandIsNil applies the IsNil predicate on the "start_command" field.
+func StartCommandIsNil() predicate.Project {
+	return predicate.Project(sql.FieldIsNull(FieldStartCommand))
+}
+
+// StartCommandNotNil applies the NotNil predicate on the "start_command" field.
+func StartCommandNotNil() predicate.Project {
+	return predicate.Project(sql.FieldNotNull(FieldStartCommand))
+}
+
+// StartCommandEqualFold applies the EqualFold predicate on the "start_command" field.
+func StartCommandEqualFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldEqualFold(FieldStartCommand, v))
+}
+
+// StartCommandContainsFold applies the ContainsFold predicate on the "start_command" field.
+func StartCommandContainsFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldContainsFold(FieldStartCommand, v))
+}
+
+// AllowPushEQ applies the EQ predicate on the "allow_push" field.
+func AllowPushEQ(v bool) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldAllowPush, v))
+}
+
+// AllowPushNEQ applies the NEQ predicate on the "allow_push" field.
+func AllowPushNEQ(v bool) predicate.Project {
+	return predicate.Project(sql.FieldNEQ(FieldAllowPush, v))
+}
+
+// AllowPushIsNil applies the IsNil predicate on the "allow_push" field.
+func AllowPushIsNil() predicate.Project {
+	return predicate.Project(sql.FieldIsNull(FieldAllowPush))
+}
+
+// AllowPushNotNil applies the NotNil predicate on the "allow_push" field.
+func AllowPushNotNil() predicate.Project {
+	return predicate.Project(sql.FieldNotNull(FieldAllowPush))
+}
+
+// PrMergeEQ applies the EQ predicate on the "pr_merge" field.
+func PrMergeEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldPrMerge, v))
+}
+
+// PrMergeNEQ applies the NEQ predicate on the "pr_merge" field.
+func PrMergeNEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldNEQ(FieldPrMerge, v))
+}
+
+// PrMergeIn applies the In predicate on the "pr_merge" field.
+func PrMergeIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldIn(FieldPrMerge, vs...))
+}
+
+// PrMergeNotIn applies the NotIn predicate on the "pr_merge" field.
+func PrMergeNotIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldNotIn(FieldPrMerge, vs...))
+}
+
+// PrMergeGT applies the GT predicate on the "pr_merge" field.
+func PrMergeGT(v string) predicate.Project {
+	return predicate.Project(sql.FieldGT(FieldPrMerge, v))
+}
+
+// PrMergeGTE applies the GTE predicate on the "pr_merge" field.
+func PrMergeGTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldGTE(FieldPrMerge, v))
+}
+
+// PrMergeLT applies the LT predicate on the "pr_merge" field.
+func PrMergeLT(v string) predicate.Project {
+	return predicate.Project(sql.FieldLT(FieldPrMerge, v))
+}
+
+// PrMergeLTE applies the LTE predicate on the "pr_merge" field.
+func PrMergeLTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldLTE(FieldPrMerge, v))
+}
+
+// PrMergeContains applies the Contains predicate on the "pr_merge" field.
+func PrMergeContains(v string) predicate.Project {
+	return predicate.Project(sql.FieldContains(FieldPrMerge, v))
+}
+
+// PrMergeHasPrefix applies the HasPrefix predicate on the "pr_merge" field.
+func PrMergeHasPrefix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasPrefix(FieldPrMerge, v))
+}
+
+// PrMergeHasSuffix applies the HasSuffix predicate on the "pr_merge" field.
+func PrMergeHasSuffix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasSuffix(FieldPrMerge, v))
+}
+
+// PrMergeIsNil applies the IsNil predicate on the "pr_merge" field.
+func PrMergeIsNil() predicate.Project {
+	return predicate.Project(sql.FieldIsNull(FieldPrMerge))
+}
+
+// PrMergeNotNil applies the NotNil predicate on the "pr_merge" field.
+func PrMergeNotNil() predicate.Project {
+	return predicate.Project(sql.FieldNotNull(FieldPrMerge))
+}
+
+// PrMergeEqualFold applies the EqualFold predicate on the "pr_merge" field.
+func PrMergeEqualFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldEqualFold(FieldPrMerge, v))
+}
+
+// PrMergeContainsFold applies the ContainsFold predicate on the "pr_merge" field.
+func PrMergeContainsFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldContainsFold(FieldPrMerge, v))
+}
+
 // VaultFolderEQ applies the EQ predicate on the "vault_folder" field.
 func VaultFolderEQ(v string) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldVaultFolder, v))
@@ -613,6 +883,81 @@ func VaultFolderEqualFold(v string) predicate.Project {
 // VaultFolderContainsFold applies the ContainsFold predicate on the "vault_folder" field.
 func VaultFolderContainsFold(v string) predicate.Project {
 	return predicate.Project(sql.FieldContainsFold(FieldVaultFolder, v))
+}
+
+// TicketUpdatesEQ applies the EQ predicate on the "ticket_updates" field.
+func TicketUpdatesEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesNEQ applies the NEQ predicate on the "ticket_updates" field.
+func TicketUpdatesNEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldNEQ(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesIn applies the In predicate on the "ticket_updates" field.
+func TicketUpdatesIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldIn(FieldTicketUpdates, vs...))
+}
+
+// TicketUpdatesNotIn applies the NotIn predicate on the "ticket_updates" field.
+func TicketUpdatesNotIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldNotIn(FieldTicketUpdates, vs...))
+}
+
+// TicketUpdatesGT applies the GT predicate on the "ticket_updates" field.
+func TicketUpdatesGT(v string) predicate.Project {
+	return predicate.Project(sql.FieldGT(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesGTE applies the GTE predicate on the "ticket_updates" field.
+func TicketUpdatesGTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldGTE(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesLT applies the LT predicate on the "ticket_updates" field.
+func TicketUpdatesLT(v string) predicate.Project {
+	return predicate.Project(sql.FieldLT(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesLTE applies the LTE predicate on the "ticket_updates" field.
+func TicketUpdatesLTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldLTE(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesContains applies the Contains predicate on the "ticket_updates" field.
+func TicketUpdatesContains(v string) predicate.Project {
+	return predicate.Project(sql.FieldContains(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesHasPrefix applies the HasPrefix predicate on the "ticket_updates" field.
+func TicketUpdatesHasPrefix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasPrefix(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesHasSuffix applies the HasSuffix predicate on the "ticket_updates" field.
+func TicketUpdatesHasSuffix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasSuffix(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesIsNil applies the IsNil predicate on the "ticket_updates" field.
+func TicketUpdatesIsNil() predicate.Project {
+	return predicate.Project(sql.FieldIsNull(FieldTicketUpdates))
+}
+
+// TicketUpdatesNotNil applies the NotNil predicate on the "ticket_updates" field.
+func TicketUpdatesNotNil() predicate.Project {
+	return predicate.Project(sql.FieldNotNull(FieldTicketUpdates))
+}
+
+// TicketUpdatesEqualFold applies the EqualFold predicate on the "ticket_updates" field.
+func TicketUpdatesEqualFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldEqualFold(FieldTicketUpdates, v))
+}
+
+// TicketUpdatesContainsFold applies the ContainsFold predicate on the "ticket_updates" field.
+func TicketUpdatesContainsFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldContainsFold(FieldTicketUpdates, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

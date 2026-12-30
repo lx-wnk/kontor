@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/stagerun"
+	"github.com/lx-wnk/kontor/server/internal/projectcheck"
 )
 
 type StageRunRepo interface {
@@ -76,6 +77,10 @@ type UpdateStageRunInput struct {
 	// means something in the status that set it, so every Status write replaces
 	// it: set when WaitReason is non-nil, cleared otherwise.
 	WaitReason *string
+	// CheckResult is what Kontor's own run of the project check gave.
+	CheckResult *projectcheck.Result
+	// TryResult is what starting the project's app gave.
+	TryResult *projectcheck.Result
 }
 
 type entStageRunRepo struct {
@@ -261,6 +266,12 @@ func (r *entStageRunRepo) Update(ctx context.Context, id string, in UpdateStageR
 		q = q.SetWaitReason(*in.WaitReason)
 	} else if in.Status != nil {
 		q = q.ClearWaitReason()
+	}
+	if in.CheckResult != nil {
+		q = q.SetCheckResult(in.CheckResult)
+	}
+	if in.TryResult != nil {
+		q = q.SetTryResult(in.TryResult)
 	}
 	sr, err := q.Save(ctx)
 	if err != nil {

@@ -105,25 +105,29 @@ for the new project until a folder is added under **Settings → Agents → Proj
 in its tool description and returns it as `nextStep` on the created project, so the agent can pass
 the handover on; tasks created over MCP are unaffected because `create_task` carries its own `cwd`.
 
-`create_project` accepts `description`, `color`, and `defaultSpawnerId`, but **not** `setupCommand`.
-That command is executed as `sh -c` in every worktree the project creates, so `POST /api/projects`
-restricts it to admins **when `auth.mode` is not `none`**; the MCP tool omits the field
+`create_project` accepts `description`, `color`, and `defaultSpawnerId`, but **not** `setupCommand`,
+`checkCommand` or `startCommand`. They are executed as `sh -c` in the project's worktrees, so `POST /api/projects`
+accepts them only from [an admin](security.md#the-admin-role); the MCP tool omits the fields
 unconditionally. It is the one tool whose schema declares `"additionalProperties": false`, and the
 handler enforces it: any key outside `slug`, `name`, `description`, `color`, and `defaultSpawnerId`
 fails the call by name instead of being dropped in silence. `name` is capped at 200 characters and
 `description` at 10 000 — the same limits `POST /api/projects` applies, so the rule does not depend
-on which door the caller used. Set it in the UI under **Settings → Agents → Projects** instead. For the same reason
-`list_projects` and `create_project` report `hasSetupCommand` (a boolean) rather than the command
-itself: the text is deliberately never put on the wire, because those strings routinely carry
+on which door the caller used. Set them in the UI under **Settings → Agents → Projects** instead. For the same reason
+`list_projects` and `create_project` report `hasSetupCommand`, `hasCheckCommand` and `hasStartCommand` (booleans) rather than the commands
+themselves: the text is deliberately never put on the wire, because those strings routinely carry
 registry tokens and `tasks:read` is enough to call `list_projects`.
+
+No MCP tool sets `allowPush`, which decides whether a project's tasks push and open pull requests on their own.
 
 A successful `create_project` publishes a `project_created` event on the `projects` topic of
 `/api/stream` (and on `/api/projects/stream`), the same channel `POST /api/projects` uses, so the dashboard picks the new project up without a reload.
 
 It is also attributed: an audit event (`project_created`, target `project:<id>`, metadata
-`{slug, source: "mcp_create_project"}`) is written, and a `mcp: project created` line is logged with
+`{slug, source: "mcp", actor, apiKeyId}`) is written, and a `mcp: project created` line is logged with
 the slug, the project id, and the id of the API key that made the call. Neither records the name or
-description — those are agent-supplied free text.
+description — those are agent-supplied free text. Changes made in the dashboard leave the same kind of
+event with `source: "ui"`: `project_created`, `project_updated` (`fields` names what changed, never the
+values) and `project_deleted`. All of them are listed under **Settings → Access → Grants → Audit log**.
 
 `approve_plan`, `reject_plan` and `approve_spec` are attributed the same way: each writes a
 `plan_approved`, `plan_rejected` or `spec_approved` audit event (target `task:<id>`) with metadata

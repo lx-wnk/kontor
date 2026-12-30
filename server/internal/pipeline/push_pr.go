@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/intake"
 	"github.com/lx-wnk/kontor/server/internal/taskwork"
 	"github.com/lx-wnk/kontor/server/internal/worktree"
 )
@@ -25,7 +26,11 @@ import (
 // refuses to finish with unpushed work, and opens (or reuses) a PR. A
 // failed PR creation does not block done: the error lands in pr_error.
 func (o *PipelineOrchestrator) decideFinalizationTransition(ctx context.Context, task *ent.Task, run *ent.StageRun, output map[string]any) StageTransition {
-	if !o.finalizationPushes(task) {
+	pushes, err := o.finalizationPushes(ctx, task)
+	if err != nil {
+		return FailTransition{Reason: fmt.Sprintf("finalization: reading whether the project may push failed: %s", err), Output: output}
+	}
+	if !pushes {
 		return DoneTransition{Output: output}
 	}
 	// The agent has exited; what its start left in the worktree would otherwise read as uncommitted work below.
@@ -57,7 +62,7 @@ func (o *PipelineOrchestrator) decideFinalizationTransition(ctx context.Context,
 	if err != nil && !ent.IsNotFound(err) {
 		slog.Warn("finalization: self_review lookup failed; PR omits its findings", "taskID", task.ID, "err", err)
 	}
-	title, prBody := buildFinalizationPRArgs(task, output, selfRun)
+	title, prBody := buildFinalizationPRArgs(task, output, selfRun, o.projectCheckPassed(ctx, task.ID))
 	draft := !o.passedReview(ctx, task.ID, selfRun)
 	branch := worktree.CreateBranch(task.SourceBranch, task.Slug)
 	base := resolveBase(ctx, *task.WorktreePath, branch, task)
@@ -84,8 +89,33 @@ func (o *PipelineOrchestrator) passedReview(ctx context.Context, taskID string, 
 	return ent.IsNotFound(err) || (err == nil && !impl.CreatedAt.After(selfRun.CreatedAt))
 }
 
-func (o *PipelineOrchestrator) finalizationPushes(task *ent.Task) bool {
-	return task.WorktreePath != nil && *task.WorktreePath != "" && IsGitPushAllowed(task, o.opts.AllowGitPush)
+func (o *PipelineOrchestrator) finalizationPushes(ctx context.Context, task *ent.Task) (bool, error) {
+	if task.WorktreePath == nil || *task.WorktreePath == "" {
+		return false, nil
+	}
+	return o.pushAllowed(ctx, task)
+}
+
+// projectAllowsPush reports what applies to the tasks of task's project: its own
+// setting, or git.allowPush when it has none.
+func (o *PipelineOrchestrator) projectAllowsPush(ctx context.Context, task *ent.Task) (bool, error) {
+	if o.opts.ProjectPushFn == nil || task.ProjectID == nil {
+		return o.opts.AllowGitPush, nil
+	}
+	own, err := o.opts.ProjectPushFn(ctx, *task.ProjectID)
+	if err != nil {
+		return false, err
+	}
+	if own != nil {
+		return *own, nil
+	}
+	return o.opts.AllowGitPush, nil
+}
+
+// pushAllowed reports whether agents and the pipeline may push task's work unasked.
+func (o *PipelineOrchestrator) pushAllowed(ctx context.Context, task *ent.Task) (bool, error) {
+	allowed, err := o.projectAllowsPush(ctx, task)
+	return IsGitPushAllowed(task, allowed), err
 }
 
 func (o *PipelineOrchestrator) taskTerminatedDuringPush(ctx context.Context, taskID string) bool {
@@ -97,18 +127,20 @@ func (o *PipelineOrchestrator) taskTerminatedDuringPush(ctx context.Context, tas
 }
 
 // startFinalizationPush runs the push and PR creation off the tick loop.
-// finalizationInFlight holds the push's cancel func per task, so a later tick
+// afterRunInFlight holds the push per task, so a later tick
 // skips the task and NotifyTaskTerminated can abort the push. A restart
 // mid-push drops the marker; recovery re-runs finalization, and both the push
 // and ProductionCreatePRFn are idempotent.
 func (o *PipelineOrchestrator) startFinalizationPush(ctx context.Context, task *ent.Task, run *ent.StageRun, output map[string]any) {
 	pushCtx, cancel := context.WithCancel(ctx)
-	if _, loaded := o.finalizationInFlight.LoadOrStore(task.ID, cancel); loaded {
+	work := &backgroundWork{cancel: cancel, done: make(chan struct{})}
+	if _, loaded := o.afterRunInFlight.LoadOrStore(task.ID, work); loaded {
 		cancel()
 		return
 	}
 	go func() {
-		defer o.finalizationInFlight.Delete(task.ID)
+		defer close(work.done)
+		defer o.afterRunInFlight.Delete(task.ID)
 		defer cancel()
 		transition := o.decideFinalizationTransition(pushCtx, task, run, output)
 		fresh, err := o.stageRuns.GetByID(ctx, run.ID)
@@ -121,10 +153,20 @@ func (o *PipelineOrchestrator) startFinalizationPush(ctx context.Context, task *
 	}()
 }
 
-func (o *PipelineOrchestrator) cancelFinalizationPush(taskID string) {
-	if cancel, ok := o.finalizationInFlight.Load(taskID); ok {
-		cancel.(context.CancelFunc)()
+func (o *PipelineOrchestrator) cancelAfterRunWork(taskID string) {
+	if work, ok := o.afterRunInFlight.Load(taskID); ok {
+		work.(*backgroundWork).cancel()
 	}
+}
+
+// stopAfterRunWork cancels what follows taskID's ended agent and waits until it
+// has stopped writing to the worktree. It reports whether there was any.
+func (o *PipelineOrchestrator) stopAfterRunWork(taskID string) bool {
+	work, ok := o.afterRunInFlight.Load(taskID)
+	if ok {
+		work.(*backgroundWork).stop()
+	}
+	return ok
 }
 
 // ghTimeout bounds every individual `gh` invocation.
@@ -195,7 +237,7 @@ func (o *PipelineOrchestrator) publish(ctx context.Context, task *ent.Task, work
 	if err != nil && !ent.IsNotFound(err) {
 		slog.Warn("open pull request: self_review lookup failed; it omits its findings", "taskID", task.ID, "err", err)
 	}
-	title, prBody := buildFinalizationPRArgs(task, finOutput, selfRun)
+	title, prBody := buildFinalizationPRArgs(task, finOutput, selfRun, o.projectCheckPassed(ctx, task.ID))
 	base := resolveBase(ctx, work.Dir, work.Branch, task)
 	// The worktree is on the branch; the project folder, used once the worktree is gone, usually isn't.
 	checkedOut, _ := landingGit(ctx, work.Dir, "symbolic-ref", "--quiet", "HEAD")
@@ -332,26 +374,27 @@ func resolveBase(ctx context.Context, worktreePath, branch string, task *ent.Tas
 
 // buildFinalizationPRArgs derives the title and body for the PR opened
 // when a worktree task's finalization stage completes.
-func buildFinalizationPRArgs(task *ent.Task, finOutput map[string]any, selfRun *ent.StageRun) (title, prBody string) {
+func buildFinalizationPRArgs(task *ent.Task, finOutput map[string]any, selfRun *ent.StageRun, checkPassed bool) (title, prBody string) {
 	title = deriveConventionalTitle(task)
 	var selfRunOutput map[string]any
 	if selfRun != nil {
 		selfRunOutput = selfRun.Output
 	}
-	prBody = buildPRBody(task, finOutput, selfRunOutput)
+	prBody = buildPRBody(task, finOutput, selfRunOutput, checkPassed)
 	return title, prBody
 }
 
 // buildPRBody renders the PR description from the finalization stage's
 // output (summary, testPlan, openTodos) and the self_review stage's findings.
-func buildPRBody(task *ent.Task, finOutput map[string]any, selfRunOutput map[string]any) string {
+func buildPRBody(task *ent.Task, finOutput map[string]any, selfRunOutput map[string]any, checkPassed bool) string {
 	var b strings.Builder
 
 	b.WriteString("## Summary\n")
 	switch {
 	case notEmptyString(finOutput["summary"]):
 		b.WriteString(finOutput["summary"].(string))
-	case task.Description != nil && *task.Description != "":
+	// The text of a mail must not become public because a summary is missing.
+	case task.Description != nil && *task.Description != "" && !intake.FromOutside(*task.Description):
 		b.WriteString(*task.Description)
 	default:
 		b.WriteString(task.Title)
@@ -359,6 +402,9 @@ func buildPRBody(task *ent.Task, finOutput map[string]any, selfRunOutput map[str
 	b.WriteString("\n")
 
 	b.WriteString("\n## Test Plan\n")
+	if checkPassed {
+		b.WriteString("- [x] Project check passed after the implementation (run by Kontor)\n")
+	}
 	testPlan := stringSlice(finOutput["testPlan"])
 	if len(testPlan) == 0 {
 		b.WriteString("- [ ] Manual verification\n")

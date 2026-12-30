@@ -639,12 +639,20 @@ func init() {
 	pluginsetting.UpdateDefaultUpdatedAt = pluginsettingDescUpdatedAt.UpdateDefault.(func() time.Time)
 	projectFields := schema.Project{}.Fields()
 	_ = projectFields
+	// projectDescPrMerge is the schema descriptor for pr_merge field.
+	projectDescPrMerge := projectFields[10].Descriptor()
+	// project.DefaultPrMerge holds the default value on creation for the pr_merge field.
+	project.DefaultPrMerge = projectDescPrMerge.Default.(string)
+	// projectDescTicketUpdates is the schema descriptor for ticket_updates field.
+	projectDescTicketUpdates := projectFields[12].Descriptor()
+	// project.DefaultTicketUpdates holds the default value on creation for the ticket_updates field.
+	project.DefaultTicketUpdates = projectDescTicketUpdates.Default.(string)
 	// projectDescCreatedAt is the schema descriptor for created_at field.
-	projectDescCreatedAt := projectFields[8].Descriptor()
+	projectDescCreatedAt := projectFields[13].Descriptor()
 	// project.DefaultCreatedAt holds the default value on creation for the created_at field.
 	project.DefaultCreatedAt = projectDescCreatedAt.Default.(func() time.Time)
 	// projectDescUpdatedAt is the schema descriptor for updated_at field.
-	projectDescUpdatedAt := projectFields[9].Descriptor()
+	projectDescUpdatedAt := projectFields[14].Descriptor()
 	// project.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	project.DefaultUpdatedAt = projectDescUpdatedAt.Default.(func() time.Time)
 	// project.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -822,23 +830,23 @@ func init() {
 	// stagerun.DefaultIteration holds the default value on creation for the iteration field.
 	stagerun.DefaultIteration = stagerunDescIteration.Default.(int)
 	// stagerunDescTokensUsed is the schema descriptor for tokens_used field.
-	stagerunDescTokensUsed := stagerunFields[10].Descriptor()
+	stagerunDescTokensUsed := stagerunFields[12].Descriptor()
 	// stagerun.DefaultTokensUsed holds the default value on creation for the tokens_used field.
 	stagerun.DefaultTokensUsed = stagerunDescTokensUsed.Default.(int)
 	// stagerunDescCostCents is the schema descriptor for cost_cents field.
-	stagerunDescCostCents := stagerunFields[11].Descriptor()
+	stagerunDescCostCents := stagerunFields[13].Descriptor()
 	// stagerun.DefaultCostCents holds the default value on creation for the cost_cents field.
 	stagerun.DefaultCostCents = stagerunDescCostCents.Default.(int)
 	// stagerunDescRetryCount is the schema descriptor for retry_count field.
-	stagerunDescRetryCount := stagerunFields[15].Descriptor()
+	stagerunDescRetryCount := stagerunFields[17].Descriptor()
 	// stagerun.DefaultRetryCount holds the default value on creation for the retry_count field.
 	stagerun.DefaultRetryCount = stagerunDescRetryCount.Default.(int)
 	// stagerunDescRateLimitRetryCount is the schema descriptor for rate_limit_retry_count field.
-	stagerunDescRateLimitRetryCount := stagerunFields[16].Descriptor()
+	stagerunDescRateLimitRetryCount := stagerunFields[18].Descriptor()
 	// stagerun.DefaultRateLimitRetryCount holds the default value on creation for the rate_limit_retry_count field.
 	stagerun.DefaultRateLimitRetryCount = stagerunDescRateLimitRetryCount.Default.(int)
 	// stagerunDescCreatedAt is the schema descriptor for created_at field.
-	stagerunDescCreatedAt := stagerunFields[20].Descriptor()
+	stagerunDescCreatedAt := stagerunFields[22].Descriptor()
 	// stagerun.DefaultCreatedAt holds the default value on creation for the created_at field.
 	stagerun.DefaultCreatedAt = stagerunDescCreatedAt.Default.(func() time.Time)
 	systempromptFields := schema.SystemPrompt{}.Fields()
@@ -903,12 +911,20 @@ func init() {
 	taskDescApplications := taskFields[23].Descriptor()
 	// task.DefaultApplications holds the default value on creation for the applications field.
 	task.DefaultApplications = taskDescApplications.Default.([]string)
+	// taskDescTicketURL is the schema descriptor for ticket_url field.
+	taskDescTicketURL := taskFields[24].Descriptor()
+	// task.DefaultTicketURL holds the default value on creation for the ticket_url field.
+	task.DefaultTicketURL = taskDescTicketURL.Default.(string)
+	// taskDescTicketConnectionID is the schema descriptor for ticket_connection_id field.
+	taskDescTicketConnectionID := taskFields[25].Descriptor()
+	// task.DefaultTicketConnectionID holds the default value on creation for the ticket_connection_id field.
+	task.DefaultTicketConnectionID = taskDescTicketConnectionID.Default.(string)
 	// taskDescCreatedAt is the schema descriptor for created_at field.
-	taskDescCreatedAt := taskFields[25].Descriptor()
+	taskDescCreatedAt := taskFields[29].Descriptor()
 	// task.DefaultCreatedAt holds the default value on creation for the created_at field.
 	task.DefaultCreatedAt = taskDescCreatedAt.Default.(func() time.Time)
 	// taskDescUpdatedAt is the schema descriptor for updated_at field.
-	taskDescUpdatedAt := taskFields[26].Descriptor()
+	taskDescUpdatedAt := taskFields[30].Descriptor()
 	// task.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	task.DefaultUpdatedAt = taskDescUpdatedAt.Default.(func() time.Time)
 	// task.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

@@ -11,6 +11,9 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/taskscreenshot"
+	"github.com/lx-wnk/kontor/server/internal/db/prmerge"
+	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 )
 
 // Task is the model entity for the Task schema.
@@ -64,6 +67,14 @@ type Task struct {
 	Kind string `json:"kind,omitempty"`
 	// Applications holds the value of the "applications" field.
 	Applications []string `json:"applications,omitempty"`
+	// TicketURL holds the value of the "ticket_url" field.
+	TicketURL string `json:"ticket_url,omitempty"`
+	// TicketConnectionID holds the value of the "ticket_connection_id" field.
+	TicketConnectionID string `json:"ticket_connection_id,omitempty"`
+	// TicketReport holds the value of the "ticket_report" field.
+	TicketReport *tickets.Report `json:"ticket_report,omitempty"`
+	// MergeApproval holds the value of the "merge_approval" field.
+	MergeApproval *prmerge.Approval `json:"merge_approval,omitempty"`
 	// Rank holds the value of the "rank" field.
 	Rank *float64 `json:"rank,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -86,9 +97,11 @@ type TaskEdges struct {
 	Dependencies []*TaskDependency `json:"dependencies,omitempty"`
 	// Dependents holds the value of the dependents edge.
 	Dependents []*TaskDependency `json:"dependents,omitempty"`
+	// Screenshot holds the value of the screenshot edge.
+	Screenshot *TaskScreenshot `json:"screenshot,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes [5]bool
 }
 
 // StageRunsOrErr returns the StageRuns value or an error if the edge
@@ -127,12 +140,23 @@ func (e TaskEdges) DependentsOrErr() ([]*TaskDependency, error) {
 	return nil, &NotLoadedError{edge: "dependents"}
 }
 
+// ScreenshotOrErr returns the Screenshot value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e TaskEdges) ScreenshotOrErr() (*TaskScreenshot, error) {
+	if e.Screenshot != nil {
+		return e.Screenshot, nil
+	} else if e.loadedTypes[4] {
+		return nil, &NotFoundError{label: taskscreenshot.Label}
+	}
+	return nil, &NotLoadedError{edge: "screenshot"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Task) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case task.FieldMetadata, task.FieldApplications:
+		case task.FieldMetadata, task.FieldApplications, task.FieldTicketReport, task.FieldMergeApproval:
 			values[i] = new([]byte)
 		case task.FieldSilverBullet, task.FieldPlanMode:
 			values[i] = new(sql.NullBool)
@@ -140,7 +164,7 @@ func (*Task) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case task.FieldMaxIterations, task.FieldTokenBudget, task.FieldCostBudgetCents:
 			values[i] = new(sql.NullInt64)
-		case task.FieldID, task.FieldSlug, task.FieldTitle, task.FieldDescription, task.FieldCwd, task.FieldWorktreePath, task.FieldSourceBranch, task.FieldTargetBranch, task.FieldCurrentStage, task.FieldPriority, task.FieldUserID, task.FieldParentTaskID, task.FieldAutonomy, task.FieldProjectID, task.FieldSpawnerID, task.FieldRoutineID, task.FieldKind:
+		case task.FieldID, task.FieldSlug, task.FieldTitle, task.FieldDescription, task.FieldCwd, task.FieldWorktreePath, task.FieldSourceBranch, task.FieldTargetBranch, task.FieldCurrentStage, task.FieldPriority, task.FieldUserID, task.FieldParentTaskID, task.FieldAutonomy, task.FieldProjectID, task.FieldSpawnerID, task.FieldRoutineID, task.FieldKind, task.FieldTicketURL, task.FieldTicketConnectionID:
 			values[i] = new(sql.NullString)
 		case task.FieldCreatedAt, task.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -318,6 +342,34 @@ func (_m *Task) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field applications: %w", err)
 				}
 			}
+		case task.FieldTicketURL:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field ticket_url", values[i])
+			} else if value.Valid {
+				_m.TicketURL = value.String
+			}
+		case task.FieldTicketConnectionID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field ticket_connection_id", values[i])
+			} else if value.Valid {
+				_m.TicketConnectionID = value.String
+			}
+		case task.FieldTicketReport:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field ticket_report", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.TicketReport); err != nil {
+					return fmt.Errorf("unmarshal field ticket_report: %w", err)
+				}
+			}
+		case task.FieldMergeApproval:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field merge_approval", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.MergeApproval); err != nil {
+					return fmt.Errorf("unmarshal field merge_approval: %w", err)
+				}
+			}
 		case task.FieldRank:
 			if value, ok := values[i].(*sql.NullFloat64); !ok {
 				return fmt.Errorf("unexpected type %T for field rank", values[i])
@@ -368,6 +420,11 @@ func (_m *Task) QueryDependencies() *TaskDependencyQuery {
 // QueryDependents queries the "dependents" edge of the Task entity.
 func (_m *Task) QueryDependents() *TaskDependencyQuery {
 	return NewTaskClient(_m.config).QueryDependents(_m)
+}
+
+// QueryScreenshot queries the "screenshot" edge of the Task entity.
+func (_m *Task) QueryScreenshot() *TaskScreenshotQuery {
+	return NewTaskClient(_m.config).QueryScreenshot(_m)
 }
 
 // Update returns a builder for updating this Task.
@@ -483,6 +540,18 @@ func (_m *Task) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("applications=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Applications))
+	builder.WriteString(", ")
+	builder.WriteString("ticket_url=")
+	builder.WriteString(_m.TicketURL)
+	builder.WriteString(", ")
+	builder.WriteString("ticket_connection_id=")
+	builder.WriteString(_m.TicketConnectionID)
+	builder.WriteString(", ")
+	builder.WriteString("ticket_report=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TicketReport))
+	builder.WriteString(", ")
+	builder.WriteString("merge_approval=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MergeApproval))
 	builder.WriteString(", ")
 	if v := _m.Rank; v != nil {
 		builder.WriteString("rank=")

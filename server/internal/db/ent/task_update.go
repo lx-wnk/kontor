@@ -17,6 +17,9 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskdependency"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/taskscreenshot"
+	"github.com/lx-wnk/kontor/server/internal/db/prmerge"
+	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 )
 
 // TaskUpdate is the builder for updating Task entities.
@@ -437,6 +440,70 @@ func (_u *TaskUpdate) AppendApplications(v []string) *TaskUpdate {
 	return _u
 }
 
+// SetTicketURL sets the "ticket_url" field.
+func (_u *TaskUpdate) SetTicketURL(v string) *TaskUpdate {
+	_u.mutation.SetTicketURL(v)
+	return _u
+}
+
+// SetNillableTicketURL sets the "ticket_url" field if the given value is not nil.
+func (_u *TaskUpdate) SetNillableTicketURL(v *string) *TaskUpdate {
+	if v != nil {
+		_u.SetTicketURL(*v)
+	}
+	return _u
+}
+
+// ClearTicketURL clears the value of the "ticket_url" field.
+func (_u *TaskUpdate) ClearTicketURL() *TaskUpdate {
+	_u.mutation.ClearTicketURL()
+	return _u
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (_u *TaskUpdate) SetTicketConnectionID(v string) *TaskUpdate {
+	_u.mutation.SetTicketConnectionID(v)
+	return _u
+}
+
+// SetNillableTicketConnectionID sets the "ticket_connection_id" field if the given value is not nil.
+func (_u *TaskUpdate) SetNillableTicketConnectionID(v *string) *TaskUpdate {
+	if v != nil {
+		_u.SetTicketConnectionID(*v)
+	}
+	return _u
+}
+
+// ClearTicketConnectionID clears the value of the "ticket_connection_id" field.
+func (_u *TaskUpdate) ClearTicketConnectionID() *TaskUpdate {
+	_u.mutation.ClearTicketConnectionID()
+	return _u
+}
+
+// SetTicketReport sets the "ticket_report" field.
+func (_u *TaskUpdate) SetTicketReport(v *tickets.Report) *TaskUpdate {
+	_u.mutation.SetTicketReport(v)
+	return _u
+}
+
+// ClearTicketReport clears the value of the "ticket_report" field.
+func (_u *TaskUpdate) ClearTicketReport() *TaskUpdate {
+	_u.mutation.ClearTicketReport()
+	return _u
+}
+
+// SetMergeApproval sets the "merge_approval" field.
+func (_u *TaskUpdate) SetMergeApproval(v *prmerge.Approval) *TaskUpdate {
+	_u.mutation.SetMergeApproval(v)
+	return _u
+}
+
+// ClearMergeApproval clears the value of the "merge_approval" field.
+func (_u *TaskUpdate) ClearMergeApproval() *TaskUpdate {
+	_u.mutation.ClearMergeApproval()
+	return _u
+}
+
 // SetRank sets the "rank" field.
 func (_u *TaskUpdate) SetRank(v float64) *TaskUpdate {
 	_u.mutation.ResetRank()
@@ -530,6 +597,25 @@ func (_u *TaskUpdate) AddDependents(v ...*TaskDependency) *TaskUpdate {
 	return _u.AddDependentIDs(ids...)
 }
 
+// SetScreenshotID sets the "screenshot" edge to the TaskScreenshot entity by ID.
+func (_u *TaskUpdate) SetScreenshotID(id string) *TaskUpdate {
+	_u.mutation.SetScreenshotID(id)
+	return _u
+}
+
+// SetNillableScreenshotID sets the "screenshot" edge to the TaskScreenshot entity by ID if the given value is not nil.
+func (_u *TaskUpdate) SetNillableScreenshotID(id *string) *TaskUpdate {
+	if id != nil {
+		_u = _u.SetScreenshotID(*id)
+	}
+	return _u
+}
+
+// SetScreenshot sets the "screenshot" edge to the TaskScreenshot entity.
+func (_u *TaskUpdate) SetScreenshot(v *TaskScreenshot) *TaskUpdate {
+	return _u.SetScreenshotID(v.ID)
+}
+
 // Mutation returns the TaskMutation object of the builder.
 func (_u *TaskUpdate) Mutation() *TaskMutation {
 	return _u.mutation
@@ -617,6 +703,12 @@ func (_u *TaskUpdate) RemoveDependents(v ...*TaskDependency) *TaskUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveDependentIDs(ids...)
+}
+
+// ClearScreenshot clears the "screenshot" edge to the TaskScreenshot entity.
+func (_u *TaskUpdate) ClearScreenshot() *TaskUpdate {
+	_u.mutation.ClearScreenshot()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -800,6 +892,30 @@ func (_u *TaskUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, task.FieldApplications, value)
 		})
+	}
+	if value, ok := _u.mutation.TicketURL(); ok {
+		_spec.SetField(task.FieldTicketURL, field.TypeString, value)
+	}
+	if _u.mutation.TicketURLCleared() {
+		_spec.ClearField(task.FieldTicketURL, field.TypeString)
+	}
+	if value, ok := _u.mutation.TicketConnectionID(); ok {
+		_spec.SetField(task.FieldTicketConnectionID, field.TypeString, value)
+	}
+	if _u.mutation.TicketConnectionIDCleared() {
+		_spec.ClearField(task.FieldTicketConnectionID, field.TypeString)
+	}
+	if value, ok := _u.mutation.TicketReport(); ok {
+		_spec.SetField(task.FieldTicketReport, field.TypeJSON, value)
+	}
+	if _u.mutation.TicketReportCleared() {
+		_spec.ClearField(task.FieldTicketReport, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.MergeApproval(); ok {
+		_spec.SetField(task.FieldMergeApproval, field.TypeJSON, value)
+	}
+	if _u.mutation.MergeApprovalCleared() {
+		_spec.ClearField(task.FieldMergeApproval, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.Rank(); ok {
 		_spec.SetField(task.FieldRank, field.TypeFloat64, value)
@@ -986,6 +1102,35 @@ func (_u *TaskUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(taskdependency.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ScreenshotCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   task.ScreenshotTable,
+			Columns: []string{task.ScreenshotColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(taskscreenshot.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ScreenshotIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   task.ScreenshotTable,
+			Columns: []string{task.ScreenshotColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(taskscreenshot.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -1418,6 +1563,70 @@ func (_u *TaskUpdateOne) AppendApplications(v []string) *TaskUpdateOne {
 	return _u
 }
 
+// SetTicketURL sets the "ticket_url" field.
+func (_u *TaskUpdateOne) SetTicketURL(v string) *TaskUpdateOne {
+	_u.mutation.SetTicketURL(v)
+	return _u
+}
+
+// SetNillableTicketURL sets the "ticket_url" field if the given value is not nil.
+func (_u *TaskUpdateOne) SetNillableTicketURL(v *string) *TaskUpdateOne {
+	if v != nil {
+		_u.SetTicketURL(*v)
+	}
+	return _u
+}
+
+// ClearTicketURL clears the value of the "ticket_url" field.
+func (_u *TaskUpdateOne) ClearTicketURL() *TaskUpdateOne {
+	_u.mutation.ClearTicketURL()
+	return _u
+}
+
+// SetTicketConnectionID sets the "ticket_connection_id" field.
+func (_u *TaskUpdateOne) SetTicketConnectionID(v string) *TaskUpdateOne {
+	_u.mutation.SetTicketConnectionID(v)
+	return _u
+}
+
+// SetNillableTicketConnectionID sets the "ticket_connection_id" field if the given value is not nil.
+func (_u *TaskUpdateOne) SetNillableTicketConnectionID(v *string) *TaskUpdateOne {
+	if v != nil {
+		_u.SetTicketConnectionID(*v)
+	}
+	return _u
+}
+
+// ClearTicketConnectionID clears the value of the "ticket_connection_id" field.
+func (_u *TaskUpdateOne) ClearTicketConnectionID() *TaskUpdateOne {
+	_u.mutation.ClearTicketConnectionID()
+	return _u
+}
+
+// SetTicketReport sets the "ticket_report" field.
+func (_u *TaskUpdateOne) SetTicketReport(v *tickets.Report) *TaskUpdateOne {
+	_u.mutation.SetTicketReport(v)
+	return _u
+}
+
+// ClearTicketReport clears the value of the "ticket_report" field.
+func (_u *TaskUpdateOne) ClearTicketReport() *TaskUpdateOne {
+	_u.mutation.ClearTicketReport()
+	return _u
+}
+
+// SetMergeApproval sets the "merge_approval" field.
+func (_u *TaskUpdateOne) SetMergeApproval(v *prmerge.Approval) *TaskUpdateOne {
+	_u.mutation.SetMergeApproval(v)
+	return _u
+}
+
+// ClearMergeApproval clears the value of the "merge_approval" field.
+func (_u *TaskUpdateOne) ClearMergeApproval() *TaskUpdateOne {
+	_u.mutation.ClearMergeApproval()
+	return _u
+}
+
 // SetRank sets the "rank" field.
 func (_u *TaskUpdateOne) SetRank(v float64) *TaskUpdateOne {
 	_u.mutation.ResetRank()
@@ -1511,6 +1720,25 @@ func (_u *TaskUpdateOne) AddDependents(v ...*TaskDependency) *TaskUpdateOne {
 	return _u.AddDependentIDs(ids...)
 }
 
+// SetScreenshotID sets the "screenshot" edge to the TaskScreenshot entity by ID.
+func (_u *TaskUpdateOne) SetScreenshotID(id string) *TaskUpdateOne {
+	_u.mutation.SetScreenshotID(id)
+	return _u
+}
+
+// SetNillableScreenshotID sets the "screenshot" edge to the TaskScreenshot entity by ID if the given value is not nil.
+func (_u *TaskUpdateOne) SetNillableScreenshotID(id *string) *TaskUpdateOne {
+	if id != nil {
+		_u = _u.SetScreenshotID(*id)
+	}
+	return _u
+}
+
+// SetScreenshot sets the "screenshot" edge to the TaskScreenshot entity.
+func (_u *TaskUpdateOne) SetScreenshot(v *TaskScreenshot) *TaskUpdateOne {
+	return _u.SetScreenshotID(v.ID)
+}
+
 // Mutation returns the TaskMutation object of the builder.
 func (_u *TaskUpdateOne) Mutation() *TaskMutation {
 	return _u.mutation
@@ -1598,6 +1826,12 @@ func (_u *TaskUpdateOne) RemoveDependents(v ...*TaskDependency) *TaskUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveDependentIDs(ids...)
+}
+
+// ClearScreenshot clears the "screenshot" edge to the TaskScreenshot entity.
+func (_u *TaskUpdateOne) ClearScreenshot() *TaskUpdateOne {
+	_u.mutation.ClearScreenshot()
+	return _u
 }
 
 // Where appends a list predicates to the TaskUpdate builder.
@@ -1812,6 +2046,30 @@ func (_u *TaskUpdateOne) sqlSave(ctx context.Context) (_node *Task, err error) {
 			sqljson.Append(u, task.FieldApplications, value)
 		})
 	}
+	if value, ok := _u.mutation.TicketURL(); ok {
+		_spec.SetField(task.FieldTicketURL, field.TypeString, value)
+	}
+	if _u.mutation.TicketURLCleared() {
+		_spec.ClearField(task.FieldTicketURL, field.TypeString)
+	}
+	if value, ok := _u.mutation.TicketConnectionID(); ok {
+		_spec.SetField(task.FieldTicketConnectionID, field.TypeString, value)
+	}
+	if _u.mutation.TicketConnectionIDCleared() {
+		_spec.ClearField(task.FieldTicketConnectionID, field.TypeString)
+	}
+	if value, ok := _u.mutation.TicketReport(); ok {
+		_spec.SetField(task.FieldTicketReport, field.TypeJSON, value)
+	}
+	if _u.mutation.TicketReportCleared() {
+		_spec.ClearField(task.FieldTicketReport, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.MergeApproval(); ok {
+		_spec.SetField(task.FieldMergeApproval, field.TypeJSON, value)
+	}
+	if _u.mutation.MergeApprovalCleared() {
+		_spec.ClearField(task.FieldMergeApproval, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.Rank(); ok {
 		_spec.SetField(task.FieldRank, field.TypeFloat64, value)
 	}
@@ -1997,6 +2255,35 @@ func (_u *TaskUpdateOne) sqlSave(ctx context.Context) (_node *Task, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(taskdependency.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ScreenshotCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   task.ScreenshotTable,
+			Columns: []string{task.ScreenshotColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(taskscreenshot.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ScreenshotIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   task.ScreenshotTable,
+			Columns: []string{task.ScreenshotColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(taskscreenshot.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

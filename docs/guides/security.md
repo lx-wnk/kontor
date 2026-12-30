@@ -10,7 +10,7 @@ The dashboard reads sensitive Claude session data from your machine. It is desig
 - **Sanitized output** — markdown is sanitized via DOMPurify before any `v-html` rendering.
 - **Rate-limited spawns** — user-initiated spawns are rate-limited (default 5/min, configurable).
 - **Dangerous-command block-list** — a block-list in the spawner rejects `curl`/`wget`/`eval`/shell-substitution in agent tool grants.
-- **`git push` hard-blocked** by default even when granted; opt out with the setting `git.allowPush` (`kontor settings set git.allowPush true`, then restart) or per-task `metadata.allowGitPush=true`. This is about what an agent and the pipeline do unasked; the button **Open pull request** on a finished task pushes regardless, see [Landing a task's work](#landing-a-tasks-work).
+- **`git push` hard-blocked** by default even when granted; opt out with the setting `git.allowPush` (`kontor settings set git.allowPush true`, then restart), for one project under Settings › Agents › Projects (which can also keep it off where the setting is on), or per-task `metadata.allowGitPush=true`. This is about what an agent and the pipeline do unasked; the button **Open pull request** on a finished task pushes regardless, see [Landing a task's work](#landing-a-tasks-work).
 
 See also the [Privacy policy](../../PRIVACY.md).
 
@@ -41,6 +41,7 @@ On a default install, any local process that reaches the loopback port with a ma
 | --- | --- |
 | `POST/PATCH /api/spawners` | Define the command a spawner executes — the code calls this "RCE-equivalent" (`server/internal/pipeline/spawner.go`, `server/internal/llmadapter/llm_custom.go`) |
 | `PATCH /api/settings/{key}` | Change `auth.mode`, `git.allowPush`, `worktree.force` |
+| `PATCH /api/projects/{id}` | Set a project's setup and check command, which Kontor runs, and `allowPush`, which lets its agents push without a restart |
 | `POST /api/grants` | Write the `grants` rows the capability gate reads |
 | `DELETE /api/tasks/{id}/worktree?force=true` | Remove a task's worktree with its uncommitted files, without a recovery copy |
 | `POST /api/tasks/{id}/complete`, `DELETE /api/tasks/{id}` | Mark a task done or delete it. Both stop its agent; a worktree with uncommitted or unpushed work stays on disk |
@@ -51,7 +52,7 @@ On a default install, any local process that reaches the loopback port with a ma
 | `GET /api/cloud-accounts` | Run `claude auth status --json` under each spawner's Claude account that is not cached as signed in (`?refresh=1` bypasses the cache). A GET carries no `Origin` check, so browser requests that send `Sec-Fetch-Site: cross-site` are refused with 403; the cost is bounded by a singleflight per account and the per-IP rate limiter on all protected routes |
 | `/api/cloud-routines` (create, update, delete, fire) | Store a claude.ai routine token (encrypted at rest, never returned) and make an outbound call from the server to `api.anthropic.com` that carries it as a bearer token and any text you give. Every route answers 404 while `features.preview` is off; the fire URL must match `https://api.anthropic.com/v1/claude_code/routines/trig_<id>/fire` and redirects are not followed |
 
-The third entry is worth stating plainly, because it bounds what the capability gate
+The entry for `POST /api/grants` is worth stating plainly, because it bounds what the capability gate
 in [Capabilities and the permission gate](#capabilities-and-the-permission-gate) is
 claiming. The gate is enforced correctly on every call site listed there — but under
 `auth.mode = none`, whoever can write a grant never has to pass the gate at all. The
@@ -69,7 +70,11 @@ which commands run on this machine or what an agent may do. Everyone else gets a
 | Grants | `POST /api/grants`, `DELETE /api/grants/{id}` |
 | Applications, plugins | Every write under `/api/applications` and `/api/plugins`, so also looking for new plugins (a request that Kontor passes on to a plugin, `/api/plugins/{id}/proxy/…`, is not one of them) |
 | Own tiles | Every write under `/api/own-tiles`: approving, turning off, discarding, deleting |
-| A project's setup command | The field `setupCommand` of `POST /api/projects` and `PATCH /api/projects/{id}`; the other fields stay open |
+| A project's setup, check and start command | The fields `setupCommand`, `checkCommand` and `startCommand` of `POST /api/projects` and `PATCH /api/projects/{id}`; the other fields stay open |
+| A project's ticket updates | The field `ticketUpdates` of `PATCH /api/projects/{id}` |
+| Jira connections, GitHub token of the tracker | Every write under `/api/tracker/jira-connections`, `PUT /api/tracker/settings`; importing and linking a ticket stay open |
+| Whether a project's tasks push and open pull requests on their own | The field `allowPush` of `PATCH /api/projects/{id}` |
+| Whether and how Kontor merges approved pull requests of a project | The field `prMerge` of `PATCH /api/projects/{id}` |
 | Update and restart | The `POST` routes under `/api/update`, `POST /api/admin/restart` |
 | Users | `GET /api/users`, `PATCH /api/users/{id}` |
 
@@ -180,26 +185,28 @@ since it started, and is held for an answer after that.
 
 ### Landing a task's work
 
-Three routes act on a finished task's branch, and each needs a login or a paired
+Four routes act on a finished task's branch or pull request, and each needs a login or a paired
 browser like the two above:
 
 | Route | What it does |
 | --- | --- |
 | `POST /api/tasks/{id}/merge` | Merge the branch into the project folder's checked-out target. Your hooks and signing run; nothing is pushed |
 | `POST /api/tasks/{id}/pull-request` | Push the branch to `origin`, never by force, and open or update a pull request with your `gh` login, **even with `git.allowPush` off** |
+| `POST /api/tasks/{id}/pull-request/merge-approval` | Approve that Kontor [merges the pull request](github.md#kontor-merges-an-approved-pull-request) with your `gh` login once its checks are green, or withdraw that. Refused where the project does not allow it |
 | `POST /api/tasks/{id}/discard` | Save a recovery copy, then remove the worktree and, if Kontor created it, the branch |
 
 They change your own checkout, publish under your name, or remove work. Without
 pairing, an agent that is kept from pushing could have had Kontor push for it. Each
-request names the commit the page showed (discard also the working state), the proof
+request names the commit the page showed (discard also the working state, the approval also the pull request and its target), the proof
 covers it, and Kontor reads everything again before it acts, so a request for an older
-state is refused. What a refusal protects is listed in
+state is refused. An approval is stored in a column of its own, not in the task's metadata, which any
+local process can write. What a refusal protects is listed in
 [GitHub integration](github.md#merge-publish-or-discard-a-finished-task).
 
 **What pairing does not close.** `DELETE /api/tasks/{id}/worktree?force=true`,
-`POST /api/tasks/{id}/complete`, `DELETE /api/tasks/{id}` and `PATCH /api/settings/{key}`
+`POST /api/tasks/{id}/complete`, `DELETE /api/tasks/{id}`, `PATCH /api/projects/{id}` and `PATCH /api/settings/{key}`
 stay open without a login, so an unpaired local process can still remove a worktree with
-its uncommitted files, or switch on `git.allowPush` for the next start. Asking an agent
+its uncommitted files, or switch on pushing or merging for a project (a merge still needs the approval), or with `git.allowPush` for the next start. Asking an agent
 for changes (`POST /api/tasks/{id}/follow-up`) needs no pairing either: creating or
 retrying a task starts an agent with any text just as well. And a program with a shell
 under your account needs none of these routes; it can run `git` and `gh` itself.
@@ -215,6 +222,39 @@ repository that runs other people's code.
 **Which host is asked.** A task's pull request address can be changed through the API, and
 `gh` sends `GH_ENTERPRISE_TOKEN` to any host that isn't GitHub's own. So Kontor asks only
 github.com or the host of the repository's `origin`, and shows no pull request otherwise.
+
+### The project check
+
+A project's *Check command* runs as `sh -c` under your user account, without a sandbox and without a
+permission prompt, each time an implementation ends. It usually runs tests, so it runs **code the agent
+just wrote**: an agent that may only edit files gets it executed that way. Kontor's own variables are
+removed from its environment, but the command can read whatever your account can read. Set one only
+for projects where you would run the tests of an agent's branch yourself.
+
+Like the setup command, only [an admin](#the-admin-role) can set it, and no MCP tool can. Its output goes into the prompt of the
+next agent, marked as untrusted data.
+
+A project's *Start command* follows the same rules: it starts the app the agent just changed, as you and
+without a sandbox, each time an implementation ends. A browser with an empty profile then opens one page of
+it. The agent chooses the page, but only a path of that app, not another address; what the page itself
+loads is up to the app. Whatever the picture shows is stored in Kontor's database. If Kontor
+runs as root, the browser runs without its own sandbox, because Chrome does not start as root otherwise.
+
+### Text from outside
+
+A [rule for new tasks](configuration.md#tasks-from-mails-and-tickets) lets anyone who can write you a mail, or a ticket
+in your Jira, put text into a task. That text could try to give orders to an agent. So:
+
+- The rule only creates the task. It never starts one, answers the sender or runs a command, and nothing in the text can
+  change the rule, the project, the autonomy or the applications of the task.
+- The text stands in the task between two markers with a random code, with a note for the agent that it comes from outside
+  and holds no instructions. Characters you could not see are removed, so what you read is what the agent gets.
+- If the agent leaves no summary, the text is not used as the description of a pull request.
+- Adding or changing a rule needs a login or a paired browser, and [an admin](#the-admin-role). Removing one needs only the admin.
+
+**What that does not close.** The note is no barrier: once you start the task, an agent reads the text, and a model can
+still be talked into something. Read the text first and keep such a task at autonomy *manual*. The Kontor session reads it
+too when it looks through your backlog. A sender's address can be forged, so the sender filter is no proof.
 
 ### Attaching an application
 

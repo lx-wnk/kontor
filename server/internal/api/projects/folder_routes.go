@@ -8,6 +8,7 @@ import (
 
 	"github.com/lx-wnk/kontor/server/internal/apierr"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/repo"
 )
 
 // ListFolders returns all folders for a project, ordered (default first, then by label).
@@ -65,7 +66,8 @@ type createFolderBody struct {
 // POST /api/projects/{id}/folders
 func (h *Handler) CreateFolder(w http.ResponseWriter, r *http.Request) error {
 	projectID := chi.URLParam(r, "id")
-	if _, err := h.projects.GetByID(r.Context(), projectID); err != nil {
+	project, err := h.projects.GetByID(r.Context(), projectID)
+	if err != nil {
 		if ent.IsNotFound(err) {
 			return apierr.NewAppError(http.StatusNotFound, "project not found")
 		}
@@ -82,6 +84,7 @@ func (h *Handler) CreateFolder(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	h.record(r, repo.AuditActionProjectUpdated, project, "folders")
 	h.emitProjectUpdated(r, projectID)
 	apierr.WriteJSON(w, http.StatusCreated, toFolderView(f, projectID))
 	return nil
@@ -122,7 +125,7 @@ func (h *Handler) UpdateFolder(w http.ResponseWriter, r *http.Request) error {
 	if body.Path != nil && !ValidateAbsolutePath(*body.Path) {
 		return apierr.NewAppError(http.StatusBadRequest, "path must be absolute and contain no '..' segment")
 	}
-	label, clearLabel, err := parseNullableString(body.Label)
+	label, clearLabel, err := parseNullable[string](body.Label)
 	if err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "label must be a string or null")
 	}
@@ -134,6 +137,7 @@ func (h *Handler) UpdateFolder(w http.ResponseWriter, r *http.Request) error {
 		}
 		return err
 	}
+	h.record(r, repo.AuditActionProjectUpdated, owner, "folders")
 	h.emitProjectUpdated(r, projectID)
 	apierr.WriteJSON(w, http.StatusOK, toFolderView(f, projectID))
 	return nil
@@ -166,6 +170,7 @@ func (h *Handler) DeleteFolder(w http.ResponseWriter, r *http.Request) error {
 		}
 		return err
 	}
+	h.record(r, repo.AuditActionProjectUpdated, owner, "folders")
 	h.emitProjectUpdated(r, projectID)
 	w.WriteHeader(http.StatusNoContent)
 	return nil

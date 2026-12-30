@@ -11,7 +11,9 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/apierr"
 	"github.com/lx-wnk/kontor/server/internal/auth"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/prmerge"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 	"github.com/lx-wnk/kontor/server/internal/sse"
 	"github.com/lx-wnk/kontor/server/internal/validation"
 )
@@ -37,15 +39,18 @@ type Handler struct {
 	broadcaster *sse.ProjectBroadcaster
 	bypassAuth  bool
 	isAdmin     auth.AdminCheck
+	audit       repo.AuditEventRepo
 }
 
 // projectRepo is the subset of repo.ProjectRepo this handler needs.
 type projectRepo interface {
-	Create(ctx context.Context, name, slug string, description, color, defaultSpawnerID, setupCommand, vaultFolder *string) (*ent.Project, error)
+	Create(ctx context.Context, name, slug string, description, color, defaultSpawnerID, setupCommand, checkCommand, startCommand, vaultFolder *string) (*ent.Project, error)
 	GetByID(ctx context.Context, id string) (*ent.Project, error)
 	GetWithFolders(ctx context.Context, id string) (*ent.Project, error)
 	ListWithFolderCount(ctx context.Context) ([]repo.ProjectWithCount, error)
-	Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, vaultFolder *string, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearVaultFolder bool) (*ent.Project, error)
+	Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, startCommand, vaultFolder *string, allowPush *bool, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearStartCommand, clearVaultFolder, clearAllowPush bool) (*ent.Project, error)
+	SetTicketUpdates(ctx context.Context, id, mode string) (*ent.Project, error)
+	SetPRMerge(ctx context.Context, id, method string) (*ent.Project, error)
 	Delete(ctx context.Context, id string) error
 }
 
@@ -63,21 +68,29 @@ type folderRepo interface {
 // NewHandler returns a Handler wired with the given repos and task ops.
 // broadcaster may be nil (e.g. in tests); emit becomes a no-op then.
 // bypassAuth is the single-user mode without a login; isAdmin decides who may
-// write setup_command.
-func NewHandler(p repo.ProjectRepo, f repo.ProjectFolderRepo, tasks TaskProjectOps, broadcaster *sse.ProjectBroadcaster, bypassAuth bool, isAdmin auth.AdminCheck) *Handler {
-	return &Handler{projects: p, folders: f, tasks: tasks, broadcaster: broadcaster, bypassAuth: bypassAuth, isAdmin: isAdmin}
+// write setup_command, check_command, start_command and allow_push. audit may be
+// nil: nothing is recorded then.
+func NewHandler(p repo.ProjectRepo, f repo.ProjectFolderRepo, tasks TaskProjectOps, broadcaster *sse.ProjectBroadcaster, bypassAuth bool, isAdmin auth.AdminCheck, audit repo.AuditEventRepo) *Handler {
+	return &Handler{projects: p, folders: f, tasks: tasks, broadcaster: broadcaster, bypassAuth: bypassAuth, isAdmin: isAdmin, audit: audit}
 }
 
-// requireSetupCommand refuses a request that may not write the per-project
-// setup_command. That command runs an arbitrary server-side `sh -c` after
-// worktree creation (RCE-equivalent), so only an admin may set it.
-func (h *Handler) requireSetupCommand(r *http.Request) error {
+// record writes the audit event of a project write made through the dashboard.
+func (h *Handler) record(r *http.Request, action string, p *ent.Project, fields ...string) {
+	origin := repo.UIAuditOrigin(auth.PayloadOrBypass(r.Context()).Sub)
+	repo.RecordProjectAudit(r.Context(), h.audit, origin, action, p, fields...)
+}
+
+// requireAdminFor refuses a request that may not write field: setup_command,
+// check_command, start_command, allow_push, pr_merge or ticket_updates. The commands run an
+// arbitrary server-side `sh -c` (RCE-equivalent), and the others decide what
+// Kontor does outside this machine, so only an admin may set them.
+func (h *Handler) requireAdminFor(r *http.Request, field string) error {
 	ok, err := h.isAdmin(r.Context())
 	if err != nil {
 		return err
 	}
 	if !ok {
-		return apierr.NewAppError(http.StatusForbidden, "setupCommand: "+auth.AdminRequired)
+		return apierr.NewAppError(http.StatusForbidden, field+": "+auth.AdminRequired)
 	}
 	return nil
 }
@@ -171,7 +184,12 @@ type projectView struct {
 	Color            *string      `json:"color,omitempty"`
 	DefaultSpawnerID *string      `json:"defaultSpawnerId,omitempty"`
 	SetupCommand     *string      `json:"setupCommand,omitempty"`
+	CheckCommand     *string      `json:"checkCommand,omitempty"`
+	StartCommand     *string      `json:"startCommand,omitempty"`
+	TicketUpdates    string       `json:"ticketUpdates"` // see package tickets
+	PRMerge          string       `json:"prMerge"`       // see package prmerge
 	VaultFolder      *string      `json:"vaultFolder,omitempty"`
+	AllowPush        *bool        `json:"allowPush,omitempty"`
 	FolderCount      *int         `json:"folderCount,omitempty"`
 	Folders          []folderView `json:"folders,omitempty"`
 	CreatedAt        string       `json:"createdAt"`
@@ -200,7 +218,12 @@ func toProjectView(p *ent.Project, folderCount *int, folders []*ent.ProjectFolde
 		Color:            p.Color,
 		DefaultSpawnerID: p.DefaultSpawnerID,
 		SetupCommand:     p.SetupCommand,
+		CheckCommand:     p.CheckCommand,
+		StartCommand:     p.StartCommand,
+		TicketUpdates:    p.TicketUpdates,
+		PRMerge:          p.PrMerge,
 		VaultFolder:      p.VaultFolder,
+		AllowPush:        p.AllowPush,
 		FolderCount:      folderCount,
 		CreatedAt:        tsFmt(p.CreatedAt),
 		UpdatedAt:        tsFmt(p.UpdatedAt),
@@ -249,6 +272,8 @@ type createProjectBody struct {
 	Color            *string `json:"color"`
 	DefaultSpawnerID *string `json:"defaultSpawnerId"`
 	SetupCommand     *string `json:"setupCommand"`
+	CheckCommand     *string `json:"checkCommand"`
+	StartCommand     *string `json:"startCommand"`
 	VaultFolder      *string `json:"vaultFolder"`
 }
 
@@ -275,20 +300,31 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) error {
 		return apierr.NewAppError(http.StatusBadRequest, "color must be #rgb or #rrggbb hex")
 	}
 	if body.SetupCommand != nil {
-		if err := h.requireSetupCommand(r); err != nil {
+		if err := h.requireAdminFor(r, "setupCommand"); err != nil {
+			return err
+		}
+	}
+	if body.CheckCommand != nil {
+		if err := h.requireAdminFor(r, "checkCommand"); err != nil {
+			return err
+		}
+	}
+	if body.StartCommand != nil {
+		if err := h.requireAdminFor(r, "startCommand"); err != nil {
 			return err
 		}
 	}
 	if body.VaultFolder != nil && !validation.IsValidVaultFolder(*body.VaultFolder) {
 		return apierr.NewAppError(http.StatusBadRequest, validation.VaultFolderMessage)
 	}
-	p, err := h.projects.Create(r.Context(), body.Name, body.Slug, body.Description, body.Color, body.DefaultSpawnerID, body.SetupCommand, body.VaultFolder)
+	p, err := h.projects.Create(r.Context(), body.Name, body.Slug, body.Description, body.Color, body.DefaultSpawnerID, body.SetupCommand, body.CheckCommand, body.StartCommand, body.VaultFolder)
 	if err != nil {
 		if ent.IsConstraintError(err) {
 			return apierr.NewAppError(http.StatusConflict, "slug already exists")
 		}
 		return err
 	}
+	h.record(r, repo.AuditActionProjectCreated, p)
 	noFolders := 0
 	v := toProjectView(p, &noFolders, nil, "")
 	h.emit("project_created", p.ID, v)
@@ -318,7 +354,12 @@ type updateProjectBody struct {
 	Color            json.RawMessage `json:"color"`
 	DefaultSpawnerID json.RawMessage `json:"defaultSpawnerId"`
 	SetupCommand     json.RawMessage `json:"setupCommand"`
+	CheckCommand     json.RawMessage `json:"checkCommand"`
+	StartCommand     json.RawMessage `json:"startCommand"`
 	VaultFolder      json.RawMessage `json:"vaultFolder"`
+	TicketUpdates    json.RawMessage `json:"ticketUpdates"`
+	PRMerge          json.RawMessage `json:"prMerge"`
+	AllowPush        json.RawMessage `json:"allowPush"`
 }
 
 // Update partially updates a project. JSON `null` clears the field; absent
@@ -340,45 +381,104 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 		return apierr.NewAppError(http.StatusBadRequest, validation.SlugPatternMessage)
 	}
 	if len(body.SetupCommand) != 0 {
-		if err := h.requireSetupCommand(r); err != nil {
+		if err := h.requireAdminFor(r, "setupCommand"); err != nil {
 			return err
 		}
 	}
+	if len(body.CheckCommand) != 0 {
+		if err := h.requireAdminFor(r, "checkCommand"); err != nil {
+			return err
+		}
+	}
+	if len(body.StartCommand) != 0 {
+		if err := h.requireAdminFor(r, "startCommand"); err != nil {
+			return err
+		}
+	}
+	if len(body.AllowPush) != 0 {
+		if err := h.requireAdminFor(r, "allowPush"); err != nil {
+			return err
+		}
+	}
+	ticketUpdates, clearTicketUpdates, err := parseNullable[string](body.TicketUpdates)
+	if clearTicketUpdates {
+		ticketUpdates = new(tickets.UpdatesOff)
+	}
+	if len(body.TicketUpdates) != 0 {
+		// It writes where others read it, with the stored account.
+		if err := h.requireAdminFor(r, "ticketUpdates"); err != nil {
+			return err
+		}
+		if err != nil || !tickets.ValidUpdates(*ticketUpdates) {
+			return apierr.NewAppError(http.StatusBadRequest, `ticketUpdates must be null, "comments" or "full"`)
+		}
+	}
+	prMerge, clearPRMerge, err := parseNullable[string](body.PRMerge)
+	if clearPRMerge {
+		prMerge = new("")
+	}
+	if len(body.PRMerge) != 0 {
+		if err := h.requireAdminFor(r, "prMerge"); err != nil {
+			return err
+		}
+		if err != nil || !prmerge.ValidMethod(*prMerge) {
+			return apierr.NewAppError(http.StatusBadRequest, `prMerge must be null, "squash", "merge" or "rebase"`)
+		}
+	}
 
-	description, clearDescription, err := parseNullableString(body.Description)
+	description, clearDescription, err := parseNullable[string](body.Description)
 	if err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "description must be a string or null")
 	}
 	if description != nil && !ValidateDescription(*description) {
 		return apierr.NewAppError(http.StatusBadRequest, validation.ProjectDescriptionLengthMessage)
 	}
-	color, clearColor, err := parseNullableString(body.Color)
+	color, clearColor, err := parseNullable[string](body.Color)
 	if err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "color must be a string or null")
 	}
 	if color != nil && *color != "" && !ValidateColor(*color) {
 		return apierr.NewAppError(http.StatusBadRequest, "color must be #rgb or #rrggbb hex")
 	}
-	defaultSpawnerID, clearDefaultSpawner, err := parseNullableString(body.DefaultSpawnerID)
+	defaultSpawnerID, clearDefaultSpawner, err := parseNullable[string](body.DefaultSpawnerID)
 	if err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "defaultSpawnerId must be a string or null")
 	}
-	setupCommand, clearSetupCommand, err := parseNullableString(body.SetupCommand)
+	setupCommand, clearSetupCommand, err := parseNullable[string](body.SetupCommand)
 	if err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "setupCommand must be a string or null")
 	}
-	vaultFolder, clearVaultFolder, err := parseNullableString(body.VaultFolder)
+	checkCommand, clearCheckCommand, err := parseNullable[string](body.CheckCommand)
+	if err != nil {
+		return apierr.NewAppError(http.StatusBadRequest, "checkCommand must be a string or null")
+	}
+	startCommand, clearStartCommand, err := parseNullable[string](body.StartCommand)
+	if err != nil {
+		return apierr.NewAppError(http.StatusBadRequest, "startCommand must be a string or null")
+	}
+	vaultFolder, clearVaultFolder, err := parseNullable[string](body.VaultFolder)
 	if err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "vaultFolder must be a string or null")
 	}
 	if vaultFolder != nil && !validation.IsValidVaultFolder(*vaultFolder) {
 		return apierr.NewAppError(http.StatusBadRequest, validation.VaultFolderMessage)
 	}
+	allowPush, clearAllowPush, err := parseNullable[bool](body.AllowPush)
+	if err != nil {
+		return apierr.NewAppError(http.StatusBadRequest, "allowPush must be a boolean or null")
+	}
 
+	before, err := h.projects.GetByID(r.Context(), id)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return apierr.NewAppError(http.StatusNotFound, "project not found")
+		}
+		return err
+	}
 	p, err := h.projects.Update(r.Context(), id,
 		body.Name, body.Slug,
-		description, color, defaultSpawnerID, setupCommand, vaultFolder,
-		clearDescription, clearColor, clearDefaultSpawner, clearSetupCommand, clearVaultFolder,
+		description, color, defaultSpawnerID, setupCommand, checkCommand, startCommand, vaultFolder, allowPush,
+		clearDescription, clearColor, clearDefaultSpawner, clearSetupCommand, clearCheckCommand, clearStartCommand, clearVaultFolder, clearAllowPush,
 	)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -388,6 +488,19 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 			return apierr.NewAppError(http.StatusConflict, "slug already exists")
 		}
 		return err
+	}
+	if ticketUpdates != nil {
+		if p, err = h.projects.SetTicketUpdates(r.Context(), id, *ticketUpdates); err != nil {
+			return err
+		}
+	}
+	if prMerge != nil {
+		if p, err = h.projects.SetPRMerge(r.Context(), id, *prMerge); err != nil {
+			return err
+		}
+	}
+	if changed := repo.ChangedProjectFields(before, p); len(changed) > 0 {
+		h.record(r, repo.AuditActionProjectUpdated, p, changed...)
 	}
 	// The write already succeeded; a failed reload must not report it as failed.
 	v, err := h.loadView(r.Context(), p.ID)
@@ -404,7 +517,8 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 // DELETE /api/projects/{id}
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) error {
 	id := chi.URLParam(r, "id")
-	if _, err := h.projects.GetByID(r.Context(), id); err != nil {
+	p, err := h.projects.GetByID(r.Context(), id)
+	if err != nil {
 		if ent.IsNotFound(err) {
 			return apierr.NewAppError(http.StatusNotFound, "project not found")
 		}
@@ -428,14 +542,15 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) error {
 		}
 		return err
 	}
+	h.record(r, repo.AuditActionProjectDeleted, p)
 	h.emit("project_deleted", id, nil)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
 
-// parseNullableString decodes a PATCH field that may be absent, JSON null, or
-// a string. Returns (value, clear, err): clear=true when JSON null was sent.
-func parseNullableString(raw json.RawMessage) (*string, bool, error) {
+// parseNullable decodes a PATCH field that may be absent, JSON null, or a T.
+// Returns (value, clear, err): clear=true when JSON null was sent.
+func parseNullable[T any](raw json.RawMessage) (*T, bool, error) {
 	if len(raw) == 0 {
 		return nil, false, nil
 	}
@@ -443,7 +558,7 @@ func parseNullableString(raw json.RawMessage) (*string, bool, error) {
 	if s == "null" {
 		return nil, true, nil
 	}
-	var v string
+	var v T
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return nil, false, err
 	}

@@ -48,10 +48,12 @@ type PullRequest struct {
 	URL     string            `json:"url"`
 	State   string            `json:"state"` // draft | open | merged | closed
 	HeadSHA string            `json:"headSha"`
+	Base    string            `json:"base"`
 	Checks  PullRequestChecks `json:"checks"`
 
-	ref pullRequestRef
-	dir string
+	mergeable string // GitHub's mergeable_state
+	ref       pullRequestRef
+	dir       string
 }
 
 // PullRequestChecks are the checks at the head of a pull request.
@@ -62,6 +64,8 @@ type PullRequestChecks struct {
 
 	running     bool // some have not ended yet; State says failure as soon as one failed
 	lastFailure time.Time
+	lastEnd     time.Time
+	partial     bool // GitHub has more than were read
 }
 
 // FailedCheck is one check run or commit status that failed.
@@ -148,16 +152,29 @@ func ghMessage(out string, err error) error {
 // Without a usable URL on record, or with one on a host that is not the
 // repository's, it returns ErrNoPullRequest and asks nothing.
 func LoadPullRequest(ctx context.Context, task *ent.Task) (*PullRequest, error) {
+	pr, err := LoadPullRequestState(ctx, task)
+	if err != nil {
+		return nil, err
+	}
+	return pr, pr.loadChecks(ctx)
+}
+
+// LoadPullRequestState is LoadPullRequest without the checks.
+func LoadPullRequestState(ctx context.Context, task *ent.Task) (*PullRequest, error) {
 	raw, _ := task.Metadata["pr_url"].(string)
 	ref, ok := parsePullRequestURL(raw)
 	if !ok || !mayAsk(ctx, task.Cwd, ref.host) {
 		return nil, ErrNoPullRequest
 	}
 	var pull struct {
-		State  string `json:"state"`
-		Draft  bool   `json:"draft"`
-		Merged bool   `json:"merged"`
-		Head   struct {
+		State          string `json:"state"`
+		Draft          bool   `json:"draft"`
+		Merged         bool   `json:"merged"`
+		MergeableState string `json:"mergeable_state"`
+		Base           struct {
+			Ref string `json:"ref"`
+		} `json:"base"`
+		Head struct {
 			SHA string `json:"sha"`
 		} `json:"head"`
 	}
@@ -167,7 +184,7 @@ func LoadPullRequest(ctx context.Context, task *ent.Task) (*PullRequest, error) 
 	if !taskwork.IsObjectID(pull.Head.SHA) {
 		return nil, errors.New("GitHub's answer names no head commit")
 	}
-	pr := &PullRequest{Number: ref.number, URL: raw, State: "open", HeadSHA: pull.Head.SHA, ref: ref, dir: task.Cwd}
+	pr := &PullRequest{Number: ref.number, URL: raw, State: "open", HeadSHA: pull.Head.SHA, Base: pull.Base.Ref, mergeable: pull.MergeableState, ref: ref, dir: task.Cwd}
 	switch {
 	case pull.Merged:
 		pr.State = "merged"
@@ -176,7 +193,7 @@ func LoadPullRequest(ctx context.Context, task *ent.Task) (*PullRequest, error) 
 	case pull.Draft:
 		pr.State = "draft"
 	}
-	return pr, pr.loadChecks(ctx)
+	return pr, nil
 }
 
 // loadChecks reads the check runs (GitHub Actions and apps) and the older commit
@@ -220,6 +237,7 @@ func (pr *PullRequest) loadChecks(ctx context.Context) error {
 	}
 
 	pr.Checks = PullRequestChecks{State: github.CheckStateNone, Failed: []FailedCheck{}, Total: runs.TotalCount + status.TotalCount}
+	pr.Checks.partial = pr.Checks.Total > len(runs.CheckRuns)+len(status.Statuses)
 	if pr.Checks.Total == 0 {
 		return nil
 	}
@@ -234,7 +252,13 @@ func (pr *PullRequest) loadChecks(ctx context.Context) error {
 		}
 		pr.Checks.Failed = append(pr.Checks.Failed, check)
 	}
+	ended := func(at time.Time) {
+		if at.After(pr.Checks.lastEnd) {
+			pr.Checks.lastEnd = at
+		}
+	}
 	for _, run := range runs.CheckRuns {
+		ended(run.CompletedAt)
 		state := summary.Add(run.Status, run.Conclusion)
 		pr.Checks.running = pr.Checks.running || state == github.CheckStatePending
 		if state != github.CheckStateFailure {
@@ -250,6 +274,7 @@ func (pr *PullRequest) loadChecks(ctx context.Context) error {
 		fail(run.Name, run.HTMLURL, run.CompletedAt, check)
 	}
 	for _, s := range status.Statuses {
+		ended(s.UpdatedAt)
 		// A status has one word for what a check run says in two.
 		progress := "completed"
 		if s.State == "pending" {

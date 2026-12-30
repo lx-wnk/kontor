@@ -26,7 +26,7 @@ func (o *PipelineOrchestrator) DecideCompletedTransitionForTest(
 
 // FinalizationPushInFlightForTest reports whether taskID has a finalization push running.
 func (o *PipelineOrchestrator) FinalizationPushInFlightForTest(taskID string) bool {
-	_, ok := o.finalizationInFlight.Load(taskID)
+	_, ok := o.afterRunInFlight.Load(taskID)
 	return ok
 }
 
@@ -210,4 +210,26 @@ func (o *PipelineOrchestrator) FollowPullRequestsForTest(ctx context.Context) {
 	o.followPullRequests(ctx)
 }
 
+// MergeApprovedPullRequestsForTest runs one pass of the merges.
+func (o *PipelineOrchestrator) MergeApprovedPullRequestsForTest(ctx context.Context) {
+	o.mergeApprovedPullRequests(ctx)
+}
+
 const MaxPRRoundsForTest = maxPRRounds
+
+// RunProjectCheckForTest exposes runProjectCheck for testing.
+var RunProjectCheckForTest = runProjectCheck
+
+// RunTryOutForTest exposes runTryOut for testing.
+var RunTryOutForTest = runTryOut
+
+// PreviewPathForTest exposes previewPath for testing.
+var PreviewPathForTest = previewPath
+
+// FakePictureForTest replaces the browser until the test ends.
+func FakePictureForTest(t *testing.T, take func(url string) ([]byte, error)) {
+	oldFind, oldTake := findBrowser, takePicture
+	findBrowser = func() (string, error) { return "fake", nil }
+	takePicture = func(_ context.Context, _ string, _ []string, url string) ([]byte, error) { return take(url) }
+	t.Cleanup(func() { findBrowser, takePicture = oldFind, oldTake })
+}

@@ -51,7 +51,7 @@ func withJWT(t *testing.T, req *http.Request, admin bool) *http.Request {
 // seedProject inserts a project directly via the repo and returns its id.
 func seedProject(t *testing.T, h *Handler) string {
 	t.Helper()
-	p, err := h.projects.Create(context.Background(), "Proj", "proj", nil, nil, nil, nil, nil)
+	p, err := h.projects.Create(context.Background(), "Proj", "proj", nil, nil, nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("seed project: %v", err)
 	}
@@ -124,6 +124,104 @@ func TestCreate_JWTSetupCommand_Forbidden(t *testing.T) {
 	}
 }
 
+func TestCheckAndStartCommand_OnlyAdmin(t *testing.T) {
+	for _, admin := range []bool{false, true} {
+		h := newTestHandler(t, false)
+		id := seedProject(t, h)
+		for _, call := range []struct{ method, path, body string }{
+			{"PATCH", "/api/projects/" + id, `{"checkCommand":"make test"}`},
+			{"PATCH", "/api/projects/" + id, `{"startCommand":"make test"}`},
+			{"POST", "/api/projects", `{"name":"P","slug":"p","checkCommand":"make test"}`},
+			{"POST", "/api/projects", `{"name":"P","slug":"q","startCommand":"make test"}`},
+		} {
+			req := httptest.NewRequest(call.method, call.path, bytes.NewBufferString(call.body))
+			req.Header.Set("Content-Type", "application/json")
+			rr := httptest.NewRecorder()
+			authedRouter(h).ServeHTTP(rr, withJWT(t, req, admin))
+			if admin != strings.Contains(rr.Body.String(), `Command":"make test"`) || !admin && rr.Code != http.StatusForbidden {
+				t.Fatalf("%s admin=%v: got %d, body=%s", call.method, admin, rr.Code, rr.Body.String())
+			}
+		}
+	}
+}
+
+func TestTicketUpdates_OnlyAdminAndKnownModes(t *testing.T) {
+	for _, tc := range []struct {
+		admin      bool
+		mode, want string
+		code       int
+	}{
+		{false, `"full"`, "ticketUpdates", http.StatusForbidden},
+		{true, `"everything"`, "must be", http.StatusBadRequest},
+		{true, `"full"`, `"ticketUpdates":"full"`, http.StatusOK},
+		{true, `null`, `"ticketUpdates":""`, http.StatusOK},
+	} {
+		h := newTestHandler(t, false)
+		req := httptest.NewRequest("PATCH", "/api/projects/"+seedProject(t, h), bytes.NewBufferString(`{"ticketUpdates":`+tc.mode+`}`))
+		rr := httptest.NewRecorder()
+		authedRouter(h).ServeHTTP(rr, withJWT(t, req, tc.admin))
+		if rr.Code != tc.code || !strings.Contains(rr.Body.String(), tc.want) {
+			t.Fatalf("%+v: got %d, body=%s", tc, rr.Code, rr.Body.String())
+		}
+	}
+}
+
+func TestPRMerge_OnlyAdminAndKnownMethods(t *testing.T) {
+	for _, tc := range []struct {
+		admin        bool
+		method, want string
+		code         int
+	}{
+		{false, `"squash"`, "prMerge", http.StatusForbidden},
+		{false, `null`, "prMerge", http.StatusForbidden},
+		{true, `"always"`, "must be", http.StatusBadRequest},
+		{true, `true`, "must be", http.StatusBadRequest},
+		{true, `"squash"`, `"prMerge":"squash"`, http.StatusOK},
+		{true, `null`, `"prMerge":""`, http.StatusOK},
+	} {
+		h := newTestHandler(t, false)
+		req := httptest.NewRequest("PATCH", "/api/projects/"+seedProject(t, h), bytes.NewBufferString(`{"prMerge":`+tc.method+`}`))
+		rr := httptest.NewRecorder()
+		authedRouter(h).ServeHTTP(rr, withJWT(t, req, tc.admin))
+		if rr.Code != tc.code || !strings.Contains(rr.Body.String(), tc.want) {
+			t.Fatalf("%+v: got %d, body=%s", tc, rr.Code, rr.Body.String())
+		}
+	}
+}
+
+func TestAllowPush(t *testing.T) {
+	h := newTestHandler(t, false)
+	id := seedProject(t, h)
+	patch := func(body string, admin bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("PATCH", "/api/projects/"+id, bytes.NewBufferString(body))
+		req.Header.Set("Content-Type", "application/json")
+		rr := httptest.NewRecorder()
+		authedRouter(h).ServeHTTP(rr, withJWT(t, req, admin))
+		return rr
+	}
+	for _, step := range []struct {
+		body  string
+		admin bool
+		code  int
+		view  string
+	}{
+		{`{"allowPush":true}`, false, http.StatusForbidden, ""},
+		{`{"allowPush":null}`, false, http.StatusForbidden, ""},
+		{`{"allowPush":"true"}`, true, http.StatusBadRequest, ""},
+		{`{"allowPush":false}`, true, http.StatusOK, `"allowPush":false`},
+		{`{"name":"Other"}`, false, http.StatusOK, `"allowPush":false`},
+		{`{"allowPush":true}`, true, http.StatusOK, `"allowPush":true`},
+	} {
+		rr := patch(step.body, step.admin)
+		if rr.Code != step.code || !strings.Contains(rr.Body.String(), step.view) {
+			t.Fatalf("%s admin=%v: got %d, body=%s", step.body, step.admin, rr.Code, rr.Body.String())
+		}
+	}
+	if rr := patch(`{"allowPush":null}`, true); rr.Code != http.StatusOK || strings.Contains(rr.Body.String(), "allowPush") {
+		t.Fatalf("null must clear it: got %d, body=%s", rr.Code, rr.Body.String())
+	}
+}
+
 // stripSSEFrame strips the "data: " prefix and "\n\n" suffix added by Broadcaster.
 func stripSSEFrame(raw []byte) []byte {
 	raw = bytes.TrimPrefix(raw, []byte("data: "))
@@ -141,7 +239,7 @@ func newTestHandler(t *testing.T, bypassAuth bool) *Handler {
 	}
 	t.Cleanup(func() { _ = bundle.Client.Close() })
 	return NewHandler(repo.NewProjectRepo(bundle.Client), repo.NewProjectFolderRepo(bundle.Client), nil, nil, bypassAuth,
-		auth.NewAdminCheck(bypassAuth, func(_ context.Context, id string) (bool, error) { return id == adminID, nil }))
+		auth.NewAdminCheck(bypassAuth, func(_ context.Context, id string) (bool, error) { return id == adminID, nil }), repo.NewAuditEventRepo(bundle.Client))
 }
 
 func TestCreate_BroadcastsProjectCreated(t *testing.T) {

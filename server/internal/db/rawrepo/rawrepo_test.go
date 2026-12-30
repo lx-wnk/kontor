@@ -8,6 +8,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/rawrepo"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/projectcheck"
 )
 
 func openTestDB(t *testing.T) *db.DBBundle {
@@ -367,7 +368,7 @@ func TestStageRunBulkRepo_LatestPerTask_RetryFields(t *testing.T) {
 }
 
 // TestStageRunBulkRepo_WaitReason verifies that wait_reason round-trips through
-// LatestPerTask and AllForTaskIDs, and stays nil when unset.
+// LatestPerTask and AllForTaskIDs, and stays nil when unset; so do check_result and try_result.
 func TestStageRunBulkRepo_WaitReason(t *testing.T) {
 	bundle := openTestDB(t)
 	ctx := context.Background()
@@ -396,7 +397,7 @@ func TestStageRunBulkRepo_WaitReason(t *testing.T) {
 		t.Fatalf("create parked stage run: %v", err)
 	}
 	status, reason := "awaiting_user", "needs a decision"
-	if _, err := srRepo.Update(ctx, parked.ID, repo.UpdateStageRunInput{Status: &status, WaitReason: &reason}); err != nil {
+	if _, err := srRepo.Update(ctx, parked.ID, repo.UpdateStageRunInput{Status: &status, WaitReason: &reason, CheckResult: &projectcheck.Result{Status: projectcheck.StatusFailed, Command: "make test"}, TryResult: &projectcheck.Result{Path: "/a"}}); err != nil {
 		t.Fatalf("update stage run: %v", err)
 	}
 
@@ -424,6 +425,8 @@ func TestStageRunBulkRepo_WaitReason(t *testing.T) {
 	}
 	if got := latest[task.ID]; got == nil || got.WaitReason == nil || *got.WaitReason != reason {
 		t.Errorf("LatestPerTask: want WaitReason=%q, got %v", reason, got)
+	} else if got.CheckResult == nil || got.CheckResult.Command != "make test" || got.TryResult == nil || got.TryResult.Path != "/a" {
+		t.Errorf("LatestPerTask: got check %v and try %v", got.CheckResult, got.TryResult)
 	}
 }
 

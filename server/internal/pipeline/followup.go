@@ -112,6 +112,13 @@ func (o *PipelineOrchestrator) followUp(ctx context.Context, taskID, prompt stri
 		if err != nil {
 			return err
 		}
+		if a := task.MergeApproval; a != nil {
+			next := *a
+			next.Stopped, next.Note = true, "The task went back to its agent after you approved the merge. Look at the result and approve it again."
+			if err := repo.NewMergeApprovalRepo(tx.Client()).Save(ctx, taskID, &next); err != nil {
+				return err
+			}
+		}
 		iteration, last := 0, lastRunOf(runs, "implementation")
 		if last != nil {
 			iteration = last.Iteration + 1
@@ -167,7 +174,7 @@ func (o *PipelineOrchestrator) reopenable(ctx context.Context, taskID string, ta
 
 // stillWorking reports whether an agent works on task, is about to, or its final push is under way.
 func (o *PipelineOrchestrator) stillWorking(task *ent.Task, runs []*ent.StageRun) bool {
-	if _, pushing := o.finalizationInFlight.Load(task.ID); pushing {
+	if _, busy := o.afterRunInFlight.Load(task.ID); busy {
 		return true
 	}
 	if IsTerminalStage(task.CurrentStage) {

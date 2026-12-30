@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/lx-wnk/kontor/server/internal/projectcheck"
 )
 
 type StageRun struct{ ent.Schema }
@@ -26,6 +28,9 @@ func (StageRun) Fields() []ent.Field {
 		field.String("status").Default("pending"),
 		field.Int("iteration").Default(0),
 		field.JSON("output", map[string]any{}).Optional(),
+		// Written by Kontor only, unlike output, which holds what the agent claims.
+		field.JSON("check_result", &projectcheck.Result{}).Optional(),
+		field.JSON("try_result", &projectcheck.Result{}).Optional(),
 		field.Int("tokens_used").Default(0),
 		field.Int("cost_cents").Default(0),
 		field.Time("started_at").Optional().Nillable(),

@@ -172,7 +172,44 @@ func provideOrchestrator(
 		RemoveWorktreeFn: func(ctx context.Context, task *ent.Task, force bool) error {
 			return worktreeManager.RemoveWorktree(ctx, task.ID, force)
 		},
-		SetupWorktreeFn:       makeSetupWorktreeFn(projectRepo),
+		SetupWorktreeFn: makeSetupWorktreeFn(projectRepo),
+		ProjectCommandsFn: func(ctx context.Context, projectID string) (check, start string, err error) {
+			proj, err := projectRepo.GetByID(ctx, projectID)
+			if ent.IsNotFound(err) {
+				return "", "", nil
+			}
+			if err != nil {
+				return "", "", err
+			}
+			if proj.CheckCommand != nil {
+				check = *proj.CheckCommand
+			}
+			if proj.StartCommand != nil {
+				start = *proj.StartCommand
+			}
+			return check, start, nil
+		},
+		Screenshots: repo.NewTaskScreenshotRepo(client),
+		ProjectPushFn: func(ctx context.Context, projectID string) (*bool, error) {
+			proj, err := projectRepo.GetByID(ctx, projectID)
+			if ent.IsNotFound(err) {
+				return nil, nil
+			}
+			if err != nil {
+				return nil, err
+			}
+			return proj.AllowPush, nil
+		},
+		ProjectMergeFn: func(ctx context.Context, projectID string) (string, error) {
+			proj, err := projectRepo.GetByID(ctx, projectID)
+			if ent.IsNotFound(err) {
+				return "", nil
+			}
+			if err != nil {
+				return "", err
+			}
+			return proj.PrMerge, nil
+		},
 		CheckpointerStartFn:   checkpointerStart,
 		CheckpointerStopFn:    checkpointerStop,
 		UnpushedWorkFn:        worktreeManager.UnpushedWork,

@@ -37,6 +37,7 @@ import (
 	apihistory "github.com/lx-wnk/kontor/server/internal/api/history"
 	"github.com/lx-wnk/kontor/server/internal/api/hooks"
 	apiinsights "github.com/lx-wnk/kontor/server/internal/api/insights"
+	intakeapi "github.com/lx-wnk/kontor/server/internal/api/intake"
 	apikontorsession "github.com/lx-wnk/kontor/server/internal/api/kontorsession"
 	apimemory "github.com/lx-wnk/kontor/server/internal/api/memory"
 	"github.com/lx-wnk/kontor/server/internal/api/notifications"
@@ -236,6 +237,7 @@ type RouterDeps struct {
 	UpdatesHandler         *updates.Handler
 	UsageHandler           http.Handler
 	TrackerHandler         *trackerapi.Handler
+	IntakeHandler          *intakeapi.Handler
 	KontorSessionHandler   *apikontorsession.Handler
 	PlanUsageHandler       *hooks.PlanUsageHandler
 }
@@ -433,7 +435,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 		// (non-admins legitimately edit name/color/folders); the RCE-equivalent
 		// setup_command field is admin-gated per-field inside the handler.
 		if deps.ProjectRepo != nil && deps.ProjectFolderRepo != nil {
-			projectsHandler := projects.NewHandler(deps.ProjectRepo, deps.ProjectFolderRepo, deps.TaskProjectOps, deps.ProjectBroadcaster, deps.Config.BypassAuth, isAdmin)
+			projectsHandler := projects.NewHandler(deps.ProjectRepo, deps.ProjectFolderRepo, deps.TaskProjectOps, deps.ProjectBroadcaster, deps.Config.BypassAuth, isAdmin, deps.AuditEventRepo)
 			projectsHandler.Mount(r)
 			r.Get("/api/projects/stream", projectsHandler.Stream)
 			streamTopics = append(streamTopics, projectsHandler.Topic())
@@ -538,6 +540,11 @@ func NewRouter(deps RouterDeps) http.Handler {
 			deps.ApplicationsHandler.Mount(adminWrites.With(pairingHandler.Recognize))
 		}
 
+		if deps.IntakeHandler != nil {
+			// A rule lets Kontor read a mailbox into tasks every agent can read.
+			deps.IntakeHandler.Mount(adminWrites.With(pairingHandler.Recognize))
+		}
+
 		if deps.OutboundMailHandler != nil {
 			deps.OutboundMailHandler.Mount(r)
 		}
@@ -603,7 +610,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 		// Tracker issue fetch + encrypted token settings.
 		if deps.TrackerHandler != nil {
-			deps.TrackerHandler.Mount(r)
+			deps.TrackerHandler.Mount(r, adminWrites)
 		}
 
 		if deps.KontorSessionHandler != nil {

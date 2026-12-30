@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	sdk "github.com/lx-wnk/kontor/sdk"
@@ -114,7 +115,7 @@ type StageContext struct {
 	// StageTimeout is the global stageTimeoutSeconds the kill check enforces; 0 means none.
 	StageTimeout time.Duration
 
-	// AllowGitPush mirrors OrchestratorOptions.AllowGitPush for the current stage,
+	// AllowGitPush is what projectAllowsPush says for the task's project,
 	// gating whether spawned agents may run `git push`.
 	AllowGitPush bool
 
@@ -123,6 +124,11 @@ type StageContext struct {
 	// to the `claude` CLI as a --add-dir flag. Populated from
 	// OrchestratorOptions.ResolveAdditionalDirs; nil means no extra dirs.
 	AdditionalDirs []string
+
+	// CheckCommand is what Kontor runs itself after the implementation, "" for none.
+	CheckCommand string
+	// StartCommand starts the project's app for a picture after the implementation, "" for none.
+	StartCommand string
 
 	// ResolveSpawner returns the effective DB spawner row for the current task
 	// (task → project → claude-default). Stage handlers invoke this right
@@ -267,6 +273,12 @@ const (
 	StageJob         = "job"
 )
 
+// IsKnownStage reports whether a task can be in stage s. A task in any other one runs
+// nothing and shows in no column of the board.
+func IsKnownStage(s string) bool {
+	return slices.Contains(StageOrder, s) || IsTerminalStage(s) || s == "on_hold" || s == StageJob
+}
+
 // StageKindViolation reports why a task of kind may not enter stage, or "".
 func StageKindViolation(kind, stage string) string {
 	if IsTerminalStage(stage) {
@@ -312,9 +324,17 @@ type OrchestratorOptions struct {
 	ForceWorktrees bool
 
 	// AllowGitPush permits spawned agents to run `git push` globally. Sourced from
-	// the "git.allowPush" DB setting; per-task metadata["allowGitPush"] can still
-	// opt in individually even when this is false.
+	// the "git.allowPush" DB setting; a project overrides it (ProjectPushFn), and
+	// per-task metadata["allowGitPush"] can still opt in when both say no.
 	AllowGitPush bool
+
+	// ProjectPushFn returns whether the project's tasks may push, nil when the
+	// project leaves that to AllowGitPush. Nil means that no project overrides it.
+	ProjectPushFn func(ctx context.Context, projectID string) (*bool, error)
+
+	// ProjectMergeFn returns how the project merges approved pull requests, "" for
+	// never. Nil means never.
+	ProjectMergeFn func(ctx context.Context, projectID string) (string, error)
 
 	// SpawnFn launches the agent process for native (claude) stages. Production
 	// wires pipeline.SpawnStageAgent at the DI root; when nil the orchestrator
@@ -338,6 +358,14 @@ type OrchestratorOptions struct {
 	// projectID may be nil for tasks without a project. Errors are logged as warnings;
 	// they do NOT fail the task (soft-failure policy).
 	SetupWorktreeFn func(ctx context.Context, projectID *string, worktreePath string) error
+
+	// ProjectCommandsFn returns what Kontor runs itself after an implementation run
+	// of the project, "" for none: its check, and the command that starts its app
+	// (try_out.go). Nil means that no project has one.
+	ProjectCommandsFn func(ctx context.Context, projectID string) (check, start string, err error)
+
+	// Screenshots keeps the picture of the started app. Nil starts no app.
+	Screenshots repo.TaskScreenshotRepo
 
 	// CheckpointerStartFn, when non-nil, starts the per-turn checkpoint watcher
 	// once a task's worktree becomes active (stage run promoted to "running").

@@ -17,6 +17,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskdependency"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/taskscreenshot"
 )
 
 // TaskQuery is the builder for querying Task entities.
@@ -30,6 +31,7 @@ type TaskQuery struct {
 	withPermissions  *TaskPermissionQuery
 	withDependencies *TaskDependencyQuery
 	withDependents   *TaskDependencyQuery
+	withScreenshot   *TaskScreenshotQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -147,6 +149,28 @@ func (_q *TaskQuery) QueryDependents() *TaskDependencyQuery {
 			sqlgraph.From(task.Table, task.FieldID, selector),
 			sqlgraph.To(taskdependency.Table, taskdependency.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, task.DependentsTable, task.DependentsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryScreenshot chains the current query on the "screenshot" edge.
+func (_q *TaskQuery) QueryScreenshot() *TaskScreenshotQuery {
+	query := (&TaskScreenshotClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(task.Table, task.FieldID, selector),
+			sqlgraph.To(taskscreenshot.Table, taskscreenshot.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, task.ScreenshotTable, task.ScreenshotColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -350,6 +374,7 @@ func (_q *TaskQuery) Clone() *TaskQuery {
 		withPermissions:  _q.withPermissions.Clone(),
 		withDependencies: _q.withDependencies.Clone(),
 		withDependents:   _q.withDependents.Clone(),
+		withScreenshot:   _q.withScreenshot.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -397,6 +422,17 @@ func (_q *TaskQuery) WithDependents(opts ...func(*TaskDependencyQuery)) *TaskQue
 		opt(query)
 	}
 	_q.withDependents = query
+	return _q
+}
+
+// WithScreenshot tells the query-builder to eager-load the nodes that are connected to
+// the "screenshot" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *TaskQuery) WithScreenshot(opts ...func(*TaskScreenshotQuery)) *TaskQuery {
+	query := (&TaskScreenshotClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withScreenshot = query
 	return _q
 }
 
@@ -478,11 +514,12 @@ func (_q *TaskQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Task, e
 	var (
 		nodes       = []*Task{}
 		_spec       = _q.querySpec()
-		loadedTypes = [4]bool{
+		loadedTypes = [5]bool{
 			_q.withStageRuns != nil,
 			_q.withPermissions != nil,
 			_q.withDependencies != nil,
 			_q.withDependents != nil,
+			_q.withScreenshot != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -528,6 +565,12 @@ func (_q *TaskQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Task, e
 		if err := _q.loadDependents(ctx, query, nodes,
 			func(n *Task) { n.Edges.Dependents = []*TaskDependency{} },
 			func(n *Task, e *TaskDependency) { n.Edges.Dependents = append(n.Edges.Dependents, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withScreenshot; query != nil {
+		if err := _q.loadScreenshot(ctx, query, nodes, nil,
+			func(n *Task, e *TaskScreenshot) { n.Edges.Screenshot = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -649,6 +692,33 @@ func (_q *TaskQuery) loadDependents(ctx context.Context, query *TaskDependencyQu
 		node, ok := nodeids[fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "depends_on_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *TaskQuery) loadScreenshot(ctx context.Context, query *TaskScreenshotQuery, nodes []*Task, init func(*Task), assign func(*Task, *TaskScreenshot)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Task)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(taskscreenshot.FieldTaskID)
+	}
+	query.Where(predicate.TaskScreenshot(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(task.ScreenshotColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.TaskID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "task_id" returned %v for node %v`, fk, n.ID)
 		}
 		assign(node, n)
 	}

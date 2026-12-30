@@ -301,6 +301,42 @@
   },
   {
     "id": "ADR-0039",
+    "title": "Kontor runs a project's checks itself, between implementation and review",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Whether the tests pass was only ever the agent's own claim, and one run claimed it wrongly.",
+    "decision": "One optional command per project, run by the server after every implementation run and before the self-review. No new stage: the result belongs to the implementation run it judges, and that run stays running until it is known. A failure goes back to the agent under the limit of the review rounds; a command that cannot be started asks the user. Only an admin may set the command, as with setup_command.",
+    "consequences": "The command executes code the agent wrote, as the user and without a sandbox. The task holds its runner slot during the check. Work that a later stage still changes is not checked again."
+  },
+  {
+    "id": "ADR-0040",
+    "title": "A task stores the URL and the Jira connection of its ticket",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "An imported ticket was only text in the description, so nothing could find the task of a ticket or write back to it. Task metadata is writable by agents and has no fixed form.",
+    "decision": "Two columns on the task: ticket_url and ticket_connection_id (empty for GitHub). The key follows from the URL. Only PUT /api/tasks/{id}/ticket sets them (and a rule for new tasks, ADR-0046), and it reads the ticket first with the connection rules of ADR-0038; the create body and the MCP tools have no field for it. Several tasks may share a ticket. The ticket list is not stored, every view asks Jira.",
+    "consequences": "The link is a reference, not a permission: without a login a local agent can call the route too, so anything that writes to the ticket has to check the connection's limits itself. Deleting a connection leaves the URL, but nothing can read the ticket with it. Moving a task to a project the connection does not allow keeps the link."
+  },
+  {
+    "id": "ADR-0041",
+    "title": "A project overrides git.allowPush as a whole, in both directions",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Whether Kontor opens a pull request by itself was one switch for every project, which also decides whether agents may run git push and whether Kontor follows the pull request.",
+    "decision": "One nullable column, project.allow_push: empty follows git.allowPush, true and false override it. It covers all that the setting covers instead of adding a second switch for the pull request alone, because an agent that may push can publish the work anyway. The order is task metadata, project, setting. Only an admin sets it, as with the commands of a project.",
+    "consequences": "A project cannot let Kontor open pull requests while keeping git push from its agents. A task with metadata.allowGitPush pushes even in a project that says no. The project is read whenever it matters, so a change applies without a restart, while the setting still needs one."
+  },
+  {
+    "id": "ADR-0042",
+    "title": "A pass over the stored state reports to tickets, and never guesses a status",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Tickets should follow the task: pull request, merge, status. The events are spread over the orchestrator, the landing routes and GitHub, a tracker can be down at any of them, and Jira workflows differ per project.",
+    "decision": "A reporter compares each linked task with a report stored on the task once a minute and does the next missing step; a failure is retried with a growing delay. Each step is stored right after it, and a comment is looked for before it is written. Off by default, per project, set by an admin only, no MCP tool. A task gets a report only if it is seen at work while the setting is on, so old work is never reported. In Jira the only fitting status is taken, else the one named in the connection, else none and the task says so. Comments are fixed sentences, so no agent text leaves the machine and no spawner limit is needed; project limits of the connection apply. Writes to Jira connections went behind the admin role.",
+    "consequences": "A report can be a minute late, a merge on GitHub five. An agent with the tasks write scope can forge pr_url or landing in the metadata and so have its own ticket commented or finished too early. GitHub issues use the tracker token, the pull request is read with gh. A pull request reopened after it was closed is not read again. A ticket finished once is not finished again after a follow-up."
+  },
+  {
+    "id": "ADR-0043",
     "title": "The Kontor session changes only settings marked adjustable, and every change can be undone",
     "status": "accepted",
     "date": "2026-12-30",
@@ -309,7 +345,34 @@
     "consequences": "No schema change. Channels, webhooks, preview features and anything that needs a restart stay with the user. A session with a shell can still call the loopback HTTP API, which has no record; only its briefing forbids that. Own tiles and pages with code (N6) need more than this list."
   },
   {
-    "id": "ADR-0040",
+    "id": "ADR-0044",
+    "title": "Kontor merges a pull request only for an approval of exactly one state of it",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "A finished task should not need the user again after its checks. A merge on GitHub cannot be undone, may land in a repository of others, and any local process can write task metadata.",
+    "decision": "One column, project.pr_merge: empty is never, else the merge method, set by an admin only and not by MCP. The approval is a click behind login or pairing, stored in task.merge_approval with URL, head and target. A pass once a minute merges through the user's gh with the head as condition, when every check is green for a minute and mergeable_state is clean. Everything else waits or stops; a stopped approval needs a new one. GitHub's own auto-merge was not used: it needs branch protection and would also merge commits pushed later.",
+    "consequences": "Repositories without checks are never merged by Kontor. An admin's right to bypass rules is never used. The merge can be two minutes late. A review on GitHub is no approval here. The ticket report (ADR-0042) sees the merge by itself, because no landing record is written."
+  },
+  {
+    "id": "ADR-0045",
+    "title": "Kontor starts a project's app after the implementation and shows a picture, which decides nothing",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "A user who comes back to a finished task saw a diff and the agent's words, not the result. The worktree is often gone by then.",
+    "decision": "One optional start command per project. After an implementation whose check passed, the server starts the app with a free port in PORT, takes one picture with the browser installed on the machine over a debugging pipe, and stops the app. The agent names the page in previewPath. The result belongs to the implementation run like the check, but it never sends work back or stops the task. The picture has its own table, one row per task.",
+    "consequences": "No browser is shipped, so a machine without Chrome, Chromium, Edge or Brave gets no picture. Apps that ignore PORT, need a login or run in the background are not covered. The app stays off after the picture; using it live needs a start on request."
+  },
+  {
+    "id": "ADR-0046",
+    "title": "A new mail or ticket creates a task in the backlog and never starts it",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Work arrives as mail and Jira tickets, and each had to be turned into a task by hand. What stands in them comes from strangers and may try to give orders to an agent.",
+    "decision": "Rules (source, filter, project) with their position are one app_setting row, checked by the server every five minutes, without a model. Mail: position by UIDVALIDITY and UIDNEXT, read through imap-mcp-server. Jira: updated in the last n minutes plus the keys known when the rule started, because JQL has no reliable 'newly assigned since'. A task gets stage backlog, autonomy manual, no application, no metadata; its text stands between random markers and is never used as a pull request body. At most 25 waiting tasks per rule. Adding or changing a rule needs pairing or a login, and the admin role.",
+    "consequences": "No schema change, and editing a rule starts it over. An agent that reads the backlog reads the text too; the markers are a hint to the model, not a barrier. Sender addresses are not verified. GitHub issues and Linear are not covered, and nothing is written back to the mailbox or the ticket."
+  },
+  {
+    "id": "ADR-0047",
     "title": "Own tiles run in a worker and are drawn from listed elements, not as plugins",
     "status": "accepted",
     "date": "2026-12-30",

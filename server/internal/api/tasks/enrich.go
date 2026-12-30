@@ -6,12 +6,15 @@ import (
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/prmerge"
 	"github.com/lx-wnk/kontor/server/internal/db/rawrepo"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/proc"
 	"github.com/lx-wnk/kontor/server/internal/taskcontrol"
 	"github.com/lx-wnk/kontor/server/internal/taskwork"
+	"github.com/lx-wnk/kontor/server/internal/tracker"
 )
 
 // TaskResponse is the API response shape for a task's own stored columns. It is
@@ -54,6 +57,17 @@ type TaskResponse struct {
 	DraftPrUrl      *string                `json:"draftPrUrl"`
 	PrError         *string                `json:"prError"`
 	Outcome         *string                `json:"outcome"`
+	Ticket          *TicketView            `json:"ticket"`
+	MergeApproval   *prmerge.Approval      `json:"mergeApproval,omitempty"`
+}
+
+// TicketView is the ticket a task is linked to. ConnectionID is empty for GitHub.
+type TicketView struct {
+	Key          string `json:"key"`
+	URL          string `json:"url"`
+	ConnectionID string `json:"connectionId"`
+	// Report is what Kontor has written into it, nil while it writes nothing.
+	Report *tickets.Report `json:"report"`
 }
 
 // ToTaskResponse maps a stored task onto the wire shape src/types.ts declares as
@@ -85,6 +99,7 @@ func ToTaskResponse(t *ent.Task) TaskResponse {
 		PlanMode:        t.PlanMode,
 		Rank:            t.Rank,
 		Metadata:        t.Metadata,
+		MergeApproval:   t.MergeApproval,
 		CreatedAt:       t.CreatedAt,
 		UpdatedAt:       t.UpdatedAt,
 	}
@@ -106,6 +121,9 @@ func ToTaskResponse(t *ent.Task) TaskResponse {
 	if l := taskwork.LandingOf(t); l != nil {
 		resp.Outcome = &l.Kind
 	}
+	if t.TicketURL != "" {
+		resp.Ticket = &TicketView{Key: tracker.TicketKey(t.TicketURL), URL: t.TicketURL, ConnectionID: t.TicketConnectionID, Report: t.TicketReport}
+	}
 	return resp
 }
 
@@ -122,6 +140,8 @@ type EnrichedTask struct {
 	// Computed fields — not stored in DB.
 	NeedsUser                   bool                 `json:"needsUser"`
 	LatestStageRunStatus        *string              `json:"latestStageRunStatus"`
+	CheckRunning                bool                 `json:"checkRunning"` // Kontor runs the project check, the agent is done
+	TryRunning                  bool                 `json:"tryRunning"`   // Kontor starts the app for a picture, the agent is done
 	AutoRetryCount              *int                 `json:"autoRetryCount,omitempty"`
 	NextRetryAt                 *time.Time           `json:"nextRetryAt,omitempty"`
 	RefineStatus                *string              `json:"refineStatus,omitempty"`
@@ -422,6 +442,8 @@ func enrichOne(ctx context.Context, t *ent.Task, latest *ent.StageRun, pendingPe
 		TaskResponse:                ToTaskResponse(t),
 		NeedsUser:                   needsUser,
 		LatestStageRunStatus:        latestStatus,
+		CheckRunning:                latestStatus != nil && *latestStatus == "running" && latest.CheckResult != nil && latest.CheckResult.EndedAt == nil,
+		TryRunning:                  latestStatus != nil && *latestStatus == "running" && latest.TryResult != nil && latest.TryResult.EndedAt == nil,
 		AutoRetryCount:              autoRetryCount,
 		NextRetryAt:                 nextRetryAt,
 		CurrentIteration:            currentIteration,

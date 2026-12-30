@@ -105,9 +105,22 @@ func runComponents(runCtx context.Context, cancel context.CancelFunc, comps *Ser
 		return nil
 	})
 
+	if comps.TicketReporter != nil {
+		g.Go(func() error {
+			comps.TicketReporter.Run(gCtx)
+			return nil
+		})
+	}
+
 	if comps.Scheduler != nil {
 		g.Go(func() error {
 			return comps.Scheduler.Run(gCtx)
+		})
+	}
+
+	if comps.Intake != nil {
+		g.Go(func() error {
+			return comps.Intake.Run(gCtx)
 		})
 	}
 

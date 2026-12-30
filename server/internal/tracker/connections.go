@@ -43,6 +43,10 @@ type jiraSettings struct {
 	Email           string   `json:"email"`
 	Token           string   `json:"token"`
 	AllowedProjects []string `json:"allowedProjects,omitempty"`
+	// StartStatus and DoneStatus name the statuses a ticket gets when Kontor starts
+	// on it and after the merge. Empty: the only one that fits.
+	StartStatus string `json:"startStatus,omitempty"`
+	DoneStatus  string `json:"doneStatus,omitempty"`
 }
 
 // NewJiraConnection builds a connection that is not stored yet.
@@ -52,7 +56,8 @@ func NewJiraConnection(name, baseURL, email, token string, allowedProjects []str
 	}}
 }
 
-// Limits has no spawners: a ticket is imported by the user, never by a run.
+// Limits has no spawners: tickets are read by the user and written by Kontor
+// itself, in its own words, never by a run.
 func (c JiraConnection) Limits() connection.Limits {
 	return connection.Limits{Projects: c.AllowedProjects}
 }
@@ -219,6 +224,11 @@ func (c *JiraConnection) normalize() error {
 	c.Email = strings.TrimSpace(c.Email)
 	c.Token = strings.TrimSpace(c.Token)
 	c.BaseURL = trimBaseURL(c.BaseURL)
+	c.StartStatus = strings.TrimSpace(c.StartStatus)
+	c.DoneStatus = strings.TrimSpace(c.DoneStatus)
+	if max(utf8.RuneCountInString(c.StartStatus), utf8.RuneCountInString(c.DoneStatus)) > maxNameRunes {
+		return fmt.Errorf("%w: a status has at most %d characters", ErrInvalidConnection, maxNameRunes)
+	}
 	if c.Name == "" || utf8.RuneCountInString(c.Name) > maxNameRunes {
 		return fmt.Errorf("%w: the name needs 1 to %d characters", ErrInvalidConnection, maxNameRunes)
 	}

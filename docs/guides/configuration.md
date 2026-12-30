@@ -132,7 +132,7 @@ These keys live in the database `app_setting` table — the single source of tru
 | `github.exclude` | string list (comma) | — | live |
 | `github.baseURL` | string | `https://api.github.com` | restart |
 
-`git.allowPush` governs what happens unasked: whether an agent may run `git push`, and whether the pipeline pushes a finished task and opens its pull request. Only then does `git.followPullRequests` have an effect: Kontor [follows that pull request](github.md#kontor-follows-the-pull-request). `metadata.allowGitPush=true` switches it on for one task. It does not govern **Open pull request** on a finished task: that is your own click, and it needs a [paired browser](security.md#landing-a-tasks-work) instead.
+`git.allowPush` governs what happens unasked: whether an agent may run `git push`, and whether the pipeline pushes a finished task and opens its pull request. Only then does `git.followPullRequests` have an effect: Kontor [follows that pull request](github.md#kontor-follows-the-pull-request). A project can decide otherwise under Settings › Agents › Projects › *Pull request of a finished task*, without a restart: *Open automatically* or *Only when I click*. `metadata.allowGitPush=true` switches it on for one task, whatever the project or the setting says. It does not govern **Open pull request** on a finished task: that is your own click, and it needs a [paired browser](security.md#landing-a-tasks-work) instead. Neither does it govern whether Kontor [merges an approved pull request](github.md#kontor-merges-an-approved-pull-request): that is a choice of the project alone, *Merge pull requests on GitHub*, and off by default.
 
 The UI marks restart-only changes with a warning. A change made with the CLI reaches a running server only after a restart, whatever the table says: the server reads its settings once at startup.
 
@@ -323,6 +323,96 @@ OpenAI SSE stream.
 
 > A native `anthropic` adapter exists separately because the Anthropic Messages API is **not**
 > OpenAI-compatible. Aggregators almost always are, so they need no dedicated adapter.
+
+## Tasks from mails and tickets
+
+A rule under **Settings → Integrations → New tasks** turns new mails or Jira tickets into tasks in the backlog of one
+project. It needs a mailbox (an `imap-mcp-server` application) or a Jira connection. Kontor checks every rule every five
+minutes while it runs, and right after you save one.
+
+- **What counts as new:** what arrives after you saved the rule. Editing or resuming it starts over from that moment.
+  What arrives while Kontor is not running is picked up at the next start.
+- **Mail:** all new mails of one folder, `INBOX` unless you name another. *Sender contains* looks at the address, not the
+  display name; *Subject contains* at the subject. Both ignore case. Attachments are not taken over, and the mail stays unread.
+- **Jira:** tickets newly assigned to you, also older ones, or with *Also tickets that are not assigned to me* every newly
+  created ticket the connection can see. The task is linked to its ticket.
+- **What you get:** a task in the backlog that does not start. Its agents ask for every permission (autonomy *manual*), and it
+  has no application attached. Change both in its *Details* if you want to.
+- **Limit:** with 25 tasks of a rule waiting in the backlog, the rule pauses until you start or cancel some. Nothing is lost.
+- The spawner and project limits of the mailbox and the project limits of the Jira connection apply at every check.
+
+Why it is built this way: [text from outside](security.md#text-from-outside).
+
+## Project check
+
+An agent may report that all tests pass when they do not. With a **Check command** under
+**Settings → Agents → Projects → General** (`pnpm lint && pnpm test`, for example), Kontor runs the
+project's checks itself after every implementation run, also after a review or a follow-up sent the
+task back. Without one, nothing changes.
+
+- The command runs as `sh -c` in the task's worktree, or in the task's folder if it has none.
+- **It passes** (exit code 0): the task goes on to the self-review. Later stages and the pull request
+  Kontor opens say that it passed.
+- **It fails:** the task goes back to the implementation agent with the exit code and the end of the
+  output. After as many failed attempts in a row as review rounds are allowed (`maxReviewCycles`, 3 by default),
+  the task waits for you.
+- **It cannot be run** (exit code 126 or 127, or the folder is missing): the task waits for you, because
+  no agent can fix that.
+
+The time limit is the one of a stage (`stageTimeoutSeconds`); a check that reaches it counts as failed.
+The task keeps its runner slot while the check runs. Cancelling the task stops the check, and after a
+restart Kontor starts it again. The last 16 KB of the output are stored with the run, with known kinds
+of secrets masked, and shown in the task's *Overview* and *Activity* tabs.
+
+The command gets the environment variables a stage agent gets, such as `PATH` and `HOME`, without any
+`KONTOR_…` or `DASHBOARD_…` variable. Files it leaves behind that git does not ignore count as
+uncommitted work. What the command may do is described under
+[Security](security.md#the-project-check).
+
+## Picture of the result
+
+With a **Start command** under **Settings → Agents → Projects → General**, Kontor starts the project's
+app after every implementation run whose [check](#project-check) passed, takes a picture of one page and
+shows it in the task's *Overview*. Then it stops the app and the review starts.
+
+- The command runs as `sh -c` in the task's worktree, or in the task's folder if it has none, with the
+  same environment as the check and a free port in `PORT`. The app has to answer over HTTP on that port on
+  `localhost` and stay in the foreground: `pnpm dev --port $PORT`, for example. What it needs before that,
+  such as a build, can go in front of it: `pnpm build && pnpm preview --port $PORT`.
+- **Which page:** the agent names the one that shows its change. If it names none, it is `/`.
+- **Which browser:** Chrome, Chromium, Edge or Brave as installed on this machine, without a window and with an
+  empty profile, so no page is logged in. Without one of them there is no picture.
+- Kontor waits up to three minutes for an answer without a server error, and counts a build as part of it.
+
+The picture decides nothing: if the app does not start, the task says why, with the end of the app's
+output, and goes on. The task keeps its runner slot meanwhile, and cancelling it stops the app. Kontor
+keeps the newest picture of each task in its database until the task is deleted.
+
+## Reporting back to tickets
+
+Kontor can keep the Jira ticket or GitHub issue a task is linked to up to date.
+Choose what it writes under **Settings → Agents → Projects → General → Tickets**:
+
+| Tickets | When the work begins | Pull request | Merge |
+| --- | --- | --- | --- |
+| Write nothing (default) | – | – | – |
+| Comment the pull request and the merge | – | Comment with the link | Comment |
+| Comment, and change the status | Jira: in progress, if nobody has started it yet | Comment with the link | Comment, then Jira: finished, GitHub: closed as completed |
+
+- A merge counts when the pull request is merged on GitHub or when you merge the task in Kontor. Work you
+  discard, a cancelled task or a pull request closed without a merge writes nothing more.
+- A ticket with several tasks is finished only after the last of them.
+- Only work that is under way while this is turned on is reported, so turning it on does not touch old tickets.
+- The comments are fixed sentences of Kontor. Nothing an agent wrote goes into the ticket.
+- **Jira statuses:** Kontor takes the status that fits if the ticket's workflow offers exactly one. If it offers
+  several, such as *Done* and *Won't do*, it changes nothing and says so on the task. Name the ones you want under
+  *Status when Kontor starts* and *Status after the merge* of the connection (**Settings → Integrations → Tracker**).
+  The second one can also be a step before the end, such as *QA*.
+
+Kontor looks once a minute, and asks GitHub about an open pull request every five minutes. If a ticket cannot be
+updated, the task's *Details* say why, and Kontor tries again, at the latest after an hour. It writes with the account of the
+Jira connection, within its project limits, or with the GitHub token of the tracker. The token needs the right to
+comment and to change issues (GitHub: *Issues: read and write*). Every write is in the audit log as `ticket_report`.
 
 ## Pipeline stage configuration
 

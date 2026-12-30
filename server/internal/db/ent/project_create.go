@@ -92,6 +92,62 @@ func (_c *ProjectCreate) SetNillableSetupCommand(v *string) *ProjectCreate {
 	return _c
 }
 
+// SetCheckCommand sets the "check_command" field.
+func (_c *ProjectCreate) SetCheckCommand(v string) *ProjectCreate {
+	_c.mutation.SetCheckCommand(v)
+	return _c
+}
+
+// SetNillableCheckCommand sets the "check_command" field if the given value is not nil.
+func (_c *ProjectCreate) SetNillableCheckCommand(v *string) *ProjectCreate {
+	if v != nil {
+		_c.SetCheckCommand(*v)
+	}
+	return _c
+}
+
+// SetStartCommand sets the "start_command" field.
+func (_c *ProjectCreate) SetStartCommand(v string) *ProjectCreate {
+	_c.mutation.SetStartCommand(v)
+	return _c
+}
+
+// SetNillableStartCommand sets the "start_command" field if the given value is not nil.
+func (_c *ProjectCreate) SetNillableStartCommand(v *string) *ProjectCreate {
+	if v != nil {
+		_c.SetStartCommand(*v)
+	}
+	return _c
+}
+
+// SetAllowPush sets the "allow_push" field.
+func (_c *ProjectCreate) SetAllowPush(v bool) *ProjectCreate {
+	_c.mutation.SetAllowPush(v)
+	return _c
+}
+
+// SetNillableAllowPush sets the "allow_push" field if the given value is not nil.
+func (_c *ProjectCreate) SetNillableAllowPush(v *bool) *ProjectCreate {
+	if v != nil {
+		_c.SetAllowPush(*v)
+	}
+	return _c
+}
+
+// SetPrMerge sets the "pr_merge" field.
+func (_c *ProjectCreate) SetPrMerge(v string) *ProjectCreate {
+	_c.mutation.SetPrMerge(v)
+	return _c
+}
+
+// SetNillablePrMerge sets the "pr_merge" field if the given value is not nil.
+func (_c *ProjectCreate) SetNillablePrMerge(v *string) *ProjectCreate {
+	if v != nil {
+		_c.SetPrMerge(*v)
+	}
+	return _c
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (_c *ProjectCreate) SetVaultFolder(v string) *ProjectCreate {
 	_c.mutation.SetVaultFolder(v)
@@ -102,6 +158,20 @@ func (_c *ProjectCreate) SetVaultFolder(v string) *ProjectCreate {
 func (_c *ProjectCreate) SetNillableVaultFolder(v *string) *ProjectCreate {
 	if v != nil {
 		_c.SetVaultFolder(*v)
+	}
+	return _c
+}
+
+// SetTicketUpdates sets the "ticket_updates" field.
+func (_c *ProjectCreate) SetTicketUpdates(v string) *ProjectCreate {
+	_c.mutation.SetTicketUpdates(v)
+	return _c
+}
+
+// SetNillableTicketUpdates sets the "ticket_updates" field if the given value is not nil.
+func (_c *ProjectCreate) SetNillableTicketUpdates(v *string) *ProjectCreate {
+	if v != nil {
+		_c.SetTicketUpdates(*v)
 	}
 	return _c
 }
@@ -190,6 +260,14 @@ func (_c *ProjectCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *ProjectCreate) defaults() {
+	if _, ok := _c.mutation.PrMerge(); !ok {
+		v := project.DefaultPrMerge
+		_c.mutation.SetPrMerge(v)
+	}
+	if _, ok := _c.mutation.TicketUpdates(); !ok {
+		v := project.DefaultTicketUpdates
+		_c.mutation.SetTicketUpdates(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := project.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -274,9 +352,29 @@ func (_c *ProjectCreate) createSpec() (*Project, *sqlgraph.CreateSpec) {
 		_spec.SetField(project.FieldSetupCommand, field.TypeString, value)
 		_node.SetupCommand = &value
 	}
+	if value, ok := _c.mutation.CheckCommand(); ok {
+		_spec.SetField(project.FieldCheckCommand, field.TypeString, value)
+		_node.CheckCommand = &value
+	}
+	if value, ok := _c.mutation.StartCommand(); ok {
+		_spec.SetField(project.FieldStartCommand, field.TypeString, value)
+		_node.StartCommand = &value
+	}
+	if value, ok := _c.mutation.AllowPush(); ok {
+		_spec.SetField(project.FieldAllowPush, field.TypeBool, value)
+		_node.AllowPush = &value
+	}
+	if value, ok := _c.mutation.PrMerge(); ok {
+		_spec.SetField(project.FieldPrMerge, field.TypeString, value)
+		_node.PrMerge = value
+	}
 	if value, ok := _c.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)
 		_node.VaultFolder = &value
+	}
+	if value, ok := _c.mutation.TicketUpdates(); ok {
+		_spec.SetField(project.FieldTicketUpdates, field.TypeString, value)
+		_node.TicketUpdates = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(project.FieldCreatedAt, field.TypeTime, value)
@@ -450,6 +548,78 @@ func (u *ProjectUpsert) ClearSetupCommand() *ProjectUpsert {
 	return u
 }
 
+// SetCheckCommand sets the "check_command" field.
+func (u *ProjectUpsert) SetCheckCommand(v string) *ProjectUpsert {
+	u.Set(project.FieldCheckCommand, v)
+	return u
+}
+
+// UpdateCheckCommand sets the "check_command" field to the value that was provided on create.
+func (u *ProjectUpsert) UpdateCheckCommand() *ProjectUpsert {
+	u.SetExcluded(project.FieldCheckCommand)
+	return u
+}
+
+// ClearCheckCommand clears the value of the "check_command" field.
+func (u *ProjectUpsert) ClearCheckCommand() *ProjectUpsert {
+	u.SetNull(project.FieldCheckCommand)
+	return u
+}
+
+// SetStartCommand sets the "start_command" field.
+func (u *ProjectUpsert) SetStartCommand(v string) *ProjectUpsert {
+	u.Set(project.FieldStartCommand, v)
+	return u
+}
+
+// UpdateStartCommand sets the "start_command" field to the value that was provided on create.
+func (u *ProjectUpsert) UpdateStartCommand() *ProjectUpsert {
+	u.SetExcluded(project.FieldStartCommand)
+	return u
+}
+
+// ClearStartCommand clears the value of the "start_command" field.
+func (u *ProjectUpsert) ClearStartCommand() *ProjectUpsert {
+	u.SetNull(project.FieldStartCommand)
+	return u
+}
+
+// SetAllowPush sets the "allow_push" field.
+func (u *ProjectUpsert) SetAllowPush(v bool) *ProjectUpsert {
+	u.Set(project.FieldAllowPush, v)
+	return u
+}
+
+// UpdateAllowPush sets the "allow_push" field to the value that was provided on create.
+func (u *ProjectUpsert) UpdateAllowPush() *ProjectUpsert {
+	u.SetExcluded(project.FieldAllowPush)
+	return u
+}
+
+// ClearAllowPush clears the value of the "allow_push" field.
+func (u *ProjectUpsert) ClearAllowPush() *ProjectUpsert {
+	u.SetNull(project.FieldAllowPush)
+	return u
+}
+
+// SetPrMerge sets the "pr_merge" field.
+func (u *ProjectUpsert) SetPrMerge(v string) *ProjectUpsert {
+	u.Set(project.FieldPrMerge, v)
+	return u
+}
+
+// UpdatePrMerge sets the "pr_merge" field to the value that was provided on create.
+func (u *ProjectUpsert) UpdatePrMerge() *ProjectUpsert {
+	u.SetExcluded(project.FieldPrMerge)
+	return u
+}
+
+// ClearPrMerge clears the value of the "pr_merge" field.
+func (u *ProjectUpsert) ClearPrMerge() *ProjectUpsert {
+	u.SetNull(project.FieldPrMerge)
+	return u
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (u *ProjectUpsert) SetVaultFolder(v string) *ProjectUpsert {
 	u.Set(project.FieldVaultFolder, v)
@@ -465,6 +635,24 @@ func (u *ProjectUpsert) UpdateVaultFolder() *ProjectUpsert {
 // ClearVaultFolder clears the value of the "vault_folder" field.
 func (u *ProjectUpsert) ClearVaultFolder() *ProjectUpsert {
 	u.SetNull(project.FieldVaultFolder)
+	return u
+}
+
+// SetTicketUpdates sets the "ticket_updates" field.
+func (u *ProjectUpsert) SetTicketUpdates(v string) *ProjectUpsert {
+	u.Set(project.FieldTicketUpdates, v)
+	return u
+}
+
+// UpdateTicketUpdates sets the "ticket_updates" field to the value that was provided on create.
+func (u *ProjectUpsert) UpdateTicketUpdates() *ProjectUpsert {
+	u.SetExcluded(project.FieldTicketUpdates)
+	return u
+}
+
+// ClearTicketUpdates clears the value of the "ticket_updates" field.
+func (u *ProjectUpsert) ClearTicketUpdates() *ProjectUpsert {
+	u.SetNull(project.FieldTicketUpdates)
 	return u
 }
 
@@ -643,6 +831,90 @@ func (u *ProjectUpsertOne) ClearSetupCommand() *ProjectUpsertOne {
 	})
 }
 
+// SetCheckCommand sets the "check_command" field.
+func (u *ProjectUpsertOne) SetCheckCommand(v string) *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetCheckCommand(v)
+	})
+}
+
+// UpdateCheckCommand sets the "check_command" field to the value that was provided on create.
+func (u *ProjectUpsertOne) UpdateCheckCommand() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateCheckCommand()
+	})
+}
+
+// ClearCheckCommand clears the value of the "check_command" field.
+func (u *ProjectUpsertOne) ClearCheckCommand() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearCheckCommand()
+	})
+}
+
+// SetStartCommand sets the "start_command" field.
+func (u *ProjectUpsertOne) SetStartCommand(v string) *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetStartCommand(v)
+	})
+}
+
+// UpdateStartCommand sets the "start_command" field to the value that was provided on create.
+func (u *ProjectUpsertOne) UpdateStartCommand() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateStartCommand()
+	})
+}
+
+// ClearStartCommand clears the value of the "start_command" field.
+func (u *ProjectUpsertOne) ClearStartCommand() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearStartCommand()
+	})
+}
+
+// SetAllowPush sets the "allow_push" field.
+func (u *ProjectUpsertOne) SetAllowPush(v bool) *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetAllowPush(v)
+	})
+}
+
+// UpdateAllowPush sets the "allow_push" field to the value that was provided on create.
+func (u *ProjectUpsertOne) UpdateAllowPush() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateAllowPush()
+	})
+}
+
+// ClearAllowPush clears the value of the "allow_push" field.
+func (u *ProjectUpsertOne) ClearAllowPush() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearAllowPush()
+	})
+}
+
+// SetPrMerge sets the "pr_merge" field.
+func (u *ProjectUpsertOne) SetPrMerge(v string) *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetPrMerge(v)
+	})
+}
+
+// UpdatePrMerge sets the "pr_merge" field to the value that was provided on create.
+func (u *ProjectUpsertOne) UpdatePrMerge() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdatePrMerge()
+	})
+}
+
+// ClearPrMerge clears the value of the "pr_merge" field.
+func (u *ProjectUpsertOne) ClearPrMerge() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearPrMerge()
+	})
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (u *ProjectUpsertOne) SetVaultFolder(v string) *ProjectUpsertOne {
 	return u.Update(func(s *ProjectUpsert) {
@@ -661,6 +933,27 @@ func (u *ProjectUpsertOne) UpdateVaultFolder() *ProjectUpsertOne {
 func (u *ProjectUpsertOne) ClearVaultFolder() *ProjectUpsertOne {
 	return u.Update(func(s *ProjectUpsert) {
 		s.ClearVaultFolder()
+	})
+}
+
+// SetTicketUpdates sets the "ticket_updates" field.
+func (u *ProjectUpsertOne) SetTicketUpdates(v string) *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetTicketUpdates(v)
+	})
+}
+
+// UpdateTicketUpdates sets the "ticket_updates" field to the value that was provided on create.
+func (u *ProjectUpsertOne) UpdateTicketUpdates() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateTicketUpdates()
+	})
+}
+
+// ClearTicketUpdates clears the value of the "ticket_updates" field.
+func (u *ProjectUpsertOne) ClearTicketUpdates() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearTicketUpdates()
 	})
 }
 
@@ -1008,6 +1301,90 @@ func (u *ProjectUpsertBulk) ClearSetupCommand() *ProjectUpsertBulk {
 	})
 }
 
+// SetCheckCommand sets the "check_command" field.
+func (u *ProjectUpsertBulk) SetCheckCommand(v string) *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetCheckCommand(v)
+	})
+}
+
+// UpdateCheckCommand sets the "check_command" field to the value that was provided on create.
+func (u *ProjectUpsertBulk) UpdateCheckCommand() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateCheckCommand()
+	})
+}
+
+// ClearCheckCommand clears the value of the "check_command" field.
+func (u *ProjectUpsertBulk) ClearCheckCommand() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearCheckCommand()
+	})
+}
+
+// SetStartCommand sets the "start_command" field.
+func (u *ProjectUpsertBulk) SetStartCommand(v string) *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetStartCommand(v)
+	})
+}
+
+// UpdateStartCommand sets the "start_command" field to the value that was provided on create.
+func (u *ProjectUpsertBulk) UpdateStartCommand() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateStartCommand()
+	})
+}
+
+// ClearStartCommand clears the value of the "start_command" field.
+func (u *ProjectUpsertBulk) ClearStartCommand() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearStartCommand()
+	})
+}
+
+// SetAllowPush sets the "allow_push" field.
+func (u *ProjectUpsertBulk) SetAllowPush(v bool) *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetAllowPush(v)
+	})
+}
+
+// UpdateAllowPush sets the "allow_push" field to the value that was provided on create.
+func (u *ProjectUpsertBulk) UpdateAllowPush() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateAllowPush()
+	})
+}
+
+// ClearAllowPush clears the value of the "allow_push" field.
+func (u *ProjectUpsertBulk) ClearAllowPush() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearAllowPush()
+	})
+}
+
+// SetPrMerge sets the "pr_merge" field.
+func (u *ProjectUpsertBulk) SetPrMerge(v string) *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetPrMerge(v)
+	})
+}
+
+// UpdatePrMerge sets the "pr_merge" field to the value that was provided on create.
+func (u *ProjectUpsertBulk) UpdatePrMerge() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdatePrMerge()
+	})
+}
+
+// ClearPrMerge clears the value of the "pr_merge" field.
+func (u *ProjectUpsertBulk) ClearPrMerge() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearPrMerge()
+	})
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (u *ProjectUpsertBulk) SetVaultFolder(v string) *ProjectUpsertBulk {
 	return u.Update(func(s *ProjectUpsert) {
@@ -1026,6 +1403,27 @@ func (u *ProjectUpsertBulk) UpdateVaultFolder() *ProjectUpsertBulk {
 func (u *ProjectUpsertBulk) ClearVaultFolder() *ProjectUpsertBulk {
 	return u.Update(func(s *ProjectUpsert) {
 		s.ClearVaultFolder()
+	})
+}
+
+// SetTicketUpdates sets the "ticket_updates" field.
+func (u *ProjectUpsertBulk) SetTicketUpdates(v string) *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetTicketUpdates(v)
+	})
+}
+
+// UpdateTicketUpdates sets the "ticket_updates" field to the value that was provided on create.
+func (u *ProjectUpsertBulk) UpdateTicketUpdates() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateTicketUpdates()
+	})
+}
+
+// ClearTicketUpdates clears the value of the "ticket_updates" field.
+func (u *ProjectUpsertBulk) ClearTicketUpdates() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearTicketUpdates()
 	})
 }
 

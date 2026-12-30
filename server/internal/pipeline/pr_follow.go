@@ -76,20 +76,28 @@ func PullRequestStopped(task *ent.Task) string {
 	if taskwork.LandingOf(task) != nil {
 		return "" // merged here or discarded, and no longer followed
 	}
+	if a := task.MergeApproval; a != nil && a.Stopped {
+		return a.Note
+	}
 	follow, _ := prFollowOf(task)
 	return follow.Stopped
 }
 
-// RunPullRequestFollower follows the pull requests of finished tasks until ctx ends.
+// RunPullRequestFollower follows the pull requests of finished tasks, and merges
+// those the user approved, until ctx ends.
 func (o *PipelineOrchestrator) RunPullRequestFollower(ctx context.Context) {
 	ticker := time.NewTicker(PRFollowInterval)
 	defer ticker.Stop()
+	merges := time.NewTicker(prMergeInterval)
+	defer merges.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 			o.followPullRequests(ctx)
+		case <-merges.C:
+			o.mergeApprovedPullRequests(ctx)
 		}
 	}
 }
@@ -109,10 +117,14 @@ func (o *PipelineOrchestrator) followPullRequests(ctx context.Context) {
 		if !ok || taskwork.LandingOf(task) != nil || ctx.Err() != nil {
 			continue
 		}
-		if !on || !IsGitPushAllowed(task, o.opts.AllowGitPush) {
-			err = o.setPRStopped(ctx, task.ID, follow, "")
-		} else {
+		var may bool
+		may, err = o.pushAllowed(ctx, task)
+		switch {
+		case err != nil:
+		case on && may:
 			err = o.followPullRequest(ctx, task, follow)
+		default:
+			err = o.setPRStopped(ctx, task.ID, follow, "")
 		}
 		if err == nil {
 			delete(o.prReadFailures, task.ID)
@@ -237,12 +249,10 @@ type prRemark struct {
 	text string
 }
 
-// feedback returns what people with a role in the repository wrote on the pull
-// request after since, as a block for the agent's prompt, and the time of the
-// newest in it. It returns "" while they may still be writing. What does not fit
-// comes with the next round.
+// remarks returns what people with a role in the repository wrote on the pull
+// request after since, the oldest first.
 // shortcut: the newest 100 line comments, page through them when one review has more.
-func (pr *PullRequest) feedback(ctx context.Context, since time.Time) (string, time.Time, error) {
+func (pr *PullRequest) remarks(ctx context.Context, since time.Time) ([]prRemark, error) {
 	number := strconv.Itoa(pr.ref.number)
 	type review struct {
 		prAuthor
@@ -256,7 +266,7 @@ func (pr *PullRequest) feedback(ctx context.Context, since time.Time) (string, t
 	for page := 1; ; page++ {
 		var some []review
 		if err := pr.ref.get(ctx, pr.dir, fmt.Sprintf("pulls/%s/reviews?per_page=100&page=%d", number, page), &some); err != nil {
-			return "", since, err
+			return nil, err
 		}
 		reviews = append(reviews, some...)
 		if len(some) < 100 {
@@ -269,7 +279,7 @@ func (pr *PullRequest) feedback(ctx context.Context, since time.Time) (string, t
 		CreatedAt time.Time `json:"created_at"`
 	}
 	if err := pr.ref.get(ctx, pr.dir, "issues/"+number+"/comments?per_page=100&since="+since.UTC().Format(time.RFC3339), &comments); err != nil {
-		return "", since, err
+		return nil, err
 	}
 
 	var remarks []prRemark
@@ -304,7 +314,7 @@ func (pr *PullRequest) feedback(ctx context.Context, since time.Time) (string, t
 			Body         string `json:"body"`
 		}
 		if err := pr.ref.get(ctx, pr.dir, "pulls/"+number+"/comments?sort=created&direction=desc&per_page=100", &lines); err != nil {
-			return "", since, err
+			return nil, err
 		}
 		slices.Reverse(lines)
 		for _, l := range lines {
@@ -319,10 +329,18 @@ func (pr *PullRequest) feedback(ctx context.Context, since time.Time) (string, t
 			remarks = append(remarks, prRemark{at, l.User.Login + " on " + where, l.Body})
 		}
 	}
-	if len(remarks) == 0 {
-		return "", since, nil
-	}
 	slices.SortStableFunc(remarks, func(a, b prRemark) int { return cmp.Compare(a.at.UnixNano(), b.at.UnixNano()) })
+	return remarks, nil
+}
+
+// feedback returns the remarks after since as a block for the agent's prompt, and
+// the time of the newest in it. It returns "" while people may still be writing.
+// What does not fit comes with the next round.
+func (pr *PullRequest) feedback(ctx context.Context, since time.Time) (string, time.Time, error) {
+	remarks, err := pr.remarks(ctx, since)
+	if err != nil || len(remarks) == 0 {
+		return "", since, err
+	}
 	newest := remarks[len(remarks)-1].at
 	if time.Since(newest) < prFeedbackQuiet {
 		return "", since, nil

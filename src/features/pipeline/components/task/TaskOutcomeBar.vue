@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FollowUpRequest, LandingReply, TaskChanges, TaskWorkAction, TaskWorkRefusal } from '@/features/pipeline/taskWork'
+import type { FollowUpRequest, LandingReply, RunningAction, TaskChanges, TaskWorkAction, TaskWorkRefusal } from '@/features/pipeline/taskWork'
 import type { PipelineTask } from '@/types'
 import { computed, nextTick, onUnmounted, ref, shallowRef, useId, useTemplateRef } from 'vue'
 import PairingHint from '@/components/PairingHint.vue'
@@ -22,18 +22,19 @@ type Answer = Partial<TaskWorkRefusal & LandingReply & Pick<PipelineTask, 'prErr
 const MAX_COMMENTS = 50
 const COMMIT_REQUEST = 'Commit the remaining changes in the worktree.'
 const HTTP_URL = /^https?:\/\//i
-const PROGRESS: Record<TaskWorkAction, string> = {
+const PROGRESS: Record<RunningAction, string> = {
   followUp: 'Sending…',
   merge: 'Merging…',
   pullRequest: 'Pushing the branch. This can take a couple of minutes.',
   discard: 'Discarding…',
+  mergeApproval: 'Asking GitHub…',
 }
 
 const task = useInjectedTask()
 // The bar belongs to one task (keyed by its id); a request keeps it after the dialog moved on.
 const taskId = task.value!.id
 const { isTerminal } = useInjectedTaskDetails()
-const { changes: { changes, error: loadError, seenHead, load, refresh, markSeen }, comments, pullRequest: { pullRequest, awaitChecks } } = useInjectedTaskWork()
+const { changes: { changes, error: loadError, seenHead, load, refresh, markSeen }, comments, pullRequest: { pullRequest, load: loadPullRequest, awaitChecks } } = useInjectedTaskWork()
 const { paired } = usePairing()
 const { copy, copied } = useClipboardCopy()
 
@@ -101,7 +102,7 @@ function fail(code: string, message: string, files: string[] = []): void {
 }
 
 /** Runs one action; null when it was refused or failed, which is then on screen. */
-async function run(name: TaskWorkAction, send: () => Promise<Response>): Promise<Answer | null> {
+async function run(name: RunningAction, send: () => Promise<Response>): Promise<Answer | null> {
   if (running.value)
     return null
   runningActions.value.set(taskId, name)
@@ -238,6 +239,28 @@ async function openPullRequest(): Promise<void> {
   }
   toast.success(isUpdate ? 'Pull request updated' : 'Pull request opened')
   void awaitChecks(taskId, head)
+}
+
+// --- Merge on GitHub ---
+
+const approval = computed(() => outcome.value ? null : task.value?.mergeApproval ?? null)
+/** The open pull request, where its project lets Kontor merge. */
+const mergeable = computed(() => {
+  const pr = pullRequest.value
+  return landingOpen.value && pr?.mergeMethod && (pr.state === 'open' || pr.state === 'draft') ? pr : null
+})
+
+async function decideMerge(approve: boolean): Promise<void> {
+  if (approve && !hasSeenHead())
+    return
+  const pr = pullRequest.value
+  const answer = await run('mergeApproval', () => postDecision(`/api/tasks/${taskId}/pull-request/merge-approval`, approve
+    ? { approve, url: pr!.url, headSha: pr!.headSha, base: pr!.base }
+    : { approve }))
+  if (answer)
+    toast.success(approve ? 'Merge approved' : 'Approval withdrawn')
+  else if (!gone)
+    void loadPullRequest()
 }
 
 /** What the panel says goes, and exactly what is sent; a reload does not touch it. */
@@ -407,6 +430,33 @@ const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
           Keep it
         </AppButton>
       </div>
+    </div>
+
+    <div v-if="mergeable || approval" class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-app px-3 py-2" data-testid="pr-merge">
+      <div class="flex min-w-0 flex-1 flex-col gap-1 text-fg-soft" :role="approval ? 'status' : undefined">
+        <template v-if="approval">
+          <p v-if="!approval.stopped" class="text-fg">
+            You approved the merge into {{ approval.base }}. Kontor merges commit <span class="font-mono">{{ approval.headSha.slice(0, 7) }}</span> once all checks are green.
+          </p>
+          <p v-if="approval.note" class="break-words" :class="approval.stopped ? 'text-warning-text' : 'text-fg-mute'">
+            {{ approval.note }}
+          </p>
+        </template>
+        <p v-else-if="mergeable!.state === 'draft'">
+          Pull request #{{ mergeable!.number }} is a draft. Mark it as ready for review on GitHub, then you can approve its merge here.
+        </p>
+        <p v-else>
+          Kontor can merge pull request #{{ mergeable!.number }} into {{ mergeable!.base }} on GitHub once all checks are green.
+        </p>
+      </div>
+      <template v-if="!unpaired">
+        <AppButton v-if="mergeable?.state === 'open' && (!approval || approval.stopped)" size="sm" variant="outline" :disabled="!!running || !changes" @click="decideMerge(true)">
+          {{ approval ? 'Approve again' : 'Approve merge' }}
+        </AppButton>
+        <AppButton v-if="approval" size="sm" variant="ghost" :disabled="!!running" @click="decideMerge(false)">
+          Withdraw
+        </AppButton>
+      </template>
     </div>
 
     <p v-if="running" role="status" class="animate-pulse text-fg-soft">

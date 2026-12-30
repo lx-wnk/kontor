@@ -18,38 +18,49 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **A start without own code.** If a page with own tiles or plugin add-ons hangs or crashes at its start, Kontor starts without them the next time and says so. `?safe` at the end of the address does the same at any time, and `kontor settings set workspace.ownTiles false` turns all own tiles off.
 - The MCP tools `get_own_tile` and `build_own_tile`, the routes under `/api/own-tiles` and the setting `workspace.ownTiles`.
 
-### Fixed
-
-- A page or tile the Kontor session added while a window was just loading, or had lost its connection, stayed missing there until the window got the focus again. The layout is now read again on every connect.
-
 ## [0.7.0] - unreleased
+
+### Added
+
+- **See the result, not only the diff.** Give a project a *Start command*, such as `pnpm dev --port $PORT`, under Settings › Agents › Projects. After every implementation Kontor starts the app in the task's worktree, takes a picture of the page that shows the change and puts it in the task's *Overview*; then it stops the app. It needs Chrome, Chromium, Edge or Brave on this machine. An app that does not start holds nothing up: the task says why and goes on.
+- **New mails and Jira tickets become tasks by themselves.** A rule under Settings › Integrations › New tasks takes the new mails of a folder or the tickets newly assigned to you and puts each into the backlog of a project. It looks every five minutes and takes only what arrives after you saved it. No task starts by itself, and what strangers wrote is marked as such for the agent ([guide](docs/guides/configuration.md#tasks-from-mails-and-tickets)).
+- `GET /api/intake`, `POST /api/intake/rules`, `PATCH` and `DELETE /api/intake/rules/{id}`. Adding or changing a rule needs a paired browser or a login, and the admin role.
 
 ## [0.6.0] - unreleased
 
 ### Added
 
 - **Let the Kontor session set Kontor up for you.** Ask it for a page with your costs, a dark theme or a notification, and it changes the pages and tiles, the mode and palette, the three notification events or the token budgets of the usage bar. The change shows at once in every open window with an **Undo** button. **Settings › General › Session changes** lists the last 50 and undoes each one, also after a restart. Anything else, such as access, tokens, git and spawners, stays yours to change. A running Kontor session gets this after *End* and a new start. See [Changes by the Kontor session](docs/guides/configuration.md#changes-by-the-kontor-session).
+- **Tickets hear what became of them.** With *Tickets* under Settings › Agents › Projects, Kontor comments the pull request and the merge into the Jira ticket or GitHub issue a task is linked to. On request it also sets the status: in progress when the work begins, finished after the merge, once no other task for the ticket is open. It is off until you choose it, and only for work that starts after that. If Jira offers several fitting statuses, name yours in the Jira connection. See [Reporting back to tickets](docs/guides/configuration.md#reporting-back-to-tickets).
+- **Kontor merges a pull request you approved.** Off for every project until you choose a way under Settings › Agents › Projects › *Merge pull requests on GitHub*. A finished task then offers *Approve merge*, also while the checks still run. Kontor merges with your `gh` login once all checks are green, only the commits you approved, and only when GitHub calls the pull request ready. If something changes in between, it stops and asks you again. See [GitHub integration](docs/guides/github.md#kontor-merges-an-approved-pull-request).
 - `GET /api/settings/changes`, `POST /api/settings/changes/{id}/undo` and the topic `settings` on `GET /api/stream`.
 
 ### Changed
 
+- With a login, only an admin can add, change or remove Jira connections and set the GitHub token of the tracker, because Kontor can now write to tickets with them. Listing connections and importing stay open to everyone.
 - The theme is still each browser's own choice until the Kontor session changes it. From then on that mode or palette applies to every browser, and picking another one in Settings changes it for all of them. Undoing the change gives each browser its own choice back.
 
 ## [0.5.0] - unreleased
 
 ### Added
 
+- **Kontor runs a project's checks itself.** Give a project a *Check command*, such as `pnpm lint && pnpm test`, under Settings › Agents › Projects. Kontor runs it after every implementation instead of taking the agent's word for it, and the task shows the result with the command's output. The review starts only once it passes; a failed check goes back to the agent with its output, and after three failed attempts the task asks you. See [Project check](docs/guides/configuration.md#project-check).
+- **Automatic pull requests per project.** Settings › Agents › Projects › *Pull request of a finished task* decides for each project whether Kontor pushes a finished task and opens its pull request, or waits for your click. Without a choice the project follows `git.allowPush`, as before. It applies without a restart. API: `allowPush` in `PATCH /api/projects/{id}`.
 - **New plugins without a restart.** Settings › Integrations › Plugins looks into the plugin directory when it opens and with *Look for new plugins*. A new plugin stays off until you enable it; its tools, providers, routines and stages work right after that. Only `auth_provider` plugins still need a restart. API: `POST /api/plugins/discover`.
 - **Give a single task a mailbox.** *New task* and a task's *Details* have an **Applications** list, as routines do. Only a paired browser or a login can change it, never an agent. An application attached to an open task cannot be removed.
 - **Admin role for installations with a login.** The first person to sign in is the admin (on an existing installation, the oldest account) and can give others the role in Settings › Access › Users or with `kontor users grant-admin <login>`. Without a login nothing changes. See [the admin role](docs/guides/security.md#the-admin-role).
 - **MCP applications over HTTP.** *Add server* also takes an address and headers, not only a command. A token goes into a header as `${NAME}`, its value is stored encrypted under Secrets. Kontor now reads the tool list of `http` and `sse` servers. A sign-in in the browser (OAuth) is not supported ([guide](docs/guides/mcp.md#servers-reached-over-http)).
 - **Approve mails with attachments.** The approval lists each attachment with its type and size, and a click on its name saves it so you can look at it first. Kontor compares the content again before sending and sends nothing if it changed. Up to 25 MB per mail.
 - **A reply stays in its mail thread** when it goes to the sender of the original mail and keeps its subject; with `imap-mcp-server` 2.4.0 it may also have Cc. The approval says so, or gives the reason why a reply goes out as a new mail. See [Approving an agent's mail](docs/guides/mcp.md#approving-an-agents-mail).
+- **The audit log shows who created, changed or deleted a project**, in the dashboard or through an MCP key. A change names the fields, never their values. See Settings › Access › Grants › Audit log (#350).
 - **Several Jira connections.** Settings › Integrations › Tracker lists one connection per Jira site or account instead of a single global one, and each can be limited to projects. *Import from issue* reads a pasted link with the connection of its site, and asks which one you mean when a key such as `KEY-123` fits several.
+- **Tickets page.** It lists the open tickets of all your Jira connections, yours or everyone's, with a search, and *New task* starts a task from one.
+- **A task knows its ticket.** A task made from a Jira ticket or GitHub issue is linked to it: the card shows the key, the Tickets page shows the task and its stage, and the task's *Details* link or unlink a ticket. Tasks you imported earlier are not linked; link them there.
 
 ### Changed
 
 - The Jira account you had set up becomes a connection named *Jira* on the first start; an older version no longer finds it afterwards. A Jira link of a site without a connection is now refused instead of being looked up on the configured site. In the API, `tracker.jira.*` moved from `/api/tracker/settings` to `/api/tracker/jira-connections`.
+- `Cmd+7` opens Tickets in the Mac app and in an installed window; Insights and your own pages move up by one.
 - **With a login, only an admin can change** spawners, grants, applications, plugins and settings, install an update or restart the server. Until now every signed-in user could. The arrangement of the pages (`workspace.layout`) stays open to everyone (#427).
 
 ### Fixed
@@ -255,6 +266,11 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Wide tables in a session scroll inside their message, lists have their bullets and numbers again, and messages have more contrast in every theme. In the Kontor session, messages no longer stick to the edge, and the input stays at the bottom.
 - Cloud sessions no longer end up in projects called *Remote control* and *Cloud session*. They are grouped under the project of their repository or, for a Remote Control session of this computer, of its folder. What Kontor cannot place is listed last under *No project*.
 - A task whose refinement assistant is still working no longer counts as *Needs you* (*Needs input: Refinement chat in progress*) and sends no notification. It does once the assistant has answered or stopped with an error.
+- A finished refinement of a task created in the app (*Create & Refine*) appears under *Needs you* and sends its notification. Before, only a task whose backlog stage had a run did.
+- **The refinement chat knows its task.** It opens with the title and description and a *Start refinement* button instead of asking what you would like to build, and the last button says what it does: *Approve specification*, not *Create Task*.
+- **A plan waiting for approval is readable.** Its summary, steps, files and test approach are laid out instead of shown as raw JSON, also in the task's *Stages*. A finding of the self-review shows what was found, not only its severity and file, and a self-review or final report that failed shows its error.
+- The setup offers the last session of each of your five most recent folders, with the time it was used, instead of every past session.
+- `POST /api/tasks` refuses an unknown `stage`. Such a task was created, ran nothing and showed in no column of the board.
 - The GitHub card on the Zentrale loads faster: Kontor asks GitHub for everything at the same time instead of one search after another, and the card shows what the GitHub page or the sidebar already loaded while it refreshes.
 - Choosing another default folder of a project could not be saved.
 - The update badge leads to the updates; the settings stopped a few sections too early.

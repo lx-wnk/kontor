@@ -499,7 +499,7 @@ describe('pull request in the header', () => {
   })
 
   it('shows state and failed checks, links only http(s), and sends them on request', async () => {
-    pr = { number: 7, url: '', state: 'draft', headSha: 'bb', checks: { state: 'failure', total: 3, failed: [{ name: 'lint', url: 'https://ci/1' }, { name: '<b>evil</b>', url: 'javascript:alert(1)' }] } }
+    pr = { number: 7, url: '', state: 'draft', headSha: 'bb', base: 'main', mergeMethod: '', checks: { state: 'failure', total: 3, failed: [{ name: 'lint', url: 'https://ci/1' }, { name: '<b>evil</b>', url: 'javascript:alert(1)' }] } }
     posts['follow-up'] = () => Response.json({}, { status: 202 })
     const w = await open()
     expect(w.get('[data-testid="task-pr-link"]').text()).toBe('PR #7 · Draft')
@@ -516,13 +516,13 @@ describe('pull request in the header', () => {
   })
 
   it('keeps asking after a push until GitHub has started the checks', async () => {
-    pr = { number: 7, url: '', state: 'draft', headSha: 'old', checks: { state: 'success', total: 1, failed: [] } }
+    pr = { number: 7, url: '', state: 'draft', headSha: 'old', base: 'main', mergeMethod: '', checks: { state: 'success', total: 1, failed: [] } }
     posts['pull-request'] = () => Response.json(task)
     vi.useFakeTimers()
     try {
       const w = await open()
       await click(w, 'Push update')
-      pr = { ...pr, headSha: 'bb', checks: { state: 'none', total: 0, failed: [] } }
+      pr = { ...pr, headSha: 'bb', base: 'main', mergeMethod: '', checks: { state: 'none', total: 0, failed: [] } }
       await vi.advanceTimersByTimeAsync(30_000)
       expect(w.find('[data-testid="task-checks-chip"]').exists()).toBe(false)
       pr = { ...pr, checks: { state: 'pending', total: 1, failed: [] } }
@@ -546,6 +546,52 @@ describe('pull request in the header', () => {
   })
 })
 
+describe('merge on GitHub', () => {
+  const approval = { url: 'https://github.com/o/r/pull/7', headSha: 'bbbbbbbbbb', base: 'main', at: '2026-12-26T10:00:00Z' }
+  beforeEach(() => {
+    task = makeTask({ draftPrUrl: approval.url, draftPrNumber: 7 })
+    pr = { number: 7, url: approval.url, state: 'open', headSha: 'bb', base: 'main', mergeMethod: 'squash', checks: { state: 'pending', total: 1, failed: [] } }
+    posts['merge-approval'] = () => Response.json(task)
+  })
+
+  it('is offered only where the project allows it, to a paired browser, for a pull request that is ready', async () => {
+    pr!.mergeMethod = ''
+    expect((await open()).find('[data-testid="pr-merge"]').exists()).toBe(false)
+    pr!.mergeMethod = 'squash'
+    pr!.state = 'draft'
+    const w = await open()
+    expect(w.get('[data-testid="pr-merge"]').text()).toContain('is a draft')
+    expect(button(w, 'Approve merge')).toBeUndefined()
+    pr!.state = 'open'
+    usePairing().paired.value = false
+    expect(button(await open(), 'Approve merge')).toBeUndefined()
+  })
+
+  it('approves exactly what is on screen, and takes it back', async () => {
+    const w = await open()
+    await click(w, 'Approve merge')
+    expect(sent.at(-1)).toEqual({ url: '/api/tasks/t1/pull-request/merge-approval', body: { approve: true, url: approval.url, headSha: 'bb', base: 'main' } })
+    await w.setProps({ task: { ...task, mergeApproval: approval } })
+    await flushPromises()
+    expect(w.get('[data-testid="pr-merge"]').text()).toContain('merges commit bbbbbbb once all checks are green')
+    expect(button(w, 'Approve merge')).toBeUndefined()
+    await click(w, 'Withdraw')
+    expect(sent.at(-1)!.body).toEqual({ approve: false })
+  })
+
+  it('says why it stopped, offers a new approval, and reads the pull request again once it is merged', async () => {
+    task.mergeApproval = { ...approval, stopped: true, note: 'A check failed.' }
+    const w = await open()
+    expect(w.get('[data-testid="pr-merge"]').text()).toContain('A check failed.')
+    expect(button(w, 'Approve again')).toBeDefined()
+    pr!.state = 'merged'
+    await w.setProps({ task: { ...task, mergeApproval: null } })
+    await flushPromises()
+    expect(w.get('[data-testid="task-pr-link"]').text()).toBe('PR #7 · Merged')
+    expect(w.find('[data-testid="pr-merge"]').exists()).toBe(false)
+  })
+})
+
 describe('the state the user looked at', () => {
   const reads = () => fetchMock.mock.calls.filter(([url]) => /\/(?:changes|changes\/file|pull-request)(?:\?|$)/.test(url)).length
   /** A new state of the work arrives without the user asking for it. */
@@ -556,7 +602,7 @@ describe('the state the user looked at', () => {
 
   it('is read again neither on a tab switch nor on a task event that changes nothing here', async () => {
     task = makeTask({ draftPrUrl: 'https://github.com/o/r/pull/7', draftPrNumber: 7 })
-    pr = { number: 7, url: '', state: 'draft', headSha: 'bb', checks: { state: 'failure', total: 1, failed: [{ name: 'lint', url: null }] } }
+    pr = { number: 7, url: '', state: 'draft', headSha: 'bb', base: 'main', mergeMethod: '', checks: { state: 'failure', total: 1, failed: [{ name: 'lint', url: null }] } }
     const w = await open()
     await openFile(w)
     await click(w, 'Send failing checks to the agent')

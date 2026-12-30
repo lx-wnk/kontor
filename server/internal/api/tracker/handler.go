@@ -36,6 +36,7 @@ type Handler struct {
 	jira     tracker.JiraConnections
 	httpCli  *http.Client
 	resolver ResolverFn
+	links    Links
 }
 
 // NewHandler builds a Handler. resolver defaults to tracker.Resolve if nil;
@@ -51,14 +52,19 @@ func NewHandler(settings *plugin.Service, jira tracker.JiraConnections, httpCli 
 }
 
 // Mount registers the tracker routes. Callers must apply JWT + same-origin middleware.
-func (h *Handler) Mount(r chi.Router) {
+// The accounts go to admin: with them Kontor also writes into tickets.
+func (h *Handler) Mount(r, admin chi.Router) {
 	r.Get("/api/tracker/settings", apierr.ErrorMiddleware(h.getSettings))
-	r.Put("/api/tracker/settings", apierr.ErrorMiddleware(h.putSettings))
+	admin.Put("/api/tracker/settings", apierr.ErrorMiddleware(h.putSettings))
 	r.Post("/api/tracker/fetch", apierr.ErrorMiddleware(h.fetch))
 	r.Get("/api/tracker/jira-connections", apierr.ErrorMiddleware(h.listJira))
-	r.Post("/api/tracker/jira-connections", apierr.ErrorMiddleware(h.createJira))
-	r.Put("/api/tracker/jira-connections/{id}", apierr.ErrorMiddleware(h.updateJira))
-	r.Delete("/api/tracker/jira-connections/{id}", apierr.ErrorMiddleware(h.deleteJira))
+	admin.Post("/api/tracker/jira-connections", apierr.ErrorMiddleware(h.createJira))
+	admin.Put("/api/tracker/jira-connections/{id}", apierr.ErrorMiddleware(h.updateJira))
+	admin.Delete("/api/tracker/jira-connections/{id}", apierr.ErrorMiddleware(h.deleteJira))
+	r.Get("/api/tracker/jira-tickets", apierr.ErrorMiddleware(h.listTickets))
+	if h.links.Tasks != nil {
+		r.Put("/api/tasks/{id}/ticket", apierr.ErrorMiddleware(h.linkTask))
+	}
 }
 
 type settingView struct {
@@ -110,48 +116,70 @@ func (h *Handler) fetch(w http.ResponseWriter, r *http.Request) error {
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Ref == "" {
 		return apierr.NewAppError(http.StatusBadRequest, "ref is required")
 	}
-	cfg, err := h.loadConfig(r.Context())
+	iss, err := h.fetchIssue(r.Context(), body.Ref, body.ProjectID, body.ConnectionID)
 	if err != nil {
-		return fmt.Errorf("tracker.fetch.loadConfig: %w", err)
+		return fetchError(w, err)
 	}
-	if tracker.IsJiraRef(body.Ref) {
-		all, err := h.jira.List(r.Context())
+	apierr.WriteJSON(w, http.StatusOK, iss)
+	return nil
+}
+
+// fetchError answers with the connections to choose from when several fit.
+func fetchError(w http.ResponseWriter, err error) error {
+	var ambiguous *tracker.AmbiguousJiraError
+	if errors.As(err, &ambiguous) {
+		apierr.WriteJSON(w, http.StatusConflict, map[string]any{
+			"error": ambiguous.Error(), "connections": jiraViews(ambiguous.Choices),
+		})
+		return nil
+	}
+	return err
+}
+
+// fetchIssue reads ref with the credentials that fit it. Its errors are
+// *apierr.AppError where the caller can do something, or *tracker.AmbiguousJiraError.
+func (h *Handler) fetchIssue(ctx context.Context, ref string, projectID *string, connectionID string) (tracker.Issue, error) {
+	cfg, err := h.loadConfig(ctx)
+	if err != nil {
+		return tracker.Issue{}, fmt.Errorf("tracker.fetch.loadConfig: %w", err)
+	}
+	var usedConnection string
+	if tracker.IsJiraRef(ref) {
+		all, err := h.jira.List(ctx)
 		if err != nil {
-			return fmt.Errorf("tracker.fetch: %w", err)
+			return tracker.Issue{}, fmt.Errorf("tracker.fetch: %w", err)
 		}
-		conn, err := tracker.PickJira(body.Ref, all, body.ProjectID, body.ConnectionID)
+		conn, err := tracker.PickJira(ref, all, projectID, connectionID)
 		var ambiguous *tracker.AmbiguousJiraError
 		if errors.As(err, &ambiguous) {
-			apierr.WriteJSON(w, http.StatusConflict, map[string]any{
-				"error": ambiguous.Error(), "connections": jiraViews(ambiguous.Choices),
-			})
-			return nil
+			return tracker.Issue{}, err
 		}
 		if err != nil {
-			return apierr.NewAppError(http.StatusBadRequest, err.Error())
+			return tracker.Issue{}, apierr.NewAppError(http.StatusBadRequest, err.Error())
 		}
 		cfg.JiraBaseURL, cfg.JiraEmail, cfg.JiraToken = conn.BaseURL, conn.Email, conn.Token
+		usedConnection = conn.ID
 	}
-	t, err := h.resolver(body.Ref, cfg, h.httpCli)
+	t, err := h.resolver(ref, cfg, h.httpCli)
 	if err != nil {
 		// Bad ref shape and missing-config both surface as 400 to the caller.
-		return apierr.NewAppError(http.StatusBadRequest, err.Error())
+		return tracker.Issue{}, apierr.NewAppError(http.StatusBadRequest, err.Error())
 	}
-	iss, err := t.FetchIssue(r.Context(), body.Ref)
+	iss, err := t.FetchIssue(ctx, ref)
 	if err != nil {
 		switch {
 		case errors.Is(err, tracker.ErrBadRef):
-			return apierr.NewAppError(http.StatusBadRequest, err.Error())
+			return iss, apierr.NewAppError(http.StatusBadRequest, err.Error())
 		case errors.Is(err, tracker.ErrTrackerAuth):
-			return apierr.NewAppError(http.StatusUnauthorized, "tracker rejected the token")
+			return iss, apierr.NewAppError(http.StatusUnauthorized, "tracker rejected the token")
 		case errors.Is(err, tracker.ErrIssueNotFound):
-			return apierr.NewAppError(http.StatusNotFound, "issue not found")
+			return iss, apierr.NewAppError(http.StatusNotFound, "issue not found")
 		default:
-			return apierr.NewAppError(http.StatusBadGateway, "upstream error fetching issue")
+			return iss, apierr.NewAppError(http.StatusBadGateway, "upstream error fetching issue")
 		}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	return json.NewEncoder(w).Encode(iss)
+	iss.ConnectionID = usedConnection
+	return iss, nil
 }
 
 func (h *Handler) loadConfig(ctx context.Context) (tracker.Config, error) {

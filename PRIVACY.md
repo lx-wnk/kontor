@@ -40,6 +40,7 @@ All persistent data stays on your machine. No data is synced to a cloud service 
 | Table | What is stored |
 |---|---|
 | `tasks`, `stage_runs` | Task definitions, stage outputs (LLM-generated text), audit entries, status history |
+| `task_screenshots` | The newest picture of a task's running app, only for projects with a *Start command*. It shows whatever the app shows on that page. |
 | `permission_requests` | Tool permission requests from spawned stage agents |
 | `users` | GitHub user ID, login, and avatar URL (only when GitHub OAuth is configured) |
 | `api_keys` | SHA-256 hashes of bearer tokens — never the plaintext token |
@@ -84,7 +85,7 @@ Most persisted data has **no automatic expiry** — rows live until you delete t
 | Data | How to delete |
 |---|---|
 | `users` (account record) | `DELETE /api/me` — permanently removes the authenticated user's account (GDPR right-to-erasure; `server/internal/api/auth/handler.go`, `DeleteMe`). |
-| `tasks` + their `stage_runs`, `permission_requests` | `DELETE /api/tasks/{id}` — deletes the task and cascades its stage history. |
+| `tasks` + their `stage_runs`, `permission_requests`, `task_screenshots` | `DELETE /api/tasks/{id}` — deletes the task and cascades its stage history and its picture. |
 | `web_push_subscriptions` | Switch off *In this browser* under Settings › General › Notifications, which deletes the row of that browser, or delete the row. |
 | `audit_events`, `agent_cost_trends`, `agent_cost_days`, `response_owners` | **No API delete path.** Prune manually with a SQLite client (e.g. `DELETE FROM audit_events;`) or delete the entire database file at `KONTOR_DB_PATH` (default `~/.claude/kontor-tasks.db`, or `dashboard-tasks.db` on installations from before the rename). |
 | `memory_entries`, `memory_injections`, and memory spaces (`resource` rows) | **No delete path of any kind exists today**, not even the manual-prune kind above. `DELETE`/`PATCH /api/memory/entries/{id}` mark a row expired or superseded (see above) but never remove it, and there is no path at all for a memory space or an injection record. A future deletion path for a space must first refuse while any `memory_entries` still reference it — `memory_entry.space_id` is a loose string with no foreign key, so deleting the space row out from under existing entries would silently orphan them instead of failing loudly (`CreateSpace`'s own comment in `memory_repo.go` records this constraint). Until such a path exists, the only way to remove memory content is to delete the entire database file, which erases everything else in it too. |
@@ -108,6 +109,12 @@ None of the integrations below are active by default. Data only leaves your mach
 - The access token is used once to fetch your GitHub user ID, login name, and avatar URL, then discarded. It is never stored.
 - Only the GitHub user ID, login, and avatar URL are persisted locally (in the `users` table).
 - **Transfer basis:** GitHub Inc. is a US entity covered by the EU–US Data Privacy Framework (DPF).
+
+### New mails as tasks
+
+- Off until you add a rule for a mailbox under **Settings → Integrations → New tasks**. Kontor then reads the rule's folder every five minutes through the mail server you set up as an MCP application (`imap-mcp-server`), which connects to your mail provider.
+- Sender and subject of new mails are read to apply the rule. Only a mail that matches is stored, as a task with its sender, subject and text, without attachments. Kontor does not mark it as read or change anything in the mailbox.
+- The task stays until you delete it, also after you removed the rule or the mail. Its text goes to the model provider of your agents once you start the task.
 
 ### Web-Push notifications (VAPID)
 
@@ -177,8 +184,9 @@ The calendars of your Mac are read through macOS inside the Kontor app, after yo
 ### Pull requests of tasks (`gh` and `git`)
 
 - Used with the GitHub CLI you logged in yourself; Kontor passes no token of its own
-- **Open pull request** and **Push update** push the task's branch to `origin` and send the pull request's title and text to GitHub. With `git.allowPush` on, a finished task does this by itself
+- **Open pull request** and **Push update** push the task's branch to `origin` and send the pull request's title and text to GitHub. With `git.allowPush` on, or *Open automatically* chosen for the project, a finished task does this by itself
 - Opening a task that has a pull request asks GitHub for its state and checks, again every 30 seconds while checks run
+- For a pull request whose merge you approved, Kontor asks GitHub every minute for its state, checks, reviews and comments, and sends the merge. Only in projects where *Merge pull requests on GitHub* is chosen
 - Where the pipeline may push, Kontor also asks GitHub every five minutes for the state, checks, reviews and comments of the open pull requests of finished tasks. Failed logs and comments of the repository's owner, members and collaborators, with their GitHub names, go to the task's agent and are stored with its run. Turn it off with `git.followPullRequests`
 - **Request changes** on such a task fetches its branch from `origin`
 - **Send failing checks to the agent** downloads excerpts of the checks' logs and puts them, with known secrets masked, into the agent's prompt, so they reach the agent's model provider
@@ -190,7 +198,10 @@ The calendars of your Mac are read through macOS inside the Kontor app, after yo
 
 ### Issue-tracker import (Jira / GitHub)
 
-- If you paste a GitHub or Jira issue reference into the **Import from issue** field and click **Fetch**, the dashboard sends the configured GitHub personal-access token, or the account email and API token of one Jira connection, together with the issue reference, to `api.github.com` or to the address of that Jira connection. A Jira link only goes to a connection of the same site; if a key fits several connections, nothing is sent until you choose one.
+- If you paste a GitHub or Jira issue reference into the **Import from issue** field and click **Fetch**, the dashboard sends the configured GitHub personal-access token, or the account email and API token of one Jira connection, together with the issue reference, to `api.github.com` or to the address of that Jira connection. A Jira link only goes to a connection of the same site; if a key fits several connections, nothing is sent until you choose one. Linking a task to a ticket, in the form or in the task's Details, sends the same request.
+- While the **Tickets** page is open, Kontor asks every Jira connection for its open tickets: when the page opens, when you change the filter or the search, and on **Refresh**. That request holds the account email, the API token and the words you search for. The list is not stored.
+- With a rule for new Jira tickets (**Settings → Integrations → New tasks**), Kontor also asks that connection every five minutes, with the same credentials, for tickets changed since the last check. Each new one is stored as a task: title, description and link.
+- **Writing to tickets is off by default.** If you turn on *Tickets* for a project, Kontor writes to the tickets its tasks are linked to without another click: fixed comments with the link of the pull request or the ID of the merge commit and, if you choose that, the ticket's status. Before it writes, it reads the ticket's status and latest comments; it stores none of that. Whoever can read the ticket can read these comments, under the name of the account whose token you entered.
 - The response (issue title, body, URL, labels) is pulled into the local task description — this content may include personal data of third parties (e.g. issue reporters or commenters quoted in the body).
 - Tokens are stored encrypted at rest (AES-GCM secretbox) in the SQLite database and never shown again in the settings UI (**Settings → Integrations → Tracker**). Removing a Jira connection deletes its token.
 - **Transfer basis:** GitHub Inc. is a US entity covered by the EU–US Data Privacy Framework (DPF). Jira Cloud's transfer basis depends on your Atlassian tenant's data-residency region — you are responsible for confirming it meets your compliance requirements.
@@ -214,7 +225,7 @@ The following is explicitly absent from the codebase and has been grep-verified 
 - No advertising identifiers
 - No background sync to any cloud service
 
-Apart from the update check and the pull requests of tasks, the dashboard makes no outbound network connections unless you configure an integration in section 3 — this now explicitly includes the issue-tracker import feature (GitHub / Jira), which is opt-in and only triggered when you fetch an issue.
+Apart from the update check and the pull requests of tasks, the dashboard makes no outbound network connections unless you configure an integration in section 3 — this now explicitly includes the issue-tracker import feature (GitHub / Jira), which is opt-in and only triggered when you fetch or link an issue, open the Tickets page, add a rule for new tasks or let a project report back to its tickets.
 
 ---
 

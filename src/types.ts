@@ -184,6 +184,10 @@ export interface PipelineTask {
   // regardless of what currentStage is.
   needsUser?: boolean
   latestStageRunStatus?: StageRunStatus | null
+  /** The agent is done and Kontor runs the project's check command. */
+  checkRunning?: boolean
+  /** The agent is done and Kontor starts the project's app for a picture. */
+  tryRunning?: boolean
   autoRetryCount?: number | null
   nextRetryAt?: string | null
   refineStatus?: 'none' | 'refining' | 'draft_ready' | 'failed' | null
@@ -227,6 +231,10 @@ export interface PipelineTask {
   spawnerId?: string | null
   /** Resource ids of the MCP applications its runs may use; set by a paired browser or its routine. */
   applications?: string[] | null
+  /** The ticket it works on; connectionId is empty for GitHub. Go: tasks.TicketView. */
+  ticket?: { key: string, url: string, connectionId: string, report?: TicketReport | null } | null
+  /** Set while the user wants its pull request merged. */
+  mergeApproval?: MergeApproval | null
   // Distinguishes routine-owned background jobs from pipeline tasks. Jobs are
   // excluded from board/stage groupings but still flow through needs-you.
   kind?: 'pipeline' | 'job'
@@ -275,6 +283,22 @@ export interface StageRun {
   // responding user does not get the agent killed at the 4h timeout.
   // Null until at least one permission has been resolved on this run.
   lastGrantAt: string | null
+  /** What Kontor's own run of the project's check command gave; null when there was none. */
+  checkResult?: ProjectCheck | null
+  /** What starting the project's app gave. Passed means that `GET /api/tasks/{id}/screenshot` has the picture of the newest one. */
+  tryResult?: ProjectCheck | null
+}
+
+/** Hand-kept parity with Go `projectcheck.Result`. */
+export interface ProjectCheck {
+  status: 'running' | 'passed' | 'failed' | 'error'
+  command: string
+  detail?: string
+  output?: string
+  /** The page of the app that was opened. */
+  path?: string
+  startedAt: string
+  endedAt: string | null
 }
 
 export interface TaskPermission {
@@ -355,6 +379,34 @@ export interface NotificationPreference {
   enabled: boolean
 }
 
+/** What Kontor has written into a task's ticket. Hand-kept parity with Go `tickets.Report`. */
+export interface TicketReport {
+  started?: boolean
+  pullRequest?: string
+  merged?: string
+  rejected?: string
+  closed?: boolean
+  waiting?: boolean
+  error?: string
+}
+
+/** The user's yes to merging one state of a pull request. Hand-kept parity with Go `prmerge.Approval`. */
+export interface MergeApproval {
+  url: string
+  headSha: string
+  base: string
+  at: string
+  /** What the merge waits for, or, once stopped, why it needs another approval. */
+  note?: string
+  stopped?: boolean
+}
+
+/** How GitHub merges the approved pull requests of a project's tasks; '' is never. Go: package prmerge. */
+export type PullRequestMerge = '' | 'squash' | 'merge' | 'rebase'
+
+/** What Kontor writes into the tickets of a project's tasks; '' is nothing. Go: package tickets. */
+export type TicketUpdates = '' | 'comments' | 'full'
+
 // Projects, Folders & Spawners
 export interface Project {
   id: string
@@ -364,7 +416,13 @@ export interface Project {
   color?: string
   defaultSpawnerId?: string | null
   setupCommand?: string | null
+  checkCommand?: string | null
+  startCommand?: string | null
   vaultFolder?: string | null
+  ticketUpdates?: TicketUpdates
+  prMerge?: PullRequestMerge
+  /** Overrides the setting git.allowPush; absent: the project follows it. */
+  allowPush?: boolean | null
   folderCount?: number
   folders?: ProjectFolder[]
   createdAt: string

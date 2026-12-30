@@ -11,6 +11,8 @@ The Task Pipeline subsystem (`server/internal/pipeline/`, `server/internal/api/t
 - `completion_detector.go` — converts a dead PID + session JSONL into a next/retry/fail decision. Strict per-stage schema validators (`ValidateStageOutput`) with injectable dependencies for tests.
 - `session_reader.go` — reads the last assistant turn from a session JSONL, extracts the `` ```json `` block, falls back to newest-by-mtime session discovery only for a run spawned before runs named their own session (see *Run Sessions*). Scans all known `CLAUDE_CONFIG_DIR` directories.
 - `session_manager.go` — lightweight wrapper for stage_run mutations; the core `IsPidAlive` check has been extracted to `proc.IsPidAlive` (see [ADR-0009](../docs/architecture/adr/0009-proc-leaf.md)).
+- `project_check.go` — runs the project's check command after an implementation, see *Project Check*.
+- `try_out.go` — starts the project's app for a picture, see *Try-out*.
 - `types.go` — `StageTransition` sealed interface (concrete types: `NextTransition`, `DoneTransition`, `FailTransition`, `WaitUserTransition`, `IterateTransition`, `OnHoldTransition`, `AsyncRunningTransition`, `RequeueTransition`, `RateLimitedTransition`), `StageContext` with injected side-effect callbacks.
 
 ## Orchestrator Collaborators (Dependencies Injected into PipelineOrchestrator)
@@ -73,6 +75,17 @@ A resumed `self_review` or `finalization` would judge the work it already saw, s
 ## Stage Timeout
 
 `stageTimeoutSeconds` (pipeline_config key, default 1800) is enforced by the orchestrator's tick loop in `progress_guards.go`. If a stage agent's PID is still alive after this many seconds, the orchestrator stops the agent (see *Stopping an Agent*) and applies a `fail` transition, freeing its runner slot. Set to `0` to disable. Written via `UPDATE pipeline_config SET value='3600' WHERE key='stageTimeoutSeconds'` (or INSERT if absent).
+
+## Project Check
+
+`project_check.go`: when an implementation run ends with a `next` transition and its project has a `check_command`, Kontor runs it off the tick loop and `afterProjectCheck` decides: passed → the original transition; failed → `next` to `implementation` (the new run's prompt carries the output, `withProjectCheck`), at `maxReviewCycles` failures in a row `wait_user`; could not run → `wait_user`. The result is `stage_runs.check_result` (`projectcheck.Result`).
+
+- The run stays `running` with a dead PID meanwhile. `afterRunInFlight` (shared with the final push) keeps the tick, `ProgressTask`, follow-ups and landing away from it; `stopAfterRunWork` ends it before a worktree cleanup or a checkpoint revert.
+- After a restart nothing is in flight, but `check_result` or `try_result` is set (`agentFinished`): `DecideRecovery` leaves such a run alone and the next tick runs both again.
+
+## Try-out
+
+`try_out.go`: with a `start_command` on the project, `startProjectCheck` goes on after a passed (or absent) check: it starts the app with a free port in `PORT`, polls the page until it answers below 500, takes a picture with an installed browser (`server/internal/appshot`), and stops the app. The page is `previewPath` from the implementation's result (`withTryOut` asks for it), else `/`. The result is `stage_runs.try_result`; it never changes the transition. The picture is the one `task_screenshots` row of the task.
 
 ## Auto-Requeue (Self-Healing)
 
@@ -267,6 +280,10 @@ After its push, finalization fails when `WorktreeManager.UnpushedWork` still nam
 Finalization opens the pull request (a draft unless the latest self-review passed and no implementation run came after it, `passedReview`) against `task.TargetBranch`, else origin's default branch, else that recorded fork branch, never the task's own branch (`resolveBase` in `push_pr.go`; empty lets `gh` choose). A failed creation does not block `done`: the reason lands in `metadata.pr_error` and reaches the client as `prError` (card chip and task dialog).
 
 `pr_follow.go` reads the pull requests of done tasks every five minutes and calls `followUp` for failed checks and feedback. What it handled is in `metadata.pr_follow` (`since`, `checksSha`, `rounds`); `stopped` makes a done task need the user (`PullRequestStopped`, read by `enrichOne`).
+
+`pr_merge.go` runs in the same goroutine once a minute over done tasks with `task.merge_approval` (ADR-0044). `mergeStep` decides, `mergeNow` merges; a stopped approval makes the task need the user through `PullRequestStopped`. `followUp` stops an approval.
+
+`server/internal/ticketreport/` is not part of the orchestrator: once a minute it compares the stage, landing and pull request of linked tasks with `task.ticket_report` and writes what is missing into the ticket (ADR-0042).
 
 Merge, pull request and discard of a finished task (`landing.go`) run under one lock over all tasks plus the task's mutex and read the task, `taskwork.Resolve` and `taskwork.Check` again there; what the request says is only compared. The landing record (`metadata.landing`) is written before the worktree and branch go, and what could not be removed is returned as `Kept`. A discard first writes the full state to `refs/kontor/discarded/<slug>-<unix time>`. These paths never remove a worktree by force without that copy.
 

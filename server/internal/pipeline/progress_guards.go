@@ -31,6 +31,11 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 		return nil, nil
 	}
 
+	// The agent has ended, but Kontor still checks or pushes its work.
+	if _, busy := o.afterRunInFlight.Load(taskID); busy {
+		return nil, nil
+	}
+
 	// Global runner-slot cap — agent-driven stages only.
 	// scheduler.HasFreeSlot issues its own DB query because it is also called
 	// from route handlers, not just from the tick loop.
@@ -45,6 +50,9 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 	if handler.RequiresAgent() {
 		latest, _ = o.opts.StageRunRepo.GetLatestByTaskAndStage(ctx, task.ID, task.CurrentStage)
 		if latest != nil {
+			if latest.Status == "running" && agentFinished(latest) {
+				return latest, nil // after a restart: the next tick checks its work again
+			}
 			pid := stageRunPid(latest)
 			isTerminal := latest.Status == "failed" || latest.Status == "done"
 			isZombieAwait := latest.Status == "awaiting_user" && !proc.IsPidAlive(pid)
@@ -180,6 +188,16 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 		additionalDirs = o.opts.ResolveAdditionalDirs(ctx, task)
 	}
 
+	checkCommand, startCommand, err := o.projectCommands(ctx, task)
+	if err != nil {
+		slog.Warn("orchestrator: reading the project's commands failed; the prompt omits them", "taskID", taskID, "err", err)
+	}
+
+	allowPush, err := o.projectAllowsPush(ctx, task)
+	if err != nil {
+		slog.Warn("orchestrator: reading whether the project may push failed; the agent may not", "taskID", taskID, "err", err)
+	}
+
 	stageCtx := &StageContext{
 		Ctx:                   ctx,
 		Task:                  task,
@@ -193,8 +211,10 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 		MCPToken:              o.opts.MCPToken,
 		MCPUrl:                o.opts.MCPUrl,
 		StageTimeout:          time.Duration(o.configCache.Number(ctx, stageTimeoutKey, defaultStageTimeoutSeconds)) * time.Second,
-		AllowGitPush:          o.opts.AllowGitPush,
+		AllowGitPush:          allowPush,
 		AdditionalDirs:        additionalDirs,
+		CheckCommand:          checkCommand,
+		StartCommand:          startCommand,
 		SystemPromptRepo:      o.opts.SystemPromptRepo,
 		ResolveSpawner:        o.opts.ResolveSpawner,
 		StageModelFn:          o.modelResolver.StageDefault,
@@ -210,7 +230,7 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 			// HTTP request's cancellation, which fires the instant the handler
 			// returns. context.AfterFunc re-attaches orchestrator-shutdown cancellation.
 			spawnCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-			inFlight := &httpSpawn{cancel: cancel, done: make(chan struct{})}
+			inFlight := &backgroundWork{cancel: cancel, done: make(chan struct{})}
 			o.httpSpawns.Store(stageRunID, inFlight)
 			finish := func() {
 				cancel()

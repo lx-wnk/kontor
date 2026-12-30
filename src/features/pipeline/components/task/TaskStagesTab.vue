@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppChip from '@/components/ui/AppChip.vue'
+import ProjectCheckResult from '@/features/pipeline/components/ProjectCheckResult.vue'
 import StageOutputView from '@/features/pipeline/components/StageOutputView.vue'
 import { useInjectedTaskDetails } from '@/features/pipeline/composables/taskModalContext'
 import { useStageInjections } from '@/features/pipeline/composables/useStageInjections'
@@ -44,6 +45,8 @@ const { byStageRun, loading, denied, error } = useStageInjections(stageRuns)
       <div v-if="run.output" class="mt-1.5 text-[0.6875rem]">
         <StageOutputView :stage="run.stage" :output="run.output" :status="run.status" />
       </div>
+      <ProjectCheckResult v-if="run.checkResult" :run="run" class="mt-2" />
+      <ProjectCheckResult v-if="run.tryResult" :run="run" try-out class="mt-2" />
       <!-- Absence is otherwise rendered as nothing, which reads the same as
            "this tab does not show memory pushes at all". Only said once the
            answer is actually in: while loading, or under a tab-level denial or
