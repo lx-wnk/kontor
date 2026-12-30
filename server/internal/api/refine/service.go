@@ -2,8 +2,10 @@ package refine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
@@ -26,11 +28,54 @@ type ConfirmDeps struct {
 	Origin repo.AuditOrigin
 }
 
+// ErrNotApprovable is returned when a spec cannot be approved in the current
+// state: the task has left the backlog, or its source branch is taken.
+var ErrNotApprovable = errors.New("spec cannot be approved")
+
+// confirmMu makes the checks in freezeConcept and the stage move one step, so
+// that of two approvals at the same time only one passes.
+var confirmMu sync.Mutex
+
 // Confirm freezes the concept from refinement turns onto the task and advances
 // it past the backlog stage. It is the shared implementation called by both
 // the REST handler and the MCP approve_spec tool.
-// Returns the updated task on success.
+// Returns the updated task on success, ErrNotApprovable when the task is not in
+// the backlog or its source branch is taken.
 func Confirm(ctx context.Context, d ConfirmDeps, taskID string) (*ent.Task, error) {
+	stageRunID, err := freezeConcept(ctx, d, taskID)
+	if err != nil {
+		return nil, err
+	}
+	if d.Audit != nil {
+		meta := d.Origin.Metadata()
+		if stageRunID != "" {
+			meta["stageRunId"] = stageRunID
+		}
+		if err := d.Audit.RecordTaskAudit(ctx, taskID, d.Origin.UserID, repo.AuditActionSpecApproved, "task:"+taskID, meta); err != nil {
+			slog.Warn("refine: audit spec_approved failed", "task", taskID, "stageRun", stageRunID, "err", err)
+		}
+	}
+	if d.Advance != nil {
+		_ = d.Advance(ctx, taskID)
+	}
+
+	return d.Tasks.GetByID(ctx, taskID)
+}
+
+// freezeConcept moves a backlog task to ready with its concept and closes the
+// backlog stage run, whose ID it returns ("" without one).
+func freezeConcept(ctx context.Context, d ConfirmDeps, taskID string) (string, error) {
+	confirmMu.Lock()
+	defer confirmMu.Unlock()
+
+	task, err := d.Tasks.GetByID(ctx, taskID)
+	if err != nil {
+		return "", err
+	}
+	if task.CurrentStage != "backlog" {
+		return "", fmt.Errorf("%w: the task is in stage %s, not backlog", ErrNotApprovable, task.CurrentStage)
+	}
+
 	ready := "ready"
 	update := repo.UpdateTaskInput{CurrentStage: &ready}
 	if d.Turns != nil {
@@ -45,15 +90,13 @@ func Confirm(ctx context.Context, d ConfirmDeps, taskID string) (*ent.Task, erro
 				if concept.SourceBranch != "" {
 					n, err := d.Tasks.CountActiveBySourceBranch(ctx, concept.SourceBranch, taskID)
 					if err != nil {
-						return nil, err
+						return "", err
 					}
 					if n > 0 {
-						return nil, fmt.Errorf("source_branch %q already in use by another active task", concept.SourceBranch)
+						return "", fmt.Errorf("%w: source_branch %q already in use by another active task", ErrNotApprovable, concept.SourceBranch)
 					}
-					if task, terr := d.Tasks.GetByID(ctx, taskID); terr == nil && task != nil {
-						if held, gErr := worktree.BranchCheckedOutAt(ctx, task.Cwd, concept.SourceBranch); gErr == nil && held != "" {
-							return nil, fmt.Errorf("source_branch %q already checked out at %s", concept.SourceBranch, held)
-						}
+					if held, gErr := worktree.BranchCheckedOutAt(ctx, task.Cwd, concept.SourceBranch); gErr == nil && held != "" {
+						return "", fmt.Errorf("%w: source_branch %q already checked out at %s", ErrNotApprovable, concept.SourceBranch, held)
 					}
 					update.SourceBranch = &concept.SourceBranch
 				}
@@ -71,7 +114,7 @@ func Confirm(ctx context.Context, d ConfirmDeps, taskID string) (*ent.Task, erro
 		Content: "confirmed",
 		Phase:   &phase,
 	}); err != nil {
-		return nil, err
+		return "", err
 	}
 
 	var stageRunID string
@@ -93,23 +136,8 @@ func Confirm(ctx context.Context, d ConfirmDeps, taskID string) (*ent.Task, erro
 	}
 	// The task update is the load-bearing write (stage move + concept freeze);
 	// fail loudly rather than advancing a task whose spec never landed.
-	if d.Tasks != nil {
-		if _, err := d.Tasks.Update(ctx, taskID, update); err != nil {
-			return nil, fmt.Errorf("confirm: apply concept to task: %w", err)
-		}
+	if _, err := d.Tasks.Update(ctx, taskID, update); err != nil {
+		return "", fmt.Errorf("confirm: apply concept to task: %w", err)
 	}
-	if d.Audit != nil {
-		meta := d.Origin.Metadata()
-		if stageRunID != "" {
-			meta["stageRunId"] = stageRunID
-		}
-		if err := d.Audit.RecordTaskAudit(ctx, taskID, d.Origin.UserID, repo.AuditActionSpecApproved, "task:"+taskID, meta); err != nil {
-			slog.Warn("refine: audit spec_approved failed", "task", taskID, "stageRun", stageRunID, "err", err)
-		}
-	}
-	if d.Advance != nil {
-		_ = d.Advance(ctx, taskID)
-	}
-
-	return d.Tasks.GetByID(ctx, taskID)
+	return stageRunID, nil
 }

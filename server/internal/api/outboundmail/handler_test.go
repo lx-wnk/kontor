@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -784,4 +786,30 @@ func TestList_WritesHiddenCharactersOut(t *testing.T) {
 	stored, err := f.mails.GetByID(t.Context(), got[0].ID)
 	require.NoError(t, err)
 	require.Equal(t, "client\u200b@example.com", stored.Content["to"])
+}
+
+// The mail server's settings, read for the default Bcc, are looked for in HOME.
+func TestMain(m *testing.M) {
+	os.Exit(func() int {
+		home, err := os.MkdirTemp("", "mail-home")
+		if err != nil {
+			panic(err)
+		}
+		defer func() { _ = os.RemoveAll(home) }()
+		writeAccounts(home, `[{"name":"work"}]`)
+		if err := os.Setenv("HOME", home); err != nil {
+			panic(err)
+		}
+		return m.Run()
+	}())
+}
+
+func writeAccounts(home, accounts string) {
+	dir := filepath.Join(home, ".imap-mcp")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		panic(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "accounts.json"), []byte(accounts), 0o600); err != nil {
+		panic(err)
+	}
 }

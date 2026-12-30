@@ -38,9 +38,11 @@ func (o *PipelineOrchestrator) decideFinalizationTransition(ctx context.Context,
 		}
 	}
 
-	if o.opts.HasUnpushedWorkFn != nil && o.opts.HasUnpushedWorkFn(ctx, task) {
-		slog.Warn("finalization: worktree has unpushed work after push", "taskID", task.ID)
-		return FailTransition{Reason: "finalization: worktree has unpushed work (push ran but work remains unpushed)", Output: output}
+	if o.opts.UnpushedWorkFn != nil {
+		if unpushed := o.opts.UnpushedWorkFn(ctx, task); unpushed != "" {
+			slog.Warn("finalization: worktree has unpushed work after push", "taskID", task.ID, "unpushed", unpushed)
+			return FailTransition{Reason: "finalization: the push ran, but the worktree still holds unpushed work: " + unpushed, Output: output}
+		}
 	}
 
 	if o.taskTerminatedDuringPush(ctx, task.ID) {

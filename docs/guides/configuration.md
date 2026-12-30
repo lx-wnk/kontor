@@ -157,11 +157,13 @@ kontor settings set auth.mode none
 # Then restart the server (auth.mode is restart-apply).
 ```
 
+If the server does not start at all because an active `auth_provider` plugin fails its health check, this is not enough: it refuses to start whatever `auth.mode` says. [Disable the plugin](#plugin-cli--lockout-recovery) as well.
+
 Provider enablement is **not** a `kontor settings` key — it lives in the `provider_setting` table and is edited through the Providers panel.
 
 ### Grants CLI
 
-The `kontor grants` CLI also operates directly on the SQLite database — no HTTP, no auth gate, no running server required. It is the only user-facing way to create or revoke a capability grant today — the boot backfill migration also inserts `grants` rows, but it does so in raw SQL (`server/internal/db/client.go`, `granted_by = "migration:legacy"`) and bypasses `GrantRepo.Create`'s validation entirely; there is still no HTTP route and no settings page. See [Security](security.md#creating-and-revoking-grants) for what a grant does, why specificity beats mode, and the `ask`-mode limitation.
+The `kontor grants` CLI also operates directly on the SQLite database — no HTTP, no auth gate, no running server required. **Settings → Access → Grants** and the HTTP API (`GET`/`POST /api/grants`, `DELETE /api/grants/{id}`, `GET /api/capabilities`) do the same while the server runs. See [Security](security.md#creating-and-revoking-grants) for what a grant does, why specificity beats mode, and what `ask` does.
 
 ```bash
 kontor grants add <capability> --pattern '*' [--scope kind:ref] [--mode allow|deny|ask]  # create a grant
@@ -170,7 +172,7 @@ kontor grants revoke <id>                                                       
 kontor grants capabilities                                                              # list grantable capability names
 ```
 
-`--pattern` is required on `add`: `'*'` covers every value, `'git status*'` is a prefix pattern. A non-`global` `--scope` must carry a ref (`project:/home/me/app`, not bare `project`), and `--expires-in` must be a positive duration — both are rejected at write time rather than stored as a grant that can never apply. `revoke` refuses an already-revoked grant. `add` still writes the grant when no enforcement point reads that capability, but says so on stderr; `list`'s `ENFORCEMENT` column shows the same per row.
+`--pattern` is required on `add`: `'*'` covers every value, `'git status*'` is a prefix pattern. A non-`global` `--scope` must carry a ref (`project:/home/me/app`, not bare `project`), and `--expires-in` must be a positive duration — both are rejected at write time rather than stored as a grant that can never apply. `revoke` refuses an already-revoked grant. `add` still writes the grant when no enforcement point reads that capability, but says so on stderr; `list`'s `ENFORCEMENT` column shows the same per row. Both know only the server's own checks: for a tool of an [MCP application](mcp.md#tools-and-grants) they say that nothing reads the grant, although pipeline runs do.
 
 It opens the same database as the settings CLI, see the resolution order above.
 
@@ -330,18 +332,20 @@ table, which is the source of truth for each plugin's state. The legacy `plugins
 runtime setting is **superseded** by this table; on first boot the server migrates any
 existing `plugins.enabled` value into it automatically.
 
-### Manifest v2 (`plugin.json`)
+### Manifest (`plugin.json`)
 
-Alongside the v1 fields (`id`, `name`, `version`, `capabilities`, `addr`, `command`,
-`env`), a v2 manifest may declare four optional sections. v1 manifests still load
-unchanged.
+`contract` (currently `1`), `id` and `name` are required; at startup the server refuses a
+plugin without them. Alongside `version`, `capabilities`, `addr`, `command` and `env`, a
+manifest may declare two optional sections. See the [plugin guide](../plugin-guide.md) for
+every field.
 
 | Field | Shape | Purpose |
 |---|---|---|
-| `slots` | list of `{ slot, priority, mode }` | UI contributions into a named host slot. `mode` is `override` (replace) or `extend` (wrap the parent); higher `priority` renders first. Consumed by the frontend in **SP4** |
 | `settings` | list of `{ key, type, label, secret, enum? }` | Per-plugin configurable settings. `type` is `string\|url\|int\|bool\|enum`. `secret: true` fields are encrypted at rest and masked in the API |
 | `lifecycle` | `{ install, postInstall, activate, deactivate, update, uninstall }` | Optional HTTP hook paths (on the plugin's `addr`) invoked on the matching state transition. An empty path means the transition runs without a hook |
-| `permissions` | list of strings | Permissions the plugin requests |
+
+UI slots are not part of `plugin.json`: a `ui_extension` plugin serves them in its own
+[`ui-manifest.json`](../plugin-guide.md#ui_extension).
 
 ### States
 
@@ -349,25 +353,27 @@ A plugin moves through three states, persisted in the `plugin` table:
 
 - `discovered` — found on disk, not yet installed
 - `inactive` — installed but not serving
-- `active` — installed and activated
+- `active` — installed and serving
 
-> In SP1 the state machine and its hooks are wired, but **activation's serving effects
-> (route mounting and UI slot rendering) are not yet live** — those land with **SP2**
-> (route/dispatch) and **SP4** (frontend slots). Activating a plugin today records the
-> state transition and runs any configured lifecycle hook, nothing more.
+Activating takes effect at once: the server starts the plugin's process (if it has a
+`command`), waits for its health check, runs the `activate` hook, and from then on serves its
+routes under `/api/plugins/{id}/proxy/*`. UI slots load with the next page load. Deactivating
+stops the process, and the routes answer `503`. Two things need a restart: `auth_provider`
+plugins, and finding a plugin that was added to the directory while the server runs.
 
 ### Lifecycle API
 
-All endpoints live under `/api/plugins` and require the usual session auth. Plugin
+All endpoints live under `/api/plugins` and need a session when a login is configured. Plugin
 addresses, commands, and secrets are never returned to the client.
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/plugins` | List plugins with `state`, capabilities, and `hasSettings` |
+| `GET /api/plugins` | List plugins with `state`, `healthy`, `updateAvailable`, capabilities, and `hasSettings` |
 | `POST /api/plugins/{id}/install` | `discovered` → `inactive` |
-| `POST /api/plugins/{id}/activate` | `inactive` → `active` |
+| `POST /api/plugins/{id}/activate` | `inactive` → `active`; installs a `discovered` plugin first |
 | `POST /api/plugins/{id}/deactivate` | `active` → `inactive` |
-| `POST /api/plugins/{id}/uninstall` | back to `discovered` |
+| `POST /api/plugins/{id}/update` | Accept a changed `plugin.json` (runs the `update` hook); needs an installed plugin |
+| `POST /api/plugins/{id}/uninstall` | back to `discovered`; deletes the plugin's stored settings |
 | `GET /api/plugins/{id}/settings` | Schema + current values; secret values are returned masked as `********` |
 | `PUT /api/plugins/{id}/settings` | Update values; sending the `********` sentinel for a secret leaves the stored value unchanged |
 

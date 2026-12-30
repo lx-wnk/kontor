@@ -342,7 +342,7 @@ func TestStopTask_KeepsAWorktreeWithUncommittedWork(t *testing.T) {
 		RemoveWorktreeFn: func(ctx context.Context, task *ent.Task, force bool) error {
 			return wm.RemoveWorktree(ctx, task.ID, force)
 		},
-		HasUnpushedWorkFn: wm.HasUnpushedWork,
+		UnpushedWorkFn: wm.UnpushedWork,
 	})
 	require.NoError(t, err)
 	task := seedTaskWithWorktree(t, ctx, taskRepo, "delete-dirty", "implementation")

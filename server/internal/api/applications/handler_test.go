@@ -63,7 +63,7 @@ func newMuxWithHome(t *testing.T, find mcpapps.PresetFinder, homeRoot string, se
 		setup = appsetup.NewManager(appsetup.Options{})
 	}
 	mux := chi.NewRouter()
-	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now}, grants, resources, schedules, setup, nil, repo.NewCapabilityRepo(bundle.Client), spawners, repo.NewProjectRepo(bundle.Client)).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
+	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now}, grants, resources, schedules, repo.NewTaskRepo(bundle.Client), setup, nil, repo.NewCapabilityRepo(bundle.Client), spawners, repo.NewProjectRepo(bundle.Client)).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
 	return mux, apps, grants, secrets, resources, schedules, spawners
 }
 
@@ -913,7 +913,7 @@ func newMuxWithSetupHome(t *testing.T, setup applications.SetupRunner, find mcpa
 	mux := chi.NewRouter()
 	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now},
 		repo.NewGrantRepo(bundle.Client), repo.NewResourceRepo(bundle.Client),
-		repo.NewTaskScheduleRepo(bundle.Client), setup, nil, repo.NewCapabilityRepo(bundle.Client), repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
+		repo.NewTaskScheduleRepo(bundle.Client), repo.NewTaskRepo(bundle.Client), setup, nil, repo.NewCapabilityRepo(bundle.Client), repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).WithPresetLookup(find).WithHomeRoot(homeRoot).Mount(mux)
 	return mux, apps, secrets
 }
 
@@ -1053,7 +1053,7 @@ func newMuxWithToolsHome(t *testing.T, tools applications.ToolCaller, homeRoot s
 	mux := chi.NewRouter()
 	applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now},
 		repo.NewGrantRepo(bundle.Client), repo.NewResourceRepo(bundle.Client),
-		repo.NewTaskScheduleRepo(bundle.Client), &fakeSetup{}, tools, repo.NewCapabilityRepo(bundle.Client), repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).WithHomeRoot(homeRoot).Mount(mux)
+		repo.NewTaskScheduleRepo(bundle.Client), repo.NewTaskRepo(bundle.Client), &fakeSetup{}, tools, repo.NewCapabilityRepo(bundle.Client), repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).WithHomeRoot(homeRoot).Mount(mux)
 	return mux, apps, secrets
 }
 
@@ -1153,7 +1153,7 @@ func newMuxWithCaps(t *testing.T) (*chi.Mux, repo.MCPApplicationRepo, repo.Grant
 	mux := chi.NewRouter()
 	applications.NewHandler(apps, repo.NewApplicationSecretRepo(bundle.Client, box),
 		mcpapps.Refresher{Now: time.Now}, grants, repo.NewResourceRepo(bundle.Client),
-		repo.NewTaskScheduleRepo(bundle.Client), &fakeSetup{}, &fakeTools{}, caps, repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).Mount(mux)
+		repo.NewTaskScheduleRepo(bundle.Client), repo.NewTaskRepo(bundle.Client), &fakeSetup{}, &fakeTools{}, caps, repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).Mount(mux)
 	return mux, apps, grants, caps
 }
 
@@ -1612,4 +1612,41 @@ func TestPatch_AllowedProjects(t *testing.T) {
 
 	rec = patch(map[string]any{"allowedProjects": []string{}, "exportToClaude": true})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+}
+
+func TestDeleteApplication_OnlyAnOpenTaskOfAPersonBlocksIt(t *testing.T) {
+	ctx := context.Background()
+	routine := "r1"
+	for name, tc := range map[string]struct {
+		stage   string
+		routine *string
+		want    int
+	}{
+		"open":         {"implementation", nil, http.StatusConflict},
+		"done":         {"done", nil, http.StatusNoContent},
+		"of a routine": {"implementation", &routine, http.StatusNoContent},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bundle, err := db.Open(":memory:")
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = bundle.Client.Close() })
+			box, err := secretbox.New(make([]byte, 32))
+			require.NoError(t, err)
+			apps, secrets := repo.NewMCPApplicationRepo(bundle.Client), repo.NewApplicationSecretRepo(bundle.Client, box)
+			grants, resources, tasks := repo.NewGrantRepo(bundle.Client), repo.NewResourceRepo(bundle.Client), repo.NewTaskRepo(bundle.Client)
+			mux := chi.NewRouter()
+			applications.NewHandler(apps, secrets, mcpapps.Refresher{Now: time.Now}, grants, resources,
+				repo.NewTaskScheduleRepo(bundle.Client), tasks, appsetup.NewManager(appsetup.Options{}), nil, repo.NewCapabilityRepo(bundle.Client),
+				repo.NewSpawnerRepo(bundle.Client), repo.NewProjectRepo(bundle.Client)).Mount(mux)
+			resID := deletableApp(t, apps, grants, secrets, resources)
+			_, err = tasks.Create(ctx, repo.CreateTaskInput{Slug: "sort-mail", Title: "t", Cwd: "/tmp", Priority: "medium",
+				CurrentStage: tc.stage, RoutineID: tc.routine, Applications: []string{resID}})
+			require.NoError(t, err)
+			rec := do(t, mux, http.MethodDelete, "/api/applications/"+resID, nil)
+			require.Equal(t, tc.want, rec.Code, rec.Body.String())
+			if tc.want == http.StatusConflict {
+				require.Contains(t, rec.Body.String(), "task sort-mail")
+			}
+		})
+	}
 }
