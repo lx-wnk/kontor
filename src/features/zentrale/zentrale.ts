@@ -24,6 +24,7 @@ const KIND_NOUN: Record<NextKind, [string, string]> = {
   question: ['question', 'questions'],
   dialog: ['terminal dialog', 'terminal dialogs'],
   capability: ['capability request', 'capability requests'],
+  mail: ['mail', 'mails'],
   task_waiting: ['task', 'tasks'],
   plan: ['plan to review', 'plans to review'],
   task_failed: ['failed task', 'failed tasks'],

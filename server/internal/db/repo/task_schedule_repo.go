@@ -270,18 +270,22 @@ func (r *entTaskScheduleRepo) Update(ctx context.Context, id string, in UpdateTa
 		}
 		q = q.SetRunMode(*in.RunMode)
 	}
-	// Nillable pointer fields: a non-nil pointer sets the value. Clearing is not
-	// exposed here (absent = unchanged) to mirror the task repo's update contract.
+	// Nillable pointer fields: a non-nil pointer sets the value. Clearing is
+	// exposed only for the project (absent = unchanged) to mirror the task repo's update contract.
 	q = q.SetNillableNlText(in.NLText).
 		SetNillableDescription(in.Description).
 		SetNillableSourceBranch(in.SourceBranch).
 		SetNillableTargetBranch(in.TargetBranch).
 		SetNillableTokenBudget(in.TokenBudget).
 		SetNillableCostBudgetCents(in.CostBudgetCents).
-		SetNillableProjectID(in.ProjectID).
 		SetNillableSpawnerID(in.SpawnerID).
 		SetNillablePermissionTemplate(in.PermissionTemplate).
 		SetNillableNextRunAt(in.NextRunAt)
+	if in.ProjectID != nil && *in.ProjectID == "" {
+		q = q.ClearProjectID()
+	} else {
+		q = q.SetNillableProjectID(in.ProjectID)
+	}
 	if in.Metadata != nil {
 		q = q.SetMetadata(in.Metadata)
 	}

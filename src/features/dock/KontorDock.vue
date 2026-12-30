@@ -257,7 +257,7 @@ onMounted(() => {
 
       <ul v-if="confirms.length" data-testid="kontor-dock-confirms" class="ks__confirms" aria-label="Waiting on you">
         <li v-for="(t, i) in confirms" :key="t.key">
-          <NextThingCard :next="t" :position="i" variant="row" @resolved="pending?.refresh()" @open="openTask" @put-away="markSeen(t.key, t.since)" />
+          <NextThingCard :next="t" :position="i" variant="row" @resolved="pending?.refresh()" @open="openTask" @put-away="markSeen(t.key, t.since, $event)" />
         </li>
       </ul>
 

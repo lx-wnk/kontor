@@ -1,9 +1,11 @@
+import type { PendingMail } from '@/composables/usePendingMails'
 import type { PermissionItem } from '@/composables/usePendingPermissions'
 import type { HeldQuestion, PendingCapabilityDecision, PendingPermission } from '@/sdk.generated'
-import type { Agent, PermissionRequest, PipelineTask } from '@/types'
+import type { Agent, PermissionRequest, PipelineTask, TaskPriority } from '@/types'
 import type { DetectedConfirm, DetectedQuestion } from '@/utils/askQuestionScreen'
 import type { OpenPlace } from '@/utils/openTarget'
 import { permissionLabel } from '@/composables/heldPermission'
+import { mailboxOf, mailTitle } from '@/composables/usePendingMails'
 import { projectNameFromTask } from '@/composables/usePendingPermissions'
 import { answerableQuestion, attentionFor } from '@/utils/attention'
 import { formatErrorState } from '@/utils/format'
@@ -20,7 +22,7 @@ import { taskAttentionCause } from '@/utils/taskAttentionCause'
  * blocked-ness is what makes the answer explainable in one sentence, and an
  * order nobody can explain is one people stop trusting.
  */
-export type NextKind = 'permission' | 'blocked' | 'question' | 'dialog' | 'capability' | 'task_waiting' | 'plan' | 'task_failed' | 'failed' | 'finished'
+export type NextKind = 'permission' | 'blocked' | 'question' | 'dialog' | 'capability' | 'mail' | 'task_waiting' | 'plan' | 'task_failed' | 'failed' | 'finished'
 
 export interface NextThing {
   kind: NextKind
@@ -46,6 +48,10 @@ export interface NextThing {
   heldQuestion?: HeldQuestion
   confirm?: DetectedConfirm
   decision?: PendingCapabilityDecision
+  /** Priority of the task behind it. */
+  priority?: TaskPriority
+  /** The mail to send or reject, for the mail kind. */
+  mail?: PendingMail
   /** What the centre puts in its headline. */
   title?: string
   /** For the blocked kind: the call the bridge holds open; without one the prompt or question is in the session's terminal. */
@@ -61,7 +67,7 @@ export interface NextThing {
 }
 
 /** Lower sorts first. Exported so a new kind has to state its place. */
-export const KIND_RANK: Record<NextKind, number> = { permission: 0, blocked: 1, question: 2, dialog: 3, capability: 4, task_waiting: 5, plan: 6, task_failed: 7, failed: 8, finished: 9 }
+export const KIND_RANK: Record<NextKind, number> = { permission: 0, blocked: 1, question: 2, dialog: 3, capability: 4, mail: 5, task_waiting: 6, plan: 7, task_failed: 8, failed: 9, finished: 10 }
 
 /** id: the session, or the task when the task is what finished. */
 export function outcomeKey(outcome: 'failed' | 'finished', id: string): string {
@@ -74,6 +80,7 @@ export const WHY: Record<NextKind, string> = {
   question: 'An agent asked you something and cannot go on until you reply.',
   dialog: 'A session holds a picker open in its terminal and waits until you answer it there.',
   capability: 'A run is paused until you allow or deny this capability.',
+  mail: 'An agent wrote a mail. It is sent only when you say so.',
   task_waiting: 'This task stopped and goes on only after you act.',
   plan: 'Waiting on your approval — nothing is running while it waits.',
   task_failed: 'This task stopped with an error. Retry it, or open it to see what went wrong.',
@@ -181,7 +188,7 @@ function newestEndedJobs(tasks: readonly PipelineTask[]): Map<string, number> {
  * [0] for the centre and counts the rest, so the centre can never disagree
  * with what "2 more after this" says.
  */
-export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], agents: Agent[] = [], decisions: PendingCapabilityDecision[] = []): NextThing[] {
+export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], agents: Agent[] = [], decisions: PendingCapabilityDecision[] = [], mails: readonly PendingMail[] = []): NextThing[] {
   const out: NextThing[] = []
   const blocked = agents.map(blockedItem).filter(b => b !== null)
 
@@ -286,6 +293,22 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
     })
   }
 
+  for (const mail of mails) {
+    const task = tasks.find(t => t.id === mail.taskId)
+    out.push({
+      kind: 'mail',
+      key: `mail:${mail.id}`,
+      since: mail.requestedAt,
+      taskId: mail.taskId,
+      taskTitle: task?.title ?? '',
+      projectName: task ? projectNameFromTask(task, agents) : '',
+      stage: '',
+      mail,
+      title: mailTitle(mail),
+      why: WHY.mail,
+    })
+  }
+
   // One stop of a task is one item: what is listed above already stands for its task.
   const listed = new Set(out.map(t => t.taskId).filter(Boolean))
   const newestJob = newestEndedJobs(tasks)
@@ -362,15 +385,31 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
       latest.set(t.key, t)
   }
 
+  // Mails of one mailbox stand together, as the needs-you list folds them.
+  const mailboxSince = new Map<string, number>()
+  for (const mail of mails)
+    mailboxSince.set(mailboxOf(mail), Math.min(mailboxSince.get(mailboxOf(mail)) ?? Infinity, Date.parse(mail.requestedAt)))
+
+  const priorities = new Map(tasks.map(t => [t.id, t.priority]))
+  for (const item of latest.values()) {
+    if (item.taskId && priorities.get(item.taskId))
+      item.priority = priorities.get(item.taskId)
+  }
+
   return [...latest.values()].sort((a, b) => {
     const byKind = KIND_RANK[a.kind] - KIND_RANK[b.kind]
+    if (a.mail && b.mail) {
+      const [boxA, boxB] = [mailboxOf(a.mail), mailboxOf(b.mail)]
+      if (boxA !== boxB)
+        return mailboxSince.get(boxA)! - mailboxSince.get(boxB)! || boxA.localeCompare(boxB)
+    }
     // Same kind: the longest wait first, so nothing starves behind a steady
     // trickle of newer requests.
     return byKind !== 0 ? byKind : waitedSince(a) - waitedSince(b)
   })
 }
 
-const TIMED_KINDS: ReadonlySet<NextKind> = new Set(['blocked', 'task_waiting', 'task_failed', 'failed', 'finished'])
+const TIMED_KINDS: ReadonlySet<NextKind> = new Set(['blocked', 'mail', 'task_waiting', 'task_failed', 'failed', 'finished'])
 
 function waitedSince(n: NextThing): number {
   const at = n.request?.requestedAt ?? n.decision?.requestedAt ?? (TIMED_KINDS.has(n.kind) ? n.since : undefined)

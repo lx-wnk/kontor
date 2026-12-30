@@ -3,6 +3,7 @@ package notify
 import (
 	sdk "github.com/lx-wnk/kontor/sdk"
 	"github.com/lx-wnk/kontor/server/internal/agentbroadcast"
+	"github.com/lx-wnk/kontor/server/internal/mailapproval"
 	"github.com/lx-wnk/kontor/server/internal/sanitize"
 )
 
@@ -41,6 +42,7 @@ type task struct {
 	HasPendingPermissions bool    `json:"hasPendingPermissions"`
 	IsUnsatisfiable       bool    `json:"isUnsatisfiable"`
 	RefineStatus          *string `json:"refineStatus"`
+	WaitReason            string  `json:"waitReason"`
 }
 
 func taskKey(id string) string { return "task:" + id }
@@ -70,6 +72,8 @@ func taskItem(t task) (item, bool) {
 			return item{}, false
 		}
 		it.title = "Refinement waits for you"
+	case status == "awaiting_user" && t.WaitReason == mailapproval.WaitReason:
+		it.title = "Mail waits for your approval"
 	case status == "awaiting_user":
 		it.title = "Task needs your input"
 	case t.NeedsUser:

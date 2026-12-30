@@ -17,7 +17,7 @@ const openTask = inject(OPEN_TASK, () => {})
     </div>
     <ul class="finished">
       <li v-for="(t, i) in finished" :key="t.key" :data-key="t.key" class="finished__item">
-        <NextThingCard :next="t" :position="i" variant="row" @open="openTask" @put-away="markSeen(t.key, t.since)" />
+        <NextThingCard :next="t" :position="i" variant="row" @open="openTask" @put-away="markSeen(t.key, t.since, $event)" />
       </li>
     </ul>
   </section>

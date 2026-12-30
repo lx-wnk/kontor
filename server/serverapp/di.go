@@ -795,7 +795,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	// outbound-mail HTTP handler now that the orchestrator is available.
 	if orch != nil && mailService != nil {
 		orch.SetMailApprovalSweepFn(mailService.SweepTimedOut)
-		orch.SetHasPendingMailFn(mailService.HasUndecidedMail)
+		orch.SetHasMailFn(mailService.HasMail)
 		outboundMailRepo := repo.NewOutboundMailRepo(entClient)
 		outboundMailHandler = outboundmail.NewHandler(
 			mailService,
@@ -912,6 +912,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 			apiapplications.StdioToolCaller{},
 			repo.NewCapabilityRepo(entClient),
 			repo.NewSpawnerRepo(entClient),
+			repo.NewProjectRepo(entClient),
 		).WithHomeRoot(appHomeRoot())
 
 		watchCtx, stopConfigWatch := context.WithCancel(context.Background())
