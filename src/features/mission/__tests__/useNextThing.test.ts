@@ -2,6 +2,7 @@ import type { PermissionItem } from '@/composables/usePendingPermissions'
 import type { PendingCapabilityDecision } from '@/sdk.generated'
 import type { Agent, PermissionRequest, PipelineTask } from '@/types'
 import { describe, expect, it } from 'vitest'
+import { bandAgents } from '@/composables/needsYouPlacement'
 import { visibleNextThings } from '../composables/useAttentionMarks'
 import { KIND_RANK, outcomeKey, rankNextThings, WHY } from '../composables/useNextThing'
 
@@ -38,6 +39,23 @@ const colourQuestion = {
 }
 
 describe('rankNextThings', () => {
+  it('keeps the mails of one mailbox together, the longest waiting mailbox first', () => {
+    const mail = (id: string, application: string, requestedAt: string) => ({ id, taskId: 't1', application, draftRef: {}, status: 'pending' as const, content: { to: 'a@example.com' }, requestedAt })
+    const out = rankNextThings([], [], [], [], [
+      mail('w2', 'work', '2026-12-26T11:00:00Z'),
+      mail('p', 'private', '2026-12-26T10:00:00Z'),
+      mail('w1', 'work', '2026-12-26T09:00:00Z'),
+    ])
+    expect(out.map(t => t.key)).toEqual(['mail:w1', 'mail:w2', 'mail:p'])
+  })
+
+  it('lists a mail in place of the task that waits with it', () => {
+    const mail = { id: 'm1', taskId: 't1', application: 'mail', draftRef: {}, status: 'pending' as const, content: { to: 'a@example.com', subject: 'Offer' }, requestedAt: '2026-12-26T09:00:00Z' }
+    const out = rankNextThings([], [task('t1', { needsUser: true, latestStageRunStatus: 'awaiting_user', waitReason: 'Awaiting mail approval' })], [], [], [mail])
+    expect(out).toEqual([expect.objectContaining({ kind: 'mail', key: 'mail:m1', since: mail.requestedAt, taskId: 't1', title: 'Send “Offer” to a@example.com?', mail })])
+    expect(bandAgents([agent(1, { pipelineTaskId: 't1' } as Partial<Agent>)], out)).toEqual([])
+  })
+
   // The whole point of the centre: a stopped agent outranks a decision that
   // nothing is waiting on.
   it('puts a blocked permission ahead of a plan waiting for approval', () => {

@@ -401,3 +401,39 @@ func TestUnknownTimezone_RejectedOnWriteButStoredRowsStillLoad(t *testing.T) {
 		}
 	}
 }
+
+// The project decides which applications a routine's tasks may use.
+func TestUpdate_ProjectIsSetKeptAndCleared(t *testing.T) {
+	srv := newServer(t)
+	created := scheduleWith(nil)
+	created["projectId"] = ""
+	resp := post(t, srv.URL+"/api/schedules", created)
+	var got struct {
+		ID        string  `json:"id"`
+		ProjectID *string `json:"projectId"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&got)
+	resp.Body.Close()
+	if got.ID == "" || got.ProjectID != nil {
+		t.Fatalf("created = %+v, want no project", got)
+	}
+
+	for _, step := range []struct {
+		body map[string]any
+		want string
+	}{
+		{map[string]any{"projectId": "p1"}, "p1"},
+		{map[string]any{"title": "Other"}, "p1"},
+		{map[string]any{"projectId": ""}, ""},
+	} {
+		resp := patch(t, srv.URL+"/api/schedules/"+got.ID, step.body)
+		var view struct {
+			ProjectID string `json:"projectId"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&view)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || view.ProjectID != step.want {
+			t.Fatalf("patch %v: status %d, project %q, want %q", step.body, resp.StatusCode, view.ProjectID, step.want)
+		}
+	}
+}

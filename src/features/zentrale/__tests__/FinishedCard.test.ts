@@ -31,7 +31,7 @@ describe('finishedCard', () => {
   it('puts one away without opening it, and is gone when empty', async () => {
     const w = card()
     await w.get('li button').trigger('contextmenu')
-    expect(markSeen).toHaveBeenCalledWith('finished:t1', '2026-12-28T10:00:00Z')
+    expect(markSeen).toHaveBeenCalledWith('finished:t1', '2026-12-28T10:00:00Z', undefined)
     expect(openTask).not.toHaveBeenCalled()
     items.value = []
     await w.vm.$nextTick()

@@ -8,10 +8,17 @@ dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
 mkdir "$dir/bin" "$dir/scripts" "$dir/channel" "$dir/desktop"
 cp "$src"/release-*.sh "$dir/scripts/"
-printf '#!/bin/sh\necho "$*" >> "%s/calls"\n' "$dir" > "$dir/bin/gh"
+# Answers the job list of the CI run from ./jobs through the script's own --jq filter.
+cat > "$dir/bin/gh" <<EOF
+#!/bin/sh
+case "\$*" in
+  *"/runs/7/jobs"*) for filter; do :; done; exec jq -r "\$filter" "$dir/jobs" ;;
+esac
+echo "\$*" >> "$dir/calls"
+EOF
 chmod +x "$dir/bin/gh"
 PATH="$dir/bin:$PATH"
-export PATH GITHUB_REPOSITORY=o/r SHA=abc
+export PATH GITHUB_REPOSITORY=o/r SHA=abc CI_RUN_ID=7 CI_CONCLUSION=success
 cd "$dir"
 
 fail() { echo "FAIL: $1" >&2; exit 1; }
@@ -34,6 +41,37 @@ sh scripts/release-tag.sh > /dev/null
 workflow run release.yml --repo o/r --ref v0.2.0-rc.1" ] || fail "candidate: $(calls)"
 
 rm calls
+# job NAME CONCLUSION LABEL RUNNER_ID
+job() { printf '{"name":"%s","conclusion":"%s","labels":["%s"],"runner_id":%s}' "$@"; }
+jobs() { (IFS=,; printf '{"jobs":[%s]}' "$*") > jobs; }
+ok="$(job Build success ubuntu-latest 5)"
+no_mac="$(job Desktop cancelled macos-15-intel 0)"
+
+jobs "$ok" "$(job PR skipped ubuntu-latest 0)" "$no_mac"
+CI_CONCLUSION=failure sh scripts/release-tag.sh > /dev/null
+[ "$(calls | wc -l)" -eq 2 ] || fail "a macOS job without a runner held the release back: $(calls)"
+rm calls
+
+refused() {
+  if CI_CONCLUSION="$1" sh scripts/release-tag.sh > out 2>&1; then fail "$2 did not fail the workflow"; fi
+  [ -z "$(calls)" ] || fail "$2 was released: $(calls)"
+  grep -q '^::error::v0.2.0-rc.1 ' out || fail "$2: the error does not name the version: $(cat out)"
+}
+jobs "$ok" "$(job Desktop failure macos-15-intel 5)"
+refused failure "a failed macOS job"
+jobs "$ok" "$(job Desktop cancelled macos-15-intel 5)"
+refused failure "a macOS job cancelled while it ran"
+jobs "$(job Build failure ubuntu-latest 5)" "$no_mac"
+refused failure "a failed job next to a macOS job without a runner"
+jobs "$(job Build cancelled ubuntu-latest 0)"
+refused failure "a Linux job without a runner"
+jobs
+refused startup_failure "a CI run without jobs"
+
+# A red CI is not the Tag workflow's business while there is nothing to release.
+git tag v0.2.0-rc.1
+CI_CONCLUSION=failure sh scripts/release-tag.sh > /dev/null || fail "red CI without a new version failed the workflow"
+
 sh scripts/release-prepare.sh 0.2.0 > /dev/null
 grep -q '"version": "0.2.0"' package.json || fail "final version not set"
 grep -q '"productVersion": "0.2.0"' desktop/wails.json || fail "desktop version not set"

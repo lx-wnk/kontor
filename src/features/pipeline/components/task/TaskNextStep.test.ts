@@ -11,6 +11,9 @@ vi.mock('@/composables/useRunAction', async original => ({ ...await original<obj
 vi.mock('@/features/pipeline/composables/usePipelineConfig', () => ({ usePipelineConfig: () => ({ isRetryQueued: () => false }) }))
 vi.mock('@/features/pipeline/components/task/TaskPendingRequests.vue', () => ({ default: { template: '<div data-testid="requests" />' } }))
 
+const mails = ref<unknown[]>([])
+vi.mock('@/composables/usePendingMails', async original => ({ ...await original<object>(), usePendingMails: () => ({ mails, state: ref('ready') }) }))
+
 const on = (...actions: string[]) => actions.map(action => ({ action, enabled: true, primary: false }))
 
 function mountBar(over: Record<string, unknown> = {}, pending: unknown[] = []) {
@@ -19,6 +22,7 @@ function mountBar(over: Record<string, unknown> = {}, pending: unknown[] = []) {
   const w = mount(TaskNextStep, {
     attachTo: document.body,
     global: {
+      stubs: { MailApproval: { template: '<div data-testid="mail-body" />' } },
       provide: {
         [TaskRefKey as symbol]: ref({ id: 't1', currentStage: 'implementation', latestStageRunStatus: 'awaiting_user', availableActions: on('resume', 'hold', 'cancel'), ...over }),
         [TaskDetailsKey as symbol]: { isActing: ref(false), actionError: ref(null), actionSuccess: ref(null), pendingRequests: ref(pending), latestRunError: ref(null), handleAction: (fn: () => unknown) => fn() },
@@ -33,6 +37,7 @@ function mountBar(over: Record<string, unknown> = {}, pending: unknown[] = []) {
 describe('taskNextStep', () => {
   beforeEach(() => {
     agents.value = []
+    mails.value = []
     vi.mocked(runAction).mockClear()
   })
 
@@ -50,6 +55,17 @@ describe('taskNextStep', () => {
     await w.get('textarea').setValue('  keep the old names ')
     await w.get('[data-testid="task-step-primary"]').trigger('click')
     expect(runAction).toHaveBeenCalledWith('t1', 'resume', { additionalPrompt: 'keep the old names' })
+  })
+
+  it('starts a mail folded, under its subject and recipient', async () => {
+    mails.value = [{ id: 'm1', taskId: 't1', application: 'work', content: { subject: 'Your offer', to: 'client@example.com' } }]
+    const { w } = mountBar()
+    const mail = w.get('[data-testid="task-mail"]')
+    expect(mail.get('summary').text()).toContain('Your offer')
+    expect(w.find('[data-testid="mail-body"]').exists()).toBe(false)
+    ;(mail.element as HTMLDetailsElement).open = true
+    await mail.trigger('toggle')
+    await vi.waitFor(() => expect(w.find('[data-testid="mail-body"]').exists()).toBe(true))
   })
 
   it('shows permission requests instead of a button', () => {

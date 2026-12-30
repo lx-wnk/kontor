@@ -62,6 +62,26 @@ func (_u *AttentionMarkUpdate) SetNillableSeenThrough(v *time.Time) *AttentionMa
 	return _u
 }
 
+// SetHiddenUntil sets the "hidden_until" field.
+func (_u *AttentionMarkUpdate) SetHiddenUntil(v time.Time) *AttentionMarkUpdate {
+	_u.mutation.SetHiddenUntil(v)
+	return _u
+}
+
+// SetNillableHiddenUntil sets the "hidden_until" field if the given value is not nil.
+func (_u *AttentionMarkUpdate) SetNillableHiddenUntil(v *time.Time) *AttentionMarkUpdate {
+	if v != nil {
+		_u.SetHiddenUntil(*v)
+	}
+	return _u
+}
+
+// ClearHiddenUntil clears the value of the "hidden_until" field.
+func (_u *AttentionMarkUpdate) ClearHiddenUntil() *AttentionMarkUpdate {
+	_u.mutation.ClearHiddenUntil()
+	return _u
+}
+
 // Mutation returns the AttentionMarkMutation object of the builder.
 func (_u *AttentionMarkUpdate) Mutation() *AttentionMarkMutation {
 	return _u.mutation
@@ -134,6 +154,12 @@ func (_u *AttentionMarkUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.SeenThrough(); ok {
 		_spec.SetField(attentionmark.FieldSeenThrough, field.TypeTime, value)
 	}
+	if value, ok := _u.mutation.HiddenUntil(); ok {
+		_spec.SetField(attentionmark.FieldHiddenUntil, field.TypeTime, value)
+	}
+	if _u.mutation.HiddenUntilCleared() {
+		_spec.ClearField(attentionmark.FieldHiddenUntil, field.TypeTime)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{attentionmark.Label}
@@ -185,6 +211,26 @@ func (_u *AttentionMarkUpdateOne) SetNillableSeenThrough(v *time.Time) *Attentio
 	if v != nil {
 		_u.SetSeenThrough(*v)
 	}
+	return _u
+}
+
+// SetHiddenUntil sets the "hidden_until" field.
+func (_u *AttentionMarkUpdateOne) SetHiddenUntil(v time.Time) *AttentionMarkUpdateOne {
+	_u.mutation.SetHiddenUntil(v)
+	return _u
+}
+
+// SetNillableHiddenUntil sets the "hidden_until" field if the given value is not nil.
+func (_u *AttentionMarkUpdateOne) SetNillableHiddenUntil(v *time.Time) *AttentionMarkUpdateOne {
+	if v != nil {
+		_u.SetHiddenUntil(*v)
+	}
+	return _u
+}
+
+// ClearHiddenUntil clears the value of the "hidden_until" field.
+func (_u *AttentionMarkUpdateOne) ClearHiddenUntil() *AttentionMarkUpdateOne {
+	_u.mutation.ClearHiddenUntil()
 	return _u
 }
 
@@ -289,6 +335,12 @@ func (_u *AttentionMarkUpdateOne) sqlSave(ctx context.Context) (_node *Attention
 	}
 	if value, ok := _u.mutation.SeenThrough(); ok {
 		_spec.SetField(attentionmark.FieldSeenThrough, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.HiddenUntil(); ok {
+		_spec.SetField(attentionmark.FieldHiddenUntil, field.TypeTime, value)
+	}
+	if _u.mutation.HiddenUntilCleared() {
+		_spec.ClearField(attentionmark.FieldHiddenUntil, field.TypeTime)
 	}
 	_node = &AttentionMark{config: _u.config}
 	_spec.Assign = _node.assignValues

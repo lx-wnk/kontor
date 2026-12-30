@@ -230,10 +230,10 @@ func (o *PipelineOrchestrator) SetMailApprovalSweepFn(fn func(ctx context.Contex
 	o.opts.MailApprovalSweepFn = fn
 }
 
-// SetHasPendingMailFn configures the pending-mail check used by
+// SetHasMailFn configures the mail check used by
 // decideCompletedTransition. Called from DI alongside SetMailApprovalSweepFn.
-func (o *PipelineOrchestrator) SetHasPendingMailFn(fn func(ctx context.Context, stageRunID string) (bool, error)) {
-	o.opts.HasPendingMailFn = fn
+func (o *PipelineOrchestrator) SetHasMailFn(fn func(ctx context.Context, stageRunID string) (bool, error)) {
+	o.opts.HasMailFn = fn
 }
 
 // SetHandlerOverride replaces a stage handler — test seam only.

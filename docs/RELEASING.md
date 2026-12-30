@@ -34,7 +34,10 @@ After the first image is pushed, the package visibility may default to private. 
 
 3. **The tag sets itself.** When CI is green on `main`, `.github/workflows/tag.yml` runs
    `scripts/release-tag.sh`: if the version in `package.json` has no tag yet, it tags the commit
-   and starts the Release workflow on that tag. If the tag exists but no release started, start it
+   and starts the Release workflow on that tag. If the only thing missing is a macOS job that got no
+   runner, it releases anyway with a warning, because the Release workflow builds the app itself. If
+   CI failed for any other reason and the version has no tag yet, the **Tag** workflow fails and
+   names the jobs; re-run them (**Re-run failed jobs**) and it runs again. If the tag exists but no release started, start it
    from the Actions tab (**Release › Run workflow**, with the tag as the ref). Pushing a `v*` tag
    by hand still works.
 

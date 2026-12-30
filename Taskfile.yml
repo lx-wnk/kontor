@@ -20,6 +20,9 @@ vars:
   # wails -platform for desktop:dist; empty builds for the host. desktop:zip
   # passes darwin/universal so one release asset runs on Apple silicon and Intel.
   DESKTOP_PLATFORM: ''
+  # Run from desktop/: the wails CLI in the version its go.mod pins, never whatever
+  # `wails` is installed. An older CLI fails the build with an unrelated error.
+  WAILS: go run "github.com/wailsapp/wails/v2/cmd/wails@$(go list -m github.com/wailsapp/wails/v2 | cut -d' ' -f2)"
   # Must equal what CI installs; .go-version is the file it feeds to setup-go.
   GO_TOOLCHAIN:
     sh: printf 'go%s' "$(cat .go-version)"
@@ -50,7 +53,7 @@ tasks:
     cmd: pnpm dev
 
   dev:desktop:
-    desc: Run the macOS desktop shell with Vite frontend HMR (owns the backend on :13120 itself -- do not also run `task dev`; requires the wails CLI + Xcode CLT)
+    desc: Run the macOS desktop shell with Vite frontend HMR (owns the backend on :13120 itself -- do not also run `task dev`; requires Xcode CLT)
     platforms: [darwin]
     # No build:frontend here: `wails dev` always sets the dev build tag, under
     # which the window is redirected to Vite and never serves the embed (see
@@ -73,7 +76,7 @@ tasks:
       # No -tags production here: `wails dev` always adds its own `dev` tag, and
       # dev+production together redeclare App.Run/CreateApp in wails' app package.
       # The two release paths (build:desktop, desktop:dist) pass the tag explicitly.
-      - cd desktop && $(go env GOPATH)/bin/wails dev -ldflags "-extldflags '-framework UniformTypeIdentifiers'"
+      - cd desktop && {{.WAILS}} dev -ldflags "-extldflags '-framework UniformTypeIdentifiers'"
 
   setup:
     desc: Install the dev toolchain (air, golangci-lint, tygo, govulncheck, go-licenses) + frontend deps
@@ -153,7 +156,7 @@ tasks:
       - ./bin/kontor-desktop
 
   desktop:dist:
-    desc: Package the macOS desktop shell into an unsigned bin/Kontor.app bundle (requires the wails CLI + Xcode CLT)
+    desc: Package the macOS desktop shell into an unsigned bin/Kontor.app bundle (requires Xcode CLT)
     platforms: [darwin]
     cmds:
       - defer: git checkout -- desktop/wails.json
@@ -174,7 +177,7 @@ tasks:
       # a real .app bundle instead of a bare Mach-O binary.
       # -skipbindings: generating bindings starts the app, which cannot bind
       # 127.0.0.1:13120 while Kontor runs, and the shell binds no Go methods.
-      - cd desktop && $(go env GOPATH)/bin/wails build -clean -skipbindings {{if .DESKTOP_PLATFORM}}-platform {{.DESKTOP_PLATFORM}} {{end}}-tags production -ldflags "-X github.com/lx-wnk/kontor/server/internal/version.Version={{.VERSION}} -extldflags '-framework UniformTypeIdentifiers'"
+      - cd desktop && {{.WAILS}} build -clean -skipbindings {{if .DESKTOP_PLATFORM}}-platform {{.DESKTOP_PLATFORM}} {{end}}-tags production -ldflags "-X github.com/lx-wnk/kontor/server/internal/version.Version={{.VERSION}} -extldflags '-framework UniformTypeIdentifiers'"
       - mkdir -p bin
       - rm -rf "bin/Kontor.app"
       - cp -R "desktop/build/bin/Kontor.app" bin/
@@ -182,7 +185,7 @@ tasks:
       - test -f "bin/Kontor.app/Contents/Resources/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' bin/Kontor.app/Contents/Info.plist).icns"
 
   desktop:release:
-    desc: Package the universal release assets bin/Kontor.dmg (drag to Applications) and bin/Kontor_<version>_macos.zip (for `install.sh --app`); signed with Developer ID and notarized when KONTOR_DEVELOPER_ID is set, ad-hoc otherwise; requires the wails CLI + Xcode CLT
+    desc: Package the universal release assets bin/Kontor.dmg (drag to Applications) and bin/Kontor_<version>_macos.zip (for `install.sh --app`); signed with Developer ID and notarized when KONTOR_DEVELOPER_ID is set, ad-hoc otherwise; requires Xcode CLT
     platforms: [darwin]
     preconditions:
       # A Developer ID signature without a notarization ticket is still blocked

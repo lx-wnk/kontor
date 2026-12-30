@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/mailapproval"
 	"github.com/lx-wnk/kontor/server/internal/mcp"
+	"github.com/lx-wnk/kontor/server/internal/sanitize"
 )
 
 // Orchestrator is the subset of the pipeline orchestrator these routes need.
@@ -107,6 +109,9 @@ func (h *Handler) request(w http.ResponseWriter, r *http.Request) error {
 		switch {
 		case errors.Is(err, mailapproval.ErrAttachmentsNotSupported), errors.Is(err, mailapproval.ErrDraftUnusable):
 			return apierr.NewAppError(http.StatusUnprocessableEntity, err.Error())
+		case errors.Is(err, mailapproval.ErrDraftUnreadable):
+			slog.WarnContext(r.Context(), "request_send: draft not read", "stageRunId", body.StageRunID, "err", err)
+			return apierr.NewAppError(http.StatusUnprocessableEntity, mailapproval.ErrDraftUnreadable.Error())
 		case errors.Is(err, mailapproval.ErrApplicationNotAttached):
 			return apierr.NewAppError(http.StatusForbidden, err.Error())
 		default:
@@ -115,7 +120,7 @@ func (h *Handler) request(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	safeBroadcast(h.broadcast, r.Context(), "outbound_mail_created", sr.TaskID)
-	apierr.WriteJSON(w, http.StatusCreated, mailView(mail))
+	apierr.WriteJSON(w, http.StatusCreated, h.view(r.Context(), mail))
 	return nil
 }
 
@@ -135,7 +140,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	}
 	views := make([]mailViewDTO, 0, len(rows))
 	for _, row := range rows {
-		views = append(views, mailView(row))
+		views = append(views, h.view(r.Context(), row))
 	}
 	apierr.WriteJSON(w, http.StatusOK, views)
 	return nil
@@ -150,7 +155,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	apierr.WriteJSON(w, http.StatusOK, mailView(row))
+	apierr.WriteJSON(w, http.StatusOK, h.view(r.Context(), row))
 	return nil
 }
 
@@ -171,7 +176,7 @@ func (h *Handler) approve(w http.ResponseWriter, r *http.Request) error {
 
 	h.maybeResume(r.Context(), row)
 	safeBroadcast(h.broadcast, r.Context(), "outbound_mail_updated", row.TaskID)
-	apierr.WriteJSON(w, http.StatusOK, mailView(row))
+	apierr.WriteJSON(w, http.StatusOK, h.view(r.Context(), row))
 	return nil
 }
 
@@ -197,7 +202,7 @@ func (h *Handler) reject(w http.ResponseWriter, r *http.Request) error {
 
 	h.maybeResume(r.Context(), row)
 	safeBroadcast(h.broadcast, r.Context(), "outbound_mail_updated", row.TaskID)
-	apierr.WriteJSON(w, http.StatusOK, mailView(row))
+	apierr.WriteJSON(w, http.StatusOK, h.view(r.Context(), row))
 	return nil
 }
 
@@ -229,31 +234,57 @@ func resolveUserID(r *http.Request) string {
 // ── view DTOs ────────────────────────────────────────────────────────────────
 
 type mailViewDTO struct {
-	ID             string         `json:"id"`
-	TaskID         string         `json:"taskId"`
-	StageRunID     string         `json:"stageRunId"`
-	ResourceID     string         `json:"resourceId"`
-	DraftRef       map[string]any `json:"draftRef"`
-	Status         string         `json:"status"`
-	Content        map[string]any `json:"content,omitempty"`
-	HasAttachments bool           `json:"hasAttachments"`
-	RequestedAt    string         `json:"requestedAt"`
-	DecidedAt      *string        `json:"decidedAt,omitempty"`
-	DecidedBy      *string        `json:"decidedBy,omitempty"`
-	Note           *string        `json:"note,omitempty"`
-	SentMessageID  *string        `json:"sentMessageId,omitempty"`
-	Error          string         `json:"error,omitempty"`
+	ID          string         `json:"id"`
+	TaskID      string         `json:"taskId"`
+	StageRunID  string         `json:"stageRunId"`
+	ResourceID  string         `json:"resourceId"`
+	Application string         `json:"application"`
+	DraftRef    map[string]any `json:"draftRef"`
+	Status      string         `json:"status"`
+	Content     map[string]any `json:"content,omitempty"`
+	// Hidden: characters that show as nothing were written out as \u{…}.
+	Hidden         bool    `json:"hidden,omitempty"`
+	HasAttachments bool    `json:"hasAttachments"`
+	RequestedAt    string  `json:"requestedAt"`
+	DecidedAt      *string `json:"decidedAt,omitempty"`
+	DecidedBy      *string `json:"decidedBy,omitempty"`
+	Note           *string `json:"note,omitempty"`
+	SentMessageID  *string `json:"sentMessageId,omitempty"`
+	Error          string  `json:"error,omitempty"`
 }
 
-func mailView(m *ent.OutboundMail) mailViewDTO {
+// reveal returns fields with every hidden character written out: the operator
+// decides on this text, and the mail that is sent keeps the characters.
+func reveal(fields map[string]any) (map[string]any, bool) {
+	out := make(map[string]any, len(fields))
+	hidden := false
+	for key, value := range fields {
+		if text, ok := value.(string); ok {
+			body := key == "text" || key == "html"
+			if body {
+				text = strings.ReplaceAll(text, "\r\n", "\n")
+			}
+			shown, found := sanitize.Reveal(text, body)
+			value, hidden = shown, hidden || found
+		}
+		out[key] = value
+	}
+	return out, hidden
+}
+
+func (h *Handler) view(ctx context.Context, m *ent.OutboundMail) mailViewDTO {
+	content, hiddenContent := reveal(m.Content)
+	draftRef, hiddenRef := reveal(m.DraftRef)
 	v := mailViewDTO{
 		ID:             m.ID,
 		TaskID:         m.TaskID,
 		StageRunID:     m.StageRunID,
 		ResourceID:     m.ResourceID,
-		DraftRef:       m.DraftRef,
+		Application:    h.service.ApplicationName(ctx, m.ResourceID),
+		DraftRef:       draftRef,
 		Status:         m.Status,
-		Content:        m.Content,
+		Content:        content,
+		Hidden:         hiddenContent || hiddenRef,
 		HasAttachments: m.HasAttachments,
 		RequestedAt:    m.RequestedAt.UTC().Format("2006-01-02T15:04:05Z"),
 		DecidedBy:      m.DecidedBy,
