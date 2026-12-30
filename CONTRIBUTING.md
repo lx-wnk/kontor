@@ -156,6 +156,8 @@ Two single sources feed CI, so neither has to be edited per module:
 
   The build job skips any plugin without a `package main` — a shared library such as `plugins/oauthkit` is tested, linted and vulnerability-scanned, but has no binary to build.
 
+  A pull request runs the plugin jobs and the macOS job (**Desktop Shell Build**) only when it touches what they build; the `touched` calls in that job list the paths. Otherwise they show as skipped, which blocks nothing. On `main` they always run.
+
 ## Pull Request Process
 
 1. Branch from `main`, or from `prep/X.Y.Z` for work that belongs in a later version (see [Preparing later versions](#preparing-later-versions)).
