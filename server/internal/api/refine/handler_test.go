@@ -159,7 +159,7 @@ func noopSpawner(_ context.Context, _ refine.SpawnConfig, _ *ent.Spawner) (<-cha
 
 func defaultTask(t *testing.T, id string) *ent.Task {
 	t.Helper()
-	return &ent.Task{ID: id, Title: "Test Task", Cwd: t.TempDir()} // F053: t.TempDir() instead of /tmp
+	return &ent.Task{ID: id, Title: "Test Task", CurrentStage: "backlog", Cwd: t.TempDir()} // F053: t.TempDir() instead of /tmp
 }
 
 // --- tests ---
