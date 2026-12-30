@@ -172,12 +172,10 @@ func provideOrchestrator(
 		RemoveWorktreeFn: func(ctx context.Context, task *ent.Task, force bool) error {
 			return worktreeManager.RemoveWorktree(ctx, task.ID, force)
 		},
-		SetupWorktreeFn:     makeSetupWorktreeFn(projectRepo),
-		CheckpointerStartFn: checkpointerStart,
-		CheckpointerStopFn:  checkpointerStop,
-		HasUnpushedWorkFn: func(ctx context.Context, task *ent.Task) bool {
-			return worktreeManager.HasUnpushedWork(ctx, task)
-		},
+		SetupWorktreeFn:       makeSetupWorktreeFn(projectRepo),
+		CheckpointerStartFn:   checkpointerStart,
+		CheckpointerStopFn:    checkpointerStop,
+		UnpushedWorkFn:        worktreeManager.UnpushedWork,
 		PushFn:                pipeline.ProductionPushFn,
 		CreatePRFn:            pipeline.ProductionCreatePRFn,
 		FollowPullRequests:    func() bool { return settingsSvc.Bool("git.followPullRequests") },
