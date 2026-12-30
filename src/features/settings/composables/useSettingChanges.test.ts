@@ -9,7 +9,8 @@ vi.mock('@/composables/useSseResource', () => ({
   },
 }))
 const refresh = vi.fn()
-vi.mock('@/features/workspace', () => ({ useWorkspace: () => ({ refresh }) }))
+const ownTiles = { refetch: vi.fn(), reviewing: { value: null as string | null } }
+vi.mock('@/features/workspace', () => ({ useWorkspace: () => ({ refresh }), useOwnTiles: () => ownTiles }))
 
 function change(over: Partial<SettingChange>): SettingChange {
   return { id: 'c1', key: 'appearance.mode', before: '', after: 'dark', by: 'session', at: '2026-12-30T10:00:00Z', state: 'active', ...over }
@@ -43,6 +44,16 @@ describe('useSettingChanges', () => {
     expect(toasts.value[0].message).toBe('The Kontor session changed Mode: each browser\'s own → Dark')
     toasts.value[0].action!.run()
     expect(fetchMock).toHaveBeenCalledWith('/api/settings/changes/c1/undo', { method: 'POST' })
+  })
+
+  it('offers to review a tile the session built, and only reloads after a decision about one', async () => {
+    const { toasts } = await setup()
+    onMessage(JSON.stringify({ type: 'own_tile_changed', tile: { id: 'todo', title: 'To do', proposed: false } }))
+    expect(ownTiles.refetch).toHaveBeenCalledOnce()
+    expect(toasts.value).toHaveLength(0)
+    onMessage(JSON.stringify({ type: 'own_tile_changed', tile: { id: 'todo', title: 'To do', proposed: true } }))
+    toasts.value[0].action!.run()
+    expect(ownTiles.reviewing.value).toBe('todo')
   })
 
   it('shows one toast for several changes, and none for the same change twice, an undo or the user\'s own', async () => {

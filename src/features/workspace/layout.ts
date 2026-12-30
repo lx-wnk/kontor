@@ -1,10 +1,4 @@
-import type { WidgetSpec } from './widgetSpecs'
-import { isWidgetId, WIDGET_SPECS } from './widgetSpecs'
-
-// Tiles are persisted as plain strings, so every widget lookup here is guarded (see validateLayout below).
-function specOf(widget: string): WidgetSpec | undefined {
-  return isWidgetId(widget) ? WIDGET_SPECS[widget] : undefined
-}
+import { specOf } from './widgetSpecs'
 
 export interface PlacedTile { widget: string, col: number, row: number, colSpan: number, rowSpan: number }
 export interface WorkspacePage { id: string, title: string, tiles: PlacedTile[] }

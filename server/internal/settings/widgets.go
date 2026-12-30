@@ -20,6 +20,13 @@ type Widget struct {
 	MinRowSpan     int    `json:"minRowSpan"`
 }
 
+// The smallest size of an own tile, mirrored by OWN_TILE_MIN in
+// src/features/workspace/widgetSpecs.ts.
+const (
+	OwnTileMinColSpan = 2
+	OwnTileMinRowSpan = 2
+)
+
 // Widgets mirrors WIDGET_SPECS in src/features/workspace/widgetSpecs.ts;
 // widgets_test.go compares the two.
 var Widgets = []Widget{
@@ -51,7 +58,7 @@ const DefaultLayout = `{"version":1,"pages":[{"id":"zentrale","title":"Zentrale"
 // checkPlaceable holds a layout to what the page's own editor allows: known
 // widgets, not smaller than they can be drawn. validWorkspaceLayout stays more
 // lenient, so that a stored layout survives the removal of a widget.
-func checkPlaceable(raw string) error {
+func checkPlaceable(raw string, ownTile func(widget string) (bool, error)) error {
 	if err := validWorkspaceLayout(raw); err != nil || strings.TrimSpace(raw) == "" {
 		return err
 	}
@@ -62,10 +69,15 @@ func checkPlaceable(raw string) error {
 	for _, p := range l.Pages {
 		for _, t := range p.Tiles {
 			i := slices.IndexFunc(Widgets, func(w Widget) bool { return w.ID == t.Widget })
-			if i < 0 {
+			w := Widget{MinColSpan: OwnTileMinColSpan, MinRowSpan: OwnTileMinRowSpan}
+			if i >= 0 {
+				w = Widgets[i]
+			} else if ok, err := ownTile(t.Widget); err != nil {
+				return err
+			} else if !ok {
 				return fmt.Errorf("page %s: there is no widget %q", p.ID, t.Widget)
 			}
-			if w := Widgets[i]; t.ColSpan < w.MinColSpan || t.RowSpan < w.MinRowSpan {
+			if t.ColSpan < w.MinColSpan || t.RowSpan < w.MinRowSpan {
 				return fmt.Errorf("page %s: %s needs at least %d columns and %d rows", p.ID, t.Widget, w.MinColSpan, w.MinRowSpan)
 			}
 		}

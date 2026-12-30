@@ -28,7 +28,7 @@ describe('widget registry', () => {
   })
 
   it('gives every widget a title and spans that fit twelve columns', () => {
-    for (const id of widgetIds()) {
+    for (const id of WIDGET_IDS) {
       const w = WIDGETS[id]
       expect(w.title.length).toBeGreaterThan(0)
       expect(w.minColSpan).toBeGreaterThanOrEqual(1)

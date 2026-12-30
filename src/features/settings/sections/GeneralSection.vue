@@ -8,6 +8,7 @@ import SettingsGroup from './SettingsGroup.vue'
 
 const emit = defineEmits<{ close: [], goto: [group: string] }>()
 const NotificationSettings = defineAsyncComponent(() => import('../components/NotificationSettings.vue'))
+const OwnTilesSettings = defineAsyncComponent(() => import('../components/OwnTilesSettings.vue'))
 const SettingChanges = defineAsyncComponent(() => import('../components/SettingChanges.vue'))
 const UpdateSettings = defineAsyncComponent(() => import('../components/UpdateSettings.vue'))
 
@@ -75,6 +76,10 @@ function runSetup() {
 
   <SettingsGroup title="Session changes">
     <SettingChanges />
+  </SettingsGroup>
+
+  <SettingsGroup title="Own tiles">
+    <OwnTilesSettings />
   </SettingsGroup>
 
   <SettingsGroup title="Setup">

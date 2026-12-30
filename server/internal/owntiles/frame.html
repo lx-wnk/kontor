@@ -1,0 +1,144 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+html, body { height: 100%; margin: 0; }
+html { background: var(--surface-1); color: var(--ink); color-scheme: var(--scheme, light); font: 13px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+body { box-sizing: border-box; padding: 14px 16px; overflow: auto; }
+button { font: inherit; color: inherit; background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 6px; padding: 3px 9px; }
+[data-action] { cursor: pointer; }
+</style>
+<body>
+<script type="application/json" id="code">CODE</script>
+<script>
+// The code of a tile runs in a worker, never in this page: a page can send data out
+// past its Content-Security-Policy, by <link rel=prerender> or by navigating. A
+// worker can do neither. It hands over HTML, and only what is listed here is drawn.
+(() => {
+  const HTML = 'http://www.w3.org/1999/xhtml'
+  const SVG = 'http://www.w3.org/2000/svg'
+  const words = s => new Set(s.split(' '))
+  const TAGS = {
+    [HTML]: words('div span p h1 h2 h3 h4 h5 h6 ul ol li dl dt dd table caption colgroup col thead tbody tfoot tr th td b strong i em u s small sub sup code pre kbd mark time br hr blockquote q abbr section article header footer main aside nav figure figcaption details summary button img meter progress label'),
+    [SVG]: words('svg g path rect circle ellipse line polyline polygon text tspan title desc defs linearGradient radialGradient stop clipPath mask'),
+  }
+  const ATTRS = words('class id style title role tabindex dir lang hidden open colspan rowspan scope span start value min max low high optimum datetime alt width height type disabled '
+    + 'viewBox preserveAspectRatio d x y x1 y1 x2 y2 cx cy r rx ry fx fy dx dy points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-opacity '
+    + 'opacity offset stop-color stop-opacity gradientUnits gradientTransform clip-path clipPathUnits mask maskUnits text-anchor dominant-baseline font-size font-weight font-family letter-spacing vector-effect pathLength')
+  const MAX_CHARS = 1_000_000
+  const ANSWER_MS = 10_000
+
+  const host = window.parent
+  const report = message => host.postMessage({ kontorTile: 'error', message: String(message).slice(0, 300) }, '*')
+
+  // Built anew, element by element, so that nothing unlisted is ever part of this page.
+  function clean(from, to) {
+    for (const node of from.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        to.append(node.data)
+      }
+      else if (node.nodeType === Node.ELEMENT_NODE && TAGS[node.namespaceURI]?.has(node.localName)) {
+        const el = document.createElementNS(node.namespaceURI, node.localName)
+        for (const { name, value } of node.attributes) {
+          const listed = ATTRS.has(name) || name.startsWith('aria-') || name.startsWith('data-')
+          if (listed || (name === 'src' && node.localName === 'img' && value.startsWith('data:image/')))
+            el.setAttribute(name, value)
+        }
+        clean(node, el)
+        to.append(el)
+      }
+    }
+  }
+  // A parsed document is inert: it loads nothing and runs nothing.
+  const parse = html => new DOMParser().parseFromString(html, 'text/html')
+  const root = document.createElement('div')
+  function show(doc) {
+    const next = document.createDocumentFragment()
+    clean(doc.body, next)
+    root.replaceChildren(next)
+  }
+
+  const code = parse(JSON.parse(document.getElementById('code').textContent))
+  const style = document.createElement('style')
+  style.textContent = [...code.querySelectorAll('style')].map(s => s.textContent).join('\n')
+  document.head.append(style)
+  document.body.append(root)
+  show(code)
+
+  const inWorker = () => {
+    const post = self.postMessage.bind(self)
+    const report = e => post({ error: String((e && e.message) || e) })
+    const onData = []
+    const onAction = []
+    let latest = null
+    class Html {
+      constructor(text) { this.text = text }
+      toString() { return this.text }
+    }
+    const escape = v => v instanceof Html ? v.text : Array.isArray(v) ? v.map(escape).join('') : v == null || v === false ? '' : String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+    const show = (html) => { if (html != null) post({ html: String(html) }) }
+    const call = async (fn, ...args) => {
+      try { show(await fn(...args)) }
+      catch (e) { report(e) }
+    }
+    self.kontor = Object.freeze({
+      onData(fn) {
+        onData.push(fn)
+        if (latest) call(fn, latest)
+      },
+      onAction(fn) { onAction.push(fn) },
+      show,
+      html: (parts, ...values) => new Html(parts.reduce((out, part, i) => out + escape(values[i - 1]) + part)),
+    })
+    self.addEventListener('unhandledrejection', e => report(e.reason))
+    self.addEventListener('message', (e) => {
+      if (e.data.data) {
+        latest = e.data.data
+        onData.forEach(fn => call(fn, latest))
+      }
+      else if (e.data.action) {
+        onAction.forEach(fn => call(fn, e.data.action, latest))
+      }
+      post({ answered: true })
+    })
+  }
+
+  const scripts = [...code.querySelectorAll('script')].map(s => s.textContent).join('\n;')
+  const worker = new Worker(URL.createObjectURL(new Blob([`(${inWorker})();\n${scripts}`], { type: 'text/javascript' })))
+  let overdue
+  let shown // an unchanged answer keeps the scroll position and what is unfolded
+  function ask(message) {
+    worker.postMessage(message)
+    overdue ??= setTimeout(() => {
+      worker.terminate()
+      report('the code did not answer and was stopped')
+    }, ANSWER_MS)
+  }
+  worker.addEventListener('error', e => report(e.message || 'the code did not start'))
+  worker.addEventListener('message', ({ data }) => {
+    if (data?.answered) {
+      clearTimeout(overdue)
+      overdue = undefined
+    }
+    else if (data?.error) {
+      report(data.error)
+    }
+    else if (typeof data?.html === 'string') {
+      if (data.html.length > MAX_CHARS)
+        report('the tile shows too much at once')
+      else if (data.html !== shown)
+        show(parse(shown = data.html))
+    }
+  })
+  root.addEventListener('click', (e) => {
+    const action = e.target.closest('[data-action]')?.dataset.action
+    if (action) ask({ action })
+  })
+  window.addEventListener('message', (e) => {
+    if (e.source !== host || !e.data) return
+    for (const [name, value] of Object.entries(e.data.theme || {}))
+      document.documentElement.style.setProperty(name, value)
+    if (e.data.data) ask({ data: e.data.data })
+  })
+  host.postMessage({ kontorTile: 'ready' }, '*')
+})()
+</script>

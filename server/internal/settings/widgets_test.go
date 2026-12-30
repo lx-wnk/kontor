@@ -35,7 +35,7 @@ func TestWidgets_MatchTheClient(t *testing.T) {
 }
 
 func TestDefaultLayout_MatchesTheClient(t *testing.T) {
-	require.NoError(t, checkPlaceable(DefaultLayout))
+	require.NoError(t, checkPlaceable(DefaultLayout, nil))
 	var l workspaceLayout
 	require.NoError(t, json.Unmarshal([]byte(DefaultLayout), &l))
 	require.Len(t, l.Pages, 1)

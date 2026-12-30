@@ -442,6 +442,8 @@ that keeps crashing later is restarted three times and then deactivated.
 - Health check timeout is **5 seconds**. Plugins that do not respond in time are skipped.
 - Addon modules are imported only from `/api/plugins/{id}/proxy/*`, served by the
   registry-discovered, health-checked, SSRF-guarded plugin proxy.
+- Addons run in Kontor's own page, with everything it can do. If a page hangs or crashes within five seconds of loading
+  them, or `?safe` is in the address, [the next page starts without them](guides/configuration.md#own-tiles).
 
 ---
 

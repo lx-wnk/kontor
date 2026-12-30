@@ -55,7 +55,9 @@ type Change struct {
 type Changes struct {
 	svc      *Service
 	onChange func(Change)
-	mu       sync.Mutex
+	// OwnTile reports whether widget is an own tile; nil means there are none.
+	OwnTile func(ctx context.Context, widget string) (bool, error)
+	mu      sync.Mutex
 }
 
 // NewChanges builds a Changes on svc. onChange runs after every recorded change.
@@ -82,7 +84,12 @@ func (c *Changes) Set(ctx context.Context, key, value string) (*Change, error) {
 		return nil, &ValidationError{Err: fmt.Errorf("%q cannot be changed from the session; the user changes it in Settings", key)}
 	}
 	if key == LayoutKey {
-		if err := checkPlaceable(value); err != nil {
+		if err := checkPlaceable(value, func(widget string) (bool, error) {
+			if c.OwnTile == nil {
+				return false, nil
+			}
+			return c.OwnTile(ctx, widget)
+		}); err != nil {
 			return nil, &ValidationError{Err: err}
 		}
 	}

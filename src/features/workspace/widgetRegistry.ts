@@ -2,7 +2,7 @@ import type { Component } from 'vue'
 import type { WidgetId, WidgetSpec } from './widgetSpecs'
 import { defineAsyncComponent, reactive } from 'vue'
 import PageLoadError from '@/components/shell/PageLoadError.vue'
-import { WIDGET_IDS, WIDGET_SPECS } from './widgetSpecs'
+import { ownSpecs, WIDGET_IDS, WIDGET_SPECS } from './widgetSpecs'
 
 export type WidgetDef = WidgetSpec & { component: Component }
 
@@ -43,6 +43,7 @@ export const WIDGETS: Record<WidgetId, WidgetDef> = Object.fromEntries(
   WIDGET_IDS.map(id => [id, { ...WIDGET_SPECS[id], component: widgetComponent(id) }]),
 ) as Record<WidgetId, WidgetDef>
 
-export function widgetIds(): WidgetId[] {
-  return [...WIDGET_IDS]
+/** Every widget a page can show: the built-in ones, then the user's own tiles. */
+export function widgetIds(): string[] {
+  return [...WIDGET_IDS, ...Object.keys(ownSpecs.value)]
 }

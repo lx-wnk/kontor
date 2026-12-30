@@ -48,6 +48,7 @@ import (
 	apiobsidian "github.com/lx-wnk/kontor/server/internal/api/obsidian"
 	"github.com/lx-wnk/kontor/server/internal/api/onboarding"
 	"github.com/lx-wnk/kontor/server/internal/api/outboundmail"
+	owntilesapi "github.com/lx-wnk/kontor/server/internal/api/owntiles"
 	planapi "github.com/lx-wnk/kontor/server/internal/api/plan"
 	apiplugins "github.com/lx-wnk/kontor/server/internal/api/plugins"
 	"github.com/lx-wnk/kontor/server/internal/api/presets"
@@ -95,6 +96,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/memory"
 	"github.com/lx-wnk/kontor/server/internal/merger"
 	"github.com/lx-wnk/kontor/server/internal/notify"
+	"github.com/lx-wnk/kontor/server/internal/owntiles"
 	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/pathutil"
@@ -291,6 +293,8 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 
 	var settingsSvc *settings.Service
 	var settingsHandler *settingsapi.Handler
+	var ownTiles *owntiles.Store
+	var ownTilesHandler *owntilesapi.Handler
 	if entClient != nil {
 		appSettingRepo := repo.NewAppSettingRepo(entClient)
 		settingsSvc = settings.New(settingsRepoAdapter{inner: appSettingRepo}, box)
@@ -298,6 +302,11 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 			return nil, fmt.Errorf("settings load: %w", err)
 		}
 		settingsHandler = settingsapi.NewHandler(settingsSvc)
+		ownTiles = owntiles.NewStore(settingsRepoAdapter{inner: appSettingRepo}, func(t owntiles.Tile, proposed bool) {
+			settingsHandler.AnnounceTile(t.ID, t.Title(), proposed)
+		})
+		settingsHandler.Changes().OwnTile = ownTiles.IsWidget
+		ownTilesHandler = owntilesapi.NewHandler(ownTiles, func() bool { return settingsSvc.Bool(owntiles.EnabledKey) })
 	} else {
 		settingsSvc = settings.New(noopSettingsRepo{}, nil)
 		if err := settingsSvc.Load(ctx); err != nil {
@@ -866,7 +875,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		})
 	}
 
-	mcpHandler := provideMCPHandler(entClient, taskHandler.BroadcastEnrichedEvent, orch, sched, taskBroadcaster, projectBroadcaster, refineRunner, memRepo, memRetriever, grantUsageRepo, askerArg, obsidianClients, githubClient, newModuleToolSource(pluginRegistry), mcpNotifier, settingsHandler)
+	mcpHandler := provideMCPHandler(entClient, taskHandler.BroadcastEnrichedEvent, orch, sched, taskBroadcaster, projectBroadcaster, refineRunner, memRepo, memRetriever, grantUsageRepo, askerArg, obsidianClients, githubClient, newModuleToolSource(pluginRegistry), mcpNotifier, settingsHandler, ownTiles)
 
 	var histImporter *histsvc.Importer
 	var historyHandler *apihistory.Handler
@@ -1327,6 +1336,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		OnboardingHandler:      onboardingHandler,
 		ProvidersHandler:       providersHandler,
 		SettingsHandler:        settingsHandler,
+		OwnTilesHandler:        ownTilesHandler,
 		SearchHandler:          searchHandler,
 		HistoryHandler:         historyHandler,
 		MemoryHandler:          memoryHandler,

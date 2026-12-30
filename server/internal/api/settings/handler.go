@@ -37,6 +37,12 @@ func NewHandler(svc *settingssvc.Service) *Handler {
 // Changes is what the MCP tools change settings through, so that every browser hears of it.
 func (h *Handler) Changes() *settingssvc.Changes { return h.changes }
 
+// AnnounceTile tells every browser that an own tile changed. proposed is true
+// when the session handed in a version that waits for the user.
+func (h *Handler) AnnounceTile(id, title string, proposed bool) {
+	h.broadcaster.Broadcast(sse.SettingsEvent{Type: sse.OwnTileChanged, Tile: map[string]any{"id": id, "title": title, "proposed": proposed}})
+}
+
 // Topic puts changed settings on the combined stream.
 func (h *Handler) Topic() sse.Topic {
 	return sse.Topic{Name: sse.TopicSettings, Source: h.broadcaster}

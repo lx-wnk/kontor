@@ -5,7 +5,8 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 import { pageView } from '@/composables/useViewState'
 import { viewTitle } from '@/utils/navConfig'
 import { addTile, ZENTRALE_PAGE_ID } from '../layout'
-import { widgetIds, WIDGETS } from '../widgetRegistry'
+import { widgetIds } from '../widgetRegistry'
+import { specOf } from '../widgetSpecs'
 
 const props = defineProps<{ page: WorkspacePage, refusal: string | null }>()
 const emit = defineEmits<{ change: [page: WorkspacePage], refuse: [reason: string], done: [], rename: [title: string], remove: [] }>()
@@ -14,7 +15,7 @@ const choice = ref('')
 const confirmingDelete = ref(false)
 const ownPage = computed(() => props.page.id !== ZENTRALE_PAGE_ID)
 const addOptions = computed(() =>
-  widgetIds().filter(id => !props.page.tiles.some(t => t.widget === id)).map(id => ({ value: id, label: WIDGETS[id].title })),
+  widgetIds().filter(id => !props.page.tiles.some(t => t.widget === id)).map(id => ({ value: id, label: specOf(id)!.title })),
 )
 watch(addOptions, (opts) => {
   if (choice.value && !opts.some(o => o.value === choice.value))

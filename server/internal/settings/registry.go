@@ -166,6 +166,9 @@ var definitions = func() map[string]Definition {
 		// JSON. Empty means the built-in layout. Edited on the page itself, never
 		// in the settings list (AppSettings hides the category).
 		{Key: "workspace.layout", Type: TypeString, Default: "", Apply: ApplyLive, Category: "workspace", Adjustable: "Pages and tiles of the workspace. Empty means the built-in layout.", validate: validWorkspaceLayout},
+		// workspace.ownTiles turns all own tiles off, also from the command line
+		// when one of them makes the page unusable (see internal/owntiles).
+		{Key: "workspace.ownTiles", Type: TypeBool, Default: "true", Apply: ApplyLive, Category: "workspace"},
 		{Key: "obsidian.apiKey", Type: TypeString, Secret: true, Apply: ApplyLive, Category: "obsidian"},
 		{Key: "obsidian.baseURL", Type: TypeString, Default: "", Apply: ApplyLive, Category: "obsidian"},
 		{Key: "obsidian.vaultRoot", Type: TypeString, Default: "", Apply: ApplyLive, Category: "obsidian"},

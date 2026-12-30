@@ -212,6 +212,25 @@ process can still change the text of a routine or a task that already has an app
 lift an application's spawner or project limit, or replace its definition or a secret. Mail through the
 `imap-mcp-server` preset leaves only after [your approval](mcp.md#approving-an-agents-mail).
 
+### Own tiles
+
+An [own tile](configuration.md#own-tiles) is code that the Kontor session wrote, and what that session read can hold
+instructions by others. So its code never runs in Kontor's page, and not at all outside the review before you approve it:
+
+- `POST /api/own-tiles/{id}/versions/{version}/approve` and `POST /api/own-tiles/{id}/delete` need a login or a paired
+  browser. Turning a tile off or discarding a version that was never approved needs neither. A version never changes, so
+  what you approved is what runs.
+- The code runs in a worker inside a sandboxed frame with an origin of its own. It has no page, cookies or storage, and
+  the frame's policy blocks every request. It hands over HTML, from which the frame draws only a fixed list of plain
+  elements and attributes: no links, forms, frames or outside images.
+- Kontor's page sends it only the data its version lists. The review shows that list and marks what is new.
+- The code in the review has hidden characters written out.
+
+**What that does not close.** The preview in the review already runs the code, with your data, in the same closed-off way. A tile can show
+wrong numbers or a misleading text; its frame looks like any other tile. It can use CPU time: code that does not answer
+for ten seconds is stopped. And a program with a shell under your account can change
+Kontor's database directly.
+
 ## Capabilities and the permission gate
 
 A **capability** is a named permission coarser than a raw tool name — `Bash`,

@@ -150,3 +150,18 @@ export async function selectListboxOption(page: Page, trigger: Locator, optionNa
   await option.click()
   await listbox.waitFor({ state: 'detached' })
 }
+
+/** Calls a Kontor tool the way the Kontor session does: over MCP, with a key of its scope. */
+export async function sessionTools(request: APIRequestContext) {
+  const res = await request.post('/api/settings/api-keys', { headers: { Origin: APP_BASE_URL }, data: { name: 'e2e-session', scopes: ['settings:write'] } })
+  const { token } = await res.json() as { token: string }
+  return async (name: string, args: object) => {
+    const call = await request.post('/api/mcp', {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream' },
+      data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+    })
+    const body = await call.json() as { error?: unknown, result: { isError?: boolean, content: { text: string }[] } }
+    expect(body.error ?? body.result.isError, JSON.stringify(body)).toBeFalsy()
+    return JSON.parse(body.result.content[0].text)
+  }
+}

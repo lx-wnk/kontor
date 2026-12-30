@@ -28,8 +28,8 @@ Scopes are hierarchical — a higher scope implies all lower ones.
 | `github:read` | List open pull requests and search issues/pull requests in the GitHub repositories you track |
 | `github:write` | Post a comment on a GitHub issue or pull request (implies `github:read`; does **not** imply `github:merge`) |
 | `github:merge` | Merge a GitHub pull request (implies `github:read`; does **not** imply `github:write`) |
-| `settings:read` | Read what the Kontor session may change about Kontor's looks and settings |
-| `settings:write` | Change those settings and undo changes (implies `settings:read`). Held by the Kontor session; no other scope implies it |
+| `settings:read` | Read what the Kontor session may change about Kontor's looks and settings, and the code of own tiles |
+| `settings:write` | Change those settings, undo changes, and write own tiles for approval (implies `settings:read`). Held by the Kontor session; no other scope implies it |
 | `keys:manage` | Full access including API key management, except `settings:*` |
 
 ## Tools (55)
@@ -56,9 +56,9 @@ Scopes are hierarchical — a higher scope implies all lower ones.
 
 **`github:merge`** — `github_merge`
 
-**`settings:read`** — `get_customization`
+**`settings:read`** — `get_customization`, `get_own_tile`
 
-**`settings:write`** — `change_setting`, `undo_setting_change` (see [Changes by the Kontor session](configuration.md#changes-by-the-kontor-session))
+**`settings:write`** — `change_setting`, `undo_setting_change` (see [Changes by the Kontor session](configuration.md#changes-by-the-kontor-session)), `build_own_tile` (it runs only after your approval, see [Own tiles](configuration.md#own-tiles))
 
 **`keys:manage`** — `list_api_keys`, `create_api_key`, `revoke_api_key`
 
