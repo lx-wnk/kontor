@@ -98,6 +98,8 @@ type Tx struct {
 	TaskPermission *TaskPermissionClient
 	// TaskSchedule is the client for interacting with the TaskSchedule builders.
 	TaskSchedule *TaskScheduleClient
+	// TaskScreenshot is the client for interacting with the TaskScreenshot builders.
+	TaskScreenshot *TaskScreenshotClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 
@@ -274,6 +276,7 @@ func (tx *Tx) init() {
 	tx.TaskDependency = NewTaskDependencyClient(tx.config)
 	tx.TaskPermission = NewTaskPermissionClient(tx.config)
 	tx.TaskSchedule = NewTaskScheduleClient(tx.config)
+	tx.TaskScreenshot = NewTaskScreenshotClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 }
 

@@ -122,6 +122,7 @@ GET /api/tasks/{id}/git-status
 GET /api/tasks/{id}/permission-requests
 GET /api/tasks/{id}/permissions
 GET /api/tasks/{id}/pull-request
+GET /api/tasks/{id}/screenshot
 GET /api/tasks/{id}/stage-runs
 GET /api/tasks/{id}/stage-runs/{runId}/agent-output
 GET /api/tasks/{id}/worktree

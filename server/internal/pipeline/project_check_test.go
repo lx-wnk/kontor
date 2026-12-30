@@ -68,14 +68,16 @@ func requireGone(t *testing.T, file string) {
 }
 
 type checkFixture struct {
-	orch    *pipeline.PipelineOrchestrator
-	tasks   repo.TaskRepo
-	runs    repo.StageRunRepo
-	task    *ent.Task
-	command string
-	lookup  error
-	prompts []string
-	dir     string
+	orch     *pipeline.PipelineOrchestrator
+	tasks    repo.TaskRepo
+	runs     repo.StageRunRepo
+	task     *ent.Task
+	command  string
+	start    string
+	pictures repo.TaskScreenshotRepo
+	lookup   error
+	prompts  []string
+	dir      string
 }
 
 // newCheckFixture has a task in implementation whose agent ends at once with a
@@ -85,16 +87,17 @@ func newCheckFixture(t *testing.T, command string) *checkFixture {
 	bundle, err := db.Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = bundle.Client.Close() })
-	f := &checkFixture{command: command, dir: t.TempDir(), tasks: repo.NewTaskRepo(bundle.Client), runs: repo.NewStageRunRepo(bundle.Client)}
-	project, err := repo.NewProjectRepo(bundle.Client).Create(t.Context(), "P", "p", nil, nil, nil, nil, nil, nil)
+	f := &checkFixture{command: command, dir: t.TempDir(), tasks: repo.NewTaskRepo(bundle.Client), runs: repo.NewStageRunRepo(bundle.Client), pictures: repo.NewTaskScreenshotRepo(bundle.Client)}
+	project, err := repo.NewProjectRepo(bundle.Client).Create(t.Context(), "P", "p", nil, nil, nil, nil, nil, nil, nil)
 	require.NoError(t, err)
 	f.orch, err = pipeline.NewOrchestrator(pipeline.OrchestratorOptions{
-		TaskRepo:       f.tasks,
-		StageRunRepo:   f.runs,
-		PermissionRepo: repo.NewPermissionRepo(bundle.Client),
-		AuditRepo:      repo.NewAuditEventRepo(bundle.Client),
-		ConfigRepo:     repo.NewPipelineConfigRepo(bundle.Client),
-		CheckCommandFn: func(context.Context, string) (string, error) { return f.command, f.lookup },
+		TaskRepo:          f.tasks,
+		StageRunRepo:      f.runs,
+		PermissionRepo:    repo.NewPermissionRepo(bundle.Client),
+		AuditRepo:         repo.NewAuditEventRepo(bundle.Client),
+		ConfigRepo:        repo.NewPipelineConfigRepo(bundle.Client),
+		ProjectCommandsFn: func(context.Context, string) (string, string, error) { return f.command, f.start, f.lookup },
+		Screenshots:       f.pictures,
 		SpawnFn: func(opts pipeline.SpawnAgentOptions) (pipeline.SpawnResult, error) {
 			f.prompts = append(f.prompts, opts.Prompt)
 			return pipeline.SpawnResult{PID: -1}, nil
@@ -119,7 +122,7 @@ func (f *checkFixture) finish(t *testing.T) *ent.StageRun {
 	run := f.latest(t)
 	require.Equal(t, "running", run.Status)
 	require.NoError(t, f.orch.FinalizeCompletedAsyncRunsForTest(t.Context(), []*ent.StageRun{run}))
-	require.Eventually(t, func() bool { return !f.orch.FinalizationPushInFlightForTest(f.task.ID) }, 5*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return !f.orch.FinalizationPushInFlightForTest(f.task.ID) }, 20*time.Second, 5*time.Millisecond)
 	run, err := f.runs.GetByID(t.Context(), run.ID)
 	require.NoError(t, err)
 	return run

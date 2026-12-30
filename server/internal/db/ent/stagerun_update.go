@@ -190,6 +190,18 @@ func (_u *StageRunUpdate) ClearCheckResult() *StageRunUpdate {
 	return _u
 }
 
+// SetTryResult sets the "try_result" field.
+func (_u *StageRunUpdate) SetTryResult(v *projectcheck.Result) *StageRunUpdate {
+	_u.mutation.SetTryResult(v)
+	return _u
+}
+
+// ClearTryResult clears the value of the "try_result" field.
+func (_u *StageRunUpdate) ClearTryResult() *StageRunUpdate {
+	_u.mutation.ClearTryResult()
+	return _u
+}
+
 // SetTokensUsed sets the "tokens_used" field.
 func (_u *StageRunUpdate) SetTokensUsed(v int) *StageRunUpdate {
 	_u.mutation.ResetTokensUsed()
@@ -533,6 +545,12 @@ func (_u *StageRunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.CheckResultCleared() {
 		_spec.ClearField(stagerun.FieldCheckResult, field.TypeJSON)
 	}
+	if value, ok := _u.mutation.TryResult(); ok {
+		_spec.SetField(stagerun.FieldTryResult, field.TypeJSON, value)
+	}
+	if _u.mutation.TryResultCleared() {
+		_spec.ClearField(stagerun.FieldTryResult, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.TokensUsed(); ok {
 		_spec.SetField(stagerun.FieldTokensUsed, field.TypeInt, value)
 	}
@@ -815,6 +833,18 @@ func (_u *StageRunUpdateOne) SetCheckResult(v *projectcheck.Result) *StageRunUpd
 // ClearCheckResult clears the value of the "check_result" field.
 func (_u *StageRunUpdateOne) ClearCheckResult() *StageRunUpdateOne {
 	_u.mutation.ClearCheckResult()
+	return _u
+}
+
+// SetTryResult sets the "try_result" field.
+func (_u *StageRunUpdateOne) SetTryResult(v *projectcheck.Result) *StageRunUpdateOne {
+	_u.mutation.SetTryResult(v)
+	return _u
+}
+
+// ClearTryResult clears the value of the "try_result" field.
+func (_u *StageRunUpdateOne) ClearTryResult() *StageRunUpdateOne {
+	_u.mutation.ClearTryResult()
 	return _u
 }
 
@@ -1190,6 +1220,12 @@ func (_u *StageRunUpdateOne) sqlSave(ctx context.Context) (_node *StageRun, err 
 	}
 	if _u.mutation.CheckResultCleared() {
 		_spec.ClearField(stagerun.FieldCheckResult, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.TryResult(); ok {
+		_spec.SetField(stagerun.FieldTryResult, field.TypeJSON, value)
+	}
+	if _u.mutation.TryResultCleared() {
+		_spec.ClearField(stagerun.FieldTryResult, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.TokensUsed(); ok {
 		_spec.SetField(stagerun.FieldTokensUsed, field.TypeInt, value)

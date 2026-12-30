@@ -12,6 +12,10 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ## [0.7.0] - unreleased
 
+### Added
+
+- **See the result, not only the diff.** Give a project a *Start command*, such as `pnpm dev --port $PORT`, under Settings › Agents › Projects. After every implementation Kontor starts the app in the task's worktree, takes a picture of the page that shows the change and puts it in the task's *Overview*; then it stops the app. It needs Chrome, Chromium, Edge or Brave on this machine. An app that does not start holds nothing up: the task says why and goes on.
+
 ## [0.6.0] - unreleased
 
 ### Added

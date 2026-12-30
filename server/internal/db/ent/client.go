@@ -58,6 +58,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskdependency"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskpermission"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/taskschedule"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/taskscreenshot"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/user"
 )
 
@@ -152,6 +153,8 @@ type Client struct {
 	TaskPermission *TaskPermissionClient
 	// TaskSchedule is the client for interacting with the TaskSchedule builders.
 	TaskSchedule *TaskScheduleClient
+	// TaskScreenshot is the client for interacting with the TaskScreenshot builders.
+	TaskScreenshot *TaskScreenshotClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 }
@@ -208,6 +211,7 @@ func (c *Client) init() {
 	c.TaskDependency = NewTaskDependencyClient(c.config)
 	c.TaskPermission = NewTaskPermissionClient(c.config)
 	c.TaskSchedule = NewTaskScheduleClient(c.config)
+	c.TaskScreenshot = NewTaskScreenshotClient(c.config)
 	c.User = NewUserClient(c.config)
 }
 
@@ -344,6 +348,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		TaskDependency:     NewTaskDependencyClient(cfg),
 		TaskPermission:     NewTaskPermissionClient(cfg),
 		TaskSchedule:       NewTaskScheduleClient(cfg),
+		TaskScreenshot:     NewTaskScreenshotClient(cfg),
 		User:               NewUserClient(cfg),
 	}, nil
 }
@@ -407,6 +412,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		TaskDependency:     NewTaskDependencyClient(cfg),
 		TaskPermission:     NewTaskPermissionClient(cfg),
 		TaskSchedule:       NewTaskScheduleClient(cfg),
+		TaskScreenshot:     NewTaskScreenshotClient(cfg),
 		User:               NewUserClient(cfg),
 	}, nil
 }
@@ -446,7 +452,7 @@ func (c *Client) Use(hooks ...Hook) {
 		c.PluginSetting, c.Project, c.ProjectFolder, c.PromptTemplate,
 		c.ProviderSetting, c.RefinementTurn, c.RemoteRegistration, c.Resource,
 		c.Scratchpad, c.Skill, c.Spawner, c.StageRun, c.SystemPrompt, c.Task,
-		c.TaskDependency, c.TaskPermission, c.TaskSchedule, c.User,
+		c.TaskDependency, c.TaskPermission, c.TaskSchedule, c.TaskScreenshot, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -465,7 +471,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.PluginSetting, c.Project, c.ProjectFolder, c.PromptTemplate,
 		c.ProviderSetting, c.RefinementTurn, c.RemoteRegistration, c.Resource,
 		c.Scratchpad, c.Skill, c.Spawner, c.StageRun, c.SystemPrompt, c.Task,
-		c.TaskDependency, c.TaskPermission, c.TaskSchedule, c.User,
+		c.TaskDependency, c.TaskPermission, c.TaskSchedule, c.TaskScreenshot, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -560,6 +566,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.TaskPermission.mutate(ctx, m)
 	case *TaskScheduleMutation:
 		return c.TaskSchedule.mutate(ctx, m)
+	case *TaskScreenshotMutation:
+		return c.TaskScreenshot.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
 	default:
@@ -6006,6 +6014,22 @@ func (c *TaskClient) QueryDependents(_m *Task) *TaskDependencyQuery {
 	return query
 }
 
+// QueryScreenshot queries the screenshot edge of a Task.
+func (c *TaskClient) QueryScreenshot(_m *Task) *TaskScreenshotQuery {
+	query := (&TaskScreenshotClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(task.Table, task.FieldID, id),
+			sqlgraph.To(taskscreenshot.Table, taskscreenshot.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, task.ScreenshotTable, task.ScreenshotColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *TaskClient) Hooks() []Hook {
 	return c.hooks.Task
@@ -6478,6 +6502,155 @@ func (c *TaskScheduleClient) mutate(ctx context.Context, m *TaskScheduleMutation
 	}
 }
 
+// TaskScreenshotClient is a client for the TaskScreenshot schema.
+type TaskScreenshotClient struct {
+	config
+}
+
+// NewTaskScreenshotClient returns a client for the TaskScreenshot from the given config.
+func NewTaskScreenshotClient(c config) *TaskScreenshotClient {
+	return &TaskScreenshotClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `taskscreenshot.Hooks(f(g(h())))`.
+func (c *TaskScreenshotClient) Use(hooks ...Hook) {
+	c.hooks.TaskScreenshot = append(c.hooks.TaskScreenshot, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `taskscreenshot.Intercept(f(g(h())))`.
+func (c *TaskScreenshotClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TaskScreenshot = append(c.inters.TaskScreenshot, interceptors...)
+}
+
+// Create returns a builder for creating a TaskScreenshot entity.
+func (c *TaskScreenshotClient) Create() *TaskScreenshotCreate {
+	mutation := newTaskScreenshotMutation(c.config, OpCreate)
+	return &TaskScreenshotCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TaskScreenshot entities.
+func (c *TaskScreenshotClient) CreateBulk(builders ...*TaskScreenshotCreate) *TaskScreenshotCreateBulk {
+	return &TaskScreenshotCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TaskScreenshotClient) MapCreateBulk(slice any, setFunc func(*TaskScreenshotCreate, int)) *TaskScreenshotCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TaskScreenshotCreateBulk{err: fmt.Errorf("calling to TaskScreenshotClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TaskScreenshotCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TaskScreenshotCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TaskScreenshot.
+func (c *TaskScreenshotClient) Update() *TaskScreenshotUpdate {
+	mutation := newTaskScreenshotMutation(c.config, OpUpdate)
+	return &TaskScreenshotUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TaskScreenshotClient) UpdateOne(_m *TaskScreenshot) *TaskScreenshotUpdateOne {
+	mutation := newTaskScreenshotMutation(c.config, OpUpdateOne, withTaskScreenshot(_m))
+	return &TaskScreenshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TaskScreenshotClient) UpdateOneID(id string) *TaskScreenshotUpdateOne {
+	mutation := newTaskScreenshotMutation(c.config, OpUpdateOne, withTaskScreenshotID(id))
+	return &TaskScreenshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TaskScreenshot.
+func (c *TaskScreenshotClient) Delete() *TaskScreenshotDelete {
+	mutation := newTaskScreenshotMutation(c.config, OpDelete)
+	return &TaskScreenshotDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TaskScreenshotClient) DeleteOne(_m *TaskScreenshot) *TaskScreenshotDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TaskScreenshotClient) DeleteOneID(id string) *TaskScreenshotDeleteOne {
+	builder := c.Delete().Where(taskscreenshot.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TaskScreenshotDeleteOne{builder}
+}
+
+// Query returns a query builder for TaskScreenshot.
+func (c *TaskScreenshotClient) Query() *TaskScreenshotQuery {
+	return &TaskScreenshotQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTaskScreenshot},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TaskScreenshot entity by its id.
+func (c *TaskScreenshotClient) Get(ctx context.Context, id string) (*TaskScreenshot, error) {
+	return c.Query().Where(taskscreenshot.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TaskScreenshotClient) GetX(ctx context.Context, id string) *TaskScreenshot {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTask queries the task edge of a TaskScreenshot.
+func (c *TaskScreenshotClient) QueryTask(_m *TaskScreenshot) *TaskQuery {
+	query := (&TaskClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(taskscreenshot.Table, taskscreenshot.FieldID, id),
+			sqlgraph.To(task.Table, task.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, taskscreenshot.TaskTable, taskscreenshot.TaskColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TaskScreenshotClient) Hooks() []Hook {
+	return c.hooks.TaskScreenshot
+}
+
+// Interceptors returns the client interceptors.
+func (c *TaskScreenshotClient) Interceptors() []Interceptor {
+	return c.inters.TaskScreenshot
+}
+
+func (c *TaskScreenshotClient) mutate(ctx context.Context, m *TaskScreenshotMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TaskScreenshotCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TaskScreenshotUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TaskScreenshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TaskScreenshotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TaskScreenshot mutation op: %q", m.Op())
+	}
+}
+
 // UserClient is a client for the User schema.
 type UserClient struct {
 	config
@@ -6622,7 +6795,7 @@ type (
 		PluginSetting, Project, ProjectFolder, PromptTemplate, ProviderSetting,
 		RefinementTurn, RemoteRegistration, Resource, Scratchpad, Skill, Spawner,
 		StageRun, SystemPrompt, Task, TaskDependency, TaskPermission, TaskSchedule,
-		User []ent.Hook
+		TaskScreenshot, User []ent.Hook
 	}
 	inters struct {
 		AgentCostDay, AgentCostTrend, ApiKey, AppSetting, ApplicationSecret,
@@ -6633,6 +6806,6 @@ type (
 		PluginSetting, Project, ProjectFolder, PromptTemplate, ProviderSetting,
 		RefinementTurn, RemoteRegistration, Resource, Scratchpad, Skill, Spawner,
 		StageRun, SystemPrompt, Task, TaskDependency, TaskPermission, TaskSchedule,
-		User []ent.Interceptor
+		TaskScreenshot, User []ent.Interceptor
 	}
 )

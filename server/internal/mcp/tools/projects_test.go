@@ -85,7 +85,7 @@ func TestCreateProject_OmittedOptionalsStayUnset(t *testing.T) {
 func TestListProjects_ReportsCommandPresenceWithoutTheText(t *testing.T) {
 	_, deps := newProjectRegistry(t)
 	secret := "npm config set //registry.example/:_authToken=s3cr3t"
-	_, err := deps.ProjectRepo.Create(context.Background(), "Web", "web", nil, nil, nil, &secret, &secret, nil)
+	_, err := deps.ProjectRepo.Create(context.Background(), "Web", "web", nil, nil, nil, &secret, &secret, nil, nil)
 	require.NoError(t, err)
 
 	readRegistry := mcp.ToolRegistry{}
@@ -106,11 +106,11 @@ func TestListProjects_ReportsCommandPresenceWithoutTheText(t *testing.T) {
 	require.Equal(t, true, views[0]["hasCheckCommand"])
 }
 
-// setup_command and check_command are RCE-equivalent sinks the HTTP writer gates behind an admin
+// setup_command, check_command and start_command are RCE-equivalent sinks the HTTP writer gates behind an admin
 // check; tasks:write must never reach it, not even by sneaking the key in — and
 // the caller is told the key was refused rather than left to assume it took.
 func TestCreateProject_RejectsASmuggledCommand(t *testing.T) {
-	for _, key := range []string{"setupCommand", "checkCommand"} {
+	for _, key := range []string{"setupCommand", "checkCommand", "startCommand"} {
 		registry, deps := newProjectRegistry(t)
 
 		_, err := invokeCreateProject(t, registry, map[string]any{

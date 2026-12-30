@@ -28,12 +28,16 @@ func stageRunPid(sr *ent.StageRun) int {
 	return *sr.Pid
 }
 
+// agentFinished reports whether Kontor had begun to check or try out the work of
+// a run. Its agent had ended with a result then, and none must start in its place.
+func agentFinished(sr *ent.StageRun) bool { return sr.CheckResult != nil || sr.TryResult != nil }
+
 func DecideRecovery(sr *ent.StageRun) RecoveryDecision {
 	pid := stageRunPid(sr)
 	if proc.IsPidAlive(pid) {
 		return RecoveryDecision{Kind: "alive", Reason: fmt.Sprintf("PID %d still running", pid)}
 	}
-	if sr.CheckResult != nil {
+	if agentFinished(sr) {
 		// The next tick reads the agent's result again and repeats the project check.
 		return RecoveryDecision{Kind: "alive", Reason: "the agent had finished, the project check starts again"}
 	}

@@ -105,15 +105,15 @@ for the new project until a folder is added under **Settings → Agents → Proj
 in its tool description and returns it as `nextStep` on the created project, so the agent can pass
 the handover on; tasks created over MCP are unaffected because `create_task` carries its own `cwd`.
 
-`create_project` accepts `description`, `color`, and `defaultSpawnerId`, but **not** `setupCommand` or
-`checkCommand`. Both are executed as `sh -c` in the project's worktrees, so `POST /api/projects`
+`create_project` accepts `description`, `color`, and `defaultSpawnerId`, but **not** `setupCommand`,
+`checkCommand` or `startCommand`. They are executed as `sh -c` in the project's worktrees, so `POST /api/projects`
 accepts them only from [an admin](security.md#the-admin-role); the MCP tool omits the fields
 unconditionally. It is the one tool whose schema declares `"additionalProperties": false`, and the
 handler enforces it: any key outside `slug`, `name`, `description`, `color`, and `defaultSpawnerId`
 fails the call by name instead of being dropped in silence. `name` is capped at 200 characters and
 `description` at 10 000 — the same limits `POST /api/projects` applies, so the rule does not depend
 on which door the caller used. Set them in the UI under **Settings → Agents → Projects** instead. For the same reason
-`list_projects` and `create_project` report `hasSetupCommand` and `hasCheckCommand` (booleans) rather than the commands
+`list_projects` and `create_project` report `hasSetupCommand`, `hasCheckCommand` and `hasStartCommand` (booleans) rather than the commands
 themselves: the text is deliberately never put on the wire, because those strings routinely carry
 registry tokens and `tasks:read` is enough to call `list_projects`.
 

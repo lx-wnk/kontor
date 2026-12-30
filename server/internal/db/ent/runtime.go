@@ -640,11 +640,11 @@ func init() {
 	projectFields := schema.Project{}.Fields()
 	_ = projectFields
 	// projectDescCreatedAt is the schema descriptor for created_at field.
-	projectDescCreatedAt := projectFields[9].Descriptor()
+	projectDescCreatedAt := projectFields[10].Descriptor()
 	// project.DefaultCreatedAt holds the default value on creation for the created_at field.
 	project.DefaultCreatedAt = projectDescCreatedAt.Default.(func() time.Time)
 	// projectDescUpdatedAt is the schema descriptor for updated_at field.
-	projectDescUpdatedAt := projectFields[10].Descriptor()
+	projectDescUpdatedAt := projectFields[11].Descriptor()
 	// project.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	project.DefaultUpdatedAt = projectDescUpdatedAt.Default.(func() time.Time)
 	// project.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -822,23 +822,23 @@ func init() {
 	// stagerun.DefaultIteration holds the default value on creation for the iteration field.
 	stagerun.DefaultIteration = stagerunDescIteration.Default.(int)
 	// stagerunDescTokensUsed is the schema descriptor for tokens_used field.
-	stagerunDescTokensUsed := stagerunFields[11].Descriptor()
+	stagerunDescTokensUsed := stagerunFields[12].Descriptor()
 	// stagerun.DefaultTokensUsed holds the default value on creation for the tokens_used field.
 	stagerun.DefaultTokensUsed = stagerunDescTokensUsed.Default.(int)
 	// stagerunDescCostCents is the schema descriptor for cost_cents field.
-	stagerunDescCostCents := stagerunFields[12].Descriptor()
+	stagerunDescCostCents := stagerunFields[13].Descriptor()
 	// stagerun.DefaultCostCents holds the default value on creation for the cost_cents field.
 	stagerun.DefaultCostCents = stagerunDescCostCents.Default.(int)
 	// stagerunDescRetryCount is the schema descriptor for retry_count field.
-	stagerunDescRetryCount := stagerunFields[16].Descriptor()
+	stagerunDescRetryCount := stagerunFields[17].Descriptor()
 	// stagerun.DefaultRetryCount holds the default value on creation for the retry_count field.
 	stagerun.DefaultRetryCount = stagerunDescRetryCount.Default.(int)
 	// stagerunDescRateLimitRetryCount is the schema descriptor for rate_limit_retry_count field.
-	stagerunDescRateLimitRetryCount := stagerunFields[17].Descriptor()
+	stagerunDescRateLimitRetryCount := stagerunFields[18].Descriptor()
 	// stagerun.DefaultRateLimitRetryCount holds the default value on creation for the rate_limit_retry_count field.
 	stagerun.DefaultRateLimitRetryCount = stagerunDescRateLimitRetryCount.Default.(int)
 	// stagerunDescCreatedAt is the schema descriptor for created_at field.
-	stagerunDescCreatedAt := stagerunFields[21].Descriptor()
+	stagerunDescCreatedAt := stagerunFields[22].Descriptor()
 	// stagerun.DefaultCreatedAt holds the default value on creation for the created_at field.
 	stagerun.DefaultCreatedAt = stagerunDescCreatedAt.Default.(func() time.Time)
 	systempromptFields := schema.SystemPrompt{}.Fields()

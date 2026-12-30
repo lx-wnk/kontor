@@ -123,6 +123,7 @@ type EnrichedTask struct {
 	NeedsUser                   bool                 `json:"needsUser"`
 	LatestStageRunStatus        *string              `json:"latestStageRunStatus"`
 	CheckRunning                bool                 `json:"checkRunning"` // Kontor runs the project check, the agent is done
+	TryRunning                  bool                 `json:"tryRunning"`   // Kontor starts the app for a picture, the agent is done
 	AutoRetryCount              *int                 `json:"autoRetryCount,omitempty"`
 	NextRetryAt                 *time.Time           `json:"nextRetryAt,omitempty"`
 	RefineStatus                *string              `json:"refineStatus,omitempty"`
@@ -424,6 +425,7 @@ func enrichOne(ctx context.Context, t *ent.Task, latest *ent.StageRun, pendingPe
 		NeedsUser:                   needsUser,
 		LatestStageRunStatus:        latestStatus,
 		CheckRunning:                latestStatus != nil && *latestStatus == "running" && latest.CheckResult != nil && latest.CheckResult.EndedAt == nil,
+		TryRunning:                  latestStatus != nil && *latestStatus == "running" && latest.TryResult != nil && latest.TryResult.EndedAt == nil,
 		AutoRetryCount:              autoRetryCount,
 		NextRetryAt:                 nextRetryAt,
 		CurrentIteration:            currentIteration,

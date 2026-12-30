@@ -33,57 +33,78 @@ func checksWork(run *ent.StageRun, transition StageTransition) bool {
 	return goesOn && run.Stage == "implementation"
 }
 
-// checkCommand returns the check command of task's project, "" when it has none.
-func (o *PipelineOrchestrator) checkCommand(ctx context.Context, task *ent.Task) (string, error) {
-	if o.opts.CheckCommandFn == nil || task.ProjectID == nil {
-		return "", nil
+// projectCommands returns the check command of task's project and the command
+// that starts its app, "" for one it does not have.
+func (o *PipelineOrchestrator) projectCommands(ctx context.Context, task *ent.Task) (check, start string, err error) {
+	if o.opts.ProjectCommandsFn == nil || task.ProjectID == nil {
+		return "", "", nil
 	}
-	command, err := o.opts.CheckCommandFn(ctx, *task.ProjectID)
-	return strings.TrimSpace(command), err
+	check, start, err = o.opts.ProjectCommandsFn(ctx, *task.ProjectID)
+	if o.opts.Screenshots == nil {
+		start = ""
+	}
+	return strings.TrimSpace(check), strings.TrimSpace(start), err
 }
 
-// startProjectCheck runs command off the tick loop and applies what follows from
-// its result: passed is the transition the agent's own result led to. The run
-// stays "running" meanwhile, so a restart finds it and starts the check again.
-func (o *PipelineOrchestrator) startProjectCheck(ctx context.Context, task *ent.Task, run *ent.StageRun, command string, passed StageTransition, output map[string]any) {
+// startProjectCheck runs check off the tick loop, then tries the app out with
+// start if the check passed, and applies what follows from the check: passed is
+// the transition the agent's own result led to. The run stays "running"
+// meanwhile, so a restart finds it and starts both again.
+func (o *PipelineOrchestrator) startProjectCheck(ctx context.Context, task *ent.Task, run *ent.StageRun, check, start string, passed StageTransition, output map[string]any) {
 	checkCtx, cancel := context.WithCancel(ctx)
 	work := &backgroundWork{cancel: cancel, done: make(chan struct{})}
 	if _, loaded := o.afterRunInFlight.LoadOrStore(task.ID, work); loaded {
 		cancel()
 		return
 	}
-	result := projectcheck.Result{Status: projectcheck.StatusRunning, Command: parser.ScrubKnownSecrets(command), StartedAt: time.Now().UTC()}
-	recorded := o.recordCheck(ctx, run, result)
 	go func() {
 		defer close(work.done)
 		defer o.afterRunInFlight.Delete(task.ID)
 		defer cancel()
-		if !recorded {
-			return
+		var result *projectcheck.Result
+		if check != "" {
+			if result = o.checkWork(ctx, checkCtx, task, run, check); result == nil {
+				return
+			}
 		}
-		limit := time.Duration(o.configCache.Number(ctx, stageTimeoutKey, defaultStageTimeoutSeconds)) * time.Second
-		result.Status, result.Detail, result.Output = runProjectCheck(checkCtx, workDir(task), command, limit)
-		if checkCtx.Err() != nil {
-			return // the task was stopped, or the server is
-		}
-		ended := time.Now().UTC()
-		result.EndedAt = &ended
-		if !o.recordCheck(ctx, run, result) {
+		if start != "" && (result == nil || result.Status == projectcheck.StatusPassed) && !o.tryOut(ctx, checkCtx, task, run, start, output) {
 			return
 		}
 		fresh, err := o.stageRuns.GetByID(ctx, run.ID)
 		if err != nil || fresh.Status != "running" {
 			return
 		}
-		if _, err := o.applyTransition(ctx, task, fresh, o.afterProjectCheck(ctx, task, fresh, result, passed, output)); err != nil {
+		next := passed
+		if result != nil {
+			next = o.afterProjectCheck(ctx, task, fresh, *result, passed, output)
+		}
+		if _, err := o.applyTransition(ctx, task, fresh, next); err != nil {
 			slog.Error("project check: applying the result failed", "taskID", task.ID, "err", err)
 		}
 	}()
 }
 
-// recordCheck stores result on run. It returns false when the run has ended meanwhile.
-func (o *PipelineOrchestrator) recordCheck(ctx context.Context, run *ent.StageRun, result projectcheck.Result) bool {
-	if _, err := o.stageRuns.Update(ctx, run.ID, repo.UpdateStageRunInput{IfStatus: []string{"running"}, CheckResult: &result}); err != nil {
+// checkWork runs command and records its result on run. It returns nil when the
+// task, or the server, was stopped meanwhile. Only the command itself ends with checkCtx.
+func (o *PipelineOrchestrator) checkWork(ctx, checkCtx context.Context, task *ent.Task, run *ent.StageRun, command string) *projectcheck.Result {
+	result := projectcheck.Result{Status: projectcheck.StatusRunning, Command: parser.ScrubKnownSecrets(command), StartedAt: time.Now().UTC()}
+	if !o.recordCheck(ctx, run, repo.UpdateStageRunInput{CheckResult: &result}) {
+		return nil
+	}
+	limit := time.Duration(o.configCache.Number(ctx, stageTimeoutKey, defaultStageTimeoutSeconds)) * time.Second
+	result.Status, result.Detail, result.Output = runProjectCheck(checkCtx, workDir(task), command, limit)
+	ended := time.Now().UTC()
+	result.EndedAt = &ended
+	if checkCtx.Err() != nil || !o.recordCheck(ctx, run, repo.UpdateStageRunInput{CheckResult: &result}) {
+		return nil
+	}
+	return &result
+}
+
+// recordCheck stores a result on run. It returns false when the run has ended meanwhile.
+func (o *PipelineOrchestrator) recordCheck(ctx context.Context, run *ent.StageRun, in repo.UpdateStageRunInput) bool {
+	in.IfStatus = []string{"running"}
+	if _, err := o.stageRuns.Update(ctx, run.ID, in); err != nil {
 		if !ent.IsNotFound(err) {
 			slog.Error("project check: recording the result failed", "runID", run.ID, "err", err)
 		}
@@ -143,41 +164,59 @@ func runProjectCheck(ctx context.Context, dir, command string, limit time.Durati
 		ctx, cancel = context.WithTimeout(ctx, limit)
 		defer cancel()
 	}
-	// #nosec G204 -- the command is the project's own setting, see canSetCommands in api/projects.
+	cmd, log := projectShell(ctx, dir, command)
+	if err := cmd.Start(); err != nil {
+		return projectcheck.StatusError, err.Error(), ""
+	}
+	err := cmd.Wait()
+	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // what the command left running
+	output = log.text()
+
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return projectcheck.StatusFailed, fmt.Sprintf("stopped after the time limit of %s", limit), output
+	}
+	status, detail = exitResult(err)
+	return status, detail, output
+}
+
+// exitResult reads what a command of the project ended with.
+func exitResult(err error) (status, detail string) {
+	// ErrWaitDelay: the command itself succeeded, but left a process that kept its output open.
+	if err == nil || errors.Is(err, exec.ErrWaitDelay) {
+		return projectcheck.StatusPassed, ""
+	}
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return projectcheck.StatusError, err.Error()
+	}
+	switch code := exit.ExitCode(); code {
+	case 126, 127: // the shell's own codes for a command it cannot run or find
+		return projectcheck.StatusError, fmt.Sprintf("the shell could not start it (exit code %d)", code)
+	case -1:
+		return projectcheck.StatusFailed, "ended by a signal (" + exit.String() + ")"
+	default:
+		return projectcheck.StatusFailed, fmt.Sprintf("exit code %d", code)
+	}
+}
+
+// projectShell prepares a command of the project's settings: with its own process
+// group, which gets a SIGTERM when ctx ends, and the end of its output kept.
+func projectShell(ctx context.Context, dir, command string) (*exec.Cmd, *tailWriter) {
+	// #nosec G204 -- the command is the project's own setting, see requireCommand in api/projects.
 	cmd := exec.CommandContext(ctx, "sh", "-c", command)
 	cmd.Dir = dir
 	cmd.Env = checkEnv()
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
 	cmd.WaitDelay = checkStopGrace
-	var log tailWriter
-	cmd.Stdout, cmd.Stderr = &log, &log
-	if err := cmd.Start(); err != nil {
-		return projectcheck.StatusError, err.Error(), ""
-	}
-	err := cmd.Wait()
-	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // what the command left running
-	output = lastBytes(strings.TrimSpace(cleanOutput(string(log.buf))), maxCheckOutputBytes)
+	log := &tailWriter{}
+	cmd.Stdout, cmd.Stderr = log, log
+	return cmd, log
+}
 
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return projectcheck.StatusFailed, fmt.Sprintf("stopped after the time limit of %s", limit), output
-	}
-	// ErrWaitDelay: the command itself succeeded, but left a process that kept its output open.
-	if err == nil || errors.Is(err, exec.ErrWaitDelay) {
-		return projectcheck.StatusPassed, "", output
-	}
-	var exit *exec.ExitError
-	if !errors.As(err, &exit) {
-		return projectcheck.StatusError, err.Error(), output
-	}
-	switch code := exit.ExitCode(); code {
-	case 126, 127: // the shell's own codes for a command it cannot run or find
-		return projectcheck.StatusError, fmt.Sprintf("the shell could not start it (exit code %d)", code), output
-	case -1:
-		return projectcheck.StatusFailed, "ended by a signal (" + exit.String() + ")", output
-	default:
-		return projectcheck.StatusFailed, fmt.Sprintf("exit code %d", code), output
-	}
+// text is what a result stores of a command's output. Call it once the command has ended.
+func (w *tailWriter) text() string {
+	return lastBytes(strings.TrimSpace(cleanOutput(string(w.buf))), maxCheckOutputBytes)
 }
 
 // checkEnv is what an agent's process gets, without anything of the server's own:

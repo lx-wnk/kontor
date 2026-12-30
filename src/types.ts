@@ -186,6 +186,8 @@ export interface PipelineTask {
   latestStageRunStatus?: StageRunStatus | null
   /** The agent is done and Kontor runs the project's check command. */
   checkRunning?: boolean
+  /** The agent is done and Kontor starts the project's app for a picture. */
+  tryRunning?: boolean
   autoRetryCount?: number | null
   nextRetryAt?: string | null
   refineStatus?: 'none' | 'refining' | 'draft_ready' | 'failed' | null
@@ -279,6 +281,8 @@ export interface StageRun {
   lastGrantAt: string | null
   /** What Kontor's own run of the project's check command gave; null when there was none. */
   checkResult?: ProjectCheck | null
+  /** What starting the project's app gave. Passed means that `GET /api/tasks/{id}/screenshot` has the picture of the newest one. */
+  tryResult?: ProjectCheck | null
 }
 
 /** Hand-kept parity with Go `projectcheck.Result`. */
@@ -287,6 +291,8 @@ export interface ProjectCheck {
   command: string
   detail?: string
   output?: string
+  /** The page of the app that was opened. */
+  path?: string
   startedAt: string
   endedAt: string | null
 }
@@ -379,6 +385,7 @@ export interface Project {
   defaultSpawnerId?: string | null
   setupCommand?: string | null
   checkCommand?: string | null
+  startCommand?: string | null
   vaultFolder?: string | null
   folderCount?: number
   folders?: ProjectFolder[]
