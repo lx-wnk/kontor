@@ -220,6 +220,7 @@ POST /api/tasks/{id}/permissions
 POST /api/tasks/{id}/permissions/bulk
 POST /api/tasks/{id}/progress
 POST /api/tasks/{id}/pull-request
+POST /api/tasks/{id}/pull-request/merge-approval
 POST /api/tasks/{id}/rank
 POST /api/tasks/{id}/resume
 POST /api/tasks/{id}/resume-stage

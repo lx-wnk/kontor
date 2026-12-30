@@ -11,6 +11,7 @@ import (
 
 	trackerapi "github.com/lx-wnk/kontor/server/internal/api/tracker"
 	"github.com/lx-wnk/kontor/server/internal/db"
+	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 )
 
@@ -97,4 +98,17 @@ func TestLinkTask(t *testing.T) {
 	require.Equal(t, [2]string{}, stored())
 
 	require.Equal(t, http.StatusNotFound, doRequest(t, h, http.MethodPut, "/api/tasks/nope/ticket", map[string]any{"ref": ""}).Code)
+}
+
+// The link is no permission: a connection limited to other projects writes nothing.
+func TestTicketWriter_KeepsToTheLimits(t *testing.T) {
+	h, _ := newTestHandler(t)
+	site := jiraSite(t)
+	conn := addJira(t, h, "A", site, "p1")
+	for project, ok := range map[string]bool{"p1": true, "p2": false} {
+		_, err := h.TicketWriter(t.Context(), &ent.Task{ProjectID: &project, TicketURL: site + "/browse/AB-1", TicketConnectionID: conn.ID})
+		require.Equal(t, ok, err == nil, "%s: %v", project, err)
+	}
+	_, err := h.TicketWriter(t.Context(), &ent.Task{TicketURL: "https://github.com/o/r/issues/7"})
+	require.ErrorContains(t, err, "GitHub token")
 }

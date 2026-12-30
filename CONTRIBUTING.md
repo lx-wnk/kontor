@@ -12,7 +12,7 @@ Real-time monitoring dashboard for locally running Claude Code agents. Go 1.27 b
 | Node.js 22+ + pnpm | [pnpm.io/installation](https://pnpm.io/installation) |
 | GitHub CLI (`gh`, logged in) — optional | `brew install gh && gh auth login` |
 
-`gh` is needed to open a task's pull request, from the button or, with `git.allowPush` on, when the task finishes, and to show the pull request's checks. Without it the task still reaches done and records the error as `pr_error` in its metadata.
+`gh` is needed to open a task's pull request, from the button or, where `git.allowPush` or the project allows it, when the task finishes, and to show the pull request's checks. Without it the task still reaches done and records the error as `pr_error` in its metadata.
 
 **Platform:** macOS and Linux. Windows is unsupported.
 

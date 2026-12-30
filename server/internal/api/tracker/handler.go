@@ -52,14 +52,15 @@ func NewHandler(settings *plugin.Service, jira tracker.JiraConnections, httpCli 
 }
 
 // Mount registers the tracker routes. Callers must apply JWT + same-origin middleware.
-func (h *Handler) Mount(r chi.Router) {
+// The accounts go to admin: with them Kontor also writes into tickets.
+func (h *Handler) Mount(r, admin chi.Router) {
 	r.Get("/api/tracker/settings", apierr.ErrorMiddleware(h.getSettings))
-	r.Put("/api/tracker/settings", apierr.ErrorMiddleware(h.putSettings))
+	admin.Put("/api/tracker/settings", apierr.ErrorMiddleware(h.putSettings))
 	r.Post("/api/tracker/fetch", apierr.ErrorMiddleware(h.fetch))
 	r.Get("/api/tracker/jira-connections", apierr.ErrorMiddleware(h.listJira))
-	r.Post("/api/tracker/jira-connections", apierr.ErrorMiddleware(h.createJira))
-	r.Put("/api/tracker/jira-connections/{id}", apierr.ErrorMiddleware(h.updateJira))
-	r.Delete("/api/tracker/jira-connections/{id}", apierr.ErrorMiddleware(h.deleteJira))
+	admin.Post("/api/tracker/jira-connections", apierr.ErrorMiddleware(h.createJira))
+	admin.Put("/api/tracker/jira-connections/{id}", apierr.ErrorMiddleware(h.updateJira))
+	admin.Delete("/api/tracker/jira-connections/{id}", apierr.ErrorMiddleware(h.deleteJira))
 	r.Get("/api/tracker/jira-tickets", apierr.ErrorMiddleware(h.listTickets))
 	if h.links.Tasks != nil {
 		r.Put("/api/tasks/{id}/ticket", apierr.ErrorMiddleware(h.linkTask))

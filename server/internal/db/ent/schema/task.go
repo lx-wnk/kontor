@@ -8,6 +8,9 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/lx-wnk/kontor/server/internal/db/prmerge"
+	"github.com/lx-wnk/kontor/server/internal/db/tickets"
 )
 
 type Task struct{ ent.Schema }
@@ -57,6 +60,12 @@ func (Task) Fields() []ent.Field {
 		// reads it and is empty for GitHub.
 		field.String("ticket_url").Optional().Default(""),
 		field.String("ticket_connection_id").Optional().Default(""),
+		// What Kontor has written into that ticket. Not in metadata, because agents
+		// can write there.
+		field.JSON("ticket_report", &tickets.Report{}).Optional(),
+		// The user's approval to merge the pull request. Not in metadata either: a
+		// client that may write there could approve for the user.
+		field.JSON("merge_approval", &prmerge.Approval{}).Optional(),
 		field.Float("rank").Optional().Nillable(),
 		field.Time("created_at").Default(time.Now).Immutable(),
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),

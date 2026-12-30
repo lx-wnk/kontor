@@ -193,6 +193,11 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 		slog.Warn("orchestrator: reading the project's commands failed; the prompt omits them", "taskID", taskID, "err", err)
 	}
 
+	allowPush, err := o.projectAllowsPush(ctx, task)
+	if err != nil {
+		slog.Warn("orchestrator: reading whether the project may push failed; the agent may not", "taskID", taskID, "err", err)
+	}
+
 	stageCtx := &StageContext{
 		Ctx:                   ctx,
 		Task:                  task,
@@ -206,7 +211,7 @@ func (o *PipelineOrchestrator) runProgressTaskLocked(ctx context.Context, taskID
 		MCPToken:              o.opts.MCPToken,
 		MCPUrl:                o.opts.MCPUrl,
 		StageTimeout:          time.Duration(o.configCache.Number(ctx, stageTimeoutKey, defaultStageTimeoutSeconds)) * time.Second,
-		AllowGitPush:          o.opts.AllowGitPush,
+		AllowGitPush:          allowPush,
 		AdditionalDirs:        additionalDirs,
 		CheckCommand:          checkCommand,
 		StartCommand:          startCommand,

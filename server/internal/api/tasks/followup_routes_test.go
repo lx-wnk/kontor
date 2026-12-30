@@ -25,6 +25,10 @@ type followUpRecorder struct {
 	err     error
 }
 
+func (f *followUpRecorder) PullRequestMergeMethod(context.Context, *ent.Task) (string, error) {
+	return "squash", nil
+}
+
 func (f *followUpRecorder) FollowUp(_ context.Context, taskID, prompt string) (*ent.StageRun, error) {
 	if f.err != nil {
 		return nil, f.err
@@ -43,7 +47,7 @@ func stubPullRequest(t *testing.T, checks string) (calls string) {
 	script := `#!/bin/sh
 echo "$*" >> "` + calls + `"
 case "$4" in
-  */pulls/7) echo '{"state":"open","head":{"sha":"` + followUpHead + `"}}' ;;
+  */pulls/7) echo '{"state":"open","head":{"sha":"` + followUpHead + `"},"base":{"ref":"main"}}' ;;
   */check-runs*) echo '{"total_count":1,"check_runs":[` + checks + `]}' ;;
   */status*) echo '{"total_count":0,"statuses":[]}' ;;
   */logs) echo '##[error]boom' ;;
@@ -164,7 +168,7 @@ func TestPullRequestRoute(t *testing.T) {
 	code, body := request(t, router, http.MethodGet, path+"/pull-request", "")
 	require.Equal(t, http.StatusOK, code)
 	require.Equal(t, map[string]any{
-		"number": float64(7), "url": goodPR, "state": "open", "headSha": followUpHead,
+		"number": float64(7), "url": goodPR, "state": "open", "headSha": followUpHead, "base": "main", "mergeMethod": "squash",
 		"checks": map[string]any{"state": "failure", "total": float64(1),
 			"failed": []any{map[string]any{"name": "unit", "url": nil}}},
 	}, body, "a link that is no web address is dropped")

@@ -210,6 +210,11 @@ func (o *PipelineOrchestrator) FollowPullRequestsForTest(ctx context.Context) {
 	o.followPullRequests(ctx)
 }
 
+// MergeApprovedPullRequestsForTest runs one pass of the merges.
+func (o *PipelineOrchestrator) MergeApprovedPullRequestsForTest(ctx context.Context) {
+	o.mergeApprovedPullRequests(ctx)
+}
+
 const MaxPRRoundsForTest = maxPRRounds
 
 // RunProjectCheckForTest exposes runProjectCheck for testing.

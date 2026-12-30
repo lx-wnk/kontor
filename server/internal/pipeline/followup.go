@@ -112,6 +112,13 @@ func (o *PipelineOrchestrator) followUp(ctx context.Context, taskID, prompt stri
 		if err != nil {
 			return err
 		}
+		if a := task.MergeApproval; a != nil {
+			next := *a
+			next.Stopped, next.Note = true, "The task went back to its agent after you approved the merge. Look at the result and approve it again."
+			if err := repo.NewMergeApprovalRepo(tx.Client()).Save(ctx, taskID, &next); err != nil {
+				return err
+			}
+		}
 		iteration, last := 0, lastRunOf(runs, "implementation")
 		if last != nil {
 			iteration = last.Iteration + 1

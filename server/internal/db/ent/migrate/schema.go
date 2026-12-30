@@ -761,7 +761,10 @@ var (
 		{Name: "setup_command", Type: field.TypeString, Nullable: true},
 		{Name: "check_command", Type: field.TypeString, Nullable: true},
 		{Name: "start_command", Type: field.TypeString, Nullable: true},
+		{Name: "allow_push", Type: field.TypeBool, Nullable: true},
+		{Name: "pr_merge", Type: field.TypeString, Nullable: true, Default: ""},
 		{Name: "vault_folder", Type: field.TypeString, Nullable: true},
+		{Name: "ticket_updates", Type: field.TypeString, Nullable: true, Default: ""},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
 	}
@@ -1122,6 +1125,8 @@ var (
 		{Name: "applications", Type: field.TypeJSON, Default: "[]"},
 		{Name: "ticket_url", Type: field.TypeString, Nullable: true, Default: ""},
 		{Name: "ticket_connection_id", Type: field.TypeString, Nullable: true, Default: ""},
+		{Name: "ticket_report", Type: field.TypeJSON, Nullable: true},
+		{Name: "merge_approval", Type: field.TypeJSON, Nullable: true},
 		{Name: "rank", Type: field.TypeFloat64, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
@@ -1150,7 +1155,7 @@ var (
 			{
 				Name:    "task_silver_bullet_priority_rank_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{TasksColumns[15], TasksColumns[9], TasksColumns[26], TasksColumns[27]},
+				Columns: []*schema.Column{TasksColumns[15], TasksColumns[9], TasksColumns[28], TasksColumns[29]},
 			},
 		},
 	}

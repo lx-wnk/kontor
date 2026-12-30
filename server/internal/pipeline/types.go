@@ -115,7 +115,7 @@ type StageContext struct {
 	// StageTimeout is the global stageTimeoutSeconds the kill check enforces; 0 means none.
 	StageTimeout time.Duration
 
-	// AllowGitPush mirrors OrchestratorOptions.AllowGitPush for the current stage,
+	// AllowGitPush is what projectAllowsPush says for the task's project,
 	// gating whether spawned agents may run `git push`.
 	AllowGitPush bool
 
@@ -324,9 +324,17 @@ type OrchestratorOptions struct {
 	ForceWorktrees bool
 
 	// AllowGitPush permits spawned agents to run `git push` globally. Sourced from
-	// the "git.allowPush" DB setting; per-task metadata["allowGitPush"] can still
-	// opt in individually even when this is false.
+	// the "git.allowPush" DB setting; a project overrides it (ProjectPushFn), and
+	// per-task metadata["allowGitPush"] can still opt in when both say no.
 	AllowGitPush bool
+
+	// ProjectPushFn returns whether the project's tasks may push, nil when the
+	// project leaves that to AllowGitPush. Nil means that no project overrides it.
+	ProjectPushFn func(ctx context.Context, projectID string) (*bool, error)
+
+	// ProjectMergeFn returns how the project merges approved pull requests, "" for
+	// never. Nil means never.
+	ProjectMergeFn func(ctx context.Context, projectID string) (string, error)
 
 	// SpawnFn launches the agent process for native (claude) stages. Production
 	// wires pipeline.SpawnStageAgent at the DI root; when nil the orchestrator

@@ -33,8 +33,14 @@ type Project struct {
 	CheckCommand *string `json:"check_command,omitempty"`
 	// StartCommand holds the value of the "start_command" field.
 	StartCommand *string `json:"start_command,omitempty"`
+	// AllowPush holds the value of the "allow_push" field.
+	AllowPush *bool `json:"allow_push,omitempty"`
+	// PrMerge holds the value of the "pr_merge" field.
+	PrMerge string `json:"pr_merge,omitempty"`
 	// VaultFolder holds the value of the "vault_folder" field.
 	VaultFolder *string `json:"vault_folder,omitempty"`
+	// TicketUpdates holds the value of the "ticket_updates" field.
+	TicketUpdates string `json:"ticket_updates,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -68,7 +74,9 @@ func (*Project) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case project.FieldID, project.FieldSlug, project.FieldName, project.FieldDescription, project.FieldColor, project.FieldDefaultSpawnerID, project.FieldSetupCommand, project.FieldCheckCommand, project.FieldStartCommand, project.FieldVaultFolder:
+		case project.FieldAllowPush:
+			values[i] = new(sql.NullBool)
+		case project.FieldID, project.FieldSlug, project.FieldName, project.FieldDescription, project.FieldColor, project.FieldDefaultSpawnerID, project.FieldSetupCommand, project.FieldCheckCommand, project.FieldStartCommand, project.FieldPrMerge, project.FieldVaultFolder, project.FieldTicketUpdates:
 			values[i] = new(sql.NullString)
 		case project.FieldCreatedAt, project.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -147,12 +155,31 @@ func (_m *Project) assignValues(columns []string, values []any) error {
 				_m.StartCommand = new(string)
 				*_m.StartCommand = value.String
 			}
+		case project.FieldAllowPush:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field allow_push", values[i])
+			} else if value.Valid {
+				_m.AllowPush = new(bool)
+				*_m.AllowPush = value.Bool
+			}
+		case project.FieldPrMerge:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field pr_merge", values[i])
+			} else if value.Valid {
+				_m.PrMerge = value.String
+			}
 		case project.FieldVaultFolder:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field vault_folder", values[i])
 			} else if value.Valid {
 				_m.VaultFolder = new(string)
 				*_m.VaultFolder = value.String
+			}
+		case project.FieldTicketUpdates:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field ticket_updates", values[i])
+			} else if value.Valid {
+				_m.TicketUpdates = value.String
 			}
 		case project.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -243,10 +270,21 @@ func (_m *Project) String() string {
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")
+	if v := _m.AllowPush; v != nil {
+		builder.WriteString("allow_push=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("pr_merge=")
+	builder.WriteString(_m.PrMerge)
+	builder.WriteString(", ")
 	if v := _m.VaultFolder; v != nil {
 		builder.WriteString("vault_folder=")
 		builder.WriteString(*v)
 	}
+	builder.WriteString(", ")
+	builder.WriteString("ticket_updates=")
+	builder.WriteString(_m.TicketUpdates)
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

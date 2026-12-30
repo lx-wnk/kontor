@@ -30,8 +30,14 @@ const (
 	FieldCheckCommand = "check_command"
 	// FieldStartCommand holds the string denoting the start_command field in the database.
 	FieldStartCommand = "start_command"
+	// FieldAllowPush holds the string denoting the allow_push field in the database.
+	FieldAllowPush = "allow_push"
+	// FieldPrMerge holds the string denoting the pr_merge field in the database.
+	FieldPrMerge = "pr_merge"
 	// FieldVaultFolder holds the string denoting the vault_folder field in the database.
 	FieldVaultFolder = "vault_folder"
+	// FieldTicketUpdates holds the string denoting the ticket_updates field in the database.
+	FieldTicketUpdates = "ticket_updates"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
@@ -60,7 +66,10 @@ var Columns = []string{
 	FieldSetupCommand,
 	FieldCheckCommand,
 	FieldStartCommand,
+	FieldAllowPush,
+	FieldPrMerge,
 	FieldVaultFolder,
+	FieldTicketUpdates,
 	FieldCreatedAt,
 	FieldUpdatedAt,
 }
@@ -76,6 +85,10 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultPrMerge holds the default value on creation for the "pr_merge" field.
+	DefaultPrMerge string
+	// DefaultTicketUpdates holds the default value on creation for the "ticket_updates" field.
+	DefaultTicketUpdates string
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -132,9 +145,24 @@ func ByStartCommand(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldStartCommand, opts...).ToFunc()
 }
 
+// ByAllowPush orders the results by the allow_push field.
+func ByAllowPush(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAllowPush, opts...).ToFunc()
+}
+
+// ByPrMerge orders the results by the pr_merge field.
+func ByPrMerge(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPrMerge, opts...).ToFunc()
+}
+
 // ByVaultFolder orders the results by the vault_folder field.
 func ByVaultFolder(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVaultFolder, opts...).ToFunc()
+}
+
+// ByTicketUpdates orders the results by the ticket_updates field.
+func ByTicketUpdates(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTicketUpdates, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

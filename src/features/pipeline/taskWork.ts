@@ -2,7 +2,11 @@
 // server/internal/taskwork (Outcome, Actions, Refusal) and
 // server/internal/api/tasks (changes_routes.go, followup_routes.go, landing_routes.go).
 
+import type { PullRequestMerge } from '@/types'
+
 export type TaskWorkAction = 'followUp' | 'merge' | 'pullRequest' | 'discard'
+/** What the outcome bar may be busy with. */
+export type RunningAction = TaskWorkAction | 'mergeApproval'
 
 export interface TaskOutcome {
   kind: 'merged' | 'discarded'
@@ -73,6 +77,9 @@ export interface TaskPullRequest {
   url: string
   state: 'draft' | 'open' | 'merged' | 'closed'
   headSha: string
+  base: string
+  /** How the project merges approved pull requests; '' is never. */
+  mergeMethod: PullRequestMerge
   checks: {
     state: 'success' | 'failure' | 'pending' | 'none'
     failed: { name: string, url: string | null }[]

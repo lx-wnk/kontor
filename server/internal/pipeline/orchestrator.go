@@ -153,6 +153,9 @@ type PipelineOrchestrator struct {
 	worktreeLocks sync.Map // map[taskID string]*sync.Mutex, see lockWorktree
 	// prReadFailures counts per task ID; only the pull request follower touches it.
 	prReadFailures map[string]int
+	// mergeFailures likewise, for the merges; mergePasses counts their passes.
+	mergeFailures map[string]int
+	mergePasses   int
 
 	// startedAt is when this orchestrator was constructed. Used by sweepOrphanRuns
 	// to distinguish a "running" run left behind by a crashed/killed prior process
@@ -209,6 +212,7 @@ func NewOrchestrator(opts OrchestratorOptions) (*PipelineOrchestrator, error) {
 	cleanups := newSpawnCleanupRegistry()
 	o := &PipelineOrchestrator{
 		prReadFailures:   map[string]int{},
+		mergeFailures:    map[string]int{},
 		opts:             opts,
 		handlers:         NewStageHandlers(sf),
 		detectCompletion: DetectCompletion,
@@ -862,9 +866,16 @@ func (o *PipelineOrchestrator) finalizeCompletedAsyncRuns(ctx context.Context, a
 		}
 
 		if result.Kind == "completed" {
-			if fresh.Stage == "finalization" && o.finalizationPushes(task) {
-				o.startFinalizationPush(ctx, task, fresh, result.Output)
-				continue
+			if fresh.Stage == "finalization" {
+				pushes, err := o.finalizationPushes(ctx, task)
+				if err != nil {
+					slog.Error("orchestrator: reading whether the project may push failed, trying again", "taskID", task.ID, "err", err)
+					continue
+				}
+				if pushes {
+					o.startFinalizationPush(ctx, task, fresh, result.Output)
+					continue
+				}
 			}
 			transition := o.decideCompletedTransition(ctx, task, fresh, result.Output)
 			if checksWork(fresh, transition) {

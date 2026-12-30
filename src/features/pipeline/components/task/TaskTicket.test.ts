@@ -36,4 +36,19 @@ describe('taskTicket', () => {
     await flushPromises()
     expect(puts()).toEqual([['/api/tasks/t1/ticket', { ref: '' }]])
   })
+
+  it.each([
+    [{ started: true, pullRequest: 'u' }, 'reported the pull request'],
+    [{ merged: 'u', waiting: true }, 'no other task'],
+    [{ merged: 'u', closed: true }, 'finished the ticket'],
+  ])('says what Kontor wrote into it: %o', (report, text) => {
+    const w = mountFor({ key: 'AB-1', url: 'u', connectionId: 'j1', report })
+    expect(w.get('[data-testid="task-ticket-reported"]').text()).toContain(text)
+    expect(w.find('[data-testid="task-ticket-error"]').exists()).toBe(false)
+  })
+
+  it('says why the ticket is not up to date', () => {
+    const w = mountFor({ key: 'AB-1', url: 'u', connectionId: 'j1', report: { error: 'Several statuses fit.' } })
+    expect(w.get('[data-testid="task-ticket-error"]').text()).toContain('Several statuses fit.')
+  })
 })

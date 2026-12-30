@@ -250,7 +250,7 @@ func (r *entTaskRepo) Update(ctx context.Context, id string, in UpdateTaskInput)
 		q = q.SetApplications(*in.Applications)
 	}
 	if in.Ticket != nil {
-		q = q.SetTicketURL(in.Ticket.URL).SetTicketConnectionID(in.Ticket.ConnectionID)
+		q = q.SetTicketURL(in.Ticket.URL).SetTicketConnectionID(in.Ticket.ConnectionID).ClearTicketReport()
 	}
 	if in.Rank != nil {
 		q = q.SetRank(*in.Rank)

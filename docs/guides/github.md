@@ -112,11 +112,11 @@ does not track, such as `node_modules`, stays together with its branch.
 
 **Open pull request** pushes the branch to `origin`, without tags and never by force, and opens a pull request with
 `gh`, or updates the one that is open. A new one is ready for review if the agent's self-review passed and nothing was
-implemented after it, otherwise a draft. It works with `git.allowPush` off, because that setting governs what agents and the
-pipeline do unasked. The default branch of `origin` is never pushed this way. If your clone does not know which one
-that is, Kontor asks `origin`, and pushes nothing without an answer. Nothing is pushed either while the branch points to
-a commit of a checked-out submodule that is on no remote. If only `gh` fails, the branch stays pushed and you can try
-again after, for example, `gh auth login`.
+implemented after it, otherwise a draft. It works with `git.allowPush` off, because that setting, like the project's own
+choice, governs what agents and the pipeline do unasked. The default branch of `origin` is never pushed this way. If
+your clone does not know which one that is, Kontor asks `origin`, and pushes nothing without an answer. Nothing is
+pushed either while the branch points to a commit of a checked-out submodule that is on no remote. If only `gh` fails,
+the branch stays pushed and you can try again after, for example, `gh auth login`.
 
 Kontor may not know the target of a branch that existed before the task. For a pull request, let git ask `origin` for
 its default branch; for a merge, name the target yourself. Run it in the project folder:
@@ -162,13 +162,39 @@ The agent gets the end of the failed logs and the comments, works in the same br
 self-review and is pushed to the same pull request. Kontor writes nothing on GitHub and resolves no threads. Each round
 uses tokens like any other run.
 
-This happens only where the pipeline may push: with `git.allowPush` on, or `metadata.allowGitPush=true` on the task.
+This happens only where the pipeline may push: with `git.allowPush` on or *Open automatically* chosen for the
+project, or with `metadata.allowGitPush=true` on the task. A project set to *Only when I click* is left alone.
 It covers pull requests opened or updated by Kontor from 0.4.0 on. To switch it off, turn off **Follow pull requests of
 finished tasks** (`git.followPullRequests`) under Settings › Advanced › Raw keys.
 
 Kontor stops and lists the task under *Needs you* when the checks still fail on a commit the agent has already worked on,
 after five rounds, when the agent cannot go on in the branch, or when it could not read the pull request for an hour.
 **Request changes** starts the count anew. Once the pull request is merged or closed, Kontor no longer looks at it.
+
+### Kontor merges an approved pull request
+
+Kontor can merge a task's pull request on GitHub once its checks are green, so you need not come back for it. This is
+off, for every project. An admin turns it on under Settings › Agents › Projects › *Merge pull requests on GitHub*, by
+choosing how: squash, merge commit or rebase. Turn it on only where you may decide about merges.
+
+Nothing is merged without you. The finished task then offers **Approve merge**, which needs a login or a
+[paired browser](security.md#landing-a-tasks-work). You can approve while the checks still run. The approval covers the
+commit and the target branch you saw, and only if your branch here ends at the same commit. **Withdraw** takes it back.
+
+Kontor looks once a minute and merges with your `gh` login when
+
+- every check has passed or was skipped, at least one exists, and the last one ended at least a minute ago;
+- GitHub itself calls the pull request ready. A missing review or another rule of the repository makes Kontor wait, even
+  if your account could pass over it.
+
+Kontor stops, lists the task under *Needs you* and wants a new approval when the pull request has another commit or
+target, a check fails or is cancelled, somebody of the repository writes a comment or review (an approval without comments does
+not count), the branch conflicts or is behind, the task goes back to its agent, or GitHub refuses. With more than 100
+checks, merge on GitHub.
+
+The merge is in the task's audit log as `merge_pull_request`. Kontor deletes no branch and does not update your
+project folder; run `git pull` there. If the task has a ticket, [its report](configuration.md#reporting-back-to-tickets)
+follows within minutes.
 
 ### If the worktree stayed
 

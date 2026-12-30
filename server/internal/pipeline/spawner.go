@@ -76,7 +76,7 @@ type SpawnAgentOptions struct {
 	// the cwd and must NOT appear here.
 	AdditionalDirs []string
 
-	// AllowGitPush is the global git-push setting ("git.allowPush"). Combined with
+	// AllowGitPush is what applies to the project, see projectAllowsPush. Combined with
 	// the per-task metadata override inside IsGitPushAllowed.
 	AllowGitPush bool
 
@@ -571,15 +571,15 @@ func taskAPIAllow(opts SpawnAgentOptions) []string {
 }
 
 // IsGitPushAllowed reports whether the task may run `git push`: true when the
-// task opts in via metadata["allowGitPush"], or when the global setting
-// (git.allowPush) is enabled.
-func IsGitPushAllowed(t *ent.Task, allowGitPushGlobal bool) bool {
+// task opts in via metadata["allowGitPush"], or when allowGitPush says so: the
+// project's own setting or else the global one, see projectAllowsPush.
+func IsGitPushAllowed(t *ent.Task, allowGitPush bool) bool {
 	if t.Metadata != nil {
 		if v, ok := t.Metadata["allowGitPush"].(bool); ok && v {
 			return true
 		}
 	}
-	return allowGitPushGlobal
+	return allowGitPush
 }
 
 func SpawnStageAgent(opts SpawnAgentOptions) (SpawnResult, error) {

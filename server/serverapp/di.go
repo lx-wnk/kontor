@@ -115,6 +115,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/services"
 	"github.com/lx-wnk/kontor/server/internal/settings"
 	"github.com/lx-wnk/kontor/server/internal/sse"
+	"github.com/lx-wnk/kontor/server/internal/ticketreport"
 	"github.com/lx-wnk/kontor/server/internal/tracker"
 	"github.com/lx-wnk/kontor/server/internal/update"
 	"github.com/lx-wnk/kontor/server/internal/version"
@@ -182,7 +183,9 @@ type ServerComponents struct {
 	Orchestrator *pipeline.PipelineOrchestrator
 	Scheduler    *scheduler.Scheduler
 	Intake       *intake.Service
-	HistImporter *histsvc.Importer
+	// TicketReporter is nil without a place for the tracker accounts.
+	TicketReporter *ticketreport.Reporter
+	HistImporter   *histsvc.Importer
 	// ApiKeyRepo feeds mcp.SweepExpiredKeys in runComponents; nil when no
 	// database is configured, same as HistImporter and Eval above.
 	ApiKeyRepo repo.ApiKeyRepo
@@ -1229,6 +1232,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	}
 
 	var trackerHandler *trackerapi.Handler
+	var ticketReporter *ticketreport.Reporter
 	if pluginSettingsSvc != nil {
 		jira := tracker.JiraConnections{Resources: repo.NewResourceRepo(entClient), Secrets: repo.NewApplicationSecretRepo(entClient, box)}
 		if err := trackerapi.ImportJiraSettings(ctx, pluginSettingsSvc, jira); err != nil {
@@ -1238,6 +1242,10 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		trackerHandler.SetLinks(trackerapi.Links{
 			Tasks: repo.NewTaskRepo(entClient), Audit: repo.NewAuditEventRepo(entClient), Changed: taskHandler.BroadcastTaskUpdate,
 		})
+		ticketReporter = &ticketreport.Reporter{
+			Reports: repo.NewTicketReportRepo(entClient), Projects: repo.NewProjectRepo(entClient), Audit: repo.NewAuditEventRepo(entClient),
+			Writer: trackerHandler.TicketWriter, PullRequest: pipeline.LoadPullRequestState, Changed: taskHandler.BroadcastTaskUpdate,
+		}
 	}
 
 	intakeService, intakeHandler := provideIntake(entClient, box, taskHandler, mailService)
@@ -1408,6 +1416,7 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 		Orchestrator:        orch,
 		Scheduler:           sched,
 		Intake:              intakeService,
+		TicketReporter:      ticketReporter,
 		HistImporter:        histImporter,
 		ApiKeyRepo:          apiKeyRepo,
 		Baseline:            baselineProvider,

@@ -44,6 +44,16 @@ func (o *landingOrchestrator) DiscardTask(_ context.Context, id, head, revision 
 	return o.result, o.err
 }
 
+func (o *landingOrchestrator) ApprovePullRequestMerge(_ context.Context, id string, seen pipeline.MergeRequest) error {
+	o.got = []string{"approve", id, seen.URL, seen.HeadSHA, seen.Base}
+	return o.err
+}
+
+func (o *landingOrchestrator) WithdrawPullRequestMerge(_ context.Context, id string) error {
+	o.got = []string{"withdraw", id}
+	return o.err
+}
+
 func TestLandingRoutes(t *testing.T) {
 	bundle, err := db.Open(":memory:")
 	require.NoError(t, err)
@@ -67,7 +77,7 @@ func TestLandingRoutes(t *testing.T) {
 		return rec.Code, answer
 	}
 	const body = `{"expectedHead":"abc","expectedRevision":"def"}`
-	actions := []string{"merge", "pull-request", "discard"}
+	actions := []string{"merge", "pull-request", "discard", "pull-request/merge-approval"}
 
 	t.Run("done", func(t *testing.T) {
 		at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
@@ -89,6 +99,15 @@ func TestLandingRoutes(t *testing.T) {
 		require.Equal(t, http.StatusOK, code)
 		require.Equal(t, []string{"pull-request", task.ID, "abc"}, orch.got)
 		require.Equal(t, task.ID, answer["id"])
+
+		const approval = "pull-request/merge-approval"
+		code, answer = post(task.ID, approval, `{"approve":true,"url":"https://github.com/o/r/pull/7","headSha":"abc","base":"main"}`)
+		require.Equal(t, http.StatusOK, code)
+		require.Equal(t, []string{"approve", task.ID, "https://github.com/o/r/pull/7", "abc", "main"}, orch.got)
+		require.Equal(t, task.ID, answer["id"])
+		code, _ = post(task.ID, approval, `{"approve":false}`)
+		require.Equal(t, http.StatusOK, code)
+		require.Equal(t, []string{"withdraw", task.ID}, orch.got)
 	})
 	for name, tc := range map[string]struct {
 		err  error

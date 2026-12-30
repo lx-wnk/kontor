@@ -69,6 +69,13 @@ func (h *Handler) followUp(w http.ResponseWriter, r *http.Request) error {
 	return jsonReply(w, http.StatusAccepted, toStageRunResponse(run))
 }
 
+// pullRequestReply is TaskPullRequest in src/features/pipeline/taskWork.ts.
+type pullRequestReply struct {
+	*pipeline.PullRequest
+	// MergeMethod is how the project merges approved pull requests, "" for never.
+	MergeMethod string `json:"mergeMethod"`
+}
+
 // getPullRequest answers GET /api/tasks/{id}/pull-request.
 func (h *Handler) getPullRequest(w http.ResponseWriter, r *http.Request) error {
 	task, err := h.taskForGit(r)
@@ -88,5 +95,9 @@ func (h *Handler) getPullRequest(w http.ResponseWriter, r *http.Request) error {
 			pr.Checks.Failed[i].URL = nil
 		}
 	}
-	return jsonReply(w, http.StatusOK, pr)
+	method, err := h.orchestrator.PullRequestMergeMethod(r.Context(), task)
+	if err != nil {
+		return err
+	}
+	return jsonReply(w, http.StatusOK, pullRequestReply{PullRequest: pr, MergeMethod: method})
 }

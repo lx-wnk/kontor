@@ -26,7 +26,11 @@ import (
 // refuses to finish with unpushed work, and opens (or reuses) a PR. A
 // failed PR creation does not block done: the error lands in pr_error.
 func (o *PipelineOrchestrator) decideFinalizationTransition(ctx context.Context, task *ent.Task, run *ent.StageRun, output map[string]any) StageTransition {
-	if !o.finalizationPushes(task) {
+	pushes, err := o.finalizationPushes(ctx, task)
+	if err != nil {
+		return FailTransition{Reason: fmt.Sprintf("finalization: reading whether the project may push failed: %s", err), Output: output}
+	}
+	if !pushes {
 		return DoneTransition{Output: output}
 	}
 	// The agent has exited; what its start left in the worktree would otherwise read as uncommitted work below.
@@ -85,8 +89,33 @@ func (o *PipelineOrchestrator) passedReview(ctx context.Context, taskID string, 
 	return ent.IsNotFound(err) || (err == nil && !impl.CreatedAt.After(selfRun.CreatedAt))
 }
 
-func (o *PipelineOrchestrator) finalizationPushes(task *ent.Task) bool {
-	return task.WorktreePath != nil && *task.WorktreePath != "" && IsGitPushAllowed(task, o.opts.AllowGitPush)
+func (o *PipelineOrchestrator) finalizationPushes(ctx context.Context, task *ent.Task) (bool, error) {
+	if task.WorktreePath == nil || *task.WorktreePath == "" {
+		return false, nil
+	}
+	return o.pushAllowed(ctx, task)
+}
+
+// projectAllowsPush reports what applies to the tasks of task's project: its own
+// setting, or git.allowPush when it has none.
+func (o *PipelineOrchestrator) projectAllowsPush(ctx context.Context, task *ent.Task) (bool, error) {
+	if o.opts.ProjectPushFn == nil || task.ProjectID == nil {
+		return o.opts.AllowGitPush, nil
+	}
+	own, err := o.opts.ProjectPushFn(ctx, *task.ProjectID)
+	if err != nil {
+		return false, err
+	}
+	if own != nil {
+		return *own, nil
+	}
+	return o.opts.AllowGitPush, nil
+}
+
+// pushAllowed reports whether agents and the pipeline may push task's work unasked.
+func (o *PipelineOrchestrator) pushAllowed(ctx context.Context, task *ent.Task) (bool, error) {
+	allowed, err := o.projectAllowsPush(ctx, task)
+	return IsGitPushAllowed(task, allowed), err
 }
 
 func (o *PipelineOrchestrator) taskTerminatedDuringPush(ctx context.Context, taskID string) bool {

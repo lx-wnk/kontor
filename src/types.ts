@@ -232,7 +232,9 @@ export interface PipelineTask {
   /** Resource ids of the MCP applications its runs may use; set by a paired browser or its routine. */
   applications?: string[] | null
   /** The ticket it works on; connectionId is empty for GitHub. Go: tasks.TicketView. */
-  ticket?: { key: string, url: string, connectionId: string } | null
+  ticket?: { key: string, url: string, connectionId: string, report?: TicketReport | null } | null
+  /** Set while the user wants its pull request merged. */
+  mergeApproval?: MergeApproval | null
   // Distinguishes routine-owned background jobs from pipeline tasks. Jobs are
   // excluded from board/stage groupings but still flow through needs-you.
   kind?: 'pipeline' | 'job'
@@ -377,6 +379,34 @@ export interface NotificationPreference {
   enabled: boolean
 }
 
+/** What Kontor has written into a task's ticket. Hand-kept parity with Go `tickets.Report`. */
+export interface TicketReport {
+  started?: boolean
+  pullRequest?: string
+  merged?: string
+  rejected?: string
+  closed?: boolean
+  waiting?: boolean
+  error?: string
+}
+
+/** The user's yes to merging one state of a pull request. Hand-kept parity with Go `prmerge.Approval`. */
+export interface MergeApproval {
+  url: string
+  headSha: string
+  base: string
+  at: string
+  /** What the merge waits for, or, once stopped, why it needs another approval. */
+  note?: string
+  stopped?: boolean
+}
+
+/** How GitHub merges the approved pull requests of a project's tasks; '' is never. Go: package prmerge. */
+export type PullRequestMerge = '' | 'squash' | 'merge' | 'rebase'
+
+/** What Kontor writes into the tickets of a project's tasks; '' is nothing. Go: package tickets. */
+export type TicketUpdates = '' | 'comments' | 'full'
+
 // Projects, Folders & Spawners
 export interface Project {
   id: string
@@ -389,6 +419,10 @@ export interface Project {
   checkCommand?: string | null
   startCommand?: string | null
   vaultFolder?: string | null
+  ticketUpdates?: TicketUpdates
+  prMerge?: PullRequestMerge
+  /** Overrides the setting git.allowPush; absent: the project follows it. */
+  allowPush?: boolean | null
   folderCount?: number
   folders?: ProjectFolder[]
   createdAt: string
