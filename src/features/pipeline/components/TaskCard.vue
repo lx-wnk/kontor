@@ -265,7 +265,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
         :href="task.ticket.url"
         target="_blank"
         rel="noopener noreferrer"
-        class="relative z-10"
+        class="relative z-10 inline-flex min-h-6 items-center"
         :aria-label="`Open ticket ${task.ticket.key}`"
         data-testid="task-card-ticket"
         @click.stop
@@ -279,7 +279,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
         :href="task.draftPrUrl"
         target="_blank"
         rel="noopener"
-        class="relative z-10"
+        class="relative z-10 inline-flex min-h-6 items-center"
         @click.stop
       >
         <AppChip tone="success" mono>

@@ -35,9 +35,9 @@ const onCancelActionOptions: Array<{ value: 'cancel' | 'start' | 'on_hold', labe
 <template>
   <section v-if="task" class="p-5 flex flex-col gap-4">
     <div>
-      <h4 class="text-[0.6875rem] font-semibold uppercase tracking-[0.5px] text-fg-mute mb-2">
+      <h3 class="text-[0.6875rem] font-semibold uppercase tracking-[0.5px] text-fg-mute mb-2">
         Dependencies
-      </h4>
+      </h3>
 
       <div v-if="dependencies.length > 0" class="mb-2.5">
         <p class="text-[0.6875rem] text-fg-mute font-semibold uppercase tracking-[0.3px] mb-1">

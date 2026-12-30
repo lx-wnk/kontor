@@ -181,9 +181,9 @@ const spawnerAssignOptions = computed(() => [
     </dl>
 
     <section class="border-t border-line pt-3 flex flex-col gap-2.5">
-      <h4 class="text-[0.6875rem] font-semibold uppercase tracking-[0.5px] text-fg-mute">
+      <h3 class="text-[0.6875rem] font-semibold uppercase tracking-[0.5px] text-fg-mute">
         Project &amp; Spawner
-      </h4>
+      </h3>
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label class="k-field__label block mb-1" :for="`task-modal-project-${task.id}`">

@@ -59,7 +59,10 @@ useIntervalFn(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col">
+  <div class="relative flex h-full min-h-0 flex-col">
+    <p v-if="!ready && !failure" role="status" class="absolute inset-0 m-0 grid place-items-center text-[0.75rem] text-fg-mute">
+      Loading…
+    </p>
     <iframe
       ref="frame"
       :src="`/api/own-tiles/${tile}/versions/${version}/frame`"

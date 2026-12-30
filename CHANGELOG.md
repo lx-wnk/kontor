@@ -18,6 +18,10 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **A start without own code.** If a page with own tiles or plugin add-ons hangs or crashes at its start, Kontor starts without them the next time and says so. `?safe` at the end of the address does the same at any time, and `kontor settings set workspace.ownTiles false` turns all own tiles off.
 - The MCP tools `get_own_tile` and `build_own_tile`, the routes under `/api/own-tiles` and the setting `workspace.ownTiles`.
 
+### Fixed
+
+- **Ticket and pull request links on a task card are easier to hit.** They were smaller than the 24 px a pointer needs.
+
 ## [0.7.0] - unreleased
 
 ### Added

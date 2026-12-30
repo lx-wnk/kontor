@@ -15,6 +15,7 @@ import PageLoadError from './components/shell/PageLoadError.vue'
 import SkeletonCard from './components/shell/SkeletonCard.vue'
 import SpotlightSearch from './components/SpotlightSearch.vue'
 import ToastHost from './components/ToastHost.vue'
+import AppButton from './components/ui/AppButton.vue'
 import AppIcon from './components/ui/AppIcon.vue'
 import AppModal from './components/ui/AppModal.vue'
 import AppModalHeader from './components/ui/AppModalHeader.vue'
@@ -619,12 +620,12 @@ onMounted(() => usageComposable.start())
           <p class="m-0">
             Kontor started without your own tiles and plugin add-ons{{ safeStart === 'stuck' ? ', because the last start with them did not finish' : '' }}.
           </p>
-          <button type="button" class="rounded-md border border-line-strong px-2.5 py-1" @click="leaveSafeStart">
+          <AppButton size="sm" @click="leaveSafeStart">
             Start with them
-          </button>
-          <button type="button" class="rounded-md border border-line-strong px-2.5 py-1" @click="settings = { section: 'ownTiles' }">
+          </AppButton>
+          <AppButton size="sm" @click="settings = { section: 'ownTiles' }">
             Own tiles
-          </button>
+          </AppButton>
         </div>
         <NeedsYouQueue v-if="needsYouPlace.strip" variant="strip" :kinds="needsYouPlace.kinds" class="mb-3" :class="{ 'max-w-[1200px] mx-auto w-full': CENTRED_VIEWS.includes(activeView) }" />
         <div v-if="isLoading && activeView === 'fleet'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
