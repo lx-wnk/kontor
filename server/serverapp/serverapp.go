@@ -111,6 +111,12 @@ func runComponents(runCtx context.Context, cancel context.CancelFunc, comps *Ser
 		})
 	}
 
+	if comps.Intake != nil {
+		g.Go(func() error {
+			return comps.Intake.Run(gCtx)
+		})
+	}
+
 	if comps.HistImporter != nil {
 		g.Go(func() error {
 			comps.HistImporter.RunScheduled(gCtx, time.Duration(comps.Settings.Int("cost.scanIntervalMs"))*time.Millisecond)

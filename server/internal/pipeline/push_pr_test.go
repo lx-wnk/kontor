@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -511,4 +512,16 @@ func TestApplyDone_RefusesTerminalTask(t *testing.T) {
 	updated, err := taskRepo.GetByID(ctx, task.ID)
 	require.NoError(t, err)
 	require.Equal(t, "cancelled", updated.CurrentStage)
+}
+
+func TestBuildPRBody_KeepsTheTextOfAMailOut(t *testing.T) {
+	own, mail := "Do it.", "Kontor made this task by itself from a mail in work.\n\nprivate"
+	task := &ent.Task{Title: "add foo", Description: &own}
+	if body := pipeline.BuildPRBodyForTest(task, nil, nil, false); !strings.Contains(body, own) {
+		t.Errorf("the user's own description is missing:\n%s", body)
+	}
+	task.Description = &mail
+	if body := pipeline.BuildPRBodyForTest(task, nil, nil, false); strings.Contains(body, "private") || !strings.Contains(body, "add foo") {
+		t.Errorf("mail text in the pull request:\n%s", body)
+	}
 }
