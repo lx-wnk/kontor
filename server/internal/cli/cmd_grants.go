@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/user"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/capability"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 )
 
 func newGrantsCmd() *cobra.Command {
@@ -39,10 +41,9 @@ func newGrantsCmd() *cobra.Command {
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "granted %s: capability=%s mode=%s scope=%s pattern=%s\n",
 				g.ID, g.CapabilityName, g.Mode, scopeString(g.ContextKind, g.ContextRef), patternOrWildcard(g.Pattern))
-			// Grants have exactly one production reader (memory.Authorize); spawn
-			// builds its allow-list from task_permissions and hook runs its own
-			// matcher, so neither ever queries this table.
-			if c, err := s.caps.Get(ctx, g.CapabilityName); err == nil && !isServerEnforceable(c) {
+			// Two readers query stored grants, see grantEnforcement. For a built-in
+			// tool, spawn uses task_permissions and hook runs its own matcher.
+			if c, err := s.caps.Get(ctx, g.CapabilityName); err == nil && grantEnforcement(c) == enforcementNone {
 				fmt.Fprintf(cmd.ErrOrStderr(), "warning: no enforcement point reads stored grants for capability %q today — the spawn point builds its allow-list from task_permissions, and the hook point runs its own matcher; the grant is recorded and will apply once a reader exists\n", g.CapabilityName)
 			}
 			return nil
@@ -248,28 +249,29 @@ func printGrantsTable(rows []*ent.Grant, enforcement map[string]string) {
 	w.Flush()
 }
 
-// isServerEnforceable reports whether c is read by the one production
-// enforcement point that queries stored grants (internal/memory.Authorize).
-func isServerEnforceable(c *ent.Capability) bool {
-	for _, e := range c.EnforceableBy {
-		if e == capability.EnforcerServer {
-			return true
-		}
+const enforcementNone = "none"
+
+// grantEnforcement names the enforcement point that reads c's stored grants:
+// the server (memory.Gate.Authorize), or spawn for a tool of an MCP application
+// (mcpapps.Resolver). Built-in tools name spawn in EnforceableBy too, but their
+// allow-list comes from task_permissions, so their grants are read by none.
+func grantEnforcement(c *ent.Capability) string {
+	if slices.Contains(c.EnforceableBy, capability.EnforcerServer) {
+		return capability.EnforcerServer
 	}
-	return false
+	if mcpapps.IsApplicationTool(c.Name) {
+		return capability.EnforcerSpawn
+	}
+	return enforcementNone
 }
 
-// enforcementByCapability maps a capability name to "server" or "none" for
+// enforcementByCapability maps a capability name to its grantEnforcement for
 // the list table's ENFORCEMENT column, built once from the whole catalogue
 // rather than queried per row.
 func enforcementByCapability(caps []*ent.Capability) map[string]string {
 	m := make(map[string]string, len(caps))
 	for _, c := range caps {
-		if isServerEnforceable(c) {
-			m[c.Name] = capability.EnforcerServer
-		} else {
-			m[c.Name] = "none"
-		}
+		m[c.Name] = grantEnforcement(c)
 	}
 	return m
 }

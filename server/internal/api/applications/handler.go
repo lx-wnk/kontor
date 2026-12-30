@@ -23,6 +23,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
+	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/validation"
 )
@@ -262,6 +263,10 @@ func (h *Handler) patch(w http.ResponseWriter, r *http.Request) error {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "invalid JSON body")
+	}
+	// Every run would get it, an agent's own included.
+	if body.AttachAll != nil && *body.AttachAll && !app.AttachAll && !pairing.Confirmed(r.Context()) {
+		return apierr.NewAppError(http.StatusUnauthorized, pairing.Unpaired)
 	}
 	allowedSpawners := app.AllowedSpawners
 	if body.AllowedSpawners != nil {
