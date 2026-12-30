@@ -125,7 +125,7 @@ func (h *Handler) UpdateFolder(w http.ResponseWriter, r *http.Request) error {
 	if body.Path != nil && !ValidateAbsolutePath(*body.Path) {
 		return apierr.NewAppError(http.StatusBadRequest, "path must be absolute and contain no '..' segment")
 	}
-	label, clearLabel, err := parseNullableString(body.Label)
+	label, clearLabel, err := parseNullable[string](body.Label)
 	if err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "label must be a string or null")
 	}

@@ -141,6 +141,18 @@ describe('project editor', () => {
     }
   })
 
+  it('lets a project override whether pull requests open on their own, and follow the setting again', async () => {
+    const w = await edit()
+    const select = w.findAllComponents({ name: 'AppSelect' }).find(s => s.props('id') === 'proj-allow-push')!
+    expect(select.props('modelValue')).toBe('')
+    for (const [picked, sent] of [['false', false], ['true', true], ['', null]] as const) {
+      select.vm.$emit('update:modelValue', picked)
+      await flushPromises()
+      await save(w)
+      expect(vi.mocked(updateProject).mock.lastCall).toEqual(['p1', { allowPush: sent }])
+    }
+  })
+
   it('adds, removes and re-defaults folders in one save; one it has already is not added twice', async () => {
     const w = await edit('web', 'folders')
     await w.get('[data-testid="choose"]').trigger('click')

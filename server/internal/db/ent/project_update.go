@@ -157,6 +157,26 @@ func (_u *ProjectUpdate) ClearCheckCommand() *ProjectUpdate {
 	return _u
 }
 
+// SetAllowPush sets the "allow_push" field.
+func (_u *ProjectUpdate) SetAllowPush(v bool) *ProjectUpdate {
+	_u.mutation.SetAllowPush(v)
+	return _u
+}
+
+// SetNillableAllowPush sets the "allow_push" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillableAllowPush(v *bool) *ProjectUpdate {
+	if v != nil {
+		_u.SetAllowPush(*v)
+	}
+	return _u
+}
+
+// ClearAllowPush clears the value of the "allow_push" field.
+func (_u *ProjectUpdate) ClearAllowPush() *ProjectUpdate {
+	_u.mutation.ClearAllowPush()
+	return _u
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (_u *ProjectUpdate) SetVaultFolder(v string) *ProjectUpdate {
 	_u.mutation.SetVaultFolder(v)
@@ -324,6 +344,12 @@ func (_u *ProjectUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.CheckCommandCleared() {
 		_spec.ClearField(project.FieldCheckCommand, field.TypeString)
+	}
+	if value, ok := _u.mutation.AllowPush(); ok {
+		_spec.SetField(project.FieldAllowPush, field.TypeBool, value)
+	}
+	if _u.mutation.AllowPushCleared() {
+		_spec.ClearField(project.FieldAllowPush, field.TypeBool)
 	}
 	if value, ok := _u.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)
@@ -533,6 +559,26 @@ func (_u *ProjectUpdateOne) ClearCheckCommand() *ProjectUpdateOne {
 	return _u
 }
 
+// SetAllowPush sets the "allow_push" field.
+func (_u *ProjectUpdateOne) SetAllowPush(v bool) *ProjectUpdateOne {
+	_u.mutation.SetAllowPush(v)
+	return _u
+}
+
+// SetNillableAllowPush sets the "allow_push" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillableAllowPush(v *bool) *ProjectUpdateOne {
+	if v != nil {
+		_u.SetAllowPush(*v)
+	}
+	return _u
+}
+
+// ClearAllowPush clears the value of the "allow_push" field.
+func (_u *ProjectUpdateOne) ClearAllowPush() *ProjectUpdateOne {
+	_u.mutation.ClearAllowPush()
+	return _u
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (_u *ProjectUpdateOne) SetVaultFolder(v string) *ProjectUpdateOne {
 	_u.mutation.SetVaultFolder(v)
@@ -730,6 +776,12 @@ func (_u *ProjectUpdateOne) sqlSave(ctx context.Context) (_node *Project, err er
 	}
 	if _u.mutation.CheckCommandCleared() {
 		_spec.ClearField(project.FieldCheckCommand, field.TypeString)
+	}
+	if value, ok := _u.mutation.AllowPush(); ok {
+		_spec.SetField(project.FieldAllowPush, field.TypeBool, value)
+	}
+	if _u.mutation.AllowPushCleared() {
+		_spec.ClearField(project.FieldAllowPush, field.TypeBool)
 	}
 	if value, ok := _u.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)

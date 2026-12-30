@@ -117,6 +117,8 @@ on which door the caller used. Set them in the UI under **Settings â†’ Agents â†
 themselves: the text is deliberately never put on the wire, because those strings routinely carry
 registry tokens and `tasks:read` is enough to call `list_projects`.
 
+No MCP tool sets `allowPush`, which decides whether a project's tasks push and open pull requests on their own.
+
 A successful `create_project` publishes a `project_created` event on the `projects` topic of
 `/api/stream` (and on `/api/projects/stream`), the same channel `POST /api/projects` uses, so the dashboard picks the new project up without a reload.
 

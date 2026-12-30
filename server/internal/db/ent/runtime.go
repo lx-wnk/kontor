@@ -640,15 +640,15 @@ func init() {
 	projectFields := schema.Project{}.Fields()
 	_ = projectFields
 	// projectDescTicketUpdates is the schema descriptor for ticket_updates field.
-	projectDescTicketUpdates := projectFields[9].Descriptor()
+	projectDescTicketUpdates := projectFields[10].Descriptor()
 	// project.DefaultTicketUpdates holds the default value on creation for the ticket_updates field.
 	project.DefaultTicketUpdates = projectDescTicketUpdates.Default.(string)
 	// projectDescCreatedAt is the schema descriptor for created_at field.
-	projectDescCreatedAt := projectFields[10].Descriptor()
+	projectDescCreatedAt := projectFields[11].Descriptor()
 	// project.DefaultCreatedAt holds the default value on creation for the created_at field.
 	project.DefaultCreatedAt = projectDescCreatedAt.Default.(func() time.Time)
 	// projectDescUpdatedAt is the schema descriptor for updated_at field.
-	projectDescUpdatedAt := projectFields[11].Descriptor()
+	projectDescUpdatedAt := projectFields[12].Descriptor()
 	// project.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	project.DefaultUpdatedAt = projectDescUpdatedAt.Default.(func() time.Time)
 	// project.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

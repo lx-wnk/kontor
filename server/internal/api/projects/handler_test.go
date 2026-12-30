@@ -164,6 +164,39 @@ func TestTicketUpdates_OnlyAdminAndKnownModes(t *testing.T) {
 	}
 }
 
+func TestAllowPush(t *testing.T) {
+	h := newTestHandler(t, false)
+	id := seedProject(t, h)
+	patch := func(body string, admin bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("PATCH", "/api/projects/"+id, bytes.NewBufferString(body))
+		req.Header.Set("Content-Type", "application/json")
+		rr := httptest.NewRecorder()
+		authedRouter(h).ServeHTTP(rr, withJWT(t, req, admin))
+		return rr
+	}
+	for _, step := range []struct {
+		body  string
+		admin bool
+		code  int
+		view  string
+	}{
+		{`{"allowPush":true}`, false, http.StatusForbidden, ""},
+		{`{"allowPush":null}`, false, http.StatusForbidden, ""},
+		{`{"allowPush":"true"}`, true, http.StatusBadRequest, ""},
+		{`{"allowPush":false}`, true, http.StatusOK, `"allowPush":false`},
+		{`{"name":"Other"}`, false, http.StatusOK, `"allowPush":false`},
+		{`{"allowPush":true}`, true, http.StatusOK, `"allowPush":true`},
+	} {
+		rr := patch(step.body, step.admin)
+		if rr.Code != step.code || !strings.Contains(rr.Body.String(), step.view) {
+			t.Fatalf("%s admin=%v: got %d, body=%s", step.body, step.admin, rr.Code, rr.Body.String())
+		}
+	}
+	if rr := patch(`{"allowPush":null}`, true); rr.Code != http.StatusOK || strings.Contains(rr.Body.String(), "allowPush") {
+		t.Fatalf("null must clear it: got %d, body=%s", rr.Code, rr.Body.String())
+	}
+}
+
 // stripSSEFrame strips the "data: " prefix and "\n\n" suffix added by Broadcaster.
 func stripSSEFrame(raw []byte) []byte {
 	raw = bytes.TrimPrefix(raw, []byte("data: "))

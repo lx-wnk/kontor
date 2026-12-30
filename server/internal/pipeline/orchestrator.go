@@ -862,9 +862,16 @@ func (o *PipelineOrchestrator) finalizeCompletedAsyncRuns(ctx context.Context, a
 		}
 
 		if result.Kind == "completed" {
-			if fresh.Stage == "finalization" && o.finalizationPushes(task) {
-				o.startFinalizationPush(ctx, task, fresh, result.Output)
-				continue
+			if fresh.Stage == "finalization" {
+				pushes, err := o.finalizationPushes(ctx, task)
+				if err != nil {
+					slog.Error("orchestrator: reading whether the project may push failed, trying again", "taskID", task.ID, "err", err)
+					continue
+				}
+				if pushes {
+					o.startFinalizationPush(ctx, task, fresh, result.Output)
+					continue
+				}
 			}
 			transition := o.decideCompletedTransition(ctx, task, fresh, result.Output)
 			if checksWork(fresh, transition) {

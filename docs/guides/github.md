@@ -112,11 +112,11 @@ does not track, such as `node_modules`, stays together with its branch.
 
 **Open pull request** pushes the branch to `origin`, without tags and never by force, and opens a pull request with
 `gh`, or updates the one that is open. A new one is ready for review if the agent's self-review passed and nothing was
-implemented after it, otherwise a draft. It works with `git.allowPush` off, because that setting governs what agents and the
-pipeline do unasked. The default branch of `origin` is never pushed this way. If your clone does not know which one
-that is, Kontor asks `origin`, and pushes nothing without an answer. Nothing is pushed either while the branch points to
-a commit of a checked-out submodule that is on no remote. If only `gh` fails, the branch stays pushed and you can try
-again after, for example, `gh auth login`.
+implemented after it, otherwise a draft. It works with `git.allowPush` off, because that setting, like the project's own
+choice, governs what agents and the pipeline do unasked. The default branch of `origin` is never pushed this way. If
+your clone does not know which one that is, Kontor asks `origin`, and pushes nothing without an answer. Nothing is
+pushed either while the branch points to a commit of a checked-out submodule that is on no remote. If only `gh` fails,
+the branch stays pushed and you can try again after, for example, `gh auth login`.
 
 Kontor may not know the target of a branch that existed before the task. For a pull request, let git ask `origin` for
 its default branch; for a merge, name the target yourself. Run it in the project folder:
@@ -162,7 +162,8 @@ The agent gets the end of the failed logs and the comments, works in the same br
 self-review and is pushed to the same pull request. Kontor writes nothing on GitHub and resolves no threads. Each round
 uses tokens like any other run.
 
-This happens only where the pipeline may push: with `git.allowPush` on, or `metadata.allowGitPush=true` on the task.
+This happens only where the pipeline may push: with `git.allowPush` on or *Open automatically* chosen for the
+project, or with `metadata.allowGitPush=true` on the task. A project set to *Only when I click* is left alone.
 It covers pull requests opened or updated by Kontor from 0.4.0 on. To switch it off, turn off **Follow pull requests of
 finished tasks** (`git.followPullRequests`) under Settings › Advanced › Raw keys.
 

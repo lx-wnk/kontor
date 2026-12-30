@@ -54,6 +54,11 @@ const TICKET_UPDATE_OPTIONS: { value: TicketUpdates, label: string }[] = [
   { value: 'comments', label: 'Comment the pull request and the merge' },
   { value: 'full', label: 'Comment, and change the status' },
 ]
+const ALLOW_PUSH_OPTIONS = [
+  { value: '', label: 'Follow the setting git.allowPush' },
+  { value: 'true', label: 'Open automatically' },
+  { value: 'false', label: 'Only when I click' },
+]
 
 async function load() {
   const kept = projectDrafts[props.project.id]
@@ -79,6 +84,7 @@ async function load() {
         checkCommand: p.checkCommand ?? '',
         vaultFolder: p.vaultFolder ?? '',
         ticketUpdates: p.ticketUpdates ?? '',
+        allowPush: p.allowPush == null ? '' : p.allowPush ? 'true' : 'false',
       },
       folders: folders.map(f => ({ id: f.id, path: f.path, label: f.label ?? '', isDefault: f.isDefault })),
       stages: { stageModels: pipeline.config.value.stageModels, stageSpawners: pipeline.config.value.stageSpawners },
@@ -132,19 +138,21 @@ function removeFolder(folder: DraftFolder) {
 
 // Each step moves what it stored into `saved`, so after a failure only the rest is still unsaved.
 async function saveForm(d: ProjectDraft, s: ProjectDraft) {
-  const { name, slug, ...optional } = d.form
+  const { name, slug, allowPush, ...optional } = d.form
   const changes: Parameters<typeof updateProject>[1] = {}
   if (name.trim() !== s.form.name)
     changes.name = name.trim()
   if (slug.trim() !== s.form.slug)
     changes.slug = slug.trim()
+  if (allowPush !== s.form.allowPush)
+    changes.allowPush = allowPush === '' ? null : allowPush === 'true'
   for (const key of Object.keys(optional) as (keyof typeof optional)[]) {
     if (optional[key].trim() !== s.form[key])
       changes[key] = optional[key].trim() || null
   }
   if (Object.keys(changes).length > 0)
     await updateProject(props.project.id, changes)
-  for (const key of Object.keys(d.form) as (keyof typeof d.form)[])
+  for (const key of ['name', 'slug', ...Object.keys(optional)] as ('name' | 'slug' | keyof typeof optional)[])
     d.form[key] = d.form[key].trim()
   s.form = clone(d.form)
 }
@@ -293,6 +301,11 @@ onMounted(load)
             <label class="k-field__label" for="proj-tickets">Tickets</label>
             <AppSelect id="proj-tickets" v-model="draft.form.ticketUpdates" :options="TICKET_UPDATE_OPTIONS" class="w-full" />
             <span class="k-field__hint">What Kontor writes into the Jira ticket or GitHub issue a task is linked to, for work that starts from now on. With the status, a ticket is in progress once the work begins and finished after the merge, when no other task for it is open.</span>
+          </div>
+          <div class="k-field">
+            <label class="k-field__label" for="proj-allow-push">Pull request of a finished task</label>
+            <AppSelect id="proj-allow-push" v-model="draft.form.allowPush" :options="ALLOW_PUSH_OPTIONS" class="w-full" />
+            <span class="k-field__hint">Automatically: Kontor pushes the branch and opens the pull request when a task finishes, and the project's agents may run git push. It does not merge.</span>
           </div>
           <div class="k-field">
             <label class="k-field__label" for="proj-vault-folder">Vault folder</label>

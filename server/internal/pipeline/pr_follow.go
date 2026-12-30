@@ -109,10 +109,14 @@ func (o *PipelineOrchestrator) followPullRequests(ctx context.Context) {
 		if !ok || taskwork.LandingOf(task) != nil || ctx.Err() != nil {
 			continue
 		}
-		if !on || !IsGitPushAllowed(task, o.opts.AllowGitPush) {
-			err = o.setPRStopped(ctx, task.ID, follow, "")
-		} else {
+		var may bool
+		may, err = o.pushAllowed(ctx, task)
+		switch {
+		case err != nil:
+		case on && may:
 			err = o.followPullRequest(ctx, task, follow)
+		default:
+			err = o.setPRStopped(ctx, task.ID, follow, "")
 		}
 		if err == nil {
 			delete(o.prReadFailures, task.ID)

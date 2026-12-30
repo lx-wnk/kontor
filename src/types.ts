@@ -397,6 +397,8 @@ export interface Project {
   checkCommand?: string | null
   vaultFolder?: string | null
   ticketUpdates?: TicketUpdates
+  /** Overrides the setting git.allowPush; absent: the project follows it. */
+  allowPush?: boolean | null
   folderCount?: number
   folders?: ProjectFolder[]
   createdAt: string
