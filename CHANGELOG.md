@@ -10,6 +10,8 @@ its section of this file: `scripts/release-prepare.sh VERSION` turns `[Unrelease
 into that section, and the release workflow refuses a tag that has none. A release
 candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
+## [0.5.0] - unreleased
+
 ## [Unreleased]
 
 **Before you update from 0.3.0 or an earlier release candidate:** schedules that ran once and then stayed silent start running again and use tokens, so disable the ones you no longer want. Budgets you set now really stop a task. If you copied `.env.dist` to `.env`, Kontor switches to the database in your home directory; the log names the old one. *Needs you* lists old failed and held tasks once. Costs and token figures drop, because they were counted too high.
