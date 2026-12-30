@@ -14,6 +14,7 @@ type share struct {
 	at       time.Time
 	amount   float64
 	unpriced bool // the model has no known price, so amount is 0
+	copied   bool // repeats the original of a forked session and is never booked
 }
 
 // costMark is a cost-state line: the totals Claude reported so far. The line has
@@ -68,23 +69,38 @@ func spans(shares []share, marks []costMark, complete bool) [][]share {
 // the shares in between in proportion to their estimates: a day then holds what
 // Claude reported while it ran, and a later total never changes it. Shares after
 // the final mark stay estimates.
+//
+// The first total of a fork may or may not include its original (--fork-session
+// goes on counting, /branch starts at 0), so growth over copied shares counts only
+// up to the estimate of the others.
 func settle(spans [][]share, marks []costMark, total func(*costState) float64, book func(at time.Time, amount float64)) {
 	var last float64
 	for i, m := range marks {
 		span := spans[i]
 		var sum float64
+		copied := false
 		for _, s := range span {
-			sum += s.amount
+			if s.copied {
+				copied = true
+			} else {
+				sum += s.amount
+			}
 		}
 		growth := total(m.state) - last
 		if growth < 0 { // the counter started again
 			growth = total(m.state)
 		}
 		last = total(m.state)
+		if copied {
+			growth = min(growth, sum)
+		}
 		if len(span) == 0 && growth != 0 {
 			book(m.at, growth)
 		}
 		for _, s := range span {
+			if s.copied {
+				continue
+			}
 			if sum > 0 {
 				book(s.at, growth*s.amount/sum)
 			} else {
@@ -93,28 +109,32 @@ func settle(spans [][]share, marks []costMark, total func(*costState) float64, b
 		}
 	}
 	for _, s := range spans[len(marks)] {
-		book(s.at, s.amount)
+		if !s.copied {
+			book(s.at, s.amount)
+		}
 	}
 }
 
 // markUnknown flags the days whose cost is incomplete. Claude's flag stays set
 // once a model without a price was used, so the unpriced responses name the days;
 // where there is none (only Claude lacks the price), the span in which the flag
-// came up does.
+// came up does. Where a fork repeats its original, only the estimate counts and so
+// only unpriced responses do.
 func (b *dayBook) markUnknown(spans [][]share, marks []costMark) {
 	flagged := false
 	for i, span := range spans {
 		cameUp := false
+		copied := slices.ContainsFunc(span, func(s share) bool { return s.copied })
 		if i < len(marks) {
-			cameUp = marks[i].state.UnknownModelCost && !flagged
+			cameUp = marks[i].state.UnknownModelCost && !flagged && !copied
 			flagged = marks[i].state.UnknownModelCost
-			if !flagged {
+			if !flagged && !copied {
 				continue // Claude knew every price
 			}
 		}
 		named := slices.ContainsFunc(span, func(s share) bool { return s.unpriced })
 		for _, s := range span {
-			if s.unpriced || cameUp && !named {
+			if !s.copied && (s.unpriced || cameUp && !named) {
 				b.day(s.at).CostUnknownModel = true
 			}
 		}
@@ -131,22 +151,36 @@ func costDays(stats sessionStats, fallback time.Time) []repo.AgentCostDay {
 	complete := !stats.CostStateStale
 	responses := stats.responses.All()
 	costs := make([]share, 0, len(responses))
+	var lastCopied time.Time
 	for _, r := range responses {
+		if stats.copied[r.ID] {
+			if r.At.After(lastCopied) {
+				lastCopied = r.At
+			}
+			costs = append(costs, share{at: r.At, copied: true})
+			continue
+		}
 		d := b.day(r.At)
 		d.InputTokens += r.Usage.InputTokens
 		d.OutputTokens += r.Usage.OutputTokens
 		d.CacheReadTokens += r.Usage.CacheReadTokens
 		d.CacheCreationTokens += r.Usage.CacheCreationTokens
-		costs = append(costs, share{r.At, r.Cost.Total, r.Cost.Unknown})
+		costs = append(costs, share{at: r.At, amount: r.Cost.Total, unpriced: r.Cost.Unknown})
 	}
 	costSpans := spans(costs, stats.marks, complete)
 	settle(costSpans, stats.marks, func(c *costState) float64 { return c.TotalCostUSD },
 		func(at time.Time, usd float64) { b.day(at).CostUSD += usd })
 	b.markUnknown(costSpans, stats.marks)
+	for i := range stats.ticks {
+		stats.ticks[i].copied = !stats.ticks[i].at.After(lastCopied)
+	}
 	ms := make(map[string]float64)
 	settle(spans(stats.ticks, stats.marks, complete), stats.marks, func(c *costState) float64 { return float64(c.APIDurationMs + c.ToolDurationMs) },
 		func(at time.Time, amount float64) { ms[b.day(at).Day] += amount })
 
+	if len(b.days) == 0 {
+		b.day(fallback) // a fork without a response of its own still is a session
+	}
 	days := make([]repo.AgentCostDay, 0, len(b.days))
 	for _, d := range b.days {
 		days = append(days, *d)
