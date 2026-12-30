@@ -122,7 +122,8 @@ has a backlog run). `actor` is `user` for a key a person created and
 `moduleId`. A rejection adds `rejectCount`, `requeued` and, when starting the next plan round
 failed, `requeueError`. `reject_plan` answers `status: "requeued"` when a new plan round started and
 `status: "rejected"` when the feedback was stored without one (iteration cap reached, or the
-orchestrator declined); both carry `requeued`. The same decisions made in the dashboard record `source: "ui"`,
+orchestrator declined); both carry `requeued`. `approve_spec` works only while the task is in the
+backlog; a second approval is an error and changes nothing. The same decisions made in the dashboard record `source: "ui"`,
 `actor: "user"` and the user's id.
 
 Each tool checks its required scope at call time and returns an MCP error if the token's scope is insufficient.
@@ -224,7 +225,7 @@ The `imap-mcp-server` preset denies agents every tool that sends. An agent write
 - Kontor reads the draft again right before sending. If it changed after you read it, nothing is sent and the agent is told.
 - *The mail could not be sent: send: …* means the mail server gave no clear answer. Look into the mailbox before you have it sent again.
 - **From** is the sender in the draft. `imap-mcp-server` always sends from the account's own address, which it also writes into the drafts it saves; a draft made in another mail program can name a different sender than the one the mail goes out with.
-- `imap-mcp-server` 2.0.0 drops **Bcc** when it saves a draft, so such a mail goes out without it. A **default Bcc** set on the account is added by that server while sending and does not appear in the approval.
+- `imap-mcp-server` 2.0.0 drops **Bcc** when it saves a draft, so such a mail goes out without it. A **default Bcc** set on the account is added by that server while sending; the approval shows it as *Bcc set on the account*. Kontor reads it from the server's `~/.imap-mcp/accounts.json`. If that file cannot be read or does not hold the account, the request is refused.
 - It sends only over TLS. Drafts with attachments are refused, and a reply goes out as a new mail.
 
 ### Secrets
