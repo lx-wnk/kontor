@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, shallowRef, watch } from 'vue'
 import { errorMessage } from '@/utils/errorMessage'
 
 export interface SettingView {
@@ -14,10 +14,18 @@ export interface SettingView {
 // Bumped on every saved setting so views that read settings elsewhere can refetch.
 export const savedCount = ref(0)
 
+// A setting changed outside this window's own saves, so lists that are open show it.
+export const changedElsewhere = shallowRef<Pick<SettingView, 'key' | 'value'> | null>(null)
+
 export function useSettings() {
   const items = ref<SettingView[]>([])
   const loading = ref(true)
   const error = ref<string | null>(null)
+
+  function patchItem(key: string, value: string) {
+    items.value = items.value.map(i => (i.key === key ? { ...i, value } : i))
+  }
+  watch(changedElsewhere, c => c && patchItem(c.key, c.value))
 
   async function refetch() {
     loading.value = true
@@ -48,7 +56,7 @@ export function useSettings() {
       throw new Error(body.error || `HTTP ${res.status}`)
     }
     const saved = await res.json() as { key: string, value: string, applied: 'live' | 'restart' }
-    items.value = items.value.map(i => (i.key === saved.key ? { ...i, value: saved.value } : i))
+    patchItem(saved.key, saved.value)
     savedCount.value++
     return saved.applied
   }

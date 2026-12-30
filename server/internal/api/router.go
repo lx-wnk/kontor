@@ -400,6 +400,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 		if deps.SettingsHandler != nil {
 			deps.SettingsHandler.MountRead(r)
 			deps.SettingsHandler.MountWrite(r)
+			streamTopics = append(streamTopics, deps.SettingsHandler.Topic())
 		}
 
 		if deps.OnboardingHandler != nil {

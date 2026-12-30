@@ -117,6 +117,8 @@ These keys live in the database `app_setting` table — the single source of tru
 | `claude.configDir` | string (absolute path) | — | restart |
 | `onboarding.completed` | bool | `false` | live |
 | `workspace.layout` | string (JSON) | — | live |
+| `appearance.mode` | enum (`dark`, `light`, `system`, empty) | — (each browser's own) | live |
+| `appearance.palette` | enum (`kontor`, `graphite`, `forest`, `plum`, empty) | — (each browser's own) | live |
 | `obsidian.baseURL`, `obsidian.vaultRoot` | string | — | live |
 | `obsidian.apiKey` | secret | — | live |
 | `obsidian.tlsMode` | enum (`verify`, `pinned`, `insecure-loopback`) | `verify` | live |
@@ -194,6 +196,23 @@ kontor plugins disable my-auth-plugin
 ```
 
 Lifecycle hooks (activate/deactivate) are **not** run by the CLI — it is a recovery tool, not the normal activate path. `enable` only flips the DB flag; the plugin's full start sequence runs on the next server start.
+
+### Changes by the Kontor session
+
+The Kontor session can change these settings when you ask it to, and no others:
+
+- `workspace.layout`: your pages and their tiles, including the Ops board
+- `appearance.mode` and `appearance.palette`
+- `notify.needsYou`, `notify.taskFailed` and `notify.taskFinished` (not where notifications go)
+- `usage.budget.session` and `usage.budget.weekly` (they only scale the usage bar)
+
+A change applies at once, and a message with **Undo** shows it. **Settings › General › Session changes** lists the
+last 50, also after a restart. Undoing one brings back the value from before it, even if you changed the setting by hand
+since. The undo is itself listed, so you can take it back too.
+
+The list of settings is the `Adjustable` field in `server/internal/settings/registry.go`. It limits the session's own
+tools. A session with a shell can still reach Kontor's local HTTP API like any other program of your user account; its
+instructions tell it not to.
 
 ## LLM adapters
 

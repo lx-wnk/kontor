@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	schedulesapi "github.com/lx-wnk/kontor/server/internal/api/schedules"
+	settingsapi "github.com/lx-wnk/kontor/server/internal/api/settings"
 	"github.com/lx-wnk/kontor/server/internal/apps/github"
 	"github.com/lx-wnk/kontor/server/internal/apps/obsidian"
 	"github.com/lx-wnk/kontor/server/internal/capability"
@@ -46,6 +47,7 @@ func provideMCPHandler(
 	githubClient *github.Client,
 	modules mcp.ModuleTools,
 	notifier *mcp.Notifier,
+	settingsHandler *settingsapi.Handler,
 ) http.Handler {
 	if client == nil || orch == nil {
 		return nil
@@ -141,6 +143,7 @@ func provideMCPHandler(
 		Runner:     sched,
 		Broadcast:  scheduleBroadcast,
 	})
+	mcptools.RegisterCustomizationTools(registry, settingsHandler.Changes())
 	mcptools.RegisterCoordTools(registry, mcptools.CoordDeps{Scratch: scratchRepo, Locks: lockRepo})
 	mcptools.RegisterMemoryTools(registry, mcptools.MemoryDeps{
 		Repo:      memRepo,

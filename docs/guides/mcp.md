@@ -28,9 +28,11 @@ Scopes are hierarchical — a higher scope implies all lower ones.
 | `github:read` | List open pull requests and search issues/pull requests in the GitHub repositories you track |
 | `github:write` | Post a comment on a GitHub issue or pull request (implies `github:read`; does **not** imply `github:merge`) |
 | `github:merge` | Merge a GitHub pull request (implies `github:read`; does **not** imply `github:write`) |
-| `keys:manage` | Full access including API key management |
+| `settings:read` | Read what the Kontor session may change about Kontor's looks and settings |
+| `settings:write` | Change those settings and undo changes (implies `settings:read`). Held by the Kontor session; no other scope implies it |
+| `keys:manage` | Full access including API key management, except `settings:*` |
 
-## Tools (52)
+## Tools (55)
 
 **`tasks:read`** — `list_tasks`, `get_task`, `list_stage_runs`, `list_audit`, `list_permission_requests`, `list_projects`, `list_spawners`, `list_schedules`, `get_refine_draft`
 
@@ -53,6 +55,10 @@ Scopes are hierarchical — a higher scope implies all lower ones.
 **`github:write`** — `github_comment`
 
 **`github:merge`** — `github_merge`
+
+**`settings:read`** — `get_customization`
+
+**`settings:write`** — `change_setting`, `undo_setting_change` (see [Changes by the Kontor session](configuration.md#changes-by-the-kontor-session))
 
 **`keys:manage`** — `list_api_keys`, `create_api_key`, `revoke_api_key`
 

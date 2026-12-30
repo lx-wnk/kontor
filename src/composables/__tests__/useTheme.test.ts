@@ -72,6 +72,34 @@ describe('useTheme', () => {
     expect(t.theme.value).toBe('light')
   })
 
+  it('a shared theme wins until it is taken back, then the own one returns', async () => {
+    localStorage.setItem('agent-theme', 'light')
+    const t = await load()
+    const { applySharedTheme } = await import('../useTheme')
+    applySharedTheme('appearance.mode', 'dark')
+    applySharedTheme('appearance.palette', 'plum')
+    expect(document.documentElement.dataset.theme).toBe('plum-dark')
+    expect(localStorage.getItem('agent-theme')).toBe('light')
+    applySharedTheme('appearance.mode', '')
+    applySharedTheme('appearance.palette', '')
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(t.preference.value).toBe('light')
+  })
+
+  it('a pick is saved for every browser only while the theme is shared', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}'))
+    vi.stubGlobal('fetch', fetchMock)
+    const t = await load()
+    t.setTheme('light')
+    expect(fetchMock).not.toHaveBeenCalled()
+    const { applySharedTheme } = await import('../useTheme')
+    applySharedTheme('appearance.mode', 'dark')
+    t.setTheme('light')
+    expect(t.theme.value).toBe('light')
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/settings/appearance.mode', expect.objectContaining({ method: 'PATCH', body: '{"value":"light"}' }))
+    vi.unstubAllGlobals()
+  })
+
   it('toggleTheme keeps the chosen palette', async () => {
     localStorage.setItem('agent-theme', 'dark')
     localStorage.setItem('agent-palette', 'plum')
@@ -88,6 +116,18 @@ describe('theme-init.js parity', () => {
   const snapshot = () => [document.documentElement.dataset.theme, document.documentElement.classList.contains('dark')]
   const prefs = [null, 'dark', 'light', 'system', 'bogus']
   const palettes = [null, 'neon', ...PALETTES.map(p => p.id)]
+
+  it('prefers the shared theme', async () => {
+    localStorage.setItem('agent-theme', 'light')
+    localStorage.setItem('agent-palette', 'forest')
+    localStorage.setItem('shared-theme', 'dark')
+    localStorage.setItem('shared-palette', 'plum')
+    // eslint-disable-next-line no-new-func
+    new Function(script)()
+    expect(snapshot()).toEqual(['plum-dark', true])
+    await load()
+    expect(snapshot()).toEqual(['plum-dark', true])
+  })
 
   for (const pref of prefs) {
     for (const pal of palettes) {
