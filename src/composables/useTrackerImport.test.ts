@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useTrackerImport } from './useTrackerImport'
+import { JiraChoiceError, useTrackerImport } from './useTrackerImport'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -36,6 +36,15 @@ describe('useTrackerImport', () => {
     }))
     const { fetchIssue } = useTrackerImport()
     await expect(fetchIssue('#999')).rejects.toThrow('issue not found')
+  })
+
+  it('hands over the connections to choose from when several fit', async () => {
+    const connections = [{ id: 'j1', name: 'Work', baseUrl: 'https://work.example' }]
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: 'choose one', connections }) }))
+    const err = await useTrackerImport().fetchIssue('AB-1', 'p1').catch(e => e)
+    expect(err).toBeInstanceOf(JiraChoiceError)
+    expect(err.choices).toEqual(connections)
+    expect(JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body)).toEqual({ ref: 'AB-1', projectId: 'p1' })
   })
 
   it('throws with fallback message when no json body', async () => {

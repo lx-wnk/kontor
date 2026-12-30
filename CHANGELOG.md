@@ -12,6 +12,14 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 
 ## [0.5.0] - unreleased
 
+### Added
+
+- **Several Jira connections.** Settings › Integrations › Tracker lists one connection per Jira site or account instead of a single global one, and each can be limited to projects. *Import from issue* reads a pasted link with the connection of its site, and asks which one you mean when a key such as `KEY-123` fits several.
+
+### Changed
+
+- The Jira account you had set up becomes a connection named *Jira* on the first start; an older version no longer finds it afterwards. A Jira link of a site without a connection is now refused instead of being looked up on the configured site. In the API, `tracker.jira.*` moved from `/api/tracker/settings` to `/api/tracker/jira-connections`.
+
 ## [Unreleased]
 
 **Before you update from 0.3.0 or an earlier release candidate:** schedules that ran once and then stayed silent start running again and use tokens, so disable the ones you no longer want. Budgets you set now really stop a task. If you copied `.env.dist` to `.env`, Kontor switches to the database in your home directory; the log names the old one. *Needs you* lists old failed and held tasks once. Costs and token figures drop, because they were counted too high.

@@ -271,5 +271,14 @@
     "context": "The Zentrale should show the day's appointments from iCloud, Google, Outlook and others. The macOS calendar already holds most of them, but only the desktop app can read it, and it may lose Microsoft 365 when Microsoft shuts down EWS.",
     "decision": "Two read-only sources: EventKit in the desktop app, and iCal links in every installation. OAuth with Microsoft and Google was rejected for now: both need a registered app and often the consent of an IT department. Appointments are never stored, and agents get no tool for them, because an invitation is text from outside. The links are one secret setting, not rows of their own.",
     "consequences": "Outlook works only where publishing is allowed, and a link can lag hours behind. Writing or answering invitations needs a provider API or EventKit. Access for agents has to come with connection limits like those of mail."
+  },
+  {
+    "id": "ADR-0036",
+    "title": "A Jira connection keeps address, token and limits in one encrypted row",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Jira is the second kind of connection after mail (ADR-0034). It has no MCP server, so it has no mcp_application row for its address and its project limit.",
+    "decision": "A Jira connection is a resource of kind jira with one application_secret row that holds address, email, token and allowed projects as JSON. No table was added. A browse URL is read only by a connection of its own site; a bare key that fits several connections is answered with a choice, never by trying them. There is no spawner limit, because only the user imports tickets and no run uses the connection.",
+    "consequences": "Changing the address needs the token again, so a stored token is never sent to another server. When runs get to use Jira, connection.Limits.Spawners has to be stored and checked too. Listing connections decrypts them."
   }
 ]

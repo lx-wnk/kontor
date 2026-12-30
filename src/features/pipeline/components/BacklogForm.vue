@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { JiraChoice } from '@/composables/useTrackerImport'
 import type { PipelineTask, Project, ProjectFolder, TaskAutonomy } from '@/types'
 import { computed, ref, watch } from 'vue'
 import PermissionTemplatePicker from '@/components/PermissionTemplatePicker.vue'
@@ -11,7 +12,7 @@ import { suggestFolders } from '@/composables/useProjectFolders'
 import { useProjects } from '@/composables/useProjects'
 import { useSpawners } from '@/composables/useSpawners'
 import { toast } from '@/composables/useToast'
-import { useTrackerImport } from '@/composables/useTrackerImport'
+import { JiraChoiceError, useTrackerImport } from '@/composables/useTrackerImport'
 import { createTask } from '@/features/pipeline/composables/useTasks'
 import { errorMessage } from '@/utils/errorMessage'
 import { derivedSlugHint } from '@/utils/slugHint'
@@ -42,6 +43,7 @@ const folderSuggestions = ref<ProjectFolder[]>([])
 const isSubmitting = ref(false)
 const importRef = ref('')
 const isImporting = ref(false)
+const jiraChoices = ref<JiraChoice[]>([])
 const { fetchIssue } = useTrackerImport()
 
 const sortedProjects = computed(() =>
@@ -102,20 +104,30 @@ function onSlugInput(e: Event): void {
 
 const slugHint = derivedSlugHint('title')
 
-async function importFromIssue(): Promise<void> {
+// Which connections fit depends on both.
+watch([importRef, projectChoice], () => {
+  jiraChoices.value = []
+})
+
+async function importFromIssue(connectionId?: string): Promise<void> {
   const ref = importRef.value.trim()
   if (!ref || isImporting.value)
     return
   isImporting.value = true
+  jiraChoices.value = []
   try {
-    const iss = await fetchIssue(ref)
+    const projectId = projectChoice.value === '__create__' ? '' : projectChoice.value
+    const iss = await fetchIssue(ref, projectId || undefined, connectionId)
     slugTouched.value = false
     title.value = iss.title
     const sourceLink = `\n\nSource: ${iss.url}`
     description.value = iss.body ? iss.body + sourceLink : iss.url
   }
   catch (err: unknown) {
-    toast.error(errorMessage(err, 'Failed to fetch issue'))
+    if (err instanceof JiraChoiceError)
+      jiraChoices.value = err.choices
+    else
+      toast.error(errorMessage(err, 'Failed to fetch issue'))
   }
   finally {
     isImporting.value = false
@@ -216,9 +228,15 @@ async function onCreateAndRefine(): Promise<void> {
           :disabled="!importRef.trim() || isImporting"
           :aria-busy="isImporting"
           data-testid="import-ref-fetch"
-          @click="importFromIssue"
+          @click="importFromIssue()"
         >
           {{ isImporting ? 'Fetching…' : 'Fetch' }}
+        </AppButton>
+      </div>
+      <div v-if="jiraChoices.length" class="flex flex-wrap items-center gap-2" role="group" aria-labelledby="jira-choice-l" data-testid="jira-choice">
+        <span id="jira-choice-l" class="k-field__hint" role="status">Several Jira connections fit. Fetch from:</span>
+        <AppButton v-for="c in jiraChoices" :key="c.id" size="sm" :title="c.baseUrl" @click="importFromIssue(c.id)">
+          {{ c.name }}
         </AppButton>
       </div>
     </div>

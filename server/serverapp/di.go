@@ -113,6 +113,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/services"
 	"github.com/lx-wnk/kontor/server/internal/settings"
 	"github.com/lx-wnk/kontor/server/internal/sse"
+	"github.com/lx-wnk/kontor/server/internal/tracker"
 	"github.com/lx-wnk/kontor/server/internal/update"
 	"github.com/lx-wnk/kontor/server/internal/version"
 	wpservice "github.com/lx-wnk/kontor/server/internal/webpush"
@@ -1199,7 +1200,11 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 
 	var trackerHandler *trackerapi.Handler
 	if pluginSettingsSvc != nil {
-		trackerHandler = trackerapi.NewHandler(pluginSettingsSvc, nil, nil)
+		jira := tracker.JiraConnections{Resources: repo.NewResourceRepo(entClient), Secrets: repo.NewApplicationSecretRepo(entClient, box)}
+		if err := trackerapi.ImportJiraSettings(ctx, pluginSettingsSvc, jira); err != nil {
+			slog.Warn("jira settings not turned into a connection, retrying on the next start", "err", err)
+		}
+		trackerHandler = trackerapi.NewHandler(pluginSettingsSvc, jira, nil, nil)
 	}
 
 	var kontorSessionHandler *kontorsessionapi.Handler
