@@ -59,7 +59,7 @@ func newFollowUpFixture(t *testing.T, configure func(*pipeline.OrchestratorOptio
 		RemoveWorktreeFn: func(ctx context.Context, task *ent.Task, force bool) error {
 			return manager.RemoveWorktree(ctx, task.ID, force)
 		},
-		HasUnpushedWorkFn: manager.HasUnpushedWork,
+		UnpushedWorkFn: manager.UnpushedWork,
 	}
 	if configure != nil {
 		configure(&opts)
@@ -426,7 +426,7 @@ func TestFollowUp_LateCleanupLeavesTheReopenedTaskAlone(t *testing.T) {
 	ctx := context.Background()
 	var events []string
 	f := newFollowUpFixture(t, func(o *pipeline.OrchestratorOptions) {
-		o.HasUnpushedWorkFn = func(context.Context, *ent.Task) bool { return false }
+		o.UnpushedWorkFn = func(context.Context, *ent.Task) string { return "" }
 		o.OnTaskChanged = func(_, kind string) { events = append(events, kind) }
 	})
 	task := f.finishedTask(t, "late-cleanup", nil)
@@ -446,7 +446,7 @@ func TestFollowUp_WaitsForACleanupUnderWay(t *testing.T) {
 	ctx := context.Background()
 	checking, release := make(chan struct{}), make(chan struct{})
 	f := newFollowUpFixture(t, func(o *pipeline.OrchestratorOptions) {
-		o.HasUnpushedWorkFn = func(context.Context, *ent.Task) bool { close(checking); <-release; return false }
+		o.UnpushedWorkFn = func(context.Context, *ent.Task) string { close(checking); <-release; return "" }
 	})
 	task := f.finishedTask(t, "cleanup-first", nil)
 	cleaned := make(chan struct{})

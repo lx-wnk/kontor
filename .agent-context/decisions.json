@@ -274,6 +274,15 @@
   },
   {
     "id": "ADR-0036",
+    "title": "Later versions wait on prep branches",
+    "status": "accepted",
+    "date": "2026-12-29",
+    "context": "main is the only trunk and a release ships everything on it, so finished work for 0.5.0 and later would have landed in the 0.4.0 candidates.",
+    "decision": "One branch prep/X.Y.Z per later version, each containing the version before it. Changes move up by merge commit, and a version reaches main as one squashed pull request. Changelog entries wait in a section of their own above [Unreleased]. The steps are in CONTRIBUTING.md.",
+    "consequences": "The history of main shows a prepared version as one commit; its pull requests stay visible on GitHub. After each such release the next prep branch has to record main with an ours merge, or Git reports conflicts for changes it already has."
+    },
+    {
+      "id": "ADR-0037",
     "title": "The Kontor session changes only settings marked adjustable, and every change can be undone",
     "status": "accepted",
     "date": "2026-12-30",

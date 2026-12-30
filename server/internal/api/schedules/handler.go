@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -16,6 +17,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/auth"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/scheduler"
 	"github.com/lx-wnk/kontor/server/internal/validation"
 )
@@ -111,6 +113,19 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) error {
 	return jsonReply(w, http.StatusOK, ToView(s))
 }
 
+// confirmAttach refuses an application, such as a mailbox, that the schedule does
+// not have yet unless a logged-in or paired browser asks: without a login any
+// local process, an agent included, could otherwise give itself one.
+func confirmAttach(ctx context.Context, stored []string, wanted *[]string) error {
+	if wanted == nil || pairing.Confirmed(ctx) {
+		return nil
+	}
+	if slices.ContainsFunc(*wanted, func(id string) bool { return !slices.Contains(stored, id) }) {
+		return apierr.NewAppError(http.StatusUnauthorized, pairing.Unpaired)
+	}
+	return nil
+}
+
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	var body scheduleBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -129,6 +144,9 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 		return apierr.NewAppError(http.StatusBadRequest, "slugPrefix: "+validation.SlugPatternMessage)
 	}
 	if err := h.validateApplications(r.Context(), body.Applications); err != nil {
+		return err
+	}
+	if err := confirmAttach(r.Context(), nil, body.Applications); err != nil {
 		return err
 	}
 	if err := scheduler.CheckTimezone(body.Timezone); err != nil {
@@ -269,6 +287,9 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 		in.SlugPrefix = &body.SlugPrefix
 	}
 	if err := h.validateApplications(r.Context(), body.Applications); err != nil {
+		return err
+	}
+	if err := confirmAttach(r.Context(), existing.Applications, body.Applications); err != nil {
 		return err
 	}
 	in.Applications = body.Applications

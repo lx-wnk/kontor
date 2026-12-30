@@ -15,7 +15,7 @@ function mail(over: Partial<PendingMail> = {}): PendingMail {
     application: 'mail-work',
     draftRef: { account: 'work', folder: 'Drafts' },
     status: 'pending',
-    content: { to: 'client@example.com', bcc: 'boss@example.com', subject: 'Offer', text: 'Hello\nthere' },
+    content: { to: 'client@example.com', bcc: 'boss@example.com', accountBcc: 'archive@example.com', subject: 'Offer', text: 'Hello\nthere' },
     requestedAt: '2026-12-29T09:00:00Z',
     ...over,
   }
@@ -54,7 +54,7 @@ describe('mailApproval', () => {
 
   it('shows the mailbox, every recipient and the text', () => {
     const w = mountIt()
-    expect(w.findAll('dd').map(d => d.text())).toEqual(['mail-work · work · Drafts', 'client@example.com', 'boss@example.com', 'Offer'])
+    expect(w.findAll('dd').map(d => d.text())).toEqual(['mail-work · work · Drafts', 'client@example.com', 'boss@example.com', 'archive@example.com', 'Offer'])
     expect(w.get('[data-testid="mail-text"]').element.textContent).toBe('Hello\nthere')
     expect(has(w, 'mail-hidden')).toBe(false)
   })
@@ -64,6 +64,19 @@ describe('mailApproval', () => {
     expect(w.get('[data-testid="mail-html"]').html()).toContain('<p>Hi</p>')
     expect(w.findAll('details pre').map(p => p.text())).toEqual(['Something else', '<p>Hi</p>'])
     expect(has(w, 'mail-hidden')).toBe(true)
+  })
+
+  it('lists the attachments to save and says whether a reply stays in its thread', () => {
+    const content = { to: 'a@example.com', thread: 'Stays in the thread of the mail it answers.', attachments: [
+      { filename: 'offer.pdf', contentType: 'application/pdf', size: 2_340_000 },
+      { filename: 'logo.png', contentType: 'image/png', size: 12, inline: true },
+    ] }
+    const w = mountIt({ content })
+    expect(w.findAll('dd').map(d => d.text())).toContain(content.thread)
+    const items = w.findAll('[data-testid="mail-attachments"] li')
+    expect(items.map(i => i.text())).toEqual(['offer.pdf · application/pdf · 2.3 MB', 'logo.png · image/png · 1 KB · shown in the text'])
+    expect(items[1]!.get('a').attributes('href')).toBe('/api/outbound-mail/m1/attachments/1')
+    expect(mountIt({ content, status: 'sent' }).find('[data-testid="mail-attachments"] a').exists()).toBe(false)
   })
 
   it('sends only once the mail had time to be seen', async () => {

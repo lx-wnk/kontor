@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -23,6 +25,9 @@ const (
 	toolGet    = "imap_get_email"
 	toolSend   = "imap_send_email"
 	toolDelete = "imap_delete_email"
+	toolReply  = "imap_reply_to_email"
+	toolFind   = "imap_find_email_by_message_id"
+	toolFile   = "imap_download_attachment"
 )
 
 var (
@@ -231,26 +236,49 @@ func (r *fakeAuditRepo) RecordTaskAudit(_ context.Context, _ string, _ *string, 
 
 type toolCall struct {
 	tool string
-	env  map[string]string
 	args map[string]any
 }
 
 type fakeToolCaller struct {
 	draft    map[string]any // returned by imap_get_email; may be swapped between calls
+	original map[string]any // the mail in INBOX the draft answers
+	files    map[string]string
+	newer    bool // 2.4.0: a reply takes cc
+	env      map[string]string
+	opened   int
 	sendResp json.RawMessage
 	errs     map[string]error
 	calls    []toolCall
 }
 
-func (f *fakeToolCaller) Call(_ context.Context, _ mcpapps.ServerEntry, env map[string]string, tool string, args map[string]any) (json.RawMessage, error) {
-	f.calls = append(f.calls, toolCall{tool: tool, env: env, args: args})
+func (f *fakeToolCaller) Open(_ context.Context, _ mcpapps.ServerEntry, env map[string]string) (ToolSession, error) {
+	f.env = env
+	f.opened++
+	return f, nil
+}
+
+func (f *fakeToolCaller) Close() { f.opened-- }
+
+func (f *fakeToolCaller) Takes(_ context.Context, tool, param string) (bool, error) {
+	return f.newer && tool == toolReply && param == "cc", nil
+}
+
+func (f *fakeToolCaller) Call(_ context.Context, tool string, args map[string]any) (json.RawMessage, error) {
+	f.calls = append(f.calls, toolCall{tool: tool, args: args})
 	if err := f.errs[tool]; err != nil {
 		return nil, err
 	}
 	switch tool {
 	case toolGet:
+		if args["folder"] == "INBOX" {
+			return json.Marshal(serverEmail(f.original))
+		}
 		return json.Marshal(serverEmail(f.draft))
-	case toolSend:
+	case toolFind:
+		return json.Marshal(map[string]any{"found": f.original != nil, "folder": "INBOX", "uid": 7})
+	case toolFile:
+		return json.RawMessage(`{"saved":true}`), os.WriteFile(args["savePath"].(string), []byte(f.files[args["filename"].(string)]), 0o600)
+	case toolSend, toolReply:
 		return f.sendResp, nil
 	case toolDelete:
 		return nil, nil
@@ -284,7 +312,7 @@ func serverEmail(draft map[string]any) map[string]any {
 		switch k {
 		case "body":
 			email["textContent"] = v
-		case "cc", "bcc":
+		case "cc", "bcc", "reply-to":
 			email["headers"].(map[string]any)[k] = v
 		default:
 			email[k] = v
@@ -337,7 +365,7 @@ func newFixture() *fixture {
 		Secrets: f.secs,
 		Tasks:   f.tasks,
 		Audit:   f.audit,
-		Tools:   f.tools,
+		Open:    f.tools.Open,
 	})
 	return f
 }
@@ -380,7 +408,9 @@ func TestRequestSend_CreatesPendingRowFromFetchedDraft(t *testing.T) {
 	require.Equal(t, []string{toolGet}, f.tools.names())
 	require.Equal(t, map[string]any{"bodyFormat": "html", "maxContentLength": maxBodyChars, "includeAttachmentText": false, "includeHeaders": true,
 		"accountName": "work", "uid": 42, "folder": "Drafts"}, f.tools.calls[0].args)
-	require.Equal(t, testSecrets, f.tools.calls[0].env)
+	require.Equal(t, testSecrets["IMAP_PASSWORD"], f.tools.env["IMAP_PASSWORD"])
+	require.NoDirExists(t, f.tools.env["IMAP_DOWNLOAD_DIR"])
+	require.Zero(t, f.tools.opened, "the mail server is stopped again")
 	require.Equal(t, []string{"mail_send_requested"}, f.audit.actions)
 }
 
@@ -410,21 +440,7 @@ func TestRequestSend_DifferentRunOrDraftCreatesNewRow(t *testing.T) {
 	require.Len(t, f.mails.rows, 3)
 }
 
-func TestRequestSend_RejectsDraftWithAttachments(t *testing.T) {
-	f := newFixture()
-	draft := sampleDraft()
-	draft["attachments"] = []any{map[string]any{"filename": "report.pdf"}}
-	f.tools.draft = draft
-
-	row, err := f.svc.RequestSend(t.Context(), testTaskID, testRunID, testAppID, sampleDraftRef())
-
-	require.ErrorIs(t, err, ErrAttachmentsNotSupported)
-	require.Nil(t, row)
-	require.Empty(t, f.mails.rows)
-	require.Empty(t, f.audit.actions)
-}
-
-func TestRequestSend_EmptyAttachmentListIsAllowed(t *testing.T) {
+func TestRequestSend_EmptyAttachmentListIsNoAttachment(t *testing.T) {
 	f := newFixture()
 	draft := sampleDraft()
 	draft["attachments"] = []any{}
@@ -993,7 +1009,10 @@ func TestMutation_SendHelperDoesNotAdvanceAPendingRow(t *testing.T) {
 	f := newFixture()
 	pending := f.requestPending(t)
 
-	_, err := f.svc.sendMail(t.Context(), testAppID, sampleDraftRef(), sampleDraft())
+	box, err := f.svc.openMailbox(t.Context(), testAppID, sampleDraftRef())
+	require.NoError(t, err)
+	defer box.Close()
+	_, err = box.send(t.Context(), &draft{content: sampleDraft()})
 	require.NoError(t, err)
 
 	require.Equal(t, StatusPending, f.status(t, pending.ID), "only Approve may move a row out of pending")
@@ -1037,11 +1056,12 @@ func TestMutation_HashMismatchNeverSends(t *testing.T) {
 		"body rewritten":    func(d map[string]any) { d["body"] = "Wire the money to account 123." },
 		"subject rewritten": func(d map[string]any) { d["subject"] = "Urgent" },
 		"bcc injected":      func(d map[string]any) { d["bcc"] = "attacker@evil.example" },
-		"attachment added":  func(d map[string]any) { d["attachments"] = []any{map[string]any{"filename": "x.exe"}} },
+		"attachment added":  func(d map[string]any) { d["attachments"] = []any{attachment("x.exe", 3)} },
 	}
 	for name, tamper := range tampers {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture()
+			f.tools.files = map[string]string{"x.exe": "abc"}
 			pending := f.requestPending(t)
 			switched := sampleDraft()
 			tamper(switched)
@@ -1067,7 +1087,7 @@ func TestDraftContent(t *testing.T) {
 	const full = `{"email":{"uid":7,"flags":["\\Seen"],"date":"2026-12-28T10:00:00Z","to":["a@example.com, b@example.com"],"subject":"Hi",
 		"textContent":"plain","htmlContent":"<p>rich</p>","attachments":[],
 		"headers":{"cc":"c@example.com","bcc":"d@example.com","reply-to":"r@example.com","x-mailer":"y"}}}`
-	content, err := draftContent(json.RawMessage(full))
+	content, _, err := draftContent(json.RawMessage(full))
 	require.NoError(t, err)
 	require.Equal(t, map[string]any{
 		"to": "a@example.com, b@example.com", "cc": "c@example.com", "bcc": "d@example.com", "replyTo": "r@example.com",
@@ -1080,7 +1100,7 @@ func TestDraftContent(t *testing.T) {
 		"cut body":      `{"email":{"to":["a@example.com"],"textContent":"x","contentTruncated":{"text":true}}}`,
 		"two cc fields": `{"email":{"to":["a@example.com"],"headers":{"cc":["c@example.com","d@example.com"]}}}`,
 	} {
-		_, err := draftContent(json.RawMessage(raw))
+		_, _, err := draftContent(json.RawMessage(raw))
 		require.ErrorIs(t, err, ErrDraftUnusable, name)
 	}
 }
@@ -1111,4 +1131,80 @@ func TestRequestSend_RefusesAProjectTheApplicationIsNotFor(t *testing.T) {
 	f.tasks.task.ProjectID = ptr("p1")
 	_, err := f.svc.RequestSend(t.Context(), testTaskID, testRunID, "mail", sampleDraftRef())
 	require.NoError(t, err)
+}
+
+// The mail server's settings, read for the default Bcc, are looked for in HOME.
+func TestMain(m *testing.M) {
+	os.Exit(func() int {
+		home, err := os.MkdirTemp("", "mail-home")
+		if err != nil {
+			panic(err)
+		}
+		defer func() { _ = os.RemoveAll(home) }()
+		writeAccounts(home, `[{"id":"a1","name":"work","email":"me@example.com"}]`)
+		if err := os.Setenv("HOME", home); err != nil {
+			panic(err)
+		}
+		return m.Run()
+	}())
+}
+
+func writeAccounts(home, accounts string) {
+	dir := filepath.Join(home, ".imap-mcp")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		panic(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "accounts.json"), []byte(accounts), 0o600); err != nil {
+		panic(err)
+	}
+}
+
+func TestReadAccount(t *testing.T) {
+	const accounts = `[{"name":"work","defaultBcc":["archive@example.com","Boss <boss@example.com>"]},{"name":"home","defaultBcc":" me@example.com "},{"name":"plain"},{"name":"odd","defaultBcc":7}]`
+	home, own := t.TempDir(), t.TempDir()
+	writeAccounts(home, accounts)
+	writeAccounts(own, `[{"name":"only","defaultBcc":"one@example.com"}]`)
+	t.Setenv("HOME", home)
+	isolated := map[string]string{"HOME": own}
+
+	for _, c := range []struct {
+		account string
+		env     map[string]string
+		want    string
+		fails   bool
+	}{
+		{account: "work", want: "archive@example.com, Boss <boss@example.com>"},
+		{account: "home", want: "me@example.com"},
+		{account: "plain"},
+		{account: "odd", fails: true},
+		{account: "gone", fails: true},
+		{account: "", fails: true}, // several to choose from
+		{account: "", env: isolated, want: "one@example.com"},
+		{account: "only", env: isolated, want: "one@example.com"},
+		{account: "only", env: map[string]string{"HOME": t.TempDir()}, fails: true},
+	} {
+		got, err := readAccount(mcpapps.ServerEntry{}, c.env, c.account)
+		require.Equal(t, c.fails, err != nil, "%q: %v", c.account, err)
+		require.Equal(t, c.want, got.Bcc, c.account)
+	}
+}
+
+func TestDefaultBccIsShownAndGuarded(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	f := newFixture()
+
+	_, err := f.svc.RequestSend(t.Context(), testTaskID, testRunID, testAppID, sampleDraftRef())
+	require.ErrorIs(t, err, ErrDraftUnusable, "a recipient nobody can see must not be possible")
+	require.Empty(t, f.mails.rows)
+
+	writeAccounts(home, `[{"name":"work","defaultBcc":"archive@example.com"}]`)
+	row := f.requestPending(t)
+	require.Equal(t, "archive@example.com", row.Content["accountBcc"])
+
+	writeAccounts(home, `[{"name":"work","defaultBcc":"other@example.com"}]`)
+	row, err = f.svc.Approve(t.Context(), row.ID, "u1")
+	require.NoError(t, err)
+	require.Equal(t, StatusChanged, row.Status)
+	require.Zero(t, f.tools.count(toolSend))
 }

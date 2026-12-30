@@ -16,8 +16,12 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/api/schedules"
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/pairing"
 	"github.com/lx-wnk/kontor/server/internal/scheduler"
 )
+
+// unpaired is the header a test sets to be a program instead of a paired browser.
+const unpaired = "X-Test-Unpaired"
 
 func newServerWithApps(t *testing.T) (*httptest.Server, repo.MCPApplicationRepo) {
 	t.Helper()
@@ -37,7 +41,14 @@ func newServerWithApps(t *testing.T) (*httptest.Server, repo.MCPApplicationRepo)
 		true,
 	)
 	r := chi.NewRouter()
-	h.Mount(r)
+	h.Mount(r.With(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get(unpaired) == "" {
+				r = r.WithContext(pairing.WithConfirmed(r.Context()))
+			}
+			next.ServeHTTP(w, r)
+		})
+	}))
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	return srv, apps
@@ -434,6 +445,60 @@ func TestUpdate_ProjectIsSetKeptAndCleared(t *testing.T) {
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK || view.ProjectID != step.want {
 			t.Fatalf("patch %v: status %d, project %q, want %q", step.body, resp.StatusCode, view.ProjectID, step.want)
+		}
+	}
+}
+
+// Without a login any local process reaches these routes, an agent included.
+func TestApplications_OnlyAPairedBrowserAttachesOne(t *testing.T) {
+	srv, apps := newServerWithApps(t)
+	for _, id := range []string{"res-mail", "res-notes"} {
+		if _, err := apps.Upsert(context.Background(), repo.UpsertMCPApplicationInput{ResourceID: id, ServerName: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	asProgram := func(method, path string, body map[string]any) int {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		req, err := http.NewRequest(method, srv.URL+path, bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set(unpaired, "1")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	if got := asProgram(http.MethodPost, "/api/schedules", scheduleWith([]string{"res-mail"})); got != http.StatusUnauthorized {
+		t.Errorf("create with an application = %d, want 401", got)
+	}
+	if got := asProgram(http.MethodPost, "/api/schedules", scheduleWith([]string{})); got != http.StatusCreated {
+		t.Errorf("create without one = %d, want 201", got)
+	}
+
+	resp := post(t, srv.URL+"/api/schedules", scheduleWith([]string{"res-mail"}))
+	var created struct{ ID string }
+	_ = json.NewDecoder(resp.Body).Decode(&created)
+	resp.Body.Close()
+	path := "/api/schedules/" + created.ID
+	for _, tc := range []struct {
+		name string
+		body map[string]any
+		want int
+	}{
+		{"add one", map[string]any{"applications": []string{"res-mail", "res-notes"}}, http.StatusUnauthorized},
+		{"swap it", map[string]any{"applications": []string{"res-notes"}}, http.StatusUnauthorized},
+		{"keep it", map[string]any{"applications": []string{"res-mail"}}, http.StatusOK},
+		{"leave it out", map[string]any{"enabled": false}, http.StatusOK},
+		{"remove it", map[string]any{"applications": []string{}}, http.StatusOK},
+		{"put it back", map[string]any{"applications": []string{"res-mail"}}, http.StatusUnauthorized},
+	} {
+		if got := asProgram(http.MethodPatch, path, tc.body); got != tc.want {
+			t.Errorf("%s = %d, want %d", tc.name, got, tc.want)
 		}
 	}
 }

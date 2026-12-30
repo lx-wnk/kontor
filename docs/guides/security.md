@@ -3,7 +3,7 @@
 The dashboard reads sensitive Claude session data from your machine. It is designed local-first and defensive by default.
 
 - **Loopback only** — the server binds to `127.0.0.1` and is never exposed to the network. (Multi-machine mode is opt-in and expects a VPN/SSH tunnel — see [Configuration](configuration.md).)
-- **Local-trust auth bypass** — `auth.mode` defaults to `none`, and in that mode all API requests are allowed without login. This is the intended posture for a single-user developer machine, and it is a real trust decision rather than a gap: see [Authentication and the local-trust default](#authentication-and-the-local-trust-default) for exactly what it permits. For shared or multi-user machines, configure GitHub OAuth (`KONTOR_GITHUB_CLIENT_ID` + `KONTOR_GITHUB_CLIENT_SECRET`).
+- **Local-trust auth bypass** — `auth.mode` defaults to `none`, and in that mode all API requests are allowed without login. This is the intended posture for a single-user developer machine, and it is a real trust decision rather than a gap: see [Authentication and the local-trust default](#authentication-and-the-local-trust-default) for exactly what it permits. For shared or multi-user machines, set up a login with an [auth plugin](../plugin-guide.md#run-an-auth-plugin) for GitHub or Microsoft.
 - **Ephemeral JWT secret** — `KONTOR_JWT_SECRET` is auto-generated if unset (sessions reset on restart). Set a stable value for production.
 - **Hashed tokens** — bearer tokens are SHA-256 hashed before storage; raw tokens are shown once and never persisted in plaintext.
 - **Authenticated channel replies** — per-agent bearer tokens authenticate channel replies.
@@ -25,9 +25,11 @@ still apply in that mode, and they are the ones doing the work:
 - `RequireSameOriginForMutations` — every mutating request needs a matching `Origin`
   header, which is what keeps a random web page in your browser from posting here.
 
-There is no third guard, except on five routes, which need a
-[paired browser](#who-may-answer-a-permission-prompt): the two that allow a tool call or
-a capability, and the three that [land or discard a task's work](#landing-a-tasks-work). The dashboard has **no admin role in effect**: nothing in the
+There is no third guard, except on what needs a
+[paired browser](#who-may-answer-a-permission-prompt): the two routes that allow a tool call or
+a capability, the three that [land or discard a task's work](#landing-a-tasks-work), the two
+that decide on [an agent's mail](mcp.md#approving-an-agents-mail), and
+[attaching an application](#attaching-an-application). The dashboard has **no admin role in effect**: nothing in the
 codebase writes `is_admin`, and `server/internal/api/router.go` installs no admin
 middleware. An admin gate did exist on spawner CRUD and was removed precisely because
 it was ungrantable — it rejected every authenticated user and passed everything through
@@ -76,8 +78,8 @@ shared or multi-user machine, and it is weaker than it looks on a single-user ma
 too: the agents this dashboard spawns run as the same user, with `Bash`, and are
 therefore inside the trust boundary rather than outside it.
 
-If that is not the posture you want, set `auth.mode` to `plugin` and configure an auth
-provider. `auth.mode` is registered `ApplyRestart`: the running server holds the value
+If that is not the posture you want, set `auth.mode` to `plugin` and configure an
+[auth provider](../plugin-guide.md#run-an-auth-plugin). `auth.mode` is registered `ApplyRestart`: the running server holds the value
 it read at startup, so changing it — through the settings UI or `kontor
 settings set` — has no effect until the server restarts. Verify by reloading the
 dashboard and confirming you are asked to log in; do not assume the write took.
@@ -126,7 +128,7 @@ Two addresses are never paired:
 
 **Be clear about the last rows.** Pairing is no protection against malware under
 your account, and none against an agent whose `Bash` already runs without a sandbox
-and without asking. Pairing also covers these five routes only. Under
+and without asking. Pairing also covers only what is named here. Under
 `auth.mode = none` the routes in [What that permits](#what-that-permits) stay open
 to any local process, and defining a spawner command is a way to run code outside an
 agent's own restrictions, and so to read the secret. If you rely on an agent being
@@ -189,6 +191,27 @@ repository that runs other people's code.
 `gh` sends `GH_ENTERPRISE_TOKEN` to any host that isn't GitHub's own. So Kontor asks only
 github.com or the host of the repository's `origin`, and shows no pull request otherwise.
 
+### Attaching an application
+
+An [MCP application](mcp.md#which-runs-get-a-server) can be a mailbox. Without a login, a
+local process, an agent's `Bash` included, could otherwise attach one to a routine or a
+task of its own. So these changes need a login or a paired browser, and are refused with
+`401` without:
+
+- `POST /api/schedules` with an application, and `PATCH /api/schedules/{id}` with one the
+  routine does not have yet.
+- `PATCH /api/applications/{resourceId}` that turns on `attachAll`.
+- `POST /api/tasks/{id}/applications`, which sets the list of one task. Every change is in
+  the task's audit log. `POST /api/tasks`, `PATCH /api/tasks/{id}` and the MCP tools
+  cannot set it.
+
+Everything else on the first two routes needs neither, taking an application away included.
+
+**What that does not close.** The rest of both APIs stays open without a login. A local
+process can still change the text of a routine or a task that already has an application and run it,
+lift an application's spawner or project limit, or replace its definition or a secret. Mail through the
+`imap-mcp-server` preset leaves only after [your approval](mcp.md#approving-an-agents-mail).
+
 ## Capabilities and the permission gate
 
 A **capability** is a named permission coarser than a raw tool name — `Bash`,
@@ -214,7 +237,9 @@ theoretical.** `SpawnEnforcer` (`server/internal/pipeline/spawner.go`),
 which resolves every spawned task-pipeline agent's permissions, still never
 reads the `grants` table — it builds a `GrantView` on the fly from each
 granted `TaskPermission` row, pinned to one fixed, synthetic task-level
-context. A migration does backfill real rows into `grants` (`task` context
+context. The tools of attached [MCP applications](mcp.md#tools-and-grants) are
+the exception: `mcpapps.Resolver` (`server/internal/mcpapps/resolve.go`) reads
+their grants for every run, in the task, routine, project and global contexts. A migration does backfill real rows into `grants` (`task` context
 from `task_permissions`, `project` context from `permission_presets`, both
 idempotent — see [`PRIVACY.md`](../../PRIVACY.md)). The memory store's
 `internal/memory.Authorize` (gating `memory.read`/`memory.write` for both
@@ -307,7 +332,7 @@ Agent session still has no `grants`-table reader — an interactive session
 started by hand keeps using the machine-wide key and resolves with no task
 context, so the `agent_session` context level stays without a producer.
 `SpawnEnforcer` still bypasses the `grants` table entirely via the mechanism
-above; that allow-list reading real grants instead of synthesizing them from
+above; that allow-list reading real grants for built-in tools instead of synthesizing them from
 `task_permissions` remains a separate, unstarted change.
 
 A capability also declares which enforcement points it can be applied at,
@@ -376,13 +401,16 @@ empty ref can never match anything, because the caller's context chain
 collapses an empty ref to `global` and the Decider's scope test is an exact
 match on kind *and* ref.
 
-`add` also warns on stderr when nothing reads the grant it just wrote. The
-`grants` table has exactly one production reader — `internal/memory.Authorize`
-via the server enforcer — so a grant for a capability that is not enforceable
-at the **server** point (which is every Claude Code tool name, `Bash`
-included) is recorded and read by nobody. The grant is still created and the
-exit code is unchanged; the warning only says it will take effect once a
-reader exists.
+`add` also warns on stderr when nothing reads the grant it just wrote, and the
+*Enforcement* column, in `list` and in Settings, says who does:
+
+- `server`: the server checks the grant on every use (`memory.Gate.Authorize`).
+- `spawn`: a tool of an [MCP application](mcp.md#tools-and-grants)
+  (`mcp__<server>__<tool>`). Its grants decide the allow and deny list of every pipeline
+  run that has the application.
+- `none`: a built-in Claude Code tool name, `Bash` included. A run's built-in tools come
+  from `task_permissions`, so the grant is recorded and read by nobody. It is still
+  created and the exit code is unchanged.
 
 #### Specificity is resolved before mode
 
@@ -453,8 +481,8 @@ Application secrets (see [MCP applications](mcp.md#mcp-applications)) are encryp
 
 - At spawn, the secrets of a run's attached applications are written in clear into the `env` of each server's own entry in the run's temporary MCP config, `$TMPDIR/dashboard-<uid>/dashboard-channel-mcp-*.json` (`/tmp/dashboard-<uid>/…` when `TMPDIR` is unset), mode `0600`. The file is removed when the run is cleaned up. A file a crash left behind is removed at the next dashboard start once it is a day old; a younger one may belong to another dashboard instance's live run.
 - **An agent with Bash runs as the same OS user as that file and as the MCP server process, so it can read the secrets of every application attached to its own run.** Separate OS users per run are not implemented.
-- Use credentials you can revoke on their own — app-specific passwords where the provider offers them, never an account's main password — and attach an application only to routines whose agents you would trust with that credential.
-- Under `auth.mode=none` (see [Authentication and the local-trust default](#authentication-and-the-local-trust-default)), no authentication guards `/api`, so any local process, an agent's Bash included, can call the schedules and applications API — for example to attach an application to a routine or replace a secret. With authentication enabled, these routes require a session.
+- Use credentials you can revoke on their own — app-specific passwords where the provider offers them, never an account's main password — and attach an application only to routines and tasks whose agents you would trust with that credential.
+- Under `auth.mode=none` (see [Authentication and the local-trust default](#authentication-and-the-local-trust-default)), no authentication guards `/api`, so any local process, an agent's Bash included, can call the schedules and applications API — for example to replace a secret, though not to [attach an application](#attaching-an-application). With authentication enabled, these routes require a session.
 - **Refresh tool list** and every run start the server from the definition stored in the dashboard, as the same OS user, without a shell. Anyone who can add or edit an application through the API can therefore choose a command that runs as that user — under `auth.mode=none` that includes any local process. The definition is no longer read from `~/.claude.json` at run time.
 - Mirroring an application into `~/.claude.json` (**Also available in Claude Code sessions**) writes only `mcpServers.<name>`, keeps every other key and the file's mode, writes through a temporary file in the same directory, and refuses a symlinked config rather than following it. The exported entry is the stored definition, so **no secret value is ever written into that file** — secrets are merged only into the run's own temporary MCP config.
 - Removing an application revokes the grants on its tools, so a server that is gone cannot leave an allow behind for a tool of the same name later. It also removes that server from `~/.claude.json` when the application was mirrored there — only a mirror the dashboard itself wrote, never a server it never exported.
@@ -622,10 +650,9 @@ the same reasoning that puts the `obsidian.*` capabilities and `WebFetch` in
 grant. `github.merge` is class `spend` instead, which `defaultEffect` sends
 straight to `EffectDeny`: with no grant, a merge is refused outright, never
 held open for a human to click through. This does not depend on whether an
-`Asker` is wired at all (see the table above) — under `auth.mode=none`
-an `ask` decision fails closed anyway, but a merge with a `reach` class
-would still surface as a held request the moment `auth.mode=plugin` and an
-asker were both configured, and a merge is not the decision this project
+`Asker` is wired at all (see the table above) — without a
+login or a paired browser an `ask` decision fails closed anyway, but a merge with
+a `reach` class would surface as a held request as soon as there is one, and a merge is not the decision this project
 wants one tired approval away from happening by accident. The GitHub tile's **Merge**
 button calls that same gated route and is refused the same way without a
 grant; it adds a second barrier of its own rather than removing one, replacing

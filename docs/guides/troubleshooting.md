@@ -34,8 +34,8 @@ start Kontor once from a terminal where `which claude` works.
 A bad `auth.mode` or a broken `auth_provider` plugin can lock you out of the UI. The CLI edits the SQLite database directly, so it works even while the server is down:
 
 ```bash
-kontor settings set auth.mode none   # reset auth, then restart the server
-kontor grants add memory.read --pattern '*' --scope global --mode allow
+kontor plugins disable <id>          # a broken auth_provider plugin keeps the server from starting
+kontor settings set auth.mode none   # turn the login off, then restart the server
 ```
 
 See [Configuration](configuration.md) for the full settings/grants/plugins CLI reference.

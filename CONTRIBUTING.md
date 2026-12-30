@@ -16,7 +16,7 @@ Real-time monitoring dashboard for locally running Claude Code agents. Go 1.27 b
 
 **Platform:** macOS and Linux. Windows is unsupported.
 
-Building the macOS desktop shell (`desktop/`) additionally requires Xcode command-line tools (`xcode-select --install`). The `wails` CLI (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4`, the version `desktop/go.mod` pins) is needed for `task dev:desktop` (hot-reload) and for `.app`/`.dmg` bundling; a plain `task build:desktop` does not need it. See [Desktop shell (macOS)](#desktop-shell-macos) below.
+Building the macOS desktop shell (`desktop/`) additionally requires Xcode command-line tools (`xcode-select --install`). The tasks fetch the `wails` CLI themselves. See [Desktop shell (macOS)](#desktop-shell-macos) below.
 
 ## Setup
 
@@ -58,7 +58,7 @@ Build the SPA **before** the binary — `go:embed` bakes the compiled frontend i
 | `task build` | Compile production binary → `bin/kontor` |
 | `task build:all` | Build the SPA and embed it into the server binary |
 | `task build:everything` | `build:all` plus, on macOS, the desktop shell |
-| `task dev:desktop` | macOS desktop shell with wails hot-reload (needs the wails CLI) |
+| `task dev:desktop` | macOS desktop shell with wails hot-reload (fetches the wails CLI itself) |
 | `task test` | Run all tests with race detector |
 | `task lint` | Run golangci-lint and the formatter check (sdk, server, every plugin) |
 | `task generate` | Run ent schema + tygo TS code generation |
@@ -135,7 +135,7 @@ Three non-obvious build requirements the `desktop:*` tasks encapsulate — a bar
 - **`-ldflags "-extldflags '-framework UniformTypeIdentifiers'"`** — wails v2 references `UTType` on the macOS 15 SDK; a plain `go build` fails to link it (`Undefined symbols: _OBJC_CLASS_$_UTType`).
 - **the SPA must be built first** (`task build:frontend`) — the shell starts the dashboard server in-process, and that server (not the shell) embeds and serves `server/frontend/dist` via `go:embed`; an empty dist makes the webview hit a `/` → `./` redirect loop instead of the app.
 
-The `wails` CLI (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4`, the version `desktop/go.mod` pins) is needed for `task dev:desktop` (wails hot-reload) and for producing a `.app`/`.dmg` bundle (`task desktop:dist` / `task desktop:dmg` / `task desktop:release`); the plain `task build:desktop` above does not need it. See [docs/desktop-distribution.md](docs/desktop-distribution.md) for packaging plus the full signing and notarization steps. For day-to-day rebuilds, `task desktop:bundle` swaps a fresh binary into that `.app` and signs it with a stable identity so macOS privacy grants survive — setup in [docs/code-signing.md](docs/code-signing.md).
+`task dev:desktop` (wails hot-reload) and the tasks that produce a `.app`/`.dmg` bundle (`task desktop:dist` / `task desktop:dmg` / `task desktop:release`) use the `wails` CLI. They run it with `go run` in the version `desktop/go.mod` pins, so there is nothing to install and an older `wails` on your machine is ignored. See [docs/desktop-distribution.md](docs/desktop-distribution.md) for packaging plus the full signing and notarization steps. For day-to-day rebuilds, `task desktop:bundle` swaps a fresh binary into that `.app` and signs it with a stable identity so macOS privacy grants survive — setup in [docs/code-signing.md](docs/code-signing.md).
 
 ### CI matrices and the Go toolchain
 
@@ -158,7 +158,7 @@ Two single sources feed CI, so neither has to be edited per module:
 
 ## Pull Request Process
 
-1. Branch from `main`.
+1. Branch from `main`, or from `prep/X.Y.Z` for work that belongs in a later version (see [Preparing later versions](#preparing-later-versions)).
 2. Use feature branch naming: `feat/<short-description>`.
 3. Before submitting, verify:
    - `task test` passes (race detector included)
@@ -166,6 +166,33 @@ Two single sources feed CI, so neither has to be edited per module:
    - `pnpm typecheck` passes
    - `task changelog:check` passes — add `CHANGELOG.md` entries to the existing `### Added` / `### Changed` / `### Fixed` subsections under `[Unreleased]`, never a second copy of a heading
 4. Write a clear PR description explaining what changed and why.
+
+## Preparing later versions
+
+A release ships everything on `main`, so work for a later version waits on `prep/X.Y.Z`, one branch per
+version. Each one contains the version before it: `main` → `prep/0.5.0` → `prep/0.6.0` → and so on. CI runs
+on pull requests against them, not on pushes; only `main` is ever tagged.
+
+- **Pull requests** branch from the prep branch and target it. Their changelog entries go under
+  `## [X.Y.Z] - unreleased`, a section above `[Unreleased]`, so a merge never mixes them into the release before.
+- **Changes on `main`, or on an earlier version, move up by merge commit**, never by a squashed pull request:
+  Git would not see them as merged and would report the same conflicts again. Do it when you need the change or
+  your pull request conflicts, not after every merge: each push to an open pull request is a full CI run.
+
+  ```bash
+  git fetch origin && git switch prep/0.5.0 && git merge --ff-only origin/prep/0.5.0
+  git merge origin/main && git push origin prep/0.5.0    # then prep/0.5.0 into prep/0.6.0, and so on
+  ```
+
+- **When the version before it is out:**
+  1. Merge or retarget every open pull request against `prep/X.Y.Z`: GitHub deletes the branch after the merge.
+  2. Merge `main` into it, move its changelog entries into `[Unreleased]`, remove its own section, and run
+     `task release:prepare -- X.Y.Z` (or `X.Y.Z-rc.1`).
+  3. Merge it up into the next prep branch, then open the pull request `prep/X.Y.Z` → `main`. It is squashed
+     into one commit, and merging it is the release.
+  4. `main` now holds the same files under a commit the next prep branch does not know. When
+     `git diff <last commit of prep/X.Y.Z> origin/main` is empty, record it there with
+     `git merge -s ours origin/main`, before anything else lands on `main`.
 
 ## Releasing
 
@@ -178,7 +205,8 @@ Two single sources feed CI, so neither has to be edited per module:
    the full `CHANGELOG.md` (GitHub caps a release body at 125000 characters).
 2. Merge that change to `main`. **The merge is the release:** once CI is green on `main`,
    `.github/workflows/tag.yml` tags the commit with the version in `package.json` and
-   starts the release. It does nothing while that version already has a tag.
+   starts the release. It does nothing while that version already has a tag. A macOS job that
+   got no runner does not hold the release back; any other red job fails the **Tag** workflow.
 3. `.github/workflows/release.yml` runs `scripts/release-notes.sh` first and stops
    when the tag has no section, then GoReleaser builds the archives,
    `checksums.txt` and the Docker image. Running dashboards see

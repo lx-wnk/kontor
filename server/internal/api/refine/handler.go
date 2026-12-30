@@ -4,6 +4,7 @@ package refine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -244,7 +245,8 @@ func (h *Handler) submitTurn(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// POST /api/refine/{taskId}/confirm — mark refinement as confirmed and advance to backlog.
+// POST /api/refine/{taskId}/confirm — approve the spec and move the task from backlog to ready.
+// 409 when the task has left the backlog or its source branch is taken.
 func (h *Handler) confirm(w http.ResponseWriter, r *http.Request) {
 	// Auth enforced by RequireAuth middleware (skipped in bypass mode) — see listTurns.
 	taskID := chi.URLParam(r, "taskId")
@@ -260,7 +262,14 @@ func (h *Handler) confirm(w http.ResponseWriter, r *http.Request) {
 		Origin:    origin,
 	}, taskID)
 	if err != nil {
-		jsonError(w, "confirmed but could not fetch updated task", http.StatusInternalServerError)
+		status := http.StatusInternalServerError
+		switch {
+		case errors.Is(err, ErrNotApprovable):
+			status = http.StatusConflict
+		case ent.IsNotFound(err):
+			status = http.StatusNotFound
+		}
+		jsonError(w, err.Error(), status)
 		return
 	}
 

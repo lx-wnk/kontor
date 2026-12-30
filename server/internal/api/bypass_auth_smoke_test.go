@@ -40,6 +40,7 @@ import (
 	refineapi "github.com/lx-wnk/kontor/server/internal/api/refine"
 	"github.com/lx-wnk/kontor/server/internal/api/remotes"
 	"github.com/lx-wnk/kontor/server/internal/api/resources"
+	"github.com/lx-wnk/kontor/server/internal/api/schedules"
 	"github.com/lx-wnk/kontor/server/internal/api/search"
 	"github.com/lx-wnk/kontor/server/internal/api/systemprompts"
 	"github.com/lx-wnk/kontor/server/internal/api/tasks"
@@ -305,6 +306,7 @@ func bypassSkip(method, pattern string) bool {
 		pattern == "/api/capabilities/decisions/respond",
 		method == http.MethodPost && (pattern == "/api/tasks/{id}/merge" ||
 			pattern == "/api/tasks/{id}/pull-request" || pattern == "/api/tasks/{id}/discard" ||
+			pattern == "/api/tasks/{id}/applications" ||
 			pattern == "/api/outbound-mail/{id}/approve" || pattern == "/api/outbound-mail/{id}/reject"): // a paired browser only, see TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts
 		return true
 	case method == http.MethodDelete && pattern == "/api/me": // account deletion disabled in bypass mode (by design)
@@ -509,7 +511,7 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 		"another Origin": {func(r *http.Request) { paired(r); r.Header.Set("Origin", "http://127.0.0.1:4444") }, http.StatusForbidden},
 	}
 	mailPaths := []string{"/api/outbound-mail/x/approve", "/api/outbound-mail/x/reject"}
-	for _, path := range slices.Concat([]string{"/api/hooks/permission/respond", "/api/capabilities/decisions/respond"}, landingPaths, mailPaths) {
+	for _, path := range slices.Concat([]string{"/api/hooks/permission/respond", "/api/capabilities/decisions/respond"}, landingPaths, mailPaths, []string{applicationsPath}) {
 		for name, tc := range refused {
 			if got := send(router, http.MethodPost, path, allow, tc.edit).Code; got != tc.want {
 				t.Errorf("%s with %s = %d, want %d", path, name, got, tc.want)
@@ -532,6 +534,20 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 			t.Errorf("%s paired = %d, want the handler's 404", path, got)
 		}
 	}
+	const attach = `{"applications":["res-mail"]}`
+	attaching := func(r *http.Request) { r.Header.Set(pairing.ProofHeader, proof(r.URL.Path, attach)) }
+	if got := send(router, http.MethodPost, applicationsPath, attach, attaching).Code; got != http.StatusNotFound {
+		t.Errorf("%s paired = %d, want the handler's 404", applicationsPath, got)
+	}
+	// Creating a schedule is open to any program, giving it an application is not.
+	const mailRoutine = `{"name":"n","cronExpr":"0 9 * * *","slugPrefix":"n","title":"t","cwd":"/tmp","applications":["res-mail"]}`
+	if got := send(router, http.MethodPost, "/api/schedules", mailRoutine, nil).Code; got != http.StatusUnauthorized {
+		t.Errorf("an unpaired program attached an application: %d", got)
+	}
+	routine := func(r *http.Request) { r.Header.Set(pairing.ProofHeader, proof(r.URL.Path, mailRoutine)) }
+	if got := send(router, http.MethodPost, "/api/schedules", mailRoutine, routine); got.Code != http.StatusCreated {
+		t.Errorf("paired: %d %s, want 201", got.Code, got.Body)
+	}
 	// Asking an agent for more is no different from starting a task, which needs no pairing either.
 	if got := send(router, http.MethodPost, "/api/tasks/x/follow-up", `{"message":"more"}`, nil).Code; got == http.StatusUnauthorized {
 		t.Error("a follow-up must not need a paired browser")
@@ -539,6 +555,8 @@ func TestBypassAuth_OnlyAPairedBrowserAnswersPermissionPrompts(t *testing.T) {
 }
 
 var landingPaths = []string{"/api/tasks/x/merge", "/api/tasks/x/pull-request", "/api/tasks/x/discard"}
+
+const applicationsPath = "/api/tasks/x/applications"
 
 // With a login the session proves the human, and no pairing is asked for.
 func TestLandingRoutes_ALoginIsEnough(t *testing.T) {
@@ -617,6 +635,11 @@ func buildGatedRouter(t *testing.T, asker *recordingResolver) (http.Handler, str
 	}
 	t.Cleanup(func() { _ = bundle.Client.Close() })
 	mails := repo.NewOutboundMailRepo(bundle.Client)
+	apps := repo.NewMCPApplicationRepo(bundle.Client)
+	if _, err := apps.Upsert(t.Context(), repo.UpsertMCPApplicationInput{ResourceID: "res-mail", ServerName: "mail"}); err != nil {
+		t.Fatal(err)
+	}
+	deps.SchedulesHandler = schedules.NewHandler(repo.NewTaskScheduleRepo(bundle.Client), nil, nil, apps, repo.NewTaskRepo(bundle.Client), repo.NewStageRunRepo(bundle.Client), true)
 	deps.OutboundMailHandler = outboundmail.NewHandler(mailapproval.New(mailapproval.Deps{Mails: mails}), mails, nil, nil, nil)
 	if asker != nil {
 		deps.CapabilityAsker = asker

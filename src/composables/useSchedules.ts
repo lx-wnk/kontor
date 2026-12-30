@@ -1,4 +1,5 @@
 import { onUnmounted, ref, shallowRef } from 'vue'
+import { sendDecision } from './usePairing'
 import { createSseResource } from './useSseResource'
 
 export type RunMode = 'job' | 'pipeline'
@@ -118,11 +119,7 @@ const sse = createSseResource({
 })
 
 export async function createSchedule(body: CreateScheduleBody): Promise<ScheduleView> {
-  const res = await fetch('/api/schedules', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  const res = await sendDecision('POST', '/api/schedules', body)
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }))
     throw new Error((err as { error: string }).error || 'Failed to create schedule')
@@ -133,11 +130,7 @@ export async function createSchedule(body: CreateScheduleBody): Promise<Schedule
 }
 
 export async function updateSchedule(id: string, body: UpdateScheduleBody): Promise<ScheduleView> {
-  const res = await fetch(`/api/schedules/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  const res = await sendDecision('PATCH', `/api/schedules/${id}`, body)
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }))
     throw new Error((err as { error: string }).error || 'Failed to update schedule')

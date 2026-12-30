@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/lx-wnk/kontor/sdk"
@@ -43,21 +45,28 @@ type Options struct {
 }
 
 type Registry struct {
+	// writeMu serializes ingest. Readers take the current tables without a
+	// lock: a module activated at runtime adds descriptors while scans read.
+	writeMu sync.Mutex
+	current atomic.Pointer[tables]
+	enabled EnabledFunc
+	ollama  *OllamaClassifier
+	pricing Pricing
+}
+
+// tables is never changed once published; ingest replaces it.
+type tables struct {
 	descriptors map[string]Descriptor
 	byExe       map[string]string
-	enabled     EnabledFunc
-	ollama      *OllamaClassifier
-	pricing     Pricing
 }
 
 func NewRegistry(opt Options) (*Registry, error) {
 	r := &Registry{
-		descriptors: map[string]Descriptor{},
-		byExe:       map[string]string{},
-		enabled:     opt.EnabledFn,
-		ollama:      opt.Ollama,
-		pricing:     opt.Pricing,
+		enabled: opt.EnabledFn,
+		ollama:  opt.Ollama,
+		pricing: opt.Pricing,
 	}
+	r.current.Store(&tables{descriptors: map[string]Descriptor{}, byExe: map[string]string{}})
 	if r.enabled == nil {
 		r.enabled = func(string) bool { return false }
 	}
@@ -124,13 +133,20 @@ func (r *Registry) ingest(b []byte, name string) {
 		slog.Warn("provider descriptor invalid", "file", name, "err", err)
 		return
 	}
-	r.descriptors[d.ID] = d
+	r.writeMu.Lock()
+	defer r.writeMu.Unlock()
+	old := r.current.Load()
+	next := &tables{descriptors: maps.Clone(old.descriptors), byExe: maps.Clone(old.byExe)}
+	next.descriptors[d.ID] = d
 	for _, exe := range d.ExeNames {
-		r.byExe[exe] = d.ID
+		next.byExe[exe] = d.ID
 	}
+	r.current.Store(next)
 }
 
-func (r *Registry) Descriptors() map[string]Descriptor { return r.descriptors }
+// Descriptors returns the descriptors loaded so far; the map must not be
+// changed, and a descriptor loaded later is only in the next call's map.
+func (r *Registry) Descriptors() map[string]Descriptor { return r.current.Load().descriptors }
 func (r *Registry) SetEnabled(fn EnabledFunc)          { r.enabled = fn }
 
 // ProviderInfo is the public, UI-facing summary of a known provider.
@@ -145,14 +161,15 @@ type ProviderInfo struct {
 // always-on built-in and is intentionally excluded (it is not a descriptor).
 func (r *Registry) KnownProviders() []ProviderInfo {
 	home, _ := os.UserHomeDir()
-	ids := make([]string, 0, len(r.descriptors))
-	for id := range r.descriptors {
+	descriptors := r.Descriptors()
+	ids := make([]string, 0, len(descriptors))
+	for id := range descriptors {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
 	out := make([]ProviderInfo, 0, len(ids))
 	for _, id := range ids {
-		d := r.descriptors[id]
+		d := descriptors[id]
 		dir := expandHome(d.ConfigDir.Default, home)
 		if d.ConfigDir.Env != "" {
 			if v := os.Getenv(d.ConfigDir.Env); v != "" {
@@ -181,7 +198,7 @@ func (r *Registry) DetectProvider(comm string) sdk.Provider {
 	if base == "claude" {
 		return sdk.ProviderClaude
 	}
-	id, ok := r.byExe[base]
+	id, ok := r.current.Load().byExe[base]
 	if !ok || !r.enabled(id) {
 		return ""
 	}
@@ -192,13 +209,14 @@ func (r *Registry) DetectProvider(comm string) sdk.Provider {
 func (r *Registry) ConfigDirs() []parser.ProviderConfigDir {
 	home, _ := os.UserHomeDir()
 	var out []parser.ProviderConfigDir
-	ids := make([]string, 0, len(r.descriptors))
-	for id := range r.descriptors {
+	descriptors := r.Descriptors()
+	ids := make([]string, 0, len(descriptors))
+	for id := range descriptors {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
 	for _, id := range ids {
-		d := r.descriptors[id]
+		d := descriptors[id]
 		if !r.enabled(id) || d.IsCustom() {
 			continue
 		}
@@ -268,7 +286,7 @@ func (r *Registry) ResolveSession(p sdk.Provider, cwd string, claimed map[string
 
 // ResolveSessionScan is ResolveSession backed by a caller-owned per-tick cache.
 func (r *Registry) ResolveSessionScan(p sdk.Provider, cwd string, claimed map[string]bool, scan *SessionScan) (*parser.SessionData, string, float64, error) {
-	d, ok := r.descriptors[string(p)]
+	d, ok := r.Descriptors()[string(p)]
 	if !ok || d.IsCustom() {
 		return nil, "", 0, fmt.Errorf("no jsonl descriptor for %s", p)
 	}
@@ -295,7 +313,7 @@ func (r *Registry) ResolveSessionScan(p sdk.Provider, cwd string, claimed map[st
 // Cost computes the cost breakdown for a provider session, honoring localIf
 // ($0), in-file cost, and the pricing table.
 func (r *Registry) Cost(p sdk.Provider, usage sdk.TokenUsage, model string, inFileCost float64, inFileProvider string) CostBreakdown {
-	d, ok := r.descriptors[string(p)]
+	d, ok := r.Descriptors()[string(p)]
 	if !ok {
 		return r.tableCost(usage, model)
 	}

@@ -51,11 +51,17 @@ const fields = computed(() => {
     ['To', c.to],
     ['Cc', c.cc],
     ['Bcc', c.bcc],
+    ['Bcc set on the account', c.accountBcc],
     ['Reply to', c.replyTo],
     ['Subject', c.subject || '(no subject)'],
+    ['Reply', c.thread],
   ].filter(([, value]) => value)
 })
 const html = computed(() => props.mail.content.html ? readableMailHtml(props.mail.content.html) : '')
+
+function formatSize(bytes: number) {
+  return bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`
+}
 
 async function decide(decision: 'approve' | 'reject') {
   if (busy.value || guarding.value)
@@ -75,6 +81,20 @@ async function decide(decision: 'approve' | 'reject') {
             {{ name }}
           </dt>
           <dd class="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]" :class="name === 'Subject' ? 'font-semibold' : ''" v-text="value" />
+        </template>
+        <template v-if="mail.content.attachments?.length">
+          <dt class="text-fg-mute">
+            Attached
+          </dt>
+          <dd class="m-0">
+            <ul class="m-0 flex list-none flex-col gap-1 p-0" data-testid="mail-attachments">
+              <li v-for="(file, i) in mail.content.attachments" :key="i" class="[overflow-wrap:anywhere]">
+                <a v-if="mail.status === 'pending'" :href="`/api/outbound-mail/${encodeURIComponent(mail.id)}/attachments/${i}`" target="_blank" rel="noopener" class="text-info-text underline" :aria-label="`Save ${file.filename} to look at it`">{{ file.filename }}</a>
+                <span v-else>{{ file.filename }}</span>
+                <span class="text-fg-mute"> · {{ file.contentType }} · {{ formatSize(file.size) }}{{ file.inline ? ' · shown in the text' : '' }}</span>
+              </li>
+            </ul>
+          </dd>
         </template>
       </dl>
       <template v-if="mail.content.html">

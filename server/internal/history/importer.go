@@ -2,15 +2,20 @@
 package history
 
 import (
+	"bufio"
+	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/lx-wnk/kontor/server/internal/db/rawrepo"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	"github.com/lx-wnk/kontor/server/internal/parser"
 )
@@ -40,6 +45,7 @@ type Importer struct {
 	costRepo  repo.AgentCostTrendRepo
 	collectFn func(string) ([]string, error) // injectable for tests; nil → collectJSONLFiles
 	resolver  ProjectResolver                // optional; nil → fallback basename
+	owners    rawrepo.ResponseOwnerRepo      // optional; nil → forked sessions count what they copied
 	mu        sync.Mutex
 	running   bool
 }
@@ -52,13 +58,19 @@ func NewImporter(costRepo repo.AgentCostTrendRepo) *Importer {
 // WithCollectFn returns a shallow copy of imp with fn as the file-collection function.
 // For use in tests only — overrides the default collectJSONLFiles scan.
 func (imp *Importer) WithCollectFn(fn func(string) ([]string, error)) *Importer {
-	return &Importer{costRepo: imp.costRepo, collectFn: fn, resolver: imp.resolver}
+	return &Importer{costRepo: imp.costRepo, collectFn: fn, resolver: imp.resolver, owners: imp.owners}
 }
 
 // WithProjectResolver returns a shallow copy of imp with r as the project resolver.
 // When r is nil, the importer uses a basename fallback (path = cwd, name = filepath.Base(cwd)).
 func (imp *Importer) WithProjectResolver(r ProjectResolver) *Importer {
-	return &Importer{costRepo: imp.costRepo, collectFn: imp.collectFn, resolver: r}
+	return &Importer{costRepo: imp.costRepo, collectFn: imp.collectFn, resolver: r, owners: imp.owners}
+}
+
+// WithResponseOwners returns a shallow copy of imp that counts a response a forked
+// session copied from its original only once.
+func (imp *Importer) WithResponseOwners(r rawrepo.ResponseOwnerRepo) *Importer {
+	return &Importer{costRepo: imp.costRepo, collectFn: imp.collectFn, resolver: imp.resolver, owners: r}
 }
 
 // Run starts the import in a background goroutine. Returns immediately.
@@ -196,13 +208,8 @@ func (imp *Importer) runImport(ctx context.Context, onProgress func(ImportProgre
 		storedMtimes = map[string]int64{}
 	}
 
-	var rows []repo.AgentCostRow
-
+	var changed []string
 	for _, filePath := range files {
-		if ctx.Err() != nil {
-			break
-		}
-
 		// Skip-unchanged: if the stored mtime matches the file's current mtime, we can
 		// safely skip parsing — the content has not changed since the last import.
 		sessionID := sessionIDFromPath(filePath)
@@ -213,7 +220,14 @@ func (imp *Importer) runImport(ctx context.Context, onProgress func(ImportProgre
 				continue
 			}
 		}
+		changed = append(changed, filePath)
+	}
 
+	var rows []repo.AgentCostRow
+	for _, filePath := range originalsFirst(changed) {
+		if ctx.Err() != nil {
+			break
+		}
 		row, err := imp.extractCostRow(ctx, filePath)
 		if err != nil {
 			slog.Debug("history.import: skip file", "path", filePath, "err", err)
@@ -312,6 +326,58 @@ func collectJSONLFiles(projectsDir string) ([]string, error) {
 	return files, nil
 }
 
+// originalsFirst sorts session files so that an original comes before its forks: the
+// session read first owns the responses they share. The totals do not depend on it.
+func originalsFirst(files []string) []string {
+	type source struct {
+		path     string
+		branched bool
+		start    time.Time
+		mtime    int64
+	}
+	sources := make([]source, len(files))
+	for i, path := range files {
+		start, branched := sessionStart(path)
+		sources[i] = source{path, branched, start, newestMtime(path, nil)}
+	}
+	slices.SortStableFunc(sources, func(x, y source) int {
+		if x.branched != y.branched {
+			if x.branched {
+				return 1
+			}
+			return -1
+		}
+		return cmp.Or(x.start.Compare(y.start), cmp.Compare(x.mtime, y.mtime))
+	})
+	sorted := make([]string, len(sources))
+	for i, s := range sources {
+		sorted[i] = s.path
+	}
+	return sorted
+}
+
+// sessionStart returns the first timestamp of a session file and whether `/branch`
+// wrote that line, which names the original in it.
+func sessionStart(path string) (start time.Time, branched bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return time.Time{}, false
+	}
+	defer f.Close()
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(nil, 4*1024*1024)
+	for scanner.Scan() {
+		var e struct {
+			Timestamp  time.Time       `json:"timestamp"`
+			ForkedFrom json.RawMessage `json:"forkedFrom"`
+		}
+		if json.Unmarshal(scanner.Bytes(), &e) == nil && !e.Timestamp.IsZero() {
+			return e.Timestamp, len(e.ForkedFrom) > 0
+		}
+	}
+	return time.Time{}, false
+}
+
 // extractCostRow parses filePath plus its subagent files into one AgentCostRow.
 // Returns (nil, nil) when the session has no usable token data.
 func (imp *Importer) extractCostRow(ctx context.Context, filePath string) (*repo.AgentCostRow, error) {
@@ -336,10 +402,19 @@ func (imp *Importer) extractCostRow(ctx context.Context, filePath string) (*repo
 			slog.Debug("history.import: skip subagent file", "path", sub, "err", err)
 			continue
 		}
-		// shortcut: ids are compared within a session only, so a forked session counts
-		// the responses it copied from the original again; compare across sessions
-		// when forks turn out to be common.
 		stats.responses.Merge(&subStats.responses)
+	}
+	if imp.owners != nil {
+		var ids []string
+		for _, r := range stats.responses.All() {
+			if r.ID != "" {
+				ids = append(ids, r.ID)
+			}
+		}
+		// Stored before the row: after a crash in between, the file is read again.
+		if stats.copied, err = imp.owners.Claim(ctx, sessionIDFromPath(filePath), ids); err != nil {
+			return nil, err
+		}
 	}
 
 	recordedAt := stats.LastActivity
@@ -357,7 +432,7 @@ func (imp *Importer) extractCostRow(ctx context.Context, filePath string) (*repo
 		total.AgentMs += d.AgentMs
 		total.CostUnknownModel = total.CostUnknownModel || d.CostUnknownModel
 	}
-	if total.InputTokens == 0 && total.OutputTokens == 0 {
+	if total.InputTokens == 0 && total.OutputTokens == 0 && len(stats.copied) == 0 {
 		return nil, nil
 	}
 
@@ -399,6 +474,9 @@ func (imp *Importer) extractCostRow(ctx context.Context, filePath string) (*repo
 		}
 		row.LinesAdded, row.LinesRemoved = cs.LinesAdded, cs.LinesRemoved
 		row.ModelCosts = cs.ModelCosts
+		if len(stats.copied) > 0 { // settle estimated a part, and the model costs may include the original
+			row.CostSource, row.AgentTimeSource, row.ModelCosts = repo.SourceEstimate, repo.SourceEstimate, nil
+		}
 	}
 	return row, nil
 }
