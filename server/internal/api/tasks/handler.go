@@ -517,6 +517,9 @@ func (h *Handler) CreateTaskFromInput(ctx context.Context, p CreateTaskParams) (
 	if kind == "" {
 		kind = pipeline.TaskKindPipeline
 	}
+	if !pipeline.IsKnownStage(stage) {
+		return nil, apierr.NewAppError(http.StatusBadRequest, fmt.Sprintf("unknown stage %q", stage))
+	}
 	if reason := pipeline.StageKindViolation(kind, stage); reason != "" {
 		return nil, apierr.NewAppError(http.StatusBadRequest, reason)
 	}
