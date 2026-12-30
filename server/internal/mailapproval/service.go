@@ -6,12 +6,15 @@
 package mailapproval
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -365,7 +368,69 @@ func (s *Service) fetchDraft(ctx context.Context, resourceID string, draftRef ma
 	if err != nil {
 		return nil, fmt.Errorf("%w: imap_get_email: %w", ErrDraftUnreadable, err)
 	}
-	return draftContent(raw)
+	content, err := draftContent(raw)
+	if err != nil {
+		return nil, err
+	}
+	account, _ := draftRef["account"].(string)
+	bcc, err := accountBcc(entry, env, account)
+	if err != nil {
+		slog.WarnContext(ctx, "mailapproval: account settings not read", "resource", resourceID, "err", err)
+		return nil, fmt.Errorf("%w: the default Bcc of its account could not be read", ErrDraftUnusable)
+	}
+	if bcc != "" {
+		content["accountBcc"] = bcc
+	}
+	return content, nil
+}
+
+// accountBcc returns the addresses imap-mcp-server adds as Bcc to every mail of
+// the account. None of its tools reports them, so this reads its settings file,
+// where 2.0.0 looks for it: under the HOME the server is started with.
+func accountBcc(entry mcpapps.ServerEntry, env map[string]string, account string) (string, error) {
+	home := cmp.Or(env["HOME"], entry.Env["HOME"])
+	if home == "" {
+		var err error
+		if home, err = os.UserHomeDir(); err != nil {
+			return "", err
+		}
+	}
+	raw, err := os.ReadFile(filepath.Join(home, ".imap-mcp", "accounts.json")) // #nosec G304 -- the operator's own home
+	if err != nil {
+		return "", err
+	}
+	var accounts []struct {
+		Name       string `json:"name"`
+		DefaultBcc any    `json:"defaultBcc"`
+	}
+	if err := json.Unmarshal(raw, &accounts); err != nil {
+		return "", err
+	}
+	for _, a := range accounts {
+		// Without a name the server takes the only account there is.
+		if a.Name != account && (account != "" || len(accounts) != 1) {
+			continue
+		}
+		switch v := a.DefaultBcc.(type) {
+		case nil:
+			return "", nil
+		case string:
+			return strings.TrimSpace(v), nil
+		case []any:
+			addresses := make([]string, 0, len(v))
+			for _, address := range v {
+				s, ok := address.(string)
+				if !ok {
+					return "", errors.New("unexpected defaultBcc")
+				}
+				addresses = append(addresses, s)
+			}
+			return strings.Join(addresses, ", "), nil
+		default:
+			return "", errors.New("unexpected defaultBcc")
+		}
+	}
+	return "", errors.New("account not found")
 }
 
 // maxBodyChars is what a draft body may hold; a longer one is refused, not cut.
