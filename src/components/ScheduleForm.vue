@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { CreateScheduleBody, RunMode, SchedulePreview, ScheduleView, UpdateScheduleBody } from '../composables/useSchedules'
-import { onMounted, ref, watch } from 'vue'
+import type { ApplicationView } from '@/features/settings/composables/useApplications'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useApplications } from '@/features/settings/composables/useApplications'
+import { useProjects } from '../composables/useProjects'
 import { createSchedule, previewSchedule, updateSchedule } from '../composables/useSchedules'
 import { useSpawners } from '../composables/useSpawners'
 import { formatDateTime } from '../utils/format'
 import { nextRadioGroupName } from '../utils/radioGroup'
-import { staleSpawnerLabel } from '../utils/spawnerLabel'
+import { staleProjectLabel, staleSpawnerLabel } from '../utils/spawnerLabel'
 import { TASK_PRIORITY_OPTIONS } from '../utils/taskOptions'
 import AppButton from './ui/AppButton.vue'
 import AppInput from './ui/AppInput.vue'
@@ -44,8 +46,18 @@ onMounted(() => {
   void refetchSpawners()
 })
 
-function limitLine(ids: string[]) {
-  const names = ids.map(id => spawners.value.find(s => s.id === id)?.name ?? staleSpawnerLabel(id))
+const { projects } = useProjects()
+const projectId = ref(props.schedule?.projectId ?? '')
+const projectOptions = computed(() => {
+  const options = [{ value: '', label: 'No project' }, ...projects.value.map(p => ({ value: p.id, label: p.name }))]
+  return options.some(o => o.value === projectId.value) ? options : [...options, { value: projectId.value, label: staleProjectLabel(projectId.value) }]
+})
+
+function limitLine(app: ApplicationView) {
+  const names = [
+    ...app.allowedSpawners.map(id => spawners.value.find(s => s.id === id)?.name ?? staleSpawnerLabel(id)),
+    ...app.allowedProjects.map(id => projects.value.find(p => p.id === id)?.name ?? staleProjectLabel(id)),
+  ]
   return `Limited to: ${names.join(', ')}`
 }
 
@@ -98,6 +110,7 @@ async function onSubmit() {
       title: title.value.trim(),
       description: description.value.trim() || undefined,
       cwd: cwd.value.trim(),
+      projectId: projectId.value,
       priority: priority.value || undefined,
       maxIterations: maxIterations.value || undefined,
       permissionTemplate: permissionTemplate.value.trim() || undefined,
@@ -251,6 +264,16 @@ async function onSubmit() {
       required
     />
 
+    <div class="flex flex-col gap-1">
+      <label for="schedule-project" class="text-sm font-medium text-fg-soft">Project</label>
+      <AppSelect
+        id="schedule-project"
+        v-model="projectId"
+        :options="projectOptions"
+        data-testid="schedule-project"
+      />
+    </div>
+
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div class="flex flex-col gap-1">
         <label for="schedule-priority" class="text-sm font-medium text-fg-soft">Priority</label>
@@ -297,10 +320,10 @@ async function onSubmit() {
           <span v-if="app.attachAll" class="text-xs text-fg-mute">attached to every run</span>
         </label>
         <span
-          v-if="app.allowedSpawners.length"
+          v-if="app.allowedSpawners.length || app.allowedProjects.length"
           class="text-xs text-fg-mute"
           :data-testid="`schedule-application-limit-${app.resourceId}`"
-        >{{ limitLine(app.allowedSpawners) }}</span>
+        >{{ limitLine(app) }}</span>
       </div>
     </fieldset>
 

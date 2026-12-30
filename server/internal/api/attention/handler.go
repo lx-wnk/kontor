@@ -47,10 +47,16 @@ func (h *Handler) Mount(r chi.Router) {
 type markView struct {
 	Key         string `json:"key"`
 	SeenThrough string `json:"seenThrough"`
+	// Until is set when the item is to be shown again from then on.
+	Until string `json:"until,omitempty"`
 }
 
 func newMarkView(m *ent.AttentionMark) markView {
-	return markView{Key: m.ItemKey, SeenThrough: m.SeenThrough.UTC().Format(time.RFC3339Nano)}
+	v := markView{Key: m.ItemKey, SeenThrough: m.SeenThrough.UTC().Format(time.RFC3339Nano)}
+	if m.HiddenUntil != nil {
+		v.Until = m.HiddenUntil.UTC().Format(time.RFC3339Nano)
+	}
+	return v
 }
 
 type listResponse struct {
@@ -83,6 +89,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) error {
 type putBody struct {
 	Key         string `json:"key"`
 	SeenThrough string `json:"seenThrough"`
+	Until       string `json:"until"`
 }
 
 // Put raises the mark for an item and broadcasts when it changed.
@@ -105,7 +112,15 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) error {
 	if err != nil || seen.IsZero() {
 		return apierr.NewAppError(http.StatusBadRequest, "seenThrough must be a non-zero RFC 3339 timestamp")
 	}
-	mark, changed, err := h.marks.Mark(r.Context(), body.Key, seen)
+	var until *time.Time
+	if body.Until != "" {
+		at, err := time.Parse(time.RFC3339Nano, body.Until)
+		if err != nil || at.IsZero() {
+			return apierr.NewAppError(http.StatusBadRequest, "until must be a non-zero RFC 3339 timestamp")
+		}
+		until = &at
+	}
+	mark, changed, err := h.marks.Mark(r.Context(), body.Key, seen, until)
 	if err != nil {
 		return err
 	}

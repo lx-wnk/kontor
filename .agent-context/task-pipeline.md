@@ -142,7 +142,7 @@ See [ADR-0003](../docs/architecture/adr/0003-pluggable-spawners.md) for full rat
 
 `awaitingUserTimeoutSeconds` (pipeline_config key, default 14400 = 4h) governs the sweep. Two zombie modes are reaped: (1) any `awaiting_user` stage_run whose PID is gone is immediately marked `failed` (stage timeout itself only inspects status='running' runs, so without this sweep dead-PID awaits would stay zombie forever); (2) any `awaiting_user` run whose PID is still alive but whose `started_at` is older than this limit is stopped and failed — defends against agents that busy-wait via shell polling loops (`until [ -e /tmp/x ]; do sleep N; done`) instead of yielding to the `request_permission` MCP gate. Set to `0` to disable the wallclock branch (the dead-PID branch always runs).
 
-`mailApprovalTimeoutSeconds` (default 259200 = 72h) governs a run that waits for the approval of a mail (`request_send`, `server/internal/mailapproval`): undecided mails expire unsent and the task is resumed, not failed.
+`mailApprovalTimeoutSeconds` (default 259200 = 72h) governs a run that waits for the approval of a mail (`request_send`, `server/internal/mailapproval`): undecided mails expire unsent and the task is resumed, not failed. Such a run stays in `awaiting_user` even when its agent reports the stage done (`HasMailFn`), and carries `mailapproval.WaitReason`.
 
 ## Orphan Sweep
 

@@ -24,7 +24,9 @@ type AttentionMark struct {
 	// ItemKey holds the value of the "item_key" field.
 	ItemKey string `json:"item_key,omitempty"`
 	// SeenThrough holds the value of the "seen_through" field.
-	SeenThrough  time.Time `json:"seen_through,omitempty"`
+	SeenThrough time.Time `json:"seen_through,omitempty"`
+	// HiddenUntil holds the value of the "hidden_until" field.
+	HiddenUntil  *time.Time `json:"hidden_until,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -35,7 +37,7 @@ func (*AttentionMark) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case attentionmark.FieldID, attentionmark.FieldItemKey:
 			values[i] = new(sql.NullString)
-		case attentionmark.FieldCreatedAt, attentionmark.FieldUpdatedAt, attentionmark.FieldSeenThrough:
+		case attentionmark.FieldCreatedAt, attentionmark.FieldUpdatedAt, attentionmark.FieldSeenThrough, attentionmark.FieldHiddenUntil:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -81,6 +83,13 @@ func (_m *AttentionMark) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field seen_through", values[i])
 			} else if value.Valid {
 				_m.SeenThrough = value.Time
+			}
+		case attentionmark.FieldHiddenUntil:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field hidden_until", values[i])
+			} else if value.Valid {
+				_m.HiddenUntil = new(time.Time)
+				*_m.HiddenUntil = value.Time
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -129,6 +138,11 @@ func (_m *AttentionMark) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("seen_through=")
 	builder.WriteString(_m.SeenThrough.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.HiddenUntil; v != nil {
+		builder.WriteString("hidden_until=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

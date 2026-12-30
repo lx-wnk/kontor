@@ -1,4 +1,5 @@
 import type { Agent, PipelineTask } from '@/types'
+import { waitsForMail } from './taskAttentionCause'
 
 /** Query parameter of a notification's link; its value is the notification's key (Go: `notify.Message.Path`). */
 export const OPEN_PARAM = 'open'
@@ -25,7 +26,7 @@ export function openPlaceOf(task: PipelineTask, agents: readonly Agent[]): { pla
     return { place: 'plan' }
   if (task.currentStage === 'backlog' && !task.hasPendingPermissions)
     return { place: 'chat' }
-  if (task.latestStageRunStatus === 'failed' || task.currentStage === 'done' || task.currentStage === 'cancelled')
+  if (task.latestStageRunStatus === 'failed' || task.currentStage === 'done' || task.currentStage === 'cancelled' || waitsForMail(task))
     return { place: 'task' }
   const agent = sessionOf(task, agents)
   return agent ? { place: 'session', agent } : { place: 'task' }
