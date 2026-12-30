@@ -115,7 +115,7 @@ test.describe('Refinement chat', () => {
       .click()
 
     await page.getByRole('button', { name: 'Continue Chat →' }).click()
-    await expect(page.getByText('What would you like to build?')).toBeVisible()
+    await expect(page.getByText('Refine this task')).toBeVisible()
   })
 
   test('sending a message streams the assistant reply into the transcript', async ({ page }) => {
@@ -135,13 +135,13 @@ test.describe('Refinement chat', () => {
 
   test('closes via the × button', async ({ page }) => {
     await page.getByRole('button', { name: 'Close' }).click()
-    await expect(page.getByText('What would you like to build?')).not.toBeVisible()
+    await expect(page.getByText('Refine this task')).not.toBeVisible()
   })
 
   test('closes via a backdrop click', async ({ page }) => {
     // click.self on the outer overlay only fires for clicks on the backdrop
     // itself, so target a corner far from the centered dialog panel.
     await page.mouse.click(5, 5)
-    await expect(page.getByText('What would you like to build?')).not.toBeVisible()
+    await expect(page.getByText('Refine this task')).not.toBeVisible()
   })
 })

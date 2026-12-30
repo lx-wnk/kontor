@@ -291,7 +291,7 @@ func TestBuildPRBody_Format(t *testing.T) {
 		},
 	}
 
-	body := pipeline.BuildPRBodyForTest(task, finOutput, selfReviewOutput)
+	body := pipeline.BuildPRBodyForTest(task, finOutput, selfReviewOutput, false)
 
 	require.Contains(t, body, "- [ ] run pnpm test")
 	require.Contains(t, body, "- [ ] open the app and click foo")

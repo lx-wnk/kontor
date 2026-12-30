@@ -40,6 +40,18 @@ func TestCreateTask_HTTPStageMustMatchKind(t *testing.T) {
 	}
 }
 
+// A task in a stage nobody knows runs nothing and shows in no column of the board.
+func TestCreateTaskFromInput_RefusesAnUnknownStage(t *testing.T) {
+	h, _, _ := newRoutineIDTestEnv(t)
+
+	_, err := h.CreateTaskFromInput(context.Background(), tasks.CreateTaskParams{
+		Slug: "unknown-stage", Title: "Unknown stage", Cwd: "/tmp", Stage: "refinement",
+	})
+	if err == nil || !strings.Contains(err.Error(), `unknown stage "refinement"`) {
+		t.Fatalf("expected the stage to be refused, got: %v", err)
+	}
+}
+
 // TestCreateTaskFromInput_RefusesStageOutsideJob verifies a job-kind task
 // cannot be created directly in a pipeline stage.
 func TestCreateTaskFromInput_RefusesStageOutsideJob(t *testing.T) {

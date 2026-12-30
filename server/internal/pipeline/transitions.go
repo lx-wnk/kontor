@@ -440,12 +440,7 @@ func (o *PipelineOrchestrator) decideCompletedTransition(ctx context.Context, ta
 				}
 			}
 			cycles := prevCycles + 1
-			maxCycles := o.configCache.Number(ctx, maxReviewCyclesKey, defaultMaxReviewCycles)
-			if task.Metadata != nil {
-				if v, ok := task.Metadata["maxReviewCycles"].(float64); ok && int(v) > 0 {
-					maxCycles = int(v)
-				}
-			}
+			maxCycles := o.maxReviewCycles(ctx, task)
 			if cycles >= maxCycles {
 				return WaitUserTransition{
 					Reason:    fmt.Sprintf("review cycle limit (%d) reached", maxCycles),
@@ -485,6 +480,14 @@ func (o *PipelineOrchestrator) decideCompletedTransition(ctx context.Context, ta
 		return WaitUserTransition{Reason: "Plan review: awaiting user approval", Output: transcriptPlanOutput(run, output), AgentDone: true}
 	}
 	return NextTransition{Stage: nextStage(task, run.Stage), Output: output}
+}
+
+// maxReviewCycles is how often work goes back to the implementation before the user is asked.
+func (o *PipelineOrchestrator) maxReviewCycles(ctx context.Context, task *ent.Task) int {
+	if v, ok := task.Metadata["maxReviewCycles"].(float64); ok && int(v) > 0 {
+		return int(v)
+	}
+	return o.configCache.Number(ctx, maxReviewCyclesKey, defaultMaxReviewCycles)
 }
 
 // nextStage enters plan_review after ready only when the task opted into plan mode.

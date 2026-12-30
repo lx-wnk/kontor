@@ -33,6 +33,10 @@ func DecideRecovery(sr *ent.StageRun) RecoveryDecision {
 	if proc.IsPidAlive(pid) {
 		return RecoveryDecision{Kind: "alive", Reason: fmt.Sprintf("PID %d still running", pid)}
 	}
+	if sr.CheckResult != nil {
+		// The next tick reads the agent's result again and repeats the project check.
+		return RecoveryDecision{Kind: "alive", Reason: "the agent had finished, the project check starts again"}
+	}
 	if sr.SessionID != nil && *sr.SessionID != "" {
 		return RecoveryDecision{Kind: "resume", Reason: fmt.Sprintf("session %s available for --resume", *sr.SessionID)}
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db/ent/permissionrequest"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/predicate"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/stagerun"
+	"github.com/lx-wnk/kontor/server/internal/projectcheck"
 )
 
 // StageRunUpdate is the builder for updating StageRun entities.
@@ -174,6 +175,18 @@ func (_u *StageRunUpdate) SetOutput(v map[string]interface{}) *StageRunUpdate {
 // ClearOutput clears the value of the "output" field.
 func (_u *StageRunUpdate) ClearOutput() *StageRunUpdate {
 	_u.mutation.ClearOutput()
+	return _u
+}
+
+// SetCheckResult sets the "check_result" field.
+func (_u *StageRunUpdate) SetCheckResult(v *projectcheck.Result) *StageRunUpdate {
+	_u.mutation.SetCheckResult(v)
+	return _u
+}
+
+// ClearCheckResult clears the value of the "check_result" field.
+func (_u *StageRunUpdate) ClearCheckResult() *StageRunUpdate {
+	_u.mutation.ClearCheckResult()
 	return _u
 }
 
@@ -514,6 +527,12 @@ func (_u *StageRunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.OutputCleared() {
 		_spec.ClearField(stagerun.FieldOutput, field.TypeJSON)
 	}
+	if value, ok := _u.mutation.CheckResult(); ok {
+		_spec.SetField(stagerun.FieldCheckResult, field.TypeJSON, value)
+	}
+	if _u.mutation.CheckResultCleared() {
+		_spec.ClearField(stagerun.FieldCheckResult, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.TokensUsed(); ok {
 		_spec.SetField(stagerun.FieldTokensUsed, field.TypeInt, value)
 	}
@@ -784,6 +803,18 @@ func (_u *StageRunUpdateOne) SetOutput(v map[string]interface{}) *StageRunUpdate
 // ClearOutput clears the value of the "output" field.
 func (_u *StageRunUpdateOne) ClearOutput() *StageRunUpdateOne {
 	_u.mutation.ClearOutput()
+	return _u
+}
+
+// SetCheckResult sets the "check_result" field.
+func (_u *StageRunUpdateOne) SetCheckResult(v *projectcheck.Result) *StageRunUpdateOne {
+	_u.mutation.SetCheckResult(v)
+	return _u
+}
+
+// ClearCheckResult clears the value of the "check_result" field.
+func (_u *StageRunUpdateOne) ClearCheckResult() *StageRunUpdateOne {
+	_u.mutation.ClearCheckResult()
 	return _u
 }
 
@@ -1153,6 +1184,12 @@ func (_u *StageRunUpdateOne) sqlSave(ctx context.Context) (_node *StageRun, err 
 	}
 	if _u.mutation.OutputCleared() {
 		_spec.ClearField(stagerun.FieldOutput, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.CheckResult(); ok {
+		_spec.SetField(stagerun.FieldCheckResult, field.TypeJSON, value)
+	}
+	if _u.mutation.CheckResultCleared() {
+		_spec.ClearField(stagerun.FieldCheckResult, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.TokensUsed(); ok {
 		_spec.SetField(stagerun.FieldTokensUsed, field.TypeInt, value)

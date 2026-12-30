@@ -66,7 +66,7 @@ func taskItem(t task) (item, bool) {
 		it.title = "Permission needed"
 	case status == "awaiting_user" && t.CurrentStage == "plan_review":
 		it.title = "Plan ready for review"
-	case status == "awaiting_user" && t.CurrentStage == "backlog":
+	case (status == "awaiting_user" || t.NeedsUser) && t.CurrentStage == "backlog":
 		// The run waits all through the refinement; the assistant works in between.
 		if t.RefineStatus != nil && *t.RefineStatus == "refining" {
 			return item{}, false
