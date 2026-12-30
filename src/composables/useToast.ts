@@ -24,11 +24,12 @@ interface TimerEntry {
 }
 const timers = new Map<string, TimerEntry>()
 
-function add(message: string, type: Toast['type'], duration = DEFAULT_DURATION_MS, action?: ToastAction): string {
+// One that asks for something waits for the answer, unless it says how long.
+function add(message: string, type: Toast['type'], duration?: number, action?: ToastAction): string {
   const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`
   toasts.value.push({ id, message, type, action })
-  if (!action) // one that asks for something waits for the answer
-    schedule(id, duration)
+  if (!action || duration)
+    schedule(id, duration ?? DEFAULT_DURATION_MS)
   return id
 }
 
@@ -67,7 +68,7 @@ export const toast = {
   error: (msg: string, duration?: number) => add(msg, 'error', duration),
   success: (msg: string, duration?: number) => add(msg, 'success', duration),
   info: (msg: string, duration?: number) => add(msg, 'info', duration),
-  offer: (msg: string, action: ToastAction) => add(msg, 'info', undefined, action),
+  offer: (msg: string, action: ToastAction, duration?: number) => add(msg, 'info', duration, action),
 }
 
 export function useToast() {

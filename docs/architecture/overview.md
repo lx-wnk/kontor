@@ -47,7 +47,8 @@ A real-time monitoring and control dashboard for locally running Claude Code age
 | `askgate/` | Permission-prompt hold-and-answer store; shared by the `PermissionRequest` hook and the server asker |
 | `pairing/` | Which browser may answer a permission prompt when no login is configured (`kontor open`) |
 | `serverask/` | Server-enforcer asker implementation for capability decisions, surfaces unanswered asks to dashboard |
-| `api/capabilities/` | HTTP endpoints for capability-grant CRUD, query, decision responses |
+| `api/capabilities/` | HTTP endpoint that answers a held capability ask (`POST /api/capabilities/decisions/respond`) |
+| `api/grants/` | HTTP endpoints to list, create and revoke grants, and the capability catalogue |
 | `refine/` | refinement chat repo + spawner |
 | `history/` | cost-history importer service |
 | `eval/` | passive drift detection over `stage_run` (leaf: `db/repo`, `db/ent`, `sdk`, `config`, `parser` only — never `pipeline`/`notifications`/`sse`/routes). See [ADR-0008](adr/0008-eval-drift-detection-leaf.md) |

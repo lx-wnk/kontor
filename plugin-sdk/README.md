@@ -2,7 +2,7 @@
 
 A plugin is an independent HTTP sidecar process plus a `plugin.json` descriptor, and an
 optional vanilla-ESM UI addon module. The dashboard discovers plugins at startup,
-health-checks them, then makes their capabilities available to the rest of the server.
+starts and health-checks the activated ones, then makes their capabilities available to the rest of the server.
 
 ---
 
@@ -11,7 +11,9 @@ health-checks them, then makes their capabilities available to the rest of the s
 ```json
 {
   "$schema": "../../plugin-sdk/plugin.schema.json",
+  "contract": 1,
   "id": "my-plugin",
+  "name": "My Plugin",
   "version": "1.0.0",
   "capabilities": ["route_extension"],
   "addr": "127.0.0.1:19010",
@@ -27,11 +29,13 @@ Key fields — see the schema for the full reference:
 
 | Field          | Description |
 |----------------|-------------|
-| `id`           | Unique slug (`[a-z0-9][a-z0-9-]*`). |
+| `contract`     | Required, currently `1`. The server refuses to load a plugin without it. |
+| `id`           | Required. Unique slug (`[a-z0-9][a-z0-9-]*`), also the name of the plugin's directory. |
+| `name`         | Required. Display name. |
 | `capabilities` | `auth_provider`, `route_extension`, or `ui_extension`. |
 | `addr`         | `127.0.0.1:<port>` the plugin listens on. |
 | `command`      | Executable to spawn. Omit if the process is already running. |
-| `env`          | Env var names to forward from the dashboard process. |
+| `env`          | Env var names to forward from the dashboard process. Kontor's own secrets are never forwarded. |
 | `settings`     | User-configurable fields — `[{ "key", "type", "label", "secret" }]`. |
 | `lifecycle`    | Optional HTTP paths for lifecycle hooks (see below). |
 
@@ -120,7 +124,7 @@ The dashboard loads addon modules via the plugin proxy — the module URL is
 |------------------|---------------------------------------------------------------------|------------|
 | `route_extension`| Plugin routes are reverse-proxied via `/api/plugins/{id}/proxy/*`. | Live — no server restart needed. |
 | `ui_extension`   | Addon modules are loaded into dashboard slots.                      | Live — modules unload on browser refresh when disabled. |
-| `auth_provider`  | Replaces the built-in bypass-auth with a real OAuth flow.           | Needs a server restart. The dashboard UI surfaces a restart button when an `auth_provider` plugin is activated or deactivated. |
+| `auth_provider`  | Provides the login for `auth.mode` = `plugin`.                      | Needs a server restart. The dashboard UI surfaces a restart button when an `auth_provider` plugin is activated or deactivated. |
 
 ## Referencing the schema from outside this repository
 

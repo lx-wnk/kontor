@@ -58,6 +58,10 @@ var ToolScopeMap = map[string]string{
 	"github_read": "github:read", "github_search": "github:read",
 	"github_comment": "github:write",
 	"github_merge":   "github:merge",
+	// settings:read / settings:write: held by the Kontor session only. No other
+	// scope implies them, so neither a stage-run key nor keys:manage reaches them.
+	"get_customization": "settings:read",
+	"change_setting":    "settings:write", "undo_setting_change": "settings:write",
 }
 
 var scopeImplies = map[string][]string{
@@ -70,6 +74,8 @@ var scopeImplies = map[string][]string{
 	"obsidian:write":   {"obsidian:read"},
 	"pipeline:control": {"tasks:read", "agent:coord"},
 	"github:read":      {},
+	"settings:read":    {},
+	"settings:write":   {"settings:read"},
 	"github:write":     {"github:read"},
 	// merge implies read, deliberately NOT write: a key that may comment must
 	// not be able to merge, and a key that may merge has no business editing

@@ -84,6 +84,11 @@ func SeenThrough(v time.Time) predicate.AttentionMark {
 	return predicate.AttentionMark(sql.FieldEQ(FieldSeenThrough, v))
 }
 
+// HiddenUntil applies equality check predicate on the "hidden_until" field. It's identical to HiddenUntilEQ.
+func HiddenUntil(v time.Time) predicate.AttentionMark {
+	return predicate.AttentionMark(sql.FieldEQ(FieldHiddenUntil, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.AttentionMark {
 	return predicate.AttentionMark(sql.FieldEQ(FieldCreatedAt, v))
@@ -267,6 +272,56 @@ func SeenThroughLT(v time.Time) predicate.AttentionMark {
 // SeenThroughLTE applies the LTE predicate on the "seen_through" field.
 func SeenThroughLTE(v time.Time) predicate.AttentionMark {
 	return predicate.AttentionMark(sql.FieldLTE(FieldSeenThrough, v))
+}
+
+// HiddenUntilEQ applies the EQ predicate on the "hidden_until" field.
+func HiddenUntilEQ(v time.Time) predicate.AttentionMark {
+	return predicate.AttentionMark(sql.FieldEQ(FieldHiddenUntil, v))
+}
+
+// HiddenUntilNEQ applies the NEQ predicate on the "hidden_until" field.
+func HiddenUntilNEQ(v time.Time) predicate.AttentionMark {
+	return predicate.AttentionMark(sql.FieldNEQ(FieldHiddenUntil, v))
+}
+
+// HiddenUntilIn applies the In predicate on the "hidden_until" field.
+func HiddenUntilIn(vs ...time.Time) predicate.AttentionMark {
+	return predicate.AttentionMark(sql.FieldIn(FieldHiddenUntil, vs...))
+}
+
+// HiddenUntilNotIn applies the NotIn predicate on the "hidden_until" field.
+func HiddenUntilNotIn(vs ...time.Time) predicate.AttentionMark {
+	return predicate.AttentionMark(sql.FieldNotIn(FieldHiddenUntil, vs...))
+}
+
+// HiddenUntilGT applies the GT predicate on the "hidden_until" field.
+func HiddenUntilGT(v time.Time) predicate.AttentionMark {
+	return predicate.AttentionMark(sql.FieldGT(FieldHiddenUntil, v))
+}
+
+// HiddenUntilGTE applies the GTE predicate on the "hidden_until" field.
+func HiddenUntilGTE(v time.Time) predicate.AttentionMark {
+	return predicate.AttentionMark(sql.FieldGTE(FieldHiddenUntil, v))
+}
+
+// HiddenUntilLT applies the LT predicate on the "hidden_until" field.
+func HiddenUntilLT(v time.Time) predicate.AttentionMark {
+	return predicate.AttentionMark(sql.FieldLT(FieldHiddenUntil, v))
+}
+
+// HiddenUntilLTE applies the LTE predicate on the "hidden_until" field.
+func HiddenUntilLTE(v time.Time) predicate.AttentionMark {
+	return predicate.AttentionMark(sql.FieldLTE(FieldHiddenUntil, v))
+}
+
+// HiddenUntilIsNil applies the IsNil predicate on the "hidden_until" field.
+func HiddenUntilIsNil() predicate.AttentionMark {
+	return predicate.AttentionMark(sql.FieldIsNull(FieldHiddenUntil))
+}
+
+// HiddenUntilNotNil applies the NotNil predicate on the "hidden_until" field.
+func HiddenUntilNotNil() predicate.AttentionMark {
+	return predicate.AttentionMark(sql.FieldNotNull(FieldHiddenUntil))
 }
 
 // And groups predicates with the AND operator between them.

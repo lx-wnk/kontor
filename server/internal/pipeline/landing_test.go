@@ -59,7 +59,7 @@ func newLandingLab(t *testing.T) *landingLab {
 		RemoveWorktreeFn: func(ctx context.Context, task *ent.Task, force bool) error {
 			return worktrees.RemoveWorktree(ctx, task.ID, force)
 		},
-		HasUnpushedWorkFn:  worktrees.HasUnpushedWork,
+		UnpushedWorkFn:     worktrees.UnpushedWork,
 		CheckpointerStopFn: func(id string) { l.stopped = append(l.stopped, id) },
 	})
 	require.NoError(t, err)

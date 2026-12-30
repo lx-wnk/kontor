@@ -61,6 +61,13 @@ async function reload(): Promise<void> {
   await loading
 }
 
+// After a change made elsewhere: a read that is already running may have missed it.
+async function refresh(): Promise<void> {
+  if (fetching)
+    await loading
+  await reload()
+}
+
 // Installed by the app shell, not at import — a module-level listener would outlive components and stack across test reloads.
 export function watchExternalChanges(): () => void {
   const onFocus = () => void reload()
@@ -126,5 +133,5 @@ function page(id: string): WorkspacePage | undefined {
 }
 
 export function useWorkspace() {
-  return { layout, loaded, locked, saveError, editing, wide, load, retry: reload, save, reset, page }
+  return { layout, loaded, locked, saveError, editing, wide, load, retry: reload, refresh, save, reset, page }
 }

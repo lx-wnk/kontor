@@ -72,8 +72,8 @@ Vue 3 + TypeScript SPA (unchanged structure from TypeScript-server era).
 - `src/composables/useMemory.ts` — list, read, and write Claude memory files via `/api/memory`
 - `src/composables/useSessions.ts` — fetch resumable session list via `/api/sessions`
 - `src/composables/useSystemResources.ts` — poll CPU/memory/disk metrics via `/api/system` with visibility-aware interval
-- `src/composables/usePlugins.ts` — fetch installed plugin list via `/api/settings/plugins`
-- `src/composables/usePluginSlots.ts` — app-wide multi-slot addon loader: filters plugins on the `ui_extension` (or legacy `route_extension`) capability, reads each plugin's `ui-manifest.json`, and imports only the module mapped to the requested slot (memoized: plugin list + manifest + module fetched once per page load via `resetSlotCaches()`-clearable caches). Legacy fallback: `route_extension` plugins without a manifest still load via `addon.js` + `mod.default.slot`
+- `src/features/plugins/composables/usePlugins.ts` — fetch installed plugin list via `/api/plugins`
+- `src/features/plugins/composables/usePluginSlots.ts` — app-wide multi-slot addon loader: filters plugins on the `ui_extension` (or legacy `route_extension`) capability, reads each plugin's `ui-manifest.json`, and imports only the module mapped to the requested slot (memoized: plugin list + manifest + module fetched once per page load via `resetSlotCaches()`-clearable caches). Legacy fallback: `route_extension` plugins without a manifest still load via `addon.js` + `mod.default.slot`
 - `src/composables/useCostHeatmap.ts` — fetch 7×24 cost heatmap grid via `/api/analytics/heatmap`
 - `src/composables/useCostForecast.ts` — fetch cost trend, forecast points, and budget alerts via `/api/analytics/cost-forecast`
 - `src/composables/useRemotes.ts` — CRUD for remote dashboard registrations via `/api/remotes`
@@ -82,10 +82,10 @@ Vue 3 + TypeScript SPA (unchanged structure from TypeScript-server era).
 - `src/components/AgentCard.vue` — card view tile
 - `src/components/AgentModal.vue` — full session modal (transcript with folded subagents and tasks, prompt)
 - `src/components/KanbanBoard.vue` — task kanban across agents
-- `src/components/PluginSlot.vue` — generic mount host (`<script setup generic="S extends SlotName">`) that renders plugin addons into a named slot; typed `name: SlotName` + `ctx: SlotContracts[name]`. Mounted in RefinementChat (`refinement-input-addon`), TaskModal (`task-modal-footer`), AgentModal (`agent-modal-footer`), TaskCard (`kanban-card-badge`), PluginSettings (`settings-panel`)
+- `src/features/plugins/components/PluginSlot.vue` — generic mount host (`<script setup generic="S extends SlotName">`) that renders plugin addons into a named slot; typed `name: SlotName` + `ctx: SlotContracts[name]`. Mounted in RefinementChat (`refinement-input-addon`), TaskModal (`task-modal-footer`), AgentModal (`agent-modal-footer`), TaskCard (`kanban-card-badge`), PluginSettings (`settings-panel`)
 - `src/types.ts` — shared TypeScript interfaces (`Agent`, `TokenUsage`, `SessionMeta`, etc.)
 - `src/utils/format.ts` — token, cost, uptime, model name formatting
-- `src/utils/plugins.ts` — `fetchPluginList`, single source for the `/api/settings/plugins` fetch shared by `usePlugins` and `usePluginSlots`
+- `src/utils/plugins.ts` — `fetchPluginList`, single source for the `/api/plugins` fetch shared by `usePlugins` and `usePluginSlots`
 - `src/utils/pluginSlot.ts` — SSOT for the slot framework: `SlotContracts` map (slot name → ctx shape), `SLOT_NAMES`, `SlotName`, author-facing `SlotAddon<S>` (precise ctx) + type-erased `LoadedAddon` (loader/host boundary), `PLUGIN_UI_CAPABILITY`. Per-slot ctx contract table lives in `docs/plugin-guide.md` under the `ui_extension` capability. Adding a slot = one `SlotContracts` entry + one `<PluginSlot>` mount
 
 ## Pipeline UI (`src/components/` + `src/composables/`)

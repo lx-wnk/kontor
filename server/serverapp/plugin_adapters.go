@@ -64,26 +64,32 @@ func (a pluginStateRepoAdapter) SetManifestHash(ctx context.Context, id, hash st
 }
 
 // pluginDiscoverRepoAdapter maps the ent-backed PluginRepo onto the
-// plugin.DiscoverRepo interface. It reads the prior manifest hash to
-// report update-available, then upserts (the upsert preserves installed_at/active).
+// plugin.DiscoverRepo interface. The upsert preserves installed_at/active. An
+// installed plugin also keeps its version and manifest hash: they name what was
+// installed, and only the update action moves them, so a changed manifest is
+// offered as an update however often discovery runs.
 type pluginDiscoverRepoAdapter struct {
 	inner    repo.PluginRepo
 	settings repo.PluginSettingRepo
 }
 
 func (a pluginDiscoverRepoAdapter) UpsertDiscovered(ctx context.Context, in plugin.DiscoveredPlugin) (bool, error) {
-	var oldHash string
-	if existing, err := a.inner.Get(ctx, in.ID); err == nil {
-		oldHash = existing.ManifestHash
-	} else if !repo.IsNotFound(err) {
+	updateAvailable := false
+	existing, err := a.inner.Get(ctx, in.ID)
+	if err != nil && !repo.IsNotFound(err) {
 		return false, err
+	}
+	// A row without a hash was seeded from the legacy enabled list.
+	if err == nil && existing.InstalledAt != nil && existing.ManifestHash != "" {
+		updateAvailable = existing.ManifestHash != in.ManifestHash
+		in.Version, in.ManifestHash = existing.Version, existing.ManifestHash
 	}
 	if _, err := a.inner.Upsert(ctx, repo.UpsertPluginInput{
 		ID: in.ID, Name: in.Name, Version: in.Version, Path: in.Path, ManifestHash: in.ManifestHash,
 	}); err != nil {
 		return false, err
 	}
-	return oldHash != in.ManifestHash, nil
+	return updateAvailable, nil
 }
 
 func (a pluginDiscoverRepoAdapter) ExistingIDs(ctx context.Context) ([]string, error) {

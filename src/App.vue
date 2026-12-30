@@ -25,6 +25,7 @@ import { reconnectSse } from './composables/sseConnection'
 import { useInstallPrompt } from './composables/useInstallPrompt'
 import { useOnboarding } from './composables/useOnboarding'
 import { startPairing } from './composables/usePairing'
+import { followPendingMails, usePendingMails } from './composables/usePendingMails'
 import { usePendingPermissions } from './composables/usePendingPermissions'
 import { usePermissionResolve } from './composables/usePermissionResolve'
 import { useServerConfig } from './composables/useServerConfig'
@@ -36,7 +37,7 @@ import { useUsage } from './composables/useUsage'
 import { useUser } from './composables/useUser'
 import { pageIdOf, resolveView, useViewState } from './composables/useViewState'
 import { agentOutcome, markOutcomeSeen, markSeen, NeedsYouQueue, rankNextThings, useAttentionMarks, useNeedsYouTriage, visibleNextThings } from './features/mission'
-import { offerHooksUpdate, useUpdate } from './features/settings'
+import { offerHooksUpdate, useSettingChanges, useUpdate } from './features/settings'
 import { failedWidgets, HUB_WIDGET, useWorkspace, watchExternalChanges, ZENTRALE_PAGE_ID } from './features/workspace'
 import { isOwnWindow } from './utils/desktopShell'
 import { formatCost } from './utils/format'
@@ -127,8 +128,10 @@ const { items: permissionItems, approve: approvePermission, deny: denyPermission
 const { todayUsd, costUnknown: todayCostUnknown, start: startTodayCost } = useTodayCost()
 
 const { marks, baseline, failed: marksFailed, refetch: refetchMarks, start: startMarks } = useAttentionMarks()
+const { mails, state: mailsState, refetch: refetchMails } = usePendingMails()
+followPendingMails()
 // Ranked once per tick and provided, so every queue and the hub core share one ranking instead of re-ranking per SSE tick.
-const ranked = computed(() => rankNextThings(permissionItems.value, tasks.value, agents.value, pendingCapabilityDecisions.value))
+const ranked = computed(() => rankNextThings(permissionItems.value, tasks.value, agents.value, pendingCapabilityDecisions.value, mails.value))
 const listed = computed(() => visibleNextThings(ranked.value, marks.value, baseline.value))
 const needsYou = computed(() => listed.value.filter(t => t.kind !== 'finished'))
 const fleetBand = computed(() => bandAgents(attentionAgents.value, ranked.value))
@@ -150,15 +153,16 @@ provide(NEEDS_YOU, needsYou)
 provide(FINISHED, computed(() => listed.value.filter(t => t.kind === 'finished')))
 provide(NEEDS_YOU_LOAD, {
   state: computed(() => {
-    if (error.value || tasksError.value || marksFailed.value || decisionsState.value === 'failed')
+    if (error.value || tasksError.value || marksFailed.value || decisionsState.value === 'failed' || mailsState.value === 'failed')
       return 'failed'
-    return isLoading.value || tasksLoading.value || baseline.value === null || decisionsState.value === 'loading' ? 'loading' : 'ready'
+    return isLoading.value || tasksLoading.value || baseline.value === null || decisionsState.value === 'loading' || mailsState.value === 'loading' ? 'loading' : 'ready'
   }),
   retry: () => {
     reconnectSse()
     void refetchAgents()
     void refetchTasks()
     void refetchMarks()
+    void refetchMails()
   },
 })
 const needsYouCount = computed(() => needsYou.value.length)
@@ -177,6 +181,7 @@ watch(loaded, (isLoaded) => {
     void startPairing()
     startAgents()
     startMarks()
+    useSettingChanges().start()
     startTasks()
     startTodayCost()
     void offerHooksUpdate()

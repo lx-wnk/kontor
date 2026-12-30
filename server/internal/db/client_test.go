@@ -1055,8 +1055,13 @@ func TestOpen_BackfillsWaitReasonOutOfStageRunOutput(t *testing.T) {
 }
 
 func TestMigrateRescanCostTrends_RunsOnce(t *testing.T) {
+	for _, marker := range []string{"rescan-cost-trends-insights-v1", "rescan-cost-trends-forks-v1"} {
+		t.Run(marker, func(t *testing.T) { testRescanRunsOnce(t, marker) })
+	}
+}
+
+func testRescanRunsOnce(t *testing.T, marker string) {
 	path := filepath.Join(t.TempDir(), "rescan.db")
-	const marker = "rescan-cost-trends-insights-v1"
 
 	first, err := db.Open(path)
 	require.NoError(t, err)

@@ -10,6 +10,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
+	"github.com/lx-wnk/kontor/server/internal/mailapproval"
 )
 
 // applyTransition executes a stage transition. When a Client is available it
@@ -400,16 +401,15 @@ func resumesWork(t StageTransition) bool {
 // decideCompletedTransition maps a completed stage_run to its next transition.
 // self_review may loop back to implementation; finalization may fail on a failed push or unpushed work.
 func (o *PipelineOrchestrator) decideCompletedTransition(ctx context.Context, task *ent.Task, run *ent.StageRun, output map[string]any) StageTransition {
-	// If the run has undecided outbound mails, park for mail approval
-	// regardless of stage. The sweep or maybeResume will re-queue once all
-	// mails are decided.
-	if o.opts.HasPendingMailFn != nil {
-		hasPending, err := o.opts.HasPendingMailFn(ctx, run.ID)
+	// A run that asked for a mail is parked regardless of stage. The sweep or
+	// maybeResume re-queues it with the outcome once all mails are decided.
+	if o.opts.HasMailFn != nil {
+		hasMail, err := o.opts.HasMailFn(ctx, run.ID)
 		if err != nil {
-			slog.Warn("decideCompletedTransition: HasPendingMailFn", "runID", run.ID, "err", err)
-		} else if hasPending {
+			slog.Warn("decideCompletedTransition: HasMailFn", "runID", run.ID, "err", err)
+		} else if hasMail {
 			return WaitUserTransition{
-				Reason:    "Awaiting mail approval",
+				Reason:    mailapproval.WaitReason,
 				Output:    output,
 				AgentDone: true,
 			}

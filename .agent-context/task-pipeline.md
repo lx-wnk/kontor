@@ -142,7 +142,7 @@ See [ADR-0003](../docs/architecture/adr/0003-pluggable-spawners.md) for full rat
 
 `awaitingUserTimeoutSeconds` (pipeline_config key, default 14400 = 4h) governs the sweep. Two zombie modes are reaped: (1) any `awaiting_user` stage_run whose PID is gone is immediately marked `failed` (stage timeout itself only inspects status='running' runs, so without this sweep dead-PID awaits would stay zombie forever); (2) any `awaiting_user` run whose PID is still alive but whose `started_at` is older than this limit is stopped and failed — defends against agents that busy-wait via shell polling loops (`until [ -e /tmp/x ]; do sleep N; done`) instead of yielding to the `request_permission` MCP gate. Set to `0` to disable the wallclock branch (the dead-PID branch always runs).
 
-`mailApprovalTimeoutSeconds` (default 259200 = 72h) governs a run that waits for the approval of a mail (`request_send`, `server/internal/mailapproval`): undecided mails expire unsent and the task is resumed, not failed.
+`mailApprovalTimeoutSeconds` (default 259200 = 72h) governs a run that waits for the approval of a mail (`request_send`, `server/internal/mailapproval`): undecided mails expire unsent and the task is resumed, not failed. Such a run stays in `awaiting_user` even when its agent reports the stage done (`HasMailFn`), and carries `mailapproval.WaitReason`.
 
 ## Orphan Sweep
 
@@ -261,6 +261,8 @@ Two rules follow, and both have been violated before:
 - A new branch records the branch it was forked from in git's own `branch.<name>.gh-merge-base` config (`worktree.Runner.AddWithNewBranch`, also used by the manual create in `services/worktree_manager.go`), and the ID of the task it was made for in `branch.<name>.kontor-created`. Only that task may delete the branch (`Runner.CreatedBranch`): `gh` and the user set the first one too.
 - `removeTaskWorktree()` runs `git worktree remove --force` and prunes stale metadata. Non-fatal by design — called after terminal transitions.
 - `cleanupTerminalWorktree()` runs when a task reaches `done` (last run or by hand), is cancelled or is deleted. It removes the worktree only when every commit is on origin and `taskwork.Unsaved` finds nothing that is in no commit: changed or untracked files whatever the user's git settings hide, a nested repository, a change under `assume-unchanged`. If git can't tell, it stays. It never uses `--force`. A checked-out submodule counts as a nested repository and keeps the worktree too, because it can hold commits of its own; the worktree panel then offers the forced removal. Ignored files go with the folder. It also keeps the worktree of a task that a follow-up reopened. After a delete no task points at it any more; the user removes it with `git worktree remove`.
+
+After its push, finalization fails when `WorktreeManager.UnpushedWork` still names something: uncommitted files, commits that are on no origin ref, or the git error that kept it from finding out. The text is part of the run's error.
 
 Finalization opens the pull request (a draft unless the latest self-review passed and no implementation run came after it, `passedReview`) against `task.TargetBranch`, else origin's default branch, else that recorded fork branch, never the task's own branch (`resolveBase` in `push_pr.go`; empty lets `gh` choose). A failed creation does not block `done`: the reason lands in `metadata.pr_error` and reaches the client as `prError` (card chip and task dialog).
 

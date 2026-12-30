@@ -68,6 +68,12 @@ func (l FileManifestLoader) Load(id, path string) (plugin.Descriptor, string, er
 	return d, hex.EncodeToString(sum[:]), nil
 }
 
+// Discoverer scans the plugin directory into the repo (satisfied by
+// *plugin.Discoverer).
+type Discoverer interface {
+	Discover(ctx context.Context) (plugin.Result, error)
+}
+
 // HealthProbe reports the runtime status of a plugin. A nil probe always
 // returns false, false (plugin considered not running / not healthy).
 type HealthProbe func(id string) (running bool, healthy bool)
@@ -80,6 +86,10 @@ type Controller struct {
 	settings Settings
 	loader   ManifestLoader
 	probe    HealthProbe
+
+	discoverMu  sync.Mutex
+	discoverer  Discoverer
+	onActivated func()
 
 	locksMu        sync.Mutex
 	perPluginLocks map[string]*sync.Mutex
@@ -101,6 +111,28 @@ func NewWithLoader(r Repo, engine Engine, settings Settings, loader ManifestLoad
 		probe:          probe,
 		perPluginLocks: make(map[string]*sync.Mutex),
 	}
+}
+
+// SetDiscoverer wires the directory scan behind Discover.
+func (c *Controller) SetDiscoverer(d Discoverer) { c.discoverer = d }
+
+// SetOnActivated wires what must happen after a plugin was activated, such as
+// registering the tools and providers it ships. Call it before serving.
+func (c *Controller) SetOnActivated(fn func()) { c.onActivated = fn }
+
+// Discover scans the plugin directory for new, changed and removed plugins and
+// returns the list as it is afterwards. It starts nothing: a new plugin runs
+// only once it is activated.
+func (c *Controller) Discover(ctx context.Context) ([]plugins.PluginView, error) {
+	if c.discoverer != nil {
+		c.discoverMu.Lock()
+		_, err := c.discoverer.Discover(ctx)
+		c.discoverMu.Unlock()
+		if err != nil {
+			return nil, fmt.Errorf("pluginmgmt.Discover: %w", err)
+		}
+	}
+	return c.List(ctx)
 }
 
 // pluginLock returns the per-plugin mutex for id, creating it on first use.
@@ -222,6 +254,9 @@ func (c *Controller) Transition(ctx context.Context, id, action string) (plugins
 	}
 	if err != nil {
 		return plugins.PluginView{}, fmt.Errorf("pluginmgmt: %s %q: %w", action, id, err)
+	}
+	if action == "activate" && c.onActivated != nil {
+		c.onActivated()
 	}
 	row, err := c.repo.Get(ctx, id)
 	if err != nil {

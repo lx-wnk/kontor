@@ -11,6 +11,7 @@ import {
   LEGACY_GRANTED_BY,
   useGrants,
 } from '@/features/settings/composables/useGrants'
+import { isApplicationTool } from '@/utils/applicationTool'
 import { errorMessage } from '@/utils/errorMessage'
 import { formatDateTime, formatScope } from '@/utils/format'
 
@@ -135,17 +136,20 @@ function formatLimit(count: number, windowSeconds: number): string {
   return count > 0 ? `${count} / ${windowSeconds}s` : 'unlimited'
 }
 
-// Mirrors isServerEnforceable / enforcementByCapability in
-// server/internal/cli/cmd_grants.go:252-274 — "server" is the one production
-// enforcement point that reads stored grants (internal/memory.Authorize), so a
-// capability that does not name it produces a grant the system records and
-// never applies.
-const ENFORCER_SERVER = 'server'
+// Twin of grantEnforcement in server/internal/cli/cmd_grants.go — keep both in
+// sync by hand. Stored grants are read by the server's own checks, and at spawn
+// for the tools of MCP applications only.
+const ENFORCEMENT_TITLES: Record<string, string> = {
+  server: 'Checked by the server on every use',
+  spawn: 'Decides which application tools a pipeline run may use',
+  none: 'No enforcement point reads stored grants for this capability today — the grant is recorded and will apply once a reader exists',
+  unknown: 'This capability is not in the loaded catalogue — enforceability cannot be determined yet',
+}
 
 const enforcementByCapability = computed(() => {
   const byName = new Map<string, string>()
   for (const c of capabilities.value)
-    byName.set(c.name, c.enforceableBy.includes(ENFORCER_SERVER) ? ENFORCER_SERVER : 'none')
+    byName.set(c.name, c.enforceableBy.includes('server') ? 'server' : isApplicationTool(c.name) ? 'spawn' : 'none')
   return byName
 })
 
@@ -262,18 +266,10 @@ function isLegacy(grantedBy: string): boolean {
             </td>
             <td class="px-3 py-2.5 border-b border-line">
               <span
-                v-if="enforcementOf(g.capabilityName) === 'server'"
-                class="inline-block rounded px-2 py-0.5 text-[0.6875rem] font-semibold bg-success-soft text-success-text"
+                class="inline-block rounded px-2 py-0.5 text-[0.6875rem] font-semibold"
+                :class="['server', 'spawn'].includes(enforcementOf(g.capabilityName)) ? 'bg-success-soft text-success-text' : 'bg-warning-soft text-warning-text'"
                 :data-testid="`grant-enforcement-${g.id}`"
-                title="Enforced server-side by internal/memory.Authorize"
-              >server</span>
-              <span
-                v-else
-                class="inline-block rounded px-2 py-0.5 text-[0.6875rem] font-semibold bg-warning-soft text-warning-text"
-                :data-testid="`grant-enforcement-${g.id}`"
-                :title="enforcementOf(g.capabilityName) === 'none'
-                  ? 'No enforcement point reads stored grants for this capability today — the grant is recorded and will apply once a reader exists'
-                  : 'This capability is not in the loaded catalogue — enforceability cannot be determined yet'"
+                :title="ENFORCEMENT_TITLES[enforcementOf(g.capabilityName)]"
               >{{ enforcementOf(g.capabilityName) }}</span>
             </td>
             <td class="px-3 py-2.5 border-b border-line text-fg-mute whitespace-nowrap">

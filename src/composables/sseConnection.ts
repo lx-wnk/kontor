@@ -2,7 +2,7 @@ import { SSE_RETRY_DELAY_MS } from '../utils/sse'
 
 // Event names on GET /api/stream. Hand-kept parity with the Topic constants in
 // server/internal/sse/fanin.go.
-export const SSE_TOPICS = ['agents', 'attention', 'tasks', 'projects', 'spawners', 'cloud-sessions', 'plan-usage'] as const
+export const SSE_TOPICS = ['agents', 'attention', 'tasks', 'projects', 'spawners', 'cloud-sessions', 'plan-usage', 'settings'] as const
 export type SseTopic = typeof SSE_TOPICS[number]
 
 export interface SseSubscriber {

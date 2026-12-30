@@ -17,6 +17,8 @@ func (AttentionMark) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("item_key").Unique().NotEmpty().MaxLen(160),
 		field.Time("seen_through"),
+		// Set for "later": the item is shown again from then on.
+		field.Time("hidden_until").Optional().Nillable(),
 	}
 }
 
