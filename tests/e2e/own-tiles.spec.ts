@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import process from 'node:process'
 import { expect, test } from '@playwright/test'
-import { landOnOpsBoard, sessionTools } from './helpers'
+import { landOnOpsBoard, parkPointerOffNav, sessionTools } from './helpers'
 import { APP_BASE_URL, APP_PORT } from './servers'
 
 const headers = { Origin: APP_BASE_URL }
@@ -55,6 +55,7 @@ test('a tile the session built runs only after the approval, and an earlier vers
   await landOnOpsBoard(page)
   await page.addInitScript(() => localStorage.setItem('agent-active-view', 'page:mine'))
   await page.goto(pairingLink())
+  await parkPointerOffNav(page)
   const tile = page.getByTestId('own-tile')
   await expect(tile.getByTestId('own-tile-reason')).toContainText('runs once you approve it')
   await expect(tile.locator('iframe')).toHaveCount(0)
@@ -142,6 +143,7 @@ test('a tile reaches neither the network nor Kontor, and a start that hung leave
   await place(request, built.widget)
   await page.addInitScript(() => localStorage.setItem('agent-active-view', 'page:mine'))
   await page.goto(pairingLink())
+  await parkPointerOffNav(page)
   const tile = page.getByTestId('own-tile')
   await tile.getByTestId('own-tile-review').click()
   const drawn = page.getByRole('dialog').frameLocator('iframe')
