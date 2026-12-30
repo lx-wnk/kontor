@@ -106,6 +106,20 @@ func (_c *ProjectCreate) SetNillableCheckCommand(v *string) *ProjectCreate {
 	return _c
 }
 
+// SetAllowPush sets the "allow_push" field.
+func (_c *ProjectCreate) SetAllowPush(v bool) *ProjectCreate {
+	_c.mutation.SetAllowPush(v)
+	return _c
+}
+
+// SetNillableAllowPush sets the "allow_push" field if the given value is not nil.
+func (_c *ProjectCreate) SetNillableAllowPush(v *bool) *ProjectCreate {
+	if v != nil {
+		_c.SetAllowPush(*v)
+	}
+	return _c
+}
+
 // SetVaultFolder sets the "vault_folder" field.
 func (_c *ProjectCreate) SetVaultFolder(v string) *ProjectCreate {
 	_c.mutation.SetVaultFolder(v)
@@ -291,6 +305,10 @@ func (_c *ProjectCreate) createSpec() (*Project, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CheckCommand(); ok {
 		_spec.SetField(project.FieldCheckCommand, field.TypeString, value)
 		_node.CheckCommand = &value
+	}
+	if value, ok := _c.mutation.AllowPush(); ok {
+		_spec.SetField(project.FieldAllowPush, field.TypeBool, value)
+		_node.AllowPush = &value
 	}
 	if value, ok := _c.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)
@@ -483,6 +501,24 @@ func (u *ProjectUpsert) UpdateCheckCommand() *ProjectUpsert {
 // ClearCheckCommand clears the value of the "check_command" field.
 func (u *ProjectUpsert) ClearCheckCommand() *ProjectUpsert {
 	u.SetNull(project.FieldCheckCommand)
+	return u
+}
+
+// SetAllowPush sets the "allow_push" field.
+func (u *ProjectUpsert) SetAllowPush(v bool) *ProjectUpsert {
+	u.Set(project.FieldAllowPush, v)
+	return u
+}
+
+// UpdateAllowPush sets the "allow_push" field to the value that was provided on create.
+func (u *ProjectUpsert) UpdateAllowPush() *ProjectUpsert {
+	u.SetExcluded(project.FieldAllowPush)
+	return u
+}
+
+// ClearAllowPush clears the value of the "allow_push" field.
+func (u *ProjectUpsert) ClearAllowPush() *ProjectUpsert {
+	u.SetNull(project.FieldAllowPush)
 	return u
 }
 
@@ -697,6 +733,27 @@ func (u *ProjectUpsertOne) UpdateCheckCommand() *ProjectUpsertOne {
 func (u *ProjectUpsertOne) ClearCheckCommand() *ProjectUpsertOne {
 	return u.Update(func(s *ProjectUpsert) {
 		s.ClearCheckCommand()
+	})
+}
+
+// SetAllowPush sets the "allow_push" field.
+func (u *ProjectUpsertOne) SetAllowPush(v bool) *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetAllowPush(v)
+	})
+}
+
+// UpdateAllowPush sets the "allow_push" field to the value that was provided on create.
+func (u *ProjectUpsertOne) UpdateAllowPush() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateAllowPush()
+	})
+}
+
+// ClearAllowPush clears the value of the "allow_push" field.
+func (u *ProjectUpsertOne) ClearAllowPush() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearAllowPush()
 	})
 }
 
@@ -1083,6 +1140,27 @@ func (u *ProjectUpsertBulk) UpdateCheckCommand() *ProjectUpsertBulk {
 func (u *ProjectUpsertBulk) ClearCheckCommand() *ProjectUpsertBulk {
 	return u.Update(func(s *ProjectUpsert) {
 		s.ClearCheckCommand()
+	})
+}
+
+// SetAllowPush sets the "allow_push" field.
+func (u *ProjectUpsertBulk) SetAllowPush(v bool) *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetAllowPush(v)
+	})
+}
+
+// UpdateAllowPush sets the "allow_push" field to the value that was provided on create.
+func (u *ProjectUpsertBulk) UpdateAllowPush() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateAllowPush()
+	})
+}
+
+// ClearAllowPush clears the value of the "allow_push" field.
+func (u *ProjectUpsertBulk) ClearAllowPush() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearAllowPush()
 	})
 }
 

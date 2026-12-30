@@ -129,7 +129,7 @@ These keys live in the database `app_setting` table — the single source of tru
 | `github.exclude` | string list (comma) | — | live |
 | `github.baseURL` | string | `https://api.github.com` | restart |
 
-`git.allowPush` governs what happens unasked: whether an agent may run `git push`, and whether the pipeline pushes a finished task and opens its pull request. Only then does `git.followPullRequests` have an effect: Kontor [follows that pull request](github.md#kontor-follows-the-pull-request). `metadata.allowGitPush=true` switches it on for one task. It does not govern **Open pull request** on a finished task: that is your own click, and it needs a [paired browser](security.md#landing-a-tasks-work) instead.
+`git.allowPush` governs what happens unasked: whether an agent may run `git push`, and whether the pipeline pushes a finished task and opens its pull request. Only then does `git.followPullRequests` have an effect: Kontor [follows that pull request](github.md#kontor-follows-the-pull-request). A project can decide otherwise under Settings › Agents › Projects › *Pull request of a finished task*, without a restart: *Open automatically* or *Only when I click*. `metadata.allowGitPush=true` switches it on for one task, whatever the project or the setting says. It does not govern **Open pull request** on a finished task: that is your own click, and it needs a [paired browser](security.md#landing-a-tasks-work) instead.
 
 The UI marks restart-only changes with a warning. A change made with the CLI reaches a running server only after a restart, whatever the table says: the server reads its settings once at startup.
 

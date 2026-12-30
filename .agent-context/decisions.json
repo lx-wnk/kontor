@@ -316,5 +316,14 @@
     "context": "An imported ticket was only text in the description, so nothing could find the task of a ticket or write back to it. Task metadata is writable by agents and has no fixed form.",
     "decision": "Two columns on the task: ticket_url and ticket_connection_id (empty for GitHub). The key follows from the URL. Only PUT /api/tasks/{id}/ticket sets them, and it reads the ticket first with the connection rules of ADR-0038; the create body and the MCP tools have no field for it. Several tasks may share a ticket. The ticket list is not stored, every view asks Jira.",
     "consequences": "The link is a reference, not a permission: without a login a local agent can call the route too, so anything that writes to the ticket has to check the connection's limits itself. Deleting a connection leaves the URL, but nothing can read the ticket with it. Moving a task to a project the connection does not allow keeps the link."
+  },
+  {
+    "id": "ADR-0041",
+    "title": "A project overrides git.allowPush as a whole, in both directions",
+    "status": "accepted",
+    "date": "2026-12-30",
+    "context": "Whether Kontor opens a pull request by itself was one switch for every project, which also decides whether agents may run git push and whether Kontor follows the pull request.",
+    "decision": "One nullable column, project.allow_push: empty follows git.allowPush, true and false override it. It covers all that the setting covers instead of adding a second switch for the pull request alone, because an agent that may push can publish the work anyway. The order is task metadata, project, setting. Only an admin sets it, as with the commands of a project.",
+    "consequences": "A project cannot let Kontor open pull requests while keeping git push from its agents. A task with metadata.allowGitPush pushes even in a project that says no. The project is read whenever it matters, so a change applies without a restart, while the setting still needs one."
   }
 ]

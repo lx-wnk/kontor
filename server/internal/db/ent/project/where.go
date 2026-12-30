@@ -100,6 +100,11 @@ func CheckCommand(v string) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldCheckCommand, v))
 }
 
+// AllowPush applies equality check predicate on the "allow_push" field. It's identical to AllowPushEQ.
+func AllowPush(v bool) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldAllowPush, v))
+}
+
 // VaultFolder applies equality check predicate on the "vault_folder" field. It's identical to VaultFolderEQ.
 func VaultFolder(v string) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldVaultFolder, v))
@@ -618,6 +623,26 @@ func CheckCommandEqualFold(v string) predicate.Project {
 // CheckCommandContainsFold applies the ContainsFold predicate on the "check_command" field.
 func CheckCommandContainsFold(v string) predicate.Project {
 	return predicate.Project(sql.FieldContainsFold(FieldCheckCommand, v))
+}
+
+// AllowPushEQ applies the EQ predicate on the "allow_push" field.
+func AllowPushEQ(v bool) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldAllowPush, v))
+}
+
+// AllowPushNEQ applies the NEQ predicate on the "allow_push" field.
+func AllowPushNEQ(v bool) predicate.Project {
+	return predicate.Project(sql.FieldNEQ(FieldAllowPush, v))
+}
+
+// AllowPushIsNil applies the IsNil predicate on the "allow_push" field.
+func AllowPushIsNil() predicate.Project {
+	return predicate.Project(sql.FieldIsNull(FieldAllowPush))
+}
+
+// AllowPushNotNil applies the NotNil predicate on the "allow_push" field.
+func AllowPushNotNil() predicate.Project {
+	return predicate.Project(sql.FieldNotNull(FieldAllowPush))
 }
 
 // VaultFolderEQ applies the EQ predicate on the "vault_folder" field.
