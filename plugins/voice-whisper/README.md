@@ -16,7 +16,7 @@ cd plugins/voice-whisper && GOWORK=off go build -o voice-whisper .
 ```
 
 ## Install
-Copy this directory into `DASHBOARD_PLUGIN_DIR` (each plugin = one subdir with
+Copy this directory into `KONTOR_PLUGIN_DIR` (each plugin = one subdir with
 `plugin.json` + the built binary). Activate it via the Plugins settings panel (or
 `POST /api/plugins/voice-whisper/activate`) — no restart required. The mic button
 appears in the refinement chat once the plugin's `/health` passes.
