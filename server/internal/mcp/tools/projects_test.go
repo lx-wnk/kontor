@@ -336,7 +336,7 @@ func TestCreateTask_RejectsNonStringSpawnerId(t *testing.T) {
 // nothing else writes one for the MCP path.
 func TestCreateProject_RecordsAnAuditEvent(t *testing.T) {
 	registry, deps := newProjectRegistry(t)
-	ctx := mcp.ContextWithAuth(context.Background(), &mcp.MCPAuthInfo{KeyID: "key-42"})
+	ctx := mcp.ContextWithAuth(context.Background(), &mcp.MCPAuthInfo{KeyID: "key-42", StageRunID: "run-1"})
 
 	out, err := invokeCreateProjectCtx(t, ctx, registry, map[string]any{
 		"slug":        "web",
@@ -351,15 +351,16 @@ func TestCreateProject_RecordsAnAuditEvent(t *testing.T) {
 	require.Len(t, events, 1)
 	require.Equal(t, "project:"+out["id"].(string), events[0].Target)
 	require.Equal(t, "web", events[0].Metadata["slug"])
-	require.Equal(t, "mcp_create_project", events[0].Metadata["source"])
+	require.Equal(t, repo.AuditSourceMCP, events[0].Metadata["source"])
+	require.Equal(t, "key-42", events[0].Metadata["apiKeyId"])
+	require.Equal(t, repo.AuditActorAgent, events[0].Metadata["actor"])
 
 	raw, err := json.Marshal(events[0].Metadata)
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), "internal-only note", "free text must stay out of the audit row")
 }
 
-// The key id is the only attribution the audit row does not carry, and it is
-// the one that says *who* created the project.
+// The log line names the key too, without the free text.
 func TestCreateProject_LogsTheCallingKeyWithoutFreeText(t *testing.T) {
 	registry, _ := newProjectRegistry(t)
 
