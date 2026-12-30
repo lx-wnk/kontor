@@ -30,6 +30,7 @@
 | Shared model/config lists | `src/utils/models.ts` | `AVAILABLE_MODELS`, `latestModel`, `newerModel` |
 | Claude model catalog + default models (Go) | `server/internal/claudemodel/catalog.go` | `IDs`, `IsKnown`, `Latest` — never pin a default model ID |
 | Counting responses and their usage from a JSONL log (Go) | `server/internal/parser/responses.go` | `Responses` (one count per `message.id`; `Merge` adds a subagent file), `MessageUsage`; a session with its subagents: `SessionUsage` in `parser.go` |
+| Which session a response counts for, when a fork copied it (Go) | `server/internal/db/rawrepo/response_owner_repo.go` | `ResponseOwnerRepo.Claim` — the first session read keeps it; the importer reads originals first (`originalsFirst`) |
 | Model prices (Go) | `server/internal/pricing/pricing.go` | `ResponseCost` (one response), `EstimateCost` (a total), `HasPricing` — no price means unknown cost, never another model's |
 | Usage per session and local day (Go) | `server/internal/history/days.go`, `server/internal/api/cost/handler.go` | `costDays` (split), `FromDays` + `RangeWhere` (every query over a date range) |
 | Local day, "last n days", days without usage (client) | `src/utils/localDay.ts` | `localDay`, `lastDays`, `summaryDays`, `ALL_TIME_FROM` |
