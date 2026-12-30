@@ -89,3 +89,21 @@ it('says so when looking for plugins fails', async () => {
   expect(wrapper.find('[role="alert"]').text()).toContain('HTTP 500')
   expect(wrapper.text()).not.toContain('No plugins loaded')
 })
+
+it('lists the plugins for a user without the admin role, who cannot look for new ones', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) => {
+    if (url === '/api/me')
+      return { ok: true, json: async () => ({ user: { id: 'u', login: 'u' }, isAdmin: false, authEnabled: true }) }
+    if (url === '/api/plugins/discover')
+      return { ok: false, status: 403, json: async () => ({}) }
+    return { ok: true, json: async () => url === '/api/plugins' ? [makePlugin('p1', [])] : [] }
+  }))
+  const { useUser } = await import('@/composables/useUser')
+  await useUser().loadUser()
+  const wrapper = mount(PluginSettings)
+  await flushPromises()
+
+  expect(wrapper.text()).toContain('p1')
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(wrapper.find('[data-action="look-for-plugins"]').exists()).toBe(false)
+})

@@ -48,7 +48,10 @@ type Definition struct {
 	// notification choices: never for a setting that grants access, spends
 	// money, moves data or needs a restart.
 	Adjustable string
-	validate   func(raw string) error // extra constraint beyond type parsing
+	// AnyUser lets every signed-in user change the setting. Without it only an
+	// admin may, so a new key is closed until someone decides otherwise.
+	AnyUser  bool
+	validate func(raw string) error // extra constraint beyond type parsing
 }
 
 // Validate checks raw against the type, enum, and any extra constraint.
@@ -160,12 +163,12 @@ var definitions = func() map[string]Definition {
 		// appearance.* is the theme shared by every browser. Empty means each
 		// browser keeps its own choice, which is how it stays until the Kontor
 		// session changes one. Palettes mirror PALETTES in src/utils/themes.ts.
-		{Key: "appearance.mode", Type: TypeEnum, Enum: []string{"", "dark", "light", "system"}, Default: "", Apply: ApplyLive, Category: "appearance", Adjustable: "Dark or light mode; system follows the operating system. Empty means each browser keeps its own choice."},
-		{Key: "appearance.palette", Type: TypeEnum, Enum: []string{"", "kontor", "graphite", "forest", "plum"}, Default: "", Apply: ApplyLive, Category: "appearance", Adjustable: "Colour palette. Empty means each browser keeps its own choice."},
+		{Key: "appearance.mode", Type: TypeEnum, Enum: []string{"", "dark", "light", "system"}, Default: "", Apply: ApplyLive, Category: "appearance", AnyUser: true, Adjustable: "Dark or light mode; system follows the operating system. Empty means each browser keeps its own choice."},
+		{Key: "appearance.palette", Type: TypeEnum, Enum: []string{"", "kontor", "graphite", "forest", "plum"}, Default: "", Apply: ApplyLive, Category: "appearance", AnyUser: true, Adjustable: "Colour palette. Empty means each browser keeps its own choice."},
 		// workspace.layout is the operator's arrangement of pages and tiles, as
 		// JSON. Empty means the built-in layout. Edited on the page itself, never
 		// in the settings list (AppSettings hides the category).
-		{Key: "workspace.layout", Type: TypeString, Default: "", Apply: ApplyLive, Category: "workspace", Adjustable: "Pages and tiles of the workspace. Empty means the built-in layout.", validate: validWorkspaceLayout},
+		{Key: "workspace.layout", Type: TypeString, Default: "", Apply: ApplyLive, Category: "workspace", AnyUser: true, Adjustable: "Pages and tiles of the workspace. Empty means the built-in layout.", validate: validWorkspaceLayout},
 		{Key: "obsidian.apiKey", Type: TypeString, Secret: true, Apply: ApplyLive, Category: "obsidian"},
 		{Key: "obsidian.baseURL", Type: TypeString, Default: "", Apply: ApplyLive, Category: "obsidian"},
 		{Key: "obsidian.vaultRoot", Type: TypeString, Default: "", Apply: ApplyLive, Category: "obsidian"},

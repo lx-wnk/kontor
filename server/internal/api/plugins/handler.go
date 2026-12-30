@@ -63,8 +63,8 @@ func (h *LifecycleHandler) MountList(r chi.Router) {
 	r.Get("/api/plugins", apierr.ErrorMiddleware(h.list))
 }
 
-// Mount registers the lifecycle + settings write routes on r. Callers must apply
-// an admin gate before calling Mount.
+// Mount registers the lifecycle + settings routes on r. Callers must wrap r with
+// auth.RequireAdminForWrites.
 func (h *LifecycleHandler) Mount(r chi.Router) {
 	r.Post("/api/plugins/discover", apierr.ErrorMiddleware(h.discover))
 	r.Post("/api/plugins/{id}/{action}", apierr.ErrorMiddleware(h.transition))

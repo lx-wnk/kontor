@@ -62,7 +62,7 @@ func newRouterWithRepo(t *testing.T, repo settingssvc.Repo) (http.Handler, *sett
 	h := settingsapi.NewHandler(svc)
 	r := chi.NewRouter()
 	h.MountRead(r)
-	h.MountWrite(r)
+	h.MountWrite(r, func(next http.Handler) http.Handler { return next })
 	return r, svc
 }
 
@@ -183,7 +183,9 @@ func TestSettingsAPI_ChangesAreListedAnnouncedAndUndone(t *testing.T) {
 	h := settingsapi.NewHandler(svc)
 	r := chi.NewRouter()
 	h.MountRead(r)
-	h.MountWrite(r)
+	h.MountWrite(r, func(http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
+	})
 	events := h.Topic().Source.Subscribe()
 	do := func(method, path string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
@@ -202,15 +204,19 @@ func TestSettingsAPI_ChangesAreListedAnnouncedAndUndone(t *testing.T) {
 	assert.Contains(t, frame, `"type":"setting_changed"`)
 	assert.Contains(t, frame, `"after":"dark"`)
 
-	assert.Equal(t, http.StatusNotFound, do(http.MethodPost, "/api/settings/changes/nope/undo").Code)
+	notify, err := h.Changes().Set(t.Context(), "notify.needsYou", "true")
+	require.NoError(t, err)
+	<-events
+	assert.Equal(t, http.StatusForbidden, do(http.MethodPost, "/api/settings/changes/"+notify.ID+"/undo").Code, "as closed as the setting itself")
+	assert.Equal(t, http.StatusForbidden, do(http.MethodPost, "/api/settings/changes/nope/undo").Code)
 	assert.Equal(t, http.StatusNoContent, do(http.MethodPost, "/api/settings/changes/"+ch.ID+"/undo").Code)
 	assert.Empty(t, svc.String("appearance.mode"))
 	assert.Contains(t, string(<-events), `"undoes":"`+ch.ID+`"`)
 
 	var list []map[string]any
 	require.NoError(t, json.Unmarshal(do(http.MethodGet, "/api/settings/changes").Body.Bytes(), &list))
-	require.Len(t, list, 3)
+	require.Len(t, list, 4)
 	assert.Equal(t, "you", list[0]["by"])
-	assert.Equal(t, "undone", list[1]["state"])
-	assert.Empty(t, list[2]["after"])
+	assert.Equal(t, "undone", list[2]["state"])
+	assert.Empty(t, list[3]["after"])
 }

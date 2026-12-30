@@ -178,6 +178,18 @@ kontor grants capabilities                                                      
 
 It opens the same database as the settings CLI, see the resolution order above.
 
+### Users CLI
+
+The `kontor users` CLI manages who holds the [admin role](security.md#the-admin-role), directly in the SQLite database and without a running server. A running server sees the change at once.
+
+```bash
+kontor users list                    # everyone who has signed in, oldest first
+kontor users grant-admin <login>     # give a user the admin role
+kontor users revoke-admin <login>    # take it; refused for the only admin
+```
+
+It opens the same database as the settings CLI, see the resolution order above.
+
 ### Plugin CLI / lockout recovery
 
 The `kontor plugins` CLI also operates directly on the SQLite database — no HTTP, no auth gate, no running server required.

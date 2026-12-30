@@ -5,12 +5,19 @@ import (
 	"maps"
 	"os"
 	"strings"
+	"time"
 
 	refineapi "github.com/lx-wnk/kontor/server/internal/api/refine"
+	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	mcp "github.com/lx-wnk/kontor/server/internal/mcp"
 	"github.com/lx-wnk/kontor/server/internal/refine"
+	"github.com/lx-wnk/kontor/server/internal/services"
 )
+
+// refineWait is how long refine_task waits for the answer. MCP clients commonly
+// give up on a call after 60 seconds, so it stays well below. A variable for tests.
+var refineWait = 30 * time.Second
 
 // RefineDeps holds dependencies required by the refinement MCP tools.
 type RefineDeps struct {
@@ -22,6 +29,9 @@ type RefineDeps struct {
 	Revoke    func(ctx context.Context, stageRunID string) error
 	Broadcast func(ctx context.Context, eventType, taskID string)
 	Audit     repo.AuditEventRepo
+	// ResolveSpawner returns the spawner, with its model, that refines the task.
+	// Nil runs the plain claude CLI.
+	ResolveSpawner func(ctx context.Context, taskID string) (*ent.Spawner, services.SpawnerSource, error)
 }
 
 // RegisterRefineTools registers the refinement MCP tools into the registry.
@@ -201,6 +211,7 @@ func registerApproveSpec(registry mcp.ToolRegistry, d RefineDeps) {
 				Advance:   d.Advance,
 				Revoke:    d.Revoke,
 				Audit:     d.Audit,
+				Runner:    d.Runner,
 				Origin:    originFromMCP(ctx),
 			}, taskID)
 			if err != nil {
@@ -215,7 +226,7 @@ func registerApproveSpec(registry mcp.ToolRegistry, d RefineDeps) {
 func registerRefineTask(registry mcp.ToolRegistry, d RefineDeps) {
 	registry.Register(&mcp.ToolDef{
 		Name:        "refine_task",
-		Description: "Submit a refinement message for a task and wait for the assistant response.",
+		Description: "Submit a refinement message for a task in the backlog. Returns the assistant response when it arrives within 30 seconds; otherwise returns status refining while the run goes on: poll get_refine_status until the status is draft_ready or failed, then read the response with get_refine_draft (include_turns: true).",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -243,6 +254,9 @@ func registerRefineTask(registry mcp.ToolRegistry, d RefineDeps) {
 			task, err := d.Tasks.GetByID(ctx, taskID)
 			if err != nil {
 				return nil, mcp.Fail("task not found: " + taskID)
+			}
+			if err := refineapi.RequireBacklog(task); err != nil {
+				return nil, mcp.Fail("refine_task: " + err.Error())
 			}
 
 			history, err := d.Turns.ListForTaskNewest(ctx, taskID, 20)
@@ -283,6 +297,13 @@ func registerRefineTask(registry mcp.ToolRegistry, d RefineDeps) {
 				return nil, mcp.Fail("a refinement run is already in progress for this task")
 			}
 
+			var spawner *ent.Spawner
+			if d.ResolveSpawner != nil {
+				if spawner, _, err = d.ResolveSpawner(ctx, taskID); err != nil {
+					return nil, mcp.Fail("refine_task: spawner resolution failed: " + err.Error())
+				}
+			}
+
 			if _, err := d.Turns.Create(ctx, repo.CreateTurnInput{
 				TaskID:  taskID,
 				Role:    "user",
@@ -291,19 +312,34 @@ func registerRefineTask(registry mcp.ToolRegistry, d RefineDeps) {
 				return nil, mcp.Fail("refine_task: failed to store user turn: " + err.Error())
 			}
 
-			// MCP tools cannot stream SSE; drain the channel synchronously so the
-			// caller gets the complete assistant response in a single tool result.
-			out, err := d.Runner.Start(taskID, cfg, nil)
+			// MCP tools cannot stream SSE, so a quick answer comes back in one result.
+			// The run is detached: it goes on and stores its turn after we stop waiting.
+			out, err := d.Runner.Start(taskID, cfg, spawner)
 			if err != nil {
 				return nil, mcp.Fail("refine_task: " + err.Error())
 			}
 
 			var sb strings.Builder
-			for line := range out {
-				if sb.Len() > 0 {
-					sb.WriteString("\n")
+			timeout := time.After(refineWait)
+			for open := true; open; {
+				var line string
+				select {
+				case line, open = <-out:
+					if !open {
+						break
+					}
+					if sb.Len() > 0 {
+						sb.WriteString("\n")
+					}
+					sb.WriteString(line)
+				case <-timeout:
+					return mcp.OK(map[string]any{
+						"status": refine.StatusRefining,
+						"next":   "The refinement is still running. Poll get_refine_status until the status is draft_ready or failed, then read the response with get_refine_draft (include_turns: true). Do not send the message again.",
+					})
+				case <-ctx.Done():
+					return nil, ctx.Err()
 				}
-				sb.WriteString(line)
 			}
 
 			status, errMsg := d.Runner.State(taskID)

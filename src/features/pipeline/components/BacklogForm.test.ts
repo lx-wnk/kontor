@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
+import { JiraChoiceError } from '@/composables/useTrackerImport'
 import BacklogForm from '@/features/pipeline/components/BacklogForm.vue'
 import { openListbox, optionByLabel, selectOptionsById } from '@/utils/testSelect'
 
@@ -41,8 +42,9 @@ const fetchIssueMock = vi.fn().mockResolvedValue({
   url: 'https://example.test/7',
   labels: [],
 })
-vi.mock('@/composables/useTrackerImport', () => ({
-  useTrackerImport: () => ({ fetchIssue: (ref: string) => fetchIssueMock(ref) }),
+vi.mock('@/composables/useTrackerImport', async importOriginal => ({
+  ...await importOriginal<typeof import('@/composables/useTrackerImport')>(),
+  useTrackerImport: () => ({ fetchIssue: (...args: unknown[]) => fetchIssueMock(...args) }),
 }))
 
 // AppSelect (project/autonomy dropdowns) is a custom listbox, not a native
@@ -132,6 +134,29 @@ describe('backlogForm single-screen', () => {
 
     await wrapper.get('[data-testid="details-title"]').setValue('Changed After Import')
     expect(slug.value).toBe('changed-after-import')
+  })
+
+  it('asks which Jira connection to use when several fit, for the chosen project', async () => {
+    fetchIssueMock.mockClear()
+    fetchIssueMock.mockRejectedValueOnce(new JiraChoiceError('choose', [
+      { id: 'j1', name: 'Work', baseUrl: 'https://work.example' },
+      { id: 'j2', name: 'Client', baseUrl: 'https://client.example' },
+    ]))
+    const wrapper = mount(BacklogForm, { attachTo: document.body })
+    const panel = await openListbox(wrapper.get('[data-testid="backlog-project-select"]'))
+    optionByLabel(panel, 'Web').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await wrapper.get('[data-testid="import-ref-input"]').setValue('AB-1')
+    await wrapper.get('[data-testid="import-ref-fetch"]').trigger('click')
+    await flushPromises()
+    expect(fetchIssueMock).toHaveBeenLastCalledWith('AB-1', 'p1', undefined)
+
+    const buttons = wrapper.get('[data-testid="jira-choice"]').findAll('button')
+    expect(buttons.map(b => b.text())).toEqual(['Work', 'Client'])
+    await buttons[1].trigger('click')
+    await flushPromises()
+    expect(fetchIssueMock).toHaveBeenLastCalledWith('AB-1', 'p1', 'j2')
+    expect(wrapper.find('[data-testid="jira-choice"]').exists()).toBe(false)
+    expect((wrapper.get('[data-testid="details-title"]').element as HTMLInputElement).value).toBe('Imported Issue Title')
   })
 
   it('refills the slug the moment the field is cleared, without touching the title', async () => {

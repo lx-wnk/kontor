@@ -37,6 +37,7 @@ type dbStore struct {
 	grants     repo.GrantRepo
 	grantUsage repo.GrantUsageRepo
 	caps       repo.CapabilityRepo
+	users      repo.UserRepo
 }
 
 // openDBStore opens (and migrates) the dashboard DB at path. It does not
@@ -56,6 +57,7 @@ func openDBStore(path string) (*dbStore, error) {
 		grants:     repo.NewGrantRepo(bundle.Client),
 		grantUsage: repo.NewGrantUsageRepo(bundle.Client, bundle.WriteClient),
 		caps:       repo.NewCapabilityRepo(bundle.Client),
+		users:      repo.NewUserRepo(bundle.Client),
 	}, nil
 }
 

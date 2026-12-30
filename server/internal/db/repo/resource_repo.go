@@ -18,6 +18,7 @@ const (
 	ResourceKindRoutine     = "routine"
 	ResourceKindSkill       = "skill"
 	ResourceKindMemorySpace = "memory_space"
+	ResourceKindJira        = "jira"
 )
 
 // Resource lifecycle states. Generalises the derivation the plugin table
