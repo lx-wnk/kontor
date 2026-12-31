@@ -264,7 +264,8 @@ const accountNotices = computed(() => {
 <template>
   <div class="fleet" :class="{ 'has-session': selected }" data-testid="fleet-view" @keydown.esc="onEscape">
     <!-- Hidden, not removed: closing a session finds the filter, the open form and the scroll position as they were. -->
-    <div v-show="!selected" class="fleet__main">
+    <!-- Not v-show: that shows the list only after the watcher above has restored its scroll position. -->
+    <div :style="selected ? 'display: none' : undefined" class="fleet__main">
       <p v-if="unknown" data-testid="triage-not-clear" class="small text-fg-soft flex flex-wrap items-center gap-3">
         {{ unknown }}
         <button v-if="loadState === 'failed'" type="button" data-testid="triage-retry" class="k-btn k-btn--secondary k-btn--sm" @click="load?.retry()">
