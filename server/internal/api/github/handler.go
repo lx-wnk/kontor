@@ -70,7 +70,7 @@ func (h *Handler) ready() error {
 // Both capability.ErrDenied and capability.ErrAskRequired mean "forbidden" to
 // this route's caller, so both map to 403 rather than the 500 ErrorMiddleware
 // would give an unrecognised error. Their message ("capability denied: ..."
-// or "capability requires approval but no asker is configured: ...") never
+// or "...: needs your approval, but ...") never
 // reads like githubStatusError's 403 below — that distinction is what lets a
 // caller tell "the dashboard refused you" from "GitHub refused the
 // dashboard".

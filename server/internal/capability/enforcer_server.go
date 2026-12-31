@@ -10,8 +10,9 @@ var (
 	// ErrDenied means the action was refused. Callers surface it to the agent
 	// as a denial it can act on, never as a silent no-op.
 	ErrDenied = errors.New("capability denied")
-	// ErrAskRequired means a decision needed a human and no asker was wired.
-	ErrAskRequired = errors.New("capability requires approval but no asker is configured")
+	// ErrAskRequired means a decision needed a human and none could be asked.
+	// The user reads this text, so it says what to do.
+	ErrAskRequired = errors.New("needs your approval, but no paired browser can give it — run `kontor open` in a terminal, or allow it in Settings › Access › Grants")
 )
 
 // Asker routes an ask-effect decision to whoever answers it. It receives the
@@ -74,7 +75,7 @@ func (e ServerEnforcer) Enforce(ctx context.Context, req Request, d Decision, g 
 		}
 		ok, err := e.Asker.Ask(ctx, req, d)
 		if err != nil {
-			return fmt.Errorf("capability ask: %w", err)
+			return fmt.Errorf("%s: %w", req.Capability, err)
 		}
 		if !ok {
 			return fmt.Errorf("%w: refused when asked", ErrDenied)
