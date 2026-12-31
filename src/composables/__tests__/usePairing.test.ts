@@ -72,6 +72,18 @@ describe('usePairing', () => {
     expect(localStorage.length).toBe(0)
   })
 
+  it('takes a link opened in a tab that already shows Kontor', async () => {
+    const { startPairing } = await load()
+    await startPairing()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    location.hash = '#pair=n.1.2.mac'
+
+    await vi.waitFor(() => expect(stored).not.toBeNull())
+    expect(fetchMock.mock.calls.map(c => c[1]?.body)).toEqual([JSON.stringify({ code: 'n.1.2.mac' })])
+    expect(location.href).toMatch(/\/\?view=fleet$/)
+  })
+
   it('sends a proof for this run of Kontor and this decision, never the key', async () => {
     history.replaceState(null, '', '/#pair=n.1.2.mac')
     const { startPairing, postDecision, sendDecision } = await load()

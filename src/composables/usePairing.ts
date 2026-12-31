@@ -94,6 +94,8 @@ export async function startPairing(): Promise<void> {
   if (started)
     return
   started = true
+  // A link opened in a tab that already shows Kontor only changes the hash; the page does not load again.
+  window.addEventListener('hashchange', () => void redeem())
   await redeem()
   // Asked again on every reconnect: a restarted server holds an agent's request
   // only once it has seen a paired browser.
