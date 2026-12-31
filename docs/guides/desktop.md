@@ -74,7 +74,7 @@ Real Mac:
 4. Shrinking the window scales the page down without cutting anything off; quitting and reopening restores the last size and position.
 5. After entering and leaving fullscreen, the window still cannot shrink below the minimum size.
 6. A GitHub link opens in the default browser, and the window keeps its page.
-7. In the `.app`, *Send a test* under Settings › General › Notifications asks for permission once, then shows Kontor's icon, also while the window is in front. After switching it off in System Settings, a test fails with a sentence that names that page.
+7. In the `.app`, *Send a test* under Settings › General › Notifications asks for permission once, then shows Kontor's icon, also while the window is in front. After switching it off in System Settings, a test fails with a sentence that names that page, *Open System Settings* opens it at Kontor, and after allowing it there the message is gone when you return to the window.
 8. A signed older `.app` in `/Applications` updates itself: *Update and restart* ends the app and opens the new version once, without a permission prompt or an "app is damaged" message, and `/Applications` holds no `.kontor-update-*` folder.
 9. Deleting a schedule asks first: *Cancel* keeps it, *OK* deletes it.
 10. *Choose folders…* under Settings › Agents › Projects › *Add projects…* opens the folder dialog in the window at once and takes several folders; cancelling it adds nothing. From a browser tab on the same Kontor it brings the app to the front.
