@@ -232,6 +232,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Screen readers announce the name of the *New Task*, *New Agent*, *Edit Gate* and system prompt dialogs, and of the *Max Iterations* field of a schedule.
 - The date on a task card stays on one line, and a shortened slug shows in full when you point at it.
 - With a login, the Zentrale no longer shows a calendar card with an error. An unknown address under `/api/` now answers 404 instead of redirecting forever.
+- A read that nobody could approve, such as the *Memory* tile before you pair a browser, says what needs approval and how to give it instead of showing an internal error. The button that closes a message is readable in every theme.
 
 ## [0.3.0] - 2026-12-18
 

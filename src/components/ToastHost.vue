@@ -41,7 +41,7 @@ const typeClasses: Record<string, string> = {
         <button
           type="button"
           aria-label="Dismiss"
-          class="-mr-1.5 shrink-0 leading-none text-base opacity-60 hover:opacity-100"
+          class="-mr-1.5 shrink-0 leading-none text-base"
           @click="dismiss(t.id)"
         >
           &times;

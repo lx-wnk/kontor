@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	obsidianapp "github.com/lx-wnk/kontor/server/internal/apps/obsidian"
+	"github.com/lx-wnk/kontor/server/internal/capability"
 	"github.com/lx-wnk/kontor/server/internal/db"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 	mcp "github.com/lx-wnk/kontor/server/internal/mcp"
@@ -336,7 +337,7 @@ func TestObsidianWriteDeniedWithoutGrantEvenWhenCapabilityCatalogued(t *testing.
 	_, err := registry["obsidian_write"].Handler(ctx, map[string]any{"path": "notes/a.md", "content": "hi"})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "obsidian_write")
-	require.ErrorContains(t, err, "no asker is configured",
+	require.ErrorContains(t, err, capability.ErrAskRequired.Error(),
 		"a catalogued reach-class capability with no grant resolves to ask, not deny — this must be capability.ErrAskRequired, not ErrDenied")
 	assert.False(t, *called, "the vault must not be touched while the ask is unanswerable")
 }
