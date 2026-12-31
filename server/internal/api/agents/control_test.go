@@ -474,29 +474,38 @@ func TestInterrupt_DoesNotWaitForAnotherSession(t *testing.T) {
 	h := newControl(t, localAgent(slow), localAgent(quick))
 	h.rescan = func() {}
 	recordTmux(t, slow)
-	recordTmux(t, quick)
-	h.grace = 2 * time.Second
+	calls := recordTmux(t, quick)
+	h.grace = time.Minute
 	sent := make(chan struct{})
 	first := true
 	onEscape(func() {
 		if first {
-			first = false // this session never reports an end
+			first = false // this session reports its end only below
 			close(sent)
 			return
 		}
 		writeRecord(t, os.Getenv("HOME"), quick, map[string]any{"sessionId": controlSession, "status": "idle", "statusUpdatedAt": 2})
 	})
-	done := make(chan struct{})
-	go func() { defer close(done); callControl(t, h.Interrupt, slow, controlSession) }()
-	<-sent
+	done := make(chan int, 1)
+	go func() {
+		code, _ := callControl(t, h.Interrupt, slow, controlSession)
+		done <- code
+	}()
+	select {
+	case <-sent:
+	case code := <-done:
+		t.Fatalf("the slow session got no Escape: %d", code)
+	}
 	code, body := callControl(t, h.Interrupt, quick, controlSession)
 	require.Equal(t, http.StatusOK, code, body)
+	require.Contains(t, *calls, escapeCall)
 	select {
 	case <-done:
 		t.Fatal("it waited for the other session")
 	default:
 	}
-	<-done
+	writeRecord(t, os.Getenv("HOME"), slow, map[string]any{"sessionId": controlSession, "status": "idle", "statusUpdatedAt": 2})
+	require.Equal(t, http.StatusOK, <-done)
 }
 
 func TestInterrupt_LeavesTheInputBoxToAQueuedMessage(t *testing.T) {
