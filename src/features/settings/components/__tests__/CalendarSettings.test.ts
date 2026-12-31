@@ -27,6 +27,18 @@ describe('calendarSettings', () => {
     expect(w.get('[data-testid="calendar-mac"]').attributes('aria-checked')).toBe('true')
   })
 
+  it('links to System Settings while macOS refuses access', async () => {
+    const sources = { mac: mac({ on: false, access: 'denied' }), feeds: [] }
+    const { w } = await panel(sources, () => new Response())
+    expect(w.get('[data-testid="calendar-open-settings"]').attributes('href')).toContain('Privacy_Calendars')
+
+    sources.mac.access = 'granted'
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(w.find('[data-testid="calendar-open-settings"]').exists()).toBe(false)
+    expect(w.get('[data-testid="calendar-mac"]').attributes('disabled')).toBeUndefined()
+  })
+
   it('hides one calendar and keeps the others hidden', async () => {
     const calendars = [{ id: 'a', title: 'A', account: '', hidden: false }, { id: 'b', title: 'B', account: '', hidden: true }]
     const { w, calls } = await panel({ mac: mac({ calendars }), feeds: [] }, () => new Response(JSON.stringify({ key: 'calendar.macHidden', value: 'a,b', applied: 'live' })))

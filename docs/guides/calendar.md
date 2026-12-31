@@ -14,7 +14,8 @@ card then shows everything the Calendar app shows: iCloud, Google, Exchange and 
 to leave it out.
 
 - macOS has no permission for reading only. It asks for full access; Kontor uses it to read.
-- After a refusal macOS does not ask again. Allow it under *System Settings › Privacy & Security › Calendars*.
+- After a refusal macOS does not ask again. *Open System Settings* opens System Settings › Privacy & Security ›
+  Calendars, where you can allow it.
 - An app that was built without a Developer ID signature may be asked again after each update.
 - **Microsoft 365:** the Calendar app may no longer sync these accounts, because Microsoft is shutting down the interface
   it uses ([Apple's note](https://support.apple.com/en-us/149092)). Add the published link instead.

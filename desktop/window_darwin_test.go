@@ -40,6 +40,7 @@ func TestOpensOutside(t *testing.T) {
 		"vscode://file/Users/me/project":          true,
 		"cursor://file/Users/me/project":          true,
 		"x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.lxwnk.kontor": true,
+		"x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars":                true,
 		"x-apple.systempreferences:com.apple.preference.security":                                  false,
 		"file:///etc/passwd":     false,
 		"javascript:alert(1)":    false,
