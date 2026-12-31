@@ -98,7 +98,11 @@ func TestListSessions_PagesMapsRowsAndSendsNoPrompt(t *testing.T) {
 	if !strings.Contains(argv, "--setting-sources\n\n") || !strings.Contains(argv, "--no-session-persistence") {
 		t.Errorf("argv = %q", argv)
 	}
-	if cwd := strings.TrimSpace(readRecorded(t, dir, "cwd")); cwd != strings.TrimSuffix(os.TempDir(), "/") {
+	tmp, err := filepath.EvalSymlinks(os.TempDir()) // a symlink on macOS
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cwd := strings.TrimSpace(readRecorded(t, dir, "cwd")); cwd != tmp {
 		t.Errorf("cwd = %q", cwd)
 	}
 	env := readRecorded(t, dir, "env")

@@ -10,6 +10,7 @@ vi.mock('../pairingStore', () => ({ loadPairing: vi.fn(), savePairing: vi.fn() }
 
 const KEY = 'k'.repeat(64)
 const fetchMock = vi.fn()
+const listen = vi.fn()
 const json = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body })
 
 /** A Kontor that pairs one browser; `nonce` is new after each restart. */
@@ -52,7 +53,8 @@ describe('usePairing', () => {
     toastError.mockReset()
     vi.stubGlobal('fetch', fetchMock)
     vi.stubGlobal('isSecureContext', true)
-    // The modules of earlier tests would answer the real one.
+    // The modules of earlier tests would answer the real ones.
+    vi.stubGlobal('addEventListener', listen.mockReset())
     vi.stubGlobal('BroadcastChannel', class { postMessage() {} })
   })
   afterEach(() => vi.unstubAllGlobals())
@@ -70,6 +72,16 @@ describe('usePairing', () => {
     expect(stored!.key.extractable).toBe(false)
     await expect(crypto.subtle.exportKey('raw', stored!.key)).rejects.toThrow()
     expect(localStorage.length).toBe(0)
+  })
+
+  it('pairs with a link opened in a tab that already shows Kontor', async () => {
+    const { startPairing, usePairing } = await load()
+    await startPairing()
+    expect(fetchMock).not.toHaveBeenCalled()
+    history.replaceState(null, '', '/?view=fleet#pair=n.1.2.mac')
+    listen.mock.calls.find(([event]) => event === 'hashchange')![1]()
+    await vi.waitFor(() => expect(usePairing().paired.value).toBe(true))
+    expect(location.hash).toBe('')
   })
 
   it('sends a proof for this run of Kontor and this decision, never the key', async () => {

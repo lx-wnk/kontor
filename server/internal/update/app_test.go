@@ -96,7 +96,11 @@ func appChecker(t *testing.T, mac *fakeMac, archive []byte) (*Checker, string) {
 	}))
 	t.Cleanup(srv.Close)
 	c, _ := checkerFor(t, srv)
-	bundle := filepath.Join(t.TempDir(), "Kontor.app")
+	tmp, err := filepath.EvalSymlinks(t.TempDir()) // a symlink on macOS, and c.exe is resolved
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle := filepath.Join(tmp, "Kontor.app")
 	c.exe = filepath.Join(bundle, "Contents", "MacOS", "Kontor")
 	if err := os.MkdirAll(filepath.Dir(c.exe), 0o755); err != nil {
 		t.Fatal(err)
