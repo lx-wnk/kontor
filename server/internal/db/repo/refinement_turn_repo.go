@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
 	"github.com/lx-wnk/kontor/server/internal/db/ent/refinementturn"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/task"
 )
 
 // RefinementTurnRepo is the data-access interface for refinement chat turns.
@@ -20,6 +21,8 @@ type RefinementTurnRepo interface {
 	// This is the correct method to use for building windowed conversation history.
 	// Limit <= 0 means no limit (equivalent to ListForTask).
 	ListForTaskNewest(ctx context.Context, taskID string, limit int) ([]*ent.RefinementTurn, error)
+	// ListLatestInBacklog returns the newest turn of every backlog task that has one, without its content.
+	ListLatestInBacklog(ctx context.Context) ([]*ent.RefinementTurn, error)
 	// DeleteForTask removes all turns for a task (for cleanup / reset).
 	DeleteForTask(ctx context.Context, taskID string) error
 }
@@ -87,6 +90,31 @@ func (r *entRefinementTurnRepo) ListForTaskNewest(ctx context.Context, taskID st
 		turns[i], turns[j] = turns[j], turns[i]
 	}
 	return turns, nil
+}
+
+func (r *entRefinementTurnRepo) ListLatestInBacklog(ctx context.Context) ([]*ent.RefinementTurn, error) {
+	inBacklog := func(s *sql.Selector) {
+		tasks := sql.Table(task.Table)
+		s.Where(sql.In(s.C(refinementturn.FieldTaskID),
+			sql.Select(tasks.C(task.FieldID)).From(tasks).Where(sql.EQ(tasks.C(task.FieldCurrentStage), "backlog"))))
+	}
+	turns, err := r.client.RefinementTurn.Query().
+		Where(inBacklog).
+		Order(refinementturn.ByCreatedAt(sql.OrderDesc())).
+		Select(refinementturn.FieldTaskID, refinementturn.FieldRole, refinementturn.FieldPhase, refinementturn.FieldCreatedAt).
+		All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("refinementTurn.ListLatestInBacklog: %w", err)
+	}
+	seen := make(map[string]bool)
+	var latest []*ent.RefinementTurn
+	for _, t := range turns {
+		if !seen[t.TaskID] {
+			seen[t.TaskID] = true
+			latest = append(latest, t)
+		}
+	}
+	return latest, nil
 }
 
 func (r *entRefinementTurnRepo) DeleteForTask(ctx context.Context, taskID string) error {

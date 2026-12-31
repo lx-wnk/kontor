@@ -775,6 +775,9 @@ func initializeServer(ctx context.Context, cfg config.Config, cfgFile string, re
 	var refineRunner *refine.Runner
 	if entClient != nil {
 		refineRunner = refine.NewRunner(repo.NewRefinementTurnRepo(entClient), nil)
+		if err := refineRunner.Restore(ctx); err != nil {
+			slog.Warn("refine: waiting refinements could not be restored", "err", err)
+		}
 	}
 
 	// Nil-interface guard: a nil *refine.Runner assigned directly to the interface
