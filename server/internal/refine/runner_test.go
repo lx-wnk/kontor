@@ -52,6 +52,10 @@ func (f *fakeTurns) ListForTaskNewest(context.Context, string, int) ([]*ent.Refi
 	return nil, nil
 }
 
+func (f *fakeTurns) ListLatestInBacklog(context.Context) ([]*ent.RefinementTurn, error) {
+	return nil, nil
+}
+
 func (f *fakeTurns) DeleteForTask(context.Context, string) error {
 	return nil
 }

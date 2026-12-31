@@ -71,6 +71,10 @@ func (f *fakeTurnRepo) ListForTaskNewest(_ context.Context, taskID string, limit
 	return out, nil
 }
 
+func (f *fakeTurnRepo) ListLatestInBacklog(context.Context) ([]*ent.RefinementTurn, error) {
+	return nil, nil
+}
+
 func (f *fakeTurnRepo) DeleteForTask(_ context.Context, _ string) error { return nil }
 
 // F027: map-based lookup so not-found is testable.
