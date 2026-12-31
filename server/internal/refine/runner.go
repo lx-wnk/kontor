@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/lx-wnk/kontor/server/internal/db/ent"
+	"github.com/lx-wnk/kontor/server/internal/db/ent/refinementturn"
 	"github.com/lx-wnk/kontor/server/internal/db/repo"
 )
 
@@ -53,6 +54,27 @@ func NewRunner(turns repo.RefinementTurnRepo, spawn SpawnFunc) *Runner {
 		spawn = RunRefinementTurn
 	}
 	return &Runner{turns: turns, spawn: spawn, runs: make(map[string]*runState)}
+}
+
+// Restore takes the status of every backlog refinement from its last stored turn, because
+// the statuses themselves end with the process. Call it before the first Start.
+func (r *Runner) Restore(ctx context.Context) error {
+	latest, err := r.turns.ListLatestInBacklog(ctx)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, t := range latest {
+		switch {
+		case t.Phase != nil && *t.Phase == "confirmed":
+		case t.Role == refinementturn.RoleAssistant:
+			r.runs[t.TaskID] = &runState{status: StatusDraftReady, at: t.CreatedAt}
+		default:
+			r.runs[t.TaskID] = &runState{status: StatusFailed, errMsg: "the refinement stopped before it answered", at: t.CreatedAt}
+		}
+	}
+	return nil
 }
 
 // SetOnRunChange late-binds the status-change callback (the composition root

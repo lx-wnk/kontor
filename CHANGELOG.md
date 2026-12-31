@@ -209,6 +209,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Cloud sessions no longer end up in projects called *Remote control* and *Cloud session*. They are grouped under the project of their repository or, for a Remote Control session of this computer, of its folder. What Kontor cannot place is listed last under *No project*.
 - A task whose refinement assistant is still working no longer counts as *Needs you* (*Needs input: Refinement chat in progress*) and sends no notification. It does once the assistant has answered or stopped with an error.
 - A finished refinement of a task created in the app (*Create & Refine*) appears under *Needs you* and sends its notification. Before, only a task whose backlog stage had a run did.
+- A refinement that waits for you stays under *Needs you* after Kontor restarts or updates. Before, the restart dropped it from the list although its chat was kept. One that the restart interrupted is now listed as stopped. Refinements that got lost this way come back once.
 - **The refinement chat knows its task.** It opens with the title and description and a *Start refinement* button instead of asking what you would like to build, and the last button says what it does: *Approve specification*, not *Create Task*.
 - **A plan waiting for approval is readable.** Its summary, steps, files and test approach are laid out instead of shown as raw JSON, also in the task's *Stages*. A finding of the self-review shows what was found, not only its severity and file, and a self-review or final report that failed shows its error.
 - The setup offers the last session of each of your five most recent folders, with the time it was used, instead of every past session.
@@ -233,6 +234,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Screen readers announce the name of the *New Task*, *New Agent*, *Edit Gate* and system prompt dialogs, and of the *Max Iterations* field of a schedule.
 - The date on a task card stays on one line, and a shortened slug shows in full when you point at it.
 - With a login, the Zentrale no longer shows a calendar card with an error. An unknown address under `/api/` now answers 404 instead of redirecting forever.
+- A read that nobody could approve, such as the *Memory* tile before you pair a browser, says what needs approval and how to give it instead of showing an internal error. The button that closes a message is readable in every theme.
 
 ## [0.3.0] - 2026-12-18
 
