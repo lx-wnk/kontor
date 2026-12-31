@@ -125,6 +125,9 @@ test.describe('fleet session page', () => {
   test('keeps the list position, the conversation in one scroller and the page inside a narrow window', async ({ page }) => {
     const agents = Array.from({ length: 40 }, (_, i) => ({ ...agentWithTools(), pid: 6000 + i, sessionId: `sess-${i}`, sessionTitle: `Session ${i}` }))
     await stubJson(page, '/api/agents', agents)
+    // This machine's Claude login must not put a notice above the list.
+    await stubJson(page, '/api/cloud-accounts', [])
+    await stubJson(page, '/api/cloud-accounts/sessions', [])
     await stubStream(page, () => agents)
     await page.route(/\/api\/agents\/sess-\d+\/output/, route => route.fulfill({ json: { messages: Array.from({ length: 40 }, (_, i) => [
       { role: 'assistant', content: `Answer ${i}`, timestamp: new Date(2026, 0, 1, 10, i).toISOString() },
@@ -136,8 +139,9 @@ test.describe('fleet session page', () => {
 
     const row = page.getByTestId('fleet-row-open').nth(30)
     await row.scrollIntoViewIfNeeded()
-    expect(await page.locator('#main-content').evaluate(el => el.scrollTop)).toBeGreaterThan(0)
-    // Where the row is on screen, not scrollTop: what stands above the list may change its height.
+    // Off the centre, where focusing the row would put it anyway.
+    await page.locator('#main-content').evaluate(el => el.scrollBy(0, -150))
+    // Where the row is on screen: scrollTop also changes when the page above it grows.
     const top = async () => Math.round((await row.boundingBox())!.y)
     const before = await top()
     await row.click()
