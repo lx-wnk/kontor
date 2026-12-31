@@ -402,7 +402,8 @@ func TestAgentTaskID(t *testing.T) {
 			if tc.cwd != nil {
 				task, err := taskRepo.GetByID(ctx, taskID)
 				require.NoError(t, err)
-				a.CWD = tc.cwd(task)
+				a.CWD, err = filepath.EvalSymlinks(tc.cwd(task)) // as the scan reports it
+				require.NoError(t, err)
 			}
 			want := ""
 			if tc.want {

@@ -136,9 +136,10 @@ test.describe('fleet session page', () => {
 
     const row = page.getByTestId('fleet-row-open').nth(30)
     await row.scrollIntoViewIfNeeded()
-    const top = () => page.locator('#main-content').evaluate(el => el.scrollTop)
+    expect(await page.locator('#main-content').evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+    // Where the row is on screen, not scrollTop: what stands above the list may change its height.
+    const top = async () => Math.round((await row.boundingBox())!.y)
     const before = await top()
-    expect(before).toBeGreaterThan(0)
     await row.click()
 
     const chat = page.getByLabel('Chat transcript')
@@ -167,7 +168,7 @@ test.describe('fleet session page', () => {
     await page.getByTestId('fleet-detail-facts').click()
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('fleet-detail')).toBeHidden()
-    expect(await top()).toBe(before)
+    await expect.poll(top).toBe(before)
   })
 
   // The triage band is off screen behind the open session, so its keys must not decide anything there.
