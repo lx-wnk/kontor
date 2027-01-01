@@ -10,7 +10,15 @@
   const mode = isDark ? 'dark' : 'light'
   const palette = localStorage.getItem('agent-palette')
   const known = palette === 'graphite' || palette === 'forest' || palette === 'plum'
-  document.documentElement.dataset.theme = known ? `${palette}-${mode}` : mode
+  // Any other palette has its tokens stored by useTheme.ts, as they are not in the stylesheet.
+  let tokens = null
+  try {
+    tokens = palette && !known && palette !== 'kontor' && JSON.parse(localStorage.getItem('agent-palette-tokens'))[mode]
+  }
+  catch {}
+  for (const name in tokens || {})
+    document.documentElement.style.setProperty(name, tokens[name])
+  document.documentElement.dataset.theme = known || tokens ? `${palette}-${mode}` : mode
   if (isDark)
     document.documentElement.classList.add('dark')
 })()

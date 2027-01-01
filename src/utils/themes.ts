@@ -1,4 +1,8 @@
-// SSOT for theme ids. Mirrors the `[data-theme="…"]` blocks in src/styles/tokens.css.
+import type { CustomPaletteId } from './palettes'
+import { DEV_PALETTES } from './palettes'
+
+// SSOT for theme ids. The first four palettes have `[data-theme="…"]` blocks in
+// src/styles/tokens.css, the others get their tokens from palettes.ts.
 export const MODES = ['dark', 'light'] as const
 export type Mode = typeof MODES[number]
 
@@ -7,8 +11,9 @@ export const PALETTES = [
   { id: 'graphite', label: 'Graphite' },
   { id: 'forest', label: 'Forest' },
   { id: 'plum', label: 'Plum' },
+  ...DEV_PALETTES,
 ] as const
-export type PaletteId = typeof PALETTES[number]['id']
+export type PaletteId = typeof PALETTES[number]['id'] | CustomPaletteId
 
 export type ThemeId = Mode | `${Exclude<PaletteId, 'kontor'>}-${Mode}`
 
@@ -19,6 +24,7 @@ export function themeId(palette: PaletteId, mode: Mode): ThemeId {
 
 export const THEME_IDS: readonly ThemeId[] = PALETTES.flatMap(p => MODES.map(m => themeId(p.id, m)))
 
-export function isPaletteId(v: unknown): v is PaletteId {
+/** Whether `v` is a palette Kontor ships; the user's own ones are in useTheme. */
+export function isPaletteId(v: unknown): v is typeof PALETTES[number]['id'] {
   return PALETTES.some(p => p.id === v)
 }

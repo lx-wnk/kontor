@@ -146,6 +146,39 @@ describe('settings page', () => {
     expect(document.documentElement.dataset.theme).toBe('light')
   })
 
+  it('makes a palette from the chosen one, and deletes it again', async () => {
+    const wrapper = mountSettings()
+    await ready(wrapper, '[data-testid="settings-palette-dracula"]')
+    await wrapper.get('[data-testid="settings-palette-dracula"]').trigger('click')
+    await wrapper.get('[data-testid="settings-palette-new"]').trigger('click')
+    const field = (id: string) => document.querySelector<HTMLInputElement>(`[data-testid="${id}"]`)!
+    await vi.waitUntil(() => field('palette-name'), { timeout: 10000, interval: 10 })
+    const type = async (id: string, value: string) => {
+      field(id).value = value
+      field(id).dispatchEvent(new Event('input'))
+      await flushPromises()
+    }
+    await type('palette-name', 'Night shift')
+    await type('palette-dark-bg', '#FFFFFF')
+    expect(field('palette-problem').textContent).toContain('too light')
+    expect(field('palette-save').disabled).toBe(true)
+    await type('palette-dark-bg', '101820')
+    document.querySelector('#palette-form')!.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    const own = wrapper.findAll('[data-testid^="settings-palette-custom-"]')
+    expect(own.map(c => c.text())).toEqual(['Night shift✓'])
+    expect(JSON.parse(localStorage.getItem('agent-custom-palettes')!)[0].dark.bg).toBe('#101820')
+
+    await wrapper.get('[data-testid="settings-palette-edit"]').trigger('click')
+    await flushPromises()
+    field('palette-delete').click()
+    await flushPromises()
+    field('palette-delete').click()
+    await flushPromises()
+    expect(wrapper.find('[data-testid^="settings-palette-custom-"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="settings-palette-kontor"]').trigger('click')
+  })
+
   it('re-runs setup: shows the wizard and closes the settings', async () => {
     const wrapper = mountSettings('setup')
     await ready(wrapper, '[data-testid="settings-run-setup"]')

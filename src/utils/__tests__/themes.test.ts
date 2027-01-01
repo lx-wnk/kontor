@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { backgroundFits, contrast, DEV_PALETTES, paletteTokens, parseCustomPalettes } from '../palettes'
 import { MODES, PALETTES, THEME_IDS, themeId } from '../themes'
 
 describe('themes', () => {
@@ -11,25 +12,62 @@ describe('themes', () => {
 
   it('maps every palette x mode combination to a unique id in THEME_IDS', () => {
     const ids = PALETTES.flatMap(p => MODES.map(m => themeId(p.id, m)))
-    expect(ids).toHaveLength(8)
-    expect(new Set(ids).size).toBe(8)
+    expect(ids).toHaveLength(PALETTES.length * 2)
+    expect(new Set(ids).size).toBe(PALETTES.length * 2)
     expect(ids.sort()).toEqual([...THEME_IDS].sort())
     expect(themeId('plum', 'light')).toBe('plum-light')
     expect(themeId('graphite', 'dark')).toBe('graphite-dark')
   })
 })
 
+const CSS_THEME_IDS = PALETTES.filter(p => !('dark' in p)).flatMap(p => MODES.map(m => themeId(p.id, m)))
+
+describe('palettes.ts', () => {
+  it('gives every palette the tokens of a tokens.css block, readable on every surface', () => {
+    const css = readFileSync(resolve(__dirname, '../../styles/tokens.css'), 'utf8')
+    const names = [...css.split('[data-theme="light"] {')[1].split('}')[0].matchAll(/(--[\w-]+):/g)].map(m => m[1]).filter(n => !n.startsWith('--status-'))
+    for (const p of DEV_PALETTES) {
+      for (const mode of MODES) {
+        expect(backgroundFits(p[mode], mode), `${p.id}-${mode}`).toBe(true)
+        const t = paletteTokens(p[mode], mode)
+        expect(Object.keys(t).sort()).toEqual([...names].sort())
+        for (const text of ['ink', 'ink-soft', 'ink-mute', 'brick', 'patina', 'signal', 'danger', 'info']) {
+          for (const surface of ['bg', 'surface-1', 'surface-2', 'surface-3'])
+            expect(contrast(t[`--${text}`], t[`--${surface}`]), `${p.id}-${mode}: ${text} on ${surface}`).toBeGreaterThanOrEqual(4.5)
+        }
+        for (const [on, fill] of [['on-ink', 'ink'], ['on-brick', 'brick'], ['on-danger', 'danger'], ['on-signal', 'signal-fill']])
+          expect(contrast(t[`--${on}`], t[`--${fill}`]), `${p.id}-${mode}: ${on}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('keeps any text colour readable, and refuses a background of the other mode', () => {
+    const [{ dark, light }] = DEV_PALETTES
+    expect(contrast(paletteTokens({ ...dark, ink: '#000000' }, 'dark')['--ink'], dark.bg)).toBeGreaterThan(4.5)
+    expect(backgroundFits({ ...dark, bg: '#FFFFFF' }, 'dark')).toBe(false)
+    expect(backgroundFits({ ...light, bg: '#808080' }, 'light')).toBe(false)
+  })
+
+  it('reads stored palettes and leaves out broken ones', () => {
+    const [{ dark, light }] = DEV_PALETTES
+    const good = { id: 'custom-a1', label: 'Mine', dark, light }
+    expect(parseCustomPalettes(JSON.stringify([good, { ...good, id: 'plum' }, { ...good, dark: { ...dark, bg: 'url(x)' } }, null]))).toEqual([good])
+    expect(parseCustomPalettes('{')).toEqual([])
+    expect(parseCustomPalettes(null)).toEqual([])
+  })
+})
+
 describe('tokens.css', () => {
   it('has a [data-theme] block for every theme id', () => {
     const css = readFileSync(resolve(__dirname, '../../styles/tokens.css'), 'utf8')
-    for (const id of THEME_IDS)
+    for (const id of CSS_THEME_IDS)
       expect(css, id).toContain(`[data-theme="${id}"]`)
   })
 
   // Text in these tones is drawn at 12px and below, so it needs the full 4.5:1.
   it('keeps muted and status text readable on every surface of every theme', () => {
     const css = readFileSync(resolve(__dirname, '../../styles/tokens.css'), 'utf8')
-    for (const id of THEME_IDS) {
+    for (const id of CSS_THEME_IDS) {
       const block = css.split(`[data-theme="${id}"] {`)[1].split('}')[0]
       const luminance = (name: string) => {
         const hex = new RegExp(`--${name}: #([0-9A-F]{6});`, 'i').exec(block)![1]
