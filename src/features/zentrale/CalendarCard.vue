@@ -13,6 +13,10 @@ const agenda = ref<Agenda | null>()
 const error = ref('')
 const now = useNow({ interval: 30_000 })
 const view = computed(() => agendaView(agenda.value?.events ?? [], now.value))
+const days = computed(() => [
+  { name: 'Today', rows: view.value.today, empty: 'Nothing more today.' },
+  { name: 'Tomorrow', rows: view.value.tomorrow, empty: 'Nothing tomorrow.' },
+])
 const date = computed(() => now.value.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))
 
 async function load() {
@@ -52,29 +56,33 @@ useIntervalFn(load, REFRESH_MS)
       </button>
     </div>
     <template v-else>
-      <ul v-if="view.today.length" class="agenda">
-        <li v-for="t in view.today" :key="t.event.id" class="agenda__item" data-testid="zentrale-calendar-event">
-          <span class="agenda__when small" :class="t.now ? 'agenda__when--now' : 'text-fg-mute'">{{ t.when }}</span>
-          <span class="agenda__what">
-            <span class="z-line body" :title="t.event.title">{{ t.event.title }}</span>
-            <span class="z-line small text-fg-mute">{{ t.event.calendar }}</span>
-          </span>
-          <a
-            v-if="t.event.joinUrl"
-            class="k-btn k-btn--secondary k-btn--sm"
-            :href="t.event.joinUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            :aria-label="`Join ${t.event.title}`"
-          >Join</a>
-        </li>
-      </ul>
-      <p v-else class="k-card__body body text-fg-soft">
-        Nothing more today.
-      </p>
-      <p class="agenda__foot small text-fg-mute">
-        {{ view.tomorrow }}
-      </p>
+      <div class="agenda">
+        <section v-for="d in days" :key="d.name" :aria-label="d.name" :data-testid="`zentrale-calendar-${d.name.toLowerCase()}`">
+          <h4 class="agenda__day small text-fg-mute">
+            {{ d.name }}
+          </h4>
+          <ul v-if="d.rows.length" class="agenda__list">
+            <li v-for="t in d.rows" :key="t.event.id" class="agenda__item" data-testid="zentrale-calendar-event">
+              <span class="agenda__when small" :class="t.now ? 'agenda__when--now' : 'text-fg-mute'">{{ t.when }}</span>
+              <span class="agenda__what">
+                <span class="z-line body" :title="t.event.title">{{ t.event.title }}</span>
+                <span class="z-line small text-fg-mute" :title="t.details">{{ t.details }}</span>
+              </span>
+              <a
+                v-if="t.event.joinUrl"
+                class="k-btn k-btn--secondary k-btn--sm"
+                :href="t.event.joinUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                :aria-label="`Join ${t.event.title}`"
+              >Join</a>
+            </li>
+          </ul>
+          <p v-else class="agenda__item body text-fg-soft">
+            {{ d.empty }}
+          </p>
+        </section>
+      </div>
       <p v-for="p in agenda.problems" :key="p" class="agenda__foot small text-danger-text" role="alert">
         {{ p }}
       </p>
@@ -83,8 +91,10 @@ useIntervalFn(load, REFRESH_MS)
 </template>
 
 <style scoped>
-.agenda { list-style: none; margin: 0; padding: var(--space-8) var(--space-16); max-height: 45vh; overflow-y: auto; }
-.agenda__item { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8) 0; }
+.agenda { padding: var(--space-8) var(--space-16); max-height: 45vh; overflow-y: auto; }
+.agenda__day { margin: var(--space-8) 0 0; font-weight: 600; }
+.agenda__list { list-style: none; margin: 0; padding: 0; }
+.agenda__item { display: flex; align-items: center; gap: var(--space-8); margin: 0; padding: var(--space-8) 0; }
 .agenda__when { flex: 0 0 84px; font-variant-numeric: tabular-nums; }
 .agenda__when--now { color: var(--patina); font-weight: 600; }
 .agenda__what { flex: 1; min-width: 0; }

@@ -92,6 +92,12 @@ func TestICalEventFields(t *testing.T) {
 	assert.Equal(t, "Work", got[0].Calendar)
 	assert.False(t, got[0].AllDay)
 	assert.Equal(t, "https://teams.microsoft.com/l/meetup-join/1?a=b", got[0].JoinURL)
+	assert.Equal(t, "Room 1", got[0].Location)
+}
+
+func TestPlace(t *testing.T) {
+	assert.Equal(t, "Café, Main St 1, 12345 Berlin", place("Café\nMain St 1\r\n12345 Berlin\n"))
+	assert.Empty(t, place("https://acme.zoom.us/j/1"))
 }
 
 func TestJoinURL(t *testing.T) {

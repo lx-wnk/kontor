@@ -63,6 +63,6 @@ func (e NativeEvent) event(loc *time.Location) Event {
 	return Event{
 		ID: fmt.Sprintf("mac:%s:%d", e.ID, int64(e.Start)), Title: title, Calendar: e.Calendar,
 		Start: time.Unix(int64(e.Start), 0).In(loc), End: time.Unix(int64(e.End), 0).In(loc), AllDay: e.AllDay,
-		JoinURL: joinURL(e.URL, e.Location, e.Notes),
+		Location: place(e.Location), JoinURL: joinURL(e.URL, e.Location, e.Notes),
 	}
 }

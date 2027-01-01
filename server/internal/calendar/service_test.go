@@ -102,7 +102,7 @@ func TestMacCalendars(t *testing.T) {
 		Events: func(from, _ time.Time) ([]NativeEvent, error) {
 			at := float64(from.Unix())
 			return []NativeEvent{
-				{ID: "1", CalendarID: "a", Calendar: "Work", Title: "Review", Start: at + 3600, End: at + 7200, URL: "https://meet.google.com/abc"},
+				{ID: "1", CalendarID: "a", Calendar: "Work", Title: "Review", Start: at + 3600, End: at + 7200, URL: "https://meet.google.com/abc", Location: "Room 1"},
 				{ID: "2", CalendarID: "b", Title: "Hidden", Start: at, End: at + 60},
 			}, nil
 		},
@@ -119,7 +119,7 @@ func TestMacCalendars(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []Event{{
 		ID: fmt.Sprintf("mac:1:%d", day.Unix()+3600), Title: "Review", Calendar: "Work",
-		Start: day.Add(time.Hour), End: day.Add(2 * time.Hour), JoinURL: "https://meet.google.com/abc",
+		Start: day.Add(time.Hour), End: day.Add(2 * time.Hour), Location: "Room 1", JoinURL: "https://meet.google.com/abc",
 	}}, agenda.Events)
 	sources, err := s.Sources(t.Context())
 	require.NoError(t, err)

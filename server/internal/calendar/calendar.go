@@ -17,7 +17,18 @@ type Event struct {
 	Start    time.Time `json:"start"`
 	End      time.Time `json:"end"`
 	AllDay   bool      `json:"allDay"`
+	Location string    `json:"location,omitempty"`
 	JoinURL  string    `json:"joinUrl,omitempty"`
+}
+
+// place is a location on one line. Calendars put the link of a video call there
+// too, which the event carries as JoinURL.
+func place(location string) string {
+	if strings.Contains(location, "://") {
+		return ""
+	}
+	lines := strings.FieldsFunc(location, func(r rune) bool { return r == '\n' || r == '\r' })
+	return strings.Join(lines, ", ")
 }
 
 // overlaps also takes an event without a length that lies in the window.

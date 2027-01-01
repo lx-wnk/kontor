@@ -37,6 +37,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - The Schedules page says what a schedule is for and offers to create one while it is empty; a task with only a title says so instead of showing a blank page.
 - Insights: the open tab is always in sight in a narrow window. The *Recent Run Waterfalls* card is gone, it never had data.
 - In a narrow window *Edit layout* is a pencil, so the page title stays readable.
+- **The calendar card shows more.** It lists tomorrow's appointments instead of counting them, and every appointment has its length and place. An event over several days says when it ends.
 
 ### Fixed
 

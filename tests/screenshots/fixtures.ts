@@ -435,7 +435,8 @@ function demoAgenda() {
     connected: true,
     events: [
       { id: '1', title: 'Sprint review', calendar: 'Work', start: at(-15), end: at(30), allDay: false, joinUrl: 'https://meet.google.com/demo' },
-      { id: '2', title: 'Release planning', calendar: 'Work', start: at(60), end: at(90), allDay: false },
+      { id: '2', title: 'Release planning', calendar: 'Work', start: at(60), end: at(90), allDay: false, location: 'Room 2' },
+      { id: '3', title: 'Design review', calendar: 'Work', start: at(24 * 60), end: at(24 * 60 + 45), allDay: false },
     ],
     problems: [],
   }
