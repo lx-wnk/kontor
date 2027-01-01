@@ -1,46 +1,46 @@
 <script setup lang="ts">
-import { watchDebounced } from '@vueuse/core'
+import { useLocalStorage } from '@vueuse/core'
 import { computed, defineAsyncComponent, inject, onMounted, ref, watch } from 'vue'
-import TranscriptText from '@/components/TranscriptText.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import { noteFocusPath } from '@/composables/crossLinks'
 import { useKontorDock } from '@/composables/kontorDock'
 import { OPEN_SETTINGS } from '@/composables/openTask'
 import { onPrimary } from '@/composables/primaryAction'
+import { useProjects } from '@/composables/useProjects'
 import { useObsidianGraph } from '@/features/hub'
 import { agentCount, filterNotes, folderChips } from './knowhow'
+import KnowHowList from './KnowHowList.vue'
 import { searchNotes, useNoteRefs } from './noteRefs'
+import { useTextSearch } from './useTextSearch'
 
 const KnowHowNote = defineAsyncComponent(() => import('./KnowHowNote.vue'))
+const ProjectKnowledge = defineAsyncComponent(() => import('./ProjectKnowledge.vue'))
 
 const { status, message, notes, refresh } = useObsidianGraph()
 const { byPath } = useNoteRefs()
 const openSettings = inject(OPEN_SETTINGS, () => {})
 const dock = useKontorDock()
 
+// The vault, or the documents of one project.
+const VAULT = 'vault'
+const { projects } = useProjects()
+const chosenSource = useLocalStorage('knowhow-source', '')
+const source = computed(() => {
+  if (chosenSource.value === VAULT || projects.value.some(p => p.id === chosenSource.value))
+    return chosenSource.value
+  return status.value === 'unconfigured' && projects.value.length ? projects.value[0].id : VAULT
+})
+const sourceOptions = computed(() => [
+  { value: VAULT, label: 'Obsidian vault' },
+  ...projects.value.map(p => ({ value: p.id, label: p.name })),
+])
+
 const folder = ref<string | null>(null)
 const query = ref('')
 const selectedPath = ref<string | null>(null)
 
-// What the server found in the text of the notes, for the text it was asked for.
-const MIN_SEARCH = 2
-const found = ref<{ query: string, snippets: Map<string, string>, failed?: boolean } | null>(null)
-const searchText = computed(() => query.value.trim())
-watchDebounced(searchText, async (text) => {
-  if (text.length < MIN_SEARCH)
-    return
-  let result: typeof found.value
-  try {
-    result = { query: text, snippets: new Map((await searchNotes(text)).map(h => [h.path, h.snippet])) }
-  }
-  catch {
-    result = { query: text, snippets: new Map(), failed: true }
-  }
-  if (text === searchText.value)
-    found.value = result
-}, { debounce: 300 })
-const hits = computed(() => found.value?.query === searchText.value ? found.value : null)
-const searching = computed(() => searchText.value.length >= MIN_SEARCH && !hits.value)
+const { hits, searching } = useTextSearch(query, async text => (await searchNotes(text)).map(h => [h.path, h.snippet]))
 
 const chips = computed(() => folderChips(notes.value))
 const list = computed(() => filterNotes(notes.value, folder.value, query.value, hits.value?.snippets))
@@ -55,6 +55,7 @@ watch([noteFocusPath, notes], ([path, all]) => {
   if (!path || !all.length)
     return
   noteFocusPath.value = null
+  chosenSource.value = VAULT
   if (!all.some(n => n.path === path))
     return
   folder.value = null
@@ -76,8 +77,13 @@ function agentsLabel(path: string): string {
 </script>
 
 <template>
-  <section data-testid="knowhow-view" class="kh" aria-label="Know-how">
-    <div v-if="status === 'unconfigured'" class="k-notice k-notice--info kh-notice" data-testid="knowhow-unconfigured">
+  <section data-testid="knowhow-view" class="kh" :class="{ 'kh--sources': projects.length }" aria-label="Know-how">
+    <div v-if="projects.length" class="kh-source">
+      <label for="knowhow-source" class="k-field__label">Source</label>
+      <AppSelect id="knowhow-source" :model-value="source" :options="sourceOptions" class="kh-select" @update:model-value="chosenSource = $event" />
+    </div>
+    <ProjectKnowledge v-if="source !== VAULT" :key="source" :project-id="source" />
+    <div v-else-if="status === 'unconfigured'" class="k-notice k-notice--info kh-notice" data-testid="knowhow-unconfigured">
       <AppIcon name="book" />
       <span class="kh-grow">Connect your Obsidian vault to see its notes and which agents read or wrote them.</span>
       <button type="button" class="k-btn k-btn--secondary k-btn--sm" data-testid="knowhow-configure" @click="openSettings('obsidian')">
@@ -105,47 +111,21 @@ function agentsLabel(path: string): string {
             <AppIcon :name="chip.id === null ? 'book' : 'folder'" />{{ chip.label }}<span class="k-count">{{ chip.count }}</span>
           </button>
         </div>
-        <input
-          v-model="query"
-          class="k-input"
-          type="search"
-          placeholder="Search notes"
-          aria-label="Search notes"
-          autocomplete="off"
-          data-testid="knowhow-search"
-          maxlength="200"
+        <KnowHowList
+          v-model:query="query"
+          :items="list"
+          :snippets="hits?.snippets"
+          :searching="searching"
+          :failed="hits?.failed"
+          :selected-path="selected?.path"
+          label="Search notes"
+          :empty-text="status === 'ready' ? 'No note matches. Ask the Kontor session to write one.' : 'Loading notes…'"
+          @select="select"
         >
-        <p role="status" class="small text-fg-soft" :class="{ 'sr-only': !searching && !hits?.failed }" data-testid="knowhow-search-status">
-          {{ searching ? 'Searching the text of the notes…' : hits?.failed ? 'The text of the notes could not be searched. These are the matches by name.' : '' }}
-        </p>
-        <div class="kh__scroll">
-          <div class="k-card kh-pad">
-            <ul class="kh-rows" data-testid="knowhow-list">
-              <li v-for="n in list" :key="n.path" class="k-row" data-testid="knowhow-row" :class="{ 'kh-current': selected?.path === n.path }">
-                <span class="kh-ic"><AppIcon name="file" /></span>
-                <div class="kh-min0">
-                  <div class="k-row__title">
-                    <button type="button" class="row-open" :aria-current="selected?.path === n.path || undefined" @click="select(n.path)">
-                      {{ n.title }}
-                    </button>
-                  </div>
-                  <div class="k-row__meta">
-                    <span class="mono-small kh-trunc" :title="n.path">{{ n.path }}</span>
-                  </div>
-                  <p v-if="hits?.snippets.get(n.path)" class="kh-snippet" data-testid="knowhow-snippet">
-                    <TranscriptText :text="hits.snippets.get(n.path)!" :find="searchText" />
-                  </p>
-                </div>
-                <div class="k-row__aside">
-                  <span class="small">{{ agentsLabel(n.path) }}</span>
-                </div>
-              </li>
-              <li v-if="!list.length" class="body kh-empty">
-                {{ searching ? 'Searching…' : status === 'ready' ? 'No note matches. Ask the Kontor session to write one.' : 'Loading notes…' }}
-              </li>
-            </ul>
-          </div>
-        </div>
+          <template #aside="{ item }">
+            <span class="small">{{ agentsLabel(item.path) }}</span>
+          </template>
+        </KnowHowList>
       </div>
       <KnowHowNote
         v-if="selected"
@@ -160,8 +140,11 @@ function agentsLabel(path: string): string {
 </template>
 
 <style>
-/* Unscoped, under .kh: the note pane (KnowHowNote) shares the row and chip rules. */
+/* Unscoped, under .kh: KnowHowList, KnowHowNote and ProjectKnowledge share these rules. */
 .kh { display: grid; grid-template-columns: 380px minmax(0, 1fr); flex: 1 1 0; height: 0; min-height: 0; gap: var(--space-16); }
+.kh--sources { grid-template-rows: auto minmax(0, 1fr); }
+.kh-source { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.kh .kh-select { width: 220px; max-width: 100%; }
 .kh-notice { grid-column: 1 / -1; align-self: start; }
 .kh__side { display: flex; flex-direction: column; gap: var(--space-16); min-height: 0; min-width: 0; }
 .kh__scroll { flex: 1; min-height: 0; overflow: auto; }
@@ -182,8 +165,26 @@ function agentsLabel(path: string): string {
 .kh .row-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-md); }
 .kh .row-open:focus-visible { outline: none; }
 .kh .row-open:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
+.kh .kh-note { display: flex; flex-direction: column; gap: var(--space-16); min-height: 0; min-width: 0; overflow: auto; padding: var(--space-24) var(--space-32); background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.kh .kh-note > * { max-width: 760px; }
+.kh .kh-note__meta { display: flex; align-items: center; gap: var(--space-8); color: var(--ink-mute); }
+.kh .kh-note__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.kh .kh-note__status:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.kh .kh-note__status { color: var(--danger); }
+.kh .kh-note__body { color: var(--ink); }
+.kh .kh-note__body ul { list-style: disc; }
+.kh .kh-note__body ol { list-style: decimal; }
+.kh .kh-note__body h1, .kh .kh-note__body h2, .kh .kh-note__body h3 { margin: var(--space-8) 0 var(--space-4); }
+.kh .kh-note__error { color: var(--danger); }
+.kh .kh-note__soft { color: var(--ink-mute); }
+.kh .kh-note__stack { display: flex; flex-direction: column; gap: var(--space-8); }
+.kh-note > .title { margin: 0; }
+@media (max-width: 900px) {
+  .kh .kh-note { padding: var(--space-16); }
+}
 @media (max-width: 900px) {
   .kh { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .kh--sources { grid-template-rows: auto auto minmax(0, 1fr); }
   .kh__scroll { max-height: 220px; flex: none; }
 }
 </style>

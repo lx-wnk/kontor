@@ -78,6 +78,7 @@ async function load() {
         setupCommand: p.setupCommand ?? '',
         checkCommand: p.checkCommand ?? '',
         vaultFolder: p.vaultFolder ?? '',
+        knowledgePaths: p.knowledgePaths ?? '',
         allowPush: p.allowPush == null ? '' : p.allowPush ? 'true' : 'false',
       },
       folders: folders.map(f => ({ id: f.id, path: f.path, label: f.label ?? '', isDefault: f.isDefault })),
@@ -300,6 +301,11 @@ onMounted(load)
             <label class="k-field__label" for="proj-vault-folder">Vault folder</label>
             <input id="proj-vault-folder" v-model="draft.form.vaultFolder" class="k-input k-input--mono" data-testid="proj-vault-folder" placeholder="work/my-project" aria-describedby="proj-vault-hint">
             <span id="proj-vault-hint" class="k-field__hint">Where this project's agents stand in the hub, as category/project. Empty: Kontor matches by name, then by folder.</span>
+          </div>
+          <div class="k-field">
+            <label class="k-field__label" for="proj-knowledge">Know-how folders</label>
+            <textarea id="proj-knowledge" v-model="draft.form.knowledgePaths" class="k-input k-input--mono" rows="4" data-testid="proj-knowledge" placeholder="Found automatically" aria-describedby="proj-knowledge-hint" />
+            <span id="proj-knowledge-hint" class="k-field__hint">Empty: Kontor finds the documents itself, such as .agent-context, docs, outputs and every Markdown file. To show only some, name files and folders, one per line; * stands for any name, as in packages/*/docs.</span>
           </div>
           <div class="proj-grid">
             <div class="k-field">

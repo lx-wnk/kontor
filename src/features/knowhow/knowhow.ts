@@ -10,7 +10,7 @@ export interface GraphNote {
 }
 
 export interface FolderChip {
-  /** null is "All notes". */
+  /** null is all of them. */
   id: string | null
   label: string
   count: number
@@ -27,7 +27,7 @@ export function topFolder(path: string): string | null {
   return slash === -1 ? null : path.slice(0, slash)
 }
 
-export function folderChips(notes: readonly GraphNote[]): FolderChip[] {
+export function folderChips(notes: readonly { path: string }[], all = 'All notes'): FolderChip[] {
   const counts = new Map<string, number>()
   for (const n of notes) {
     const folder = topFolder(n.path)
@@ -35,7 +35,7 @@ export function folderChips(notes: readonly GraphNote[]): FolderChip[] {
       counts.set(folder, (counts.get(folder) ?? 0) + 1)
   }
   const folders = [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([id, count]) => ({ id, label: id, count }))
-  return [{ id: null, label: 'All notes', count: notes.length }, ...folders]
+  return [{ id: null, label: all, count: notes.length }, ...folders]
 }
 
 /** Notes whose title or path matches come first, then those in `inText`, which the server found by their text. */

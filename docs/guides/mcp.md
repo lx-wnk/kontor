@@ -21,7 +21,7 @@ Scopes are hierarchical — a higher scope implies all lower ones.
 | `tasks:write` | Create, update, delete tasks; create projects (implies `tasks:read`) |
 | `agent:coord` | Scratchpads, lease locks, and port waits shared between agents |
 | `pipeline:control` | Progress, approve, cancel, retry tasks; manage permissions; refine and plan gates (implies `tasks:read` and `agent:coord`) |
-| `memory:read` | Search and read entries from the system memory store |
+| `memory:read` | Search and read entries from the system memory store, and the documents of a project |
 | `memory:write` | Write entries to the system memory store |
 | `obsidian:read` | Read and search notes in the configured Obsidian vault |
 | `obsidian:write` | Create, overwrite, or delete a note in the configured Obsidian vault (implies `obsidian:read`) |
@@ -30,7 +30,7 @@ Scopes are hierarchical — a higher scope implies all lower ones.
 | `github:merge` | Merge a GitHub pull request (implies `github:read`; does **not** imply `github:write`) |
 | `keys:manage` | Full access including API key management |
 
-## Tools (52)
+## Tools (54)
 
 **`tasks:read`** — `list_tasks`, `get_task`, `list_stage_runs`, `list_audit`, `list_permission_requests`, `list_projects`, `list_spawners`, `list_schedules`, `get_refine_draft`
 
@@ -40,7 +40,7 @@ Scopes are hierarchical — a higher scope implies all lower ones.
 
 **`pipeline:control`** — `advance_task`, `hold_task`, `resume_task`, `progress_task`, `cancel_task`, `retry_task`, `grant_permission`, `resolve_permission_request`, `approve_all_pending`, `get_refine_status`, `approve_spec`, `refine_task`, `inject_concept`, `approve_plan`, `reject_plan`, `get_plan_status`
 
-**`memory:read`** — `memory_search`
+**`memory:read`** — `memory_search`, `project_knowledge_search`, `project_knowledge_read`
 
 **`memory:write`** — `memory_write`
 
@@ -87,6 +87,19 @@ business editing discussions. That scope check is the coarser net above the capa
 `github_merge` still needs its own `github.merge` grant, and that capability's class (`spend`)
 denies it outright with no grant at all, regardless of scope — see
 [Security](security.md#githubs-token-and-repository-boundary).
+
+### Project documents
+
+`project_knowledge_search` finds the documents a project keeps beside its code, and lists them when called
+without a query; `project_knowledge_read` returns one. Both take `project`, `folder` and `branch`, and
+read the same documents as the Know-how page ([what counts](configuration.md#know-how-folders)).
+
+- **Inside a task** all three can be left out: the agent reads the documents of its own worktree, and with
+  `branch` those of any other branch. It can read only the project of its task, and needs no grant for it.
+- **Every other key** must name the project and needs the `memory.read` grant for the folder
+  (`--scope project:<folder>` or global).
+
+Which folders count is set only in the project's settings, not over MCP.
 
 ### Attaching a task to a project
 

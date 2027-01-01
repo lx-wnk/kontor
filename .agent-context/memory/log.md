@@ -24,3 +24,4 @@
 - (2026-12-26) v0.4.0-rc.5 work: Changes tab, follow-ups, pull request checks, merge/publish/discard (ADR-0031), four reviewed streams.
 - (2026-12-27) v0.4.0-rc.6 work: search in what was said in past sessions, by reading the logs directly (ADR-0032).
 - (2026-12-28) Task view rebuilt around one next step (`nextStep.ts`), four tabs instead of nine; needs-you items and notification clicks open the session or chat, not the task.
+- (2027-01-01) v0.5.0 work: a project's documents (.agent-context, docs, outputs) per branch and worktree in Know-how and over MCP, read from disk and git without an index (ADR-0048).

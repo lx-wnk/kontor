@@ -308,6 +308,44 @@ The command gets the environment variables a stage agent gets, such as `PATH` an
 uncommitted work. What the command may do is described under
 [Security](security.md#the-project-check).
 
+## Know-how folders
+
+The **Know-how** page shows the documents a project keeps beside its code: pick the project under
+*Source*. Kontor finds them itself, there is nothing to set up:
+
+- Markdown, reStructuredText, AsciiDoc, Org and Mermaid files, wherever they are in the project.
+- Every other text file (see the limits below) inside a folder that holds documents by its name: `.agent-context`, `adr`, `adrs`,
+  `decisions`, `doc`, `docs`, `documentation`, `knowledge`, `memory`, `notes`, `output`, `outputs`,
+  `reports`, `research`, `specs` or `wiki`, at any depth.
+- Left out are dependencies and build results (`node_modules`, `vendor`, `dist`, `build`, `target`, virtual
+  environments and the like) and repositories or worktrees inside the project folder.
+
+A new folder shows at the next look, on each branch for itself. To limit a project to certain places, name
+them under **Settings → Agents → Projects → General → Know-how folders**, one file or folder per line, relative to
+the project folder; `*` stands for any name within one folder level, as in `packages/*/docs`. What you enter replaces the
+discovery. With a login only an admin can change it.
+
+**Which version you see.** The list above the documents holds the project folder as it is on disk, its
+other worktrees, and every branch that is not checked out. Documents of a branch come straight from git,
+nothing is checked out. A remote branch is as of your last `git fetch`, so a pull request from a fork
+appears only once you have fetched it. Files git does not hold, such as an ignored `outputs` folder, have
+no version per branch: those of the project folder are shown with every branch and marked *Not in git*.
+
+**Search** finds documents that hold every word, in their path or text. Kontor keeps no index: it reads the
+files at each request, so an edit, a commit or a new branch shows at once.
+
+Limits:
+
+- Only text is read: Markdown, plain text, reStructuredText, AsciiDoc, Org, Mermaid, JSON, YAML, TOML, CSV, TSV, HTML
+  and XML. PDFs, images and files such as `.env` are not listed.
+- Symbolic links are not followed, and `node_modules` and `.git` are skipped.
+- At most 5000 documents, 200,000 files looked at and 300 versions per folder, 1 MB per document; a search reads at most 64 MB and returns at
+  most 100 documents. The page says when documents were left out.
+
+The routes are `GET /api/projects/{id}/knowledge`, `…/knowledge/file?path=` and `…/knowledge/search?q=`,
+each with `folder` and `state` as optional parameters. For agents see
+[Project documents](mcp.md#project-documents).
+
 ## Pipeline stage configuration
 
 Per-stage engine (spawner) and model are stored in the `pipeline_config` table and

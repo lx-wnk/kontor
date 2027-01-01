@@ -145,23 +145,3 @@ async function openObsidian(): Promise<void> {
     </section>
   </article>
 </template>
-
-<style scoped>
-.kh-note { display: flex; flex-direction: column; gap: var(--space-16); min-height: 0; min-width: 0; overflow: auto; padding: var(--space-24) var(--space-32); background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius-lg); }
-.kh-note > * { max-width: 760px; }
-.kh-note__meta { display: flex; align-items: center; gap: var(--space-8); color: var(--ink-mute); }
-.kh-note__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
-.kh-note__status:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.kh-note__status { color: var(--danger); }
-.kh-note__body { color: var(--ink); }
-.kh-note__body :deep(ul) { list-style: disc; }
-.kh-note__body :deep(ol) { list-style: decimal; }
-.kh-note__body :deep(h1), .kh-note__body :deep(h2), .kh-note__body :deep(h3) { margin: var(--space-8) 0 var(--space-4); }
-.kh-note__error { color: var(--danger); }
-.kh-note__soft { color: var(--ink-mute); }
-.kh-note__stack { display: flex; flex-direction: column; gap: var(--space-8); }
-.title { margin: 0; }
-@media (max-width: 900px) {
-  .kh-note { padding: var(--space-16); }
-}
-</style>

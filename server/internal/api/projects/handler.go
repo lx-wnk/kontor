@@ -46,7 +46,7 @@ type projectRepo interface {
 	GetByID(ctx context.Context, id string) (*ent.Project, error)
 	GetWithFolders(ctx context.Context, id string) (*ent.Project, error)
 	ListWithFolderCount(ctx context.Context) ([]repo.ProjectWithCount, error)
-	Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder *string, allowPush *bool, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearVaultFolder, clearAllowPush bool) (*ent.Project, error)
+	Update(ctx context.Context, id string, name, slug *string, description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder, knowledgePaths *string, allowPush *bool, clearDescription, clearColor, clearDefaultSpawnerID, clearSetupCommand, clearCheckCommand, clearVaultFolder, clearKnowledgePaths, clearAllowPush bool) (*ent.Project, error)
 	Delete(ctx context.Context, id string) error
 }
 
@@ -64,7 +64,7 @@ type folderRepo interface {
 // NewHandler returns a Handler wired with the given repos and task ops.
 // broadcaster may be nil (e.g. in tests); emit becomes a no-op then.
 // bypassAuth is the single-user mode without a login; isAdmin decides who may
-// write setup_command, check_command and allow_push. audit may be nil: nothing is
+// write setup_command, check_command, knowledge_paths and allow_push. audit may be nil: nothing is
 // recorded then.
 func NewHandler(p repo.ProjectRepo, f repo.ProjectFolderRepo, tasks TaskProjectOps, broadcaster *sse.ProjectBroadcaster, bypassAuth bool, isAdmin auth.AdminCheck, audit repo.AuditEventRepo) *Handler {
 	return &Handler{projects: p, folders: f, tasks: tasks, broadcaster: broadcaster, bypassAuth: bypassAuth, isAdmin: isAdmin, audit: audit}
@@ -77,9 +77,10 @@ func (h *Handler) record(r *http.Request, action string, p *ent.Project, fields 
 }
 
 // requireAdminFor refuses a request that may not write field, the per-project
-// setup_command, check_command or allow_push. The commands run an arbitrary
-// server-side `sh -c` (RCE-equivalent), and allow_push decides what leaves this
-// machine, so only an admin may set them.
+// setup_command, check_command, knowledge_paths or allow_push. The commands run an
+// arbitrary server-side `sh -c` (RCE-equivalent), knowledge_paths decides which files
+// of this machine the API serves, and allow_push what leaves it, so only an admin may
+// set them.
 func (h *Handler) requireAdminFor(r *http.Request, field string) error {
 	ok, err := h.isAdmin(r.Context())
 	if err != nil {
@@ -164,6 +165,10 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Patch("/api/projects/{id}", apierr.ErrorMiddleware(h.Update))
 	r.Delete("/api/projects/{id}", apierr.ErrorMiddleware(h.Delete))
 
+	r.Get("/api/projects/{id}/knowledge", apierr.ErrorMiddleware(h.Knowledge))
+	r.Get("/api/projects/{id}/knowledge/file", apierr.ErrorMiddleware(h.KnowledgeFile))
+	r.Get("/api/projects/{id}/knowledge/search", apierr.ErrorMiddleware(h.KnowledgeSearch))
+
 	r.Get("/api/projects/{id}/folders", apierr.ErrorMiddleware(h.ListFolders))
 	r.Post("/api/projects/{id}/folders", apierr.ErrorMiddleware(h.CreateFolder))
 	r.Get("/api/projects/{id}/folders/suggest", apierr.ErrorMiddleware(h.SuggestFolders))
@@ -182,6 +187,7 @@ type projectView struct {
 	SetupCommand     *string      `json:"setupCommand,omitempty"`
 	CheckCommand     *string      `json:"checkCommand,omitempty"`
 	VaultFolder      *string      `json:"vaultFolder,omitempty"`
+	KnowledgePaths   *string      `json:"knowledgePaths,omitempty"`
 	AllowPush        *bool        `json:"allowPush,omitempty"`
 	FolderCount      *int         `json:"folderCount,omitempty"`
 	Folders          []folderView `json:"folders,omitempty"`
@@ -213,6 +219,7 @@ func toProjectView(p *ent.Project, folderCount *int, folders []*ent.ProjectFolde
 		SetupCommand:     p.SetupCommand,
 		CheckCommand:     p.CheckCommand,
 		VaultFolder:      p.VaultFolder,
+		KnowledgePaths:   p.KnowledgePaths,
 		AllowPush:        p.AllowPush,
 		FolderCount:      folderCount,
 		CreatedAt:        tsFmt(p.CreatedAt),
@@ -340,6 +347,7 @@ type updateProjectBody struct {
 	SetupCommand     json.RawMessage `json:"setupCommand"`
 	CheckCommand     json.RawMessage `json:"checkCommand"`
 	VaultFolder      json.RawMessage `json:"vaultFolder"`
+	KnowledgePaths   json.RawMessage `json:"knowledgePaths"`
 	AllowPush        json.RawMessage `json:"allowPush"`
 }
 
@@ -368,6 +376,11 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 	}
 	if len(body.CheckCommand) != 0 {
 		if err := h.requireAdminFor(r, "checkCommand"); err != nil {
+			return err
+		}
+	}
+	if len(body.KnowledgePaths) != 0 {
+		if err := h.requireAdminFor(r, "knowledgePaths"); err != nil {
 			return err
 		}
 	}
@@ -410,6 +423,13 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 	if vaultFolder != nil && !validation.IsValidVaultFolder(*vaultFolder) {
 		return apierr.NewAppError(http.StatusBadRequest, validation.VaultFolderMessage)
 	}
+	knowledgePaths, clearKnowledgePaths, err := parseNullable[string](body.KnowledgePaths)
+	if err != nil {
+		return apierr.NewAppError(http.StatusBadRequest, "knowledgePaths must be a string or null")
+	}
+	if knowledgePaths != nil && validation.KnowledgePaths(*knowledgePaths) == nil {
+		return apierr.NewAppError(http.StatusBadRequest, validation.KnowledgePathsMessage)
+	}
 	allowPush, clearAllowPush, err := parseNullable[bool](body.AllowPush)
 	if err != nil {
 		return apierr.NewAppError(http.StatusBadRequest, "allowPush must be a boolean or null")
@@ -424,8 +444,8 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) error {
 	}
 	p, err := h.projects.Update(r.Context(), id,
 		body.Name, body.Slug,
-		description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder, allowPush,
-		clearDescription, clearColor, clearDefaultSpawner, clearSetupCommand, clearCheckCommand, clearVaultFolder, clearAllowPush,
+		description, color, defaultSpawnerID, setupCommand, checkCommand, vaultFolder, knowledgePaths, allowPush,
+		clearDescription, clearColor, clearDefaultSpawner, clearSetupCommand, clearCheckCommand, clearVaultFolder, clearKnowledgePaths, clearAllowPush,
 	)
 	if err != nil {
 		if ent.IsNotFound(err) {

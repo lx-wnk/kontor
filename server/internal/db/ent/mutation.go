@@ -22356,6 +22356,7 @@ type ProjectMutation struct {
 	check_command      *string
 	allow_push         *bool
 	vault_folder       *string
+	knowledge_paths    *string
 	created_at         *time.Time
 	updated_at         *time.Time
 	clearedFields      map[string]struct{}
@@ -22886,6 +22887,55 @@ func (m *ProjectMutation) ResetVaultFolder() {
 	delete(m.clearedFields, project.FieldVaultFolder)
 }
 
+// SetKnowledgePaths sets the "knowledge_paths" field.
+func (m *ProjectMutation) SetKnowledgePaths(s string) {
+	m.knowledge_paths = &s
+}
+
+// KnowledgePaths returns the value of the "knowledge_paths" field in the mutation.
+func (m *ProjectMutation) KnowledgePaths() (r string, exists bool) {
+	v := m.knowledge_paths
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKnowledgePaths returns the old "knowledge_paths" field's value of the Project entity.
+// If the Project object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProjectMutation) OldKnowledgePaths(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKnowledgePaths is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKnowledgePaths requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKnowledgePaths: %w", err)
+	}
+	return oldValue.KnowledgePaths, nil
+}
+
+// ClearKnowledgePaths clears the value of the "knowledge_paths" field.
+func (m *ProjectMutation) ClearKnowledgePaths() {
+	m.knowledge_paths = nil
+	m.clearedFields[project.FieldKnowledgePaths] = struct{}{}
+}
+
+// KnowledgePathsCleared returns if the "knowledge_paths" field was cleared in this mutation.
+func (m *ProjectMutation) KnowledgePathsCleared() bool {
+	_, ok := m.clearedFields[project.FieldKnowledgePaths]
+	return ok
+}
+
+// ResetKnowledgePaths resets all changes to the "knowledge_paths" field.
+func (m *ProjectMutation) ResetKnowledgePaths() {
+	m.knowledge_paths = nil
+	delete(m.clearedFields, project.FieldKnowledgePaths)
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *ProjectMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -23046,7 +23096,7 @@ func (m *ProjectMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProjectMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 12)
 	if m.slug != nil {
 		fields = append(fields, project.FieldSlug)
 	}
@@ -23073,6 +23123,9 @@ func (m *ProjectMutation) Fields() []string {
 	}
 	if m.vault_folder != nil {
 		fields = append(fields, project.FieldVaultFolder)
+	}
+	if m.knowledge_paths != nil {
+		fields = append(fields, project.FieldKnowledgePaths)
 	}
 	if m.created_at != nil {
 		fields = append(fields, project.FieldCreatedAt)
@@ -23106,6 +23159,8 @@ func (m *ProjectMutation) Field(name string) (ent.Value, bool) {
 		return m.AllowPush()
 	case project.FieldVaultFolder:
 		return m.VaultFolder()
+	case project.FieldKnowledgePaths:
+		return m.KnowledgePaths()
 	case project.FieldCreatedAt:
 		return m.CreatedAt()
 	case project.FieldUpdatedAt:
@@ -23137,6 +23192,8 @@ func (m *ProjectMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldAllowPush(ctx)
 	case project.FieldVaultFolder:
 		return m.OldVaultFolder(ctx)
+	case project.FieldKnowledgePaths:
+		return m.OldKnowledgePaths(ctx)
 	case project.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case project.FieldUpdatedAt:
@@ -23213,6 +23270,13 @@ func (m *ProjectMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetVaultFolder(v)
 		return nil
+	case project.FieldKnowledgePaths:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKnowledgePaths(v)
+		return nil
 	case project.FieldCreatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -23278,6 +23342,9 @@ func (m *ProjectMutation) ClearedFields() []string {
 	if m.FieldCleared(project.FieldVaultFolder) {
 		fields = append(fields, project.FieldVaultFolder)
 	}
+	if m.FieldCleared(project.FieldKnowledgePaths) {
+		fields = append(fields, project.FieldKnowledgePaths)
+	}
 	return fields
 }
 
@@ -23313,6 +23380,9 @@ func (m *ProjectMutation) ClearField(name string) error {
 	case project.FieldVaultFolder:
 		m.ClearVaultFolder()
 		return nil
+	case project.FieldKnowledgePaths:
+		m.ClearKnowledgePaths()
+		return nil
 	}
 	return fmt.Errorf("unknown Project nullable field %s", name)
 }
@@ -23347,6 +23417,9 @@ func (m *ProjectMutation) ResetField(name string) error {
 		return nil
 	case project.FieldVaultFolder:
 		m.ResetVaultFolder()
+		return nil
+	case project.FieldKnowledgePaths:
+		m.ResetKnowledgePaths()
 		return nil
 	case project.FieldCreatedAt:
 		m.ResetCreatedAt()
