@@ -44,8 +44,11 @@ async function toggleMac() {
     }
   }
   catch (e) {
-    toast.error(errorMessage(e, 'Failed to connect the calendars of this Mac'))
     await refetch()
+    const denied = sources.value?.mac.access === 'denied'
+    toast.error(errorMessage(e, 'Failed to connect the calendars of this Mac'), undefined, denied
+      ? { label: 'Open System Settings', run: () => window.open(MAC_SETTINGS_URL, '_blank', 'noopener') }
+      : undefined)
   }
   finally {
     busy.value = null
