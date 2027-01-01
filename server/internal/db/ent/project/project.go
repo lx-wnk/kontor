@@ -32,6 +32,8 @@ const (
 	FieldAllowPush = "allow_push"
 	// FieldVaultFolder holds the string denoting the vault_folder field in the database.
 	FieldVaultFolder = "vault_folder"
+	// FieldKnowledgePaths holds the string denoting the knowledge_paths field in the database.
+	FieldKnowledgePaths = "knowledge_paths"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
@@ -61,6 +63,7 @@ var Columns = []string{
 	FieldCheckCommand,
 	FieldAllowPush,
 	FieldVaultFolder,
+	FieldKnowledgePaths,
 	FieldCreatedAt,
 	FieldUpdatedAt,
 }
@@ -135,6 +138,11 @@ func ByAllowPush(opts ...sql.OrderTermOption) OrderOption {
 // ByVaultFolder orders the results by the vault_folder field.
 func ByVaultFolder(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVaultFolder, opts...).ToFunc()
+}
+
+// ByKnowledgePaths orders the results by the knowledge_paths field.
+func ByKnowledgePaths(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKnowledgePaths, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

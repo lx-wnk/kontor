@@ -30,6 +30,9 @@ search, write, and delete a note — through four MCP tools gated the same way; 
 
 ## Know-how page
 
+This section is about the vault. The page also shows the documents of your projects, which needs no
+Obsidian: see [Know-how folders](configuration.md#know-how-folders).
+
 The **Know-how** page lists the vault's notes (the same set the hub draws) by folder. The search
 looks at names and, from two characters on, at the text of the notes and shows the passage it found; matches by
 name come first. A note

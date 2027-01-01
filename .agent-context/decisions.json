@@ -325,5 +325,14 @@
     "context": "Whether Kontor opens a pull request by itself was one switch for every project, which also decides whether agents may run git push and whether Kontor follows the pull request.",
     "decision": "One nullable column, project.allow_push: empty follows git.allowPush, true and false override it. It covers all that the setting covers instead of adding a second switch for the pull request alone, because an agent that may push can publish the work anyway. The order is task metadata, project, setting. Only an admin sets it, as with the commands of a project.",
     "consequences": "A project cannot let Kontor open pull requests while keeping git push from its agents. A task with metadata.allowGitPush pushes even in a project that says no. The project is read whenever it matters, so a change applies without a restart, while the setting still needs one."
+  },
+  {
+    "id": "ADR-0048",
+    "title": "Project documents are read from disk and git at each request, without an index",
+    "status": "accepted",
+    "date": "2027-01-01",
+    "context": "A project keeps knowledge beside its code (.agent-context, docs, outputs). It differs per branch and worktree, and parts of it are not in git at all. An index would need a copy per branch and a way to notice every edit, commit, fetch and deleted worktree.",
+    "decision": "server/internal/knowledge lists and searches the files of one state at a time: a folder on disk, or a branch through git ls-tree and cat-file without a checkout. Nothing is stored. Files git does not hold are taken from the project folder and shown with every state. What counts is discovered, not configured: prose anywhere, other text only in folders named like document folders, never in dependencies, build results or nested repositories; paths a project names replace that. File types and states are allow-lists, so no name from a request reaches git. A stage-run key reads the project of its own task without a grant, every other MCP key needs memory.read.",
+    "consequences": "Results are never stale and there is nothing to migrate or rebuild, but each search reads all documents of a state again: about 0.4 s for 300 files, capped at 64 MB. Ranking is plain (phrase, path, rest), there is no search across projects or branches at once, and PDFs are not read. An index per state becomes worth it when projects reach the cap."
   }
 ]

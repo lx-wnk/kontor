@@ -110,6 +110,11 @@ func VaultFolder(v string) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldVaultFolder, v))
 }
 
+// KnowledgePaths applies equality check predicate on the "knowledge_paths" field. It's identical to KnowledgePathsEQ.
+func KnowledgePaths(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldKnowledgePaths, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldCreatedAt, v))
@@ -718,6 +723,81 @@ func VaultFolderEqualFold(v string) predicate.Project {
 // VaultFolderContainsFold applies the ContainsFold predicate on the "vault_folder" field.
 func VaultFolderContainsFold(v string) predicate.Project {
 	return predicate.Project(sql.FieldContainsFold(FieldVaultFolder, v))
+}
+
+// KnowledgePathsEQ applies the EQ predicate on the "knowledge_paths" field.
+func KnowledgePathsEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldKnowledgePaths, v))
+}
+
+// KnowledgePathsNEQ applies the NEQ predicate on the "knowledge_paths" field.
+func KnowledgePathsNEQ(v string) predicate.Project {
+	return predicate.Project(sql.FieldNEQ(FieldKnowledgePaths, v))
+}
+
+// KnowledgePathsIn applies the In predicate on the "knowledge_paths" field.
+func KnowledgePathsIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldIn(FieldKnowledgePaths, vs...))
+}
+
+// KnowledgePathsNotIn applies the NotIn predicate on the "knowledge_paths" field.
+func KnowledgePathsNotIn(vs ...string) predicate.Project {
+	return predicate.Project(sql.FieldNotIn(FieldKnowledgePaths, vs...))
+}
+
+// KnowledgePathsGT applies the GT predicate on the "knowledge_paths" field.
+func KnowledgePathsGT(v string) predicate.Project {
+	return predicate.Project(sql.FieldGT(FieldKnowledgePaths, v))
+}
+
+// KnowledgePathsGTE applies the GTE predicate on the "knowledge_paths" field.
+func KnowledgePathsGTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldGTE(FieldKnowledgePaths, v))
+}
+
+// KnowledgePathsLT applies the LT predicate on the "knowledge_paths" field.
+func KnowledgePathsLT(v string) predicate.Project {
+	return predicate.Project(sql.FieldLT(FieldKnowledgePaths, v))
+}
+
+// KnowledgePathsLTE applies the LTE predicate on the "knowledge_paths" field.
+func KnowledgePathsLTE(v string) predicate.Project {
+	return predicate.Project(sql.FieldLTE(FieldKnowledgePaths, v))
+}
+
+// KnowledgePathsContains applies the Contains predicate on the "knowledge_paths" field.
+func KnowledgePathsContains(v string) predicate.Project {
+	return predicate.Project(sql.FieldContains(FieldKnowledgePaths, v))
+}
+
+// KnowledgePathsHasPrefix applies the HasPrefix predicate on the "knowledge_paths" field.
+func KnowledgePathsHasPrefix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasPrefix(FieldKnowledgePaths, v))
+}
+
+// KnowledgePathsHasSuffix applies the HasSuffix predicate on the "knowledge_paths" field.
+func KnowledgePathsHasSuffix(v string) predicate.Project {
+	return predicate.Project(sql.FieldHasSuffix(FieldKnowledgePaths, v))
+}
+
+// KnowledgePathsIsNil applies the IsNil predicate on the "knowledge_paths" field.
+func KnowledgePathsIsNil() predicate.Project {
+	return predicate.Project(sql.FieldIsNull(FieldKnowledgePaths))
+}
+
+// KnowledgePathsNotNil applies the NotNil predicate on the "knowledge_paths" field.
+func KnowledgePathsNotNil() predicate.Project {
+	return predicate.Project(sql.FieldNotNull(FieldKnowledgePaths))
+}
+
+// KnowledgePathsEqualFold applies the EqualFold predicate on the "knowledge_paths" field.
+func KnowledgePathsEqualFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldEqualFold(FieldKnowledgePaths, v))
+}
+
+// KnowledgePathsContainsFold applies the ContainsFold predicate on the "knowledge_paths" field.
+func KnowledgePathsContainsFold(v string) predicate.Project {
+	return predicate.Project(sql.FieldContainsFold(FieldKnowledgePaths, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

@@ -51,6 +51,7 @@ var ToolScopeMap = map[string]string{
 	"revoke_api_key": "keys:manage",
 	// memory:read / memory:write
 	"memory_search": "memory:read", "memory_write": "memory:write",
+	"project_knowledge_search": "memory:read", "project_knowledge_read": "memory:read",
 	// obsidian:read / obsidian:write
 	"obsidian_read": "obsidian:read", "obsidian_search": "obsidian:read",
 	"obsidian_write": "obsidian:write", "obsidian_delete": "obsidian:write",

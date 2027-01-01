@@ -28,6 +28,8 @@ func (Project) Fields() []ent.Field {
 		// Overrides the setting git.allowPush for the project's tasks; NULL follows it.
 		field.Bool("allow_push").Optional().Nillable(),
 		field.String("vault_folder").Optional().Nillable(),
+		// Newline-separated, see validation.KnowledgePaths; NULL means they are discovered, see knowledge.PathsOf.
+		field.String("knowledge_paths").Optional().Nillable(),
 		field.Time("created_at").Default(time.Now).Immutable(),
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),
 	}

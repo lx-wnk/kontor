@@ -129,6 +129,13 @@ describe('project editor', () => {
     expect(vi.mocked(updateProject).mock.lastCall).toEqual(['p1', { vaultFolder: null }])
   })
 
+  it('sends the know-how folders, one per line', async () => {
+    const w = await edit()
+    await w.get('[data-testid="proj-knowledge"]').setValue('docs\nwiki\n')
+    await save(w)
+    expect(vi.mocked(updateProject).mock.lastCall).toEqual(['p1', { knowledgePaths: 'docs\nwiki' }])
+  })
+
   it('lets a project override whether pull requests open on their own, and follow the setting again', async () => {
     const w = await edit()
     const select = w.findAllComponents({ name: 'AppSelect' }).find(s => s.props('id') === 'proj-allow-push')!

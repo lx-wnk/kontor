@@ -104,25 +104,32 @@ func (s *TextSearch) inLine(line string) *Snippet {
 		if m.Role != "human" && m.Role != "assistant" {
 			continue
 		}
-		at := s.text.FindStringIndex(m.Content)
-		if at == nil {
-			continue
+		if hit := s.In(m.Content); hit != nil {
+			return hit
 		}
-		before, after := []rune(m.Content[:at[0]]), []rune(m.Content[at[1]:])
-		hit := &Snippet{Match: oneLine(m.Content[at[0]:at[1]])}
-		if len(before) > snippetRunesBefore {
-			hit.Before = "…" + oneLine(string(before[len(before)-snippetRunesBefore:]))
-		} else {
-			hit.Before = oneLine(string(before))
-		}
-		if len(after) > snippetRunesAfter {
-			hit.After = oneLine(string(after[:snippetRunesAfter])) + "…"
-		} else {
-			hit.After = oneLine(string(after))
-		}
-		return hit
 	}
 	return nil
+}
+
+// In returns the first match in content, or nil.
+func (s *TextSearch) In(content string) *Snippet {
+	at := s.text.FindStringIndex(content)
+	if at == nil {
+		return nil
+	}
+	before, after := []rune(content[:at[0]]), []rune(content[at[1]:])
+	hit := &Snippet{Match: oneLine(content[at[0]:at[1]])}
+	if len(before) > snippetRunesBefore {
+		hit.Before = "…" + oneLine(string(before[len(before)-snippetRunesBefore:]))
+	} else {
+		hit.Before = oneLine(string(before))
+	}
+	if len(after) > snippetRunesAfter {
+		hit.After = oneLine(string(after[:snippetRunesAfter])) + "…"
+	} else {
+		hit.After = oneLine(string(after))
+	}
+	return hit
 }
 
 func oneLine(s string) string { return whitespace.ReplaceAllString(s, " ") }

@@ -338,7 +338,8 @@ memory and Obsidian.** Only `memory_search`/`memory_write`
 against the capability gate's grants; every other MCP tool checks nothing
 beyond `ToolScopeMap` (`server/internal/mcp/auth.go`) — a scope in the set
 above hands out that scope's tools outright, with no gate to narrow it
-later. `pipeline:control` reaches `grant_permission`,
+later. The two project document tools are in between: a stage-run key passes without the gate but is
+confined to its task's project, see [Project documents](#project-documents). `pipeline:control` reaches `grant_permission`,
 `resolve_permission_request` and `approve_all_pending` on scope alone, which
 would let a `spec_gated` agent approve its own spec and resolve its own
 permission requests; `tasks:write` reaches `manage_task`'s
@@ -636,6 +637,25 @@ graph lists (`404` otherwise), so it can never read outside the graph's
 root-confined set. The search route drops every hit the graph does not list.
 References carry only vault-relative paths, session ids,
 `read`/`wrote` and a time, and only for notes the graph lists.
+
+### Project documents
+
+`GET /api/projects/{id}/knowledge` and its `/file` and `/search` routes
+(`server/internal/api/projects/knowledge_routes.go`) serve the documents of a stored project folder to
+everyone who may use the dashboard; they are not behind `memory.read`. What they can reach is bounded in
+`server/internal/knowledge`:
+
+- Without `knowledge_paths`, Kontor discovers the documents: prose such as Markdown anywhere in the folder, also in ignored
+  places, and other text only in folders named like document folders (`docs`, `outputs`, …). A project's `knowledge_paths`
+  replace that. Only an admin can change them, and a path that is absolute
+  or contains `..` is refused.
+- Only files with a known text extension are listed, so `.env` files, keys and databases stay unread. A
+  secret in a listed file, such as a YAML file under `docs`, is shown as it is.
+- A document or version is read only if it is in the list Kontor just made itself: no path, branch or commit from a
+  request reaches git or the file system. Symbolic links are not followed, and reads go through `os.Root`.
+
+The MCP tools read the same set. A stage-run key reads only the project of its own task and needs no
+grant, as the agent can read that folder anyway; every other key needs `memory.read` for the folder.
 
 ### GitHub's token and repository boundary
 

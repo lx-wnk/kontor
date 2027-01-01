@@ -87,6 +87,9 @@ GET /api/projects/suggestions
 GET /api/projects/{id}
 GET /api/projects/{id}/folders
 GET /api/projects/{id}/folders/suggest
+GET /api/projects/{id}/knowledge
+GET /api/projects/{id}/knowledge/file
+GET /api/projects/{id}/knowledge/search
 GET /api/projects/{id}/pipeline-config
 GET /api/refine/{taskId}/status
 GET /api/refine/{taskId}/turns

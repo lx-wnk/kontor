@@ -762,6 +762,7 @@ var (
 		{Name: "check_command", Type: field.TypeString, Nullable: true},
 		{Name: "allow_push", Type: field.TypeBool, Nullable: true},
 		{Name: "vault_folder", Type: field.TypeString, Nullable: true},
+		{Name: "knowledge_paths", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
 	}

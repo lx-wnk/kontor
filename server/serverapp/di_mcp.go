@@ -156,6 +156,17 @@ func provideMCPHandler(
 			Asker:        memAsker,
 		},
 	})
+	mcptools.RegisterKnowledgeTools(registry, mcptools.KnowledgeDeps{
+		Projects: projectRepo,
+		Tasks:    taskRepo,
+		Caller:   caller,
+		Gate: memory.Gate{
+			Capabilities: repo.NewCapabilityRepo(client),
+			Grants:       repo.NewGrantRepo(client),
+			GrantUsage:   grantUsageRepo,
+			Asker:        memAsker,
+		},
+	})
 	// Shares memAsker with the memory tools above, not the obsidian trigger
 	// handler's Gate (built with no Asker in di.go): an MCP tool call has an
 	// agent genuinely waiting on the response, the same reasoning that

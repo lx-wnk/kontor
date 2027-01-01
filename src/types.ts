@@ -382,6 +382,8 @@ export interface Project {
   setupCommand?: string | null
   checkCommand?: string | null
   vaultFolder?: string | null
+  /** Files and folders that hold documents, one per line; absent: the default ones. */
+  knowledgePaths?: string | null
   /** Overrides the setting git.allowPush; absent: the project follows it. */
   allowPush?: boolean | null
   folderCount?: number

@@ -197,6 +197,26 @@ func (_u *ProjectUpdate) ClearVaultFolder() *ProjectUpdate {
 	return _u
 }
 
+// SetKnowledgePaths sets the "knowledge_paths" field.
+func (_u *ProjectUpdate) SetKnowledgePaths(v string) *ProjectUpdate {
+	_u.mutation.SetKnowledgePaths(v)
+	return _u
+}
+
+// SetNillableKnowledgePaths sets the "knowledge_paths" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillableKnowledgePaths(v *string) *ProjectUpdate {
+	if v != nil {
+		_u.SetKnowledgePaths(*v)
+	}
+	return _u
+}
+
+// ClearKnowledgePaths clears the value of the "knowledge_paths" field.
+func (_u *ProjectUpdate) ClearKnowledgePaths() *ProjectUpdate {
+	_u.mutation.ClearKnowledgePaths()
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *ProjectUpdate) SetUpdatedAt(v time.Time) *ProjectUpdate {
 	_u.mutation.SetUpdatedAt(v)
@@ -336,6 +356,12 @@ func (_u *ProjectUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.VaultFolderCleared() {
 		_spec.ClearField(project.FieldVaultFolder, field.TypeString)
+	}
+	if value, ok := _u.mutation.KnowledgePaths(); ok {
+		_spec.SetField(project.FieldKnowledgePaths, field.TypeString, value)
+	}
+	if _u.mutation.KnowledgePathsCleared() {
+		_spec.ClearField(project.FieldKnowledgePaths, field.TypeString)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(project.FieldUpdatedAt, field.TypeTime, value)
@@ -573,6 +599,26 @@ func (_u *ProjectUpdateOne) ClearVaultFolder() *ProjectUpdateOne {
 	return _u
 }
 
+// SetKnowledgePaths sets the "knowledge_paths" field.
+func (_u *ProjectUpdateOne) SetKnowledgePaths(v string) *ProjectUpdateOne {
+	_u.mutation.SetKnowledgePaths(v)
+	return _u
+}
+
+// SetNillableKnowledgePaths sets the "knowledge_paths" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillableKnowledgePaths(v *string) *ProjectUpdateOne {
+	if v != nil {
+		_u.SetKnowledgePaths(*v)
+	}
+	return _u
+}
+
+// ClearKnowledgePaths clears the value of the "knowledge_paths" field.
+func (_u *ProjectUpdateOne) ClearKnowledgePaths() *ProjectUpdateOne {
+	_u.mutation.ClearKnowledgePaths()
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *ProjectUpdateOne) SetUpdatedAt(v time.Time) *ProjectUpdateOne {
 	_u.mutation.SetUpdatedAt(v)
@@ -742,6 +788,12 @@ func (_u *ProjectUpdateOne) sqlSave(ctx context.Context) (_node *Project, err er
 	}
 	if _u.mutation.VaultFolderCleared() {
 		_spec.ClearField(project.FieldVaultFolder, field.TypeString)
+	}
+	if value, ok := _u.mutation.KnowledgePaths(); ok {
+		_spec.SetField(project.FieldKnowledgePaths, field.TypeString, value)
+	}
+	if _u.mutation.KnowledgePathsCleared() {
+		_spec.ClearField(project.FieldKnowledgePaths, field.TypeString)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(project.FieldUpdatedAt, field.TypeTime, value)

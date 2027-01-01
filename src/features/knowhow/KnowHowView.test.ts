@@ -2,7 +2,7 @@ import type { NoteRef } from './noteRefs'
 import type { GraphStatus, HubNote } from '@/features/hub/composables/useObsidianGraph'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, defineComponent, h, ref, shallowRef } from 'vue'
 import { noteFocusPath } from '@/composables/crossLinks'
 import { useKontorDock } from '@/composables/kontorDock'
 import { OPEN_SETTINGS } from '@/composables/openTask'
@@ -30,6 +30,13 @@ vi.mock('./noteRefs', () => ({
   }),
   fetchNote: (path: string) => fetchNote(path),
   searchNotes: (text: string) => searchNotes(text),
+}))
+const projects = shallowRef<Array<{ id: string, name: string }>>([])
+vi.mock('@/composables/useProjects', () => ({ useProjects: () => ({ projects }) }))
+vi.mock('./ProjectKnowledge.vue', () => ({
+  __esModule: true,
+  __isTeleport: false,
+  default: defineComponent({ props: { projectId: String }, setup: props => () => h('p', { 'data-testid': 'project' }, props.projectId) }),
 }))
 vi.mock('@/features/agents', () => ({ useAgents: () => ({ agents: ref([]) }) }))
 
@@ -59,6 +66,8 @@ describe('knowHowView', () => {
     noteFocusPath.value = null
   })
   afterEach(() => {
+    projects.value = []
+    localStorage.clear()
     document.body.innerHTML = ''
   })
 
@@ -69,6 +78,33 @@ describe('knowHowView', () => {
     expect(w.find('[data-testid="knowhow-list"]').exists()).toBe(false)
     await w.get('[data-testid="knowhow-configure"]').trigger('click')
     expect(openSettings).toHaveBeenCalledWith('obsidian')
+    w.unmount()
+  })
+
+  it('offers the projects as a source, starts with one when there is no vault, and goes back for a note', async () => {
+    projects.value = [{ id: 'p1', name: 'Shop' }, { id: 'p2', name: 'Web' }]
+    status.value = 'unconfigured'
+    const { w } = mountView()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(w.get('[data-testid="project"]').text()).toBe('p1')
+    expect(w.find('[data-testid="knowhow-unconfigured"]').exists()).toBe(false)
+    const source = w.findComponent({ name: 'AppSelect' })
+    expect(source.props('options').map((o: { label: string }) => o.label)).toEqual(['Obsidian vault', 'Shop', 'Web'])
+
+    source.vm.$emit('update:modelValue', 'vault')
+    await flushPromises()
+    expect(w.find('[data-testid="knowhow-unconfigured"]').exists()).toBe(true)
+
+    status.value = 'ready'
+    source.vm.$emit('update:modelValue', 'p2')
+    await flushPromises()
+    expect(w.get('[data-testid="project"]').text()).toBe('p2')
+    noteFocusPath.value = 'Inbox.md'
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(w.get('#kh-note-title').text()).toBe('Inbox')
     w.unmount()
   })
 

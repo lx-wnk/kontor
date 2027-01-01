@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -58,19 +59,24 @@ func NewRunner() *Runner {
 // Output runs git in cwd and returns stdout only — for read-only inspection
 // where stderr noise would corrupt the parsed value.
 func (r *Runner) Output(ctx context.Context, cwd string, args ...string) (string, error) {
-	return r.run(ctx, cwd, r.readTimeout, false, nil, args...)
+	return r.run(ctx, cwd, r.readTimeout, false, nil, nil, args...)
+}
+
+// OutputWith is Output with input on git's stdin.
+func (r *Runner) OutputWith(ctx context.Context, cwd string, input io.Reader, args ...string) (string, error) {
+	return r.run(ctx, cwd, r.readTimeout, false, nil, input, args...)
 }
 
 // SlowOutput is Output with the time limit of a mutation, for a read that grows
 // with the repository.
 func (r *Runner) SlowOutput(ctx context.Context, cwd string, args ...string) (string, error) {
-	return r.run(ctx, cwd, r.mutationTimeout, false, nil, args...)
+	return r.run(ctx, cwd, r.mutationTimeout, false, nil, nil, args...)
 }
 
 // Combined runs git in cwd and returns stdout+stderr merged — for mutations
 // where the error message must surface git's diagnostics.
 func (r *Runner) Combined(ctx context.Context, cwd string, args ...string) (string, error) {
-	return r.run(ctx, cwd, r.mutationTimeout, true, nil, args...)
+	return r.run(ctx, cwd, r.mutationTimeout, true, nil, nil, args...)
 }
 
 // Remove removes the worktree at path and returns git's output. A folder that is
@@ -81,7 +87,7 @@ func (r *Runner) Remove(ctx context.Context, repoCwd, path string, force bool) (
 		args = append(args, "--force")
 	}
 	// Git translates its messages, and one of them is read below.
-	out, err := r.run(ctx, repoCwd, r.mutationTimeout, true, []string{"LC_ALL=C"}, append(args, path)...)
+	out, err := r.run(ctx, repoCwd, r.mutationTimeout, true, []string{"LC_ALL=C"}, nil, append(args, path)...)
 	if err == nil {
 		return out, nil
 	}
@@ -93,12 +99,13 @@ func (r *Runner) Remove(ctx context.Context, repoCwd, path string, force bool) (
 	return out, err
 }
 
-func (r *Runner) run(ctx context.Context, cwd string, timeout time.Duration, combined bool, env []string, args ...string) (string, error) {
+func (r *Runner) run(ctx context.Context, cwd string, timeout time.Duration, combined bool, env []string, input io.Reader, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	// #nosec G204 -- r.bin is the PATH-resolved git binary from NewRunner, never caller-supplied; caller-supplied branch names and paths reach argv only, which exec.CommandContext passes without a shell.
 	cmd := exec.CommandContext(ctx, r.bin, args...)
 	cmd.Dir = cwd
+	cmd.Stdin = input
 	// No terminal: a credential prompt would otherwise hang until the timeout.
 	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
 	output := cmd.Output

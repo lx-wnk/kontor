@@ -134,6 +134,20 @@ func (_c *ProjectCreate) SetNillableVaultFolder(v *string) *ProjectCreate {
 	return _c
 }
 
+// SetKnowledgePaths sets the "knowledge_paths" field.
+func (_c *ProjectCreate) SetKnowledgePaths(v string) *ProjectCreate {
+	_c.mutation.SetKnowledgePaths(v)
+	return _c
+}
+
+// SetNillableKnowledgePaths sets the "knowledge_paths" field if the given value is not nil.
+func (_c *ProjectCreate) SetNillableKnowledgePaths(v *string) *ProjectCreate {
+	if v != nil {
+		_c.SetKnowledgePaths(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *ProjectCreate) SetCreatedAt(v time.Time) *ProjectCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -313,6 +327,10 @@ func (_c *ProjectCreate) createSpec() (*Project, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.VaultFolder(); ok {
 		_spec.SetField(project.FieldVaultFolder, field.TypeString, value)
 		_node.VaultFolder = &value
+	}
+	if value, ok := _c.mutation.KnowledgePaths(); ok {
+		_spec.SetField(project.FieldKnowledgePaths, field.TypeString, value)
+		_node.KnowledgePaths = &value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(project.FieldCreatedAt, field.TypeTime, value)
@@ -537,6 +555,24 @@ func (u *ProjectUpsert) UpdateVaultFolder() *ProjectUpsert {
 // ClearVaultFolder clears the value of the "vault_folder" field.
 func (u *ProjectUpsert) ClearVaultFolder() *ProjectUpsert {
 	u.SetNull(project.FieldVaultFolder)
+	return u
+}
+
+// SetKnowledgePaths sets the "knowledge_paths" field.
+func (u *ProjectUpsert) SetKnowledgePaths(v string) *ProjectUpsert {
+	u.Set(project.FieldKnowledgePaths, v)
+	return u
+}
+
+// UpdateKnowledgePaths sets the "knowledge_paths" field to the value that was provided on create.
+func (u *ProjectUpsert) UpdateKnowledgePaths() *ProjectUpsert {
+	u.SetExcluded(project.FieldKnowledgePaths)
+	return u
+}
+
+// ClearKnowledgePaths clears the value of the "knowledge_paths" field.
+func (u *ProjectUpsert) ClearKnowledgePaths() *ProjectUpsert {
+	u.SetNull(project.FieldKnowledgePaths)
 	return u
 }
 
@@ -775,6 +811,27 @@ func (u *ProjectUpsertOne) UpdateVaultFolder() *ProjectUpsertOne {
 func (u *ProjectUpsertOne) ClearVaultFolder() *ProjectUpsertOne {
 	return u.Update(func(s *ProjectUpsert) {
 		s.ClearVaultFolder()
+	})
+}
+
+// SetKnowledgePaths sets the "knowledge_paths" field.
+func (u *ProjectUpsertOne) SetKnowledgePaths(v string) *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetKnowledgePaths(v)
+	})
+}
+
+// UpdateKnowledgePaths sets the "knowledge_paths" field to the value that was provided on create.
+func (u *ProjectUpsertOne) UpdateKnowledgePaths() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateKnowledgePaths()
+	})
+}
+
+// ClearKnowledgePaths clears the value of the "knowledge_paths" field.
+func (u *ProjectUpsertOne) ClearKnowledgePaths() *ProjectUpsertOne {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearKnowledgePaths()
 	})
 }
 
@@ -1182,6 +1239,27 @@ func (u *ProjectUpsertBulk) UpdateVaultFolder() *ProjectUpsertBulk {
 func (u *ProjectUpsertBulk) ClearVaultFolder() *ProjectUpsertBulk {
 	return u.Update(func(s *ProjectUpsert) {
 		s.ClearVaultFolder()
+	})
+}
+
+// SetKnowledgePaths sets the "knowledge_paths" field.
+func (u *ProjectUpsertBulk) SetKnowledgePaths(v string) *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.SetKnowledgePaths(v)
+	})
+}
+
+// UpdateKnowledgePaths sets the "knowledge_paths" field to the value that was provided on create.
+func (u *ProjectUpsertBulk) UpdateKnowledgePaths() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.UpdateKnowledgePaths()
+	})
+}
+
+// ClearKnowledgePaths clears the value of the "knowledge_paths" field.
+func (u *ProjectUpsertBulk) ClearKnowledgePaths() *ProjectUpsertBulk {
+	return u.Update(func(s *ProjectUpsert) {
+		s.ClearKnowledgePaths()
 	})
 }
 
