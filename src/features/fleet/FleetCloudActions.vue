@@ -3,6 +3,7 @@ import type { FleetRow } from './fleetRows'
 import { nextTick, ref, watch } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import { importSession, removeSession, sendMessage } from '@/features/cloud'
 import { errorMessage } from '@/utils/errorMessage'
 import { formatRelativeThenDate } from '@/utils/format'
@@ -88,7 +89,7 @@ async function track() {
   <div v-if="row.cloud" class="flex flex-col gap-3" data-testid="fleet-cloud-actions">
     <div v-if="row.cloud.lastMessage" class="text-fg-soft">
       <p class="body line-clamp-3 break-words" :title="row.cloud.lastMessage" :data-testid="`last-message-${row.cloud.id}`">
-        {{ row.cloud.lastMessage }}
+        <MarkdownText :text="row.cloud.lastMessage" preview />
       </p>
       <span class="small text-fg-mute">{{ formatRelativeThenDate(row.cloud.lastMessageAt) }}</span>
     </div>

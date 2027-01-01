@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import { useViewState } from '@/composables/useViewState'
 import { useAgents } from '@/features/agents'
 import { COST_UNKNOWN_TITLE, formatCost } from '@/utils/format'
@@ -29,7 +30,10 @@ const rows = computed(() => live.value.slice(0, LIVE_ROWS).map(a => ({ agent: a,
           <span class="k-dot" :class="status.tone !== 'idle' && `k-dot--${status.tone}`" aria-hidden="true" />
           <span class="min-w-0">
             <span class="k-row__title z-line">{{ agentLabel(a) }}</span>
-            <span class="k-row__meta z-line">{{ a.currentAction || a.lastOutput || a.cwd }}</span>
+            <span class="k-row__meta z-line">
+              <MarkdownText v-if="!a.currentAction && a.lastOutput" :text="a.lastOutput" preview />
+              <template v-else>{{ a.currentAction || a.cwd }}</template>
+            </span>
           </span>
           <span class="k-row__aside">
             <span class="mono-small" :title="a.costUnknown ? COST_UNKNOWN_TITLE : undefined">{{ formatCost(a.costEstimate, a.costUnknown) }}</span>

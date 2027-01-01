@@ -2,6 +2,7 @@
 import type { OutputMessage } from '../types'
 import type { HistorySessionRow } from '@/features/history/historyApi'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import { estimateMark } from '@/features/insights'
 import { toast } from '../composables/useToast'
 import { errorMessage } from '../utils/errorMessage'
@@ -224,8 +225,12 @@ async function resumeSession() {
           </div>
           <!-- assistant -->
           <div v-else-if="msg.role === 'assistant'" class="flex justify-start mb-2">
-            <div class="bg-raised text-fg text-[0.8125rem] px-3 py-2 rounded-lg max-w-[80%] whitespace-pre-wrap break-words">
-              <TranscriptText :text="msg.content" :find="find ?? ''" />
+            <div class="bg-raised text-fg text-[0.8125rem] px-3 py-2 rounded-lg max-w-[80%]">
+              <!-- A search is literal, so its matches are marked in the text as it was written. -->
+              <div v-if="find" class="whitespace-pre-wrap break-words">
+                <TranscriptText :text="msg.content" :find="find" />
+              </div>
+              <MarkdownText v-else :text="msg.content" />
             </div>
           </div>
           <!-- tool_call -->

@@ -3,6 +3,7 @@ import type { Agent } from '@/types'
 import { computed, onMounted, ref } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppChip from '@/components/ui/AppChip.vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import { useAgents } from '@/features/agents'
 import { friendlyProjectName } from '@/utils/friendlyProjectName'
 import { agentDisplayStatus, agentStatusTone, statusLabel } from '@/utils/statusColors'
@@ -35,8 +36,8 @@ onMounted(() => panel.value?.querySelector('button')?.focus())
     <AppChip data-testid="hub-card-state" :tone="agentStatusTone(state)">
       {{ statusLabel(state) }}
     </AppChip>
-    <p class="my-2 line-clamp-4 whitespace-pre-wrap border-l-2 border-line-strong pl-2 text-[0.75rem] text-fg-mute">
-      {{ agent.lastOutput || 'No output yet.' }}
+    <p class="my-2 line-clamp-4 border-l-2 border-line-strong pl-2 text-[0.75rem] text-fg-mute">
+      <MarkdownText :text="agent.lastOutput || 'No output yet.'" preview />
     </p>
     <AppButton variant="primary" size="sm" @click="selectAgent(agent)">
       Open session

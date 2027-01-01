@@ -2,6 +2,7 @@
 import type { HeldQuestion } from '../sdk.generated'
 import type { HeldQuestionOutcome } from '../utils/answerQuestion'
 import { computed, ref, watch } from 'vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import { nextRadioGroupName } from '../utils/radioGroup'
 import AppButton from './ui/AppButton.vue'
 
@@ -58,7 +59,7 @@ function send() {
     >
       <legend class="flex items-baseline gap-2 mb-0.5">
         <span v-if="q.header" class="font-mono text-[0.625rem] uppercase text-fg-faint">{{ q.header }}</span>
-        <span class="text-[0.75rem] font-semibold text-fg leading-snug">{{ q.question }}</span>
+        <span class="text-[0.75rem] font-semibold text-fg leading-snug"><MarkdownText :text="q.question" /></span>
       </legend>
       <label
         v-for="o in q.options"
@@ -75,7 +76,7 @@ function send() {
         >
         <span class="flex flex-col">
           <span class="text-[0.75rem] font-medium text-fg leading-snug">{{ o.label }}</span>
-          <span v-if="o.description" class="text-[0.6875rem] text-fg-faint leading-snug">{{ o.description }}</span>
+          <span v-if="o.description" class="text-[0.6875rem] text-fg-faint leading-snug"><MarkdownText :text="o.description" /></span>
         </span>
       </label>
       <input

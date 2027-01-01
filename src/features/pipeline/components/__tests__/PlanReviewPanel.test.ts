@@ -152,9 +152,6 @@ describe('gate-state guards', () => {
     vi.doMock('@/features/pipeline/composables/usePlanReview', () => ({
       usePlanReview: () => ({ ...defaults, ...overrides }),
     }))
-    vi.doMock('@/utils/markdown', () => ({
-      renderMarkdown: (text: string) => `<p>${text}</p>`,
-    }))
     const mod = await import('@/features/pipeline/components/PlanReviewPanel.vue')
     return mount(mod.default as any, {
       props: {

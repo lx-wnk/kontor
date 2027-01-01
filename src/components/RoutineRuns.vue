@@ -2,6 +2,7 @@
 import type { RoutineRun } from '@/composables/useRoutineRuns'
 import { computed, onMounted, ref, watch } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import { fetchRoutineRuns } from '@/composables/useRoutineRuns'
 import { toast } from '@/composables/useToast'
 import { useTasks } from '@/features/pipeline/composables/useTasks'
@@ -91,7 +92,7 @@ async function open(run: RoutineRun) {
       >
         <span class="text-fg font-medium">{{ run.title }}</span>
         <span class="px-1.5 py-0.5 rounded-full bg-raised text-fg-mute">{{ run.status }}</span>
-        <span v-if="run.summary" class="text-fg-mute basis-full">{{ run.summary }}</span>
+        <MarkdownText v-if="run.summary" :text="run.summary" class="text-fg-mute basis-full" />
         <span class="text-fg-faint">{{ formatCost(run.costCents / 100) }}</span>
         <span class="text-fg-faint">{{ formatDateTime(run.startedAt) }}</span>
         <span v-if="formatRunDuration(run)" class="text-fg-faint">{{ formatRunDuration(run) }}</span>

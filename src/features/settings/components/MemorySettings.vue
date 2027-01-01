@@ -5,6 +5,7 @@ import type { ResourceScopeKind } from '@/features/settings/composables/useResou
 import { computed, nextTick, ref } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import { MEMORY_ENTRY_KINDS, MEMORY_SOURCE_KINDS, MemoryWriteDeniedError, useMemory } from '@/features/settings/composables/useMemory'
 import { RESOURCE_SCOPE_KINDS } from '@/features/settings/composables/useResources'
 import { errorMessage } from '@/utils/errorMessage'
@@ -565,7 +566,7 @@ async function handleExpire(id: string) {
 
     <div v-for="e in entries" :key="e.id" :data-testid="`memory-entry-${e.id}`" class="px-3 py-2.5 bg-app rounded-md">
       <div class="flex items-center gap-2.5 mb-1">
-        <span class="font-semibold text-xs text-fg">{{ e.summary }}</span>
+        <MarkdownText :text="e.summary" preview class="font-semibold text-xs text-fg" />
         <span class="ml-auto font-mono text-[0.6875rem] text-fg-mute">{{ e.kind }} · {{ formatConfidence(e.confidence) }}</span>
       </div>
       <div class="text-[0.6875rem] text-fg-mute">
@@ -574,9 +575,7 @@ async function handleExpire(id: string) {
           — global, outside this scope
         </span>
       </div>
-      <p class="text-[0.6875rem] text-fg-mute mt-1 whitespace-pre-wrap">
-        {{ e.content }}
-      </p>
+      <MarkdownText :text="e.content" class="text-[0.6875rem] text-fg-mute mt-1" />
       <div class="flex items-center gap-2 mt-2">
         <template v-if="supersedingId === e.id">
           <label :for="`memory-supersede-input-${e.id}`" class="sr-only">Id of the entry replacing {{ e.summary }}</label>

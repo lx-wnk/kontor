@@ -263,7 +263,7 @@ describe('taskCard — active child block', () => {
 
     await wrapper.find('[data-testid="active-child-expand-toggle"]').trigger('click')
     expect(output.classes()).not.toContain('truncate')
-    expect(output.classes()).toContain('whitespace-pre-wrap')
+    expect(output.find('.markdown-body').exists()).toBe(true)
   })
 })
 

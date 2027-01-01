@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { StageRunStatus } from '@/types'
 import { computed } from 'vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 
 const props = defineProps<{
   stage: string
@@ -77,9 +78,7 @@ function shortPath(full: string): string {
         <h4 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
           Summary
         </h4>
-        <p class="text-xs leading-relaxed text-fg bg-app px-2.5 py-2 rounded whitespace-pre-wrap break-words">
-          {{ pretty.summary }}
-        </p>
+        <MarkdownText :text="pretty.summary" class="text-xs leading-relaxed text-fg bg-app px-2.5 py-2 rounded" />
       </div>
       <div v-if="pretty.steps.length > 0">
         <h4 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
@@ -88,7 +87,7 @@ function shortPath(full: string): string {
         <ol class="list-none p-0 m-0 flex flex-col gap-2">
           <li v-for="(step, i) in pretty.steps" :key="i" class="flex gap-2 bg-app rounded p-2 px-2.5 border-l-2 border-accent text-xs text-fg leading-relaxed">
             <span class="text-fg-mute tabular-nums">{{ i + 1 }}.</span>
-            <span class="min-w-0 whitespace-pre-wrap break-words">{{ step }}</span>
+            <MarkdownText :text="step" class="min-w-0" />
           </li>
         </ol>
       </div>
@@ -106,9 +105,7 @@ function shortPath(full: string): string {
         <h4 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
           Test approach
         </h4>
-        <p class="text-xs leading-relaxed text-fg bg-app px-2.5 py-2 rounded whitespace-pre-wrap break-words">
-          {{ pretty.testApproach }}
-        </p>
+        <MarkdownText :text="pretty.testApproach" class="text-xs leading-relaxed text-fg bg-app px-2.5 py-2 rounded" />
       </div>
     </template>
 
@@ -135,9 +132,7 @@ function shortPath(full: string): string {
         <h4 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
           Summary
         </h4>
-        <p class="text-xs leading-relaxed text-fg-mute bg-app px-2.5 py-2 rounded">
-          {{ pretty.summary }}
-        </p>
+        <MarkdownText :text="pretty.summary" class="text-xs leading-relaxed text-fg-mute bg-app px-2.5 py-2 rounded" />
       </div>
       <div v-if="pretty.findings.length > 0" class="mb-4 last:mb-0">
         <h4 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
@@ -146,7 +141,7 @@ function shortPath(full: string): string {
         <ul class="list-none p-0 m-0 flex flex-col gap-1 text-xs text-fg-mute">
           <li v-for="(f, i) in pretty.findings" :key="i" class="py-1 px-2 bg-app rounded leading-relaxed">
             <code v-if="f.severity" class="font-mono text-[0.625rem] bg-raised text-info-text px-1.5 py-px rounded font-semibold">{{ f.severity }}</code>
-            {{ f.description ?? '' }}
+            <MarkdownText v-if="f.description" :text="f.description" class="inline-block align-top max-w-full" />
             <code v-if="f.file" class="font-mono text-[0.625rem] text-fg-mute ml-1">{{ shortPath(f.file) }}</code>
           </li>
         </ul>
@@ -159,17 +154,15 @@ function shortPath(full: string): string {
         <h4 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
           Summary
         </h4>
-        <p class="text-xs leading-relaxed text-fg-mute bg-app px-2.5 py-2 rounded">
-          {{ pretty.summary }}
-        </p>
+        <MarkdownText :text="pretty.summary" class="text-xs leading-relaxed text-fg-mute bg-app px-2.5 py-2 rounded" />
       </div>
       <div v-if="pretty.insights.length > 0" class="mb-4 last:mb-0">
         <h4 class="text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-mute mb-2">
           Insights
         </h4>
         <ul class="list-none p-0 m-0 flex flex-col gap-1 text-xs text-fg-mute">
-          <li v-for="(ins, i) in pretty.insights" :key="i" class="py-1 px-2 bg-app rounded leading-relaxed">
-            ★ {{ ins }}
+          <li v-for="(ins, i) in pretty.insights" :key="i" class="flex gap-1.5 py-1 px-2 bg-app rounded leading-relaxed">
+            ★ <MarkdownText :text="ins" class="min-w-0" />
           </li>
         </ul>
       </div>
@@ -178,8 +171,8 @@ function shortPath(full: string): string {
           Open Todos
         </h4>
         <ul class="list-none p-0 m-0 flex flex-col gap-1 text-xs text-fg-mute">
-          <li v-for="(t, i) in pretty.openTodos" :key="i" class="py-1 px-2 bg-app rounded leading-relaxed">
-            <span class="text-fg-mute mr-1">☐</span> {{ t }}
+          <li v-for="(t, i) in pretty.openTodos" :key="i" class="flex gap-1.5 py-1 px-2 bg-app rounded leading-relaxed">
+            <span class="text-fg-mute">☐</span> <MarkdownText :text="t" class="min-w-0" />
           </li>
         </ul>
       </div>
@@ -188,8 +181,8 @@ function shortPath(full: string): string {
           Test Plan
         </h4>
         <ul class="list-none p-0 m-0 flex flex-col gap-1 text-xs text-fg-mute">
-          <li v-for="(t, i) in pretty.testPlan" :key="i" class="py-1 px-2 bg-app rounded leading-relaxed">
-            ✓ {{ t }}
+          <li v-for="(t, i) in pretty.testPlan" :key="i" class="flex gap-1.5 py-1 px-2 bg-app rounded leading-relaxed">
+            ✓ <MarkdownText :text="t" class="min-w-0" />
           </li>
         </ul>
       </div>
@@ -212,7 +205,7 @@ function shortPath(full: string): string {
         <div class="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-faint mb-1.5">
           Agent output
         </div>
-        <pre class="text-[0.6875rem] text-fg-soft leading-relaxed whitespace-pre-wrap break-words bg-card/50 rounded px-3 py-2.5">{{ agentMessage }}</pre>
+        <MarkdownText :text="agentMessage" class="text-xs text-fg-soft leading-relaxed bg-card/50 rounded px-3 py-2.5" />
       </div>
 
       <!-- Raw JSON collapse (only when there's something beyond error+agentMessage) -->

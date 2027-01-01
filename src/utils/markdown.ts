@@ -1,3 +1,4 @@
+import type { MarkedExtension, Tokens } from 'marked'
 import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
 
@@ -21,7 +22,7 @@ const isRule = (line: string) => RULE_RE.test(line.replace(/[ \t]/g, ''))
 const RULE_END_RE = /[─━═]{3}$/
 const RULE_EDGES_RE = /^[─━═ ]+|[─━═ ]+$/g
 
-md.use({
+const rules: MarkedExtension = {
   extensions: [{
     name: 'rule',
     level: 'block',
@@ -51,6 +52,32 @@ md.use({
     if (title)
       Object.assign(token, { type: 'strong', tokens: [{ type: 'text', raw: title, text: title }] })
   },
+}
+md.use(rules)
+
+const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+// A tag in a description or a plan is text someone wrote, such as `List<string>`, so it stays visible.
+const plain = new Marked({ breaks: true, gfm: true }, rules, { renderer: { html: ({ text }) => escapeHtml(text) } })
+
+const preview = new Marked({ gfm: true }, rules, {
+  renderer: {
+    html: ({ text }) => escapeHtml(text),
+    code: ({ text }) => `<code>${escapeHtml(text)}</code> `,
+    heading({ tokens }) { return `<strong>${this.parser.parseInline(tokens)}</strong> ` },
+    paragraph({ tokens }) { return `${this.parser.parseInline(tokens)} ` },
+    blockquote({ tokens }) { return this.parser.parse(tokens) },
+    list({ items, ordered, start }) { return items.map((item, i) => `${ordered ? `${Number(start) + i}.` : '•'} ${this.parser.parse(item.tokens)} `).join('') },
+    checkbox: ({ checked }) => checked ? '☑ ' : '☐ ',
+    table({ rows }) {
+      const cells = (row: Tokens.TableCell[]) => row.map(c => this.parser.parseInline(c.tokens)).filter(Boolean).join(': ')
+      return `${rows.map(cells).filter(Boolean).join(' · ')} `
+    },
+    hr: () => '',
+    br: () => ' ',
+    link({ tokens }) { return this.parser.parseInline(tokens) },
+    image: ({ text }) => escapeHtml(text),
+  },
 })
 
 // An instance of its own, so the hook stays with rendered markdown.
@@ -66,4 +93,15 @@ purify.addHook('afterSanitizeAttributes', (node) => {
 
 export function renderMarkdown(text: string): string {
   return purify.sanitize(md.parse(text, { async: false }) as string)
+}
+
+/** Like renderMarkdown, for text that is no HTML: tags in it are shown, not applied. */
+export function renderPlainMarkdown(text: string): string {
+  return purify.sanitize(plain.parse(text, { async: false }))
+}
+
+/** One run of text for a row or a clamped line: emphasis and code stay, blocks are joined, links lose their target. */
+export function renderMarkdownPreview(text: string): string {
+  const html = preview.parse(text, { async: false })
+  return purify.sanitize(html, { ALLOWED_TAGS: ['strong', 'em', 'del', 'code'], ALLOWED_ATTR: [] }).trim()
 }

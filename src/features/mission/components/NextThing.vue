@@ -10,6 +10,7 @@ import HeldPermission from '@/components/HeldPermission.vue'
 import HeldQuestionCard from '@/components/HeldQuestionCard.vue'
 import PairingHint from '@/components/PairingHint.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import { usePairing } from '@/composables/usePairing'
 import { mailboxOf } from '@/composables/usePendingMails'
 import { runAction } from '@/composables/useRunAction'
@@ -239,6 +240,7 @@ async function answer(intent: AnswerIntent) {
         <template v-else-if="next.kind === 'capability' && next.decision">
           <code class="mono-small need__code">{{ next.decision.capability }}({{ capabilityValueLabel(next.decision) }}{{ next.decision.valueElided ? '…' : '' }})</code>
         </template>
+        <MarkdownText v-else-if="next.agentText" :text="next.agentText" preview />
         <template v-else>
           {{ next.title }}
         </template>
@@ -387,6 +389,7 @@ async function answer(intent: AnswerIntent) {
             :title="elidedTitle(next.decision.valueElided)"
           >…<span class="sr-only"> ({{ elidedTitle(next.decision.valueElided) }})</span></span>)</span>
         </template>
+        <MarkdownText v-else-if="next.agentText" :text="next.agentText" preview />
         <template v-else>
           {{ next.title }}
         </template>
