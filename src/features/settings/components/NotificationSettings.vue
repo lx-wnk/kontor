@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { NotificationChannel } from '@/features/settings/composables/useNotifications'
+import { useEventListener } from '@vueuse/core'
 import { computed, onMounted, ref, watch } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { toast } from '@/composables/useToast'
@@ -27,6 +28,9 @@ onMounted(() => {
   void refetchChannels()
   void push.refresh()
 })
+
+// Back from System Settings, the permission may have changed.
+useEventListener(window, 'focus', () => refetchChannels())
 
 async function toggle(key: string) {
   try {
@@ -113,7 +117,7 @@ const places = computed(() => [
     unavailable: valueOf(KEY_URL) ? undefined : 'Save a URL first.',
     toggle: () => toggle('notify.webhook'),
   },
-].map(p => ({ ...p, last: channels.value[p.channel]?.last })))
+].map(p => ({ ...p, last: channels.value[p.channel]?.last, settingsUrl: channels.value[p.channel]?.settingsUrl })))
 </script>
 
 <template>
@@ -164,7 +168,7 @@ const places = computed(() => [
             <span :id="`notify-${p.channel}-l`" class="k-field__label">{{ p.label }}</span>
             <span :id="`notify-${p.channel}-h`" class="k-field__hint">
               {{ p.help }}
-              <template v-if="p.unavailable"> Not available: {{ p.unavailable }}</template>
+              <template v-if="p.unavailable && p.unavailable !== p.last?.error"> Not available: {{ p.unavailable }}</template>
             </span>
           </div>
           <!-- A place that stopped working can still be switched off. -->
@@ -213,13 +217,23 @@ const places = computed(() => [
         <div class="flex items-center gap-3">
           <AppButton
             size="sm"
-            :disabled="!!p.unavailable || busy !== null || (p.channel === 'browser' && !p.on)"
+            :disabled="(!!p.unavailable && !p.settingsUrl) || busy !== null || (p.channel === 'browser' && !p.on)"
             :aria-label="`Send a test: ${p.label}`"
             :data-testid="`notify-test-${p.channel}`"
             @click="sendTest(p.channel)"
           >
             {{ busy === p.channel ? 'Sending…' : 'Send a test' }}
           </AppButton>
+          <a
+            v-if="p.settingsUrl"
+            class="k-btn k-btn--secondary k-btn--sm"
+            :href="p.settingsUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="notify-open-settings"
+          >
+            Open System Settings
+          </a>
           <p role="status" class="text-xs" :class="p.last && !p.last.ok ? 'text-danger-text' : 'text-fg-mute'">
             <template v-if="p.last">
               {{ p.last.ok ? `Last sent ${formatDateTime(p.last.at)}.` : `Failed ${formatDateTime(p.last.at)}: ${p.last.error}` }}

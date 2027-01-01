@@ -434,8 +434,10 @@ func (s *Sender) Test(ctx context.Context, channel string) (Result, bool) {
 
 // Status is what Settings shows for one channel.
 type Status struct {
-	Channel     string  `json:"channel"`
-	Unavailable string  `json:"unavailable,omitempty"`
+	Channel     string `json:"channel"`
+	Unavailable string `json:"unavailable,omitempty"`
+	// SettingsURL opens the system setting that lifts Unavailable, where there is one.
+	SettingsURL string  `json:"settingsUrl,omitempty"`
 	Last        *Result `json:"last,omitempty"`
 }
 
@@ -449,7 +451,12 @@ func (s *Sender) Status() []Status {
 		if c.Unavailable != nil {
 			out[i].Unavailable = c.Unavailable()
 		}
-		if r, ok := s.last[c.Name]; ok {
+		refused := out[i].Unavailable == notAllowed
+		if refused {
+			out[i].SettingsURL = settingsURL
+		}
+		// A refusal the user has lifted since is no longer worth showing.
+		if r, ok := s.last[c.Name]; ok && (refused || r.Error != notAllowed) {
 			out[i].Last = &r
 		}
 	}

@@ -21,6 +21,10 @@ const (
 	notAnswered = "macOS asks whether Kontor may show notifications. The notification appears once you allow it."
 )
 
+// settingsURL opens Kontor's page in System Settings › Notifications. The id is
+// CFBundleIdentifier in desktop/build/darwin/Info.plist.
+const settingsURL = "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.lxwnk.kontor"
+
 type nativeChannel struct {
 	Native
 	refused atomic.Bool

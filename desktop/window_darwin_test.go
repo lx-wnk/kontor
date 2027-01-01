@@ -39,11 +39,14 @@ func TestOpensOutside(t *testing.T) {
 		"mailto:a@example.com":                    true,
 		"vscode://file/Users/me/project":          true,
 		"cursor://file/Users/me/project":          true,
-		"file:///etc/passwd":                      false,
-		"javascript:alert(1)":                     false,
-		"httpsfoo://example.com":                  false,
-		"about:blank":                             false,
-		"":                                        false,
+		"x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.lxwnk.kontor": true,
+		"x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars":                true,
+		"x-apple.systempreferences:com.apple.preference.security":                                  false,
+		"file:///etc/passwd":     false,
+		"javascript:alert(1)":    false,
+		"httpsfoo://example.com": false,
+		"about:blank":            false,
+		"":                       false,
 	} {
 		if got := opensOutside(url); got != want {
 			t.Errorf("opensOutside(%q) = %v, want %v", url, got, want)
