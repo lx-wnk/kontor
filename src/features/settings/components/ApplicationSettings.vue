@@ -231,6 +231,24 @@ async function submitCreate() {
   })
 }
 
+const connectingMailbox = ref(false)
+
+/** Adds the mail server under a free name and starts its setup, whose page takes the account. */
+async function connectMailbox() {
+  connectingMailbox.value = true
+  await run(async () => {
+    let name = 'mail'
+    for (let n = 2; appByName(name); n++)
+      name = `mail-${n}`
+    // The version of the server's preset (presets/imap-mcp-server.json), whose setup this starts.
+    await createApplication({ name, command: 'npx', args: ['-y', `${IMAP_PRESET}@2.0.0`], env: {} })
+    const app = appByName(name)
+    if (app)
+      await startSetup(app.resourceId)
+  })
+  connectingMailbox.value = false
+}
+
 const editingId = ref<string | null>(null)
 const editDrafts = reactive<Record<string, { command: string, args: string, env: string }>>({})
 
@@ -579,25 +597,22 @@ async function writeAppVersion(name: string) {
         </div>
 
         <div v-if="setupSessions[app.resourceId]" class="flex flex-col gap-2">
-          <iframe
-            :src="setupSessions[app.resourceId].url"
-            :data-testid="`application-setup-frame-${app.resourceId}`"
-            sandbox="allow-forms allow-scripts allow-same-origin"
-            class="w-full h-[28rem] rounded border border-line"
-          />
+          <p class="text-sm text-fg-mute">
+            Enter your account on the setup page, which opens in your browser. Then come back and click Done.
+          </p>
           <p role="note" :data-testid="`application-setup-warning-${app.resourceId}`" class="text-xs text-danger-text">
             {{ setupSessions[app.resourceId].warning }}
           </p>
-          <a
-            :href="setupSessions[app.resourceId].url"
-            target="_blank"
-            rel="noopener noreferrer"
-            :data-testid="`application-setup-open-${app.resourceId}`"
-            class="text-sm text-accent underline"
-          >
-            Open in a new window
-          </a>
-          <div>
+          <div class="flex items-center gap-2">
+            <a
+              :href="setupSessions[app.resourceId].url"
+              target="_blank"
+              rel="noopener noreferrer"
+              :data-testid="`application-setup-open-${app.resourceId}`"
+              class="k-btn k-btn--primary k-btn--sm"
+            >
+              Open setup page
+            </a>
             <AppButton
               variant="success"
               size="sm"
@@ -725,9 +740,14 @@ async function writeAppVersion(name: string) {
     </section>
 
     <div v-if="panelState === 'rows' || panelState === 'empty'">
-      <AppButton v-if="!showAddForm" variant="primary" size="sm" data-testid="application-add-toggle" @click="showAddForm = true">
-        Add server
-      </AppButton>
+      <div v-if="!showAddForm" class="flex flex-wrap items-center gap-2">
+        <AppButton variant="primary" size="sm" data-testid="application-add-toggle" @click="showAddForm = true">
+          Add server
+        </AppButton>
+        <AppButton variant="secondary" size="sm" :disabled="connectingMailbox" data-testid="application-connect-mailbox" @click="connectMailbox">
+          {{ connectingMailbox ? 'Starting the mail setup…' : 'Connect a mailbox' }}
+        </AppButton>
+      </div>
       <form
         v-else
         class="flex flex-col gap-2 rounded-lg border border-line p-4"

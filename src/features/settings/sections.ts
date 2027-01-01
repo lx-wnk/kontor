@@ -82,7 +82,7 @@ const KEYWORDS: Readonly<Record<string, string>> = {
   'Obsidian': 'vault notes know-how index',
   'Calendar': 'ical ics outlook google icloud appointments',
   'Tracker': 'jira linear issues',
-  'Applications': 'registry mcp',
+  'Applications': 'registry mcp mail mailbox email e-mail imap smtp',
   'MCP keys': 'api key token',
   'Grants': 'capabilities permission',
   'Saved permissions': 'presets allow',
