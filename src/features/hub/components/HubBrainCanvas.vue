@@ -407,8 +407,8 @@ function schedule() {
 }
 
 watch(() => Object.values(props), schedule)
-// Colours are read from CSS tokens at draw time, so a theme switch (class on <html>) needs a redraw.
-useMutationObserver(document.documentElement, schedule, { attributeFilter: ['class'] })
+// Colours are read from CSS tokens at draw time, so a switch of mode or palette (attributes of <html>) needs a redraw.
+useMutationObserver(document.documentElement, schedule, { attributeFilter: ['class', 'data-theme', 'style'] })
 onMounted(schedule)
 onUnmounted(() => {
   if (frame !== null)

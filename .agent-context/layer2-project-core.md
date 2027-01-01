@@ -119,7 +119,8 @@
 | Shared 429 retry | `src/utils/fetchWithRateLimitRetry.ts` | `fetchWithRateLimitRetry` |
 | "Is the user typing" guard | `src/utils/isTypingTarget.ts` | `isTypingTarget` |
 | Nav items, groups, counts, page titles | `src/utils/navConfig.ts` | `NAV_GROUPS`, `NAV_ITEMS`, `NavCount`, `viewTitle` (the zentrale page id reads *Ops board*), `navItemTestId`, `navItemSelector` |
-| Theme ids, palettes and modes (client) | `src/utils/themes.ts` | `MODES`, `PALETTES`, `THEME_IDS`, `themeId`, `isPaletteId` — each id has a `[data-theme]` block in `src/styles/tokens.css` |
+| Theme ids, palettes and modes (client) | `src/utils/themes.ts` | `MODES`, `PALETTES`, `THEME_IDS`, `themeId`, `isPaletteId` — the four original palettes have `[data-theme]` blocks in `src/styles/tokens.css` |
+| Palettes made of seven colours per mode: shipped ones and the user's own (client) | `src/utils/palettes.ts` | `DEV_PALETTES`, `paletteTokens` (the only derivation of tokens), `contrast`, `backgroundFits`, `parseCustomPalettes`; stored and applied by `useTheme`, before first paint by `public/theme-init.js` |
 | Icon set | `src/components/ui/icons.ts` (drawn by `AppIcon.vue`) | `ICONS`, `IconName` — every glyph (nav, hub launchers, settings sections, Know-how) is a name here |
 | Settings sections, groups, old-id aliases | `src/features/settings/sections.ts` | `SECTIONS`, `groupId`, `resolveSection` (old ids → section + group), `groupVisible`, `groupMatches` (the search); one group shows at a time: `SettingsGroup.vue` |
 | Unsaved changes of a project's settings (client) | `src/features/settings/projectDrafts.ts` | `projectDrafts` — kept until saved or discarded |

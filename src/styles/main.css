@@ -68,7 +68,7 @@
 
 /*
  * Legacy alias layer (R1). Every variable the 44 `dark:` files and older components
- * read keeps a value in all eight themes by pointing at a token from tokens.css.
+ * read keeps a value in every theme by pointing at a token from tokens.css.
  * `data-theme` lives on <html>, so the references resolve per theme.
  */
 :root {

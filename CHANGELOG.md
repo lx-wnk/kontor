@@ -27,6 +27,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Tickets page.** It lists the open tickets of all your Jira connections, yours or everyone's, with a search, and *New task* starts a task from one.
 - **A task knows its ticket.** A task made from a Jira ticket or GitHub issue is linked to it: the card shows the key, the Tickets page shows the task and its stage, and the task's *Details* link or unlink a ticket. Tasks you imported earlier are not linked; link them there.
 - **Open System Settings after a refusal.** When macOS does not let Kontor show notifications or read your calendars, the settings of both have a button that opens the right page of the System Settings. Once you allow it there, the message goes away.
+- **Twelve more colour palettes, your own, and one per mode.** Settings › General › Appearance now also has GitHub, One Dark / Light, Dracula / Alucard, Ayu, Monokai, Night Owl, Tokyo Night, Catppuccin, Nord, Gruvbox and Material, each dark and light, and SynthWave '84, which is dark only. With *Only light* and *Only dark* each mode gets its own palette. *New palette* makes your own from seven colours per mode; Kontor derives the rest and keeps text readable. Your palettes are stored in the browser, like the choice of palette.
 
 ### Changed
 
