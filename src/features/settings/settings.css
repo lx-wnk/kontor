@@ -15,7 +15,6 @@
 .set-disc > summary { cursor: pointer; font-weight: 500; padding: var(--space-8) 0; }
 
 .theme-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-16); }
-.theme-cards--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .theme-card { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-8); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface-2); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .theme-card:hover { background: var(--surface-3); }
 .theme-card[aria-checked="true"] { border-color: var(--brick); background: var(--surface-3); }
@@ -41,7 +40,7 @@
   .set-nav .k-nav__group, .set-report { display: none; }
   .set-none { padding: 0 var(--space-8); white-space: nowrap; }
   .set-page { padding: var(--space-16); }
-  .theme-cards, .theme-cards--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .theme-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 520px) {
   .theme-cards { grid-template-columns: minmax(0, 1fr); }
