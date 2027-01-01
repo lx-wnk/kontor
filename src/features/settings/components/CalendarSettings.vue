@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import type { CalendarSources } from '@/features/calendar'
+import { useEventListener } from '@vueuse/core'
 import { onMounted, ref } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { toast } from '@/composables/useToast'
 import { addFeed, connectMac, fetchSources, removeFeed } from '@/features/calendar'
 import { useSettings } from '@/features/settings/composables/useSettings'
 import { errorMessage } from '@/utils/errorMessage'
+
+// The desktop app lets this exact link through: opensOutside in desktop/window_darwin.go.
+const MAC_SETTINGS_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars'
 
 const { update } = useSettings()
 const sources = ref<CalendarSources | null>(null)
@@ -25,6 +29,8 @@ async function refetch() {
   }
 }
 onMounted(refetch)
+// Back from System Settings, the permission may have changed.
+useEventListener(window, 'focus', () => refetch())
 
 async function toggleMac() {
   busy.value = 'mac'
@@ -38,8 +44,11 @@ async function toggleMac() {
     }
   }
   catch (e) {
-    toast.error(errorMessage(e, 'Failed to connect the calendars of this Mac'))
     await refetch()
+    const denied = sources.value?.mac.access === 'denied'
+    toast.error(errorMessage(e, 'Failed to connect the calendars of this Mac'), undefined, denied
+      ? { label: 'Open System Settings', run: () => window.open(MAC_SETTINGS_URL, '_blank', 'noopener') }
+      : undefined)
   }
   finally {
     busy.value = null
@@ -135,6 +144,16 @@ async function remove(id: string) {
           @click="toggleMac"
         />
       </div>
+      <a
+        v-if="sources.mac.available && sources.mac.access === 'denied'"
+        class="k-btn k-btn--secondary k-btn--sm self-start"
+        :href="MAC_SETTINGS_URL"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="calendar-open-settings"
+      >
+        Open System Settings
+      </a>
       <p v-if="sources.mac.error" class="k-field__error" role="alert">
         {{ sources.mac.error }}
       </p>

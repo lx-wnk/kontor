@@ -1,6 +1,7 @@
 import type { CalendarSources } from '@/features/calendar'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { dismiss, useToast } from '@/composables/useToast'
 import CalendarSettings from '../CalendarSettings.vue'
 
 const mac = (over: Partial<CalendarSources['mac']> = {}): CalendarSources['mac'] => ({ available: true, access: 'granted', on: true, calendars: [], ...over })
@@ -25,6 +26,36 @@ describe('calendarSettings', () => {
     await flushPromises()
     expect(calls()).toEqual([['POST', '/api/calendar/mac/connect', undefined]])
     expect(w.get('[data-testid="calendar-mac"]').attributes('aria-checked')).toBe('true')
+  })
+
+  it('links to System Settings while macOS refuses access', async () => {
+    const sources = { mac: mac({ on: false, access: 'denied' }), feeds: [] }
+    const { w } = await panel(sources, () => new Response())
+    expect(w.get('[data-testid="calendar-open-settings"]').attributes('href')).toContain('Privacy_Calendars')
+
+    sources.mac.access = 'granted'
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(w.find('[data-testid="calendar-open-settings"]').exists()).toBe(false)
+    expect(w.get('[data-testid="calendar-mac"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('offers System Settings in the message when macOS refuses', async () => {
+    const sources = { mac: mac({ on: false, access: 'unasked' }), feeds: [] }
+    const { w } = await panel(sources, () => {
+      sources.mac.access = 'denied'
+      return new Response(JSON.stringify({ error: 'macOS does not let Kontor read your calendars.' }), { status: 400 })
+    })
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    await w.get('[data-testid="calendar-mac"]').trigger('click')
+    await flushPromises()
+
+    const shown = useToast().toasts.value.at(-1)!
+    expect(shown).toMatchObject({ type: 'error', message: 'macOS does not let Kontor read your calendars.' })
+    shown.action!.run()
+    expect(open.mock.calls[0][0]).toContain('Privacy_Calendars')
+    dismiss(shown.id)
+    open.mockRestore()
   })
 
   it('hides one calendar and keeps the others hidden', async () => {

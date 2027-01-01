@@ -15,6 +15,8 @@ export interface NotificationChannelStatus {
   channel: NotificationChannel
   /** Why the channel cannot work on the computer Kontor runs on. */
   unavailable?: string
+  /** Opens the system setting that lifts `unavailable`. */
+  settingsUrl?: string
   last?: NotificationResult
 }
 
@@ -47,6 +49,8 @@ export function useNotifications() {
       throw new Error(await readErrorMessage(res, `HTTP ${res.status}`))
     const last = await res.json() as NotificationResult
     channels.value = { ...channels.value, [channel]: { ...channels.value[channel], channel, last } }
+    if (!last.ok)
+      await refetch() // a refused permission comes with a link to the setting
   }
 
   return { channels, error, refetch, test }

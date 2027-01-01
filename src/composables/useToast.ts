@@ -64,7 +64,7 @@ export function resumeToast(id: string) {
 }
 
 export const toast = {
-  error: (msg: string, duration?: number) => add(msg, 'error', duration),
+  error: (msg: string, duration?: number, action?: ToastAction) => add(msg, 'error', duration, action),
   success: (msg: string, duration?: number) => add(msg, 'success', duration),
   info: (msg: string, duration?: number) => add(msg, 'info', duration),
   offer: (msg: string, action: ToastAction) => add(msg, 'info', undefined, action),

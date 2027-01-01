@@ -133,11 +133,32 @@ describe('notificationSettings', () => {
     const { get } = await open()
     expect(get('notify-place-webhook').get('[role="status"]').text()).toMatch(/^Last sent/)
 
+    channels = [{ channel: 'webhook', last: testResult }]
     await get('notify-test-webhook').trigger('click')
     await flushPromises()
 
     expect(calls).toEqual([['/api/notifications/test', { channel: 'webhook' }]])
     expect(get('notify-place-webhook').get('[role="status"]').text()).toContain('the webhook answered HTTP 404')
+  })
+
+  it('links to System Settings after a refusal, until the permission is there', async () => {
+    const refusal = 'macOS does not let Kontor show notifications.'
+    testResult = { at: '2026-01-01T10:00:00Z', ok: false, error: refusal }
+    const { wrapper, get } = await open()
+    expect(wrapper.find('[data-testid="notify-open-settings"]').exists()).toBe(false)
+
+    channels = [{ channel: 'desktop', unavailable: refusal, settingsUrl: 'x-apple.systempreferences:x?id=y', last: testResult }]
+    await get('notify-test-desktop').trigger('click')
+    await flushPromises()
+    expect(get('notify-open-settings').attributes('href')).toBe('x-apple.systempreferences:x?id=y')
+    expect(get('notify-test-desktop').attributes('disabled')).toBeUndefined()
+    expect(get('notify-place-desktop').text().split(refusal)).toHaveLength(2)
+
+    channels = [{ channel: 'desktop' }]
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="notify-open-settings"]').exists()).toBe(false)
+    expect(get('notify-place-desktop').text()).not.toContain(refusal)
   })
 
   it('has no accessibility violations', async () => {

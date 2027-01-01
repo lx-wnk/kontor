@@ -26,6 +26,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **Several Jira connections.** Settings › Integrations › Tracker lists one connection per Jira site or account instead of a single global one, and each can be limited to projects. *Import from issue* reads a pasted link with the connection of its site, and asks which one you mean when a key such as `KEY-123` fits several.
 - **Tickets page.** It lists the open tickets of all your Jira connections, yours or everyone's, with a search, and *New task* starts a task from one.
 - **A task knows its ticket.** A task made from a Jira ticket or GitHub issue is linked to it: the card shows the key, the Tickets page shows the task and its stage, and the task's *Details* link or unlink a ticket. Tasks you imported earlier are not linked; link them there.
+- **Open System Settings after a refusal.** When macOS does not let Kontor show notifications or read your calendars, the settings of both have a button that opens the right page of the System Settings. Once you allow it there, the message goes away.
 
 ### Changed
 

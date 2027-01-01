@@ -91,9 +91,12 @@ static void setUpMainWindow(const char *name, double designWidth, double designH
 	});
 }
 
-// Every scheme the page links to: web pages, mail and the editors in src/utils/worktree.ts. Never file: or javascript:.
+// Every scheme the page links to: web pages, mail, the editors in src/utils/worktree.ts and the pages of
+// System Settings that notify.settingsURL and CalendarSettings.vue name. Never file: or javascript:.
 static bool opensOutside(const char *url) {
-	static const char *const schemes[] = {"http:", "https:", "mailto:", "vscode:", "cursor:"};
+	static const char *const schemes[] = {"http:", "https:", "mailto:", "vscode:", "cursor:",
+		"x-apple.systempreferences:com.apple.Notifications-Settings.extension?",
+		"x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"};
 	for (size_t i = 0; url != NULL && i < sizeof(schemes) / sizeof(schemes[0]); i++) {
 		if (strncasecmp(url, schemes[i], strlen(schemes[i])) == 0) {
 			return true;

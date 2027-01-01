@@ -3,6 +3,8 @@ package notify
 import (
 	"context"
 	"errors"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,6 +48,28 @@ func TestNativeRefusalIsUnavailableUntilTheUserAllowsIt(t *testing.T) {
 
 	allowed = true
 	assert.Empty(t, DesktopUnavailable())
+}
+
+func TestStatusLinksToSystemSettingsWhileRefused(t *testing.T) {
+	allowed := false
+	fakeNative(t, func() (bool, error) { return allowed, nil }, &allowed)
+	s := New(Options{Channels: []Channel{{Name: "desktop", Unavailable: DesktopUnavailable, Send: SendDesktop}}})
+	assert.Empty(t, s.Status()[0].SettingsURL, "nobody was asked yet")
+
+	_, ok := s.Test(t.Context(), "desktop")
+	require.True(t, ok)
+	assert.Equal(t, settingsURL, s.Status()[0].SettingsURL)
+	assert.Equal(t, notAllowed, s.Status()[0].Last.Error)
+
+	allowed = true
+	assert.Equal(t, Status{Channel: "desktop"}, s.Status()[0], "the lifted refusal is gone")
+}
+
+func TestSettingsURLNamesTheAppBundle(t *testing.T) {
+	plist, err := os.ReadFile("../../../desktop/build/darwin/Info.plist")
+	require.NoError(t, err)
+	_, id, _ := strings.Cut(settingsURL, "?id=")
+	assert.Contains(t, string(plist), "<string>"+id+"</string>")
 }
 
 func TestNativeShowsTheNotificationAfterALateAnswer(t *testing.T) {
