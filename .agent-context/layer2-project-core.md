@@ -97,6 +97,7 @@
 | History list API types (client; hand-kept parity with `server/internal/api/insights/history.go` `historyRow`, `historyResponse`) | `src/features/history/historyApi.ts` | `HistorySessionRow` (an Insights row plus `cwd`, `hasTranscript`, `snippet`), `HistorySessionsPage` |
 | Search in what was said in a session (Go; the dialog's marks follow it by hand) | `server/internal/parser/search.go` (client: `src/utils/textMatch.ts`) | `TextSearch`, `Snippet`; `splitMatches` — both ignore case and take the text literally |
 | Main-session transcripts on disk, running session IDs (Go) | `server/internal/parser/sessions.go`, `server/internal/merger/merger.go` | `SessionFiles`, `SessionCWD`, `IsSessionID`, `Merger.RunningSessionIDs` |
+| Text an agent or the user wrote in Markdown (client) | `src/components/ui/MarkdownText.vue`, `src/utils/markdown.ts` | `MarkdownText` (`preview` for a clamped line); commands, permission requests and mails stay raw, so that what the user approves is what they read |
 | Table pager (client) | `src/components/ui/TablePager.vue` | `TablePager` |
 | GitHub summary API types (client; hand-kept parity with `server/internal/api/github/handler.go` `pullRequestView`, `issueView`, `checksView`, `repoSummary`) | `src/features/cockpit/composables/useGitHubSummary.ts` | `GitHubPullRequest`, `GitHubIssue`, `GitHubChecks`, `GitHubRepoSummary` |
 | Routine fire URL rule + request headers (Go) | `server/internal/cloud/routine.go` | `ValidateFireURL`, `RoutineBetaHeader`, `AnthropicVersion` |

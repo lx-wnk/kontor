@@ -2,6 +2,7 @@
 import type { PipelineStage } from '@/types'
 import { computed } from 'vue'
 import AppChip from '@/components/ui/AppChip.vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import { AgentChatStream } from '@/features/agents'
 import RefineStatusPanel from '@/features/pipeline/components/RefineStatusPanel.vue'
 import StageOutputView from '@/features/pipeline/components/StageOutputView.vue'
@@ -78,7 +79,7 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
           <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
             Agent output
           </div>
-          <pre class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[300px] overflow-y-auto text-fg-mute leading-relaxed">{{ latestRunAgentMessage }}</pre>
+          <MarkdownText :text="latestRunAgentMessage" class="text-xs bg-card rounded px-3 py-2.5 max-h-[300px] overflow-y-auto text-fg-mute leading-relaxed" />
         </div>
 
         <div v-else-if="sessionAgentText || sessionAgentTextLoading" class="mt-2">
@@ -88,7 +89,7 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
           <div v-if="sessionAgentTextLoading" class="text-[0.6875rem] text-fg-mute animate-pulse">
             Loading…
           </div>
-          <pre v-else class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[400px] overflow-y-auto text-fg-mute leading-relaxed">{{ sessionAgentText }}</pre>
+          <MarkdownText v-else-if="sessionAgentText" :text="sessionAgentText" class="text-xs bg-card rounded px-3 py-2.5 max-h-[400px] overflow-y-auto text-fg-mute leading-relaxed" />
         </div>
 
         <div v-else-if="latestStageRun.status === 'running'" class="mt-2 text-[0.6875rem] text-fg-mute animate-pulse">
@@ -106,9 +107,7 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
 
     <div>
       <TaskSection v-if="task.description" :key="`request-${task.id}`" title="What was asked" open class="first:border-t-0">
-        <p class="whitespace-pre-wrap break-words text-[0.8125rem] leading-relaxed text-fg-soft">
-          {{ task.description }}
-        </p>
+        <MarkdownText :text="task.description" class="text-[0.8125rem] leading-relaxed text-fg-soft" />
       </TaskSection>
       <TaskSection v-if="spec || plan" :key="`concept-${task.id}`" title="Spec and plan" :open="task.currentStage === 'backlog'" data-testid="concept-viewer">
         <div class="flex flex-col gap-2">
@@ -116,13 +115,13 @@ const showsRun = computed(() => task.value?.currentStage !== 'backlog' && !!(
             <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
               Spec
             </div>
-            <pre class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[300px] overflow-y-auto text-fg leading-relaxed">{{ spec }}</pre>
+            <MarkdownText :text="spec" class="text-xs bg-card rounded px-3 py-2.5 max-h-[300px] overflow-y-auto text-fg leading-relaxed" />
           </div>
           <div v-if="plan">
             <div class="text-[0.625rem] uppercase tracking-[0.5px] text-fg-mute mb-1">
               Plan
             </div>
-            <pre class="font-mono text-[0.6875rem] bg-card rounded px-3 py-2.5 whitespace-pre-wrap break-words max-h-[300px] overflow-y-auto text-fg leading-relaxed">{{ plan }}</pre>
+            <MarkdownText :text="plan" class="text-xs bg-card rounded px-3 py-2.5 max-h-[300px] overflow-y-auto text-fg leading-relaxed" />
           </div>
         </div>
       </TaskSection>

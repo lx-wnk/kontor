@@ -160,6 +160,14 @@ describe('nextThing', () => {
 // A stale click aimed at the request just resolved must not land on whatever
 // the refresh puts in its place — see Security Minor 2.
 describe('nextThing failed and finished', () => {
+  it('applies Markdown to what the agent wrote, never to a call to approve', () => {
+    const row = (next: Partial<NextThingItem>) => mount(NextThing, { props: { next: { ...permission, request: undefined, ...next }, variant: 'row' }, global: { stubs } }).get('[data-testid="mission-row-title"]')
+    const text = '**Done**: `main` is green'
+    expect(row({ kind: 'finished', title: text, agentText: text }).html()).toContain('<strong>Done</strong>: <code>main</code> is green')
+    const call = 'Bash(rm *.log && ls *.md)'
+    expect(row({ kind: 'blocked', title: call }).text()).toBe(call)
+  })
+
   it.each(['failed', 'finished'] as const)('shows the %s title and opens the matching agent', async (kind) => {
     const selectAgent = vi.fn()
     const other = { sessionId: 's0' }

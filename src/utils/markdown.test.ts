@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { renderMarkdown } from './markdown'
+import { renderMarkdown, renderMarkdownPreview, renderPlainMarkdown } from './markdown'
 
 describe('renderMarkdown', () => {
   describe('legitimate markdown rendering', () => {
@@ -110,5 +110,29 @@ describe('renderMarkdown', () => {
 
   it('returns an empty string for empty input', () => {
     expect(renderMarkdown('').trim()).toBe('')
+  })
+})
+
+describe('renderPlainMarkdown', () => {
+  it('formats the text and keeps a tag in it visible', () => {
+    const html = renderPlainMarkdown('**Use** List<string>\n\n<script>alert(1)</script>')
+    expect(html).toContain('<strong>Use</strong> List&lt;string&gt;')
+    expect(html).toContain('&lt;script&gt;')
+  })
+})
+
+describe('renderMarkdownPreview', () => {
+  it('joins blocks into one run of formatted text', () => {
+    expect(renderMarkdownPreview('# Done\n\n`calendar` is **green**.\n\n| | Value |\n|---|---|\n| Commit | `abc` |\n| Exit | 0 |\n\n- one\n- two\n\n```\n{"a":1}\n```'))
+      .toBe('<strong>Done</strong> <code>calendar</code> is <strong>green</strong>. Commit: <code>abc</code> · Exit: 0 • one • two <code>{"a":1}</code>')
+  })
+
+  it('keeps the numbers of a list', () => {
+    expect(renderMarkdownPreview('3. one\n4. two')).toBe('3. one 4. two')
+  })
+
+  it('leaves no link, image or tag that would act inside a button', () => {
+    expect(renderMarkdownPreview('[PR 1](https://example.com) ![shot](https://example.com/a.png) <img src=x onerror=alert(1)>'))
+      .toBe('PR 1 shot &lt;img src=x onerror=alert(1)&gt;')
   })
 })

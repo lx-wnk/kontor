@@ -3,6 +3,7 @@ import type { ImageAttachment } from '@/features/pipeline/composables/useRefinem
 import type { PipelineTask } from '@/types'
 import type { LoadedAddon, SlotContext } from '@/utils/pluginSlot'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import { toast } from '@/composables/useToast'
 import { useRefinementChat } from '@/features/pipeline/composables/useRefinementChat'
 import { PluginSlot } from '@/features/plugins'
@@ -288,9 +289,7 @@ function handleOptionClick(option: string) {
             <p class="text-xl font-bold tracking-tight m-0 text-fg">
               Refine this task
             </p>
-            <p v-if="currentTask?.description" class="text-sm text-fg-soft leading-relaxed m-0 max-w-[560px] whitespace-pre-wrap break-words text-left" data-testid="refinement-description">
-              {{ currentTask.description }}
-            </p>
+            <MarkdownText v-if="currentTask?.description" :text="currentTask.description" class="text-sm text-fg-soft leading-relaxed max-w-[560px] text-left" data-testid="refinement-description" />
             <p class="text-sm text-fg-mute leading-relaxed m-0">
               The assistant asks what is open and writes the specification. You approve it before the work starts.
             </p>

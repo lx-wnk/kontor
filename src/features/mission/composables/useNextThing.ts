@@ -54,6 +54,8 @@ export interface NextThing {
   mail?: PendingMail
   /** What the centre puts in its headline. */
   title?: string
+  /** Set when the title is what the agent wrote, so that its Markdown is applied; never for a call or a mail to approve. */
+  agentText?: string
   /** For the blocked kind: the call the bridge holds open; without one the prompt or question is in the session's terminal. */
   held?: PendingPermission
   /** Why it stopped, or what the title leaves out, in words. */
@@ -374,6 +376,7 @@ export function rankNextThings(items: PermissionItem[], tasks: PipelineTask[], a
       pid: agent.pid,
       sessionId: agent.sessionId,
       title: outcome === 'failed' ? (agent.errorState ? formatErrorState(agent.errorState) : 'Run failed') : (agent.lastOutput ?? 'Finished'),
+      agentText: outcome === 'finished' ? agent.lastOutput ?? undefined : undefined,
       why: WHY[outcome],
     })
   }

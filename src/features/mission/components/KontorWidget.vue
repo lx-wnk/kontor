@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onKeyStroke, useEventListener } from '@vueuse/core'
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import { PAGE_COVERED } from '@/composables/openTask'
 import { blocksOnOperator } from '@/utils/attention'
 import { isTypingTarget } from '@/utils/isTypingTarget'
@@ -124,7 +125,7 @@ onKeyStroke('Escape', () => {
       ● {{ state }}
     </span>
     <b class="shrink-0 text-[0.8125rem] text-fg">Kontor</b>
-    <span data-testid="kontor-collapsed-last" class="min-w-0 flex-1 truncate text-[0.78125rem] text-fg-soft">{{ last }}</span>
+    <span data-testid="kontor-collapsed-last" class="min-w-0 flex-1 truncate text-[0.78125rem] text-fg-soft"><MarkdownText :text="last" preview /></span>
     <kbd class="shrink-0 rounded border border-line-strong px-1 font-mono text-[0.625rem] text-fg-mute">/</kbd>
   </div>
 

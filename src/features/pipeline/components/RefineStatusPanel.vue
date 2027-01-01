@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import { PHASE_LABELS, PHASE_ORDER } from '@/features/pipeline/composables/useRefinementChat'
 
 const props = defineProps<{
@@ -62,10 +63,11 @@ const badge = computed(() => {
     <p v-if="status === 'failed' && error" class="mt-1.5 text-[0.8rem] text-danger-text whitespace-pre-wrap">
       {{ error }}
     </p>
-    <pre
+    <MarkdownText
       v-else-if="lastOutput"
-      class="mt-1.5 text-[0.8rem] text-muted whitespace-pre-wrap overflow-hidden"
+      :text="lastOutput"
+      class="mt-1.5 text-[0.8rem] text-muted overflow-hidden"
       :class="expanded ? '' : 'max-h-16'"
-    >{{ lastOutput }}</pre>
+    />
   </div>
 </template>

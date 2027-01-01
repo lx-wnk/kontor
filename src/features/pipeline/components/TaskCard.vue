@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import AppBadge from '@/components/ui/AppBadge.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppChip from '@/components/ui/AppChip.vue'
+import MarkdownText from '@/components/ui/MarkdownText.vue'
 import WorktreePill from '@/components/WorktreePill.vue'
 import { shortId, useCopyId } from '@/composables/useCopyId'
 import { useAgentIdentity } from '@/features/agents'
@@ -145,7 +146,7 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
       <span v-else-if="task.needsUser" class="k-pill k-pill--waiting shrink-0" data-testid="task-needs-you">Needs you</span>
     </div>
     <div v-if="task.description" class="text-[0.6875rem] text-fg-mute leading-snug line-clamp-2">
-      {{ task.description }}
+      <MarkdownText :text="task.description" preview />
     </div>
     <button
       v-if="task.currentStage === 'backlog'"
@@ -198,11 +199,13 @@ const attentionCause = computed(() => taskAttentionCause(props.task))
         <span class="font-mono text-[0.6875rem] text-fg-soft">{{ STAGE_LABELS[task.activeChild.currentStage as keyof typeof STAGE_LABELS] ?? task.activeChild.currentStage }}</span>
       </div>
       <div v-if="task.activeChild.latestOutput" class="flex items-start gap-1">
-        <span
-          class="font-mono text-[0.6875rem] text-fg-mute leading-snug"
-          :class="activeChildOutputExpanded ? 'whitespace-pre-wrap break-words' : 'truncate'"
+        <div
+          class="min-w-0 text-[0.6875rem] text-fg-mute leading-snug"
+          :class="activeChildOutputExpanded ? 'break-words' : 'truncate'"
           data-testid="active-child-latest-output"
-        >{{ task.activeChild.latestOutput }}</span>
+        >
+          <MarkdownText :text="task.activeChild.latestOutput" :preview="!activeChildOutputExpanded" />
+        </div>
         <button
           type="button"
           class="inline-flex items-center justify-center min-w-6 min-h-6 flex-shrink-0 text-[0.625rem] text-fg-mute hover:text-fg-soft focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-accent rounded"
