@@ -9,6 +9,7 @@ export interface CalendarEvent {
   start: string
   end: string
   allDay: boolean
+  location?: string
   joinUrl?: string
 }
 

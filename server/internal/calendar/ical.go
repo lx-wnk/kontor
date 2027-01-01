@@ -202,6 +202,7 @@ func icalEvents(cal *ical.Calendar, id, name string, from, to time.Time, local *
 			out = append(out, Event{
 				ID: fmt.Sprintf("%s:%s:%d", id, uid, key), Title: title, Calendar: name,
 				Start: begin.In(local), End: finish.In(local), AllDay: at.date,
+				Location: place(text(c, ical.PropLocation)),
 				JoinURL: joinURL(text(c, "X-GOOGLE-CONFERENCE"), text(c, "X-MICROSOFT-SKYPETEAMSMEETINGURL"),
 					text(c, ical.PropLocation), text(c, ical.PropURL), text(c, ical.PropDescription)),
 			})

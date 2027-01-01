@@ -26,12 +26,29 @@ describe('agendaView', () => {
       ['reminder', clock(at(29, 18)), false],
       ['holiday', 'All day', false],
     ])
-    expect(view.tomorrow).toBe('Tomorrow: 1 event.')
+    expect(view.tomorrow.map(t => [t.event.id, t.when])).toEqual([['holiday', 'All day']])
   })
 
-  it('names the first appointment of tomorrow', () => {
-    expect(agendaView([event('a', at(30), at(31), true), event('b', at(30, 9), at(30, 10))], now).tomorrow)
-      .toBe(`Tomorrow: 2 events, first at ${clock(at(30, 9))}.`)
-    expect(agendaView([], now)).toEqual({ today: [], tomorrow: 'Nothing tomorrow.' })
+  it('lists tomorrow with time, length and place', () => {
+    const { tomorrow } = agendaView([
+      event('a', at(30), at(31), true),
+      { ...event('b', at(30, 9), at(30, 9, 45)), location: 'Room 1' },
+      event('c', at(30, 10), at(30, 11)),
+      event('later', at(31, 9), at(31, 10)),
+    ], now)
+    expect(tomorrow.map(t => [t.event.id, t.when, t.details])).toEqual([
+      ['b', clock(at(30, 9)), '45m · Room 1 · Work'],
+      ['c', clock(at(30, 10)), '1h · Work'],
+      ['a', 'All day', 'Work'],
+    ])
+    expect(agendaView([], now)).toEqual({ today: [], tomorrow: [] })
+  })
+
+  it('names the last day of several whole days, also where macOS ends them a second early', () => {
+    const last = at(31).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+    for (const end of [at(32), new Date(at(32).getTime() - 1000)]) {
+      const view = agendaView([event('holiday', at(28), end, true)], now)
+      expect([view.today[0]?.details, view.tomorrow[0]?.details]).toEqual([`until ${last} · Work`, `until ${last} · Work`])
+    }
   })
 })

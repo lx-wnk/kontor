@@ -1,8 +1,8 @@
 # Calendar
 
-The Zentrale's **Calendar** card shows what is left of today and one line about tomorrow, with a **Join** button for
-Zoom, Teams, Google Meet, Webex, Whereby and Jitsi links. Kontor only reads your appointments. It keeps none in its
-database and gives agents no tool for them.
+The Zentrale's **Calendar** card shows what is left of today and your appointments of tomorrow, each with its time,
+length, place and calendar. A **Join** button opens Zoom, Teams, Google Meet, Webex, Whereby and Jitsi links. Kontor only
+reads your appointments. It keeps none in its database and gives agents no tool for them.
 
 Connect a calendar in **Settings › Integrations › Calendar**. Both sources can be used at the same time; a calendar that
 is in both appears twice, so hide it in one.
