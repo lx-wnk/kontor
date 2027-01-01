@@ -8,7 +8,7 @@
   const isDark = stored === 'dark'
     || (stored !== 'light' && !window.matchMedia('(prefers-color-scheme: light)').matches)
   const mode = isDark ? 'dark' : 'light'
-  const palette = localStorage.getItem('agent-palette')
+  const palette = (!isDark && localStorage.getItem('agent-palette-light')) || localStorage.getItem('agent-palette')
   const known = palette === 'graphite' || palette === 'forest' || palette === 'plum'
   // Any other palette has its tokens stored by useTheme.ts, as they are not in the stylesheet.
   let tokens = null

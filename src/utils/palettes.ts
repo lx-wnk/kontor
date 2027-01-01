@@ -2,7 +2,8 @@
 // tokens.css, and the ones a user makes. paletteTokens turns them into the tokens.
 export const COLOR_KEYS = ['bg', 'ink', 'accent', 'green', 'yellow', 'red', 'blue'] as const
 export type PaletteColors = Record<typeof COLOR_KEYS[number], string>
-export interface Palette { id: string, label: string, dark: PaletteColors, light: PaletteColors }
+/** `light` is missing where a theme has only a dark mode. */
+export interface Palette { id: string, label: string, dark: PaletteColors, light?: PaletteColors }
 
 function c(...hex: [string, string, string, string, string, string, string]): PaletteColors {
   return Object.fromEntries(COLOR_KEYS.map((k, i) => [k, hex[i]])) as PaletteColors
@@ -21,6 +22,8 @@ export const DEV_PALETTES = [
   // Nord publishes no light theme; this one uses its Snow Storm, Polar Night, Frost and Aurora colours.
   { id: 'nord', label: 'Nord', dark: c('#2E3440', '#D8DEE9', '#88C0D0', '#A3BE8C', '#EBCB8B', '#BF616A', '#81A1C1'), light: c('#ECEFF4', '#2E3440', '#5E81AC', '#A3BE8C', '#EBCB8B', '#BF616A', '#88C0D0') },
   { id: 'gruvbox', label: 'Gruvbox', dark: c('#282828', '#EBDBB2', '#FE8019', '#B8BB26', '#FABD2F', '#FB4934', '#83A598'), light: c('#FBF1C7', '#3C3836', '#AF3A03', '#79740E', '#B57614', '#9D0006', '#076678') },
+  { id: 'material', label: 'Material', dark: c('#263238', '#EEFFFF', '#80CBC4', '#C3E88D', '#FFCB6B', '#F07178', '#82AAFF'), light: c('#FAFAFA', '#90A4AE', '#39ADB5', '#91B859', '#E2931D', '#E53935', '#6182B8') },
+  { id: 'synthwave-84', label: 'SynthWave \'84', dark: c('#262335', '#FFFFFF', '#FF7EDB', '#72F1B8', '#FEDE5D', '#FE4450', '#36F9F6') },
 ] as const satisfies readonly Palette[]
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -128,4 +131,4 @@ export function parseCustomPalettes(json: string | null): CustomPalette[] {
 }
 
 export type CustomPaletteId = `custom-${string}`
-export type CustomPalette = Palette & { id: CustomPaletteId }
+export type CustomPalette = Required<Palette> & { id: CustomPaletteId }

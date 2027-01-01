@@ -1,3 +1,4 @@
+import type { Palette } from '../palettes'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -28,8 +29,11 @@ describe('palettes.ts', () => {
     const names = [...css.split('[data-theme="light"] {')[1].split('}')[0].matchAll(/(--[\w-]+):/g)].map(m => m[1]).filter(n => !n.startsWith('--status-'))
     for (const p of DEV_PALETTES) {
       for (const mode of MODES) {
-        expect(backgroundFits(p[mode], mode), `${p.id}-${mode}`).toBe(true)
-        const t = paletteTokens(p[mode], mode)
+        const colors = (p as Palette)[mode]
+        if (!colors)
+          continue
+        expect(backgroundFits(colors, mode), `${p.id}-${mode}`).toBe(true)
+        const t = paletteTokens(colors, mode)
         expect(Object.keys(t).sort()).toEqual([...names].sort())
         for (const text of ['ink', 'ink-soft', 'ink-mute', 'brick', 'patina', 'signal', 'danger', 'info']) {
           for (const surface of ['bg', 'surface-1', 'surface-2', 'surface-3'])

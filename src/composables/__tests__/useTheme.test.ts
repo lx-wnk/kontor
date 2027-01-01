@@ -101,11 +101,34 @@ describe('useTheme', () => {
     expect(localStorage.getItem('agent-palette-tokens')).toBeNull()
   })
 
+  it('keeps a palette per mode, and a theme without a light mode out of light', async () => {
+    let t = await load()
+    t.setTheme('light')
+    t.setPalette('gruvbox')
+    t.setPalette('synthwave-84')
+    await nextTick()
+    expect({ ...t.palettes }).toEqual({ dark: 'synthwave-84', light: 'gruvbox' })
+    expect(document.documentElement.dataset.theme).toBe('gruvbox-light')
+    t.setPalette('plum', 'light')
+    t.toggleTheme()
+    await nextTick()
+    expect(document.documentElement.dataset.theme).toBe('synthwave-84-dark')
+
+    vi.resetModules()
+    t = await load()
+    expect({ ...t.palettes }).toEqual({ dark: 'synthwave-84', light: 'plum' })
+    t.setPalette('nord')
+    await nextTick()
+    expect({ ...t.palettes }).toEqual({ dark: 'nord', light: 'nord' })
+    expect(localStorage.getItem('agent-palette-light')).toBeNull()
+  })
+
   it('saves, changes, reloads and deletes a palette of the user', async () => {
     localStorage.setItem('agent-theme', 'dark')
     let t = await load()
     const mine = { id: 'custom-a1' as const, label: 'Mine', ...t.paletteColors('nord') }
     t.savePalette(mine)
+    t.setPalette('custom-a1')
     t.savePalette({ ...mine, dark: { ...mine.dark, bg: '#101010' } })
     await nextTick()
     expect(t.customPalettes.value).toHaveLength(1)
@@ -129,10 +152,14 @@ describe('theme-init.js parity', () => {
   const prefs = [null, 'dark', 'light', 'system', 'bogus']
   const palettes = [null, 'neon', 'custom-a1', ...PALETTES.map(p => p.id)]
 
+  const cases = [...palettes.map(pal => [pal, null]), ['plum', 'dracula'], ['dracula', 'plum'], ['dracula', 'kontor'], ['synthwave-84', 'custom-a1'], ['nord', 'neon'], ['nord', 'synthwave-84']]
+
   for (const pref of prefs) {
-    for (const pal of palettes) {
+    for (const [pal, palLight] of cases) {
       for (const light of [false, true]) {
-        it(`theme=${pref} palette=${pal} osLight=${light}`, async () => {
+        it(`theme=${pref} palette=${pal} light palette=${palLight} osLight=${light}`, async () => {
+          if (palLight)
+            localStorage.setItem('agent-palette-light', palLight)
           if (pref)
             localStorage.setItem('agent-theme', pref)
           if (pal)

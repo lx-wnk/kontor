@@ -146,6 +146,22 @@ describe('settings page', () => {
     expect(document.documentElement.dataset.theme).toBe('light')
   })
 
+  it('chooses a palette per mode, and says which one is dark only', async () => {
+    const wrapper = mountSettings()
+    await ready(wrapper, '[data-testid="settings-palette-synthwave-84"]')
+    expect(wrapper.get('[data-testid="settings-palette-synthwave-84"]').text()).toContain('Dark only')
+    const toggle = wrapper.get('[data-testid="settings-palette-split"]')
+    await toggle.trigger('click')
+    await wrapper.get('[data-testid="settings-palette-light-nord"]').trigger('click')
+    await wrapper.get('[data-testid="settings-palette-dark-synthwave-84"]').trigger('click')
+    expect(wrapper.find('[data-testid="settings-palette-light-synthwave-84"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="settings-palette-light-nord"]').attributes('aria-checked')).toBe('true')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    expect(wrapper.get('[data-testid="settings-palette-nord"]').attributes('aria-checked')).toBe('true')
+    await wrapper.get('[data-testid="settings-palette-kontor"]').trigger('click')
+  })
+
   it('makes a palette from the chosen one, and deletes it again', async () => {
     const wrapper = mountSettings()
     await ready(wrapper, '[data-testid="settings-palette-dracula"]')
