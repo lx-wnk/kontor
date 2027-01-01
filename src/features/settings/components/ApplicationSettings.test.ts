@@ -56,7 +56,7 @@ function stubFetch(responses: Record<string, unknown>) {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, init })
     const body = merged[`${init?.method ?? 'GET'} ${url}`]
-    return { ok: true, status: body === undefined ? 204 : 200, json: async () => body }
+    return { ok: true, status: body === undefined ? 204 : 200, json: async () => structuredClone(body) }
   }))
   return calls
 }
@@ -66,6 +66,24 @@ afterEach(() => {
 })
 
 describe('applicationSettings', () => {
+  it('connects a mailbox: adds the mail server under a free name and starts its setup', async () => {
+    const list = [MAIL]
+    const calls = stubFetch({
+      'GET /api/applications': list,
+      'POST /api/applications/res-mail-2/setup': { url: 'http://127.0.0.1:4711', warning: 'reachable' },
+    })
+    const wrapper = mount(ApplicationSettings)
+    await flushPromises()
+    list.push({ ...IMAP, resourceId: 'res-mail-2', serverName: 'mail-2' })
+
+    await wrapper.get('[data-testid="application-connect-mailbox"]').trigger('click')
+    await flushPromises()
+
+    const create = calls.find(c => c.url === '/api/applications' && c.init?.method === 'POST')
+    expect(JSON.parse(create!.init!.body as string)).toEqual({ name: 'mail-2', command: 'npx', args: ['-y', 'imap-mcp-server@2.0.0'], env: {} })
+    expect(wrapper.find('[data-testid="application-setup-open-res-mail-2"]').exists()).toBe(true)
+  })
+
   it('lets only a paired browser attach an application to every run, but any take it away', async () => {
     const { paired } = usePairing()
     paired.value = false
@@ -437,7 +455,7 @@ describe('applicationSettings', () => {
     warning: 'Setup is reachable on your local network until you click Done.',
   }
 
-  it('starts a setup session and shows the frame with the warning and fallback link', async () => {
+  it('starts a setup session and links to its page with the warning', async () => {
     const calls = stubFetch({
       'GET /api/applications': [MAIL],
       'POST /api/applications/res-mail/setup': SESSION,
@@ -451,13 +469,6 @@ describe('applicationSettings', () => {
     const post = calls.find(c => c.init?.method === 'POST' && c.url === '/api/applications/res-mail/setup')
     expect(post).toBeTruthy()
 
-    const frame = wrapper.find('[data-testid=\"application-setup-frame-res-mail\"]')
-    expect(frame.exists()).toBe(true)
-    expect(frame.attributes('src')).toBe('http://127.0.0.1:51234')
-    // The frame shows a third-party page: without the sandbox it could reach
-    // the dashboard's own origin, so the attribute is part of the contract.
-    expect(frame.attributes('sandbox')).toBe('allow-forms allow-scripts allow-same-origin')
-
     const warning = wrapper.find('[data-testid=\"application-setup-warning-res-mail\"]')
     expect(warning.text()).toBe('Setup is reachable on your local network until you click Done.')
 
@@ -469,7 +480,7 @@ describe('applicationSettings', () => {
     wrapper.unmount()
   })
 
-  it('finishes setup, removes the frame and shows one password field per returned account name', async () => {
+  it('finishes setup, removes the link and shows one password field per returned account name', async () => {
     const calls = stubFetch({
       'GET /api/applications': [MAIL],
       'POST /api/applications/res-mail/setup': SESSION,
@@ -488,7 +499,7 @@ describe('applicationSettings', () => {
     const post = calls.find(c => c.init?.method === 'POST' && c.url === '/api/applications/res-mail/accounts')
     expect(post).toBeTruthy()
 
-    expect(wrapper.find('[data-testid=\"application-setup-frame-res-mail\"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid=\"application-setup-open-res-mail\"]').exists()).toBe(false)
 
     const field = wrapper.find('[data-testid=\"application-setup-secret-IMAP_MCP_ACCOUNT_WORK_IMAP_PASSWORD\"]')
     expect(field.exists()).toBe(true)
@@ -524,7 +535,7 @@ describe('applicationSettings', () => {
     wrapper.unmount()
   })
 
-  it('shows a 502 from setup and renders no frame', async () => {
+  it('shows a 502 from setup and renders no link', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === 'POST' && url === '/api/applications/res-mail/setup')
         return { ok: false, status: 502, json: async () => ({ error: 'child process failed to start' }) }
@@ -539,7 +550,7 @@ describe('applicationSettings', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('child process failed to start')
-    expect(wrapper.find('[data-testid=\"application-setup-frame-res-mail\"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid=\"application-setup-open-res-mail\"]').exists()).toBe(false)
 
     wrapper.unmount()
   })

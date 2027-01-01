@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupId, groupVisible, resolveSection, SECTIONS } from './sections'
+import { groupId, groupMatches, groupVisible, resolveSection, SECTIONS } from './sections'
 
 // Every id the previous SECTIONS array carried, minus `analytics` (moved to Insights).
 const OLD_IDS = ['appearance', 'apiKeys', 'grants', 'registry', 'applications', 'memory', 'remotes', 'permissionPresets', 'systemPrompts', 'plugins', 'notifications', 'providers', 'tracker', 'projects', 'spawners', 'pipelineConfig', 'server', 'obsidian', 'github', 'hooks', 'updates']
@@ -32,5 +32,13 @@ describe('groupVisible', () => {
 
   it('always shows the others', () => {
     expect([groupVisible('GitHub', true), groupVisible('GitHub', false)]).toEqual([true, true])
+  })
+})
+
+describe('groupMatches', () => {
+  it('finds Applications by what people connect there', () => {
+    for (const query of ['mail', 'Mailbox', 'e-mail', 'imap'])
+      expect(groupMatches('Integrations', 'Applications', query)).toBe(true)
+    expect(groupMatches('Integrations', 'GitHub', 'mail')).toBe(false)
   })
 })

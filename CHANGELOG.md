@@ -57,6 +57,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - **A routine can belong to a project.** The routine form has a *Project* field, and the tasks the routine creates belong to it.
 - **GitHub page: sort and group.** Items can be sorted by last update or creation date, ascending or descending, and optionally grouped by repository. Both choices persist across page loads.
 - **Your calendar on the Zentrale.** A card shows what is left of today and one line about tomorrow, with a *Join* button for video calls. It reads the calendars of your Mac (in the macOS app) and iCal links from Google, Outlook, iCloud and others. Kontor only reads, stores no appointment and gives agents no tool for them. Connect one in Settings › Integrations › Calendar. See [Calendar](docs/guides/calendar.md).
+- **Connect a mailbox** in Settings → Integrations → Applications adds the mail server and starts its setup in one click. Searching the settings for *mail* now finds it.
 
 ### Changed
 
@@ -237,6 +238,7 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - A read that nobody could approve, such as the *Memory* tile before you pair a browser, says what needs approval and how to give it instead of showing an internal error. The button that closes a message is readable in every theme.
 - Text that agents and you write shows its formatting instead of raw Markdown: in *Needs you*, *Live work*, the Kontor tile and the hub, on task cards, in task descriptions, specs, plans and stage results, in saved sessions, questions, schedule runs and memory entries. Commands, mails and permission requests stay exactly as they were written.
 - Leaving a session in Fleet brings the list back to where it was. Before, it moved so that the session was in the middle.
+- **Set up** on an application links to the setup page instead of showing an empty frame: the browser blocked the page inside Kontor.
 
 ## [0.3.0] - 2026-12-18
 
