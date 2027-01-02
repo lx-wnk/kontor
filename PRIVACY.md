@@ -65,6 +65,14 @@ All persistent data stays on your machine. No data is synced to a cloud service 
 
 An MCP application whose preset isolates its home (today `imap-mcp-server`) runs with this directory as its `HOME`, created with mode `0700`. It holds whatever the server itself stores there; for `imap-mcp-server` that is its account list, the stored passwords and the key that protects them, under `.imap-mcp`. Kontor does not read these files. The directory is removed when you delete the application. Anyone who can run commands as your OS user can still read it.
 
+### Log file (macOS app only)
+
+`~/Library/Logs/Kontor/kontor.log` and, once that was over 5 MB at a launch, `kontor.log.1`: the server's and its plugins'
+log output: local paths, session and task IDs, error messages, and the output of commands that Kontor runs. In a
+project's worktree setup command and its output, known secret formats are replaced with `[REDACTED]`; a secret in another
+format, or in other output, ends up here as it is. Only your user account can read the files. They never leave your
+machine; delete them whenever you like.
+
 ### Hooks secret
 
 Set via the `KONTOR_HOOKS_SECRET` environment variable. The secret is **always required** — if you do not set it explicitly, one is auto-generated and persisted on first boot (see `config.Load`). `hooks.New` panics at startup if a secret cannot be supplied, so there is no unauthenticated hook path.

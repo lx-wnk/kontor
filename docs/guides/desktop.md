@@ -55,6 +55,11 @@ the app that handles them. `file:` links never open.
 [Notifications](notifications.md#where) *On this computer* carry Kontor's name and icon. The binary without a bundle
 (`task desktop:run`) uses `osascript` instead, because macOS shows notifications only for an app bundle.
 
+## Log file
+
+Opened from Finder, the app writes its log to `~/Library/Logs/Kontor/kontor.log` (readable only by you). A log over
+5 MB is moved to `kontor.log.1` at the next launch, which replaces the one before. Started from a terminal, the app logs there instead.
+
 ## Updates
 
 The app updates itself from the dialog described under [Updating](install.md#updating)

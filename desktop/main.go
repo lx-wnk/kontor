@@ -52,6 +52,10 @@ func main() {
 		return
 	}
 
+	if err := keepLog(); err != nil {
+		log.Printf("log file: %v", err)
+	}
+
 	// Before the server starts, so every child it runs (claude, gh, git, npx) inherits it.
 	importLoginShellPath()
 

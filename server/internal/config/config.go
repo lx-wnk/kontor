@@ -77,13 +77,15 @@ func Defaults() Config {
 // which case the installation keeps using what it already has. Nothing is
 // copied or moved: a database can be large and a worktree root holds checkouts
 // that running agents are working in, so relocating either behind the
-// operator's back would be the more dangerous of the two options.
+// operator's back would be the more dangerous of the two options. An empty file
+// counts as absent: opening a database that is not there, as the sqlite3 shell
+// does, leaves one behind.
 func keepExisting(preferred, legacy string) string {
-	if _, err := os.Stat(preferred); err == nil {
+	if info, err := os.Stat(preferred); err == nil && (info.IsDir() || info.Size() > 0) {
 		return preferred
 	}
 	if _, err := os.Stat(legacy); err == nil {
-		slog.Info("using the pre-rename path because it exists", "path", legacy, "new", preferred)
+		slog.Info("using the pre-rename path because the new one is missing or empty", "path", legacy, "new", preferred)
 		return legacy
 	}
 	return preferred
