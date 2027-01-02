@@ -20,6 +20,11 @@ The status bar warns when the running build is older than the source it was buil
 | launchd | `KeepAlive` in the plist |
 | Wrapper loop | `while true; do ./bin/kontor serve; done` |
 
+## Where is the log?
+
+The macOS app writes to `~/Library/Logs/Kontor/kontor.log` ([details](desktop.md#log-file)). `kontor serve` logs to its
+standard output: the terminal it runs in, or wherever a supervisor such as launchd or systemd sends it.
+
 ## The claude CLI is not found
 
 Fleet then says *Kontor can't find the claude CLI* for each account and lists none of its claude.ai

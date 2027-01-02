@@ -239,6 +239,9 @@ candidate (`vX.Y.Z-rc.N`) without a section of its own ships `[Unreleased]`.
 - Text that agents and you write shows its formatting instead of raw Markdown: in *Needs you*, *Live work*, the Kontor tile and the hub, on task cards, in task descriptions, specs, plans and stage results, in saved sessions, questions, schedule runs and memory entries. Commands, mails and permission requests stay exactly as they were written.
 - Leaving a session in Fleet brings the list back to where it was. Before, it moved so that the session was in the middle.
 - **Set up** on an application links to the setup page instead of showing an empty frame: the browser blocked the page inside Kontor.
+- The macOS app keeps its log in `~/Library/Logs/Kontor/kontor.log`. Opened from Finder, it had discarded all of it.
+- The log no longer shows secrets in a known format that a project's worktree setup command contains or prints.
+- An empty `~/.claude/kontor-tasks.db` no longer hides the data in an existing `dashboard-tasks.db`. Opening the missing file with `sqlite3` was enough to make Kontor start without any tasks, projects or settings.
 
 ## [0.3.0] - 2026-12-18
 

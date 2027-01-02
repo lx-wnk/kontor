@@ -18,6 +18,7 @@ import (
 	"github.com/lx-wnk/kontor/server/internal/mcp"
 	"github.com/lx-wnk/kontor/server/internal/mcpapps"
 	"github.com/lx-wnk/kontor/server/internal/memory"
+	"github.com/lx-wnk/kontor/server/internal/parser"
 	"github.com/lx-wnk/kontor/server/internal/pipeline"
 	"github.com/lx-wnk/kontor/server/internal/planusage"
 	"github.com/lx-wnk/kontor/server/internal/services"
@@ -84,10 +85,10 @@ func runSetupCommand(ctx context.Context, dir, cmd string) error {
 	c.Dir = dir
 	out, err := c.CombinedOutput()
 	if len(out) > 0 {
-		slog.Info("worktree setup_command output", "dir", dir, "output", string(out))
+		slog.Info("worktree setup_command output", "dir", dir, "output", parser.ScrubKnownSecrets(string(out)))
 	}
 	if err != nil {
-		return fmt.Errorf("setup_command %q: %w", cmd, err)
+		return fmt.Errorf("setup_command %q: %w", parser.ScrubKnownSecrets(cmd), err)
 	}
 	return nil
 }

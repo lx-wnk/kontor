@@ -259,6 +259,26 @@ func TestDefaults_KeepsAnExistingDatabaseUnderItsOldName(t *testing.T) {
 		"an existing database keeps being used under the name it already has")
 }
 
+// `sqlite3 ~/.claude/kontor-tasks.db` leaves an empty file behind when there was
+// none. It holds no data, so it must not hide the database that does.
+func TestDefaults_AnEmptyNewDatabaseDoesNotHideTheOldOne(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".claude")
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	renamed := filepath.Join(dir, "kontor-tasks.db")
+	old := filepath.Join(dir, "dashboard-tasks.db")
+
+	require.NoError(t, os.WriteFile(renamed, nil, 0o600))
+	assert.Equal(t, renamed, Defaults().DBPath, "without an old database the new name is used")
+
+	require.NoError(t, os.WriteFile(old, []byte("not really sqlite"), 0o600))
+	assert.Equal(t, old, Defaults().DBPath)
+
+	require.NoError(t, os.WriteFile(renamed, []byte("not really sqlite"), 0o600))
+	assert.Equal(t, renamed, Defaults().DBPath, "a new database with data wins")
+}
+
 // loadDotEnvFile writes content as .env into a fresh working directory with a
 // fresh HOME, runs Load there, and unsets what godotenv put into the process.
 func loadDotEnvFile(t *testing.T, content string) (Config, string) {

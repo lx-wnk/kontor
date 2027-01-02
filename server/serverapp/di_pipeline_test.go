@@ -1,6 +1,8 @@
 package serverapp
 
 import (
+	"bytes"
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -36,6 +38,22 @@ func TestAppHomeRoot(t *testing.T) {
 			require.Equal(t, tc.want, appHomeRoot())
 		})
 	}
+}
+
+func TestRunSetupCommand_KeepsSecretsOutOfTheLog(t *testing.T) {
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	const commit = "34d26ede0c1f4b6a8d2e9f70315c4b8a6d7e9f01"
+
+	err := runSetupCommand(t.Context(), t.TempDir(),
+		"echo installed "+commit+"; echo NPM_TOKEN=from-output; API_KEY=from-command false")
+
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), "from-command")
+	require.NotContains(t, logged.String(), "from-output")
+	require.Contains(t, logged.String(), "installed "+commit)
 }
 
 // testOrchestrator is the orchestrator the server runs, on a database file: with
